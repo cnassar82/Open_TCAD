@@ -205,6 +205,22 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             }
         }
         Mesh m = from_str(read_str(in_path));
+        int merges = 0;   // etch / deposit: one region per connected piece of a material (after the update)
+        // deposit: the new film (SUPREM's region index, its thickness and divisions), for this call only
+        int film_region = -1, film_layers = 0;
+        double film_thick = 0;
+        if (geometry && depth == 0) {
+            auto take = [&](const char *k) {
+                auto it = st.param.find(k);
+                double v = it == st.param.end() ? -1 : it->second;
+                if (it != st.param.end()) st.param.erase(it);
+                return v;
+            };
+            const double r = take("deposit_region"), mat = take("deposit_material");
+            film_layers = (int)take("deposit_layers");
+            film_thick = take("deposit_thick_um");
+            if (r >= 0 && r < (double)m.region_material.size() && m.region_material[(int)r] == (int)mat) film_region = (int)r;
+        }
         if (!st.have_reference || geometry) {
             st.reference = m;
             st.have_reference = true;
@@ -292,9 +308,11 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             uo.flow_min_angle = env("SUPREM4_CORE_FLOW_MIN_ANGLE", uo.flow_min_angle);
             uo.reject_encroaching = env("SUPREM4_CORE_REJECT_ENCROACHING", 1) != 0;
             uo.conform_angle = env("SUPREM4_CORE_CONFORM_ANGLE", uo.conform_angle);
+            uo.dose_error = env("SUPREM4_CORE_DOSE_ERROR", 0.0);
             // M1.2 look-ahead: SUPREM's wanted step (SUPREM4_CORE_LOOKAHEAD=0: off)
             if (geometry) {   // etch / deposit: SUPREM's sub-angstrom debris goes (segments < 1 A within the 1 A chord tolerance)
                 for (int mat : m.region_material) uo.min_size[mat] = env("SUPREM4_CORE_GEOMETRY_FLOOR", 3e-4);
+                uo.cut_snap = env("SUPREM4_CORE_CUT_SNAP", 0.05);
             } else {   // oxidation: motion look-ahead and the grown-oxide floor
                 if (auto it = st.param.find("step_dt_s"); it != st.param.end() && env("SUPREM4_CORE_LOOKAHEAD", 1) != 0)
                     uo.step_dt = std::max(0.0, it->second);
@@ -302,15 +320,26 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                     uo.min_size[SIO2] = env("SUPREM4_CORE_OXIDE_H", it->second);
             }
             if (force) uo.keep_triangles = false;   // SUPREM predicts squeezed elements: full Delaunay triangulation
+            // layers suit films where dopants diffuse (poly, silicon, metal); the flow materials
+            // (oxide, nitride, oxynitride) need near-isotropic triangles for the viscous solve,
+            // and the flow-quality rule would bisect the layer cells again (+60 % points)
+            const bool flow_film = film_region >= 0 && (m.region_material[film_region] == SIO2 ||
+                                   m.region_material[film_region] == SINI || m.region_material[film_region] == OXNI);
+            if (film_region >= 0 && !flow_film && env("SUPREM4_CORE_LAYERED_FILM", 1) != 0) {
+                uo.film_region = film_region;
+                uo.film_layers = film_layers;
+                uo.film_thick = film_thick;
+            }
             try {
                 UpdateReport ur;
                 Mesh fresh = update_mesh(g0, st.reference, uo, ur);
+                if (geometry) merges = merge_same_material_regions(fresh);   // relabelling only
                 if (have_geom)   // vertices of the locally repaired triangles
                     for (size_t i = 0; i < fresh.point.size(); ++i)
                         if (ur.origin[i] >= 0 && lr.touched[ur.origin[i]]) ur.changed[i] = 1;
                 int nchanged = 0;
                 for (char c : ur.changed) nchanged += c;
-                if (!have_geom && nchanged == 0 && fresh.point.size() == m.point.size()) {
+                if (!have_geom && !merges && nchanged == 0 && fresh.point.size() == m.point.size()) {
                     say("ok");
                     return 0;
                 }
@@ -348,12 +377,14 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                                 }
                             }
                     std::snprintf(buf, sizeof buf,
-                                  "%s%supdate: points %zu -> %zu (removed %d+%d, inserted %d+%d, encroach %d, rejected %d, interface rows %d/+%d), new triangles %d, "
-                                  "worst coupling %.3g (%d below -0.01, %d unconforming), min edge %.3g A, float flips %d, inventory error %.2g, box change %.2g",
-                                  local.c_str(), force ? "forced, full triangulation; " : "", m.point.size(), fresh.point.size(), ur.removed_interior, ur.removed_boundary,
+                                  "%s%supdate: points %zu -> %zu (removed %d+%d, cut snaps %d, inserted %d+%d, encroach %d, rejected %d, interface rows %d/+%d), new triangles %d, "
+                                  "worst coupling %.3g (%d below -0.01, %d unconforming), min edge %.3g A, dose-error nodes %d, float flips %d, inventory error %.2g, box change %.2g",
+                                  local.c_str(), force ? "forced, full triangulation; " : "", m.point.size(), fresh.point.size(), ur.removed_interior, ur.removed_boundary, ur.cut_snaps,
                                   ur.inserted_interior, ur.inserted_boundary, ur.encroach_splits, ur.encroach_rejected, ur.interface_points, ur.interface_inserted, ur.new_triangles,
-                                  q.worst_coupling, q.significant_negative, ur.conform_residual, emin * 1e4, flips, tr.max_rel_final, tr.max_rel_box);
-                    std::string text = buf;
+                                  q.worst_coupling, q.significant_negative, ur.conform_residual, emin * 1e4, ur.dose_flagged, flips, tr.max_rel_final, tr.max_rel_box);
+                    std::string text = std::string(merges ? "regions merged " + std::to_string(merges) + "; " : "") +
+                                       (uo.film_region >= 0 ? "layered film: " + std::to_string(ur.film_points) + " points (" +
+                                                                  std::to_string(ur.film_dropped) + " dropped); " : "") + buf;
                     for (const std::string &n : ur.notes)   // M1.4: why the pass stopped short
                         if (n.find("conforming angle") != std::string::npos) text += "; " + n;
                     // M1.5: an edge below the 1 A resolution left by this call (new points of

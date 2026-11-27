@@ -994,6 +994,40 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
     return true;
 }
 
+// Adjacent regions of one material (a film deposited onto the same material,
+// pieces left by an etch) become one region: there is no physical interface
+// between them.  A merge is kept only when the result still satisfies the
+// SUPREM contract (a region must stay simply connected, without holes).
+// Returns the number of merges; no point, node or triangle changes.
+int merge_same_material_regions(Mesh &m)
+{
+    int merges = 0;
+    for (bool again = true; again;) {
+        again = false;
+        std::set<std::pair<int, int>> pairs;
+        for (const Triangle &t : m.triangle)
+            for (int j = 0; j < 3; ++j) {
+                if (t.nb[j] < 0) continue;
+                const int r1 = t.region, r2 = m.triangle[t.nb[j]].region;
+                if (r1 != r2 && m.region_material[r1] == m.region_material[r2]) pairs.insert({std::min(r1, r2), std::max(r1, r2)});
+            }
+        for (auto [keep, gone] : pairs) {
+            Mesh trial = m;
+            for (Triangle &t : trial.triangle) {
+                if (t.region == gone) t.region = keep;
+                if (t.region > gone) --t.region;
+            }
+            trial.region_material.erase(trial.region_material.begin() + gone);
+            if (!check_suprem(trial, 1).ok()) continue;
+            m = std::move(trial);
+            ++merges;
+            again = true;   // region numbers changed: collect the pairs again
+            break;
+        }
+    }
+    return merges;
+}
+
 bool apply_events_locally(Mesh &m, const RepairOptions &o, LocalRepairReport &rep, std::vector<RepairEvent> *events,
                           int rounds)
 {

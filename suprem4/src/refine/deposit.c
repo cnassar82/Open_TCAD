@@ -428,7 +428,18 @@ struct par_str *param;
 	/*inititialize the grain size*/
 	poly_init( oldnn, temp, pressure, thick, imp,conc,ndiv );
     }
-    { extern int geometry_core_after_geometry(const char *); geometry_core_after_geometry("deposit"); }
+    {   /* the geometry core rebuilds the new film in layers (its region, material, thickness, divisions) */
+	extern void suprem_core_set_param(const char *, double) __attribute__((weak));
+	extern int geometry_core_after_geometry(const char *);
+	const char *core_on = getenv("SUPREM4_GEOMETRY_CORE");
+	if (suprem_core_set_param && !sfile && core_on && *core_on && strcmp(core_on, "0") != 0) {
+	    suprem_core_set_param("deposit_region", (double)r);
+	    suprem_core_set_param("deposit_material", (double)mater);
+	    suprem_core_set_param("deposit_layers", (double)ndiv);
+	    suprem_core_set_param("deposit_thick_um", thick * 1e4);
+	}
+	geometry_core_after_geometry("deposit");
+    }
     return(0);
 }
 

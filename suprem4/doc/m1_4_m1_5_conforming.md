@@ -74,6 +74,44 @@ oxidations that follow (before: the first oxidation's grid, which had no
 poly / spacer regions in the RIT flows).  Dumps mark these calls with
 `geometry 1` in the sidecar; `core_replay` dispatches on it.
 
+## Etch / deposit geometry (after M1.7)
+
+Four techniques, all in the etch / deposit call:
+
+1. **Snap to the cut** (`UpdateOptions::cut_snap` = 0.05, `SUPREM4_CORE_CUT_SNAP`):
+   a regular chain vertex whose shorter adjacent segment is below 5 % of its
+   longer one, and which lies within the 1 A chord tolerance of the merged
+   segment, is a cut point that landed next to an existing vertex; it is
+   merged away instead of leaving a sliver.  Junctions always stay.  The
+   collinearity condition is essential: without it the rule removed a real
+   poly corner (short top segment next to the long sidewall) and doubled one
+   sidewall oxide in the quick tier (mini rand7_13: 344 vs 163 A).
+2. **One region per connected piece of a material**
+   (`merge_same_material_regions`, after the update; relabelling only): a film
+   deposited onto the same material, or pieces left by an etch, have no
+   physical interface between them.  A merge is kept only if the SUPREM
+   contract still holds (no holes).  It does not remove SUPREM's per-material
+   point copies at diffusion start (those come from the domain-offset build).
+3. **Dose-error refinement** (`UpdateOptions::dose_error`,
+   `SUPREM4_CORE_DOSE_ERROR`, off by default): at a node the box method stores
+   value x box area; the linear profile over the same median-dual box has
+   sum area/3 x (22 f_p + 7 f_a + 7 f_b)/36.  Where the difference exceeds
+   tol x peak x box area (current profiles), triangles get points down to half
+   their size (floors: half the reference's finest spacing, 2 x 1 A).  On
+   poly_base it adds 77 % points and 60 % time at tol 1e-2 (1e-3: +80 %); off
+   until a reference shows the accuracy is worth it.
+4. **Layered film after a deposit** (`film_region / film_layers / film_thick`,
+   SUPREM passes `deposit_region/material/layers/thick_um` as call parameters;
+   `SUPREM4_CORE_LAYERED_FILM=0`: off): the film's interior points (from SUPREM's
+   ear-clipping triangulator) are replaced by layers along the averaged normals
+   of its bottom interface, at most aspect 2 per column; a layer point is used
+   only inside the film, 0.45 x step from its boundaries and 0.45 x the lateral
+   spacing from other layer points, so converging columns at concave corners
+   drop out and the regular insertion fills there.  Only for non-flow
+   materials (poly, silicon, metal, resist): oxide / nitride layers were
+   bisected again by the flow-quality rule (+60 % points); poly film of the
+   spacer deck: 12355 -> 9481 points, 70 of 3591 layer points dropped.
+
 ## M1.7: suite tiers (core on only)
 
 Decision 2026-11-27 (user): no new core-off reference runs; the RIT PDFs are

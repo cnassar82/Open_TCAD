@@ -42,6 +42,8 @@ SOURCES = {
     "mini_narrow025": (E / "m17_weld_20261127/mini_narrow025_dump", 1, 5, {}),
     # M1.5: spacer etch-back (geometry calls): insertion clearance against all points, 1 A floor
     "geo_spacer_thin": (E / "m17_weld_20261127/geo_spacer_thin_dump", 1, 5, {}),
+    # deposits with their film parameters (layered poly film, cut snap, region merge on the etch-back)
+    "geo_spacer_layered": (E / "m17_weld_20261127/geo_spacer_layered_dump", 1, 5, {}),
 }
 
 

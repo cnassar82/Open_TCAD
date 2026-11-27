@@ -89,6 +89,9 @@ struct LocalRepairReport {
 // delta: event size (um); a fan smaller than delta^2 left touching its region at
 // one point goes to its neighbour material.
 bool local_event_repair(Mesh &m, const std::vector<RepairEvent> &ev, LocalRepairReport &rep, double delta = 1e-3);
+// Adjacent regions of one material merged into one (kept only when the SUPREM
+// contract still holds); returns the number of merges.
+int merge_same_material_regions(Mesh &m);
 // Detection (mesh_shapes_union + repair_shapes) and local repair, repeated
 // until no event is left (at most `rounds` times): pieces of a piece that
 // were below the mesh scale in one round can be resolved in the next.

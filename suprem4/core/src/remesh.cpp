@@ -19,6 +19,7 @@
 
 #include "suprem_core/brep.hpp"
 #include "suprem_core/locate.hpp"
+#include "suprem_core/transfer.hpp"
 
 namespace suprem_core {
 namespace {
@@ -1407,6 +1408,75 @@ class Interface {
 
 }  // namespace
 
+namespace {
+// Box-method dose error of the current profiles (refinement indicator).  At a
+// node p of a material, the box method stores value x box area; a profile
+// linear in every triangle has, over the same (median-dual) box,
+// sum_t area_t/3 x (22 f_p + 7 f_a + 7 f_b)/36.  Their difference, relative to
+// the species' peak x box area, is how much dose the lumped representation
+// misplaces at p (a discrete curvature): where it exceeds tol, the triangles
+// around p want half their size.  Target per point (infinity: no request).
+struct DoseErrorField {
+    const Mesh &m;
+    TriangleLocator loc;
+    std::vector<double> target;
+    int flagged = 0;
+    DoseErrorField(const Mesh &mesh, double tol) : m(mesh), loc(mesh), target(mesh.point.size(), 1e300)
+    {
+        std::vector<double> peak(m.species.size(), 0);
+        for (const Node &n : m.node)
+            for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], std::fabs(n.value[s]));
+        std::map<std::pair<int, int>, std::array<double, 2>> acc;   // (point, material) -> box area, size sum
+        std::map<std::pair<int, int>, std::vector<double>> err;     // (point, material) -> per species
+        std::map<std::pair<int, int>, int> cnt;
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            const Triangle &tr = m.triangle[t];
+            const int mat = m.material_of(t);
+            const double area = 0.5 * std::fabs(orient2(m, t));
+            if (area <= 0) continue;
+            const double h = std::sqrt(4 * area / std::sqrt(3.0));
+            int n[3];
+            for (int k = 0; k < 3; ++k) n[k] = m.node_at(tr.v[k], mat);
+            if (n[0] < 0 || n[1] < 0 || n[2] < 0) continue;
+            for (int k = 0; k < 3; ++k) {
+                const std::pair<int, int> key{tr.v[k], mat};
+                auto &a = acc[key];
+                a[0] += area / 3;
+                a[1] += h;
+                ++cnt[key];
+                auto &e = err[key];
+                e.resize(m.species.size(), 0.0);
+                for (size_t s = 0; s < m.species.size(); ++s) {
+                    if (!conserved_species(m.species[s]) || peak[s] <= 0) continue;
+                    const double fp = m.node[n[k]].value[s], fa = m.node[n[(k + 1) % 3]].value[s], fb = m.node[n[(k + 2) % 3]].value[s];
+                    e[s] += area / 3 * 7 * (fa + fb - 2 * fp) / 36;
+                }
+            }
+        }
+        for (auto &[key, e] : err) {
+            const auto &a = acc[key];
+            double worst = 0;
+            for (size_t s = 0; s < e.size(); ++s)
+                if (peak[s] > 0) worst = std::max(worst, std::fabs(e[s]) / (peak[s] * a[0]));
+            if (worst > tol) {
+                target[key.first] = std::min(target[key.first], 0.5 * a[1] / cnt[key]);
+                ++flagged;
+            }
+        }
+    }
+    // smallest request among the vertices of the triangle containing x
+    double operator()(const Point &x) const
+    {
+        double b[3];
+        const int t = loc.locate(x, b);
+        if (t < 0) return 1e300;
+        double h = 1e300;
+        for (int v : m.triangle[t].v) h = std::min(h, target[v]);
+        return h;
+    }
+};
+}  // namespace
+
 Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, UpdateReport &rep)
 {
     // Size fields per material of the reference (each material keeps the
@@ -1437,6 +1507,18 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
     };
     auto fine = [&](const Point &x, int region) { return std::max((*F(region).fine)(x), floor_of(region)); };
     auto area_h = [&](const Point &x, int region) { return std::max((*F(region).area)(x), floor_of(region)); };
+    // dose-error refinement (current profiles): never below half the reference's finest
+    // spacing (the removal rule keeps points down to near x finest: no churn) or 2 x the resolution
+    std::unique_ptr<DoseErrorField> dose;
+    if (o.dose_error > 0) {
+        dose = std::make_unique<DoseErrorField>(m, o.dose_error);
+        rep.dose_flagged = dose->flagged;
+    }
+    auto dose_h = [&](const Point &x, int region) {
+        if (!dose) return 1e300;
+        const double h = (*dose)(x);
+        return h >= 1e300 ? h : std::max({h, 0.5 * fine(x, region), 2 * o.min_split_length});
+    };
     auto longest = [&](const Point &x, int region) { return std::max((*F(region).longest)(x), floor_of(region)); };
     // on a chain: the finer of its two sides
     auto cfine = [&](const Point &x, const Canon &c) { return std::min(fine(x, c.left), c.right >= 0 ? fine(x, c.right) : 1e300); };
@@ -1610,6 +1692,16 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                 // chain is collinear at every vertex: that is resolution,
                 // not redundancy).
                 drop = drop && short_seg;
+                if (!drop && o.cut_snap > 0 && uses[p] == 1 && !in_zone0(g.P[p], c) && skipped.empty()) {
+                    const double s1 = dist(g.P[prev], g.P[p]), s2 = dist(g.P[p], g.P[next]);
+                    // a cut point lies on the edge it cut: only a (near-)collinear vertex is
+                    // snapped, never a real corner of the geometry
+                    if (std::min(s1, s2) < o.cut_snap * std::max(s1, s2) && seg_dist(g.P[p], g.P[prev], g.P[next]) <= o.tol) {   // snap to the cut
+                        if (!merged_encroached(prev, next, p, skipped)) { skipped.push_back(p); ++removed; ++rep.cut_snaps; }
+                        else ++rep.encroach_rejected;
+                        continue;
+                    }
+                }
                 for (size_t k = 0; drop && k <= skipped.size(); ++k) {
                     const int q = k < skipped.size() ? skipped[k] : p;
                     const double now = seg_dist(g.P[q], g.P[prev], g.P[next]);
@@ -1956,6 +2048,7 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             if (in_zone[i]) continue;
             const Point &x = g.P[cand[i]];
             const int region = point_region[cand[i]];
+            if (o.film_region >= 0 && region == o.film_region) { rep.removed_interior++; continue; }   // rebuilt in layers
             const double r = o.near * fine(x, region);
             const bool over = overrun(cand[i], x, region, r);
             bool close = !over && near_chain(x, r);
@@ -1973,6 +2066,67 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             if (ok) layer.push_back(cand[i]);
             else rep.removed_interior++;
         }
+    }
+    // 3c. layered film (after a deposit)
+    if (o.film_region >= 0 && o.film_layers >= 2 && o.film_thick > 0 && o.film_region < (int)m.region_material.size()) {
+        const double step = o.film_thick / o.film_layers, rf = std::max(0.45 * step, 2 * o.min_split_length);
+        // bottom interface: film edges whose other side is a material (not the ambient)
+        std::unordered_map<int, Point> nsum;   // vertex -> sum of unit normals into the film
+        std::unordered_map<int, double> lat;   // vertex -> its shortest bottom edge (lateral spacing)
+        for (const Triangle &t : m.triangle) {
+            if (t.region != o.film_region) continue;
+            for (int j = 0; j < 3; ++j) {
+                if (t.nb[j] < 0 || m.triangle[t.nb[j]].region == o.film_region) continue;
+                const int a = t.v[(j + 1) % 3], b = t.v[(j + 2) % 3];
+                const Point &A = m.point[a], &B = m.point[b];
+                const double L = dist(A, B);
+                if (L <= 0) continue;
+                Point nrm{-(B.y - A.y) / L, (B.x - A.x) / L};   // left of a->b: into the (counter-clockwise) triangle
+                for (int v : {a, b}) {
+                    nsum[v].x += nrm.x; nsum[v].y += nrm.y;
+                    auto it = lat.find(v);
+                    lat[v] = it == lat.end() ? L : std::min(it->second, L);
+                }
+            }
+        }
+        TriangleLocator floc(m);
+        // anisotropic: from the film's boundaries 0.45 x the layer step, from other layer
+        // points 0.45 x the lateral spacing of their base vertices (converging columns
+        // at a concave corner come closer than that and drop out)
+        std::unordered_map<uint64_t, std::vector<std::pair<Point, double>>> cells;
+        double cs = rf;
+        for (auto &[v, l] : lat) cs = std::max(cs, 0.45 * l);
+        auto ck = [&](long ix, long iy) { return ((uint64_t)(uint32_t)ix << 32) | (uint32_t)iy; };
+        auto clear_of_seeds = [&](const Point &x, double r) {
+            const long ix = (long)std::floor(x.x / cs), iy = (long)std::floor(x.y / cs);
+            for (long dx = -1; dx <= 1; ++dx)
+                for (long dy = -1; dy <= 1; ++dy)
+                    if (auto it = cells.find(ck(ix + dx, iy + dy)); it != cells.end())
+                        for (const auto &[q, rq] : it->second) if (dist(x, q) < std::min(r, rq)) return false;
+            return true;
+        };
+        // per column at most aspect 2: the layer step is at least half the lateral spacing
+        // (flat layer cells would be bisected again by the flow-quality rule)
+        auto layers_of = [&](int v) {
+            return std::max(1, std::min(o.film_layers, (int)std::lround(o.film_thick / (0.5 * lat[v]))));
+        };
+        for (int k = 1; k < o.film_layers; ++k)   // layer by layer from the bottom
+            for (auto &[v, ns] : nsum) {
+                const double nl = std::hypot(ns.x, ns.y);
+                const int nv = layers_of(v);
+                if (nl < 1e-12 || k >= nv) continue;
+                const double sv = o.film_thick / nv;
+                const Point x = snap({m.point[v].x + ns.x / nl * k * sv, m.point[v].y + ns.y / nl * k * sv});
+                double b[3];
+                const int t = floc.locate(x, b);
+                const bool inside = t >= 0 && m.triangle[t].region == o.film_region && std::min({b[0], b[1], b[2]}) >= -1e-9;
+                const double rl = std::max(0.45 * lat[v], 2 * o.min_split_length);
+                if (!inside || near_chain(x, std::max(0.45 * sv, 2 * o.min_split_length)) || !clear_of_seeds(x, rl)) { ++rep.film_dropped; continue; }
+                cells[ck((long)std::floor(x.x / cs), (long)std::floor(x.y / cs))].push_back({x, rl});
+                g.P.push_back(x);
+                layer.push_back((int)g.P.size() - 1);
+                ++rep.film_points;
+            }
     }
     il_flag.resize(g.P.size(), 0);
     lap("interior removal");
@@ -2088,7 +2242,7 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             for (int t = 0; t < (int)w.T.size(); ++t) {
                 const Point &A = w.P[w.T[t][0]], &B = w.P[w.T[t][1]], &C = w.P[w.T[t][2]];
                 Point cen{(A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3};
-                double area = 0.5 * std::fabs(cross(A, B, C)), hc = area_h(cen, w.R[t]);
+                double area = 0.5 * std::fabs(cross(A, B, C)), hc = std::min(area_h(cen, w.R[t]), dose_h(cen, w.R[t]));
                 int k = 0;   // longest edge v[k] -> v[k+1]
                 for (int j = 1; j < 3; ++j)
                     if (dist(w.P[w.T[t][j]], w.P[w.T[t][(j + 1) % 3]]) > dist(w.P[w.T[t][k]], w.P[w.T[t][(k + 1) % 3]])) k = j;

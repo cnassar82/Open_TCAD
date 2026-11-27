@@ -136,6 +136,25 @@ struct UpdateOptions {
     // points splits (min 1000); see Quality / UpdateReport::conform_residual.
     double conform_angle = 90.5;
     double conform_budget = 0.5;
+    // Snap to the cut (etch / deposit calls): a regular chain vertex whose shorter
+    // adjacent segment is below cut_snap x its longer one is a cut point that landed
+    // next to an existing vertex; it is merged away (the boundary moves by at most
+    // that short segment) instead of leaving a sliver.  0: off.
+    double cut_snap = 0;
+    // Dose-error refinement: where the box method's lumped dose differs from the
+    // linear profile's over a node's box by more than dose_error x peak x box area
+    // (current profiles), triangles there get points down to half their size
+    // (bounded by half the reference's finest spacing and 2 x min_split_length).  0: off.
+    double dose_error = 0;
+    // Layered film (after a deposit): the interior points of region film_region are
+    // replaced by film_layers - 1 layers along the normals of its bottom interface,
+    // at film_thick / film_layers apart; a layer point is used only inside the film
+    // and clear (0.45 x layer spacing) of its boundaries and of the other layer
+    // points, so converging normals at concave corners drop out and the regular
+    // insertion fills there.  -1: off.
+    int film_region = -1;
+    int film_layers = 0;
+    double film_thick = 0;   // um
 };
 
 struct UpdateReport {
@@ -143,6 +162,9 @@ struct UpdateReport {
     int kept = 0, removed_interior = 0, removed_boundary = 0, inserted_boundary = 0, inserted_interior = 0;
     int encroach_splits = 0, flips = 0, new_triangles = 0;
     int encroach_rejected = 0;     // M1.4: candidate points not inserted (inside a segment's diametral circle)
+    int cut_snaps = 0;             // chain vertices merged into a cut (cut_snap)
+    int dose_flagged = 0;          // nodes above the dose-error tolerance
+    int film_points = 0, film_dropped = 0;   // layered film: layer points used / rejected
     int conform_residual = 0;      // M1.4: boundary edges still encroached after the conforming pass (0 = invariant holds)
     std::vector<int> origin;       // per new point: old point index, -1 for inserted points
     std::vector<char> changed;     // per new point: inserted, or a vertex of a triangle the old mesh did not have
