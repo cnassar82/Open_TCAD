@@ -446,6 +446,26 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                           e.area, e.at.x, e.at.y);
             s += buf;
         }
+        // The regenerated mesh comes from repaired shapes (Clipper output), without the
+        // start-of-call weld: below the resolution or not conforming, it goes once through
+        // the regular path (weld, update with the conforming pass, conserving transfer).
+        double emin = 1e300;
+        for (const Triangle &t : fresh.triangle)
+            for (int k = 0; k < 3; ++k)
+                emin = std::min(emin, std::hypot(fresh.point[t.v[k]].x - fresh.point[t.v[(k + 1) % 3]].x,
+                                                 fresh.point[t.v[k]].y - fresh.point[t.v[(k + 1) % 3]].y));
+        std::snprintf(buf, sizeof buf, ", min edge %.3g A", emin * 1e4);
+        s += buf;
+        if ((emin < 1e-4 || q.significant_negative > 0) && depth < 2) {
+            const std::string again = std::string(out_path) + ".again";
+            char m2[4096] = "";
+            ++depth;
+            const int rc2 = core_call(out_path, again.c_str(), delta_um, min_coupling, 0, geometry, m2, (int)sizeof m2);
+            --depth;
+            if (rc2 == 1) std::rename(again.c_str(), out_path);
+            else std::remove(again.c_str());
+            s += std::string("; resolution re-run: ") + (rc2 == 1 ? m2 : rc2 == 0 ? "no change" : "failed, kept");
+        }
         say(s);
         return 1;
     } catch (const std::exception &e) {

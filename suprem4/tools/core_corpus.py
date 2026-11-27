@@ -44,6 +44,8 @@ SOURCES = {
     "geo_spacer_thin": (E / "m17_weld_20261127/geo_spacer_thin_dump", 1, 5, {}),
     # deposits with their film parameters (layered poly film, cut snap, region merge on the etch-back)
     "geo_spacer_layered": (E / "m17_weld_20261127/geo_spacer_layered_dump", 1, 5, {}),
+    # RIT AdvCmos poly deposit (layered film over the field window; an unused point once orphaned)
+    "advcmos_poly_deposit": (E / "m17_weld_20261127/advcmos_poly_deposit", 1, 5, {}),
 }
 
 

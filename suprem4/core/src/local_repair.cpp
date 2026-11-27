@@ -579,7 +579,7 @@ int collapse_flats(Mesh &m, double eps, std::vector<char> &touched)
 // when it would not be a manifold operation (link condition), would invert or
 // flatten a triangle in SUPREM's float coordinates, or would duplicate one.
 // Boundary codes move with the merged point.  Returns the number of welds.
-int weld_short_edges(Mesh &m, double eps, std::vector<char> &touched)
+int weld_short_edges(Mesh &m, double eps, std::vector<char> &touched, int first_protected = -1)
 {
     int ops = 0;
     std::set<uint64_t> refused;
@@ -594,6 +594,8 @@ int weld_short_edges(Mesh &m, double eps, std::vector<char> &touched)
             for (int k = 0; k < 3; ++k) {
                 const int a = tr.v[k], b = tr.v[(k + 1) % 3];
                 if (refused.count(ekey(a, b))) continue;
+                // points created for this call's events (gap mouths) carry the event's geometry
+                if (first_protected >= 0 && (a >= first_protected || b >= first_protected)) continue;
                 const double l = std::hypot(m.point[b].x - m.point[a].x, m.point[b].y - m.point[a].y);
                 if (l < bl) { bl = l; bp = a; bq = b; }
             }
@@ -608,7 +610,27 @@ int weld_short_edges(Mesh &m, double eps, std::vector<char> &touched)
             return 2 * (int)regs.size() + dom;
         };
         std::array<std::pair<int, int>, 2> tries{{{bp, bq}, {bq, bp}}};   // (keep, merge)
-        if (rank(bq) > rank(bp)) std::swap(tries[0], tries[1]);
+        // the more constrained end stays; on a tie, the collapse that leaves the better
+        // triangles (largest minimum angle of the merged star): a choice by geometry
+        // only, so mirror-image clusters are welded alike (not by scan order)
+        auto quality = [&](int keep, int gone) {
+            double worst = 1e9;
+            for (int t : star[gone]) {
+                Triangle tr = m.triangle[t];
+                bool both = false;
+                for (int v : tr.v) both |= v == keep;
+                if (both) continue;
+                for (int &v : tr.v) if (v == gone) v = keep;
+                for (int k = 0; k < 3; ++k) {
+                    const Point &A = m.point[tr.v[k]], &B = m.point[tr.v[(k + 1) % 3]], &C = m.point[tr.v[(k + 2) % 3]];
+                    const double ux = B.x - A.x, uy = B.y - A.y, vx = C.x - A.x, vy = C.y - A.y;
+                    worst = std::min(worst, std::atan2(std::fabs(ux * vy - uy * vx), ux * vx + uy * vy));
+                }
+            }
+            return worst;
+        };
+        const int rp = rank(bp), rq = rank(bq);
+        if (rq > rp || (rq == rp && quality(bq, bp) > quality(bp, bq))) std::swap(tries[0], tries[1]);
         bool done = false;
         for (auto [keep, gone] : tries) {
             std::set<int> nk, ng, apex;
@@ -691,7 +713,8 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
     std::vector<char> pre_touched(m.point.size(), 0);
     rep.contacts = close_contacts(m, delta / 2, pre_touched);
     rep.contacts += collapse_flats(m, delta / 8, pre_touched);
-    rep.welds = weld_short_edges(m, delta / 10, pre_touched);   // M1.5: nothing below the 1 A resolution
+    const char *wd = std::getenv("SUPREM4_CORE_WELD");
+    rep.welds = wd && std::atof(wd) == 0 ? 0 : weld_short_edges(m, delta / 10, pre_touched, n_in);   // M1.5: nothing below the 1 A resolution (event points kept)
     rep.contacts += rep.welds;
     const int nt = (int)m.triangle.size();
     std::vector<Point> cen(nt);
@@ -735,7 +758,8 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
         // no conforming mesh with edges >= 1 A can follow); it goes to the
         // material across its longest border edge, whichever, at most once, so the
         // tip is blunted where the wedge reaches 1 A
-        const double resolution = delta / 10;
+        const char *bl = std::getenv("SUPREM4_CORE_BLUNT");
+        const double resolution = bl && std::atof(bl) == 0 ? 0.0 : delta / 10;
         std::vector<char> moved(nt, 0);
         for (int round = 0; round < 1000; ++round) {
             int best = -1, to = -2;

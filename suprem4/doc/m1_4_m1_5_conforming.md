@@ -180,6 +180,32 @@ Tiers (`run_geometry_suite.py --tier`):
      of the current triangulation, and no clearance is below the 1 A
      resolution.  The re-run then fires in 2 of ~280 corpus calls.
 
+- Found by the M1.6 RIT runs and the full suite (2026-11-27), each replayed
+  offline from a dump:
+  1. **Orphan points after a layered film** (AdvCmos poly deposit, SubCmos
+     photoresist deposit): the point locator clips to the nearest triangle for
+     points outside the mesh, so layer columns growing sideways off a film's
+     wall at the domain edge were accepted outside the domain; the
+     triangulation left them unused and SUPREM's contract rejected the mesh
+     ("point has no associated node"), so the call fell back to regeneration.
+     Fixes: an exact inside test for layer points, and `update_mesh` drops any
+     point the triangulation leaves unused (a general guard).
+  2. **Regeneration fallback not conforming** (full suite dry1000_120,
+     call 60: four gap-closing events, local repair left an invalid B-rep; the
+     regenerated mesh from Clipper-repaired shapes had a 0.001 A edge and a
+     coupling of -55.8, and SUPREM's time step collapsed).  The regenerated
+     mesh never had the start-of-call weld: below the 1 A resolution or not
+     conforming, it now goes once through the regular update path (local
+     repair, weld, conforming pass, conserving transfer).  The weld also no
+     longer touches points an event created (gap mouths).  dry1000_120
+     completes again (91 calls, all conforming).
+  3. **Gate-edge asymmetry from the weld** (base 1.3 -> 2.0 %, wide080
+     0.3 -> 2.2 %): with both ends of a short edge equally constrained the
+     surviving end was chosen by triangle scan order, so mirror-image
+     clusters at the two gate edges were collapsed differently.  The tie is
+     now broken by geometry: the collapse that leaves the larger minimum
+     angle.  Weld off: 0.72 %; blunting had no effect on it.
+
 ## Results
 
 - Replay corpus (11 sequences, ~280 calls): 11/11 with all hard checks

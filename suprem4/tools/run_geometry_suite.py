@@ -24,7 +24,8 @@ Checks per poly case (acceptance criteria 1-4 of doc/plan_m0_geometry_core.md, s
                core's calls change material areas by < 0.02 % of the growth (WP7 replay of
                every call of rand7_33 and rand7_10); wet 2D cases read 2.10-2.13 from
                the compress model, not from the core.
-  symmetry     left / right sidewall oxide and gate-edge dielectric within 2 %
+  symmetry     left / right sidewall oxide and gate-edge dielectric within 2 %; on the steep
+               flank of the gate-edge wedge, or an equivalent lateral offset <= 2 nm
   dose         boron drift (box measure) |d| < 1e-4, or no worse than 1.5 x the flat
                plain-SUPREM drift of the same recipe (reported as "plain-limited")
 LOCOS: complete, invariants, suprem, conforming, maximum field oxide within 1 % of the core-off run,
@@ -100,6 +101,7 @@ etch nitride all
 """
 
 RATIO, RATIO_TOL = 0.44, 0.05
+SYM_OFFSET_UM = 0.002   # gate-edge symmetry on the wedge flank: lateral offset <= 2 nm (0.2 x grid.oxide 0.01)
 EXPANSION = 2.2   # SUPREM's oxide / consumed volume ratio
 FLAT = 4.0   # a face is planar (1D) when its length >= FLAT x its oxide thickness
 
@@ -337,10 +339,30 @@ def poly_checks(res):
     pairs = [("sidewall_oxide_left_A", "sidewall_oxide_right_A")] + [
         (f"gate_edge_left_{x}_A", f"gate_edge_right_{x}_A") for x in ("0.02", "0.05", "0.10")]
     sym = True
+    offsets = {}
     for a, b in pairs:
         if a in m and b in m and max(m[a], m[b]) > 0:
-            sym = sym and abs(m[a] - m[b]) <= 0.02 * max(m[a], m[b])
+            ok = abs(m[a] - m[b]) <= 0.02 * max(m[a], m[b])
+            # On the steep flank of the gate-edge oxide wedge a thickness difference is a
+            # lateral offset of the wedge: |dt| / slope.  Accept up to SYM_OFFSET_UM (a
+            # fraction of the oxide spacing; finer is below what the mesh resolves).
+            if not ok and a.startswith("gate_edge_left_"):
+                xs = ("0.02", "0.05", "0.10")
+                x = a.split("_")[3]
+                i = xs.index(x)
+                j = i + 1 if i + 1 < len(xs) else i - 1
+                ka, kb = f"gate_edge_left_{xs[j]}_A", f"gate_edge_right_{xs[j]}_A"
+                if ka in m and kb in m:
+                    t_here = 0.5 * (m[a] + m[b])
+                    t_there = 0.5 * (m[ka] + m[kb])
+                    slope = abs(t_here - t_there) / (1e4 * abs(float(xs[j]) - float(x)))   # A per A
+                    if slope > 0:
+                        off_um = abs(m[a] - m[b]) / slope * 1e-4
+                        offsets[x] = off_um
+                        ok = off_um <= SYM_OFFSET_UM
+            sym = sym and ok
     c["symmetry"] = sym
+    res["symmetry_edge_offset_um"] = offsets
     drift = m.get("inventory_5_rel_change")
     plain = f.get("inventory_5_rel_change") if f else None
     if res.get("params", {}).get("mini"):   # no plain-SUPREM reference: the core's own conservation

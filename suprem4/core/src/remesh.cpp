@@ -2119,10 +2119,19 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                 const Point x = snap({m.point[v].x + ns.x / nl * k * sv, m.point[v].y + ns.y / nl * k * sv});
                 double b[3];
                 const int t = floc.locate(x, b);
-                const bool inside = t >= 0 && m.triangle[t].region == o.film_region && std::min({b[0], b[1], b[2]}) >= -1e-9;
+                // the locator clips to the nearest triangle for points outside the mesh: test exactly
+                bool inside = t >= 0 && m.triangle[t].region == o.film_region;
+                if (inside) {
+                    const Triangle &tt = m.triangle[t];
+                    for (int e = 0; e < 3 && inside; ++e)
+                        inside = cross(m.point[tt.v[e]], m.point[tt.v[(e + 1) % 3]], x) >= 0;
+                }
                 const double rl = std::max(0.45 * lat[v], 2 * o.min_split_length);
                 if (!inside || near_chain(x, std::max(0.45 * sv, 2 * o.min_split_length)) || !clear_of_seeds(x, rl)) { ++rep.film_dropped; continue; }
                 cells[ck((long)std::floor(x.x / cs), (long)std::floor(x.y / cs))].push_back({x, rl});
+                if (const char *tr = std::getenv("CORE_FILM_TRACE"); tr && std::fabs(x.x - std::atof(tr)) < 0.02)
+                    std::fprintf(stderr, "film seed %zu (%.7f, %.7f) from vertex %d (%.7f, %.7f) k %d step %.4g lat %.4g\n", g.P.size(),
+                                 x.x, x.y, v, m.point[v].x, m.point[v].y, k, sv, lat[v]);
                 g.P.push_back(x);
                 layer.push_back((int)g.P.size() - 1);
                 ++rep.film_points;
@@ -2370,11 +2379,38 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
     rep.notes.insert(rep.notes.end(), rr.notes.begin(), rr.notes.end());
 
     lap("assemble");
+    // A working point the triangulation left unused (a candidate in a part it did not
+    // mesh, a coincident duplicate) would reach SUPREM as a point without a node:
+    // unreferenced points are dropped, triangles and nodes renumbered.
+    std::vector<int> pid = w.pid;
+    {
+        std::vector<int> renum(out.point.size(), -1);
+        for (const Triangle &t : out.triangle)
+            for (int v : t.v) renum[v] = 0;
+        int n = 0;
+        for (int &r : renum) r = r == 0 ? n++ : -1;
+        if (n < (int)out.point.size()) {
+            rep.notes.push_back(std::to_string(out.point.size() - n) + " unused points dropped");
+            std::vector<Point> pts(n);
+            std::vector<int> pidn(n);
+            for (size_t i = 0; i < out.point.size(); ++i)
+                if (renum[i] >= 0) { pts[renum[i]] = out.point[i]; pidn[renum[i]] = pid[i]; }
+            for (Triangle &t : out.triangle)
+                for (int &v : t.v) v = renum[v];
+            std::vector<Node> nodes;
+            for (Node nd : out.node)
+                if (renum[nd.point] >= 0) { nd.point = renum[nd.point]; nodes.push_back(nd); }
+            out.point = std::move(pts);
+            out.node = std::move(nodes);
+            out.rebuild_index();
+            pid = std::move(pidn);
+        }
+    }
     // 6. bookkeeping: origin of every point, points whose neighbourhood changed
     rep.origin.assign(out.point.size(), -1);
     rep.changed.assign(out.point.size(), 0);
     for (size_t i = 0; i < out.point.size(); ++i) {
-        int p = w.pid[i];
+        int p = pid[i];
         if (p >= 0 && p < n0) rep.origin[i] = p; else rep.changed[i] = 1;
     }
     std::set<std::array<int, 4>> old_tri;

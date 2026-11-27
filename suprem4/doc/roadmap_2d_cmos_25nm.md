@@ -56,6 +56,7 @@ months) of focused work; rough, for planning only.
 | Feature | Status | Effort |
 |---|---|---|
 | Analytic Pearson tables (SRIM-based for missing pairs) | partial (P-in-nitride done) | S |
+| Dual-Pearson implant model, tables calibrated to SRIM (next work, 2026-11-27) | missing | M |
 | Tilt/rotation, halo/pocket (dual-Pearson or MC) | missing | M |
 | Monte Carlo / BCA implant with channeling | missing | L |
 | Damage, amorphization, pre-amorphization (Ge/Si PAI) | partial (damage option) | M |
@@ -138,6 +139,29 @@ Rough total: a multi-year effort at full scope; Phases 0-1 deliver usable value 
 - Scope creep into 3D; keep it an explicit separate decision.
 
 ## 8. Immediate next steps
+
+Next set of work (user, 2026-11-27), after the M1.6 RIT runs:
+
+- **Dual-Pearson implants calibrated to SRIM.**  SUPREM-IV.GS here has
+  Gaussian and single Pearson only.  (a) Add the dual-Pearson profile
+  (two Pearson IV functions, a dose ratio between them; lateral straggle per
+  component) to `src/implant`, including tilt/rotation through the existing
+  lateral model.  (b) Build the tables from SRIM: for every ion / target
+  (Si, SiO2, Si3N4, poly, resist; B, BF2, P, As, Sb, In, Ge, C, F, N) and
+  energy grid, fit the first four moments (Rp, dRp, skewness, kurtosis) and
+  the lateral straggle to SRIM range distributions (the Wine / bwrap sandbox
+  already used for the P-in-nitride table).  Caveat to keep in view: SRIM is
+  an amorphous-target code, so it calibrates the primary (random) Pearson
+  well but has no channeling; the second (channeling-tail) Pearson and its
+  dose fraction need crystalline data: literature SIMS-based tables, or a
+  crystalline binary-collision code later.  (c) Verification: SUPREM profile
+  vs. the SRIM histogram for each fitted pair (dose, Rp, depth at 1e17 / 1e16),
+  a regression test per table, and the RIT implants re-run.
+- **Advanced diffusion** (doc/advanced_diffusion_models.md): implant damage
+  "+n" initial condition, {311} two-moment model, reaction-table machinery
+  with boron-interstitial clusters as its first user.
+
+Earlier list:
 1. Finish the AdvCmos 0.25 um flow (geometric re-ox run) and commit the production changes.
 2. OED benchmark in SUPREM-IV (point-defect model on, buried boron marker under dry oxidation).
 3. M0 geometry-core prototype scoping note (data model, mesher choice, field-transfer method) for

@@ -1,0 +1,383 @@
+{
+ "title": "RIT Advanced CMOS (AdvCmos2014, 0.25 um) process flow",
+ "pdf": "rit_process/AdvCmos2014_0p25um.pdf",
+ "pdf_note": "RIT slides (Dr. Lynn Fuller). Page numbers as cited in decks/advcmos2014/README.md. Some furnace soaks of the deck are calibrated to the slide thicknesses (pad oxide 51 min, recessed oxide 22 min, gate oxide final O2 12 min, see the README); TiSi2 salicide is not modeled.",
+ "layout": "Assumed masks: field windows x = -0.1-0.3, 1.5-1.9, 8.5-9.6; body-tie active x = 0.3-1.5; device active x = 1.9-8.5; gate centred at x = 5.0 (drawn 0.5 um); probes body 0.9, source 3.9, channel 5.0, drain 6.1.",
+ "zoom": [
+  3.0,
+  7.0,
+  -1.2,
+  0.8
+ ],
+ "tolerance_agree": 0.1,
+ "tolerance_close": 0.25,
+ "steps": {
+  "initial": {
+   "title": "Starting substrate",
+   "pages": [
+    6
+   ],
+   "objective": "Define the (100) p-type substrate (10 ohm-cm, boron 1.3e15 cm^-3) and the simulation grid.",
+   "measure": []
+  },
+  "pad": {
+   "title": "Pad oxide (recipe 250)",
+   "pages": [
+    22,
+    23
+   ],
+   "objective": "Grow the 500 A pad oxide in dry O2 at 1000 C (soak calibrated to 51 min).",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 5.0,
+     "nominal_um": 0.05,
+     "label": "pad oxide at the channel"
+    }
+   ]
+  },
+  "active_mask": {
+   "title": "Nitride and active mask",
+   "pages": [
+    24
+   ],
+   "objective": "Deposit 1500 A nitride and open the field windows.",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "nitride",
+     "x": 5.0,
+     "nominal_um": 0.15,
+     "label": "nitride on the active area"
+    }
+   ],
+   "detail": [
+    8.1,
+    8.9,
+    -0.6,
+    0.5
+   ]
+  },
+  "first_oxide": {
+   "title": "First recessed oxide",
+   "pages": [
+    36,
+    37
+   ],
+   "objective": "Grow the first 3650 A thermal oxide in the field windows (wet 1100 C, 22 min).",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 9.0,
+     "nominal_um": 0.365,
+     "label": "field oxide (x = 9.0)"
+    }
+   ],
+   "detail": [
+    8.1,
+    8.9,
+    -0.6,
+    0.5
+   ]
+  },
+  "recessed_oxide": {
+   "title": "Recessed oxide (strip and regrow)",
+   "pages": [
+    38,
+    39
+   ],
+   "objective": "Strip the first oxide and regrow 3650 A, recessing the field oxide into the silicon.",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 9.0,
+     "nominal_um": 0.365,
+     "label": "field oxide (x = 9.0)"
+    }
+   ],
+   "detail": [
+    8.1,
+    8.9,
+    -0.6,
+    0.5
+   ]
+  },
+  "wells": {
+   "title": "Well implants, nitride strip and well drive",
+   "pages": [
+    20,
+    40,
+    42,
+    43
+   ],
+   "objective": "Implant the well (NMOS: B 8e13 cm^-2 at 80 keV; PMOS: P 3e13 cm^-2 at 170 keV), strip the nitride (hot phosphoric) and drive in N2 at 1100 C for 6 h.",
+   "measure": [
+    {
+     "kind": "junction",
+     "x": 5.0,
+     "devices": [
+      "pmos"
+     ],
+     "label": "n-well junction depth at the channel"
+    },
+    {
+     "kind": "depth_to",
+     "x": 5.0,
+     "level_cm3": 2600000000000000.0,
+     "devices": [
+      "nmos"
+     ],
+     "label": "p-well depth (net doping down to 2x the 1.3e15 substrate)"
+    },
+    {
+     "kind": "doping",
+     "x": 5.0,
+     "depth_um": 0.5,
+     "label": "well net doping 0.5 um below the surface"
+    }
+   ],
+   "detail": [
+    8.1,
+    8.9,
+    -0.6,
+    0.5
+   ]
+  },
+  "threshold": {
+   "title": "Threshold-adjust implant",
+   "pages": [
+    48,
+    51,
+    53
+   ],
+   "objective": "Implant the threshold adjust through the pad oxide (NMOS: B 3e12 cm^-2 at 30 keV; PMOS: P 3.5e12 cm^-2 at 60 keV).",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 5.0,
+     "nominal_um": 0.05,
+     "label": "pad oxide at the channel"
+    }
+   ],
+   "detail": [
+    8.1,
+    8.9,
+    -0.6,
+    0.5
+   ]
+  },
+  "gate_oxide": {
+   "title": "Gate oxide (recipe 213)",
+   "pages": [
+    55,
+    56,
+    57,
+    58
+   ],
+   "objective": "Remove the pad oxide (10:1 BOE, 600 A) and grow the 100 A gate oxide (900 C; O2 / N2O / O2, final soak calibrated to 12 min).",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 5.0,
+     "nominal_um": 0.01,
+     "label": "gate oxide"
+    }
+   ]
+  },
+  "poly": {
+   "title": "Polysilicon deposition",
+   "pages": [
+    63
+   ],
+   "objective": "Deposit 4000 A undoped polysilicon.",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "poly",
+     "x": 5.0,
+     "nominal_um": 0.4,
+     "label": "polysilicon"
+    }
+   ]
+  },
+  "gate": {
+   "title": "Poly gate etch",
+   "pages": [
+    65,
+    66
+   ],
+   "objective": "Pattern the gate centred at x = 5.0. The deck draws 0.5 um (L min, p.4); the slides give 0.40 um as etched, so the gate length is compared with 0.40 um.",
+   "measure": [
+    {
+     "kind": "width",
+     "material": "poly",
+     "y_above_um": 0.02,
+     "x_range": [
+      3.5,
+      6.5
+     ],
+     "nominal_um": 0.4,
+     "label": "gate length"
+    },
+    {
+     "kind": "thickness",
+     "material": "poly",
+     "x": 5.0,
+     "nominal_um": 0.4,
+     "label": "gate polysilicon"
+    }
+   ]
+  },
+  "reox": {
+   "title": "Poly re-oxidation (recipe 250)",
+   "pages": [
+    74
+   ],
+   "objective": "Re-oxidize the gate (nominal 500 A); in this deck the vertical model does not oxidize the poly itself. Known limitation: the deck's vertical oxidation model does not oxidize polysilicon, so the poly top keeps only its native oxide (the --poly-reox geometric deck variant or poly oxidation through the geometry core would grow it).",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 3.9,
+     "layer": "first",
+     "nominal_um": 0.05,
+     "label": "re-oxidation oxide over the source"
+    },
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 5.0,
+     "layer": "first",
+     "nominal_um": 0.05,
+     "label": "re-oxidation oxide on the poly top"
+    }
+   ]
+  },
+  "ldd": {
+   "title": "LDD implants",
+   "pages": [
+    76,
+    80
+   ],
+   "objective": "Implant the lightly doped drains (p-LDD: B 4e13 cm^-2 at 50 keV; n-LDD: P 4e13 cm^-2 at 60 keV).",
+   "measure": [
+    {
+     "kind": "junction",
+     "x": 3.9,
+     "label": "LDD / source junction depth at the source probe"
+    }
+   ]
+  },
+  "spacers": {
+   "title": "Nitride spacers",
+   "pages": [
+    83,
+    84,
+    85
+   ],
+   "objective": "Deposit 3500 A LPCVD nitride and etch it back vertically (0.37 um), leaving ~0.3 um wide spacers.",
+   "measure": [
+    {
+     "kind": "width",
+     "material": "nitride",
+     "y_above_um": 0.05,
+     "x_range": [
+      3.8,
+      4.8
+     ],
+     "nominal_um": 0.3,
+     "label": "left spacer width"
+    }
+   ]
+  },
+  "source_drain": {
+   "title": "Source / drain implants",
+   "pages": [
+    88,
+    89,
+    90,
+    91,
+    92
+   ],
+   "objective": "Implant the heavy source/drain (N+: P 4e15 cm^-2 at 60 keV; P+: B 4e15 cm^-2 at 50 keV) with the gate open (n+ poly NMOS, p+ poly PMOS).",
+   "measure": [
+    {
+     "kind": "junction",
+     "x": 3.9,
+     "label": "source junction depth (as implanted)"
+    }
+   ]
+  },
+  "annealed": {
+   "title": "Source / drain anneal (recipe 284)",
+   "pages": [
+    95
+   ],
+   "objective": "Anneal in N2 at 1000 C for 20 min.",
+   "measure": [
+    {
+     "kind": "junction",
+     "x": 3.9,
+     "label": "source junction depth"
+    },
+    {
+     "kind": "junction",
+     "x": 6.1,
+     "label": "drain junction depth"
+    }
+   ]
+  },
+  "contacts": {
+   "title": "Inter-level oxide and contacts",
+   "pages": [
+    105,
+    106
+   ],
+   "objective": "Deposit 5000 A PECVD TEOS oxide and open the contacts (TiSi2 salicide of pp. 96-103 not modeled).",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "oxide",
+     "x": 3.0,
+     "nominal_um": 0.5,
+     "layer": "first",
+     "label": "inter-level oxide over the active area (x = 3.0)"
+    }
+   ]
+  },
+  "metal1": {
+   "title": "Contacts filled and metal 1",
+   "pages": [
+    110,
+    117
+   ],
+   "objective": "Fill the contacts (aluminium in place of the W plugs) and pattern metal 1.",
+   "measure": [
+    {
+     "kind": "thickness",
+     "material": "aluminum",
+     "x": 3.9,
+     "layer": "first",
+     "label": "aluminium over the source contact"
+    }
+   ]
+  }
+ },
+ "overview": [
+  -0.1,
+  9.6,
+  -1.0,
+  1.4
+ ],
+ "detail": [
+  4.45,
+  5.05,
+  -0.6,
+  0.25
+ ]
+}

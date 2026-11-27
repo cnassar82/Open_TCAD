@@ -116,7 +116,7 @@ class ReportRenderer:
 
     def structure_figure(self, args, opts):
         if len(args) != 1:
-            raise ValueError("Use @structure FILE with optional field= and scale=.")
+            raise ValueError("Use @structure FILE with optional field=, scale=, mesh=1 and window=x0,x1,y0,y1.")
         structure = self.structure(args[0])
         import numpy as np
         from matplotlib import colormaps
@@ -144,9 +144,15 @@ class ReportRenderer:
         else:
             artist = ax.tripcolor(mesh, facecolors=values, cmap="viridis", shading="flat")
             figure.colorbar(artist, ax=ax, label=label)
+        if opts.get("mesh", "0") not in {"0", "false", "no"}:   # the mesh itself
+            ax.triplot(mesh, color="black", lw=.12, alpha=.55)
         ax.set_xlabel("X (µm)")
         ax.set_ylabel("Y (µm)")
         ax.set_aspect("equal", adjustable="box")
+        if "window" in opts:   # window=x0,x1,y0,y1 (µm): a close-up
+            x0, x1, y0, y1 = self.coordinates(opts["window"].split(","))
+            ax.set_xlim(x0, x1)
+            ax.set_ylim(y0, y1)
         ax.invert_yaxis()
         return self.figure(figure, opts.get("title", f"{structure.path.name} · {label}"))
 
@@ -286,7 +292,7 @@ class ReportRenderer:
             args, opts = [], {}
             for token in tokens:
                 key, separator, value = token.partition("=")
-                if separator and key in {"field", "scale", "samples", "title", "unit"}:
+                if separator and key in {"field", "scale", "samples", "title", "unit", "mesh", "window"}:
                     if key in opts or not value:
                         raise ValueError(f"Enter one value for {key}.")
                     opts[key] = value
