@@ -15,10 +15,10 @@
 //     triangles labelled by flood fill from the region loops.
 //  5. Mmg2d remesh of the non-film part with all chain edges and film
 //     triangles required; isotropic size from the old mesh's size field.
-//  6. Delaunay edge flips inside regions, then local encroachment repair
-//     (Ruppert): boundary/interface edges whose opposite angle exceeds
-//     encroach_angle are split at their midpoint (in the mesh and the chain)
-//     and flips restore the Delaunay property; repeated until none is left.
+//  6. M1.4 conforming pass: Delaunay edge flips inside regions, then
+//     boundary/interface edges whose opposite angle exceeds conform_angle are
+//     split (perpendicular foot, concentric shells at small corners) and
+//     flips restore the Delaunay property; repeated until none is left.
 // Node values are allocated (zero) but not transferred: that is WP4.
 #pragma once
 #include <map>
@@ -40,9 +40,8 @@ struct RemeshOptions {
     int film_layers = 2;              // layers across a film ...
     double film_min_layer = 0.002;    // ... each at least this thick (um)
     double film_max_angle = 100;      // deg: film triangles above this are left to Mmg
-    double encroach_angle = 91;       // deg
-    int encroach_rounds = 50;
-    double min_split_length = 1e-5;   // um: Ruppert termination guard; also ~100 float ulps (SUPREM stores float cm)
+    double conform_angle = 90.5;      // deg: M1.4 conforming pass (no negative box coupling)
+    double min_split_length = 1e-4;   // um: the conforming pass creates no edge below 1 A (M1.5)
     int mmg_passes = 2;
     bool mmg = true;
     bool float_cm_grid = false;       // create points on SUPREM's coordinate grid (float cm)
@@ -85,9 +84,10 @@ class SizeField;
 //    grow x the reference area there gets a point (midpoint of its longest
 //    edge, or its centroid when that edge is a boundary);
 //  - constrained Delaunay triangulation of the kept and inserted points with
-//    the chains as constraints, then the WP3 encroachment repair, limited to
-//    encroachment the update introduced and to splits not finer than the
-//    reference's finest spacing.
+//    the chains as constraints, then the M1.4 conforming pass (the same as
+//    remesh step 6, no exemptions): every region boundary-conforming
+//    Delaunay, whoever made the encroachment.  The insertion / removal rules
+//    (reject_encroaching) only prevent work for it.
 // The B-rep is kept exactly apart from the tol-bounded vertex removals.
 struct UpdateOptions {
     double near = 1.0 / 3;         // x finest: interior points this close to a chain / each other are removed
@@ -98,10 +98,8 @@ struct UpdateOptions {
     int rounds = 8;                // interior insertion rounds
     double scale = 1.0, hmin = 2e-4, hmax = 0.5;   // size fields (um)
     double solution_decades = 0;   // area field: dopant adaptation as in WP3 (0: off)
-    double encroach_angle = 91;    // deg: only encroachment the update introduced is repaired ...
-    int encroach_rounds = 50;
-    double encroach_budget = 0.05; // ... with at most this fraction x points splits (min 100)
-    double min_split_length = 1e-5;   // um; encroachment splits also stop at hmin (features below it are events)
+    double encroach_angle = 91;    // deg: prevention rules (reject_encroaching); the pass uses conform_angle
+    double min_split_length = 1e-4;   // um: the conforming pass creates no edge below this (1 A, M1.5 criterion)
     bool float_cm_grid = false;    // inserted points on SUPREM's float cm grid
     bool timing = false;           // stage times as notes
     std::map<int, double> min_size; // material -> lower bound of its target sizes (um), e.g. SiO2: SUPREM's grid.oxide
@@ -130,12 +128,22 @@ struct UpdateOptions {
     // are refined by longest-edge bisection (graded to the boundary), since
     // the flow's Newton solve stalls on needles.  0: off.
     double flow_min_angle = 15;
+    // M1.4: interior points inside the diametral circle of a boundary segment
+    // (seeing it under more than encroach_angle) are not inserted (Ruppert).
+    bool reject_encroaching = true;
+    // M1.4 conforming pass (end of every update): boundary/interface edges
+    // seen under more than conform_angle are split, at most conform_budget x
+    // points splits (min 1000); see Quality / UpdateReport::conform_residual.
+    double conform_angle = 90.5;
+    double conform_budget = 0.5;
 };
 
 struct UpdateReport {
     int interface_points = 0, interface_inserted = 0;
     int kept = 0, removed_interior = 0, removed_boundary = 0, inserted_boundary = 0, inserted_interior = 0;
     int encroach_splits = 0, flips = 0, new_triangles = 0;
+    int encroach_rejected = 0;     // M1.4: candidate points not inserted (inside a segment's diametral circle)
+    int conform_residual = 0;      // M1.4: boundary edges still encroached after the conforming pass (0 = invariant holds)
     std::vector<int> origin;       // per new point: old point index, -1 for inserted points
     std::vector<char> changed;     // per new point: inserted, or a vertex of a triangle the old mesh did not have
     std::vector<std::string> notes;

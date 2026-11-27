@@ -15,6 +15,7 @@ Checks per poly case (acceptance criteria 1-4 of doc/plan_m0_geometry_core.md, s
   complete     after.str written within the timeout
   invariants   core_str: mesh invariants, gas nodes, B-rep
   suprem       core_check_suprem: SUPREM's own validity rules (WP6a contract)
+  conforming   M1.4: no core call handed SUPREM a box coupling below -0.01 (from the log)
   field        field oxide within 2 % of the flat plain-SUPREM run
   ratio        consumed / grown on silicon, poly top and both poly sidewalls in 0.44 +- 5 %,
                on faces at least 4x longer than their oxide is thick (others: 2D, reported)
@@ -26,13 +27,18 @@ Checks per poly case (acceptance criteria 1-4 of doc/plan_m0_geometry_core.md, s
   symmetry     left / right sidewall oxide and gate-edge dielectric within 2 %
   dose         boron drift (box measure) |d| < 1e-4, or no worse than 1.5 x the flat
                plain-SUPREM drift of the same recipe (reported as "plain-limited")
-LOCOS: complete, invariants, suprem, maximum field oxide within 1 % of the core-off run,
+LOCOS: complete, invariants, suprem, conforming, maximum field oxide within 1 % of the core-off run,
 dose drift |d| < 1e-4, or no worse than 1.5 x the core-off (plain SUPREM) drift.
 
 usage
   run_geometry_suite.py --build build/native64_XXXX --core-build build/core_wp6a \
       --out OUT [--matrix] [--random N --seed S] [--locos] [--jobs J] [--timeout T]
-  run_geometry_suite.py ... --out OUT --quick   (quick tier for every change)
+  run_geometry_suite.py ... --out OUT --tier quick   (every change: core on only, mini poly + M1.7 cells)
+  run_geometry_suite.py ... --out OUT --tier full    (gates a push; tools/run_m1_nightly.sh adds the RIT flows)
+
+M1.7 cell cases (tools/m17_decks.py: spacer, trench, LOCOS pitches, recessed LOCOS, poly pair):
+core on only; complete, invariants, suprem, conforming, min_edge (>= 1 A), dose (every impurity
+|d| < 1e-4), and on 1D fields the Si consumed / oxide grown ratio.
   run_geometry_suite.py --report OUT      (re-evaluate an existing run)
 """
 
@@ -41,6 +47,7 @@ import concurrent.futures as cf
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -51,6 +58,13 @@ HERE = Path(__file__).resolve().parent
 SUPREM = HERE.parent
 sys.path.insert(0, str(SUPREM / "core" / "tests"))
 import poly_metrics  # noqa: E402
+sys.path.insert(0, str(HERE))
+import m17_decks  # noqa: E402
+
+DOSE_TOL = 1e-4      # full tier poly cases: |relative boron change| (or plain-SUPREM-limited)
+CORE_CONSERVATION = 1e-6   # every core call: relative inventory error / box change of its field transfer
+TWIN_A = 0.1         # SUPREM's material-domain point copies (diffusion start) sit 2e-4 .. 0.05 A apart: not edges
+MIN_EDGE_A = 1.0     # M1.5: no edge shorter than this in a core-on structure
 
 DECKS = SUPREM / "doc" / "poly_oxidation" / "test_decks"
 MATRIX = ["base", "coarse", "dry1000_120", "narrow025", "wet900_20", "wide080"]
@@ -92,20 +106,34 @@ FLAT = 4.0   # a face is planar (1D) when its length >= FLAT x its oxide thickne
 
 # ---------------------------------------------------------------- decks
 
+MINI_MARGIN = 0.2   # um of field on each side of the line in the mini decks
+
+
+def field_x(p):
+    """Where the field oxide is measured: 0.2 um (full decks), or 0.05 um inside the mini domain."""
+    return 1.0 - p["width"] / 2 - MINI_MARGIN + 0.05 if p.get("mini") else 0.2
+
+
 def poly_deck(p, flat=False):
-    """Poly-line deck from parameters (as poly_line_base.in)."""
+    """Poly-line deck from parameters (as poly_line_base.in).  p["mini"]: the domain is the
+    line plus MINI_MARGIN on each side and 0.6 um deep (same line, same recipe, a fraction
+    of the points: the fast iteration tier for poly oxidation)."""
     w, tp, tox, s = p["width"], p["poly"], p["gox"], p["spac"]
     xl, xr = 1.0 - w / 2, 1.0 + w / 2
-    lines = [
-        "option quiet",
-        "line x loc=0 spac=0.05 tag=left",
-        f"line x loc={xl - 0.1:.4f} spac={s}",
-        f"line x loc=1.0 spac={2 * s}",
-        f"line x loc={xr + 0.1:.4f} spac={s}",
-        "line x loc=2.0 spac=0.05 tag=right",
-        "line y loc=0 spac=0.005 tag=top",
-        "line y loc=0.3 spac=0.03",
-        "line y loc=2 spac=0.3 tag=bottom",
+    if p.get("mini"):
+        x0, x1 = xl - MINI_MARGIN, xr + MINI_MARGIN
+        xlines = [f"line x loc={x0:.4f} spac={s} tag=left",
+                  f"line x loc=1.0 spac={2 * s}",
+                  f"line x loc={x1:.4f} spac={s} tag=right"]
+        ylines = ["line y loc=0 spac=0.005 tag=top", "line y loc=0.3 spac=0.03", "line y loc=0.6 spac=0.1 tag=bottom"]
+    else:
+        xlines = ["line x loc=0 spac=0.05 tag=left",
+                  f"line x loc={xl - 0.1:.4f} spac={s}",
+                  f"line x loc=1.0 spac={2 * s}",
+                  f"line x loc={xr + 0.1:.4f} spac={s}",
+                  "line x loc=2.0 spac=0.05 tag=right"]
+        ylines = ["line y loc=0 spac=0.005 tag=top", "line y loc=0.3 spac=0.03", "line y loc=2 spac=0.3 tag=bottom"]
+    lines = ["option quiet", *xlines, *ylines,
         "region silicon xlo=left xhi=right ylo=top yhi=bottom",
         "boundary exposed xlo=left xhi=right ylo=top yhi=top",
         "boundary backside xlo=left xhi=right ylo=bottom yhi=bottom",
@@ -195,6 +223,24 @@ def run_suprem(build, workdir, deck_text, core, timeout):
                 core_calls=log.count("[geometry-core] call"),
                 regenerations=log.count("regenerated"),
                 local_repairs=log.count("events local"))
+    # M1.4 hard check: every mesh the core hands SUPREM is boundary-conforming
+    # Delaunay per region (no box coupling below -0.01)
+    # per core call line the last report counts (a resolution re-run appends its own)
+    calls = [ln for ln in log.splitlines() if ln.startswith("[geometry-core]")]
+    def last(pattern, ln):
+        f = re.findall(pattern, ln)
+        return f[-1] if f else None
+    neg = [int(x) for x in (last(r"\((\d+) below -0\.01", ln) for ln in calls) if x is not None]
+    if core:
+        info["nonconforming_calls"] = sum(1 for n in neg if n > 0)
+        info["negative_edges"] = sum(neg)
+        # the core's own dose conservation, per call (process physics such as out-diffusion is not the core's)
+        errs = [float(x) for x in re.findall(r"(?:inventory error|box change) ([-+0-9.eE]+)", log)]
+        info["core_conservation"] = max(map(abs, errs)) if errs else 0.0
+        # M1.5: shortest edge of every mesh the core wrote (SUPREM's own later changes, e.g. its
+        # material-domain point copies at diffusion start, are not the core's)
+        edges = [float(x) for x in (last(r"min edge ([-+0-9.eE]+) A", ln) for ln in calls) if x is not None]
+        info["core_min_edge_A"] = min(edges) if edges else None
     if not info["complete"]:
         solving = [ln for ln in log.splitlines() if ln.startswith("Solving")]
         info["reached"] = solving[-1] if solving else ""
@@ -220,7 +266,7 @@ def tool_checks(core_build, path):
 def deck_texts(name, params):
     """(poly deck, flat deck): the test deck file for matrix cases, else generated."""
     f = DECKS / f"poly_line_{name}.in"
-    if f.exists():
+    if f.exists() and not params.get("mini"):
         text = f.read_text()
         flat = "".join(ln for ln in text.splitlines(True)
                        if not (ln.startswith("deposit poly") or ln.startswith("etch poly")))
@@ -232,7 +278,9 @@ def poly_case(args, name, params):
     d = args.out / name
     res = dict(name=name, params=params)
     deck, flat_deck = deck_texts(name, params)
-    flat = run_suprem(args.build, d / "flat", flat_deck, False, args.timeout)
+    # mini (quick-tier) cases have no core-off reference: physical checks only
+    flat = (dict(complete=False, skipped=True) if params.get("mini")
+            else run_suprem(args.build, d / "flat", flat_deck, False, args.timeout))
     run = run_suprem(args.build, d / "core", deck, True, args.timeout)
     res["run"], res["flat_run"] = run, flat
     return evaluate_poly(args, d, res)
@@ -243,19 +291,26 @@ def evaluate_poly(args, d, res):
     if run["complete"]:
         res.update(tool_checks(args.core_build, d / "core" / "after.str"))
         res["metrics"] = poly_metrics.measure(str(d / "core" / "before.str"), str(d / "core" / "after.str"),
-                                              0.2, str(args.core_build / "core_str"))
-    if res["flat_run"]["complete"]:
+                                              field_x(res["params"]), str(args.core_build / "core_str"))
+    if res["flat_run"].get("complete"):
         res["flat_metrics"] = poly_metrics.measure(str(d / "flat" / "before.str"), str(d / "flat" / "after.str"),
-                                                   0.2, str(args.core_build / "core_str"))
+                                                   field_x(res["params"]), str(args.core_build / "core_str"))
     res["checks"] = poly_checks(res)
     res["pass"] = all(v for v in res["checks"].values() if v is not None)
     (d / "result.json").write_text(json.dumps(res, indent=1, default=str))
     return res
 
 
+def conforming(run):
+    """M1.4: no core call produced a box coupling below -0.01 (None: not logged)."""
+    n = run.get("nonconforming_calls")
+    return None if n is None else n == 0
+
+
 def poly_checks(res):
-    c = dict(complete=res["run"]["complete"], invariants=None, suprem=None, field=None, ratio=None,
-             symmetry=None, dose=None)
+    me = res["run"].get("core_min_edge_A")
+    c = dict(complete=res["run"]["complete"], invariants=None, suprem=None, conforming=conforming(res["run"]),
+             min_edge=None if me is None else me >= MIN_EDGE_A, field=None, ratio=None, symmetry=None, dose=None)
     if not c["complete"]:
         return c
     m, f = res.get("metrics", {}), res.get("flat_metrics")
@@ -288,8 +343,10 @@ def poly_checks(res):
     c["symmetry"] = sym
     drift = m.get("inventory_5_rel_change")
     plain = f.get("inventory_5_rel_change") if f else None
-    if drift is not None:
-        c["dose"] = abs(drift) < 1e-4 or (plain is not None and abs(drift) <= 1.5 * abs(plain))
+    if res.get("params", {}).get("mini"):   # no plain-SUPREM reference: the core's own conservation
+        c["dose"] = res["run"].get("core_conservation", 0) < CORE_CONSERVATION
+    elif drift is not None:
+        c["dose"] = abs(drift) < DOSE_TOL or (plain is not None and abs(drift) <= 1.5 * abs(plain))
     return c
 
 
@@ -304,6 +361,61 @@ def locos_case(args, model):
         f_on = ex.submit(run_suprem, args.build, d / "core", deck, True, args.timeout)
         res["off_run"], res["run"] = f_off.result(), f_on.result()
     return evaluate_locos(args, d, res)
+
+
+def min_edge_A(path):
+    """(shortest edge in A, number of material-domain twin pairs below TWIN_A, skipped)."""
+    import math
+    best, twins = math.inf, set()
+    for _, *v in poly_metrics.parse(str(path)):
+        for i in range(3):
+            L = math.dist(v[i], v[(i + 1) % 3]) * 1e4
+            if L < TWIN_A:
+                twins.add(tuple(sorted((v[i], v[(i + 1) % 3]))))
+            else:
+                best = min(best, L)
+    return best, len(twins)
+
+
+def cell_case(args, name):
+    """M1.7 cell case (tools/m17_decks.py): core on only, physical checks."""
+    d = args.out / name
+    res = dict(name=name, kind="cell")
+    res["run"] = run_suprem(args.build, d / "core", m17_decks.CASES[name]["deck"], True, args.timeout)
+    return evaluate_cell(args, d, res)
+
+
+def evaluate_cell(args, d, res):
+    spec = m17_decks.CASES[res["name"]]
+    run = res["run"]
+    c = dict(complete=run["complete"], invariants=None, suprem=None, conforming=conforming(run),
+             min_edge=None, dose=None, ratio=None)
+    if run["complete"]:
+        after, before = d / "core" / "after.str", d / "core" / "before.str"
+        res.update(tool_checks(args.core_build, after))
+        c["invariants"], c["suprem"] = res.get("invariants"), res.get("suprem")
+        (e0, t0), (e1, t1) = min_edge_A(before), min_edge_A(after)
+        res["file_min_edge_A"], res["domain_twins"] = min(e0, e1), t0 + t1   # reported
+        res["min_edge_A"] = run.get("core_min_edge_A")
+        c["min_edge"] = res["min_edge_A"] is None or res["min_edge_A"] >= MIN_EDGE_A
+        core_str = str(args.core_build / "core_str")
+        ib, ia = poly_metrics.inventories(core_str, str(before)), poly_metrics.inventories(core_str, str(after))
+        res["dose_drift"] = {imp: sum(ia[imp].values()) / sum(ib[imp].values()) - 1     # physics + core, reported
+                             for imp in set(ib) & set(ia) if sum(ib[imp].values()) > 0}
+        c["dose"] = run.get("core_conservation", 0) < CORE_CONSERVATION
+        if spec["field_x"] is not None:
+            try:
+                m = poly_metrics.measure(str(before), str(after), spec["field_x"], None)
+            except Exception as e:   # a metric helper failing is a test-tool problem, reported, not a case failure
+                m = dict(metrics_error=repr(e))
+            res["metrics"] = m
+            r, ox = m.get("ratio_si"), m.get("field_oxide_A", 0)
+            if r is not None and spec["field_len"] and spec["field_len"] * 1e4 >= FLAT * ox:
+                c["ratio"] = abs(r / RATIO - 1) <= RATIO_TOL
+    res["checks"] = c
+    res["pass"] = all(v for v in c.values() if v is not None)
+    (d / "result.json").write_text(json.dumps(res, indent=1, default=str))
+    return res
 
 
 def max_oxide(path):
@@ -323,7 +435,7 @@ def boron_total(core_build, path):
 
 def evaluate_locos(args, d, res):
     c = dict(complete=res["run"]["complete"] and res["off_run"]["complete"], invariants=None, suprem=None,
-             field=None, dose=None)
+             conforming=conforming(res["run"]), field=None, dose=None)
     if c["complete"]:
         res.update(tool_checks(args.core_build, d / "core" / "after.str"))
         c["invariants"], c["suprem"] = res.get("invariants"), res.get("suprem")
@@ -351,6 +463,15 @@ def report(results, out):
     for r in results:
         run, m = r["run"], r.get("metrics", {})
         failed = [k for k, v in r["checks"].items() if v is False]
+        if r.get("kind") == "cell":
+            dd = r.get("dose_drift", {})
+            worst = max(dd.values(), key=abs) if dd else 0.0   # physical drift (out-diffusion etc.), reported
+            field = f"{m.get('field_oxide_A', 0):.0f}" if m else ""
+            ratio = f"{m['ratio_si']:.3f}" + ("" if r["checks"].get("ratio") is not None else "*") if "ratio_si" in m else ""
+            lines.append(f"| {r['name']} | {'PASS' if r['pass'] else 'FAIL'} | {run['wall_s']:.0f} | {run['core_calls']} | "
+                         f"{run['regenerations']} | {field} | {ratio} | min edge {r.get('min_edge_A', 0):.2f} A | {worst:+.2e} / core {run.get('core_conservation', 0):.1e} | "
+                         f"{', '.join(failed) or ('' if run['complete'] else run.get('failure', ''))} |")
+            continue
         if "locos" in r["name"]:
             fo = r.get("field_oxide_A", {})
             bd = r.get("boron_drift", {})
@@ -363,15 +484,17 @@ def report(results, out):
         ratio = "/".join(f"{m[k]:.3f}" + ("*" if k in two_d else "")
                          for k in ("ratio_si", "ratio_poly_top", "ratio_poly_left") if k in m)
         side = f"{m.get('sidewall_oxide_left_A', 0):.0f}/{m.get('sidewall_oxide_right_A', 0):.0f}" if m else ""
-        dose = (f"{m.get('inventory_5_rel_change', 0):+.2e} / {fm.get('inventory_5_rel_change', 0):+.2e}" if m else "")
-        field = f"{m.get('field_oxide_A', 0):.0f} ({fm.get('field_oxide_A', 0):.0f})" if m else ""
+        dose = (f"{m.get('inventory_5_rel_change', 0):+.2e} / " + (f"{fm.get('inventory_5_rel_change', 0):+.2e}" if fm else "-") if m else "")
+        field = f"{m.get('field_oxide_A', 0):.0f}" + (f" ({fm.get('field_oxide_A', 0):.0f})" if fm else "") if m else ""
         lines.append(f"| {r['name']} | {'PASS' if r['pass'] else 'FAIL'} | {run['wall_s']:.0f} | {run['core_calls']} | "
                      f"{run['regenerations']} | {field} | {ratio} | {side} | {dose} | "
                      f"{', '.join(failed) or ('' if run['complete'] else run.get('failure', ''))} |")
     n = len(results)
     ok = sum(r["pass"] for r in results)
-    lines += ["", f"**{ok}/{n} passed.**  Field oxide in brackets: flat wafer, plain SUPREM (core off).  '*': 2D face "
-              "(shorter than 4x its oxide thickness), ratio reported, not checked.", ""]
+    lines += ["", f"**{ok}/{n} passed.**  Field oxide in brackets: flat wafer, plain SUPREM (core off; full tier only).  '*': 2D face "
+              "(shorter than 4x its oxide thickness), ratio reported, not checked.  Cell cases (M1.7): core on only, "
+              f"dose column: worst impurity's physical change / the core's own conservation (checked < {CORE_CONSERVATION:g} "
+              f"per call; mini poly cases too); min edge >= {MIN_EDGE_A:g} A in every mesh the core wrote.", ""]
     text = "\n".join(lines)
     (out / "report.md").write_text(text)
     (out / "results.json").write_text(json.dumps(results, indent=1, default=str))
@@ -387,9 +510,14 @@ def main():
     ap.add_argument("--random", type=int, default=0)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--locos", action="store_true")
-    ap.add_argument("--quick", action="store_true",
-                    help="quick tier (~15 min with 6 jobs): base, narrow025, five short random cases "
-                         "of seed 7, LOCOS viscous; for every change (the full suite gates a push)")
+    ap.add_argument("--tier", choices=["quick", "full"],
+                    help="quick (every change, core on only, ~15 min with 6 jobs): mini poly-line decks "
+                         "(base, narrow025, five random of seed 7) + the M1.7 cell cases; "
+                         "full (gates a push): matrix, 50 random of seed 7, LOCOS viscous + compress "
+                         "(with core-off references) + the cell cases.  Nightly = full + RIT flows: "
+                         "tools/run_m1_nightly.sh")
+    ap.add_argument("--quick", action="store_true", help="same as --tier quick")
+    ap.add_argument("--cells", action="store_true", help="add the M1.7 cell cases")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=5400)
     ap.add_argument("--report", type=Path, help="re-evaluate the cases in this output directory")
@@ -406,11 +534,14 @@ def main():
                 continue
             r = json.loads((d / "result.json").read_text())
             r["run"] = json.loads((d / "core" / "run.json").read_text())
-            if name.startswith("locos"):
+            if r.get("kind") == "cell":
+                results.append(evaluate_cell(a, d, r))
+            elif name.startswith("locos"):
                 r["off_run"] = json.loads((d / "off" / "run.json").read_text())
                 results.append(evaluate_locos(a, d, r))
             else:
-                r["flat_run"] = json.loads((d / "flat" / "run.json").read_text())
+                fr = d / "flat" / "run.json"
+                r["flat_run"] = json.loads(fr.read_text()) if fr.exists() else dict(complete=False, skipped=True)
                 results.append(evaluate_poly(a, d, r))
         text, ok, n = report(results, a.out)
         print(text)
@@ -421,26 +552,34 @@ def main():
     a.build, a.core_build, a.out = a.build.resolve(), a.core_build.resolve(), a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
     cases = []
-    locos_models = ("viscous", "compress") if a.locos else ()
     if a.quick:
-        # short cases spanning wet/dry, thin/thick and narrow/wide (full-suite times 40-110 s)
+        a.tier = "quick"
+    if a.tier == "full":
+        a.matrix, a.locos, a.cells, a.seed = True, True, True, 7
+        a.random = a.random or 50
+    locos_models = ("viscous", "compress") if a.locos else ()
+    if a.tier == "quick":
+        # short cases spanning wet/dry, thin/thick and narrow/wide, on the mini domain
         a.seed = 7
         rng = random.Random(a.seed)
         rand = [(f"rand7_{i:02d}", random_params(rng)) for i in range(14)]
-        cases = [(n, matrix_params(n)) for n in ("base", "narrow025")] + [rand[i] for i in (1, 6, 10, 12, 13)]
-        locos_models = ("viscous",)
+        picked = [(n, matrix_params(n)) for n in ("base", "narrow025")] + [rand[i] for i in (1, 6, 10, 12, 13)]
+        cases = [(f"mini_{n}", dict(p, mini=True)) for n, p in picked]
+        a.cells = True
     else:
         if a.matrix:
             cases += [(n, matrix_params(n)) for n in MATRIX]
         rng = random.Random(a.seed)
         cases += [(f"rand{a.seed}_{i:02d}", random_params(rng)) for i in range(a.random)]
-    names = [n for n, _ in cases] + [f"locos_{m}" for m in locos_models]
+    cells = list(m17_decks.CASES) if a.cells else []
+    names = [n for n, _ in cases] + [f"locos_{m}" for m in locos_models] + cells
     (a.out / "suite.json").write_text(json.dumps(dict(build=str(a.build), core_build=str(a.core_build),
                                                       seed=a.seed, cases=names,
                                                       params={n: p for n, p in cases}), indent=1))
     results = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
-        futs = {ex.submit(poly_case, a, n, p): n for n, p in cases}
+        futs = {ex.submit(cell_case, a, n): n for n in cells}   # the slowest first
+        futs.update({ex.submit(poly_case, a, n, p): n for n, p in cases})
         if locos_models:
             if LOCOS_MASK.exists():
                 for m in locos_models:

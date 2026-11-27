@@ -486,6 +486,10 @@ user_etch( par, param)
     else if (sfile)
 	string_etch(sfile, mater);
 
+    /* M1.5: the etched structure through the geometry core (start / continue
+     * only collect the polygon; nothing was etched yet) */
+    if (!CHOSEN("start") && !CHOSEN("continue"))
+    { extern int geometry_core_after_geometry(const char *); geometry_core_after_geometry("etch"); }
     return(0);
 }
 

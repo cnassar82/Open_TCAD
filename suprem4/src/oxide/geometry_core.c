@@ -24,6 +24,10 @@
  * unchanged, no core call), SUPREM4_CORE_EVERY=N (force a regeneration every
  * N calls), SUPREM4_CORE_EVENT_DELTA (event size only, um; the motion
  * limit keeps SUPREM4_CORE_DELTA).
+ * M1.5: after every etch and deposit (geometry_core_after_geometry, any
+ * oxidation model) the structure goes through the core as well: local event
+ * repair (slivers below delta), the M1.4 conforming pass (no negative
+ * box coupling), the SUPREM contract.  SUPREM4_CORE_ETCH_DEPOSIT=0: off.
  * Other settings: SUPREM4_CORE_TMP (directory for the exchange files,
  * default "."), SUPREM4_CORE_FORCE_FIRST=1 (regenerate on the first call),
  * SUPREM4_CORE_HMAX, SUPREM4_CORE_SCALE (mesh size, read by the core).
@@ -44,6 +48,8 @@
 extern int suprem_core_oxidation_check(const char *in_path, const char *out_path, double delta_um,
 				       double min_coupling, int force, char *msg, int msglen)
     __attribute__((weak));
+extern int suprem_core_geometry_check(const char *in_path, const char *out_path, double delta_um,
+				      char *msg, int msglen) __attribute__((weak));
 extern int ig2_read(), ig2_write();
 extern void suprem_core_set_param(const char *name, double value) __attribute__((weak));
 
@@ -253,4 +259,48 @@ double geometry_core_collision_dt(double dt)
     if (getenv("SUPREM4_CORE_SPEED_DIAG"))
 	fprintf(stderr, "[core-collision] dt %.3e -> %.3e, %d pairs closer than delta/2\n", dt, lim, close);
     return lim;
+}
+
+/* M1.5: after an etch or a deposit.  The core repairs the events SUPREM's
+ * grid code left (slivers, needles below delta) and makes the mesh
+ * boundary-conforming Delaunay; the result is reloaded like "structure
+ * infile=".  No velocities here (not inside an oxidation).  Returns 1 when
+ * the mesh was replaced. */
+int geometry_core_after_geometry(const char *what)
+{
+    static int calls = 0;
+    char in[1024], out[1024], msg[4096];
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    const char *dir;
+    int rc;
+
+    if (!(e && *e && strcmp(e, "0") != 0)) return 0;
+    if (env_double("SUPREM4_CORE_ETCH_DEPOSIT", 1) == 0) return 0;
+    if (!suprem_core_geometry_check || nn == 0 || ne == 0) return 0;
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.geometry_core_gin_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.geometry_core_gout_%d.str", dir, (int)getpid());
+    calls++;
+    if (ig2_write(in, 0, 1.0) < 0) {
+	fprintf(stderr, "[geometry-core] %s %d: cannot write %s\n", what, calls, in);
+	return 0;
+    }
+    msg[0] = 0;
+    rc = suprem_core_geometry_check(in, out, env_double("SUPREM4_CORE_EVENT_DELTA", env_double("SUPREM4_CORE_DELTA", 1e-3)),
+				    msg, (int)sizeof msg);
+    unlink(in);
+    if (rc < 0) {
+	fprintf(stderr, "[geometry-core] %s %d: %s; continuing with SUPREM's mesh\n", what, calls, msg);
+	return 0;
+    }
+    if (rc == 0) {
+	fprintf(stderr, "[geometry-core] %s %d: ok\n", what, calls);
+	return 0;
+    }
+    if (ig2_read(out, 0, 1.0) < 0) panic("geometry core: cannot reload the mesh after etch/deposit");
+    create_db(nn == 0);
+    unlink(out);
+    fprintf(stderr, "[geometry-core] %s %d: mesh replaced: %s\n", what, calls, msg);
+    return 1;
 }

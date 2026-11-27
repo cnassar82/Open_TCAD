@@ -570,6 +570,111 @@ int collapse_flats(Mesh &m, double eps, std::vector<char> &touched)
     return ops;
 }
 
+// M1.5 resolution weld: an edge shorter than eps (1 A, the mesh's
+// resolution) is collapsed into one of its end points, shortest first, so no
+// two points of the result are closer than eps along an edge.  No point
+// moves: the end point with more regions and domain boundary around it (a
+// junction, a corner) stays, the other one is merged into it; the triangles
+// on the edge vanish (area below eps x their size).  A collapse is skipped
+// when it would not be a manifold operation (link condition), would invert or
+// flatten a triangle in SUPREM's float coordinates, or would duplicate one.
+// Boundary codes move with the merged point.  Returns the number of welds.
+int weld_short_edges(Mesh &m, double eps, std::vector<char> &touched)
+{
+    int ops = 0;
+    std::set<uint64_t> refused;
+    for (int iter = 0; iter < 2000; ++iter) {
+        const int nt = (int)m.triangle.size();
+        std::unordered_map<int, std::vector<int>> star;   // point -> triangles
+        for (int t = 0; t < nt; ++t)
+            for (int v : m.triangle[t].v) star[v].push_back(t);
+        int bp = -1, bq = -1;
+        double bl = eps;
+        for (const Triangle &tr : m.triangle)
+            for (int k = 0; k < 3; ++k) {
+                const int a = tr.v[k], b = tr.v[(k + 1) % 3];
+                if (refused.count(ekey(a, b))) continue;
+                const double l = std::hypot(m.point[b].x - m.point[a].x, m.point[b].y - m.point[a].y);
+                if (l < bl) { bl = l; bp = a; bq = b; }
+            }
+        if (bp < 0) break;
+        auto rank = [&](int v) {   // regions around v, + 1 on the domain boundary
+            std::set<int> regs;
+            int dom = 0;
+            for (int t : star[v]) {
+                regs.insert(m.triangle[t].region);
+                for (int j = 0; j < 3; ++j) dom |= m.triangle[t].nb[j] < 0 && m.triangle[t].v[j] != v;
+            }
+            return 2 * (int)regs.size() + dom;
+        };
+        std::array<std::pair<int, int>, 2> tries{{{bp, bq}, {bq, bp}}};   // (keep, merge)
+        if (rank(bq) > rank(bp)) std::swap(tries[0], tries[1]);
+        bool done = false;
+        for (auto [keep, gone] : tries) {
+            std::set<int> nk, ng, apex;
+            for (int t : star[keep])
+                for (int v : m.triangle[t].v) if (v != keep) nk.insert(v);
+            for (int t : star[gone]) {
+                const Triangle &tr = m.triangle[t];
+                bool both = false;
+                for (int v : tr.v) both |= v == keep;
+                for (int v : tr.v) if (v != gone) ng.insert(v);
+                if (both) for (int v : tr.v) if (v != keep && v != gone) apex.insert(v);
+            }
+            std::set<int> common;
+            for (int v : nk) if (v != gone && ng.count(v)) common.insert(v);
+            if (common != apex) continue;   // link condition
+            std::set<std::array<int, 3>> have;
+            for (const Triangle &tr : m.triangle) {
+                std::array<int, 3> k3{tr.v[0], tr.v[1], tr.v[2]};
+                std::sort(k3.begin(), k3.end());
+                have.insert(k3);
+            }
+            bool ok = true;
+            std::vector<std::pair<int, Triangle>> repl;
+            std::set<int> drop;
+            for (int t : star[gone]) {
+                Triangle tr = m.triangle[t];
+                bool both = false;
+                for (int v : tr.v) both |= v == keep;
+                if (both) { drop.insert(t); continue; }
+                for (int &v : tr.v) if (v == gone) v = keep;
+                std::array<int, 3> k3{tr.v[0], tr.v[1], tr.v[2]};
+                std::sort(k3.begin(), k3.end());
+                if (orient_f(m, tr.v[0], tr.v[1], tr.v[2]) <= 0 || have.count(k3)) { ok = false; break; }
+                repl.push_back({t, tr});
+            }
+            if (!ok) continue;
+            std::map<uint64_t, int> codes;
+            for (const Triangle &t : m.triangle)
+                for (int j = 0; j < 3; ++j)
+                    if (t.nb[j] < 0) {
+                        int a = t.v[(j + 1) % 3], b = t.v[(j + 2) % 3];
+                        if ((a == keep && b == gone) || (a == gone && b == keep)) continue;
+                        if (a == gone) a = keep;
+                        if (b == gone) b = keep;
+                        codes[ekey(a, b)] = t.nb[j];
+                    }
+            for (auto &[t, tr] : repl) m.triangle[t] = tr;
+            std::vector<Triangle> tris;
+            for (int t = 0; t < nt; ++t)
+                if (!drop.count(t)) tris.push_back(m.triangle[t]);
+            m.triangle = tris;
+            relink(m, codes);
+            sync_nodes(m);
+            touched[keep] = touched[gone] = 1;
+            for (int v : ng) touched[v] = 1;
+            if (std::getenv("CORE_LOCAL_TRACE"))
+                std::fprintf(stderr, "weld %d into %d (%.7f, %.7f), edge %.2e um\n", gone, keep, m.point[keep].x, m.point[keep].y, bl);
+            ++ops;
+            done = true;
+            break;
+        }
+        if (!done) refused.insert(ekey(bp, bq));
+    }
+    return ops;
+}
+
 }  // namespace
 
 bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRepairReport &rep, double delta)
@@ -586,6 +691,8 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
     std::vector<char> pre_touched(m.point.size(), 0);
     rep.contacts = close_contacts(m, delta / 2, pre_touched);
     rep.contacts += collapse_flats(m, delta / 8, pre_touched);
+    rep.welds = weld_short_edges(m, delta / 10, pre_touched);   // M1.5: nothing below the 1 A resolution
+    rep.contacts += rep.welds;
     const int nt = (int)m.triangle.size();
     std::vector<Point> cen(nt);
     for (int t = 0; t < nt; ++t) {
@@ -623,10 +730,17 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
             alt[t] = lmax > 0 ? std::fabs(crs(m.point[tr.v[0]], m.point[tr.v[1]], m.point[tr.v[2]])) / lmax : 0;
         }
         const double thin = delta / 8;
+        // M1.5 resolution (delta/10 = 1 A): a border triangle thinner than that is
+        // below what the mesh can resolve (a wedge tip between two materials, which
+        // no conforming mesh with edges >= 1 A can follow); it goes to the
+        // material across its longest border edge, whichever, at most once, so the
+        // tip is blunted where the wedge reaches 1 A
+        const double resolution = delta / 10;
+        std::vector<char> moved(nt, 0);
         for (int round = 0; round < 1000; ++round) {
             int best = -1, to = -2;
             for (int t = 0; t < nt; ++t) {
-                if (reg[t] < 0 || alt[t] >= thin || (best >= 0 && alt[t] >= alt[best])) continue;
+                if (reg[t] < 0 || moved[t] || alt[t] >= thin || (best >= 0 && alt[t] >= alt[best])) continue;
                 // borders by material (two regions of one material count as one side)
                 auto mat_of = [&](int region) { return region < 0 ? -1 : m.region_material[region]; };
                 const int own = mat_of(reg[t]);
@@ -652,7 +766,7 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
                 int r = -2;
                 double len = -1;
                 for (auto &[q, n] : across_n)
-                    if (n > 3 - border && longest[q].first > len) { len = longest[q].first; r = longest[q].second; }
+                    if ((n > 3 - border || alt[t] < resolution) && longest[q].first > len) { len = longest[q].first; r = longest[q].second; }
                 if (r == -2) continue;
                 if (r == -1 && m.triangle[t].nb[0] != EXPOSED && m.triangle[t].nb[1] != EXPOSED && m.triangle[t].nb[2] != EXPOSED)
                     continue;   // never remove material at a coded (non-ambient) boundary
@@ -662,6 +776,7 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
             if (best < 0) break;
             reg[best] = to;
             new_region[best] = to;
+            moved[best] = 1;
             ++rep.needles;
         }
     }
@@ -902,6 +1017,7 @@ bool apply_events_locally(Mesh &m, const RepairOptions &o, LocalRepairReport &re
         rep.notes.insert(rep.notes.end(), one.notes.begin(), one.notes.end());
         rep.needles += one.needles;
         rep.contacts += one.contacts;
+        rep.welds += one.welds;
         if (!one.relabeled && !one.removed && !one.filled && !one.needles && !one.contacts) return true;   // the rest is below the mesh scale
         std::vector<int> origin(trial.point.size());
         std::vector<char> touched(trial.point.size());

@@ -170,17 +170,24 @@ extern "C" void suprem_core_reset(void)
     state() = State{};
 }
 
-// Returns 1 when a new mesh was written to out_path, 0 when nothing is
-// needed, < 0 on error (msg holds the reason).
-extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_path, double delta_um,
-                                           double min_coupling, int force, char *msg, int msglen)
+namespace {
+// One core call.  geometry: after an etch / deposit (M1.5) instead of an
+// oxidation step: the structure SUPREM's etch / deposit code produced is its
+// own size reference (nothing is coarsened or refined towards an older grid),
+// there is no motion (no look-ahead), and it becomes the reference of the
+// oxidations that follow.  Either way the mesh goes through the same local
+// event repair, the M1.4 conforming pass and the SUPREM contract.
+int core_call(const char *in_path, const char *out_path, double delta_um, double min_coupling, int force, bool geometry,
+              char *msg, int msglen)
 {
     auto say = [&](const std::string &s) {
         if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str());
     };
+    // M1.5 resolution re-run (below): depth of the current call
+    static int depth = 0;
     try {
         State &st = state();
-        if (const char *dump = std::getenv("SUPREM4_CORE_DUMP"); dump && *dump) {   // test data: every input
+        if (const char *dump = std::getenv("SUPREM4_CORE_DUMP"); dump && *dump && depth == 0) {   // test data: every input
             static int n = 0;
             char name[1024];
             std::snprintf(name, sizeof name, "%s/core_in_%04d.str", dump, n);
@@ -188,7 +195,7 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
             // sidecar: everything else the call depends on (core_replay restores it)
             std::snprintf(name, sizeof name, "%s/core_in_%04d.call", dump, n++);
             if (FILE *f = std::fopen(name, "w")) {
-                std::fprintf(f, "delta_um %.17g\nmin_coupling %.17g\nforce %d\n", delta_um, min_coupling, force);
+                std::fprintf(f, "delta_um %.17g\nmin_coupling %.17g\nforce %d\ngeometry %d\n", delta_um, min_coupling, force, geometry ? 1 : 0);
                 for (const auto &[k, v] : st.param) std::fprintf(f, "param %s %.17g\n", k.c_str(), v);
                 for (const char *const *e = environ; *e; ++e)
                     if (std::strncmp(*e, "SUPREM4_CORE_", 13) == 0 && std::strncmp(*e, "SUPREM4_CORE_DUMP", 17) != 0 &&
@@ -198,11 +205,11 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
             }
         }
         Mesh m = from_str(read_str(in_path));
-        if (!st.have_reference) {
+        if (!st.have_reference || geometry) {
             st.reference = m;
             st.have_reference = true;
         }
-        ++st.calls;
+        if (depth == 0) ++st.calls;
         bool valid;
         {
             std::vector<std::string> pr;
@@ -258,8 +265,8 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
                 Brep b = extract_brep(geom, pr);
                 if (pr.empty() && check_brep(geom, b, 1).empty()) {
                     have_geom = true;
-                    std::snprintf(buf, sizeof buf, "%zu events local (relabelled %d, removed %d, filled %d, needles %d, contacts %d, split %d); ",
-                                  ev.size(), lr.relabeled, lr.removed, lr.filled, lr.needles, lr.contacts, lr.split);
+                    std::snprintf(buf, sizeof buf, "%zu events local (relabelled %d, removed %d, filled %d, needles %d, contacts %d, welds %d, split %d); ",
+                                  ev.size(), lr.relabeled, lr.removed, lr.filled, lr.needles, lr.contacts, lr.welds, lr.split);
                     local = buf;
                 } else {
                     why += std::to_string(ev.size()) + " events, local repair left an invalid B-rep; ";
@@ -283,11 +290,17 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
             uo.interface_depth = env("SUPREM4_CORE_INTERFACE_DEPTH", uo.interface_depth);
             uo.interface_growth = env("SUPREM4_CORE_INTERFACE_GROWTH", uo.interface_growth);
             uo.flow_min_angle = env("SUPREM4_CORE_FLOW_MIN_ANGLE", uo.flow_min_angle);
+            uo.reject_encroaching = env("SUPREM4_CORE_REJECT_ENCROACHING", 1) != 0;
+            uo.conform_angle = env("SUPREM4_CORE_CONFORM_ANGLE", uo.conform_angle);
             // M1.2 look-ahead: SUPREM's wanted step (SUPREM4_CORE_LOOKAHEAD=0: off)
-            if (auto it = st.param.find("step_dt_s"); it != st.param.end() && env("SUPREM4_CORE_LOOKAHEAD", 1) != 0)
-                uo.step_dt = std::max(0.0, it->second);
-            if (auto it = st.param.find("oxide_grid_um"); it != st.param.end() && it->second > 0)
-                uo.min_size[SIO2] = env("SUPREM4_CORE_OXIDE_H", it->second);
+            if (geometry) {   // etch / deposit: SUPREM's sub-angstrom debris goes (segments < 1 A within the 1 A chord tolerance)
+                for (int mat : m.region_material) uo.min_size[mat] = env("SUPREM4_CORE_GEOMETRY_FLOOR", 3e-4);
+            } else {   // oxidation: motion look-ahead and the grown-oxide floor
+                if (auto it = st.param.find("step_dt_s"); it != st.param.end() && env("SUPREM4_CORE_LOOKAHEAD", 1) != 0)
+                    uo.step_dt = std::max(0.0, it->second);
+                if (auto it = st.param.find("oxide_grid_um"); it != st.param.end() && it->second > 0)
+                    uo.min_size[SIO2] = env("SUPREM4_CORE_OXIDE_H", it->second);
+            }
             if (force) uo.keep_triangles = false;   // SUPREM predicts squeezed elements: full Delaunay triangulation
             try {
                 UpdateReport ur;
@@ -306,13 +319,57 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
                 int flips = 0;
                 update_failure = finish(fresh, flips);
                 if (update_failure.empty()) {
+                    const Quality q = measure_quality(fresh);
+                    double emin = 1e300;   // M1.5: shortest edge of the written mesh
+                    for (const Triangle &t : fresh.triangle)
+                        for (int k = 0; k < 3; ++k) emin = std::min(emin, std::hypot(fresh.point[t.v[k]].x - fresh.point[t.v[(k + 1) % 3]].x, fresh.point[t.v[k]].y - fresh.point[t.v[(k + 1) % 3]].y));
+                    std::vector<char> on_border;
+                    if (std::getenv("CORE_SHORT_TRACE")) {
+                        on_border.assign(fresh.point.size(), 0);
+                        for (const Triangle &t : fresh.triangle)
+                            for (int j = 0; j < 3; ++j)
+                                if (t.nb[j] < 0 || fresh.triangle[t.nb[j]].region != t.region)
+                                    on_border[t.v[(j + 1) % 3]] = on_border[t.v[(j + 2) % 3]] = 1;
+                    }
+                    if (std::getenv("CORE_SHORT_TRACE"))   // attribution: end points of edges below 1 A
+                        for (const Triangle &t : fresh.triangle)
+                            for (int k = 0; k < 3; ++k) {
+                                const int a = t.v[k], b = t.v[(k + 1) % 3];
+                                const double l = std::hypot(fresh.point[a].x - fresh.point[b].x, fresh.point[a].y - fresh.point[b].y);
+                                if (l < 1e-4 && a < b) {
+                                    auto src = [&](int p) {
+                                        const int o = ur.origin[p];
+                                        if (o < 0) return std::string(on_border[p] ? "new-border" : "new-interior");
+                                        const Point &q = g0.point[o];
+                                        return "old" + std::string(std::hypot(q.x - fresh.point[p].x, q.y - fresh.point[p].y) > 1e-9 ? "-moved" : "");
+                                    };
+                                    std::fprintf(stderr, "short %.3g A (%.7f,%.7f) %s - (%.7f,%.7f) %s region %d\n", l * 1e4, fresh.point[a].x,
+                                                 fresh.point[a].y, src(a).c_str(), fresh.point[b].x, fresh.point[b].y, src(b).c_str(), t.region);
+                                }
+                            }
                     std::snprintf(buf, sizeof buf,
-                                  "%s%supdate: points %zu -> %zu (removed %d+%d, inserted %d+%d, encroach %d, interface rows %d/+%d), new triangles %d, "
-                                  "worst coupling %.3g, float flips %d, inventory error %.2g, box change %.2g",
+                                  "%s%supdate: points %zu -> %zu (removed %d+%d, inserted %d+%d, encroach %d, rejected %d, interface rows %d/+%d), new triangles %d, "
+                                  "worst coupling %.3g (%d below -0.01, %d unconforming), min edge %.3g A, float flips %d, inventory error %.2g, box change %.2g",
                                   local.c_str(), force ? "forced, full triangulation; " : "", m.point.size(), fresh.point.size(), ur.removed_interior, ur.removed_boundary,
-                                  ur.inserted_interior, ur.inserted_boundary, ur.encroach_splits, ur.interface_points, ur.interface_inserted, ur.new_triangles,
-                                  measure_quality(fresh).worst_coupling, flips, tr.max_rel_final, tr.max_rel_box);
-                    say(buf);
+                                  ur.inserted_interior, ur.inserted_boundary, ur.encroach_splits, ur.encroach_rejected, ur.interface_points, ur.interface_inserted, ur.new_triangles,
+                                  q.worst_coupling, q.significant_negative, ur.conform_residual, emin * 1e4, flips, tr.max_rel_final, tr.max_rel_box);
+                    std::string text = buf;
+                    for (const std::string &n : ur.notes)   // M1.4: why the pass stopped short
+                        if (n.find("conforming angle") != std::string::npos) text += "; " + n;
+                    // M1.5: an edge below the 1 A resolution left by this call (new points of
+                    // two splits in one round, ...): the same call once more on its own result
+                    // (weld, update, conforming pass, conserving transfer), at most twice
+                    if (emin < 1e-4 && depth < 2) {
+                        const std::string again = std::string(out_path) + ".again";
+                        char m2[4096] = "";
+                        ++depth;
+                        const int rc2 = core_call(out_path, again.c_str(), delta_um, min_coupling, 0, geometry, m2, (int)sizeof m2);
+                        --depth;
+                        if (rc2 == 1) std::rename(again.c_str(), out_path);
+                        else std::remove(again.c_str());
+                        text += std::string("; resolution re-run: ") + (rc2 == 1 ? m2 : rc2 == 0 ? "no change" : "failed, kept");
+                    }
+                    say(text);
                     return 1;
                 }
             } catch (const std::exception &e) {
@@ -348,8 +405,9 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
         if (regen_only)
             for (size_t t = 0; t < fresh.triangle.size(); ++t)
                 st.built_area[key_of(fresh.triangle[t])] = std::fabs(orient2(fresh, (int)t)) * 0.5;
-        std::snprintf(buf, sizeof buf, "%sregenerated: slivers cleaned %d, worst coupling -> %.3g, points %zu -> %zu, float flips %d, inventory error %.2g",
-                      why.c_str(), cleaned, measure_quality(fresh).worst_coupling, m.point.size(), fresh.point.size(), flips,
+        const Quality q = measure_quality(fresh);
+        std::snprintf(buf, sizeof buf, "%sregenerated: slivers cleaned %d, worst coupling -> %.3g (%d below -0.01), points %zu -> %zu, float flips %d, inventory error %.2g",
+                      why.c_str(), cleaned, q.worst_coupling, q.significant_negative, m.point.size(), fresh.point.size(), flips,
                       tr.max_rel_final);
         std::string s = buf;
         for (auto &e : ev) {
@@ -363,4 +421,19 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
         say(std::string("error: ") + e.what());
         return -1;
     }
+}
+}  // namespace
+
+// Returns 1 when a new mesh was written to out_path, 0 when nothing is
+// needed, < 0 on error (msg holds the reason).
+extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_path, double delta_um,
+                                           double min_coupling, int force, char *msg, int msglen)
+{
+    return core_call(in_path, out_path, delta_um, min_coupling, force, false, msg, msglen);
+}
+
+// M1.5: after an etch or a deposit.  Same return convention.
+extern "C" int suprem_core_geometry_check(const char *in_path, const char *out_path, double delta_um, char *msg, int msglen)
+{
+    return core_call(in_path, out_path, delta_um, -0.5, 0, true, msg, msglen);
 }

@@ -79,6 +79,7 @@ struct LocalRepairReport {
     int relabeled = 0, removed = 0, filled = 0, dropped_points = 0, split = 0;
     int contacts = 0;            // zipper operations closing surfaces closer than delta/2
     int needles = 0;             // triangles of sub-delta/8 needles given to their neighbour (also without events)
+    int welds = 0;               // M1.5: edges below delta/10 (1 A) collapsed (counted in contacts too)
     std::vector<int> origin;     // per point of the result: point of the input (-1: split point at a gap mouth)
     std::vector<char> touched;   // per point of the result: vertex of a changed triangle
     std::vector<std::string> notes;

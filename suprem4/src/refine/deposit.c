@@ -428,6 +428,7 @@ struct par_str *param;
 	/*inititialize the grain size*/
 	poly_init( oldnn, temp, pressure, thick, imp,conc,ndiv );
     }
+    { extern int geometry_core_after_geometry(const char *); geometry_core_after_geometry("deposit"); }
     return(0);
 }
 

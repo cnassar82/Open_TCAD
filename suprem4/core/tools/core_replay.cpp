@@ -9,7 +9,9 @@
 // core_in_NNNN.call (parameters and SUPREM4_CORE_* environment of the call)
 // is restored before the call; dumps without one use --step-dt and
 // --oxide-grid.  Every written mesh is checked again against the SUPREM
-// contract (check_suprem).
+// contract (check_suprem) and the M1.4 invariant: no box coupling below
+// -0.01 (boundary-conforming Delaunay per region) and no edge below 1 A
+// (M1.5); --lenient reports them only.
 //
 // Options:
 //   --every N        replay the first file and every N-th after it (default 1)
@@ -17,9 +19,11 @@
 //   --oxide-grid UM  oxide floor for dumps without a sidecar (default 0.04)
 //   --keep DIR       keep the written meshes as DIR/<seq>_<file>.str
 //   --quiet          one line per sequence
+//   --lenient        negative couplings do not fail the sequence
 // Exit status: 0 when no call failed and every written mesh passes the check.
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -40,6 +44,7 @@ extern "C" void suprem_core_set_param(const char *name, double value);
 extern "C" void suprem_core_reset(void);
 extern "C" int suprem_core_oxidation_check(const char *in, const char *out, double delta_um, double min_coupling,
                                            int force, char *msg, int msglen);
+extern "C" int suprem_core_geometry_check(const char *in, const char *out, double delta_um, char *msg, int msglen);
 
 namespace fs = std::filesystem;
 using namespace suprem_core;
@@ -48,7 +53,7 @@ namespace {
 
 struct Call {
     double delta = 1e-3, min_coupling = -0.5;
-    int force = 0;
+    int force = 0, geometry = 0;   // geometry: an etch / deposit call (M1.5)
     std::vector<std::pair<std::string, double>> param;
     std::vector<std::string> env;
     bool sidecar = false;
@@ -73,6 +78,7 @@ Call read_call(const fs::path &str, double step_dt, double oxide_grid)
         if (k == "delta_um") s >> c.delta;
         else if (k == "min_coupling") s >> c.min_coupling;
         else if (k == "force") s >> c.force;
+        else if (k == "geometry") s >> c.geometry;
         else if (k == "param") { std::string n; double v; s >> n >> v; c.param.push_back({n, v}); }
         else if (k == "env") { std::string e; s >> e; c.env.push_back(e); }
     }
@@ -99,7 +105,7 @@ int main(int argc, char **argv)
     int every = 1;
     double step_dt = 5, oxide_grid = 0.04;
     std::string keep;
-    bool quiet = false;
+    bool quiet = false, lenient = false;
     std::vector<fs::path> seqs;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -112,6 +118,7 @@ int main(int argc, char **argv)
         else if (a == "--oxide-grid") oxide_grid = std::atof(next());
         else if (a == "--keep") keep = next();
         else if (a == "--quiet") quiet = true;
+        else if (a == "--lenient") lenient = true;
         else if (a.rfind("--", 0) == 0) { std::fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
         else seqs.push_back(a);
     }
@@ -134,7 +141,7 @@ int main(int argc, char **argv)
             files.push_back(seq);
         }
         suprem_core_reset();
-        int calls = 0, updated = 0, regenerated = 0, failed = 0, invalid = 0, no_sidecar = 0;
+        int calls = 0, updated = 0, regenerated = 0, failed = 0, invalid = 0, no_sidecar = 0, negative = 0, neg_edges = 0, short_edges = 0;
         double worst = 0;
         const auto t0 = std::chrono::steady_clock::now();
         for (size_t k = 0; k < files.size(); ++k) {
@@ -144,8 +151,9 @@ int main(int argc, char **argv)
             apply_env(c, env_set);
             for (const auto &[n, v] : c.param) suprem_core_set_param(n.c_str(), v);
             char msg[4096] = "";
-            const int rc = suprem_core_oxidation_check(files[k].c_str(), tmp.c_str(), c.delta, c.min_coupling, c.force, msg,
-                                                       (int)sizeof msg);
+            const int rc = c.geometry ? suprem_core_geometry_check(files[k].c_str(), tmp.c_str(), c.delta, msg, (int)sizeof msg)
+                                      : suprem_core_oxidation_check(files[k].c_str(), tmp.c_str(), c.delta, c.min_coupling, c.force, msg,
+                                                                    (int)sizeof msg);
             ++calls;
             std::string verdict = "ok";
             if (rc < 0) { ++failed; verdict = "FAILED"; }
@@ -157,21 +165,37 @@ int main(int argc, char **argv)
                     ++invalid;
                     verdict = "INVALID: " + (sc.messages.empty() ? std::string("?") : sc.messages.front());
                 }
-                worst = std::min(worst, measure_quality(out).worst_coupling);
+                const Quality q = measure_quality(out);
+                worst = std::min(worst, q.worst_coupling);
+                double emin = 1e300;   // M1.5: no edge below 1 A
+                for (const Triangle &t : out.triangle)
+                    for (int j = 0; j < 3; ++j)
+                        emin = std::min(emin, std::hypot(out.point[t.v[j]].x - out.point[t.v[(j + 1) % 3]].x,
+                                                         out.point[t.v[j]].y - out.point[t.v[(j + 1) % 3]].y));
+                if (emin < 1e-4) {
+                    ++short_edges;
+                    if (verdict == "ok") verdict = "SHORT: edge of " + std::to_string(emin * 1e4) + " A";
+                }
+                if (q.significant_negative > 0) {
+                    ++negative;
+                    neg_edges += q.significant_negative;
+                    if (verdict == "ok") verdict = "NEGATIVE: " + std::to_string(q.significant_negative) + " couplings below -0.01";
+                }
                 if (!keep.empty()) {
                     fs::create_directories(keep);
                     fs::copy_file(tmp, fs::path(keep) / (seq.filename().string() + "_" + files[k].filename().string()),
                                   fs::copy_options::overwrite_existing);
                 }
             }
-            if (!quiet || verdict != "ok")
+            if (!quiet || (verdict != "ok" && ((verdict.rfind("NEGATIVE", 0) != 0 && verdict.rfind("SHORT", 0) != 0) || !lenient)))
                 std::printf("%s %s: rc %d %s | %s\n", seq.filename().c_str(), files[k].filename().c_str(), rc, verdict.c_str(), msg);
         }
         const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        const int bad = failed + invalid;
+        const int bad = failed + invalid + (lenient ? 0 : negative + short_edges);
         bad_total += bad;
-        std::printf("%s %s: %d calls (%d updated, %d regenerated, %d failed, %d invalid), worst coupling %.3g, %.1f s%s\n",
-                    bad ? "FAIL" : "PASS", seq.string().c_str(), calls, updated, regenerated, failed, invalid, worst, sec,
+        std::printf("%s %s: %d calls (%d updated, %d regenerated, %d failed, %d invalid, %d with negative couplings / %d edges, %d with edges < 1 A), "
+                    "worst coupling %.3g, %.1f s%s\n",
+                    bad ? "FAIL" : "PASS", seq.string().c_str(), calls, updated, regenerated, failed, invalid, negative, neg_edges, short_edges, worst, sec,
                     no_sidecar ? (", " + std::to_string(no_sidecar) + " without sidecar").c_str() : "");
         std::fflush(stdout);
     }

@@ -1,7 +1,7 @@
 // core_remesh: regenerate the mesh of a SUPREM .str from its B-rep (WP3).
 //   core_remesh IN.str OUT.str [--size area|min] [--scale S] [--hmin H] [--hmax H]
 //               [--hgrad G] [--film-threshold T] [--film-layers N] [--no-mmg]
-//               [--no-flips] [--passes N] [--encroach-rounds N] [-v]
+//               [--no-flips] [--passes N] [--conform-angle DEG] [-v]
 // Prints quality of the input and output meshes, the WP3 checks
 // (invariants, B-rep, geometry preservation, gas nodes) and the WP4 field
 // transfer report (inventories per material and conserved species, round-
@@ -49,7 +49,7 @@ int main(int argc, char **argv)
         else if (a == "--film-threshold") o.film_threshold = std::atof(next());
         else if (a == "--film-layers") o.film_layers = std::atoi(next());
         else if (a == "--passes") o.mmg_passes = std::atoi(next());
-        else if (a == "--encroach-rounds") o.encroach_rounds = std::atoi(next());
+        else if (a == "--conform-angle") o.conform_angle = std::atof(next());
         else if (a == "--no-mmg") o.mmg = false;
         else if (a == "--no-flips") o.flips = false;
         else if (a == "-v") o.verbose++;

@@ -1,6 +1,7 @@
 #include "suprem_core/remesh.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <array>
 #include <chrono>
 #include <functional>
@@ -827,10 +828,36 @@ std::vector<std::pair<int, int>> encroached(const Work &w, double limit_deg)
 // halved down to rounding); no split creates edges shorter than min_len.
 // allow(pa, pb, apex, region): optional filter on the Geo points of the edge, its apex and the region of the encroached triangle
 using SplitFilter = std::function<bool(int, int, int, int)>;
-int split_encroached(Work &w, Geo &g, double limit_deg, double min_len, const SplitFilter &allow = nullptr)
+int split_encroached(Work &w, Geo &g, double limit_deg, double min_len, const SplitFilter &allow = nullptr, bool shells = false)
 {
     std::unordered_set<uint64_t> con;
-    for (auto &e : constrained_edges(w)) con.insert(ukey(e[0], e[1]));
+    std::unordered_map<int, std::vector<int>> cnb;   // boundary-edge neighbours of a vertex
+    for (auto &e : constrained_edges(w)) {
+        con.insert(ukey(e[0], e[1]));
+        cnb[e[0]].push_back(e[1]);
+        cnb[e[1]].push_back(e[0]);
+    }
+    // vertex v, where edge (v, o) meets another boundary edge below 60 deg
+    auto small_corner = [&](int v, int o) {
+        auto it = cnb.find(v);
+        if (it == cnb.end()) return false;
+        for (int x : it->second)
+            if (x != o && angle_at(w.P[v], w.P[o], w.P[x]) < PI / 3) return true;
+        return false;
+    };
+    // the shortest other boundary edge (v, x) of such a corner that cannot be
+    // split (shorter than 2 min_len): its length is the corner's shell radius
+    auto fixed_radius = [&](int v, int o) {
+        double r = 0;
+        auto it = cnb.find(v);
+        if (it == cnb.end()) return r;
+        for (int x : it->second) {
+            if (x == o || angle_at(w.P[v], w.P[o], w.P[x]) >= PI / 3) continue;
+            const double l = dist(w.P[v], w.P[x]);
+            if (l < 2 * min_len && (r == 0 || l < r)) r = l;
+        }
+        return r;
+    };
     std::unordered_map<uint64_t, std::pair<int, int>> dir;
     for (int t = 0; t < (int)w.T.size(); ++t)
         for (int k = 0; k < 3; ++k) dir[dkey(w.T[t][k], w.T[t][(k + 1) % 3])] = {t, k};
@@ -846,10 +873,10 @@ int split_encroached(Work &w, Geo &g, double limit_deg, double min_len, const Sp
             if (!con.count(ukey(a, b)) || angle_at(w.P[c], w.P[a], w.P[b]) <= lim) continue;
             int pa = w.pid[a], pb = w.pid[b];
             if (pa < 0 || pb < 0) continue;
-            if (dist(w.P[a], w.P[b]) < 2 * min_len) continue;
             if (allow && !allow(pa, pb, w.pid[c], w.R[t])) continue;
             auto other = dir.find(dkey(b, a));
             if (other != dir.end() && touched[other->second.first]) continue;
+            if (dist(w.P[a], w.P[b]) < 2 * min_len) continue;   // no piece below min_len (sub-resolution: the weld's job)
             // split at the foot of the perpendicular from the encroaching
             // apex (clamped to the inner 60 %), not at the midpoint: the
             // apex then sees two near-right angles and is resolved by one
@@ -860,6 +887,26 @@ int split_encroached(Work &w, Geo &g, double limit_deg, double min_len, const Sp
             const double ex = w.P[b].x - w.P[a].x, ey = w.P[b].y - w.P[a].y, L2 = ex * ex + ey * ey;
             double s = std::clamp(((w.P[c].x - w.P[a].x) * ex + (w.P[c].y - w.P[a].y) * ey) / L2, 0.2, 0.8);
             if (std::min(s, 1 - s) * std::sqrt(L2) < min_len) s = 0.5;
+            // M1.4 termination near small angles (Ruppert/Shewchuk concentric
+            // shells): an edge at a vertex where two boundary edges meet below
+            // 60 deg is split at a power-of-two distance from that vertex, so
+            // that both edges of the corner are cut at the same radii and the
+            // corner's triangles become isosceles instead of being split
+            // forever against each other.
+            if (shells) {
+                const bool ca = small_corner(a, b), cb = small_corner(b, a);
+                if (ca != cb) {
+                    const double L = std::sqrt(L2), unit = 1e-6;
+                    double d = unit * std::exp2(std::round(std::log2(0.5 * L / unit)));
+                    // the other edge of the corner cannot be cut at a shell radius: cut
+                    // this one at that edge's length (isosceles corner triangle)
+                    if (const double r = fixed_radius(ca ? a : b, ca ? b : a); r > 0 && r < L - min_len) d = r;
+                    s = ca ? d / L : 1 - d / L;
+                    if (std::min(s, 1 - s) * L < min_len) s = 0.5;   // never a piece below min_len
+                } else if (ca) {
+                    s = 0.5;
+                }
+            }
             Point mid = snap({w.P[a].x + s * ex, w.P[a].y + s * ey});
             g.P.push_back(mid);
             int m = (int)w.P.size();
@@ -891,6 +938,50 @@ int split_encroached(Work &w, Geo &g, double limit_deg, double min_len, const Sp
         c.pt = out;
     }
     return n;
+}
+
+// M1.4: boundary-conforming Delaunay per region, the core's mesh invariant
+// with one owner.  Every edge inside a region is locally Delaunay (Lawson
+// flips) and no boundary or interface edge is seen from its opposite vertex
+// under more than limit_deg (encroachment splits at the perpendicular foot,
+// concentric shells at small corners).  Together: no negative box coupling,
+// whatever produced the encroachment (the core's own steps, SUPREM's motion,
+// thin films of the input grid: their two sides get paired vertices, since
+// each split lands at the foot of the vertex opposite).  Stops at min_len
+// (features below it are events) and after max_splits; residual: boundary
+// edges still encroached.
+struct Conform { int splits = 0, flips = 0, residual = 0; std::string detail; };
+Conform conform(Work &w, Geo &g, double limit_deg, double min_len, int max_splits)
+{
+    Conform r;
+    r.flips += delaunay_flips(w);
+    for (int round = 0; round < 400 && r.splits < max_splits; ++round) {
+        const int n = split_encroached(w, g, limit_deg, min_len, nullptr, true);
+        if (!n) break;
+        r.splits += n;
+        r.flips += delaunay_flips(w);
+    }
+    r.residual = (int)encroached(w, limit_deg).size();
+    if (r.residual) {   // diagnosis: the first residual edge
+        std::unordered_set<uint64_t> con;
+        std::unordered_set<int> onchain;
+        for (auto &e : constrained_edges(w)) { con.insert(ukey(e[0], e[1])); onchain.insert(e[0]); onchain.insert(e[1]); }
+        const double lim = limit_deg * PI / 180;
+        for (int t = 0; t < (int)w.T.size() && r.detail.empty(); ++t)
+            for (int k = 0; k < 3; ++k) {
+                int a = w.T[t][k], b = w.T[t][(k + 1) % 3], c = w.T[t][(k + 2) % 3];
+                if (!con.count(ukey(a, b))) continue;
+                const double ang = angle_at(w.P[c], w.P[a], w.P[b]);
+                if (ang <= lim) continue;
+                char buf[256];
+                std::snprintf(buf, sizeof buf, "residual edge (%.6f,%.6f)-(%.6f,%.6f) length %.3g um, apex (%.6f,%.6f) %s at %.2f deg, region %d",
+                              w.P[a].x, w.P[a].y, w.P[b].x, w.P[b].y, dist(w.P[a], w.P[b]), w.P[c].x, w.P[c].y,
+                              onchain.count(c) ? "on a chain" : "interior", ang * 180 / PI, w.R[t]);
+                r.detail = buf;
+                break;
+            }
+    }
+    return r;
 }
 
 Mesh assemble(const Mesh &old, const Geo &g, const Work &w, RemeshReport &rep)
@@ -1020,15 +1111,12 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
     if (o.mmg)
         for (int pass = 0; pass < o.mmg_passes; ++pass)
             if (!run_mmg(w, h, o, rep)) break;
-    if (o.flips) rep.flips += delaunay_flips(w);
-    for (int round = 0; round < o.encroach_rounds; ++round) {
-        int n = split_encroached(w, g, o.encroach_angle, o.min_split_length);
-        if (!n) break;
-        rep.encroach_splits += n;
-        rep.flips += delaunay_flips(w);
+    {
+        const Conform c = conform(w, g, o.conform_angle, o.min_split_length, std::max(1000, (int)w.P.size()));
+        rep.encroach_splits += c.splits;
+        rep.flips += c.flips;
+        if (c.residual) rep.notes.push_back(std::to_string(c.residual) + " boundary edges still above the conforming angle");
     }
-    if (auto enc = encroached(w, o.encroach_angle); !enc.empty())
-        rep.notes.push_back(std::to_string(enc.size()) + " boundary edges still above the encroachment angle");
     rep.chain_points = 0;
     for (const Canon &c : g.C) rep.chain_points += (int)c.pt.size() - 1;
     return assemble(m, g, w, rep);
@@ -1470,6 +1558,38 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         for (const Canon &c : g.C) { uses[c.pt.front()] += 2; uses[c.pt.back()] += 2; }
         std::vector<std::vector<int>> original;
         for (const Canon &c : g.C) original.push_back(c.pt);
+        // M1.4: a removal merges (prev, p) and (p, next) into one segment; it
+        // is refused when a chain vertex (of the chains as they were) sees the
+        // merged segment under more than the encroachment angle.  Across a
+        // thin film (native oxide) the vertices of the two sides then stay
+        // paired, instead of one side being coarsened to the material's size
+        // and every triangle of the film getting an obtuse boundary angle.
+        std::vector<int> cv;
+        std::vector<std::pair<Point, Point>> cvp;
+        {
+            std::vector<char> seen(g.P.size(), 0);
+            for (const Canon &c : g.C)
+                for (int p : c.pt)
+                    if (!seen[p]) { seen[p] = 1; cv.push_back(p); cvp.push_back({g.P[p], g.P[p]}); }
+        }
+        SegGrid cvg;
+        cvg.build(cvp);
+        const double rm_cos = std::cos(o.encroach_angle * PI / 180);
+        auto merged_encroached = [&](int prev, int next, int p, const std::vector<int> &skip) {
+            if (!o.reject_encroaching) return false;
+            const Point A = g.P[prev], B = g.P[next], C{0.5 * (A.x + B.x), 0.5 * (A.y + B.y)};
+            const double r = 0.5 * dist(A, B);
+            bool hit = false;
+            cvg.query(C.x - r, C.y - r, C.x + r, C.y + r, [&](int k) {
+                const int q = cv[k];
+                if (hit || q == prev || q == next || q == p || std::find(skip.begin(), skip.end(), q) != skip.end()) return;
+                const Point &X = g.P[q];
+                const double ax = A.x - X.x, ay = A.y - X.y, bx = B.x - X.x, by = B.y - X.y;
+                const double la = std::hypot(ax, ay), lb = std::hypot(bx, by);
+                if (la > 0 && lb > 0 && ax * bx + ay * by < rm_cos * la * lb) hit = true;
+            });
+            return hit;
+        };
         int removed = 0;
         for (Canon &c : g.C) {
             const std::vector<int> v = c.pt;
@@ -1495,6 +1615,7 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                     const double now = seg_dist(g.P[q], g.P[prev], g.P[next]);
                     drop = now <= o.tol || (ahead && now <= 0.25 * cfine(g.P[q], c) && chord_ahead(q, prev, next) <= o.tol);
                 }
+                if (drop && merged_encroached(prev, next, p, skipped)) { drop = false; ++rep.encroach_rejected; }
                 if (drop) { skipped.push_back(p); ++removed; }
                 else { out.push_back(p); skipped.clear(); }
             }
@@ -1660,6 +1781,34 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         bool hit = false;
         sg.query(x.x - r, x.y - r, x.x + r, x.y + r, [&](int k) {
             if (!hit && seg_dist(x, seg[k].first, seg[k].second) < r) hit = true;
+        });
+        return hit;
+    };
+    // M1.4: a point that sees a boundary segment under more than the
+    // encroachment angle (inside its diametral circle) would be the obtuse
+    // apex of that segment: a negative box coupling on a region boundary,
+    // which the box method turns into dose drift.  Ruppert: such a point is
+    // not inserted.  The grid holds the bounding box of each diametral circle.
+    SegGrid dg;
+    {
+        std::vector<std::pair<Point, Point>> circ;
+        circ.reserve(seg.size());
+        for (auto &[a, b] : seg) {
+            const Point c{0.5 * (a.x + b.x), 0.5 * (a.y + b.y)};
+            const double r = 0.5 * dist(a, b);
+            circ.push_back({{c.x - r, c.y - r}, {c.x + r, c.y + r}});
+        }
+        dg.build(circ);
+    }
+    const double enc_cos = std::cos(o.encroach_angle * PI / 180);
+    auto encroaches = [&](const Point &x) {
+        bool hit = false;
+        dg.query(x.x, x.y, x.x, x.y, [&](int k) {
+            if (hit) return;
+            const Point &a = seg[k].first, &b = seg[k].second;
+            const double ax = a.x - x.x, ay = a.y - x.y, bx = b.x - x.x, by = b.y - x.y;
+            const double la = std::hypot(ax, ay), lb = std::hypot(bx, by);
+            if (la > 0 && lb > 0 && ax * bx + ay * by < enc_cos * la * lb) hit = true;
         });
         return hit;
     };
@@ -1913,6 +2062,29 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                     for (int k = 0; k < 3; ++k) dirw[dkey(w.T[t][k], w.T[t][(k + 1) % 3])] = t;
             int added = 0;
             std::unordered_set<uint64_t> split_edge;
+            // all points, and those inserted in this round, bucketed: a candidate keeps
+            // rclear from every point (two thin neighbours must not both insert a point
+            // within rclear of each other; M1.5 attribution: 0.3 A pairs)
+            std::unordered_map<uint64_t, std::vector<Point>> fresh_cells;
+            const double fcell = 1e-3;   // um
+            auto fresh_key = [&](long ix, long iy) { return ((uint64_t)(uint32_t)ix << 32) | (uint32_t)iy; };
+            // every point of the current triangulation too (earlier rounds, kept points in
+            // thin neighbours), not only the candidate's own triangle's vertices
+            for (const Point &q : w.P) fresh_cells[fresh_key((long)std::floor(q.x / fcell), (long)std::floor(q.y / fcell))].push_back(q);
+            auto fresh_clear = [&](const Point &x, double r) {
+                const long x0 = (long)std::floor((x.x - r) / fcell), x1 = (long)std::floor((x.x + r) / fcell);
+                const long y0 = (long)std::floor((x.y - r) / fcell), y1 = (long)std::floor((x.y + r) / fcell);
+                if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4096) {   // large radius: scan all
+                    for (auto &[k, v] : fresh_cells)
+                        for (const Point &q : v) if (dist(x, q) < r) return false;
+                    return true;
+                }
+                for (long ix = x0; ix <= x1; ++ix)
+                    for (long iy = y0; iy <= y1; ++iy)
+                        if (auto it = fresh_cells.find(fresh_key(ix, iy)); it != fresh_cells.end())
+                            for (const Point &q : it->second) if (dist(x, q) < r) return false;
+                return true;
+            };
             for (int t = 0; t < (int)w.T.size(); ++t) {
                 const Point &A = w.P[w.T[t][0]], &B = w.P[w.T[t][1]], &C = w.P[w.T[t][2]];
                 Point cen{(A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3};
@@ -1956,20 +2128,25 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                 }
                 x = snap(x);
                 if (Interface::Near z; iface.active() && iface.zone(x, w.R[t], z)) continue;   // the zone is structured
-                const double rclear = quality ? std::min(qclear, o.near * fine(x, w.R[t])) : o.near * fine(x, w.R[t]);
+                // never closer than the resolution (min_split_length, 1 A), whatever the rule
+                const double rclear = std::max(o.min_split_length,
+                                               quality ? std::min(qclear, o.near * fine(x, w.R[t])) : o.near * fine(x, w.R[t]));
                 bool clear = true;
                 for (int j = 0; j < 3; ++j) clear = clear && dist(x, w.P[w.T[t][j]]) >= rclear;
                 // clear of every boundary (also without the look-ahead: a point inserted
                 // on top of a chain makes a sliver the encroachment repair cascades on),
                 // and not where a boundary arrives within the step
                 clear = clear && !near_chain(x, rclear) && !overrun(-1, x, w.R[t], rclear);
+                if (clear && o.reject_encroaching && encroaches(x)) { ++rep.encroach_rejected; clear = false; }
                 if (clear && iface.active()) {   // as the removal rule (3b): not closer than near x fine to a zone point
                     const double r = rclear;
                     zh.query(x, r, [&](int q) {
                         if (clear && dist(x, zh.at[q]) < r) clear = false;
                     });
                 }
+                clear = clear && fresh_clear(x, rclear);
                 if (!clear) continue;
+                fresh_cells[fresh_key((long)std::floor(x.x / fcell), (long)std::floor(x.y / fcell))].push_back(x);
                 if (!keep.empty()) {   // the triangles the point goes into are re-triangulated
                     keep.erase(triple_of(w, t));
                     if (!con.count(ukey(a, bb)))
@@ -1989,36 +2166,16 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         // Edges between two kept triangles keep their (>= keep_coupling) quality.
         if (!keep.empty()) rep.flips += delaunay_flips(w, &keep);
         lap("triangulation+insertion");
-        // 5. encroachment repair (as WP3)
-        // Only encroachment the update introduced is repaired: an edge whose
-        // apex already faced it in the old mesh keeps the old quality (thin
-        // films of a SUPREM grid would otherwise be refined down to their
-        // thickness), no split creates a segment that step 1 would remove again,
-        // and the number of splits is bounded.
+        // 5. M1.4 conforming pass (no exemptions: whatever made the
+        // encroachment, the core, SUPREM's motion or a thin film of the input
+        // grid).  The splits are chain vertices, so the next zone round's
+        // triangulation keeps them, and step 1 of the next call does not
+        // merge them away (the merged segment would be encroached).
         {
-            std::set<std::array<int, 3>> old_faces;   // (min, max, apex) of old triangles
-            for (const Triangle &t : m.triangle)
-                for (int k = 0; k < 3; ++k) {
-                    int a = t.v[(k + 1) % 3], bb = t.v[(k + 2) % 3];
-                    old_faces.insert({std::min(a, bb), std::max(a, bb), t.v[k]});
-                }
-            const int budget = std::max(100, (int)(o.encroach_budget * n0));
-            SplitFilter allow = [&](int pa, int pb, int apex, int region) {
-                if (pa < n0 && pb < n0 && apex >= 0 && apex < n0 && old_faces.count({std::min(pa, pb), std::max(pa, pb), apex}))
-                    return false;
-                // interface-layer rows are anisotropic on purpose: their flat
-                // triangles must not refine the interface down to the row spacing
-                if (apex >= 0 && apex < (int)il_flag.size() && il_flag[apex]) return false;
-                Point mid{0.5 * (g.P[pa].x + g.P[pb].x), 0.5 * (g.P[pa].y + g.P[pb].y)};
-                return 0.5 * dist(g.P[pa], g.P[pb]) >= o.short_edge * fine(mid, region);   // never what step 1 would remove
-            };
-            for (int round = 0; round < o.encroach_rounds && rep.encroach_splits < budget; ++round) {
-                int n = split_encroached(w, g, o.encroach_angle, std::max(o.min_split_length, o.hmin), allow);
-                if (!n) break;
-                rep.encroach_splits += n;
-                rep.flips += delaunay_flips(w, keep.empty() ? nullptr : &keep);
-            }
-            if (rep.encroach_splits >= budget) rep.notes.push_back("encroachment split budget reached");
+            const Conform c = conform(w, g, o.conform_angle, o.min_split_length,
+                                      std::max(1000, (int)(o.conform_budget * n0)));
+            rep.encroach_splits += c.splits;
+            rep.flips += c.flips;
         }
         if (!iface.active() || zone_round >= 3) break;
         std::vector<int> fresh_pts;
@@ -2046,8 +2203,14 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             keep.erase(k);
         }
     }
-    if (auto enc = encroached(w, o.encroach_angle); !enc.empty())
-        rep.notes.push_back(std::to_string(enc.size()) + " boundary edges still above the encroachment angle");
+    {   // the guarantee: the last zone round may have inserted columns after its pass
+        const Conform c = conform(w, g, o.conform_angle, o.min_split_length,
+                                  std::max(1000, (int)(o.conform_budget * n0)));
+        rep.encroach_splits += c.splits;
+        rep.flips += c.flips;
+        rep.conform_residual = c.residual;
+        if (c.residual) rep.notes.push_back(std::to_string(c.residual) + " boundary edges still above the conforming angle; " + c.detail);
+    }
     lap("encroachment");
     Mesh out = assemble(m, g, w, rr);
     rep.notes.insert(rep.notes.end(), rr.notes.begin(), rr.notes.end());
