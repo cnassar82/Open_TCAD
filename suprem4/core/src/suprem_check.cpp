@@ -145,6 +145,13 @@ SupremCheck check_suprem(const Mesh &m, size_t max_reports)
         else if (!material_at.count({nd.point, nd.material}))
             report(r.nodes, "material node " + std::to_string(n) + " belongs to no triangles " + um(m, nd.point));
     }
+    {   // mtest1: every point has a node (an unused point panics create_db)
+        std::vector<char> has_node(np, 0);
+        for (const Node &nd : m.node)
+            if (nd.point >= 0 && nd.point < np) has_node[nd.point] = 1;
+        for (int p = 0; p < np; ++p)
+            if (!has_node[p]) report(r.nodes, "point " + std::to_string(p + 1) + " has no associated node " + um(m, p));
+    }
     for (const auto &pm : material_at)
         if (!node_seen.count(pm))
             report(r.nodes, "no node of material " + std::to_string(pm.second) + " at point " + std::to_string(pm.first + 1));

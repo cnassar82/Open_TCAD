@@ -32,6 +32,7 @@ dose drift |d| < 1e-4, or no worse than 1.5 x the core-off (plain SUPREM) drift.
 usage
   run_geometry_suite.py --build build/native64_XXXX --core-build build/core_wp6a \
       --out OUT [--matrix] [--random N --seed S] [--locos] [--jobs J] [--timeout T]
+  run_geometry_suite.py ... --out OUT --quick   (quick tier for every change)
   run_geometry_suite.py --report OUT      (re-evaluate an existing run)
 """
 
@@ -386,6 +387,9 @@ def main():
     ap.add_argument("--random", type=int, default=0)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--locos", action="store_true")
+    ap.add_argument("--quick", action="store_true",
+                    help="quick tier (~15 min with 6 jobs): base, narrow025, five short random cases "
+                         "of seed 7, LOCOS viscous; for every change (the full suite gates a push)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=5400)
     ap.add_argument("--report", type=Path, help="re-evaluate the cases in this output directory")
@@ -417,20 +421,29 @@ def main():
     a.build, a.core_build, a.out = a.build.resolve(), a.core_build.resolve(), a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
     cases = []
-    if a.matrix:
-        cases += [(n, matrix_params(n)) for n in MATRIX]
-    rng = random.Random(a.seed)
-    cases += [(f"rand{a.seed}_{i:02d}", random_params(rng)) for i in range(a.random)]
-    names = [n for n, _ in cases] + ([f"locos_{m}" for m in ("viscous", "compress")] if a.locos else [])
+    locos_models = ("viscous", "compress") if a.locos else ()
+    if a.quick:
+        # short cases spanning wet/dry, thin/thick and narrow/wide (full-suite times 40-110 s)
+        a.seed = 7
+        rng = random.Random(a.seed)
+        rand = [(f"rand7_{i:02d}", random_params(rng)) for i in range(14)]
+        cases = [(n, matrix_params(n)) for n in ("base", "narrow025")] + [rand[i] for i in (1, 6, 10, 12, 13)]
+        locos_models = ("viscous",)
+    else:
+        if a.matrix:
+            cases += [(n, matrix_params(n)) for n in MATRIX]
+        rng = random.Random(a.seed)
+        cases += [(f"rand{a.seed}_{i:02d}", random_params(rng)) for i in range(a.random)]
+    names = [n for n, _ in cases] + [f"locos_{m}" for m in locos_models]
     (a.out / "suite.json").write_text(json.dumps(dict(build=str(a.build), core_build=str(a.core_build),
                                                       seed=a.seed, cases=names,
                                                       params={n: p for n, p in cases}), indent=1))
     results = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         futs = {ex.submit(poly_case, a, n, p): n for n, p in cases}
-        if a.locos:
+        if locos_models:
             if LOCOS_MASK.exists():
-                for m in ("viscous", "compress"):
+                for m in locos_models:
                     futs[ex.submit(locos_case, a, m)] = f"locos_{m}"
             else:
                 print(f"LOCOS skipped: {LOCOS_MASK} missing", file=sys.stderr)

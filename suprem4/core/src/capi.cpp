@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <map>
 #include <memory>
@@ -41,6 +42,8 @@
 #include "suprem_core/str_file.hpp"
 #include "suprem_core/suprem_check.hpp"
 #include "suprem_core/transfer.hpp"
+
+extern char **environ;
 
 using namespace suprem_core;
 
@@ -160,6 +163,13 @@ extern "C" void suprem_core_set_param(const char *name, double value)
     if (name) state().param[name] = value;
 }
 
+// Forget the reference mesh, parameters and call count (a new process flow;
+// core_replay between sequences).
+extern "C" void suprem_core_reset(void)
+{
+    state() = State{};
+}
+
 // Returns 1 when a new mesh was written to out_path, 0 when nothing is
 // needed, < 0 on error (msg holds the reason).
 extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_path, double delta_um,
@@ -173,8 +183,19 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
         if (const char *dump = std::getenv("SUPREM4_CORE_DUMP"); dump && *dump) {   // test data: every input
             static int n = 0;
             char name[1024];
-            std::snprintf(name, sizeof name, "%s/core_in_%04d.str", dump, n++);
+            std::snprintf(name, sizeof name, "%s/core_in_%04d.str", dump, n);
             write_str(read_str(in_path), name);
+            // sidecar: everything else the call depends on (core_replay restores it)
+            std::snprintf(name, sizeof name, "%s/core_in_%04d.call", dump, n++);
+            if (FILE *f = std::fopen(name, "w")) {
+                std::fprintf(f, "delta_um %.17g\nmin_coupling %.17g\nforce %d\n", delta_um, min_coupling, force);
+                for (const auto &[k, v] : st.param) std::fprintf(f, "param %s %.17g\n", k.c_str(), v);
+                for (const char *const *e = environ; *e; ++e)
+                    if (std::strncmp(*e, "SUPREM4_CORE_", 13) == 0 && std::strncmp(*e, "SUPREM4_CORE_DUMP", 17) != 0 &&
+                        std::strncmp(*e, "SUPREM4_CORE_TMP", 16) != 0)
+                        std::fprintf(f, "env %s\n", *e);
+                std::fclose(f);
+            }
         }
         Mesh m = from_str(read_str(in_path));
         if (!st.have_reference) {

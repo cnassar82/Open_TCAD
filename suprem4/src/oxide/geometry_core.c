@@ -139,7 +139,14 @@ int geometry_core_step(void)
     if (suprem_core_set_param) suprem_core_set_param("oxide_grid_um", 1e4 * oxide_grid);
     rc = suprem_core_oxidation_check(in, out, env_double("SUPREM4_CORE_EVENT_DELTA", env_double("SUPREM4_CORE_DELTA", 1e-3)),
 				     env_double("SUPREM4_CORE_MIN_COUPLING", -0.5), force, msg, (int)sizeof msg);
-    unlink(in);
+    {   /* SUPREM4_CORE_DUMP_EVERY=N: keep every N-th input as core_in_<call>.str (diagnosis) */
+	int every = (int)env_double("SUPREM4_CORE_DUMP_EVERY", 0);
+	if (every > 0 && calls % every == 0) {
+	    char keep[64];
+	    snprintf(keep, sizeof keep, "core_in_%05d.str", calls);
+	    if (rename(in, keep) != 0) unlink(in);
+	} else unlink(in);
+    }
     double t2 = prof_now();
     prof_core_run += t2 - t1;
     if (rc < 0) {

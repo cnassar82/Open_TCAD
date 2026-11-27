@@ -1695,7 +1695,7 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
     // another boundary; levels closer than 0.6 spacings to accepted zone
     // points are skipped (columns converging on a concave interface).
     // match: an old point standing for the target (g.P id), or -1.
-    auto column = [&](const Interface::Vertex &v, const Point &at,
+    auto column = [&](const Interface::Vertex &v, const Point at,   // at by value: g.P grows below
                       const std::function<int(const Point &, const Interface::Near &, int)> &match, double phase) {
         std::vector<int> added;
         for (double d : iface.rows(v, at, phase)) {
@@ -1959,7 +1959,10 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                 const double rclear = quality ? std::min(qclear, o.near * fine(x, w.R[t])) : o.near * fine(x, w.R[t]);
                 bool clear = true;
                 for (int j = 0; j < 3; ++j) clear = clear && dist(x, w.P[w.T[t][j]]) >= rclear;
-                clear = clear && !overrun(-1, x, w.R[t], rclear);   // not where a boundary arrives within the step
+                // clear of every boundary (also without the look-ahead: a point inserted
+                // on top of a chain makes a sliver the encroachment repair cascades on),
+                // and not where a boundary arrives within the step
+                clear = clear && !near_chain(x, rclear) && !overrun(-1, x, w.R[t], rclear);
                 if (clear && iface.active()) {   // as the removal rule (3b): not closer than near x fine to a zone point
                     const double r = rclear;
                     zh.query(x, r, [&](int q) {

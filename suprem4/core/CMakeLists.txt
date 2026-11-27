@@ -25,6 +25,14 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-gnu-unique>)
 endif()
 
+# -DSUPREM_CORE_SANITIZE=ON: AddressSanitizer + UBSan build of the core and its
+# tools (core_replay over the dump corpus: tools/core_corpus.py --sanitize)
+option(SUPREM_CORE_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
+if(SUPREM_CORE_SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
 set(CLIPPER2_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../src/third_party/clipper2)
 add_library(suprem_core STATIC
   src/str_file.cpp
@@ -58,5 +66,8 @@ target_link_libraries(core_evolve_test suprem_core)
 
 add_executable(core_check_suprem tools/core_check_suprem.cpp)
 target_link_libraries(core_check_suprem suprem_core)
+
+add_executable(core_replay tools/core_replay.cpp)
+target_link_libraries(core_replay suprem_core)
 add_executable(core_update tools/core_update.cpp)
 target_link_libraries(core_update suprem_core)
