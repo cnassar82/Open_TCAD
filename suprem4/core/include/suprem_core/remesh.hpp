@@ -29,6 +29,14 @@
 
 namespace suprem_core {
 
+// The core's geometric resolution: no edge of a mesh it writes is shorter, and
+// features below it are events (weld, blunting).  5 A = SUPREM's own absolute
+// position tolerance (abstol 5e-8 cm): SUPREM's legacy grid code, which still
+// runs where the core is inactive (vertical-model oxidation), treats shorter
+// edges as degenerate; a 1 A resolution left bird's-beak tips that collapsed
+// the time step of the following vertical-model oxidation (RIT SubCmos PMOS).
+constexpr double kResolutionUm = 5e-4;
+
 struct RemeshOptions {
     std::string size_mode = "area";   // "area" or "min" (see SizeField)
     double scale = 1.0;               // multiplies the old mesh size
@@ -41,7 +49,7 @@ struct RemeshOptions {
     double film_min_layer = 0.002;    // ... each at least this thick (um)
     double film_max_angle = 100;      // deg: film triangles above this are left to Mmg
     double conform_angle = 90.5;      // deg: M1.4 conforming pass (no negative box coupling)
-    double min_split_length = 1e-4;   // um: the conforming pass creates no edge below 1 A (M1.5)
+    double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     int mmg_passes = 2;
     bool mmg = true;
     bool float_cm_grid = false;       // create points on SUPREM's coordinate grid (float cm)
@@ -99,7 +107,7 @@ struct UpdateOptions {
     double scale = 1.0, hmin = 2e-4, hmax = 0.5;   // size fields (um)
     double solution_decades = 0;   // area field: dopant adaptation as in WP3 (0: off)
     double encroach_angle = 91;    // deg: prevention rules (reject_encroaching); the pass uses conform_angle
-    double min_split_length = 1e-4;   // um: the conforming pass creates no edge below this (1 A, M1.5 criterion)
+    double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     bool float_cm_grid = false;    // inserted points on SUPREM's float cm grid
     bool timing = false;           // stage times as notes
     std::map<int, double> min_size; // material -> lower bound of its target sizes (um), e.g. SiO2: SUPREM's grid.oxide

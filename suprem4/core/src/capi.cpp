@@ -311,7 +311,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             uo.dose_error = env("SUPREM4_CORE_DOSE_ERROR", 0.0);
             // M1.2 look-ahead: SUPREM's wanted step (SUPREM4_CORE_LOOKAHEAD=0: off)
             if (geometry) {   // etch / deposit: SUPREM's sub-angstrom debris goes (segments < 1 A within the 1 A chord tolerance)
-                for (int mat : m.region_material) uo.min_size[mat] = env("SUPREM4_CORE_GEOMETRY_FLOOR", 3e-4);
+                for (int mat : m.region_material) uo.min_size[mat] = env("SUPREM4_CORE_GEOMETRY_FLOOR", 3 * kResolutionUm);
                 uo.cut_snap = env("SUPREM4_CORE_CUT_SNAP", 0.05);
             } else {   // oxidation: motion look-ahead and the grown-oxide floor
                 if (auto it = st.param.find("step_dt_s"); it != st.param.end() && env("SUPREM4_CORE_LOOKAHEAD", 1) != 0)
@@ -390,7 +390,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                     // M1.5: an edge below the 1 A resolution left by this call (new points of
                     // two splits in one round, ...): the same call once more on its own result
                     // (weld, update, conforming pass, conserving transfer), at most twice
-                    if (emin < 1e-4 && depth < 2) {
+                    if (emin < kResolutionUm && depth < 2) {
                         const std::string again = std::string(out_path) + ".again";
                         char m2[4096] = "";
                         ++depth;
@@ -456,7 +456,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                                                  fresh.point[t.v[k]].y - fresh.point[t.v[(k + 1) % 3]].y));
         std::snprintf(buf, sizeof buf, ", min edge %.3g A", emin * 1e4);
         s += buf;
-        if ((emin < 1e-4 || q.significant_negative > 0) && depth < 2) {
+        if ((emin < kResolutionUm || q.significant_negative > 0) && depth < 2) {
             const std::string again = std::string(out_path) + ".again";
             char m2[4096] = "";
             ++depth;

@@ -172,7 +172,7 @@ int main(int argc, char **argv)
                     for (int j = 0; j < 3; ++j)
                         emin = std::min(emin, std::hypot(out.point[t.v[j]].x - out.point[t.v[(j + 1) % 3]].x,
                                                          out.point[t.v[j]].y - out.point[t.v[(j + 1) % 3]].y));
-                if (emin < 1e-4) {
+                if (emin < kResolutionUm) {
                     ++short_edges;
                     if (verdict == "ok") verdict = "SHORT: edge of " + std::to_string(emin * 1e4) + " A";
                 }
@@ -193,7 +193,7 @@ int main(int argc, char **argv)
         const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         const int bad = failed + invalid + (lenient ? 0 : negative + short_edges);
         bad_total += bad;
-        std::printf("%s %s: %d calls (%d updated, %d regenerated, %d failed, %d invalid, %d with negative couplings / %d edges, %d with edges < 1 A), "
+        std::printf("%s %s: %d calls (%d updated, %d regenerated, %d failed, %d invalid, %d with negative couplings / %d edges, %d with edges < resolution), "
                     "worst coupling %.3g, %.1f s%s\n",
                     bad ? "FAIL" : "PASS", seq.string().c_str(), calls, updated, regenerated, failed, invalid, negative, neg_edges, short_edges, worst, sec,
                     no_sidecar ? (", " + std::to_string(no_sidecar) + " without sidecar").c_str() : "");

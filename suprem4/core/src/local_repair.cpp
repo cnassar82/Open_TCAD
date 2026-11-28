@@ -14,6 +14,7 @@
 #include <CDT.h>
 
 #include "suprem_core/evolve.hpp"
+#include "suprem_core/remesh.hpp"
 #include "suprem_core/mesh.hpp"
 #include "suprem_core/suprem_check.hpp"
 
@@ -714,7 +715,7 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
     rep.contacts = close_contacts(m, delta / 2, pre_touched);
     rep.contacts += collapse_flats(m, delta / 8, pre_touched);
     const char *wd = std::getenv("SUPREM4_CORE_WELD");
-    rep.welds = wd && std::atof(wd) == 0 ? 0 : weld_short_edges(m, delta / 10, pre_touched, n_in);   // M1.5: nothing below the 1 A resolution (event points kept)
+    rep.welds = wd && std::atof(wd) == 0 ? 0 : weld_short_edges(m, kResolutionUm, pre_touched, n_in);   // nothing below the resolution (event points kept)
     rep.contacts += rep.welds;
     const int nt = (int)m.triangle.size();
     std::vector<Point> cen(nt);
@@ -759,7 +760,7 @@ bool local_event_repair(Mesh &m_in, const std::vector<RepairEvent> &ev, LocalRep
         // material across its longest border edge, whichever, at most once, so the
         // tip is blunted where the wedge reaches 1 A
         const char *bl = std::getenv("SUPREM4_CORE_BLUNT");
-        const double resolution = bl && std::atof(bl) == 0 ? 0.0 : delta / 10;
+        const double resolution = bl && std::atof(bl) == 0 ? 0.0 : kResolutionUm;
         std::vector<char> moved(nt, 0);
         for (int round = 0; round < 1000; ++round) {
             int best = -1, to = -2;

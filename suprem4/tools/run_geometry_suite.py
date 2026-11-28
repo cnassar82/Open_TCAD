@@ -65,7 +65,7 @@ import m17_decks  # noqa: E402
 DOSE_TOL = 1e-4      # full tier poly cases: |relative boron change| (or plain-SUPREM-limited)
 CORE_CONSERVATION = 1e-6   # every core call: relative inventory error / box change of its field transfer
 TWIN_A = 0.1         # SUPREM's material-domain point copies (diffusion start) sit 2e-4 .. 0.05 A apart: not edges
-MIN_EDGE_A = 1.0     # M1.5: no edge shorter than this in a core-on structure
+MIN_EDGE_A = 5.0     # the core's resolution (kResolutionUm, = SUPREM's abstol): no shorter edge in a core output
 
 DECKS = SUPREM / "doc" / "poly_oxidation" / "test_decks"
 MATRIX = ["base", "coarse", "dry1000_120", "narrow025", "wet900_20", "wide080"]
