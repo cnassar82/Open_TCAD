@@ -59,10 +59,16 @@ int implant( char * par, struct par_str *param )
     energy    = get_float( param, "energy" );
 
     /*get the model type for this implant*/
+    imp_dual = FALSE;
     if ( get_bool( param, "pearson" ) )
         imp_model = PEARS;
     else if ( get_bool( param, "gauss" ) )
 	imp_model = GAUSS;
+    else if ( get_bool( param, "dualpearson" ) ) {
+	imp_model = PEARS;		/* two Pearson-IV components */
+	imp_dual = TRUE;
+    }
+    imp_dose_now = dose;
 
     /*check for override of the model values*/
     if ( is_specified( param, "range" ) && is_specified( param, "std.dev" ) ) {
@@ -73,6 +79,26 @@ int implant( char * par, struct par_str *param )
 	Rkurt  = get_float( param, "kurtosis" );
     }
     else override = FALSE;
+
+    /*dual Pearson: the deck may give the second component and the ratio*/
+    override2 = FALSE;
+    if ( imp_dual && override && is_specified( param, "ch.range" ) &&
+	 is_specified( param, "ch.std.dev" ) && is_specified( param, "ratio" ) ) {
+	override2 = TRUE;
+	Rp2    = get_float( param, "ch.range" );
+	delRp2 = get_float( param, "ch.std.dev" );
+	Rgam2  = get_float( param, "ch.gamma" );
+	Rkurt2 = get_float( param, "ch.kurtosis" );
+	Rratio = get_float( param, "ratio" );
+	if ( !(Rratio > 0.0) || Rratio > 1.0 ) {
+	    fprintf(stderr, "ERROR: implant ratio must be in (0, 1]\n");
+	    return -1;
+	}
+    }
+    else if ( imp_dual && (is_specified( param, "ch.range" ) || is_specified( param, "ratio" )) ) {
+	fprintf(stderr, "ERROR: dualpearson override needs range, std.dev, ch.range, ch.std.dev and ratio\n");
+	return -1;
+    }
 
     /*do a damage calculation??*/
     if ( is_specified( param, "damage" ) && get_bool( param, "damage" ) )
@@ -85,6 +111,7 @@ int implant( char * par, struct par_str *param )
 	ang = get_float( param, "angle" ) * PI / 180.0;
     else
 	ang = 0.0;
+    imp_tilt_deg = ang * 180.0 / PI;
 
     /*get defects created*/
     if ( damage ) {

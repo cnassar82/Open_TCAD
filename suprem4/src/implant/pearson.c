@@ -47,7 +47,10 @@ int is;		/*storage location of I defects*/
 int vs;		/*storage location of V defects*/
 {
     register int i, j, k, r;		/* every routine needs indices */
-    struct imp_info  Idat[MAXREG];	/*the appropriate set*/
+    static struct imp_info  Idat2[2][MAXREG];	/*per component, per region*/
+    struct imp_info  *Idat;		/*the component being applied*/
+    double cdose[2];			/*dose of each component*/
+    int ncomp = 1, c;
     struct imp_info  *data ;		/* pointer to constants */
     struct surf_info *surf, *cur;
     double bias, dosofar;
@@ -59,9 +62,34 @@ int vs;		/*storage location of V defects*/
     double l[MAXDIM];
     double maxlat = 0;
 
-    /* for all used materials, get the implant data */
+    /* dual Pearson: split the dose between the two components */
+    cdose[0] = dose; cdose[1] = 0.0;
+    if ( imp_dual ) {
+	double ratio;
+	struct dual_rec d;
+	if ( override2 ) ratio = Rratio;
+	else if ( dual_lookup(ion, energy, dose, imp_tilt_deg, &d) == 0 ) ratio = d.ratio;
+	else {
+	    fprintf(stderr, "ERROR: implant aborted -- dualpearson: no table data for "
+			    "ion=%d at %g keV, dose %g, tilt %g deg in %s\n",
+			    ion, energy, dose, imp_tilt_deg, dual_table_name());
+	    fprintf(stdout, "ERROR: implant aborted -- no dual-Pearson data "
+			    "(ion=%d, %g keV). See stderr.\n", ion, energy);
+	    return -1;
+	}
+	ncomp = 2;
+	cdose[0] = ratio * dose;
+	cdose[1] = (1.0 - ratio) * dose;
+	printf("Dual Pearson: %.4g of the dose in the main component, %.4g in the channeling tail\n",
+	       ratio, 1.0 - ratio);
+    }
+
+    /* for all used materials, get the implant data of every component */
+    for(c = 0; c < ncomp; c++)
     for(r = 0; r < nreg; r++) {
 	mat = mat_reg(r);
+	imp_comp = c;
+	Idat = Idat2[c];
 	if (setprs(ion, mat, energy, &(Idat[r])) < 0) {
 	    fprintf(stderr, "ERROR: implant aborted -- no Pearson moments for "
 			    "ion=%d in material=%d at energy=%g keV.\n"
@@ -100,7 +128,11 @@ int vs;		/*storage location of V defects*/
 	il = 0;
     }
 
-    /* For each vertical slice, compute the contribution */
+    /* For each component and vertical slice, compute the contribution.
+     * Each component has its own equivalent-depth chain through a stack. */
+    for(c = 0; c < ncomp; c++) {
+    Idat = Idat2[c];
+    if ( !(cdose[c] > 0.0) ) continue;
     for( cur = surf; cur != NULL; cur = cur->next ) {
 
 	/*work out the material by material offsets*/
@@ -117,18 +149,18 @@ int vs;		/*storage location of V defects*/
 	    mat = mat_reg(r);
 	    data = &(Idat[r]);
 
-	    if ( dosofar > dose ) continue;
+	    if ( dosofar > cdose[c] ) continue;
 
 	    /* find the (new) equivalent depth */
 	    if ( dosofar != 0.0 ) {
 		depth = (cur->bot[rm] - cur->top[rm]) * 1.0e4;
 		bias = cur->top[rm] -
-		       zeqv(dosofar,dose,PRS_DX,depth,data)*1e-4;
+		       zeqv(dosofar,cdose[c],PRS_DX,depth,data)*1e-4;
 	    }
 
 	    tp = (cur->top[rm] - bias) * 1.0e4;
 	    bt = (cur->bot[rm] - bias) * 1.0e4;
-	    dosofar += qeqv(tp, bt, dose, PRS_DX, data );
+	    dosofar += qeqv(tp, bt, cdose[c], PRS_DX, data );
 
 	    /*for all the nodes*/
 	    /*Here we assume ions make right turns in the substrate...
@@ -154,7 +186,7 @@ int vs;		/*storage location of V defects*/
 		    node_done[i] = TRUE;
 
 		    /* Infinite width value - no lateral accounting yet... */
-		    val = evaluate(l,cur->lft,cur->rht,data)*dose/data->area;
+		    val = evaluate(l,cur->lft,cur->rht,data)*cdose[c]/data->area;
 		    nd[i]->sol[sol] += val;
 		} /*for all nodes...*/
 	    } /*for all regions*/
@@ -187,6 +219,7 @@ int vs;		/*storage location of V defects*/
 #endif
 	} /*foreach each region at this slice*/
     }/*of foreach vertical slice */
+    }/*of foreach component */
 
     free_surf( &surf );
     free(node_done);

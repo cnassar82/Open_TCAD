@@ -37,6 +37,7 @@ setprs(ion, mat, energy, cvals)
 
 	double	 rang, sigp, gam1, kurt, later ;
 	int	 ierr ;
+	int	 ion4 = ion, mat4 = mat ;	/* SUPREM-IV numbers, before the table mapping */
 
 	/* ---- start of setprs ---- */
 	/*map the ion number into the data table numbers*/
@@ -90,6 +91,11 @@ setprs(ion, mat, energy, cvals)
 
 	/* Try the file, if we haven't been overridden */
 	if ( override ) {
+	    /* the deck sets the vertical moments; the lateral straggle still
+	     * comes from the table (it was left uninitialized here before),
+	     * or equals the vertical straggle when the table has no entry */
+	    double r_, s_, g_, k_;
+	    if ( fgtmom(ion,mat,energy,&r_,&s_,&g_,&k_,&later) < 0 ) later = delRp;
 	    rang = Rp;
 	    sigp = delRp;
 	    gam1 = Rgam;
@@ -98,6 +104,27 @@ setprs(ion, mat, energy, cvals)
 	else {
 	    if ((ierr=fgtmom(ion,mat,energy,&rang,&sigp,&gam1,&kurt,&later))<0)
 		return(ierr) ;		/* Error from range file */
+	}
+
+	/* Dual Pearson: component imp_comp.  Only crystalline silicon has a
+	 * channeling component; in every other material both components use
+	 * the single-Pearson moments above (so the components' sum there is
+	 * the ordinary profile).  The deck override sets both components
+	 * everywhere, like the single override. */
+	if ( imp_dual ) {
+	    if ( override2 ) {
+		if ( imp_comp == 1 ) {
+		    rang = Rp2; sigp = delRp2; gam1 = Rgam2; kurt = Rkurt2;
+		}
+	    }
+	    else if ( mat4 == Si && !override ) {
+		struct dual_rec d;
+		if ( dual_lookup(ion4, energy, imp_dose_now, imp_tilt_deg, &d) != 0 )
+		    return -1;
+		rang = d.rp[imp_comp]; sigp = d.sig[imp_comp];
+		gam1 = d.gam[imp_comp]; kurt = d.kurt[imp_comp];
+		later = d.lat[imp_comp];
+	    }
 	}
 
 	/*We found the data, but before we leave, we munge it up a bit */

@@ -84,6 +84,17 @@ struct imp_info {
 #define	 GUS_RP    0
 #define  GUS_SIG   1
 
+/* dual Pearson (imp_dual.c): two components, r * P1 + (1 - r) * P2 */
+struct dual_rec { double rp[2], sig[2], gam[2], kurt[2], lat[2], ratio; };
+extern int dual_lookup(int ion, double energy, double dose, double tilt_deg, struct dual_rec *d);
+extern const char *dual_table_name(void);
+EXTERN int imp_dual;            /* dualpearson requested */
+EXTERN int imp_comp;            /* component being set up: 0 or 1 */
+EXTERN double imp_tilt_deg;     /* implant angle, degrees */
+EXTERN double imp_dose_now;     /* implant dose, cm-2 */
+EXTERN int override2;           /* deck gives both components + ratio */
+EXTERN double Rp2, delRp2, Rgam2, Rkurt2, Rratio;
+
 /*the type of vertical distribution*/
 EXTERN int imp_model;
 #define PEARS 1

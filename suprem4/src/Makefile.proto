@@ -186,12 +186,12 @@ IMAGETOOLOBJS = imagetool/fill_grid.o imagetool/image_write.o \
 IMPLANTSRCS = implant/damage.c implant/fgtmom.c implant/imp_gtprs.c \
 	implant/imp_lat.c implant/imp_prson.c implant/imp_qeqv.c \
 	implant/imp_qpgauss.c implant/imp_qpprs.c implant/imp_setprs.c \
-	implant/imp_vert.c implant/imp_zeqv.c implant/implant.c \
+	implant/imp_vert.c implant/imp_zeqv.c implant/imp_dual.c implant/implant.c \
 	implant/pearson.c implant/surf.c
 IMPLANTOBJS = implant/damage.o implant/fgtmom.o implant/imp_gtprs.o \
 	implant/imp_lat.o implant/imp_prson.o implant/imp_qeqv.o \
 	implant/imp_qpgauss.o implant/imp_qpprs.o implant/imp_setprs.o \
-	implant/imp_vert.o implant/imp_zeqv.o implant/implant.o \
+	implant/imp_vert.o implant/imp_zeqv.o implant/imp_dual.o implant/implant.o \
 	implant/pearson.o implant/surf.o
 
 MATHSRCS = math/blklu.c math/coldata.c math/generate.c math/genrow.c \
