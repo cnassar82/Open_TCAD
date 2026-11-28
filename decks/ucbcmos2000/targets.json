@@ -1,0 +1,56 @@
+{
+ "source": "UCB_process/ERL-00-61.pdf: L. Voros, CMOS Baseline Process in the UC Berkeley Microfabrication Laboratory, Report II, UCB/ERL M00/61 (2000). PDF pages count the cover as page 1.",
+ "devices": "W/L = 10/1 um (Table 3 is extracted from L = 1 um devices of a process designed for 1.3 um); lots CMOS58-60, SRA on CMOS59b, HP4145 on CMOS59b wafer 3.",
+ "process": {
+  "initial_oxide_nm":   {"value": 30,  "tol": "+-5 %",   "src": "App. A 1.0 (PDF p.27)"},
+  "nitride_nm":         {"value": 100, "src": "App. A 2.0, 10.4"},
+  "pad_oxide_nm":       {"value": 30,  "tol": "+6 nm",   "src": "App. A 10.0"},
+  "locos_oxide_nm":     {"value": 650, "src": "App. A 17.0, Fig. 1c"},
+  "sacrificial_oxide_nm": {"value": 20, "tol": "+-2 nm", "src": "App. A 19.0"},
+  "gate_oxide_nm":      {"value": 20,  "tol": "+-2 nm",  "src": "App. A 24.0; Table 3 Tox 200 +-20 A"},
+  "poly_nm":            {"value": 450, "tol": "+-40 nm", "src": "App. A 24.0"},
+  "psg_nm":             {"value": 700, "src": "App. A 35.0"},
+  "metal1_nm":          {"value": 600, "src": "App. A 39.0"}
+ },
+ "profiles": {
+  "nwell_xj_um":  {"sra": 3.0, "suprem3": 3.6, "table3_pmos_xw": 3.0, "src": "PDF p.15 text (Figs. 4a/5a, PDF p.16); Table 3 row 12"},
+  "pwell_xj_um":  {"table3_nmos_xw": 4.7, "note": "text: SUPREM3 and SRA 'matched' (Fig. 4b/5b), value only in the plots", "src": "Table 3 row 12 (PDF p.23); Figs. 4b/5b PDF p.16"},
+  "nplus_sd_xj_um": {"sra": 0.12, "table3": 0.14, "note": "SRA 0.3 um shallower than SUPREM3", "src": "PDF p.15 text (Figs. 6-7, PDF p.17); Table 3 row 11"},
+  "pplus_sd_xj_um": {"sra": 0.4,  "table3": 0.4,  "src": "PDF p.15 text (Figs. 6-7, PDF p.17); Table 3 row 11"},
+  "sra_plots": "Figs. 4-7 (PDF p.16-17): SUPREM3 and SRA profiles under the gate and in S/D; not yet digitized"
+ },
+ "electrical": {
+  "nmos": {
+   "vt_V": 0.7, "subthreshold_mV_dec": 99, "kprime_uA_V2": 18,
+   "gamma1_low_vsb_sqrtV": 0.795, "gamma2_high_vsb_sqrtV": 0.591,
+   "surface_doping_cm3": 5.68e16, "substrate_doping_cm3": 3.14e16,
+   "tox_A": 200, "xj_sd_um": 0.14, "well_depth_um": 4.7,
+   "rsheet_diff_ohm_sq": 190, "rsheet_poly_ohm_sq": 33, "rsheet_well_kohm_sq": 0.5,
+   "rc_m1_diff_ohm": 46, "rc_m1_poly_ohm": 8.8, "field_vt_V": 10, "sd_breakdown_V": ">7",
+   "table3_leff_um": 0.051, "table3_weff_um": 0.522
+  },
+  "pmos": {
+   "vt_V": -0.8, "subthreshold_mV_dec": 125, "kprime_uA_V2": 9,
+   "gamma1_low_vsb_sqrtV": -0.446, "gamma2_high_vsb_sqrtV": -0.371,
+   "surface_doping_cm3": 1.79e16, "substrate_doping_cm3": 1.25e16,
+   "tox_A": 200, "xj_sd_um": 0.4, "well_depth_um": 3.0,
+   "rsheet_diff_ohm_sq": 171, "rsheet_poly_ohm_sq": 33, "rsheet_well_kohm_sq": 1.5,
+   "rc_m1_diff_ohm": 47, "rc_m1_poly_ohm": 8.8, "field_vt_V": -10, "sd_breakdown_V": ">10",
+   "table3_leff_um": 0.54, "table3_weff_um": 0.047
+  },
+  "conditions": {
+   "vt": "linear extrapolation, VDS = 25 mV (App. B; 50 mV originally), autoprober over 18 dies per wafer (Figs. 16-17)",
+   "subthreshold": "HP4145 (Figs. 10, 14)",
+   "kprime": "saturation, HP4145 (Figs. 11, 15)",
+   "gamma": "body effect at low and high VSB, VBS 0 to -5 V (NMOS) / 0 to +5 V (PMOS) in 0.2 V steps",
+   "doping": "surface / substrate from gamma1 / gamma2, consistent with SRA",
+   "src": "Section 3.5 (PDF p.24) and Appendix B"
+  },
+  "notes": [
+   "PMOS Vt is printed as 0.8 (magnitude); stored as -0.8 V.",
+   "Table 3 'Leff' (0.051 / 0.54 um) and 'Weff' (0.522 / 0.047 um) cannot be effective dimensions of a 10/1 device; they read as dL and dW with the NMOS/PMOS entries interchanged. Recorded as printed, not used for calibration until resolved.",
+   "Rwell 0.5 / 1.5 kohm/sq as printed; the p-well (NMOS) lower than the n-well is consistent with the deeper p-well (4.7 vs 3 um)."
+  ]
+ },
+ "iv_curves": "Figs. 8-15 (PDF p.18-20): HP4145 ID-VD, ID-VG at VSB steps, subthreshold and saturation curves for W/L = 10/1, CMOS59b wafer 3; scanned plots, not yet digitized"
+}

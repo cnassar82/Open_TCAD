@@ -1,0 +1,215 @@
+# UCB Microlab CMOS baseline (ERL M00/61, process v5.0): NMOS cut.
+# Source: UCB_process/ERL-00-61.pdf; see README.md for the assumptions.
+# 1 um drawn gate (Table 3 devices W/L = 10/1); assumed 2D masks.
+option quiet
+method fermi vertical grid.oxide=0.04
+phosphorus oxide Dix.0=7.23 Dix.E=4.44
+line x loc=0 spac=0.25 tag=left
+line x loc=0.5 spac=0.05
+line x loc=1.25 spac=0.2
+line x loc=2 spac=0.05
+line x loc=3 spac=0.05
+line x loc=4.25 spac=0.2
+line x loc=5.5 spac=0.02
+line x loc=6 spac=0.1
+line x loc=6.5 spac=0.02
+line x loc=7.75 spac=0.2
+line x loc=9 spac=0.05
+line x loc=10 spac=0.25 tag=right
+line y loc=0 spac=0.01 tag=top
+line y loc=0.3 spac=0.03
+line y loc=1 spac=0.15
+line y loc=3 spac=0.4
+line y loc=6 spac=0.8
+line y loc=12 spac=1.5 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=4.5e+14 orient=100
+structure outfile=initial.str
+# App. A 1.3: initial oxidation, target 30 nm
+diffuse time=60 temp=950 dryo2
+diffuse time=20 temp=950 nitrogen continue
+# App. A 2.0: 100 nm LPCVD nitride
+deposit nitride thick=0.1 divisions=4
+deposit photoresist thick=1.5 divisions=6
+# App. A 5.0: n-well implant
+implant phosphorus dose=4e+12 energy=80 pearson
+etch photoresist all
+structure outfile=nitride_mask.str
+# App. A 6.4: n-well cover oxidation
+diffuse time=30 temp=950 dryo2
+diffuse time=175 temp=950 weto2 continue
+diffuse time=30 temp=950 dryo2 continue
+diffuse time=20 temp=950 nitrogen continue
+# App. A 7.1-7.2: 40 s 10:1 BHF (oxynitride) and hot phosphoric nitride strip
+etch oxide dry thick=0.005
+etch nitride all
+# App. A 8.0: p-well implant, self-aligned (n-well cover oxide masks)
+implant boron dose=3e+12 energy=80 pearson
+structure outfile=nwell_cover.str
+# App. A 9.3: well drive-in
+diffuse time=7.5 temp=773.125 nitrogen
+diffuse time=7.5 temp=819.375 nitrogen continue
+diffuse time=7.5 temp=865.625 nitrogen continue
+diffuse time=7.5 temp=911.875 nitrogen continue
+diffuse time=7.5 temp=958.125 nitrogen continue
+diffuse time=7.5 temp=1004.375 nitrogen continue
+diffuse time=7.5 temp=1050.625 nitrogen continue
+diffuse time=7.5 temp=1096.875 nitrogen continue
+diffuse time=240 temp=1120 dryo2
+diffuse time=300 temp=1120 nitrogen continue
+# App. A 9.4: strip oxide in 5:1 BHF
+etch oxide all
+structure outfile=wells.str
+# App. A 10.3: pad oxidation, target 30 nm
+diffuse time=60 temp=950 dryo2
+diffuse time=30 temp=950 nitrogen continue
+# App. A 10.4: 100 nm nitride
+deposit nitride thick=0.1 divisions=4
+# App. A 11.0-12.0: ACTIVE photo, nitride etch (resist stays on active)
+etch nitride start x=-0.1 y=-5
+etch continue x=-0.1 y=1
+etch continue x=0.5 y=1
+etch done x=0.5 y=-5
+etch nitride start x=2 y=-5
+etch continue x=2 y=1
+etch continue x=3 y=1
+etch done x=3 y=-5
+etch nitride start x=9 y=-5
+etch continue x=9 y=1
+etch continue x=10.1 y=1
+etch done x=10.1 y=-5
+deposit photoresist thick=1.5 divisions=6
+etch photoresist start x=-0.1 y=-5
+etch continue x=-0.1 y=1
+etch continue x=0.5 y=1
+etch done x=0.5 y=-5
+etch photoresist start x=2 y=-5
+etch continue x=2 y=1
+etch continue x=3 y=1
+etch done x=3 y=-5
+etch photoresist start x=9 y=-5
+etch continue x=9 y=1
+etch continue x=10.1 y=1
+etch done x=10.1 y=-5
+# App. A 13.0-14.0: p-well field implant
+implant boron dose=1.5e+13 energy=70 pearson
+etch photoresist all
+structure outfile=locos_mask.str
+# Stress coefficients from SUPREM example 9, not calibrated to this process.
+oxide Vc=300 Vr=30 Vd=25 stress.dep=true
+method viscous oxide.rel=1e-2 grid.oxide=0.04
+# App. A 17.3: LOCOS wet oxidation, target 650 nm
+diffuse time=5 temp=950 dryo2
+diffuse time=280 temp=950 weto2 continue
+diffuse time=5 temp=950 dryo2 continue
+diffuse time=20 temp=950 nitrogen continue
+# App. A 18.1-18.2: 60 s 10:1 BHF (oxynitride), phosphoric nitride strip
+etch oxide dry thick=0.008
+etch nitride all
+structure outfile=locos.str
+# Thin post-LOCOS oxides: vertical growth approximation.
+method fermi vertical grid.oxide=0.04
+# App. A 19.2: 10:1 BHF until the controls dewet (pad oxide cleared)
+etch oxide dry thick=0.035
+# App. A 19.3: sacrificial oxide, target 20 nm
+diffuse time=30 temp=950 dryo2
+diffuse time=30 temp=950 nitrogen continue
+structure outfile=sacrificial.str
+# App. A 21.0(1): n-channel punch-through
+implant boron dose=8e+11 energy=120 pearson
+# App. A 21.0(2): n-channel threshold adjust
+implant boron dose=1.9e+12 energy=30 pearson
+structure outfile=threshold.str
+# App. A 24.3: 10:1 HF until dewet (~1 min): sacrificial oxide cleared
+etch oxide dry thick=0.025
+# App. A 24.4: gate oxidation, target 20 nm
+diffuse time=30 temp=950 dryo2
+diffuse time=30 temp=950 nitrogen continue
+structure outfile=gate_oxide.str
+# App. A 24.5: 450 nm in-situ phosphorus-doped poly at 610 C (doping assumed, README)
+deposit poly thick=0.45 divisions=9 phosphorus conc=1.5e+20
+# App. A 25.0-26.1: POLY photo, plasma poly etch (1 um gate)
+etch poly left p1.x=5.5
+etch poly right p1.x=6.5
+structure outfile=gate.str
+# App. A 27.3: poly reoxidation / capacitor oxide
+diffuse time=30 temp=900 dryo2
+diffuse time=20 temp=900 nitrogen continue
+# App. A 27.5-29.2: poly-2 is deposited and removed outside the capacitors: no effect on this cut
+structure outfile=reox.str
+deposit photoresist thick=1.5 divisions=6
+etch photoresist start x=3 y=-5
+etch continue x=3 y=1
+etch continue x=9 y=1
+etch done x=9 y=-5
+# App. A 30.0-31.0: N+ S/D implant (self-aligned to the gate)
+implant arsenic dose=5e+15 energy=100 pearson
+etch photoresist all
+# App. A 32.4: N+ S/D anneal
+diffuse time=30 temp=900 nitrogen
+deposit photoresist thick=1.5 divisions=6
+etch photoresist start x=0.5 y=-5
+etch continue x=0.5 y=1
+etch continue x=2 y=1
+etch done x=2 y=-5
+# App. A 33.0-34.0: P+ S/D implant
+implant boron dose=5e+15 energy=20 pearson
+etch photoresist all
+structure outfile=source_drain.str
+# App. A 35.3: 700 nm PSG at 450 C (phosphorus in the glass not modelled)
+deposit oxide thick=0.7 divisions=10 space=0.06
+# App. A 35.4: PSG densification
+diffuse time=5 temp=900 dryo2
+diffuse time=20 temp=900 weto2 continue
+diffuse time=5 temp=900 dryo2 continue
+structure outfile=psg.str
+# App. A 36.0-37.0: CONT photo, contact plasma etch
+deposit photoresist thick=1.5 divisions=6
+etch photoresist start x=0.75 y=-6
+etch continue x=0.75 y=1
+etch continue x=1.75 y=1
+etch done x=1.75 y=-6
+etch photoresist start x=3.75 y=-6
+etch continue x=3.75 y=1
+etch continue x=4.75 y=1
+etch done x=4.75 y=-6
+etch photoresist start x=5.55 y=-6
+etch continue x=5.55 y=1
+etch continue x=6.45 y=1
+etch done x=6.45 y=-6
+etch photoresist start x=7.25 y=-6
+etch continue x=7.25 y=1
+etch continue x=8.25 y=1
+etch done x=8.25 y=-6
+etch oxide dry thick=1.6
+etch photoresist all
+structure outfile=contacts.str
+# App. A 39.0-41.0: 600 nm Al/2% Si, METAL1 photo, plasma Al etch
+deposit aluminum thick=0.6 divisions=8 space=0.06
+etch aluminum start x=-0.1 y=-6
+etch continue x=-0.1 y=1
+etch continue x=0.5 y=1
+etch done x=0.5 y=-6
+etch aluminum start x=2 y=-6
+etch continue x=2 y=1
+etch continue x=3.4 y=1
+etch done x=3.4 y=-6
+etch aluminum start x=5 y=-6
+etch continue x=5 y=1
+etch continue x=5.25 y=1
+etch done x=5.25 y=-6
+etch aluminum start x=6.75 y=-6
+etch continue x=6.75 y=1
+etch continue x=7 y=1
+etch done x=7 y=-6
+etch aluminum start x=8.8 y=-6
+etch continue x=8.8 y=1
+etch continue x=10.1 y=1
+etch done x=10.1 y=-6
+# App. A 42.0: sinter in forming gas (as N2)
+diffuse time=20 temp=400 nitrogen
+structure outfile=metal1.str
+structure outfile=nmos.str
+quit
