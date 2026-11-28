@@ -126,9 +126,42 @@ std::vector<Shape> mesh_shapes(const Mesh &m)
     return s;
 }
 
+// Per-material union of the region outlines (2026-11-28).  For a valid B-rep the
+// region boundary loops are exactly the material boundaries, so their union equals the
+// union of all triangles (same integer rounding of the boundary vertices) at a fraction
+// of the cost: the triangle union took 4 s on a 40k-triangle RIT structure and minutes
+// (Clipper scanbeams over every internal edge) after the spacer deposit.  Invalid input
+// (crossing boundaries) falls back to the triangle union below.
+static bool outline_union(const Mesh &m, std::map<int, Paths64> &mat)
+{
+    std::vector<std::string> pr;
+    Brep b = extract_brep(m, pr);
+    if (!pr.empty() || !check_brep(m, b, 1).empty()) return false;
+    std::map<int, std::vector<Path64>> by_region;
+    for (const Loop &L : b.loop) {
+        Path64 p;
+        for (int q : L.point) p.push_back(to64(m.point[q]));
+        if (p.size() >= 3 && Area(p) != 0) by_region[L.region].push_back(p);
+    }
+    for (auto &[r, loops] : by_region) {
+        size_t outer = 0;
+        for (size_t i = 1; i < loops.size(); ++i)
+            if (std::fabs(Area(loops[i])) > std::fabs(Area(loops[outer]))) outer = i;
+        for (size_t i = 0; i < loops.size(); ++i) {
+            const bool positive = Area(loops[i]) > 0;
+            if ((i == outer) != positive) std::reverse(loops[i].begin(), loops[i].end());
+            mat[m.region_material[r]].push_back(loops[i]);
+        }
+    }
+    return true;
+}
+
 std::vector<Shape> mesh_shapes_union(const Mesh &m)
 {
     std::map<int, Paths64> mat;
+    const char *fu = std::getenv("SUPREM4_CORE_FAST_UNION");
+    if (!(fu && fu[0] == '0') && outline_union(m, mat)) goto unite;
+    mat.clear();
     for (size_t t = 0; t < m.triangle.size(); ++t) {
         const Triangle &tr = m.triangle[t];
         Path64 p{to64(m.point[tr.v[0]]), to64(m.point[tr.v[1]]), to64(m.point[tr.v[2]])};
@@ -136,6 +169,7 @@ std::vector<Shape> mesh_shapes_union(const Mesh &m)
         if (Area(p) == 0) continue;
         mat[m.material_of((int)t)].push_back(p);
     }
+unite:
     std::vector<Shape> out;
     for (auto &kv : mat) {
         Paths64 u = Union(kv.second, FillRule::NonZero);
@@ -172,6 +206,17 @@ BoundaryCode boundary_codes_of(const Mesh &m)
                 return t > -tol / l && t < 1 + tol / l && d < tol;
             };
             if (off(a) && off(b)) return s.code;
+        }
+        // a new segment spanning several collinear coded faces (a straight domain side
+        // whose subdivision changed): its midpoint lies on one of them and both ends lie
+        // on that face's line (before: EXPOSED, an isolated surface edge on the side)
+        const Point mid{0.5 * (a.x + b.x), 0.5 * (a.y + b.y)};
+        for (const Seg &s : segs) {
+            double dx = s.b.x - s.a.x, dy = s.b.y - s.a.y, l = std::hypot(dx, dy);
+            if (l == 0) continue;
+            auto line_d = [&](const Point &p) { return std::fabs((p.x - s.a.x) * dy - (p.y - s.a.y) * dx) / l; };
+            const double t = ((mid.x - s.a.x) * dx + (mid.y - s.a.y) * dy) / (l * l);
+            if (t > -tol / l && t < 1 + tol / l && line_d(mid) < tol && line_d(a) < tol && line_d(b) < tol) return s.code;
         }
         return EXPOSED;
     };

@@ -31,7 +31,11 @@ extern char *alloc_pt(), *alloc_nd(), *alloc_tri();
 #define DMIN(A,B) (A<B)?(A):(B)
 #define DMIN3(A,B,C) DMIN( A, DMIN( B, C) )
 
-#define MIN_GRID_SPACE 2.5e-8
+/* Splits closer than this to an edge end snap to the end.  5 A (cm) = the
+ * geometry core's resolution (kResolutionUm): a split between 2.5 and 5 A
+ * created edges the core then had to weld one by one (RIT spacer etch cut
+ * along the merged gate-oxide / spacer-oxide boundary: 3078 such edges). */
+#define MIN_GRID_SPACE 5e-8
 
 /*-----------------SP_EDGE----------------------------------------------
  * This does the database grunt work of adding one new point to an edge.

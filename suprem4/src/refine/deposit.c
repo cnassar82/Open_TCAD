@@ -289,6 +289,53 @@ struct par_str *param;
     /* check for a string file for deposit */
     sfile = get_string( param, "file" );
 
+    /* A deposit up to a given top line (2026-11-28): with the geometry core, a
+     * conformal film thick enough to reach above the line everywhere, then a
+     * polygon etch of everything above the line - both robust paths.  The old
+     * string deposit triangulated the region under the line itself and failed on
+     * post-etch surfaces ("Region has malformed boundary", RIT resist masks). */
+    {
+        const char *core_on = getenv("SUPREM4_GEOMETRY_CORE");
+        static int planar_depth = 0;
+        if (sfile && mode == TWOD && planar_depth == 0 && core_on && *core_on && strcmp(core_on, "0") != 0 &&
+            suprem_option("SUPREM4_PLANAR_DEPOSIT")) {
+            struct line *ln = NULL, *sf = NULL;
+            int nl = string_offset(sfile, &ln), ns = find_surf(&sf), i, j;
+            const char *name = mater == Si ? "silicon" : mater == SiO2 ? "oxide" : mater == SiNi ? "nitride" :
+                               mater == Poly ? "poly" : mater == OxNi ? "oxynitride" : mater == PhRs ? "photoresist" :
+                               mater == Al ? "aluminum" : mater == GaAs ? "gaas" : NULL;
+            if (name && nl >= 2 && ns >= 1) {
+                double need = 0, top = 1e30, x, yl, t;
+                char cmd[256];
+                for (i = 0; i < ns; i++) {   /* line height over each surface point (y grows downward) */
+                    x = sf[i].x;
+                    for (j = 0; j + 1 < nl && !(ln[j].x <= x && x <= ln[j + 1].x); j++);
+                    if (j + 1 >= nl) j = nl - 2;
+                    t = ln[j + 1].x != ln[j].x ? (x - ln[j].x) / (ln[j + 1].x - ln[j].x) : 0;
+                    yl = ln[j].y + t * (ln[j + 1].y - ln[j].y);
+                    if (sf[i].y - yl > need) need = sf[i].y - yl;
+                }
+                for (j = 0; j < nl; j++) if (ln[j].y < top) top = ln[j].y;
+                need += 0.05e-4;   /* 0.05 um above the line everywhere */
+                planar_depth++;
+                snprintf(cmd, sizeof cmd, "deposit %s thick=%.6g divisions=%d", name, need * 1e4, ndiv > 0 ? ndiv : 1);
+                do_str(cmd);
+                snprintf(cmd, sizeof cmd, "etch %s start x=%.9g y=%.9g", name, ln[0].x * 1e4, top * 1e4 - 10);
+                do_str(cmd);
+                for (j = 0; j < nl; j++) {
+                    snprintf(cmd, sizeof cmd, "etch continue x=%.9g y=%.9g", ln[j].x * 1e4, ln[j].y * 1e4);
+                    do_str(cmd);
+                }
+                snprintf(cmd, sizeof cmd, "etch done x=%.9g y=%.9g", ln[nl - 1].x * 1e4, top * 1e4 - 10);
+                do_str(cmd);
+                planar_depth--;
+                free(ln); free(sf);
+                return 0;
+            }
+            free(ln); free(sf);
+        }
+    }
+
     if (sfile == NULL)  {
 	if ( is_specified( param, "space" ) )
 	    space = get_float( param, "space" ) * 1.0e-4;
@@ -358,6 +405,20 @@ struct par_str *param;
 #endif
     process_surface_clear();
 
+    /* Polygon deposit through the geometry core (2026-11-28): the film as a polygon,
+     * triangulated and stitched; SUPREM's skeleton gridder below is the fallback.  Poly
+     * stays on SUPREM's path (its grain-size initialisation indexes the new nodes). */
+    if (!sfile && mode == TWOD && mater != Poly) {
+        extern int geometry_core_polygon_deposit(int, double, double, int);
+        int fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);
+        if (fr >= 0) {
+            free(op);
+            r = fr;
+            if (construction) { free(construction); construction = NULL; }
+            goto film_built;
+        }
+    }
+
     /*build a skeleton region and go at it*/
     iskel = build_skel( nump, p, numop, op, ndiv, r, (double)thick/ndiv, square );
 
@@ -371,12 +432,19 @@ struct par_str *param;
 
     /*clean up mesh*/
     bd_connect_material( "after deposit" );
-    if(!sfile && deposition_spacing(r,space)<0)return -1;
+    /* `space` is the point spacing along the outer edge of the deposit and
+     * `divisions` the number of vertical layers (SUPREM-IV.GS manual); the
+     * offset line and skeleton above already honour both.  Enforcing `space`
+     * as a maximum edge length throughout the film (and on the interface
+     * beneath it) is optional: SUPREM4_DEPOSITION_INTERIOR_SPACING=1. */
+    if(!sfile && suprem_option("SUPREM4_DEPOSITION_INTERIOR_SPACING") &&
+       deposition_spacing(r,space)<0)return -1;
     if(construction) {
         process_surface_record(mater,construction_count,construction);
         free(construction);
     }
 
+film_built:
     /*deposit new nodes with dopant*/
     if ( imp > 0 ) {
 	add_impurity( imp, 1.0e5, -1 );

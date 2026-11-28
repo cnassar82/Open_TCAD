@@ -244,6 +244,55 @@ static int thin_film_round(int layers)
     return splits;
 }
 
+/* Interface edges the layers made obtuse.  Layer points are inserted only
+ * inside the film, so a film interface edge longer than about twice the
+ * first layer's thickness faces an obtuse film angle: a negative box
+ * coupling across the interface (RIT gate cell: 16 edges of the poly / gate
+ * oxide interface, 98-121 deg).  Such an edge is bisected (sp_gredg: in
+ * every material, every field interpolated linearly); the Delaunay pass
+ * reconnects the half edges to the nearer layer points.  Bounded rounds. */
+static int thin_film_encroached(void)
+{
+    int round,total=0;
+    for(round=0;round<6;round++) {
+        int t,f,k,splits=0;
+        int *mark=calloc((size_t)(ned>0?ned:1),sizeof(int));
+        if(!mark)panic("thin film conformity: out of memory");
+        for(t=0;t<ne;t++) {
+            if(dead_tri(t) || !leaf(tri[t]) || !thin_film_dielectric(mat_reg(reg_tri(t))))continue;
+            for(f=0;f<num_face(t);f++) {
+                int a,b,o,e=-1,newpt;
+                double ax,ay,bx,by,ox,oy,ux,uy,vx,vy,cosang;
+                float c[MAXDIM]={0};
+                if(tf_face_class(t,f)<0)continue;
+                a=nd_face_ele(t,0,f);b=nd_face_ele(t,1,f);o=vert_tri(t,f);
+                ax=xcord(pt_nd(a));ay=ycord(pt_nd(a));bx=xcord(pt_nd(b));by=ycord(pt_nd(b));
+                ox=xcord(pt_nd(o));oy=ycord(pt_nd(o));
+                ux=ax-ox;uy=ay-oy;vx=bx-ox;vy=by-oy;
+                cosang=(ux*vx+uy*vy)/(hypot(ux,uy)*hypot(vx,vy));
+                if(!(cosang < -0.0087))continue;          /* apex below 90.5 deg */
+                for(k=0;k<3;k++) {
+                    int g=edg_ele(t,k);
+                    if(g>=0 && ((nd_edg(g,0)==a && nd_edg(g,1)==b) || (nd_edg(g,0)==b && nd_edg(g,1)==a))) {e=g;break;}
+                }
+                if(e<0 || mark[e] || hypot(bx-ax,by-ay)<2*5e-8)continue;   /* halves stay above 5 A */
+                c[0]=0.5*(ax+bx);c[1]=0.5*(ay+by);
+                if(!thin_film_children_valid(e,c))continue;
+                mark[e]=1;
+                sp_gredg(e,c,&newpt);
+                splits++;
+            }
+        }
+        free(mark);
+        if(!splits)break;
+        bd_connect("thin film interface conformity");
+        total+=splits;
+    }
+    if(total && (getenv("SUPREM4_MESH_DIAG") || getenv("SUPREM4_THIN_FILM_DIAG")))
+        fprintf(stderr,"[thin-film] interface edges bisected=%d\n",total);
+    return total;
+}
+
 /* Delaunay flips after insertion can reconnect two levels directly. Recompute
  * the coordinates on the refined mesh and repeat; each round inserts at most
  * K-1 points per offending edge, and rounds are capped. */
@@ -255,5 +304,6 @@ int thin_film_conform(int layers)
         total+=splits;
         if(!splits)break;
     }
+    if(total)total+=thin_film_encroached();
     return total;
 }

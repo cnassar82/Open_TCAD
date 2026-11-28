@@ -12,6 +12,7 @@ static char sccsid[]="FEsolve.c 3.6 9/9/88 23:46:05";
  *---------------------------------------------------------------------*/
 
 #include <stdio.h>
+#include "suprem_options.h"
 #include <stdlib.h>
 #include <assert.h>
 #include <math.h>
@@ -122,7 +123,11 @@ FEsolve( int verbose)
         double *guess=salloc(double,FEdf*FEnn);
         int limit=FEnonloop,solved;
         VECTOR2 guess[k]=FEnd[i]->sol[j];
-        lambda=1;FEnonloop=limit<12?limit:12;noderiv=0;
+        /* warm budget: a converging warm start (Picard-like, residual
+         * halving every ~2 iterations) needed more than 12 iterations and
+         * fell back to the full lambda continuation (LOCOS, 2026-11-28) */
+        { const char *wb=suprem_option("SUPREM4_FE_WARM_ITER"); int w=wb?atoi(wb):12; if(w<1)w=12;
+          lambda=1;FEnonloop=limit<w?limit:w;noderiv=0; }
         solved=FEnewton(ia,aoff,a,il,loff,l,rhs);
         FEnonloop=limit;
         { extern int prof_fe_warm, prof_fe_cold; if(solved>0) prof_fe_warm++; else prof_fe_cold++; }
@@ -519,6 +524,17 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
             break;
         }
         if(success)break;
+        /* 2026-11-28: residual within tolerance and the line search held to
+         * 1/16 of the Newton step or less: the equations are solved; only the
+         * inexact Jacobian at a singular corner (stress-dependent viscosity
+         * at the nitride edge) keeps the update test from passing.  Accept
+         * now instead of after several stalled iterations, each of which
+         * costs up to ~15 reassemblies (LOCOS steps of minutes). */
+        if(stall_check && isfinite(after) && after<=FErel && alpha<=1.0/16 &&
+           suprem_option("SUPREM4_FE_EARLY_ACCEPT")) {
+            if(getenv("SUPREM4_FE_DIAG"))fprintf(stderr,"[FE-diag] newton accepted on residual (line search %g) at lambda=%g: residual %g, update %g\n",alpha,lambda,after,update);
+            success=1;break;
+        }
         if(stall_check && alpha<1e-3 && after>(1-1e-3)*before) {
             /* Stalled with the residual already within tolerance: the flow
              * equations are solved; the update test fails only where the

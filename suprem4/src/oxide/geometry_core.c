@@ -91,8 +91,15 @@ int geometry_core_enabled(void)
      * viscous).  Under the vertical model it replaced SUPREM's grid_add and
      * node removal unvalidated and changed the RIT devices (Vt by 60-90 mV,
      * m0_review_wp8.md 5b).  SUPREM4_CORE_ALL_MODELS=1: every model (test). */
-    if (all && *all && strcmp(all, "0") != 0) return 1;
-    return oxide_model == O_ELASTIC || oxide_model == O_VISCOUS;
+    /* 2026-11-28: every model by default.  Under the vertical model the
+     * interface sweeps through the (now graded, near-equilateral) silicon
+     * mesh; without the core the moved nodes form slivers (RIT PMOS gate
+     * oxidation: 51 -> 826 below 5 deg, then a diverging dopant solve).
+     * With it: 11 slivers, gate oxide 142.6 A vs 141.2 A converged.
+     * SUPREM4_CORE_ALL_MODELS=0 restores the old restriction. */
+    if (all && *all && strcmp(all, "0") == 0)
+        return oxide_model == O_ELASTIC || oxide_model == O_VISCOUS;
+    return 1;
 }
 
 /* Returns 1 when the mesh was replaced (the caller must refactor). */
@@ -303,4 +310,163 @@ int geometry_core_after_geometry(const char *what)
     unlink(out);
     fprintf(stderr, "[geometry-core] %s %d: mesh replaced: %s\n", what, calls, msg);
     return 1;
+}
+
+/* Deck command `regrid`: the geometry core regenerates the whole mesh from
+ * its boundary representation with an isotropic size field taken from the
+ * current mesh (a tensor-product `line` grid becomes graded near-equilateral
+ * elements: fine columns no longer run through the whole depth), refined
+ * where a dopant varies by more than `decades` per element and, with
+ * coarsen > 1, coarsened in flat silicon by up to that factor.  Fields are
+ * transferred with the core's inventory restoration; the result is reloaded
+ * like "structure infile=". */
+extern int suprem_core_regrid(const char *in_path, const char *out_path, double hmax, double scale, double decades,
+			      double coarsen, double hgrad, char *msg, int msglen) __attribute__((weak));
+#include "check.h"
+static int regrid_now(double coarsen, const char *why);
+/* Automatic regrid (SUPREM4_AUTO_REGRID, default on with the core): after
+ * initialize (the tensor-product line grid becomes graded) and after long
+ * diffusions (>= 30 min; flat profiles coarsen by up to 2x). */
+void geometry_core_auto_regrid(const char *why, double coarsen)
+{
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
+    regrid_now(coarsen, why);
+}
+int user_regrid(char *par, struct par_str *param)
+{
+    return regrid_now(get_float(param, "coarsen"), "regrid") < 0 ? -1 : 0;
+}
+static int regrid_now(double coarsen, const char *why)
+{
+    static int calls = 0;
+    char in[1024], out[1024], msg[4096];
+    const char *dir;
+    int rc;
+
+    if (!suprem_core_regrid) {
+	fprintf(stderr, "regrid: this build has no geometry core\n");
+	return -1;
+    }
+    if (mode != TWOD || nn == 0 || ne == 0) {
+	fprintf(stderr, "regrid: needs a 2D structure\n");
+	return -1;
+    }
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.regrid_in_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.regrid_out_%d.str", dir, (int)getpid());
+    calls++;
+    if (ig2_write(in, 0, 1.0) < 0) {
+	fprintf(stderr, "regrid %d: cannot write %s\n", calls, in);
+	return -1;
+    }
+    msg[0] = 0;
+    rc = suprem_core_regrid(in, out, 0.5, 1.0, 0.25, coarsen, 1.3, msg, (int)sizeof msg);
+    unlink(in);
+    if (rc < 0) {
+	fprintf(stderr, "%s %d: %s; keeping SUPREM's mesh\n", why, calls, msg);
+	return 0;
+    }
+    if (ig2_read(out, 0, 1.0) < 0) panic("regrid: cannot reload the regenerated mesh");
+    create_db(nn == 0);
+    unlink(out);
+    fprintf(stderr, "%s %d: %s\n", why, calls, msg);
+    return 1;
+}
+
+/* Polygon etch through the geometry core (2026-11-28; SUPREM4_POLYGON_ETCH, default on
+ * with the core): the material outlines minus the cutter polygon, remeshing only the
+ * band the cutter touches (core/src/etch.cpp).  Returns 1 (mesh replaced), 0 (nothing
+ * to etch) or -1 (not available or refused: the caller cuts the mesh itself). */
+extern int suprem_core_etch(const char *in_path, const char *out_path, const double *xy, int n, int material,
+			    char *msg, int msglen) __attribute__((weak));
+int geometry_core_polygon_etch(float **p, int nump, int mater)
+{
+    static int calls = 0;
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    char in[1024], out[1024], msg[4096];
+    const char *dir;
+    double *xy;
+    int rc, i;
+    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_POLYGON_ETCH")) return -1;
+    if (!suprem_core_etch || mode != TWOD || nn == 0 || nump < 3) return -1;
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.polygon_etch_in_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.polygon_etch_out_%d.str", dir, (int)getpid());
+    calls++;
+    if (ig2_write(in, 0, 1.0) < 0) return -1;
+    xy = malloc(sizeof(double) * 2 * nump);
+    if (!xy) { unlink(in); return -1; }
+    for (i = 0; i < nump; i++) { xy[2 * i] = p[0][i] * 1e4; xy[2 * i + 1] = p[1][i] * 1e4; }
+    msg[0] = 0;
+    rc = suprem_core_etch(in, out, xy, nump, mater, msg, (int)sizeof msg);
+    {   /* test data: keep the input and the cutter (SUPREM4_ETCH_DUMP=dir) */
+	const char *dd = getenv("SUPREM4_ETCH_DUMP");
+	if (dd && *dd) {
+	    char name[1100]; FILE *f;
+	    snprintf(name, sizeof name, "%s/etch_%03d.str", dd, calls); rename(in, name);
+	    snprintf(name, sizeof name, "%s/etch_%03d.cutter", dd, calls);
+	    if ((f = fopen(name, "w"))) { fprintf(f, "%d\n", mater); for (i = 0; i < nump; i++) fprintf(f, "%.17g %.17g\n", xy[2*i], xy[2*i+1]); fclose(f); }
+	}
+    }
+    free(xy);
+    unlink(in);
+    if (rc < 0) {
+	fprintf(stderr, "[geometry-core] polygon etch %d: %s; SUPREM cuts the mesh\n", calls, msg);
+	return -1;
+    }
+    if (rc == 0) {
+	fprintf(stderr, "[geometry-core] polygon etch %d: %s\n", calls, msg);
+	return 0;
+    }
+    if (ig2_read(out, 0, 1.0) < 0) panic("polygon etch: cannot reload the etched mesh");
+    create_db(nn == 0);
+    unlink(out);
+    fprintf(stderr, "[geometry-core] polygon etch %d: %s\n", calls, msg);
+    return 1;
+}
+
+/* Polygon deposit through the geometry core (2026-11-28; SUPREM4_POLYGON_DEPOSIT): the
+ * conformal coat as a polygon (structure grown by the thickness minus the structure),
+ * triangulated and stitched onto the unchanged mesh (core/src/etch.cpp).  Returns the
+ * film's region (>= 0, mesh replaced) or -1 (SUPREM builds the film itself). */
+extern int suprem_core_deposit(const char *in_path, const char *out_path, int material, double thick_um, double space_um,
+			       int layers, char *msg, int msglen) __attribute__((weak));
+int geometry_core_polygon_deposit(int mater, double thick_cm, double space_cm, int layers)
+{
+    static int calls = 0;
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    char in[1024], out[1024], msg[4096];
+    const char *dir;
+    int rc;
+    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_POLYGON_DEPOSIT")) return -1;
+    if (!suprem_core_deposit || mode != TWOD || nn == 0) return -1;
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.polygon_dep_in_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.polygon_dep_out_%d.str", dir, (int)getpid());
+    calls++;
+    if (ig2_write(in, 0, 1.0) < 0) return -1;
+    msg[0] = 0;
+    rc = suprem_core_deposit(in, out, mater, thick_cm * 1e4, space_cm * 1e4, layers, msg, (int)sizeof msg);
+    unlink(in);
+    if (rc < 0) {
+	fprintf(stderr, "[geometry-core] polygon deposit %d: %s; SUPREM builds the film\n", calls, msg);
+	return -1;
+    }
+    if (ig2_read(out, 0, 1.0) < 0) panic("polygon deposit: cannot reload the mesh");
+    create_db(nn == 0);
+    unlink(out);
+    /* after a safety-net geometry pass the film's region number can change: the
+     * film is then the highest-numbered region of the deposited material */
+    if (rc >= nreg || mat_reg(rc) != mater) {
+	int r2;
+	rc = -1;
+	for (r2 = 0; r2 < nreg; r2++) if (mat_reg(r2) == mater) rc = r2;
+	if (rc < 0) panic("polygon deposit: no region of the deposited material after reload");
+    }
+    fprintf(stderr, "[geometry-core] polygon deposit %d: %s\n", calls, msg);
+    return rc;
 }

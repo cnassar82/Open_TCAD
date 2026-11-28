@@ -46,11 +46,13 @@ int main(int argc, char **argv)
         else if (a == "--coarsen-tol") o.coarsen_tol = std::atof(next());
         else if (a == "--solution-decades") o.solution_decades = std::atof(next());
         else if (a == "--hgrad") o.hgrad = std::atof(next());
+        else if (a == "--coarsen-factor") o.coarsen_factor = std::atof(next());
         else if (a == "--film-threshold") o.film_threshold = std::atof(next());
         else if (a == "--film-layers") o.film_layers = std::atoi(next());
         else if (a == "--passes") o.mmg_passes = std::atoi(next());
         else if (a == "--conform-angle") o.conform_angle = std::atof(next());
         else if (a == "--no-mmg") o.mmg = false;
+        else if (a == "--keep-chains") o.keep_chains = true;
         else if (a == "--no-flips") o.flips = false;
         else if (a == "-v") o.verbose++;
         else if (a == "--no-transfer") do_transfer = false;

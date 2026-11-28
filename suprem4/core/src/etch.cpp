@@ -1,0 +1,818 @@
+// Polygon etch (2026-11-28): an etch is a geometric operation on the material outlines
+// (material minus cutter polygon), followed by a remesh of only the band of triangles
+// the cutter touches and a conservative field transfer.  Cutting the triangle mesh
+// directly (SUPREM's etch) left slivers wherever the cutter ran close to existing mesh
+// lines - e.g. along the merged gate-oxide / spacer-oxide boundary of a spacer etch:
+// 3078 sub-resolution edges, a failed local repair and a 13 min full regeneration.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "clipper2/clipper.h"
+#include "CDT.h"
+#include "suprem_core/etch.hpp"
+#include "suprem_core/evolve.hpp"
+#include "suprem_core/locate.hpp"
+#include "suprem_core/mesh.hpp"
+#include "suprem_core/remesh.hpp"
+#include "suprem_core/suprem_check.hpp"
+#include "suprem_core/transfer.hpp"
+
+namespace suprem_core {
+namespace {
+using namespace Clipper2Lib;
+constexpr double S = 1e6;   // grid units per um (as evolve.cpp)
+Point64 g64(const Point &p) { return Point64((int64_t)std::llround(p.x * S), (int64_t)std::llround(p.y * S)); }
+Point gf(const Point64 &p) { return {p.x / S, p.y / S}; }
+uint64_t ekey(int a, int b) { if (a > b) std::swap(a, b); return ((uint64_t)(uint32_t)a << 32) | (uint32_t)b; }
+
+bool seg_cross(const Point &a, const Point &b, const Point &c, const Point &d)
+{
+    auto o = [](const Point &p, const Point &q, const Point &r) {
+        const double v = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+        return (v > 0) - (v < 0);
+    };
+    const int o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
+    if (o1 != o2 && o3 != o4) return true;
+    auto on = [](const Point &p, const Point &q, const Point &r) {   // r on segment pq (collinear)
+        return std::min(p.x, q.x) <= r.x && r.x <= std::max(p.x, q.x) && std::min(p.y, q.y) <= r.y && r.y <= std::max(p.y, q.y);
+    };
+    return (o1 == 0 && on(a, b, c)) || (o2 == 0 && on(a, b, d)) || (o3 == 0 && on(c, d, a)) || (o4 == 0 && on(c, d, b));
+}
+
+// Constrained Delaunay triangulation of the band's material outlines (all loops as
+// constraints, sub-resolution crossings between separately cut outlines resolved by the
+// library), each triangle labelled by the outline that contains its centroid; triangles
+// outside every outline are ambient.  Interior quality is left to the core pass that
+// follows every etch.
+bool band_cdt(const std::vector<Shape> &shapes, const std::map<std::pair<int64_t, int64_t>, Point> &exact, Mesh &local, std::string &err,
+              const std::vector<Point> &interior = {})
+{
+    std::map<std::pair<int64_t, int64_t>, int> vid;
+    std::vector<CDT::V2d<double>> V;
+    std::vector<CDT::Edge> E;
+    std::set<uint64_t> seen;
+    auto vertex = [&](const Point &p) {
+        const Point64 q = g64(p);
+        auto it = vid.find({q.x, q.y});
+        if (it != vid.end()) return it->second;
+        const int i = (int)V.size();
+        vid[{q.x, q.y}] = i;
+        // an existing mesh point keeps its exact coordinates (orientations then match the
+        // stitched mesh); new outline vertices are on the integer grid
+        auto ex = exact.find({q.x, q.y});
+        if (ex != exact.end()) V.push_back(CDT::V2d<double>(ex->second.x * S, ex->second.y * S));
+        else V.push_back(CDT::V2d<double>((double)q.x, (double)q.y));
+        return i;
+    };
+    std::vector<std::vector<Path64>> paths(shapes.size());
+    for (size_t s = 0; s < shapes.size(); ++s)
+        for (const auto &loop : shapes[s].loops) {
+            Path64 p;
+            for (size_t i = 0; i < loop.size(); ++i) {
+                p.push_back(g64(loop[i]));
+                const int a = vertex(loop[i]), b = vertex(loop[(i + 1) % loop.size()]);
+                if (a != b && seen.insert(ekey(a, b)).second) E.push_back(CDT::Edge((CDT::VertInd)a, (CDT::VertInd)b));
+            }
+            paths[s].push_back(p);
+        }
+    for (const Point &p : interior) vertex(p);   // unconstrained, inside the outlines
+    if (V.size() < 3) { err = "empty band"; return false; }
+    try {
+        CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::TryResolve, 0.0);
+        cdt.insertVertices(V);
+        cdt.insertEdges(E);
+        cdt.eraseSuperTriangle();
+        local = Mesh();
+        for (const auto &v : cdt.vertices) local.point.push_back({v.x / S, v.y / S});
+        std::map<int, int> region_of_material;
+        for (const auto &t : cdt.triangles) {
+            const auto &a = cdt.vertices[t.vertices[0]], &b = cdt.vertices[t.vertices[1]], &c = cdt.vertices[t.vertices[2]];
+            const double ar = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            if (ar == 0) continue;
+            const Point64 cen((int64_t)std::llround((a.x + b.x + c.x) / 3), (int64_t)std::llround((a.y + b.y + c.y) / 3));
+            int owner = -1;
+            for (size_t s = 0; s < shapes.size() && owner < 0; ++s) {
+                if (paths[s].empty() || PointInPolygon(cen, paths[s][0]) != PointInPolygonResult::IsInside) continue;
+                bool in_hole = false;
+                for (size_t h = 1; h < paths[s].size() && !in_hole; ++h)
+                    in_hole = PointInPolygon(cen, paths[s][h]) != PointInPolygonResult::IsOutside;
+                if (!in_hole) owner = (int)s;
+            }
+            if (owner < 0) continue;   // ambient
+            const int k = shapes[owner].material;
+            if (!region_of_material.count(k)) { region_of_material[k] = (int)local.region_material.size(); local.region_material.push_back(k); }
+            Triangle tr;
+            tr.region = region_of_material[k];
+            tr.v[0] = (int)t.vertices[0]; tr.v[1] = (int)t.vertices[1]; tr.v[2] = (int)t.vertices[2];
+            if (ar < 0) std::swap(tr.v[1], tr.v[2]);
+            for (int j = 0; j < 3; ++j) tr.nb[j] = EXPOSED;
+            local.triangle.push_back(tr);
+        }
+    } catch (const std::exception &e) {
+        err = e.what();
+        return false;
+    }
+    return true;
+}
+
+// One connected piece per region (SUPREM's contract): every further piece of a region
+// gets its own region of the same material; regions without triangles are dropped.
+int split_region_components(Mesh &out)
+{
+    int split = 0;
+    // one connected piece per region (SUPREM's contract): an etch that splits a region
+    // (a resist window, a cut through a film) gives every further piece its own region
+    {
+        const int ntri = (int)out.triangle.size();
+        std::vector<int> comp(ntri, -1);
+        std::map<int, int> first_comp_of_region;
+        int ncomp = 0;
+        for (int t0 = 0; t0 < ntri; ++t0) {
+            if (comp[t0] >= 0) continue;
+            const int reg = out.triangle[t0].region;
+            std::vector<int> st{t0};
+            comp[t0] = ncomp;
+            while (!st.empty()) {
+                const int t = st.back(); st.pop_back();
+                for (int j = 0; j < 3; ++j) {
+                    const int n = out.triangle[t].nb[j];
+                    if (n >= 0 && comp[n] < 0 && out.triangle[n].region == reg) { comp[n] = ncomp; st.push_back(n); }
+                }
+            }
+            if (!first_comp_of_region.count(reg)) first_comp_of_region[reg] = ncomp;
+            else {   // a further piece: a new region of the same material
+                const int nr = (int)out.region_material.size();
+                out.region_material.push_back(out.region_material[reg]);
+                for (int t = 0; t < ntri; ++t) if (comp[t] == ncomp) out.triangle[t].region = nr;
+                ++split;
+            }
+            ++ncomp;
+        }
+        // regions left without triangles (a piece etched away entirely) are dropped
+        std::vector<int> used(out.region_material.size(), 0);
+        for (const Triangle &t : out.triangle) used[t.region] = 1;
+        std::vector<int> remap(out.region_material.size(), -1);
+        std::vector<int> mats;
+        for (size_t r = 0; r < used.size(); ++r) if (used[r]) { remap[r] = (int)mats.size(); mats.push_back(out.region_material[r]); }
+        for (Triangle &t : out.triangle) t.region = remap[t.region];
+        out.region_material = mats;
+    }
+    return split;
+}
+
+// Boolean operation that keeps collinear vertices: the coat's inner boundary must contain
+// every vertex of the old surface, or a coat edge spans several old edges (an edge then
+// "shared by 3 triangles", and grid-rounded points off the surface).
+Paths64 boolop(ClipType ct, const Paths64 &subj, const Paths64 &clip)
+{
+    Clipper64 c;
+    c.PreserveCollinear(true);
+    c.AddSubject(subj);
+    if (!clip.empty()) c.AddClip(clip);
+    Paths64 out;
+    c.Execute(ct, FillRule::NonZero, out);
+    return out;
+}
+}  // namespace
+
+EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int material, const EtchOptions &opt)
+{
+    EtchResult res;
+    const int nt = (int)m.triangle.size();
+    Path64 C;
+    for (const Point &p : cutter) C.push_back(g64(p));
+    if (C.size() < 3 || Area(C) == 0) { res.message = "degenerate cutter"; return res; }
+    Rect64 cb = GetBounds(C);
+    auto targeted = [&](int t) { const int k = m.material_of(t); return k != GAS && (material < 0 || k == material); };
+
+    // 1. classify the targeted triangles: removed (inside), crossing, kept (outside)
+    std::vector<int> inside_pt(m.point.size(), -1);
+    auto in_c = [&](int v) {
+        if (inside_pt[v] < 0) {
+            const PointInPolygonResult r = PointInPolygon(g64(m.point[v]), C);
+            inside_pt[v] = r == PointInPolygonResult::IsInside ? 1 : r == PointInPolygonResult::IsOn ? 2 : 0;
+        }
+        return inside_pt[v];
+    };
+    std::vector<char> state(nt, 0);   // 0 untouched, 1 removed, 2 crossing
+    int removed = 0, crossing = 0;
+    for (int t = 0; t < nt; ++t) {
+        if (!targeted(t)) continue;
+        const Triangle &tr = m.triangle[t];
+        Rect64 tb = GetBounds(Path64{g64(m.point[tr.v[0]]), g64(m.point[tr.v[1]]), g64(m.point[tr.v[2]])});
+        if (tb.right < cb.left || tb.left > cb.right || tb.bottom < cb.top || tb.top > cb.bottom) continue;
+        int nin = 0, nout = 0;
+        for (int v : tr.v) { const int s = in_c(v); nin += s == 1; nout += s == 0; }
+        bool cut = nin > 0 && nout > 0;
+        if (!cut) {   // a cutter edge through the triangle (corner clipped, thin cutter, edge on the cutter)
+            for (size_t i = 0; i < C.size() && !cut; ++i) {
+                const Point a = gf(C[i]), b = gf(C[(i + 1) % C.size()]);
+                for (int k = 0; k < 3 && !cut; ++k)
+                    cut = seg_cross(a, b, m.point[tr.v[k]], m.point[tr.v[(k + 1) % 3]]);
+            }
+        }
+        if (cut) { state[t] = 2; ++crossing; }
+        else if (nout == 0) { state[t] = 1; ++removed; }
+    }
+    res.removed = removed;
+    res.crossing = crossing;
+    if (!removed && !crossing) { res.ok = true; res.changed = false; res.message = "cutter misses the material"; return res; }
+
+    // 2. band: crossing triangles and every triangle sharing a vertex with one (any material),
+    // so the remesh has room; removed triangles disappear
+    std::vector<char> band(nt, 0);
+    {
+        std::vector<char> vb(m.point.size(), 0);
+        for (int t = 0; t < nt; ++t) if (state[t] == 2) for (int v : m.triangle[t].v) vb[v] = 1;
+        for (int t = 0; t < nt; ++t) {
+            if (state[t] == 1) continue;
+            if (state[t] == 2) { band[t] = 1; continue; }
+            for (int v : m.triangle[t].v) if (vb[v]) { band[t] = 1; break; }
+        }
+    }
+    // 3. local shapes: per material, union of the band triangles; targeted ones minus the cutter
+    std::map<int, Paths64> mat;
+    for (int t = 0; t < nt; ++t) {
+        if (!band[t]) continue;
+        const Triangle &tr = m.triangle[t];
+        Path64 p{g64(m.point[tr.v[0]]), g64(m.point[tr.v[1]]), g64(m.point[tr.v[2]])};
+        if (Area(p) < 0) std::reverse(p.begin(), p.end());
+        if (Area(p) == 0) continue;
+        mat[m.material_of(t)].push_back(p);
+    }
+    std::vector<Shape> shapes;
+    const double min_area = opt.resolution_um * opt.resolution_um;   // um^2: crumbs below the resolution go
+    for (auto &[k, paths] : mat) {
+        Paths64 u = Union(paths, FillRule::NonZero);
+        if (k != GAS && (material < 0 || k == material)) {
+            u = Difference(u, Paths64{C}, FillRule::NonZero);
+            // opening at the resolution, near the cutter only: the parts of the etched
+            // material thinner than the resolution that the cut created (an etch that
+            // stops on an interface leaves slivers along it) go; the band's outer
+            // boundary, shared with the untouched mesh, is not moved
+            const double r = 0.5 * opt.resolution_um * S;
+            Paths64 open = InflatePaths(InflatePaths(u, -r, JoinType::Miter, EndType::Polygon), r, JoinType::Miter, EndType::Polygon);
+            Paths64 thin = Difference(u, open, FillRule::NonZero);
+            Paths64 nearc = InflatePaths(Paths64{C}, 2 * r, JoinType::Miter, EndType::Polygon);
+            nearc = Difference(nearc, InflatePaths(Paths64{C}, -2 * r, JoinType::Miter, EndType::Polygon), FillRule::NonZero);
+            Paths64 drop = Intersect(thin, nearc, FillRule::NonZero);
+            if (!drop.empty()) u = Difference(u, drop, FillRule::NonZero);
+        }
+        PolyTree64 tree;
+        Clipper64 cl;
+        cl.AddSubject(u);
+        cl.Execute(ClipType::Union, FillRule::NonZero, tree);
+        std::vector<const PolyPath64 *> stack;
+        for (size_t i = 0; i < tree.Count(); ++i) stack.push_back(tree.Child(i));
+        while (!stack.empty()) {
+            const PolyPath64 *o = stack.back(); stack.pop_back();
+            Shape s; s.material = k;
+            std::vector<Point> outer;
+            for (const Point64 &q : o->Polygon()) outer.push_back(gf(q));
+            double a = std::fabs(Area(o->Polygon())) / (S * S);
+            for (size_t j = 0; j < o->Count(); ++j) {
+                const PolyPath64 *h = o->Child(j);
+                std::vector<Point> hole;
+                for (const Point64 &q : h->Polygon()) hole.push_back(gf(q));
+                s.loops.push_back(hole);
+                for (size_t c = 0; c < h->Count(); ++c) stack.push_back(h->Child(c));
+            }
+            if (a < min_area) { ++res.crumbs; continue; }
+            s.loops.insert(s.loops.begin(), outer);
+            shapes.push_back(s);
+        }
+    }
+    // 4. remesh the band from its shapes; the band's outer boundary (shared with the kept
+    // triangles) keeps its vertices
+    RemeshOptions o;
+    o.float_cm_grid = true;
+    o.keep_chains = true;
+    o.film_threshold = 0;
+    o.size_mode = "area_si";
+    o.coarsen_tol = 0;
+    SizeField h(m, SizeField::AREA, 1.0, o.hmin, o.hmax);
+    RemeshReport rr;
+    std::vector<std::string> notes;
+    // sub-resolution disagreements between the separately cut material outlines (grid
+    // rounding near corners, a hole touching its outer loop): the same cleanup as the
+    // core's regeneration path
+    {
+        RepairOptions ro;
+        ro.delta = 1e-3;
+        res.cleaned = clean_shapes(shapes, ro);
+    }
+    if (const char *dbg = std::getenv("SUPREM4_ETCH_DEBUG")) {   // local outlines for inspection
+        if (FILE *f = std::fopen(dbg, "w")) {
+            for (size_t i = 0; i < shapes.size(); ++i)
+                for (size_t l = 0; l < shapes[i].loops.size(); ++l)
+                    for (size_t q = 0; q < shapes[i].loops[l].size(); ++q)
+                        std::fprintf(f, "%zu %d %zu %zu %.9f %.9f\n", i, shapes[i].material, l, q, shapes[i].loops[l][q].x, shapes[i].loops[l][q].y);
+            std::fclose(f);
+        }
+    }
+    Mesh local;
+    {
+        std::string err;
+        std::map<std::pair<int64_t, int64_t>, Point> exact;
+        for (int t = 0; t < nt; ++t)
+            if (band[t]) for (int v : m.triangle[t].v) { const Point64 q = g64(m.point[v]); exact[{q.x, q.y}] = m.point[v]; }
+        if (!band_cdt(shapes, exact, local, err)) { res.message = "band triangulation: " + err; return res; }
+    }
+
+    // 5. stitch: kept triangles + band mesh; band-boundary points must coincide exactly
+    Mesh out;
+    out.version = m.version; out.dim = m.dim; out.nvrt = m.nvrt; out.nedg = m.nedg;
+    out.has_model = m.has_model; out.orientation = m.orientation; out.last_temperature = m.last_temperature;
+    out.implanted = m.implanted; out.trailer = m.trailer; out.species = m.species;
+    out.region_material = m.region_material;
+    std::unordered_map<uint64_t, int> at;   // grid point -> new index
+    auto gkey = [](const Point64 &q) { return ((uint64_t)(uint32_t)(q.x & 0xffffffff) << 32) ^ (uint64_t)(uint32_t)(q.y & 0xffffffff); };
+    std::vector<int> old_new(m.point.size(), -1);
+    std::map<std::pair<int64_t, int64_t>, int> grid;
+    auto add_point = [&](const Point &p) {
+        const Point64 q = g64(p);
+        auto it = grid.find({q.x, q.y});
+        if (it != grid.end()) return it->second;
+        const int i = (int)out.point.size();
+        out.point.push_back(p);
+        grid[{q.x, q.y}] = i;
+        return i;
+    };
+    (void)at; (void)gkey;
+    std::map<uint64_t, int> codes;
+    for (int t = 0; t < nt; ++t) {
+        if (state[t] == 1 || band[t]) continue;
+        Triangle tr = m.triangle[t];
+        for (int k = 0; k < 3; ++k) {
+            if (old_new[tr.v[k]] < 0) old_new[tr.v[k]] = add_point(m.point[tr.v[k]]);
+        }
+        for (int j = 0; j < 3; ++j)
+            if (tr.nb[j] < 0) codes[ekey(old_new[tr.v[(j + 1) % 3]], old_new[tr.v[(j + 2) % 3]])] = tr.nb[j];
+        for (int k = 0; k < 3; ++k) tr.v[k] = old_new[tr.v[k]];
+        out.triangle.push_back(tr);
+    }
+    const int kept_points = (int)out.point.size();
+    const int kept_tris = (int)out.triangle.size();
+    // region of a band triangle: the old region of its material at its centroid
+    TriangleLocator loc(m);
+    for (const Triangle &lt : local.triangle) {
+        Triangle tr = lt;
+        const int k = local.region_material[lt.region];
+        for (int v = 0; v < 3; ++v) tr.v[v] = add_point(local.point[lt.v[v]]);
+        Point c{(local.point[lt.v[0]].x + local.point[lt.v[1]].x + local.point[lt.v[2]].x) / 3,
+                (local.point[lt.v[0]].y + local.point[lt.v[1]].y + local.point[lt.v[2]].y) / 3};
+        double bary[3];
+        const int ot = loc.locate(c, bary);
+        int r = ot >= 0 && m.material_of(ot) == k ? m.triangle[ot].region : -1;
+        if (r < 0)
+            for (size_t q = 0; q < m.region_material.size(); ++q) if (m.region_material[q] == k) { r = (int)q; break; }
+        if (r < 0) { out.region_material.push_back(k); r = (int)out.region_material.size() - 1; }
+        tr.region = r;   // band faces get their codes by geometry below (old coded boundary, else ambient)
+        out.triangle.push_back(tr);
+    }
+    // new points closer than 1 A to an earlier point (an intersection the triangulation
+    // inserted next to an existing vertex) merge into it; triangles that collapse go,
+    // unreferenced points go
+    {
+        const double tol = 1e-4, cell = 1e-4;
+        std::map<std::pair<int64_t, int64_t>, std::vector<int>> hash;
+        auto ck = [&](const Point &p) { return std::make_pair((int64_t)std::floor(p.x / cell), (int64_t)std::floor(p.y / cell)); };
+        std::vector<int> to(out.point.size());
+        for (int i = 0; i < (int)out.point.size(); ++i) {
+            to[i] = i;
+            const Point &p = out.point[i];
+            if (i >= kept_points) {
+                const auto c = ck(p);
+                int best = -1; double bd = tol;
+                for (int64_t dx = -1; dx <= 1; ++dx)
+                    for (int64_t dy = -1; dy <= 1; ++dy) {
+                        auto it = hash.find({c.first + dx, c.second + dy});
+                        if (it == hash.end()) continue;
+                        for (int j : it->second) {
+                            const double d = std::hypot(out.point[j].x - p.x, out.point[j].y - p.y);
+                            if (d < bd) { bd = d; best = j; }
+                        }
+                    }
+                if (best >= 0) { to[i] = best; continue; }
+            }
+            hash[ck(p)].push_back(i);
+        }
+        std::vector<Triangle> tris;
+        for (Triangle t : out.triangle) {
+            for (int &v : t.v) v = to[v];
+            if (t.v[0] == t.v[1] || t.v[1] == t.v[2] || t.v[0] == t.v[2]) { ++res.merged; continue; }
+            tris.push_back(t);
+        }
+        out.triangle = tris;
+        std::vector<int> used(out.point.size(), -1);
+        std::vector<Point> pts;
+        for (Triangle &t : out.triangle)
+            for (int &v : t.v) {
+                if (used[v] < 0) { used[v] = (int)pts.size(); pts.push_back(out.point[v]); }
+                v = used[v];
+            }
+        std::map<uint64_t, int> c2;
+        for (auto &[key, code] : codes) {
+            const int a = (int)(key >> 32), b = (int)(key & 0xffffffff);
+            if (a < (int)used.size() && b < (int)used.size() && used[to[a]] >= 0 && used[to[b]] >= 0) c2[ekey(used[to[a]], used[to[b]])] = code;
+        }
+        codes = c2;
+        out.point = pts;
+    }
+    // neighbours from shared faces; unshared faces take their code: a kept face's code,
+    // else the old mesh's coded boundary at that place (domain sides, backside), else
+    // ambient.  (Band faces on the domain sides defaulting to EXPOSED left isolated
+    // surface edges that SUPREM's surface walk started from.)
+    const BoundaryCode bc = boundary_codes_of(m);
+    auto link = [&]() {
+        std::unordered_map<uint64_t, std::pair<int, int>> face;
+        for (int t = 0; t < (int)out.triangle.size(); ++t)
+            for (int j = 0; j < 3; ++j) {
+                const uint64_t key = ekey(out.triangle[t].v[(j + 1) % 3], out.triangle[t].v[(j + 2) % 3]);
+                auto it = face.find(key);
+                if (it == face.end()) { face[key] = {t, j}; out.triangle[t].nb[j] = -1; continue; }
+                out.triangle[t].nb[j] = it->second.first;
+                out.triangle[it->second.first].nb[it->second.second] = t;
+                face.erase(it);
+            }
+        for (auto &[key, tf] : face) {
+            auto c = codes.find(key);
+            const Triangle &t = out.triangle[tf.first];
+            out.triangle[tf.first].nb[tf.second] = c != codes.end() ? c->second
+                : bc(out.point[t.v[(tf.second + 1) % 3]], out.point[t.v[(tf.second + 2) % 3]]);
+        }
+    };
+    link();
+    // ears: near-zero-area band triangles on the ambient (three consecutive points of a
+    // gently curved surface) carry no material; they are shaved off and their inner
+    // edges become surface (they flipped in SUPREM's float coordinates)
+    for (int pass = 0; pass < 4; ++pass) {
+        std::vector<Triangle> keep;
+        int shaved = 0;
+        for (int t = 0; t < (int)out.triangle.size(); ++t) {
+            const Triangle &tr = out.triangle[t];
+            const Point &a = out.point[tr.v[0]], &b = out.point[tr.v[1]], &c = out.point[tr.v[2]];
+            const double ar = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            double lmax = 0;
+            for (int k = 0; k < 3; ++k) lmax = std::max(lmax, std::hypot(out.point[tr.v[(k + 1) % 3]].x - out.point[tr.v[k]].x, out.point[tr.v[(k + 1) % 3]].y - out.point[tr.v[k]].y));
+            const bool flat = lmax > 0 && ar / lmax < 1e-6;   // altitude below 0.01 A (or flipped)
+            bool ambient = false;
+            for (int j = 0; j < 3; ++j) ambient |= tr.nb[j] == EXPOSED;
+            const int k = out.region_material[tr.region];
+            const bool etched = k != GAS && (material < 0 || k == material);
+            if (t >= kept_tris && flat && ambient && etched) { ++shaved; continue; }
+            keep.push_back(tr);
+        }
+        if (!shaved) break;
+        res.merged += shaved;
+        out.triangle = keep;
+        link();
+    }
+    {   // points no triangle uses any more (shaved ear apexes) go
+        std::vector<int> used(out.point.size(), -1);
+        std::vector<Point> pts;
+        for (Triangle &t : out.triangle)
+            for (int &v : t.v) {
+                if (used[v] < 0) { used[v] = (int)pts.size(); pts.push_back(out.point[v]); }
+                v = used[v];
+            }
+        out.point = pts;
+    }
+    res.split_regions += split_region_components(out);
+    // nodes: one per (point, material) of the incident triangles, values by transfer
+    {
+        std::set<std::pair<int, int>> pm;
+        for (const Triangle &t : out.triangle)
+            for (int v : t.v) pm.insert({v, out.region_material[t.region]});
+        // gas nodes on exposed points (SUPREM keeps a GAS node at exposed surface points)
+        for (const Triangle &t : out.triangle)
+            for (int j = 0; j < 3; ++j)
+                if (t.nb[j] == EXPOSED || t.nb[j] == BACKSIDE) { pm.insert({t.v[(j + 1) % 3], GAS}); pm.insert({t.v[(j + 2) % 3], GAS}); }
+        for (auto &[p, k] : pm) {
+            Node n; n.point = p; n.material = k; n.value.assign(m.species.size(), 0.0);
+            out.node.push_back(n);
+        }
+        out.rebuild_index();
+    }
+    TransferReport tr;
+    // no inventory restoration: the etched material takes its dopant with it (restoring
+    // to the pre-etch inventory put the removed oxide's phosphorus back into the rest)
+    transfer_fields(m, out, tr, false, true, Restore::WEIGHTED);
+    res.inventory_error = tr.max_rel_final;
+    res.points_kept = kept_points;
+    res.triangles_kept = kept_tris;
+    res.band_triangles_in = 0;
+    for (int t = 0; t < nt; ++t) res.band_triangles_in += band[t];
+    res.band_triangles_out = (int)out.triangle.size() - kept_tris;
+    res.mesh = std::move(out);
+    res.ok = true;
+    res.changed = true;
+    return res;
+}
+
+// Polygon deposit (2026-11-28): coat = (structure grown by the thickness, round joins,
+// clipped to the domain width) minus the structure; triangulated like an etch band and
+// stitched onto the unchanged mesh.  The film's nodes start at zero (the caller sets a
+// deposit concentration); interpolating them from the old mesh put substrate dopant into
+// new films (a spacer oxide deposit added 1.3e14 P/cm2).  Returns the film's first region.
+EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double space_um, int layers)
+{
+    EtchResult res;
+    if (!(thick_um > 0)) { res.message = "no thickness"; return res; }
+    double xmin = 1e300, xmax = -1e300, ymin = 1e300, ymax = -1e300;
+    for (const Point &p : m.point) { xmin = std::min(xmin, p.x); xmax = std::max(xmax, p.x); ymin = std::min(ymin, p.y); ymax = std::max(ymax, p.y); }
+    Paths64 occ;
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        if (m.material_of(t) == GAS) continue;
+        const Triangle &tr = m.triangle[t];
+        Path64 p{g64(m.point[tr.v[0]]), g64(m.point[tr.v[1]]), g64(m.point[tr.v[2]])};
+        if (Area(p) < 0) std::reverse(p.begin(), p.end());
+        if (Area(p) != 0) occ.push_back(p);
+    }
+    std::map<int, Paths64> dummy;
+    occ = boolop(ClipType::Union, occ, {});
+    // extend the structure below its bottom so the growth only acts upwards and sideways
+    Path64 below{Point64(g64({xmin - 10 * thick_um, ymax})), Point64(g64({xmax + 10 * thick_um, ymax})),
+                 Point64(g64({xmax + 10 * thick_um, ymax + 10 * thick_um})), Point64(g64({xmin - 10 * thick_um, ymax + 10 * thick_um}))};
+    Paths64 base = boolop(ClipType::Union, occ, Paths64{below});
+    const double arc = std::min(space_um * space_um / (8 * thick_um), 0.1 * thick_um) * S;
+    Paths64 grown = InflatePaths(base, thick_um * S, JoinType::Round, EndType::Polygon, 2.0, std::max(arc, 1.0));
+    Path64 window{g64({xmin, ymin - 2 * thick_um - 1}), g64({xmax, ymin - 2 * thick_um - 1}), g64({xmax, ymax}), g64({xmin, ymax})};
+    Paths64 free_space = boolop(ClipType::Difference, Paths64{window}, base);
+    Paths64 coat = boolop(ClipType::Intersection, grown, free_space);
+    // pinches (a film closing over a narrow window touches itself at a point, which
+    // SUPREM's regions cannot represent): grow by half the resolution and clip back to
+    // the free space, so touching parts overlap
+    {   // only where the coat touches itself: a vertex repeated anywhere in its loops
+        // (a void closing over a narrow gap touches the outer boundary at one point)
+        bool touch = false;
+        std::set<std::pair<int64_t, int64_t>> seen;
+        for (const Path64 &p : coat) {
+            for (const Point64 &q : p) if (!seen.insert({q.x, q.y}).second) { touch = true; break; }
+            if (touch) break;
+        }
+        // a void touching the coat at a point (a film closing over a narrow gap): closing by
+        // the resolution (grow, shrink) fills sub-resolution keyholes; clipped to the free
+        // space so the inner boundary stays the structure's surface
+        if (touch) {
+            const double r = kResolutionUm * S;
+            coat = boolop(ClipType::Intersection,
+                          InflatePaths(InflatePaths(coat, r, JoinType::Round, EndType::Polygon), -r, JoinType::Round, EndType::Polygon), free_space);
+        }
+        res.cleaned = touch;
+    }
+    std::vector<Shape> shapes;
+    const double min_area = kResolutionUm * kResolutionUm;
+    {
+        PolyTree64 tree;
+        Clipper64 cl;
+        cl.PreserveCollinear(true);
+        cl.AddSubject(coat);
+        cl.Execute(ClipType::Union, FillRule::NonZero, tree);
+        std::vector<const PolyPath64 *> stack;
+        for (size_t i = 0; i < tree.Count(); ++i) stack.push_back(tree.Child(i));
+        while (!stack.empty()) {
+            const PolyPath64 *o = stack.back(); stack.pop_back();
+            Shape sh; sh.material = material;
+            std::vector<Point> outer;
+            for (const Point64 &q : o->Polygon()) outer.push_back(gf(q));
+            for (size_t j = 0; j < o->Count(); ++j) {
+                const PolyPath64 *h = o->Child(j);
+                std::vector<Point> hole;
+                for (const Point64 &q : h->Polygon()) hole.push_back(gf(q));
+                sh.loops.push_back(hole);
+                for (size_t c = 0; c < h->Count(); ++c) stack.push_back(h->Child(c));
+            }
+            if (std::fabs(Area(o->Polygon())) / (S * S) < min_area) { ++res.crumbs; continue; }
+            sh.loops.insert(sh.loops.begin(), outer);
+            shapes.push_back(sh);
+        }
+    }
+    if (shapes.empty()) { res.message = "empty coat"; return res; }
+    std::map<std::pair<int64_t, int64_t>, Point> exact;
+    for (const Point &p : m.point) { const Point64 q = g64(p); exact[{q.x, q.y}] = p; }
+    // the coat's inner boundary is the exposed surface: an old point that is not on it
+    // (an interior point that grid rounding put on the surface line, beside a sliver lying
+    // along the surface) is not a coat vertex - else a coat edge shares an old interior edge
+    {
+        std::set<std::pair<int64_t, int64_t>> surface;
+        for (const Triangle &t : m.triangle)
+            for (int j = 0; j < 3; ++j)
+                if (t.nb[j] == EXPOSED)
+                    for (int v : {t.v[(j + 1) % 3], t.v[(j + 2) % 3]}) { const Point64 q = g64(m.point[v]); surface.insert({q.x, q.y}); }
+        for (Shape &sh : shapes)
+            for (auto &loop : sh.loops) {
+                std::vector<Point> kept;
+                for (const Point &p : loop) {
+                    const Point64 q = g64(p);
+                    if (exact.count({q.x, q.y}) && !surface.count({q.x, q.y})) { ++res.merged; continue; }
+                    kept.push_back(p);
+                }
+                loop = kept;
+            }
+    }
+    // interior points (2026-11-28): layers at thickness / divisions from the surface, points
+    // `space` apart along each, strictly inside the coat (at least 0.3 of the smaller of the
+    // two spacings from its outline).  The outline stays exactly as built, so the stitch is
+    // exact; the film gets usable triangles (the outline-only triangulation was all slivers
+    // across the film and the next core pass inserted 154k points).
+    std::vector<Point> interior;
+    {
+        const int L = std::max(1, layers);
+        const double step = thick_um / L, sp = std::max(space_um, step * 0.5);
+        const double clear = 0.3 * std::min(step, sp);
+        // distance test against the coat outline: points on a grid hash
+        std::vector<std::pair<Point, Point>> segs;
+        for (const Shape &sh : shapes)
+            for (const auto &loop : sh.loops)
+                for (size_t i = 0; i < loop.size(); ++i) segs.push_back({loop[i], loop[(i + 1) % loop.size()]});
+        const double cs = std::max(clear, 1e-3);
+        std::map<std::pair<int64_t, int64_t>, std::vector<int>> cell;
+        auto key = [&](double x, double y) { return std::make_pair((int64_t)std::floor(x / cs), (int64_t)std::floor(y / cs)); };
+        for (int i = 0; i < (int)segs.size(); ++i) {
+            const auto [a, b2] = segs[i];
+            const int64_t x0 = (int64_t)std::floor(std::min(a.x, b2.x) / cs), x1 = (int64_t)std::floor(std::max(a.x, b2.x) / cs);
+            const int64_t y0 = (int64_t)std::floor(std::min(a.y, b2.y) / cs), y1 = (int64_t)std::floor(std::max(a.y, b2.y) / cs);
+            for (int64_t ix = x0; ix <= x1; ++ix) for (int64_t iy = y0; iy <= y1; ++iy) cell[{ix, iy}].push_back(i);
+        }
+        auto near_outline = [&](const Point &p) {
+            const auto k = key(p.x, p.y);
+            for (int64_t dx = -1; dx <= 1; ++dx)
+                for (int64_t dy = -1; dy <= 1; ++dy) {
+                    auto it = cell.find({k.first + dx, k.second + dy});
+                    if (it == cell.end()) continue;
+                    for (int i : it->second) {
+                        const Point &a = segs[i].first, &b2 = segs[i].second;
+                        const double vx = b2.x - a.x, vy = b2.y - a.y, l2 = vx * vx + vy * vy;
+                        double t = l2 > 0 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2 : 0;
+                        t = std::clamp(t, 0.0, 1.0);
+                        if (std::hypot(p.x - a.x - t * vx, p.y - a.y - t * vy) < clear) return true;
+                    }
+                }
+            return false;
+        };
+        Paths64 coat64;
+        for (const Shape &sh : shapes) for (const auto &loop : sh.loops) { Path64 q; for (const Point &p : loop) q.push_back(g64(p)); coat64.push_back(q); }
+        auto inside = [&](const Point &p) {   // inside an outer loop and outside its holes, per shape
+            const Point64 q = g64(p);
+            for (const Shape &sh : shapes) {
+                if (sh.loops.empty()) continue;
+                Path64 o; for (const Point &v : sh.loops[0]) o.push_back(g64(v));
+                if (PointInPolygon(q, o) != PointInPolygonResult::IsInside) continue;
+                bool hole = false;
+                for (size_t h = 1; h < sh.loops.size() && !hole; ++h) { Path64 hp; for (const Point &v : sh.loops[h]) hp.push_back(g64(v)); hole = PointInPolygon(q, hp) != PointInPolygonResult::IsOutside; }
+                if (!hole) return true;
+            }
+            return false;
+        };
+        std::set<std::pair<int64_t, int64_t>> taken;
+        const double pc = 0.5 * std::min(step, sp);
+        for (int k = 1; k < L + 1; ++k) {
+            const double d = k * step - (k == L ? 0.5 * step : 0);   // the last row half a step below the top
+            if (d <= 0 || d >= thick_um) continue;
+            Paths64 lev = InflatePaths(base, d * S, JoinType::Round, EndType::Polygon, 2.0, std::max(1.0, 0.25 * clear * S));
+            for (const Path64 &path : lev) {
+                for (size_t i = 0; i < path.size(); ++i) {
+                    const Point a = gf(path[i]), b2 = gf(path[(i + 1) % path.size()]);
+                    const double len = std::hypot(b2.x - a.x, b2.y - a.y);
+                    const int n = std::max(1, (int)std::ceil(len / sp));
+                    for (int j = 0; j < n; ++j) {
+                        const Point p{a.x + (b2.x - a.x) * j / n, a.y + (b2.y - a.y) * j / n};
+                        const auto tk = std::make_pair((int64_t)std::floor(p.x / pc), (int64_t)std::floor(p.y / pc));
+                        if (taken.count(tk)) continue;
+                        if (!inside(p) || near_outline(p)) continue;
+                        taken.insert(tk);
+                        interior.push_back(p);
+                    }
+                }
+            }
+        }
+    }
+    Mesh local;
+    {
+        std::string err;
+        if (!band_cdt(shapes, exact, local, err, interior)) { res.message = "coat triangulation: " + err; return res; }
+    }
+    // stitch: every old triangle, then the coat
+    Mesh out = m;
+    out.triangle.clear();
+    out.node.clear();
+    std::map<std::pair<int64_t, int64_t>, int> grid;
+    for (int i = 0; i < (int)m.point.size(); ++i) { const Point64 q = g64(m.point[i]); grid[{q.x, q.y}] = i; }
+    auto add_point = [&](const Point &p) {
+        const Point64 q = g64(p);
+        auto it = grid.find({q.x, q.y});
+        if (it != grid.end()) return it->second;
+        const int i = (int)out.point.size();
+        out.point.push_back(p);
+        grid[{q.x, q.y}] = i;
+        return i;
+    };
+    std::map<uint64_t, int> codes;
+    for (const Triangle &t : m.triangle) {
+        for (int j = 0; j < 3; ++j)
+            if (t.nb[j] < 0 && t.nb[j] != EXPOSED) codes[ekey(t.v[(j + 1) % 3], t.v[(j + 2) % 3])] = t.nb[j];
+        out.triangle.push_back(t);
+    }
+    const int film_region = (int)out.region_material.size();
+    out.region_material.push_back(material);
+    for (const Triangle &lt : local.triangle) {
+        Triangle tr = lt;
+        for (int v = 0; v < 3; ++v) tr.v[v] = add_point(local.point[lt.v[v]]);
+        if (tr.v[0] == tr.v[1] || tr.v[1] == tr.v[2] || tr.v[0] == tr.v[2]) { ++res.merged; continue; }
+        tr.region = film_region;
+        out.triangle.push_back(tr);
+    }
+    // (no T-junction splitting: the coat keeps every old surface vertex - collinear-
+    // preserving boolean operations - so new film vertices do not land on old edges)
+    // A film triangle on an old exposed edge must lie on the far side of it from the old
+    // triangle, in exact coordinates; near-zero-area film triangles between a chord and a
+    // surface bulging a hair into the coat were labelled film by their grid-rounded centroid
+    // and overlapped the structure (an edge shared by 3 triangles).  Dropped here.
+    {
+        std::unordered_map<uint64_t, int> apex;   // old exposed edge -> its triangle's third vertex
+        for (const Triangle &t : m.triangle)
+            for (int j = 0; j < 3; ++j)
+                if (t.nb[j] == EXPOSED) apex[ekey(t.v[(j + 1) % 3], t.v[(j + 2) % 3])] = t.v[j];
+        auto side = [&](int a, int b, int c) {
+            const Point &A = out.point[a], &B = out.point[b], &C = out.point[c];
+            const double v = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+            return (v > 0) - (v < 0);
+        };
+        std::vector<Triangle> keep;
+        const int nold = (int)m.triangle.size();
+        for (int t = 0; t < (int)out.triangle.size(); ++t) {
+            const Triangle &tr = out.triangle[t];
+            bool bad = false;
+            if (t >= nold)
+                for (int j = 0; j < 3 && !bad; ++j) {
+                    const int a = tr.v[(j + 1) % 3], b = tr.v[(j + 2) % 3];
+                    auto it = apex.find(ekey(a, b));
+                    if (it == apex.end()) continue;
+                    const int so = side(a, b, it->second), sn = side(a, b, tr.v[j]);
+                    bad = sn == 0 || sn == so;
+                }
+            if (bad) { ++res.merged; continue; }
+            keep.push_back(tr);
+        }
+        out.triangle = keep;
+    }
+
+    {
+        std::unordered_map<uint64_t, std::pair<int, int>> face;
+        for (int t = 0; t < (int)out.triangle.size(); ++t)
+            for (int j = 0; j < 3; ++j) {
+                const uint64_t key = ekey(out.triangle[t].v[(j + 1) % 3], out.triangle[t].v[(j + 2) % 3]);
+                auto it = face.find(key);
+                if (it == face.end()) { face[key] = {t, j}; out.triangle[t].nb[j] = -1; continue; }
+                out.triangle[t].nb[j] = it->second.first;
+                out.triangle[it->second.first].nb[it->second.second] = t;
+                face.erase(it);
+            }
+        const double tol = 1e-6;
+        for (auto &[key, tf] : face) {
+            const Triangle &t = out.triangle[tf.first];
+            const Point &a = out.point[t.v[(tf.second + 1) % 3]], &b = out.point[t.v[(tf.second + 2) % 3]];
+            auto c = codes.find(key);
+            int code = EXPOSED;
+            if (c != codes.end()) code = c->second;
+            else if ((std::fabs(a.x - xmin) < tol && std::fabs(b.x - xmin) < tol) || (std::fabs(a.x - xmax) < tol && std::fabs(b.x - xmax) < tol))
+                code = BC_OFFSET;   // the film's ends on the reflecting domain sides
+            out.triangle[tf.first].nb[tf.second] = code;
+        }
+    }
+    res.split_regions += split_region_components(out);
+    {
+        std::set<std::pair<int, int>> pm;
+        for (const Triangle &t : out.triangle)
+            for (int v : t.v) pm.insert({v, out.region_material[t.region]});
+        for (const Triangle &t : out.triangle)
+            for (int j = 0; j < 3; ++j)
+                if (t.nb[j] == EXPOSED || t.nb[j] == BACKSIDE) { pm.insert({t.v[(j + 1) % 3], GAS}); pm.insert({t.v[(j + 2) % 3], GAS}); }
+        for (auto &[p, k] : pm) { Node n; n.point = p; n.material = k; n.value.assign(m.species.size(), 0.0); out.node.push_back(n); }
+        out.rebuild_index();
+    }
+    // old nodes keep their values; new nodes (the film, and new gas nodes) start at zero
+    for (Node &n : out.node) {
+        const int o = n.point < (int)m.point.size() ? m.node_at(n.point, n.material) : -1;
+        if (o >= 0) n.value = m.node[o].value;
+    }
+    // the film's region after the region split / renumbering: the region of the first
+    // film triangle (they follow the old ones)
+    res.new_region = (int)out.triangle.size() > (int)m.triangle.size() ? out.triangle[m.triangle.size()].region : film_region;
+    res.mesh = std::move(out);
+    res.band_triangles_out = (int)local.triangle.size();
+    res.ok = res.changed = true;
+    return res;
+}
+
+}  // namespace suprem_core

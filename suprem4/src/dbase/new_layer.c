@@ -218,8 +218,15 @@ static void native_cap_fill(struct native_cap *cap,int apex,int region)
     }
     for(i=0;i<n;i++)for(j=i+2;j<n;j++) {
         if(i==0 && j==n-1)continue;
-        if(native_cap_bad_segment(poly[i],poly[(i+1)%n],poly[j],poly[(j+1)%n]))
+        if(native_cap_bad_segment(poly[i],poly[(i+1)%n],poly[j],poly[(j+1)%n])) {
+            if(getenv("SUPREM4_MESH_DIAG")) {
+                int q;
+                fprintf(stderr,"[native-cap] self-crossing cap: segments %d and %d of %d\n",i,j,n);
+                for(q=0;q<n;q++)fprintf(stderr,"[native-cap]   %d (%.7f, %.7f) mat %d\n",q,
+                        xcord(pt_nd(poly[q]))*1e4,ycord(pt_nd(poly[q]))*1e4,mat_nd(poly[q]));
+            }
             panic("native oxide cap boundary requires a global union");
+        }
     }
     if(area==0)panic("native oxide cap has zero area");
     /* End-face cap: the old free boundary leaves M=poly[n-2] along

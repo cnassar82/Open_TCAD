@@ -19,6 +19,8 @@
 #include <stdio.h>
 #include "thin_film.h"
 #include "suprem_options.h"
+#include <setjmp.h>
+#include <unistd.h>
 #include <sys/times.h>
 #include <math.h>
 
@@ -89,6 +91,21 @@ int diffuse( char *par, struct par_str *param )
     dump = get_int (param, "dump");
     movie = get_string( param, "movie" );
 
+    /* Negligible thermal budget (2026-11-28): below SUPREM4_MIN_DIFFUSION_TEMP (C,
+     * default 600) an inert anneal moves no dopant (boron: sqrt(D t) < 1 A per hour at
+     * 600 C) and the models, calibrated for ~700-1200 C, underflow to NaN (a 400 C
+     * metal sinter failed at t=0 in every structure).  Time passes, nothing is solved. */
+    if (!oxidizing && gas_type != GAS_B && gas_type != GAS_P && gas_type != GAS_As && gas_type != GAS_Sb) {
+	const char *mt = suprem_option("SUPREM4_MIN_DIFFUSION_TEMP");
+	const double tmin = mt ? atof(mt) : 0;
+	if (tmin > 0 && temp - 273 < tmin) {
+	    fprintf(stderr, "[diffuse] %.0f C is below %.0f C: negligible diffusion, step skipped (%.4g min)\n",
+		    temp - 273, tmin, time / 60);
+	    total += time;
+	    return(0);
+	}
+    }
+
     /*if we are oxidizing the wafer, drop down a initial layer to work on*/
     fprintf(stderr, "[DIAG] diffuse: gas_type=%d cont=%d oxidizing=%d\n",
             gas_type, cont, oxidizing);
@@ -98,8 +115,49 @@ int diffuse( char *par, struct par_str *param )
 	    /* Reset the 1d thickness. */
 	    t1d = tinit;
 
-	    /* Add a thin oxide layer to any exposed silicon surfaces */
-	    NativeOxide(tinit);
+	    /* Add a thin oxide layer to any exposed silicon surfaces.
+	     * With the geometry core (2026-11-28): deposited like any film (a
+	     * robust union with the existing oxide, merged by material, then the
+	     * core's resolution repair) instead of NativeOxide's hand-built cap,
+	     * whose walk along a bird's-beak tip after an oxide strip either
+	     * self-intersected (panic) or left sub-resolution cap elements in
+	     * which the dopant solve diverged (RIT PMOS gate oxidation). */
+	    {
+		const char *core = getenv("SUPREM4_GEOMETRY_CORE");
+		char cmd[200];
+		/* any oxide model: etch and deposit use the core whenever it is on */
+		const char *mode_nd = suprem_option("SUPREM4_NATIVE_DEPOSIT");
+		const int core_on = core && *core && strcmp(core, "0") != 0;
+		snprintf(cmd, sizeof cmd, "deposit oxide thick=%.6g divisions=1 space=0.02", tinit * 1e4);
+		if (core_on && mode_nd && !strcmp(mode_nd, "always")) {
+		    do_str(cmd);
+		} else if (core_on && mode_nd) {
+		    /* hybrid (default with the core): NativeOxide coats bare
+		     * silicon only; where its cap construction fails (a
+		     * bird's-beak tip after an oxide strip) the mesh is restored
+		     * and the oxide is deposited instead, which also coats old
+		     * oxide with tinit (a deposit over everything). */
+		    extern jmp_buf *panic_recover;
+		    static jmp_buf env;
+		    char snap[1024];
+		    const char *dir = getenv("SUPREM4_CORE_TMP");
+		    snprintf(snap, sizeof snap, "%s/.native_snapshot_%d.str", dir && *dir ? dir : ".", (int)getpid());
+		    if (ig2_write(snap, 0, 1.0) < 0) NativeOxide(tinit);
+		    else if (setjmp(env) == 0) {
+			panic_recover = &env;
+			NativeOxide(tinit);
+			panic_recover = NULL;
+			unlink(snap);
+		    } else {
+			fprintf(stderr, "[native-oxide] cap construction failed: mesh restored, oxide deposited instead\n");
+			if (ig2_read(snap, 0, 1.0) < 0) panic("native oxide: cannot restore the mesh");
+			create_db(nn == 0);
+			unlink(snap);
+			do_str(cmd);
+		    }
+		} else
+		    NativeOxide(tinit);
+	    }
             material_domain_normalize();
 	    geom("after native oxide deposit");
 	}
@@ -184,6 +242,11 @@ int diffuse( char *par, struct par_str *param )
     print_time("total diffusion time", &before, &after);
     damage_read=FALSE;
 
+    /* Automatic regrid after a long diffusion (profiles have flattened). */
+    if (time >= 30 * 60) {
+	extern void geometry_core_auto_regrid(const char *, double);
+	geometry_core_auto_regrid("auto regrid (diffusion)", 2.0);
+    }
     return(0);
 }
 

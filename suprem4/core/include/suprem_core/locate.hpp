@@ -33,7 +33,8 @@ class TriangleLocator {
 // Optionally tightened where the dopant profiles are steep.
 class SizeField {
   public:
-    enum Mode { AREA, FINEST, LONGEST };   // LONGEST: area-weighted longest edge
+    enum Mode { AREA, FINEST, LONGEST, AREA_SI };   // LONGEST: area-weighted longest edge;
+    // AREA_SI (regrid): AREA in silicon, LONGEST in every other material (thin films stay thin-and-long)
     // material >= 0: built from the triangles of that material only, and
     // evaluated in the nearest of them (the size a material had, also where
     // it has since moved)
@@ -45,6 +46,12 @@ class SizeField {
     // altitude): the new mesh resolves at least what the old one did, and
     // is never refined beyond it.
     void adapt_to_solution(double decades);
+    // Solution coarsening (regrid): inside silicon, away from every material
+    // boundary, the size may grow to where a conserved dopant varies by
+    // `decades` (log10) per element, by at most `factor` per call (and up to
+    // hmax).  Points on boundaries, interfaces and other materials keep
+    // their size: geometry resolution is unchanged.
+    void coarsen_to_solution(double decades, double factor);
     double hmin() const { return hmin_; }
     double hmax() const { return hmax_; }
 

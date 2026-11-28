@@ -1092,15 +1092,18 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
     if (!bad.empty()) throw std::runtime_error("input B-rep invalid: " + bad.front());
     std::unique_ptr<SizeField> own;
     if (!size) {
-        own = std::make_unique<SizeField>(m, o.size_mode == "min" ? SizeField::FINEST : SizeField::AREA, o.scale,
+        own = std::make_unique<SizeField>(m, o.size_mode == "min" ? SizeField::FINEST : o.size_mode == "area_si" ? SizeField::AREA_SI : SizeField::AREA, o.scale,
                                           o.hmin, o.hmax);
+        if (o.coarsen_factor > 1 && o.solution_decades > 0) own->coarsen_to_solution(o.solution_decades, o.coarsen_factor);
         own->adapt_to_solution(o.solution_decades);
         size = own.get();
     }
     const SizeField &h = *size;
     Geo g = build_geo(m, b);
-    rep.coarsened = coarsen_chains(g, h, o.coarsen_tol, rep);
-    refine_chains(g, h);
+    if (!o.keep_chains) {
+        rep.coarsened = coarsen_chains(g, h, o.coarsen_tol, rep);
+        refine_chains(g, h);
+    }
     std::vector<int> layer;
     std::vector<Pair> pairs = film_pairs(g, o, layer);
     rep.film_pairs = (int)pairs.size();

@@ -21,6 +21,7 @@
 // rounded to the float cm values SUPREM will hold and any triangle that is
 // flat or inverted there is repaired by edge flips evaluated on those floats,
 // and the result must pass check_suprem (suprem_check.hpp) before it is written.
+#include <stdexcept>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -146,6 +147,9 @@ struct State {
     int calls = 0;
     std::map<std::string, double> param;   // from SUPREM (suprem_core_set_param)
     std::map<Key, double> built_area;  // triangles of the last mesh the core wrote
+    bool have_written = false;         // lazy update: quality of the last mesh written
+    Quality written;
+    int lazy_skips = 0;
 };
 State &state()
 {
@@ -185,6 +189,14 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
     };
     // M1.5 resolution re-run (below): depth of the current call
     static int depth = 0;
+    std::string budget_backup;   // an over-budget update set aside (point budget)
+    size_t budget_points = 0;
+    auto keep_update = [&](const std::string &why_regen) {
+        std::rename(budget_backup.c_str(), out_path);
+        std::fprintf(stderr, "[point-budget] %s; the update (%zu points) is kept\n", why_regen.c_str(), budget_points);
+        say("update over the point budget kept (" + why_regen + "), " + std::to_string(budget_points) + " points");
+        return 1;
+    };
     try {
         State &st = state();
         if (const char *dump = std::getenv("SUPREM4_CORE_DUMP"); dump && *dump && depth == 0) {   // test data: every input
@@ -266,6 +278,28 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             write_str(to_str(fresh), out_path);
             return "";
         };
+        // Lazy update (2026-11-28, SUPREM4_CORE_LAZY, default on): an oxidation step that left
+        // the mesh healthy needs no update.  The update re-meshed a ~5k-point band on every step
+        // (S/D anneal: 5.8 s of each step) although the interface moved < 1 A.  SUPREM edits the
+        // mesh between calls (vertical-model grid steps renumber it), so health is judged without
+        // triangle identity, against what the core last wrote: no events, valid B-rep, no box
+        // coupling below -0.01, no edge below 0.8 x the resolution, and no more than a few extra
+        // triangles below 10 degrees (slivers from the sweeping interface).
+        if (!geometry && !force && depth == 0 && why.empty() && ev.empty() && st.calls > 1 && !regen_only &&
+            st.have_written && env("SUPREM4_CORE_LAZY", 1) != 0) {
+            const Quality q0 = measure_quality(m);
+            double emin = 1e300;
+            for (const Triangle &t : m.triangle)
+                for (int k = 0; k < 3; ++k)
+                    emin = std::min(emin, std::hypot(m.point[t.v[k]].x - m.point[t.v[(k + 1) % 3]].x, m.point[t.v[k]].y - m.point[t.v[(k + 1) % 3]].y));
+            const int extra = q0.below_10 - st.written.below_10;
+            const bool healthy = q0.significant_negative == 0 && emin >= 0.8 * kResolutionUm &&
+                                 extra <= std::max(5, st.written.below_10 / 100) && st.lazy_skips < (int)env("SUPREM4_CORE_LAZY_MAX", 50);
+            if (std::getenv("SUPREM4_CORE_LAZY_DIAG"))
+                std::fprintf(stderr, "[lazy] neg %d emin %.3g A below10 %d (written %d) skips %d -> %s\n", q0.significant_negative, emin * 1e4,
+                             q0.below_10, st.written.below_10, st.lazy_skips, healthy ? "skip" : "update");
+            if (healthy) { ++st.lazy_skips; say("ok (mesh healthy, no update)"); return 0; }
+        }
         // WP6c: events applied locally to the mesh (no point created or moved)
         Mesh geom;
         LocalRepairReport lr;
@@ -346,8 +380,23 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 TransferReport tr;
                 update_fields(m, fresh, ur.changed, tr, true);   // from the original mesh: conserve what SUPREM conserves
                 int flips = 0;
+                // point budget (2026-11-28): an update that multiplies the points (a deposit's
+                // sliver film once went 21.9k -> 175k) is set aside and the regeneration below,
+                // bounded by the reference size field, is tried; the smaller valid mesh is kept
+                const double factor = env("SUPREM4_POINT_BUDGET", 1.5);   // 0: off
+                const double budget = factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0);
+                const bool over = factor > 0 && depth == 0 && (double)fresh.point.size() > budget;
                 update_failure = finish(fresh, flips);
+                if (update_failure.empty() && over) {
+                    budget_backup = std::string(out_path) + ".update";
+                    std::rename(out_path, budget_backup.c_str());
+                    budget_points = fresh.point.size();
+                    std::fprintf(stderr, "[point-budget] core update %zu -> %zu points (budget %.0f): trying the regeneration\n",
+                                 m.point.size(), fresh.point.size(), budget);
+                    update_failure = "point budget: " + std::to_string(m.point.size()) + " -> " + std::to_string(fresh.point.size());
+                }
                 if (update_failure.empty()) {
+                    if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
                     const Quality q = measure_quality(fresh);
                     double emin = 1e300;   // M1.5: shortest edge of the written mesh
                     for (const Triangle &t : fresh.triangle)
@@ -389,8 +438,10 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                         if (n.find("conforming angle") != std::string::npos) text += "; " + n;
                     // M1.5: an edge below the 1 A resolution left by this call (new points of
                     // two splits in one round, ...): the same call once more on its own result
-                    // (weld, update, conforming pass, conserving transfer), at most twice
-                    if (emin < kResolutionUm && depth < 2) {
+                    // (weld, update, conforming pass, conserving transfer), at most twice.
+                    // Likewise a box coupling below -0.01 (e.g. a sliver an etch cut left):
+                    // the re-run does not keep that triangle (keep_coupling) and rebuilds it.
+                    if ((emin < kResolutionUm || q.significant_negative > 0) && depth < 2) {
                         const std::string again = std::string(out_path) + ".again";
                         char m2[4096] = "";
                         ++depth;
@@ -427,11 +478,21 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         TransferReport tr;
         transfer_fields(m, fresh, tr);
         int flips = 0;
+        if (!budget_backup.empty() && fresh.point.size() >= budget_points) return keep_update("regeneration not smaller");
         std::string f = finish(fresh, flips);
         if (!f.empty()) {
+            if (!budget_backup.empty()) return keep_update("regeneration failed: " + f);
             say(why + "rebuilt mesh " + f);
             return -2;
         }
+        if (!budget_backup.empty()) {
+            std::remove(budget_backup.c_str());
+            std::fprintf(stderr, "[point-budget] regeneration %zu points instead of %zu\n", fresh.point.size(), budget_points);
+        }
+        if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
+        if ((double)fresh.point.size() > 1.5 * (double)m.point.size() + 2000)
+            std::fprintf(stderr, "[point-budget] core regeneration %zu -> %zu points (over 1.5x; kept: the size field bounds it)\n",
+                         m.point.size(), fresh.point.size());
         st.built_area.clear();
         if (regen_only)
             for (size_t t = 0; t < fresh.triangle.size(); ++t)
@@ -469,6 +530,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         say(s);
         return 1;
     } catch (const std::exception &e) {
+        if (!budget_backup.empty()) return keep_update(std::string("regeneration failed: ") + e.what());
         say(std::string("error: ") + e.what());
         return -1;
     }
@@ -487,4 +549,185 @@ extern "C" int suprem_core_oxidation_check(const char *in_path, const char *out_
 extern "C" int suprem_core_geometry_check(const char *in_path, const char *out_path, double delta_um, char *msg, int msglen)
 {
     return core_call(in_path, out_path, delta_um, -0.5, 0, true, msg, msglen);
+}
+
+// Regrid (deck command `regrid`): regenerate the whole mesh from its B-rep
+// with an isotropic size field taken from the current mesh (area-equivalent
+// size, so the slivers of a tensor-product grid become graded near-equilateral
+// elements), refined where a dopant varies by more than `decades` per element
+// and, with coarsen > 1, coarsened by up to that factor in silicon interiors
+// where the profiles are flat.  Fields are transferred with the inventory
+// restoration of every core call.  Returns 1 (mesh written to out_path) or
+// -1 (msg says why; SUPREM keeps its mesh).
+extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, double hmax, double scale, double decades,
+                                  double coarsen, double hgrad, char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        Mesh in = from_str(read_str(in_path));
+        RemeshOptions o;
+        if (hmax > 0) o.hmax = hmax;
+        if (scale > 0) o.scale = scale;
+        if (decades >= 0) o.solution_decades = decades;
+        o.coarsen_factor = coarsen;
+        // silicon is regenerated; boundaries, interfaces and thin films keep
+        // their discretization (no film layering, chain vertices unchanged)
+        o.size_mode = "area_si";
+        o.keep_chains = true;
+        o.film_threshold = 0;
+        if (hgrad > 1) o.hgrad = hgrad;
+        o.float_cm_grid = true;
+        RemeshReport rep;
+        Mesh out = remesh(in, o, rep);
+        TransferReport tr;
+        transfer_fields(in, out, tr, true, true, Restore::WEIGHTED);
+        SupremCheck sc = check_suprem(out, 5);
+        if (!sc.ok()) { say("regrid result rejected: " + (sc.messages.empty() ? std::string("?") : sc.messages.front())); return -1; }
+        auto bad = check_invariants(out);
+        if (!bad.empty()) { say("regrid result rejected: " + bad.front()); return -1; }
+        const Quality qi = measure_quality(in), qo = measure_quality(out);
+        write_str(to_str(out), out_path);
+        char buf[600];
+        std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s; inventory error %.2g",
+                      in.point.size(), out.point.size(), in.triangle.size(), out.triangle.size(),
+                      format_quality(qo).c_str(), tr.max_rel_final);
+        (void)qi;
+        say(buf);
+        return 1;
+    } catch (const std::exception &e) {
+        say(std::string("regrid failed: ") + e.what());
+        return -1;
+    }
+}
+
+
+// Safety net for the polygon etch / deposit: a stitched mesh that fails validation goes
+// through the regular geometry pass (weld, needles, conforming update; regeneration from
+// the material outlines when the B-rep is not valid), which always returns a valid mesh.
+static int geometry_pass_after(const Mesh &mesh, const char *out_path, const std::string &what, std::string &msg)
+{
+    const std::string mid = std::string(out_path) + ".stitched";
+    write_str(to_str(mesh), mid);
+    char m2[4096] = "";
+    const int rc = core_call(mid.c_str(), out_path, 1e-3, -0.5, 0, true, m2, (int)sizeof m2);
+    std::remove(mid.c_str());
+    msg = what + "; geometry pass: " + m2;
+    return rc;
+}
+// Polygon etch (deck `etch`, SUPREM refine/etch.c): remove `material` (< 0: every
+// material) inside the closed polygon xy (n points, um) from the mesh in in_path.
+// Returns 1 (mesh written), 0 (cutter misses the material) or -1 (msg says why; SUPREM
+// then cuts its mesh itself as before).
+#include "suprem_core/etch.hpp"
+extern "C" int suprem_core_etch(const char *in_path, const char *out_path, const double *xy, int n, int material,
+                                char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        Mesh m = from_str(read_str(in_path));
+        std::vector<Point> cutter;
+        for (int i = 0; i < n; ++i) cutter.push_back({xy[2 * i], xy[2 * i + 1]});
+        EtchResult r = polygon_etch(m, cutter, material);
+        if (!r.ok) { say("polygon etch: " + r.message); return -1; }
+        if (!r.changed) { say("polygon etch: " + r.message); return 0; }
+        // SUPREM stores float coordinates: repair what flips there, as every core call does
+        int flips = 0;
+        const std::string head = "polygon etch: removed " + std::to_string(r.removed) + ", crossing " + std::to_string(r.crossing) +
+                                 ", band " + std::to_string(r.band_triangles_in) + " -> " + std::to_string(r.band_triangles_out);
+        std::string why;
+        if (int still = float_repair(r.mesh, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
+        if (why.empty()) {   // validity: mesh invariants, gas nodes, SUPREM's contract
+            auto bad = check_invariants(r.mesh, 3);
+            auto gas = check_gas_nodes(r.mesh, 3);
+            bad.insert(bad.end(), gas.begin(), gas.end());
+            if (!bad.empty()) why = "invalid: " + bad.front();
+            else { SupremCheck sc = check_suprem(r.mesh, 3); if (!sc.ok()) why = sc.messages.empty() ? std::string("SUPREM contract") : sc.messages.front(); }
+        }
+        if (!why.empty()) {
+            std::string m2;
+            const int rc2 = geometry_pass_after(r.mesh, out_path, head + "; stitched mesh " + why, m2);
+            say(m2);
+            return rc2 == 1 ? 1 : -1;
+        }
+        auto total = [](const Mesh &mm, int mat) {
+            double a = 0;
+            for (int t = 0; t < (int)mm.triangle.size(); ++t)
+                if (mat < -1 || mm.material_of(t) == mat) a += 0.5 * std::fabs(orient2(mm, t));
+            return a;
+        };
+        // untouched materials keep their area exactly; the etched material only loses area
+        for (size_t k = 0; k < m.region_material.size(); ++k) {
+            const int mat = m.region_material[k];
+            const double a0 = total(m, mat), a1 = total(r.mesh, mat);
+            const bool etched = material < 0 || mat == material;
+            // grid rounding where outlines are re-intersected moves areas by ~1e-8 um2;
+            // a real change of an unetched material is far larger than (10 A)^2
+            if (!etched && std::fabs(a1 - a0) > std::max(1e-9 * a0, 1e-6)) { say("polygon etch changed the area of an unetched material"); return -1; }
+            if (etched && a1 > a0 * (1 + 1e-9) + 1e-12) { say("polygon etch grew the etched material"); return -1; }
+        }
+        const Quality q = measure_quality(r.mesh);
+        write_str(to_str(r.mesh), out_path);
+        char buf[600];
+        std::snprintf(buf, sizeof buf, "polygon etch: removed %d, crossing %d, crumbs %d; band %d -> %d triangles; points %zu -> %zu; "
+                      "worst coupling %.3g (%d below -0.01); float flips %d; inventory error %.2g",
+                      r.removed, r.crossing, r.crumbs, r.band_triangles_in, r.band_triangles_out, m.point.size(), r.mesh.point.size(),
+                      q.worst_coupling, q.significant_negative, flips, r.inventory_error);
+        say(buf);
+        return 1;
+    } catch (const std::exception &e) {
+        say(std::string("polygon etch failed: ") + e.what());
+        return -1;
+    }
+}
+
+// Polygon deposit (deck `deposit`, SUPREM refine/deposit.c): conformal film of `material`,
+// thickness thick_um, outer-edge spacing space_um, on the mesh in in_path.  Returns the
+// film's region index (>= 0; mesh written to out_path) or -1 (msg says why; SUPREM then
+// builds the film itself as before).
+extern "C" int suprem_core_deposit(const char *in_path, const char *out_path, int material, double thick_um, double space_um,
+                                   int layers, char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        Mesh m = from_str(read_str(in_path));
+        EtchResult r = polygon_deposit(m, material, thick_um, space_um, layers);
+        if (!r.ok) { say("polygon deposit: " + r.message); return -1; }
+        int flips = 0;
+        std::string why;
+        if (int still = float_repair(r.mesh, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
+        if (why.empty()) {
+            auto bad = check_invariants(r.mesh, 3);
+            auto gas = check_gas_nodes(r.mesh, 3);
+            bad.insert(bad.end(), gas.begin(), gas.end());
+            if (!bad.empty()) why = "invalid: " + bad.front();
+            else { SupremCheck sc = check_suprem(r.mesh, 3); if (!sc.ok()) why = sc.messages.empty() ? std::string("SUPREM contract") : sc.messages.front(); }
+        }
+        if (!why.empty()) {
+            std::string m2;
+            const int rc2 = geometry_pass_after(r.mesh, out_path, "polygon deposit: stitched mesh " + why, m2);
+            say(m2);
+            // the film keeps its region number through the pass only if no region was merged;
+            // SUPREM finds the film as the region of the deposited material at the top
+            return rc2 == 1 ? r.new_region : -1;
+        }
+        // the old triangles come first, unchanged; the film's are appended after them
+        double a0 = 0, a1 = 0, film = 0;
+        for (int t = 0; t < (int)m.triangle.size(); ++t) a0 += 0.5 * std::fabs(orient2(m, t));
+        for (int t = 0; t < (int)r.mesh.triangle.size(); ++t) {
+            const double a = 0.5 * std::fabs(orient2(r.mesh, t));
+            a1 += a;
+            if (t >= (int)m.triangle.size()) film += a;
+        }
+        if (std::fabs(a1 - film - a0) > std::max(1e-9 * a0, 1e-6)) { say("polygon deposit changed the existing structure's area"); return -1; }
+        const Quality q = measure_quality(r.mesh);
+        write_str(to_str(r.mesh), out_path);
+        char buf[400];
+        std::snprintf(buf, sizeof buf, "polygon deposit: film %.4g um2 in %d triangles (region %d); points %zu -> %zu; worst coupling %.3g; float flips %d",
+                      film, r.band_triangles_out, r.new_region, m.point.size(), r.mesh.point.size(), q.worst_coupling, flips);
+        say(buf);
+        return r.new_region;
+    } catch (const std::exception &e) {
+        say(std::string("polygon deposit failed: ") + e.what());
+        return -1;
+    }
 }

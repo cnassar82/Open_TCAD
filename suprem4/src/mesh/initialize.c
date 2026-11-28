@@ -130,5 +130,11 @@ struct par_str *param;
 	    SET_FLAGS(impa, ACTIVE);
 	}
     }
+    /* Automatic regrid of a newly generated grid (not of a loaded structure):
+     * the tensor-product line grid becomes graded and near-equilateral. */
+    if (!infile) {
+	extern void geometry_core_auto_regrid(const char *, double);
+	geometry_core_auto_regrid("auto regrid (initialize)", 0);
+    }
     return(0);
 }

@@ -42,6 +42,7 @@ add_library(suprem_core STATIC
   src/remesh.cpp
   src/transfer.cpp
   src/evolve.cpp
+  src/etch.cpp
   src/local_repair.cpp
   src/capi.cpp
   src/suprem_check.cpp
@@ -67,6 +68,10 @@ target_link_libraries(core_evolve_test suprem_core)
 add_executable(core_check_suprem tools/core_check_suprem.cpp)
 target_link_libraries(core_check_suprem suprem_core)
 
+add_executable(core_deposit tools/core_deposit.cpp)
+target_link_libraries(core_deposit suprem_core)
+add_executable(core_etch tools/core_etch.cpp)
+target_link_libraries(core_etch suprem_core)
 add_executable(core_replay tools/core_replay.cpp)
 target_link_libraries(core_replay suprem_core)
 add_executable(core_update tools/core_update.cpp)

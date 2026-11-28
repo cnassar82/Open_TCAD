@@ -17,6 +17,7 @@
 /*   Last Modification : 7/3/91 10:50:18 */
 
 #include <stdio.h>
+#include "suprem_options.h"
 #include <stdlib.h>
 #include <sys/times.h>
 #include <math.h>
@@ -109,6 +110,12 @@ int cont;
 	else
 	    printf("Solving %12g + %12g = %12g, %8g%%, np %d\n",
 		   total,del_df, total+del_df, 100*del_df/last_ddf, np);
+	{   /* point budget (2026-11-28): flag a step that grows the mesh by > 30 % */
+	    static int last_np = 0;
+	    if (last_np > 0 && np > 1.3 * last_np + 500)
+		fprintf(stderr, "[point-budget] points %d -> %d in one step at t=%g s\n", last_np, np, total);
+	    last_np = np;
+	}
 
 	times(&before);
 
@@ -556,6 +563,7 @@ static double state_loss_step(float temp,double *oarea)
  * more critical.  The exception is when there is no diffusion.
  * Algorithm is very simple, just the oxide grid criterion / maximum vel.
  *----------------------------------------------------------------------*/
+double oxide_relative_dt(int ix, int iy);
 double grid_dt()
 {
     int ix, iy, i, in;
@@ -625,7 +633,56 @@ double grid_dt()
     }
 
     /* Max dt is distance / velocity */
-    return( spacing/ maxVel);
+    {
+        double dt = spacing / maxVel, rel = oxide_relative_dt(ix, iy);
+        return rel < dt ? rel : dt;
+    }
+}
+
+/*-----------------oxide_relative_dt------------------------------------
+ * Interface motion per step relative to the local oxide thickness
+ * (2026-11-28).  A fixed limit (grid.oxide x oxide.gdt) cannot serve a
+ * 10 A native oxide and a 6000 A field oxide: 0.25 lets the first step of a
+ * gate oxidation move the interface 100 s of growth at once and the
+ * following solves fail at any step (RIT PMOS); 0.002 (0.8 A) made
+ * thick oxidations take thousands of steps.  Each oxidizing Si/SiO2
+ * interface node may move at most SUPREM4_OXIDE_REL_STEP (default 0.05)
+ * of the oxide thickness over it (distance to the nearest exposed oxide
+ * surface point), with the thickness floored at the 10 A native oxide.
+ * Vertical model only: the flow models are limited by the core.
+ *----------------------------------------------------------------------*/
+double oxide_relative_dt(int ix, int iy)
+{
+    const char *opt = suprem_option("SUPREM4_OXIDE_REL_STEP");
+    double frac = opt ? atof(opt) : 0, best = MAXFLOAT;
+    const double floor_cm = 1e-7;
+    int i, j, ns = 0;
+    float (*surf)[2];
+    if (frac <= 0 || oxide_model != O_VERTICAL || ix < 0 || iy < 0) return MAXFLOAT;
+    surf = malloc(sizeof(*surf) * (np > 0 ? np : 1));
+    if (!surf) return MAXFLOAT;
+    for (i = 0; i < np; i++) {
+        if (!(is_surf(i))) continue;
+        for (j = 0; j < num_nd(i); j++)
+            if (nd[nd_pt(i, j)]->mater == SiO2) { surf[ns][0] = xcord(i); surf[ns][1] = ycord(i); ns++; break; }
+    }
+    if (ns == 0) { free(surf); return MAXFLOAT; }
+    for (i = 0; i < nn; i++) {
+        double vel, d2 = MAXFLOAT, x, y, thick;
+        if (nd[i]->mater != SiO2 || node_mat(i, Si) < 0) continue;
+        vel = hypot(nd[i]->sol[ix], nd[i]->sol[iy]);
+        if (vel <= 0) continue;
+        x = xcord(pt_nd(i)); y = ycord(pt_nd(i));
+        for (j = 0; j < ns; j++) {
+            double dx = surf[j][0] - x, dy = surf[j][1] - y, q = dx * dx + dy * dy;
+            if (q < d2) d2 = q;
+        }
+        thick = sqrt(d2);
+        if (thick < floor_cm) thick = floor_cm;
+        if (frac * thick / vel < best) best = frac * thick / vel;
+    }
+    free(surf);
+    return best;
 }
 
 /*-----------------int_dose---------------------------------------------

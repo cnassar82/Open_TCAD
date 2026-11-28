@@ -142,6 +142,29 @@ def silicon_top(structure, x):
     return min(tops) if tops else None
 
 
+DONORS, ACCEPTORS = ("Phosphorus", "Arsenic", "Antimony"), ("Boron",)
+
+
+def chemical_net(structure, x, y0, y1, n):
+    """(distance, donors - acceptors) along x = const from y0 to y1, from the total
+    (chemical) concentrations: SUPREM's active fields are only updated by the next
+    diffusion step, so right after an implant they still show the old profile."""
+    import numpy as np
+    from suprem_viewer import sample_line_profile
+    dist, net = None, None
+    for names, sign in ((DONORS, 1.0), (ACCEPTORS, -1.0)):
+        for name in names:
+            if name not in structure.fields:
+                continue
+            d, v, _, _, _ = sample_line_profile(structure, name, False, x, y0, x, y1, n)
+            v = np.nan_to_num(np.asarray(v, float))
+            dist = np.asarray(d, float) if dist is None else dist
+            net = sign * v if net is None else net + sign * v
+    if net is None:
+        return None, None
+    return dist, net
+
+
 def measure(structure, m):
     kind = m["kind"]
     if kind == "thickness":
@@ -156,13 +179,12 @@ def measure(structure, m):
         return sum(b - t for t, b in parts)
     if kind == "junction":
         import numpy as np
-        from suprem_viewer import sample_line_profile
         top = silicon_top(structure, m["x"])
-        if top is None or "NetDoping" not in structure.fields:
+        if top is None:
             return None
-        depth = 3.0
-        dist, values, _, _, _ = sample_line_profile(structure, "NetDoping", False, m["x"], top + 1e-4,
-                                                    m["x"], top + depth, 3000)
+        dist, values = chemical_net(structure, m["x"], top + 1e-4, top + 6.0, 6000)
+        if values is None:
+            return None
         v = np.asarray(values, float)
         ok = np.isfinite(v)
         s = np.sign(v[ok])
@@ -171,6 +193,16 @@ def measure(structure, m):
         if not len(change):
             return None
         i = change[0]
+        layer = m.get("layer_type")   # "n" / "p": bottom of the first layer of that type from the surface
+        if layer:
+            want = 1.0 if layer == "n" else -1.0
+            inside = np.nonzero(s == want)[0]
+            if not len(inside):
+                return None
+            after = change[change >= inside[0]]
+            if not len(after):
+                return None
+            i = after[0]
         return float(d[i] + (d[i + 1] - d[i]) * abs(v[ok][i]) / (abs(v[ok][i]) + abs(v[ok][i + 1])) + 1e-4)
     if kind == "width":
         import numpy as np
@@ -192,21 +224,20 @@ def measure(structure, m):
         idx = np.nonzero(inside)[0]
         return float((grid[idx[-1]] - grid[idx[0]]) + (grid[1] - grid[0]))
     if kind == "doping":
-        from doping import sample_doping
         top = silicon_top(structure, m["x"])
         if top is None:
             return None
-        rows = sample_doping(structure, [(m["x"], top + m["depth_um"])], "Net doping")
-        vals = [r[3] for r in rows if r[3] is not None and is_material(r[2], "silicon")]
-        return float(abs(vals[0])) if vals else None
+        y = top + m["depth_um"]
+        _, net = chemical_net(structure, m["x"], y, y + 1e-6, 2)
+        return None if net is None else float(abs(net[0]))
     if kind == "depth_to":   # depth below the silicon surface where |net doping| falls below level_cm3
         import numpy as np
-        from suprem_viewer import sample_line_profile
         top = silicon_top(structure, m["x"])
-        if top is None or "NetDoping" not in structure.fields:
+        if top is None:
             return None
-        dist, values, _, _, _ = sample_line_profile(structure, "NetDoping", False, m["x"], top + 1e-4,
-                                                    m["x"], top + 6.0, 3000)
+        dist, values = chemical_net(structure, m["x"], top + 1e-4, top + 6.0, 3000)
+        if values is None:
+            return None
         v = np.abs(np.asarray(values, float))
         below = np.nonzero(np.isfinite(v) & (v < m["level_cm3"]))[0]
         return float(np.asarray(dist)[below[0]] + 1e-4) if len(below) else None
@@ -263,11 +294,19 @@ def fmt(m, v):
     return f"{v * 1e4:.0f} A" if v < 0.1 else f"{v:.3f} um"
 
 
+def settled(path, quiet_s=30.0):
+    """the checkpoint exists and has not been written to for quiet_s (SUPREM writes it in pieces)"""
+    try:
+        return time.time() - path.stat().st_mtime >= quiet_s
+    except OSError:
+        return False
+
+
 def report_deck(device, ddir, spec):
     checkpoints = list(spec["steps"])
     deck_file = ddir / f"{device}.in"
     excerpts = process_excerpts(deck_file.read_text(errors="replace")) if deck_file.exists() else {}
-    done = [c for c in checkpoints if (ddir / f"{c}.str").exists()]
+    done = [c for c in checkpoints if settled(ddir / f"{c}.str")]
     log = (ddir / "suprem4.log").read_text(errors="replace") if (ddir / "suprem4.log").exists() else ""
     results = None
     for rj in (ddir / "results.json", ddir.parent / "results.json"):
@@ -321,16 +360,18 @@ def report_deck(device, ddir, spec):
         try:
             s = load(ddir / f"{c}.str")
             if "NetDoping" in s.fields:
-                sec += [f"@structure {c}.str field=NetDoping scale=log title=\"{st['title']}: net doping\""]
+                sec += [f"@structure {c}.str field=NetDoping scale=log title=\"{st['title']}: net active doping (updated by the next anneal)\""]
                 xs = [m["x"] for m in st.get("measure", []) if "x" in m] or [6.0]
                 x = xs[0]
                 top = silicon_top(s, x)
                 if top is not None:
                     sec += [f"@profile {c}.str {x:.3f} {top - 0.8:.3f} {x:.3f} {top + 2.5:.3f} field=NetDoping scale=log "
-                            f"title=\"{st['title']}: net doping along x = {x:g} um\""]
+                            f"title=\"{st['title']}: net active doping along x = {x:g} um\""]
             for m in st.get("measure", []):
                 if "devices" in m and device not in m["devices"]:
                     continue
+                if "layer_type_by_device" in m:
+                    m = dict(m, layer_type=m["layer_type_by_device"].get(device))
                 v = measure(s, m)
                 text, dev = assess(v, nominal(m, device), agree, close)
                 rows.append((m, v, text, dev))
@@ -428,7 +469,7 @@ def main():
         dirs = device_dirs()
         finished = bool(dirs) and len(dirs) == len(a.devices or dirs)
         for dev, d in dirs.items():
-            state = (tuple(c for c in spec["steps"] if (d / f"{c}.str").exists()),
+            state = (tuple(c for c in spec["steps"] if settled(d / f"{c}.str")),
                      (d / "results.json").exists() or (d.parent / "results.json").exists(), stamp)
             if seen.get(dev) != state:
                 n, warnings = build(dev, d, spec)

@@ -206,6 +206,18 @@ Tiers (`run_geometry_suite.py --tier`):
      now broken by geometry: the collapse that leaves the larger minimum
      angle.  Weld off: 0.72 %; blunting had no effect on it.
 
+- **Open (2026-11-27):** RIT AdvCmos NMOS, the P+ source/drain resist strip
+  (`etch photoresist all` after the B implant; core call 21): the result keeps
+  a 0.498 A edge on the oxide / nitride interface just below a sub-nm
+  surface tangle at the spacer top (surface segments of 1.8-3 A, ~60 deg
+  turns); both end points are boundary points created by the call, and the
+  two resolution re-runs weld one edge each but the update recreates it.
+  Conforming, no failure; 1 of 70 core calls in the two AdvCmos flows.
+  Replay: `experiments/m17_weld_20261127/advcmos_sd_strip_open/` (one
+  geometry call; `CORE_SHORT_TRACE=1 core_replay DIR`).  To fix in the next
+  core round (likely: the cut snap or a sub-resolution surface feature that
+  the event repair should remove before the update).
+
 ## Results
 
 - Replay corpus (11 sequences, ~280 calls): 11/11 with all hard checks

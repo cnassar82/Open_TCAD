@@ -22,9 +22,20 @@ static char sccsid[]="panic.c 5.1  7/3/91 08:41:10";
 #include "shell.h"
 #include "sysdep.h"
 
+#include <setjmp.h>
+/* A caller that can recover (diffuse.c: native oxide) sets this around one
+ * call; panic then returns there instead of aborting. */
+jmp_buf *panic_recover = NULL;
+
 void panic (char *s)
 {
     fprintf(stderr,"suprem4 panic: %s\n",s);
+    if (panic_recover) {
+        jmp_buf *j = panic_recover;
+        panic_recover = NULL;
+        fprintf(stderr, "(recoverable: the caller restores the mesh and retries)\n");
+        longjmp(*j, 1);
+    }
     if( (!strcmp( s, "nocore")) || (!strcmp( s, "Out of memory")))
 	goto outtahere;
 

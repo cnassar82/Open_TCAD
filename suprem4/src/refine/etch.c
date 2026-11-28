@@ -771,6 +771,13 @@ int mater;
         }
     }
     mesh_diag_poly("etch_polygon", nump, p);
+    /* Polygon etch through the geometry core (outlines minus cutter, local remesh);
+     * on refusal SUPREM cuts its mesh as before. */
+    if (mode == TWOD) {
+        extern int geometry_core_polygon_etch(float **, int, int);
+        int prc = geometry_core_polygon_etch(p, nump, mater);
+        if (prc >= 0) return 0;
+    }
     for(r = 0; r < nreg; r++) clr(reg[r], ETCHED);
 
     /*for every material that we are worried about...*/

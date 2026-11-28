@@ -54,16 +54,22 @@ int TriangleLocator::locate(const Point &p, double bary[3]) const
     int ci = std::clamp((int)std::floor((p.x - x0_) / cell_), 0, nx_ - 1);
     int cj = std::clamp((int)std::floor((p.y - y0_) / cell_), 0, ny_ - 1);
     int best = -1; double best_s = -1e300, b[3];
+    // ring r = the perimeter of the (2r+1)^2 square around the cell, O(r) per ring (the
+    // full square was O(r^2) per ring: queries far from the material's triangles, e.g.
+    // a material-specific size field evaluated elsewhere, cost O(R^3) up to R = 4096)
+    auto visit = [&](int i, int j) {
+        if (i < 0 || j < 0 || i >= nx_ || j >= ny_) return;
+        for (int t : bucket_[(size_t)j * nx_ + i]) {
+            double s = score(t, p, b);
+            if (s > best_s) { best_s = s; best = t; std::copy(b, b + 3, bary); }
+        }
+    };
     for (int ring = 0; ring <= std::max(nx_, ny_); ++ring) {
-        for (int i = ci - ring; i <= ci + ring; ++i)
-            for (int j = cj - ring; j <= cj + ring; ++j) {
-                if (i < 0 || j < 0 || i >= nx_ || j >= ny_) continue;
-                if (std::max(std::abs(i - ci), std::abs(j - cj)) != ring) continue;
-                for (int t : bucket_[(size_t)j * nx_ + i]) {
-                    double s = score(t, p, b);
-                    if (s > best_s) { best_s = s; best = t; std::copy(b, b + 3, bary); }
-                }
-            }
+        if (ring == 0) visit(ci, cj);
+        else {
+            for (int i = ci - ring; i <= ci + ring; ++i) { visit(i, cj - ring); visit(i, cj + ring); }
+            for (int j = cj - ring + 1; j <= cj + ring - 1; ++j) { visit(ci - ring, j); visit(ci + ring, j); }
+        }
         if (best >= 0 && (best_s >= -1e-12 || ring >= 1)) break;
     }
     if (best < 0) return -1;
@@ -93,7 +99,8 @@ SizeField::SizeField(const Mesh &m, Mode mode, double scale, double hmin, double
         }
         double h_area = std::sqrt(4 * area / std::sqrt(3.0)), h_alt = lmax > 0 ? 2 * area / lmax : 0;
         for (int v : tr.v) {
-            size_[v] += area * (mode == AREA ? h_area : mode == LONGEST ? lmax : h_alt);
+            const bool longest = mode == LONGEST || (mode == AREA_SI && m.material_of(t) != 3);
+            size_[v] += area * (mode == FINEST ? h_alt : longest ? lmax : h_area);
             finest_[v] += area * h_alt;
             w[v] += area;
         }
@@ -135,6 +142,49 @@ void SizeField::adapt_to_solution(double decades)
     }
     for (size_t p = 0; p < size_.size(); ++p)
         if (sol[p] < size_[p]) size_[p] = std::max(finest_[p], sol[p]);
+}
+
+void SizeField::coarsen_to_solution(double decades, double factor)
+{
+    if (decades <= 0 || factor <= 1) return;
+    const Mesh &m = m_;
+    const int Si = 3;                                   // SUPREM material code of silicon
+    std::vector<double> peak(m.species.size(), 0);
+    for (const Node &n : m.node)
+        for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], n.value[s]);
+    // points that may coarsen: every incident triangle is silicon and no incident
+    // edge is on a boundary or interface
+    std::vector<char> ok(m.point.size(), 1), seen(m.point.size(), 0);
+    std::vector<double> want(m.point.size(), 1e300);
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        const Triangle &tr = m.triangle[t];
+        const int mat = m.material_of(t);
+        for (int k = 0; k < 3; ++k) {
+            seen[tr.v[k]] = 1;
+            if (mat != Si) ok[tr.v[k]] = 0;
+            const int nb = tr.nb[k];
+            if (nb < 0 || m.triangle[nb].region != tr.region) ok[tr.v[(k + 1) % 3]] = ok[tr.v[(k + 2) % 3]] = 0;
+        }
+        if (mat != Si) continue;
+        double var = 0;
+        for (size_t s = 0; s < m.species.size(); ++s) {
+            if (!conserved_species(m.species[s]) || peak[s] <= 0) continue;
+            double floor = 1e-5 * peak[s], lo = 1e300, hi = -1e300;
+            for (int v : tr.v) {
+                int n = m.node_at(v, mat);
+                if (n < 0) continue;
+                double l = std::log10(std::max(m.node[n].value[s], floor));
+                lo = std::min(lo, l); hi = std::max(hi, l);
+            }
+            var = std::max(var, hi - lo);
+        }
+        const double area = 0.5 * std::fabs(orient2(m, t));
+        const double h = std::sqrt(4 * area / std::sqrt(3.0));
+        const double target = var > 0 ? h * decades / var : 1e300;   // size at which this element varies by `decades`
+        for (int v : tr.v) want[v] = std::min(want[v], target);
+    }
+    for (size_t p = 0; p < size_.size(); ++p)
+        if (seen[p] && ok[p] && want[p] > size_[p]) size_[p] = std::min({want[p], factor * size_[p], hmax_});
 }
 
 double SizeField::operator()(const Point &p) const

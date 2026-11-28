@@ -34,8 +34,30 @@ static const char *suprem_option(const char *name)
         {"SUPREM4_NATIVE_JOIN_CAP","1"},
         {"SUPREM4_CHARGED_FLUX","sg"},
         /* Minimum element layers across dielectric films before each
-         * non-oxidizing diffusion (dbase/thin_film.c). */
-        {"SUPREM4_THIN_FILM_LAYERS","8"},
+         * non-oxidizing diffusion (dbase/thin_film.c).  4: the discrete P
+         * leakage through the RIT gate oxide is 2e7 cm-2 (8 layers: 4e5),
+         * 0.03 % of the channel boron, at a quarter of the 8-layer elements
+         * (gate cell, 2026-11-28). */
+        {"SUPREM4_THIN_FILM_LAYERS","4"},
+        /* Vertical-model oxidation: interface motion per step / local oxide thickness
+         * (diffuse/solve_time.c oxide_relative_dt). */
+        {"SUPREM4_OXIDE_REL_STEP","0.05"},
+        /* Native oxide through the deposit path when the geometry core is on (diffuse.c). */
+        {"SUPREM4_NATIVE_DEPOSIT","1"},
+        /* Flow Newton: accept on residual once the line search is held (finel/FEsolve.c). */
+        {"SUPREM4_FE_EARLY_ACCEPT","1"},
+        /* Automatic core regrid after initialize and long diffusions (oxide/geometry_core.c). */
+        {"SUPREM4_AUTO_REGRID","1"},
+        /* Flow Newton warm-start iteration budget (finel/FEsolve.c). */
+        {"SUPREM4_FE_WARM_ITER","12"},
+        /* Etch as a polygon operation in the geometry core (oxide/geometry_core.c). */
+        {"SUPREM4_POLYGON_ETCH","1"},
+        /* Deposit to a given top line = conformal deposit + polygon etch above the line (refine/deposit.c). */
+        {"SUPREM4_PLANAR_DEPOSIT","1"},
+        /* Deposit as a polygon operation in the geometry core (refine/deposit.c). */
+        {"SUPREM4_POLYGON_DEPOSIT","1"},
+        /* Inert anneals below this temperature (C) are skipped as negligible (diffuse/diffuse.c). */
+        {"SUPREM4_MIN_DIFFUSION_TEMP","600"},
     };
     static const char *const disabling[]={"0","off","no","false","legacy",""};
     const char *value=getenv(name);

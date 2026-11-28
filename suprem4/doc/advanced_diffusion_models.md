@@ -162,6 +162,65 @@ terms on top of the table machinery.
 4. Carbon trapping (via the table).
 5. Stress-dependent equilibria; loops; full Poisson as needed.
 
+## 6. Research addendum (2026-11-27): parameters and validation
+
+What the literature gives, per piece (to be pinned down from the original
+papers when each piece is implemented):
+
+- **{311} dissolution.**  Interstitial emission from {311} clusters is
+  thermally activated with ~3.6-3.8 eV (TEM: Eaglesham / Stolk; Ostwald
+  ripening of the damage), and the {311} dissolution time matches the TED
+  duration.  Reported rates differ between groups (furnace calibration was
+  suspected); dissolution near the surface is controlled by surface
+  recombination, with the dissolution time linear in the depth.  Validation:
+  Si self-implant (e.g. 40 keV, 5e13) {311} density and size vs. time at
+  670-815 C; boron marker-layer TED.
+- **Interstitial aggregation model family.**  Small interstitial clusters
+  (I2 ... few-atom "smic") feeding a two-moment {311} model; above ~950 C
+  {311}s of more than ~2000 interstitials unfault into dislocation loops;
+  loops by number / density moments with Ostwald ripening (Gencer and Dunham
+  2002; Zographos et al., extended to end-of-range loops after amorphizing
+  implants; Avci et al. 2004: loop nucleation from {311}s).  This is the
+  model family to implement on the reaction-table machinery.
+- **Boron-interstitial clusters.**  BI2 controls the boron TED kinetics,
+  B3I2 is unstable (Pelaz et al.); for high boron, larger B_mI_n complexes;
+  after solid-phase regrowth the initial clusters hold few interstitials
+  (Aboy, Pelaz et al.).  Parameters: binding energies and dissociation
+  barriers from the Pelaz papers' tables (ab initio + fit).  Validation:
+  low-energy B implants with RTA; immobile-peak fraction vs. dose.
+- **Carbon.**  C_i / C_s pairing (CiCs) on top of kick-out and
+  Frank-Turnbull, with {311}s and BICs, reproduces C suppression of B TED at
+  750 C for 10 s - 60 min (Ngau, Griffin, Plummer); at 1200 C the effect
+  reverses (Tu et al.).
+- **Arsenic deactivation.**  Fast initial deactivation (~15 s) followed by a
+  slow phase; dominant reaction As4 complex -> As4V + I (interstitial
+  ejection: explains enhanced diffusion of buried boron under deactivating
+  As); rate constants fitted to equilibrium activation data (Dunham et al.).
+  Needed for n+ S/D activation after spike / flash anneals.
+- **Self-diffusion split** (shared with oxidation OED): interstitials carry
+  ~1/2-2/3 of Si self-diffusion at 800-1100 C, activation enthalpies ~4.7 eV
+  (I) and ~4.9 eV (V) (Ural, Griffin, Plummer); C*_I D_I from metal
+  diffusion ~4.2e3 exp(-5.0 eV / kT) cm^2/s (Bracht).
+- **Implant side** (roadmap next work): dual-Pearson tables calibrated to
+  SRIM for the primary profile; channeling tails need crystalline data.
+
+Sources for this addendum:
+[{311} TED energy dependence](https://www.cambridge.org/core/journals/mrs-online-proceedings-library-archive/article/abs/energy-dependence-of-transient-enhanced-diffusion-and-311-defect-kinetics/BEFDFB1E0C9F1C7BAA484DAC0F0D595F),
+[Physical mechanisms of TED (Stolk et al.)](https://www.researchgate.net/publication/234941847_Physical_Mechanisms_of_Transient-Enhanced_Dopant_Diffusion_in_Ion-Implanted_Silicon),
+[Depth dependence of {311} dissolution](https://pubs.aip.org/aip/apl/article-abstract/79/10/1429/114160/Depth-dependence-of-311-defect-dissolution?redirectedFrom=fulltext),
+[From point to extended defects](https://www.researchgate.net/publication/224045006_Evolution_from_point_to_extended_defects_in_ion_implanted_silicon),
+[Comprehensive TCAD model, point defects to loops](https://www.researchgate.net/publication/4311762_From_point_defects_to_dislocation_loops_A_comprehensive_TCAD_model_for_self-interstitial_defects_in_silicon),
+[Avci et al., J. Appl. Phys. 95, 2452 (2004)](https://swamp.mse.ufl.edu/wp-content/uploads/sites/286/2020/06/Avci_2004_JApplPhys_95_2452.pdf),
+[Gencer and Dunham, loops (2002)](https://dunham.ece.uw.edu/pubs/JAP02_loop.pdf),
+[Substitutional boron fraction / BIC model](https://www.researchgate.net/publication/255921775_The_fraction_of_substitutional_boron_in_silicon_during_ion_implantation_and_thermal_annealing),
+[BIC evolution in preamorphized Si](https://www.osti.gov/etdeweb/biblio/21217018),
+[Dunham group BIC (TechCon 98)](https://dunham.ece.uw.edu/pubs/srini/techcon98.pdf),
+[Carbon suppression of B TED (Ngau, Griffin, Plummer)](https://www.cambridge.org/core/journals/mrs-online-proceedings-library-archive/article/abs/comprehensive-model-for-carbon-suppression-of-boron-transient-enhanced-diffusion/EA37AADA798138686B40F6B67C202BDC),
+[C and Ge co-implants](https://www.osti.gov/biblio/20702519),
+[Arsenic deactivation (Dunham group)](https://dunham.ece.uw.edu/pubs/MRS-S01_HighCAs.pdf),
+[Mechanisms of As clustering](https://arxiv.org/pdf/cond-mat/0512653),
+[Ural et al., PRL 83, 3454](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.83.3454).
+
 ## References (literature)
 
 - S. M. Hu, point-defect boundary conditions at oxidizing interfaces.

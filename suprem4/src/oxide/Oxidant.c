@@ -391,6 +391,14 @@ double KsFermiDep( noni, temp)
 #include "FEgeom.h"		/* for maxdof... */
 #include "FEmath.h"		/* for lambda */
 
+#include "suprem_options.h"
+static int picard_viscosity(void)
+{
+    static int v = -1;
+    if (v < 0) { const char *o = suprem_option("SUPREM4_VISC_PICARD"); v = o != NULL; }
+    return v;
+}
+
 /*
  * Turn on stress dependences one by one or all together?
  */
@@ -476,7 +484,19 @@ FE_oxbulk( matco, mat, eps, sig)
 	sig[YY] = s0yy * f;
 	sig[XY] = s0xy * f;
 
-	if (!noderiv) {
+	if (!noderiv && picard_viscosity()) {
+	    /* Picard (secant) Jacobian: the stress-dependent viscosity f at the
+	     * current iterate times the linear operator.  The residual is
+	     * unchanged, so the converged flow is the same; the consistent
+	     * tangent's df/dsigma terms made Newton's line search stall at the
+	     * singular nitride corner (LOCOS: ~14 iterations, 44 assemblies per
+	     * step, 84 % of the run). */
+	    matco[10] = d0*f; matco[11] = d1*f; matco[12] = 0;
+	    matco[13] = d1*f; matco[14] = d0*f; matco[15] = 0;
+	    matco[16] = 0;    matco[17] = 0;    matco[18] = d2*f;
+	    matco[0] *= f; matco[1] *= f; matco[2] *= f;
+	}
+	else if (!noderiv) {
 
 	dfdx = dfda/sigc *  0.25*s0dp/tau * (d0-d1);
 	dfdy = dfda/sigc * -0.25*s0dp/tau * (d0-d1);

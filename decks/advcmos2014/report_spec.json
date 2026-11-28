@@ -121,7 +121,10 @@
      "devices": [
       "pmos"
      ],
-     "label": "n-well junction depth at the channel"
+     "label": "n-well junction depth at the channel",
+     "layer_type_by_device": {
+      "pmos": "n"
+     }
     },
     {
      "kind": "depth_to",
@@ -269,7 +272,11 @@
     {
      "kind": "junction",
      "x": 3.9,
-     "label": "LDD / source junction depth at the source probe"
+     "label": "LDD / source junction depth at the source probe",
+     "layer_type_by_device": {
+      "nmos": "n",
+      "pmos": "p"
+     }
     }
    ]
   },
@@ -309,7 +316,11 @@
     {
      "kind": "junction",
      "x": 3.9,
-     "label": "source junction depth (as implanted)"
+     "label": "source junction depth (as implanted)",
+     "layer_type_by_device": {
+      "nmos": "n",
+      "pmos": "p"
+     }
     }
    ]
   },
@@ -323,12 +334,20 @@
     {
      "kind": "junction",
      "x": 3.9,
-     "label": "source junction depth"
+     "label": "source junction depth",
+     "layer_type_by_device": {
+      "nmos": "n",
+      "pmos": "p"
+     }
     },
     {
      "kind": "junction",
      "x": 6.1,
-     "label": "drain junction depth"
+     "label": "drain junction depth",
+     "layer_type_by_device": {
+      "nmos": "n",
+      "pmos": "p"
+     }
     }
    ]
   },

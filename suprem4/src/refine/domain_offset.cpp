@@ -68,7 +68,14 @@ static int offset_domain(int count,const double *xy,double thickness,
   original.emplace_back(grid_right,int64_t(std::llround(bottom*scale)));original.emplace_back(grid_left,int64_t(std::llround(bottom*scale)));
   auto occupied=Union(Paths64{original},FillRule::NonZero);
   if(occupied.size()!=1 || Area(occupied[0])<=0)return -2;
-  double arc_error=std::min(space*space/(8*thickness),thickness*1e-4);
+  // Chord error of the rounded offset: the sagitta of a chord `space` long on
+  // an arc of radius `thickness`, so the new surface carries points about
+  // `space` apart (its meaning in the deposit statement).  An absolute cap of
+  // thickness*1e-4 (0.5 A for 0.5 um) split every curved deposit surface into
+  // nanometre chords and filled spacers with slivers (gate cell 2026-11-28).
+  // ... and at most a tenth of the film thickness (a 10 A native oxide with a
+  // 200 A surface spacing would otherwise be simplified away).
+  double arc_error=std::min(space*space/(8*thickness),0.1*thickness);
   // Offsetting a finely subdivided surface can generate redundant one-grid
   // edges, including tiny backwards joins. They are discretization artifacts
   // of the new surface, not features of the original material interface.

@@ -1,0 +1,34 @@
+// Polygon etch: material outlines minus a cutter polygon, remeshing only the band of
+// triangles the cutter touches, with conservative field transfer (see src/etch.cpp).
+#pragma once
+#include <string>
+#include <vector>
+
+#include "suprem_core/mesh.hpp"
+#include "suprem_core/remesh.hpp"
+
+namespace suprem_core {
+
+struct EtchOptions {
+    double resolution_um = kResolutionUm;   // pieces smaller than resolution^2 are dropped
+};
+
+struct EtchResult {
+    bool ok = false, changed = false;
+    std::string message;
+    int removed = 0, crossing = 0, crumbs = 0, cleaned = 0, merged = 0, split_regions = 0;
+    int points_kept = 0, triangles_kept = 0, band_triangles_in = 0, band_triangles_out = 0;
+    double inventory_error = 0;
+    int new_region = -1;
+    Mesh mesh;
+};
+
+// material: SUPREM material number of the etched material, or < 0 for every material.
+// cutter: closed polygon (um), the region to remove.
+EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int material, const EtchOptions &opt = {});
+
+// Deposit `material` of thickness thick_um conformally (round joins, outer-edge spacing
+// space_um); the film is the new region res.new_region, its nodes zero.
+EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double space_um, int layers = 1);
+
+}  // namespace suprem_core

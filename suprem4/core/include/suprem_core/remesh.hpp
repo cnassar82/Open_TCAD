@@ -43,6 +43,8 @@ struct RemeshOptions {
     double hmin = 2e-4, hmax = 0.5;   // um
     double hgrad = 1.3;
     double solution_decades = 0.25;   // max dopant variation (log10) per old element before refining (0: off)
+    bool keep_chains = false;         // boundary / interface vertices unchanged (regrid: films keep their discretization)
+    double coarsen_factor = 0;        // > 1: silicon interiors may coarsen by up to this per remesh (SizeField::coarsen_to_solution)
     double coarsen_tol = 1e-5;        // um; chain vertices may be dropped within this (0: keep all)
     double film_threshold = 0.04;     // um
     int film_layers = 2;              // layers across a film ...
