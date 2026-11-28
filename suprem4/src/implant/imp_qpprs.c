@@ -19,6 +19,7 @@
 #define  F 0
 
 double	 prson() ;
+double	 prson_log() ;
 
 qpprs(dx,  maxd, cvals)
 	double	 dx ;
@@ -33,8 +34,8 @@ qpprs(dx,  maxd, cvals)
 
 	/* --- start ---- */
 
-	cvals->vert[PRS_PEAK] = 0.0;
-	ppeak = log( prson(cvals->vert[PRS_A0], cvals) ) ;	/* value at centre */
+	/* log density at the mode (x = a), kept in logs: no overflow */
+	ppeak = prson_log(cvals->vert[PRS_A0], cvals) ;
 	cvals->vert[PRS_PEAK] = ppeak ;
 
 	/*integrate from zero down to the bottom of the profile*/

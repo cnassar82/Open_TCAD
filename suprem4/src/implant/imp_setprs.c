@@ -119,7 +119,7 @@ setprs(ion, mat, energy, cvals)
 	    }
 	    else if ( mat4 == Si && !override ) {
 		struct dual_rec d;
-		if ( dual_lookup(ion4, energy, imp_dose_now, imp_tilt_deg, &d) != 0 )
+		if ( dual_lookup(ion4, energy, imp_dose_now, imp_tilt_deg, imp_rot_deg, &d) != 0 )
 		    return -1;
 		rang = d.rp[imp_comp]; sigp = d.sig[imp_comp];
 		gam1 = d.gam[imp_comp]; kurt = d.kurt[imp_comp];

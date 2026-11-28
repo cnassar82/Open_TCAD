@@ -112,6 +112,7 @@ int implant( char * par, struct par_str *param )
     else
 	ang = 0.0;
     imp_tilt_deg = ang * 180.0 / PI;
+    imp_rot_deg = is_specified( param, "rotation" ) ? get_float( param, "rotation" ) : 0.0;
 
     /*get defects created*/
     if ( damage ) {

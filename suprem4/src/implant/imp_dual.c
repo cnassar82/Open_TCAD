@@ -12,7 +12,7 @@
  * else "sup4gs.dual" beside the single-Pearson table (sup4gs.imp).
  * One record per line, '#' starts a comment:
  *
- *   ion  material  tilt_deg  energy_keV  dose_cm2
+ *   ion  material  tilt_deg  rotation_deg  energy_keV  dose_cm2
  *        Rp1 dRp1 gamma1 beta1  Rp2 dRp2 gamma2 beta2  ratio  lat1 lat2
  *
  *   ion      B, BF2, P, As, Sb, In (BF2: moments of the boron)
@@ -20,6 +20,11 @@
  *   moments  um along the beam direction (SUPREM rotates the profile by
  *            the implant `angle`); lat = lateral straggle, um
  *   ratio    fraction of the dose in component 1, 0 < ratio <= 1
+ *
+ * Rotation (twist) of a (100) wafer folds into 0..45 deg (90-deg period,
+ * mirror symmetric).  Channeling is not monotonic in rotation, so the
+ * records at the tabulated rotation nearest the requested one are used (no
+ * interpolation); the rotation used is reported.
  *
  * Interpolation: for each tabulated tilt, linear in log(dose) between the
  * records of an energy (clamped to the tabulated doses: channeling
@@ -40,12 +45,13 @@
 #define NV 11                    /* values per record after the key */
 #define MAXREC 20000
 
-struct rec { int ion; double tilt, e, dose, v[NV]; };
+struct rec { int ion; double tilt, rot, e, dose, v[NV]; };
 
 static struct rec *R = NULL;
 static int nrec = -1;            /* -1: not loaded yet */
 static char loaded_from[512];
 
+#define NO_ION (-999)              /* BF2 is -1 in SUPREM: never use < 0 as "unknown" */
 static int ion_code(const char *s)
 {
     if (!strcmp(s, "B")) return B;
@@ -53,8 +59,16 @@ static int ion_code(const char *s)
     if (!strcmp(s, "P")) return P;
     if (!strcmp(s, "As")) return As;
     if (!strcmp(s, "Sb")) return Sb;
-    return -1;
+    return NO_ION;
 }
+
+static double fold_rot(double r)
+{
+    r = fmod(fabs(r), 90.0);
+    return r > 45.0 ? 90.0 - r : r;
+}
+
+static double use_rot;           /* tabulated rotation selected for this lookup */
 
 static const char *table_path(char *buf, size_t n)
 {
@@ -85,11 +99,12 @@ static int load(void)
         struct rec r;
         char *h = strchr(line, '#');
         if (h) *h = 0;
-        if (sscanf(line, "%15s %15s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf",
-                   ion, mat, &r.tilt, &r.e, &r.dose, &r.v[0], &r.v[1], &r.v[2], &r.v[3],
-                   &r.v[4], &r.v[5], &r.v[6], &r.v[7], &r.v[8], &r.v[9], &r.v[10]) != 16)
+        if (sscanf(line, "%15s %15s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf",
+                   ion, mat, &r.tilt, &r.rot, &r.e, &r.dose, &r.v[0], &r.v[1], &r.v[2], &r.v[3],
+                   &r.v[4], &r.v[5], &r.v[6], &r.v[7], &r.v[8], &r.v[9], &r.v[10]) != 17)
             continue;
-        if (strcmp(mat, "Si") || (r.ion = ion_code(ion)) < 0) continue;
+        r.rot = fold_rot(r.rot);
+        if (strcmp(mat, "Si") || (r.ion = ion_code(ion)) == NO_ION) continue;
         if (!(r.e > 0) || !(r.dose > 0) || !(r.v[8] > 0) || r.v[8] > 1) continue;
         R[nrec++] = r;
     }
@@ -104,7 +119,7 @@ static int at_tilt(int ion, double t, double e, double dose, double *out)
     double elo = -1, ehi = -1;
     int i, k, side;
     for (i = 0; i < nrec; i++) {
-        if (R[i].ion != ion || R[i].tilt != t) continue;
+        if (R[i].ion != ion || R[i].tilt != t || R[i].rot != use_rot) continue;
         if (R[i].e <= e && R[i].e > elo) elo = R[i].e;
         if (R[i].e >= e && (ehi < 0 || R[i].e < ehi)) ehi = R[i].e;
     }
@@ -114,7 +129,7 @@ static int at_tilt(int ion, double t, double e, double dose, double *out)
         double es = side ? ehi : elo, dlo = -1, dhi = -1;
         int ilo = -1, ihi = -1;
         for (i = 0; i < nrec; i++) {
-            if (R[i].ion != ion || R[i].tilt != t || R[i].e != es) continue;
+            if (R[i].ion != ion || R[i].tilt != t || R[i].rot != use_rot || R[i].e != es) continue;
             if (R[i].dose <= dose && R[i].dose > dlo) { dlo = R[i].dose; ilo = i; }
             if (R[i].dose >= dose && (dhi < 0 || R[i].dose < dhi)) { dhi = R[i].dose; ihi = i; }
         }
@@ -128,14 +143,18 @@ static int at_tilt(int ion, double t, double e, double dose, double *out)
     return 0;
 }
 
-int dual_lookup(int ion, double energy, double dose, double tilt_deg, struct dual_rec *d)
+int dual_lookup(int ion, double energy, double dose, double tilt_deg, double rot_deg, struct dual_rec *d)
 {
-    double tlo = -1e9, thi = 1e9, vlo[NV], vhi[NV], v[NV];
+    double tlo = -1e9, thi = 1e9, vlo[NV], vhi[NV], v[NV], best = 1e9;
     int i, k, have_lo = 0, have_hi = 0;
     if (load() <= 0) return -1;
     tilt_deg = fabs(tilt_deg);
+    rot_deg = fold_rot(rot_deg);
+    for (i = 0; i < nrec; i++)          /* nearest tabulated rotation of this ion */
+        if (R[i].ion == ion && fabs(R[i].rot - rot_deg) < best) { best = fabs(R[i].rot - rot_deg); use_rot = R[i].rot; }
+    if (best > 1e8) return -2;
     for (i = 0; i < nrec; i++) {
-        if (R[i].ion != ion) continue;
+        if (R[i].ion != ion || R[i].rot != use_rot) continue;
         if (R[i].tilt <= tilt_deg && R[i].tilt > tlo) { tlo = R[i].tilt; have_lo = 1; }
         if (R[i].tilt >= tilt_deg && R[i].tilt < thi) { thi = R[i].tilt; have_hi = 1; }
     }
@@ -150,6 +169,7 @@ int dual_lookup(int ion, double energy, double dose, double tilt_deg, struct dua
         d->lat[k] = v[9 + k];
     }
     d->ratio = v[8];
+    d->rot_used = use_rot;
     return 0;
 }
 

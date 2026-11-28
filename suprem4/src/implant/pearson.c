@@ -68,7 +68,11 @@ int vs;		/*storage location of V defects*/
 	double ratio;
 	struct dual_rec d;
 	if ( override2 ) ratio = Rratio;
-	else if ( dual_lookup(ion, energy, dose, imp_tilt_deg, &d) == 0 ) ratio = d.ratio;
+	else if ( dual_lookup(ion, energy, dose, imp_tilt_deg, imp_rot_deg, &d) == 0 ) {
+	    ratio = d.ratio;
+	    printf("Dual Pearson table: tilt %g deg, rotation %g deg (tabulated rotation %g deg)\n",
+		   imp_tilt_deg, imp_rot_deg, d.rot_used);
+	}
 	else {
 	    fprintf(stderr, "ERROR: implant aborted -- dualpearson: no table data for "
 			    "ion=%d at %g keV, dose %g, tilt %g deg in %s\n",

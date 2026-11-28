@@ -47,65 +47,60 @@
 #include "constant.h"
 #include "implant.h"
 
+/* Log of the (unnormalized) Pearson density; -HUGE_VAL outside a limited range.
+ * Working in logs keeps near-Gaussian shapes (beta -> 3, b2 -> 0) finite: their
+ * log density is the difference of two large terms, whose exponential alone
+ * overflows (beta = 3.02 gave exp(788) = inf at the peak, then NaN profiles). */
 double
-prson(x, pc)
+prson_log(x, pc)
 	double	 x ;
 	struct imp_info	 *pc;		/* Pearson-IV constants */
 	{
-
 	double	 b1, disc, f1, f2, f3, f4, f5 ;
-	double	 val ;				/* return value */
 	double	 a0 = pc->vert[PRS_A0] ;
 	double	 b0 = pc->vert[PRS_B0] ;
 	double	 b2 = pc->vert[PRS_B2] ;
 	double y1, y2, ymn, ymx;
 
-	/* ---- start of prson ---- */
 	b1 = a0 ;
+	/* Gaussian limit (gamma = 0, beta = 3): f'/f = (x - a)/b0 */
+	if (fabs(b2) < 1e-12) {
+		if (fabs(b1) < 1e-15) return (x - a0) * (x - a0) / (2.0 * b0) ;
+		/* Pearson III: f'/f = (x - a)/(b0 + b1 x) */
+		if (b0 + b1 * x == 0.0 || (b0 + b1 * x) / b1 < 0.0) return -HUGE_VAL ;
+		return x / b1 - (a0 + b0 / b1) / b1 * log(fabs(b0 + b1 * x)) ;
+		}
 	disc = (b1 * b1) - (4.0 * b0 * b2) ;
 	f1 = log( abs(b0 + b1 * x + b2 * x * x) ) / (2.0 * b2) ;
 	f2 = b1 / b2 + 2.0 * a0 ;
 	f3 = 2.0 * b2 * x + b1 ;
-	f4 = 0.0 ;
-	f5 = 0.0 ;
-
-
-	/* Pearson IV type solutions are here! */
+	/* Pearson IV */
 	if (disc < 0.0) {
 		f4 = sqrt(-disc) ;
 		f5 = atan2(f3, f4) ;
-		val = f1 - f2 * f5 / f4 ;
-		val = exp(val - pc->vert[PRS_PEAK]) ;
+		return f1 - f2 * f5 / f4 ;
 		}
-
 	/* Pearson V and VI have limited range */
-	else {
-	    f4 = sqrt(disc) ;
-	    y1 = -0.5 * (a0 - f4) / b2;
-	    y2 = -0.5 * (a0 + f4) / b2;
-	    ymn = min2(y1,y2);
-	    ymx = max2(y1,y2);
-
-	    if ( (a0 < ymn) && (x > ymn) ) 
-		val = 0.0;
-	    else if ( (a0 > ymn) && (a0 < ymx) && ((x < ymn) || (x > ymx)) ) 
-		val = 0.0;
-	    else if ( (a0 > ymx) && (x < ymx) ) 
-		val = 0.0;
-	    else {
-		/* Pearson V type solutions */
-		if (disc  ==  0.0) {
-		    val = f1 +f2 / f3 ;
-		    val = exp(val - pc->vert[PRS_PEAK]) ;
-		}
-		/* Pearson VI type solutions */
-		else {			/* if (disc > 0.) */
-		    f5 = log( abs((f3 - f4) / (f3 + f4)) ) ;
-		    val = f1 - 0.5 * f2 * f5 / f4 ;
-		    val = exp(val - pc->vert[PRS_PEAK]) ;
-		}
-	    }
+	f4 = sqrt(disc) ;
+	y1 = -0.5 * (a0 - f4) / b2;
+	y2 = -0.5 * (a0 + f4) / b2;
+	ymn = min2(y1,y2);
+	ymx = max2(y1,y2);
+	if ( (a0 < ymn) && (x > ymn) ) return -HUGE_VAL ;
+	if ( (a0 > ymn) && (a0 < ymx) && ((x < ymn) || (x > ymx)) ) return -HUGE_VAL ;
+	if ( (a0 > ymx) && (x < ymx) ) return -HUGE_VAL ;
+	if (disc == 0.0) return f1 + f2 / f3 ;			/* Pearson V */
+	f5 = log( abs((f3 - f4) / (f3 + f4)) ) ;		/* Pearson VI */
+	return f1 - 0.5 * f2 * f5 / f4 ;
 	}
 
-	return(val) ;
+/* Value relative to the peak: exp(log density - log peak density). */
+double
+prson(x, pc)
+	double	 x ;
+	struct imp_info	 *pc;
+	{
+	double l = prson_log(x, pc) ;
+	if (l == -HUGE_VAL) return 0.0 ;
+	return exp(l - pc->vert[PRS_PEAK]) ;
 	}
