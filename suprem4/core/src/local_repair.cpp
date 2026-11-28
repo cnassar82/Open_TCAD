@@ -601,14 +601,20 @@ int weld_short_edges(Mesh &m, double eps, std::vector<char> &touched, int first_
                 if (l < bl) { bl = l; bp = a; bq = b; }
             }
         if (bp < 0) break;
-        auto rank = [&](int v) {   // regions around v, + 1 on the domain boundary
+        // The outer boundary (exposed surface, domain sides) is the structure's shape, on which
+        // every later etch, deposit and oxidation acts: it outranks any internal interface, so a
+        // sub-resolution collapse moves an interface point, never notches the free surface.
+        // (A rank of 2 per region + 1 on the boundary kept an interface point under a thin
+        // oxide tip and pulled the free surface 4.5 A down into a notch at the Si / oxide
+        // junction, which the native-oxide cap cannot build: RIT SubCmos PMOS gate oxidation.)
+        auto rank = [&](int v) {   // 2 per region around v, + 3 on the outer boundary
             std::set<int> regs;
             int dom = 0;
             for (int t : star[v]) {
                 regs.insert(m.triangle[t].region);
                 for (int j = 0; j < 3; ++j) dom |= m.triangle[t].nb[j] < 0 && m.triangle[t].v[j] != v;
             }
-            return 2 * (int)regs.size() + dom;
+            return 2 * (int)regs.size() + 3 * dom;
         };
         std::array<std::pair<int, int>, 2> tries{{{bp, bq}, {bq, bp}}};   // (keep, merge)
         // the more constrained end stays; on a tie, the collapse that leaves the better

@@ -84,6 +84,39 @@ def locos(pitch=1.6, active=0.5, recess=0.0, time=10, model="viscous", grid_oxid
     return "\n".join(L) + "\n"
 
 
+def locos_gate_ox(pitch=1.6, active=0.5, field_min=20, sac_etch=0.11):
+    """Failure catalogue #4 (RIT SubCmos PMOS, 2026-11-27): one LOCOS edge through the RIT
+    post-LOCOS sequence: nitride strip, pad-oxide etch, sacrificial (Kooi) oxide under the
+    vertical model, its etch (leaves the bird's-beak tip as a sub-resolution oxide wedge),
+    then gate oxidation, whose native-oxide cap is built on the bare Si next to that tip.
+    The RIT field oxidation (65 min wet, 1100 C) is shortened to field_min."""
+    half = pitch / 2
+    L = _grid(half, [active - 0.15, active, active + 0.15], yfine=0.01)
+    L += ["deposit oxide thick=0.05 divisions=2",
+          "deposit nitride thick=0.15 divisions=3"]
+    L += _box_etch("nitride", active, half + 1)
+    L += ["oxide Vc=300 Vr=30 Vd=25 stress.dep=true",
+          "method viscous oxide.rel=1e-2 grid.oxide=0.04 oxide.gdt=0.25",
+          "diffuse time=5 temp=1100 dryo2",
+          f"diffuse time={field_min:g} temp=1100 weto2 continue",
+          "diffuse time=5 temp=1100 nitrogen continue",
+          "etch nitride all",
+          "etch oxide dry thick=0.05",
+          "structure outfile=before.str",
+          "method fermi vertical grid.oxide=0.04 oxide.gdt=0.002",
+          "diffuse time=5 temp=825 dryo2",
+          "diffuse time=5 temp=900 dryo2 continue",
+          "diffuse time=40 temp=900 weto2 continue",
+          "diffuse time=5 temp=900 nitrogen continue",
+          f"etch oxide dry thick={sac_etch:g}",
+          "diffuse time=12 temp=800 nitrogen",
+          "diffuse time=5 temp=825 dryo2",
+          "diffuse time=40 temp=900 dryo2 continue",
+          "diffuse time=10 temp=875 nitrogen continue",
+          "structure outfile=after.str"]
+    return "\n".join(L) + "\n"
+
+
 def poly_pair(gap=0.08, width=0.3, time=10, temp=900):
     """Failure catalogue #3: two poly lines; their sidewall oxides close the gas notch between them.
     Mini domain: the pair plus 0.2 um of field on each side, 0.6 um deep."""
@@ -128,6 +161,7 @@ CASES = {
     "locos_p32": _locos_case(3.2, 0.8),
     "locos_recess_p16": _locos_case(1.6, 0.5, recess=0.1),
     "cat_poly_pair": _pair_case(),
+    "cat_locos_gate_ox": case(locos_gate_ox()),
 }
 
 if __name__ == "__main__":
