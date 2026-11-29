@@ -319,3 +319,40 @@ contacts to a dual-damascene Metal1, with Sentaurus Device Id–Vg, Id–Vd and 
 
 To be planned in detail when it starts: read the flow's steps and parameters from the
 report, check its layout and dimensions, and set targets from its device curves.
+
+## Progress
+
+**2026-11-29: steps 1–2 done.**
+
+**Isotropic etch.** Deck syntax: `etch oxide isotropic thick=…`, through
+`isotropic_etch` in `core/src/etch.cpp` and `suprem_core_isotropic_etch`. The cutter is
+the union of the round-ended bands of half-width `thick` around the material's exposed
+edges, and the etch is the exact polygon etch (multi-loop cutters allowed). Unit cells
+(`build/tmp/isoetch`):
+
+| cell | result | expected |
+|---|---|---|
+| flat film, 0.1 µm thinned by 0.03 µm | 0.0700 µm | 0.0700 µm |
+| 0.05 µm undercut under a 0.2 µm nitride window | 0.013910 µm² | 0.013927 µm² |
+| step | thinned uniformly | uniform |
+
+Unetched materials are exact, and every output passes the core's check.
+
+**CMP.** Deck syntax: `etch cmp y=…`, or `etch cmp <stop> overpolish=… selectivity=…`
+in `refine/etch.c`. It is a planar polygon etch of every material above the plane; the
+plane is the stop material's top, lowered by `overpolish/selectivity`.
+- **Test cell:** the plane, the oxide area (0.3325 µm²) and the nitride area
+  (0.1075 µm²) match the analytic values.
+
+**Full STI cell** (`sti_visc.in`: 250 Å pad, 2200 Å nitride, 1.5 × 1.5 µm trench, liner
+at 1000 °C for 21 min, 2 µm fill, CMP, nitride strip, 0.03 µm HF):
+- 16 s, 3.6k points, no fallback, every stage valid;
+- liner 255 Å at the bottom and 293 Å on the (110) sidewalls;
+- no void in the fill;
+- flush after CMP;
+- trench oxide recessed 0.03 µm; pad oxide over the active area gone.
+
+**Note:** the liner needs `method viscous`. The vertical model leaves 20 Å on the
+sidewalls.
+
+**Next:** step 3, the Ti and TiSi2 materials and the TSUPREM-4 silicide model.

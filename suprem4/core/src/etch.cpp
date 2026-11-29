@@ -188,22 +188,39 @@ Paths64 boolop(ClipType ct, const Paths64 &subj, const Paths64 &clip)
 // public: one connected piece per region (used by the update path, capi.cpp)
 int split_disconnected_regions(Mesh &m) { return split_region_components(m); }
 
-EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int material, const EtchOptions &opt)
+// The etch itself on a cutter of one or more polygons (holes allowed; inside = nonzero
+// winding): the isotropic etch's cutter is the union of the round neighbourhoods of the
+// exposed surface.
+EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, const EtchOptions &opt)
 {
     EtchResult res;
     const int nt = (int)m.triangle.size();
-    Path64 C;
-    for (const Point &p : cutter) C.push_back(g64(p));
-    if (C.size() < 3 || Area(C) == 0) { res.message = "degenerate cutter"; return res; }
-    Rect64 cb = GetBounds(C);
+    {
+        double a = 0;
+        for (const Path64 &p : CC) a += std::fabs(Area(p));
+        if (CC.empty() || a == 0) { res.message = "degenerate cutter"; return res; }
+    }
+    Rect64 cb = GetBounds(CC);
+    // cutter edges, all loops
+    std::vector<std::pair<Point, Point>> cseg;
+    for (const Path64 &p : CC)
+        for (size_t i = 0; i < p.size(); ++i) cseg.push_back({gf(p[i]), gf(p[(i + 1) % p.size()])});
+    auto in_cutter = [&](const Point64 &q) {   // 1 inside, 2 on, 0 outside (nonzero winding)
+        int w = 0;
+        for (const Path64 &p : CC) {
+            const PointInPolygonResult r = PointInPolygon(q, p);
+            if (r == PointInPolygonResult::IsOn) return 2;
+            if (r == PointInPolygonResult::IsInside) w += Area(p) > 0 ? 1 : -1;
+        }
+        return w != 0 ? 1 : 0;
+    };
     auto targeted = [&](int t) { const int k = m.material_of(t); return k != GAS && (material < 0 || k == material); };
 
     // 1. classify the targeted triangles: removed (inside), crossing, kept (outside)
     std::vector<int> inside_pt(m.point.size(), -1);
     auto in_c = [&](int v) {
         if (inside_pt[v] < 0) {
-            const PointInPolygonResult r = PointInPolygon(g64(m.point[v]), C);
-            inside_pt[v] = r == PointInPolygonResult::IsInside ? 1 : r == PointInPolygonResult::IsOn ? 2 : 0;
+            inside_pt[v] = in_cutter(g64(m.point[v]));
         }
         return inside_pt[v];
     };
@@ -218,8 +235,8 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
         for (int v : tr.v) { const int s = in_c(v); nin += s == 1; nout += s == 0; }
         bool cut = nin > 0 && nout > 0;
         if (!cut) {   // a cutter edge through the triangle (corner clipped, thin cutter, edge on the cutter)
-            for (size_t i = 0; i < C.size() && !cut; ++i) {
-                const Point a = gf(C[i]), b = gf(C[(i + 1) % C.size()]);
+            for (size_t i = 0; i < cseg.size() && !cut; ++i) {
+                const Point a = cseg[i].first, b = cseg[i].second;
                 for (int k = 0; k < 3 && !cut; ++k)
                     cut = seg_cross(a, b, m.point[tr.v[k]], m.point[tr.v[(k + 1) % 3]]);
             }
@@ -258,7 +275,7 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
     for (auto &[k, paths] : mat) {
         Paths64 u = Union(paths, FillRule::NonZero);
         if (k != GAS && (material < 0 || k == material)) {
-            u = Difference(u, Paths64{C}, FillRule::NonZero);
+            u = Difference(u, CC, FillRule::NonZero);
             // opening at the resolution, near the cutter only: the parts of the etched
             // material thinner than the resolution that the cut created (an etch that
             // stops on an interface leaves slivers along it) go; the band's outer
@@ -266,8 +283,8 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
             const double r = 0.5 * opt.resolution_um * S;
             Paths64 open = InflatePaths(InflatePaths(u, -r, JoinType::Miter, EndType::Polygon), r, JoinType::Miter, EndType::Polygon);
             Paths64 thin = Difference(u, open, FillRule::NonZero);
-            Paths64 nearc = InflatePaths(Paths64{C}, 2 * r, JoinType::Miter, EndType::Polygon);
-            nearc = Difference(nearc, InflatePaths(Paths64{C}, -2 * r, JoinType::Miter, EndType::Polygon), FillRule::NonZero);
+            Paths64 nearc = InflatePaths(CC, 2 * r, JoinType::Miter, EndType::Polygon);
+            nearc = Difference(nearc, InflatePaths(CC, -2 * r, JoinType::Miter, EndType::Polygon), FillRule::NonZero);
             Paths64 drop = Intersect(thin, nearc, FillRule::NonZero);
             if (!drop.empty()) u = Difference(u, drop, FillRule::NonZero);
         }
@@ -396,9 +413,7 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
             return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
         };
         const double snap = 1e-5;   // um: a crossing this close to an old vertex is that vertex
-        std::vector<Point> cut;
-        for (const Point64 &q : C) cut.push_back(gf(q));
-        const int nc = (int)cut.size();
+        const int nc = (int)cseg.size();
         // crossings of cutter edge i with old edge (u, v), u < v: the point lies on the old edge
         std::map<std::pair<int, uint64_t>, std::pair<double, int>> xcache;   // -> (t along the cutter, cdt vertex) or t < 0
         std::unordered_map<uint64_t, std::vector<std::pair<double, int>>> on_edge;   // old edge -> (s from the lower index, vertex)
@@ -408,7 +423,7 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
             auto it = xcache.find(key);
             if (it != xcache.end()) return it->second;
             std::pair<double, int> r{-1.0, -1};
-            const Point &A = cut[i], &B = cut[(i + 1) % nc], &U = m.point[u], &W = m.point[v];
+            const Point &A = cseg[i].first, &B = cseg[i].second, &U = m.point[u], &W = m.point[v];
             const double dx = B.x - A.x, dy = B.y - A.y, ex = W.x - U.x, ey = W.y - U.y;
             const double den = dx * ey - dy * ex;
             const double le = std::hypot(ex, ey), lc = std::hypot(dx, dy);
@@ -451,7 +466,7 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
                 return sg * orient(P0, P1, p) >= -tol && sg * orient(P1, P2, p) >= -tol && sg * orient(P2, P0, p) >= -tol;
             };
             for (int i = 0; i < nc; ++i) {
-                const Point &A = cut[i], &B = cut[(i + 1) % nc];
+                const Point &A = cseg[i].first, &B = cseg[i].second;
                 if (std::max(A.x, B.x) < tx0 || std::min(A.x, B.x) > tx1 || std::max(A.y, B.y) < ty0 || std::min(A.y, B.y) > ty1) continue;
                 std::vector<std::pair<double, int>> pts;
                 for (int k = 0; k < 3; ++k) {
@@ -849,6 +864,39 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
     res.ok = true;
     res.changed = true;
     return res;
+}
+
+EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int material, const EtchOptions &opt)
+{
+    Path64 C;
+    for (const Point &p : cutter) C.push_back(g64(p));
+    if (C.size() < 3 || Area(C) == 0) { EtchResult r; r.message = "degenerate cutter"; return r; }
+    return polygon_etch_paths(m, Paths64{C}, material, opt);
+}
+
+// Isotropic (wet) etch (2026-11-29): the material is removed within the etch depth of its
+// exposed surface, i.e. the cutter is the union of the round-ended bands of half-width
+// `thick` around every exposed edge of that material.  The front advances only from where
+// the etchant touches the material: under a mask edge it undercuts by the depth, a corner
+// rounds with that radius, and a material buried under another one is not reached.  The
+// etch itself is the exact polygon etch above (unetched materials untouched).
+EtchResult isotropic_etch(const Mesh &m, int material, double thick_um, const EtchOptions &opt)
+{
+    EtchResult res;
+    if (!(thick_um > 0)) { res.message = "isotropic etch: thickness must be positive"; return res; }
+    Paths64 segs;
+    for (const Triangle &t : m.triangle) {
+        const int k = m.region_material[t.region];
+        if (k == GAS || (material >= 0 && k != material)) continue;
+        for (int j = 0; j < 3; ++j)
+            if (t.nb[j] == EXPOSED)
+                segs.push_back(Path64{g64(m.point[t.v[(j + 1) % 3]]), g64(m.point[t.v[(j + 2) % 3]])});
+    }
+    if (segs.empty()) { res.ok = true; res.changed = false; res.message = "no exposed surface of the material"; return res; }
+    // round joins and ends at a quarter of the resolution
+    const Paths64 cut = InflatePaths(segs, thick_um * S, JoinType::Round, EndType::Round, 2.0, 0.25 * opt.resolution_um * S);
+    if (cut.empty()) { res.ok = true; res.changed = false; res.message = "empty etch region"; return res; }
+    return polygon_etch_paths(m, cut, material, opt);
 }
 
 // Polygon deposit (2026-11-28): coat = (structure grown by the thickness, round joins,

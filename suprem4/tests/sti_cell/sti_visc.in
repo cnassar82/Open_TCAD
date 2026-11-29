@@ -1,0 +1,39 @@
+option quiet
+line x loc=0 spac=0.1 tag=left
+line x loc=1.5 spac=0.05
+line x loc=3.0 spac=0.1 tag=right
+line y loc=0 spac=0.02 tag=top
+line y loc=1.5 spac=0.05
+line y loc=4.0 spac=0.5 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=3e14 orient=100
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen
+deposit nitride thick=0.22 divisions=6
+structure outfile=v_pad.str
+etch nitride start x=0.75 y=-1
+etch continue x=0.75 y=1.5
+etch continue x=2.25 y=1.5
+etch done x=2.25 y=-1
+etch oxide start x=0.75 y=-1
+etch continue x=0.75 y=1.5
+etch continue x=2.25 y=1.5
+etch done x=2.25 y=-1
+etch silicon start x=0.75 y=-1
+etch continue x=0.75 y=1.5
+etch continue x=2.25 y=1.5
+etch done x=2.25 y=-1
+structure outfile=v_trench.str
+method viscous
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen
+structure outfile=v_liner.str
+deposit oxide thick=2.0 divisions=20
+structure outfile=v_fill.str
+etch cmp nitride
+structure outfile=v_cmp.str
+etch nitride all
+etch oxide isotropic thick=0.03
+structure outfile=v_strip.str

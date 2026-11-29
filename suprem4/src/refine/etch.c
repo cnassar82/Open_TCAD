@@ -334,6 +334,73 @@ user_etch( par, param)
 	    fprintf(stderr, "\n\? NO [left|right] options in 1-D! \n\n");
 	}
     }
+    else if ( CHOSEN( "cmp" ) ) {
+	/* chemical-mechanical polishing (2026-11-29): a planar cut of every material
+	 * above the plane, through the geometry core's exact polygon etch.  The plane is
+	 * y (um), or the top of the stop material lowered by overpolish / selectivity
+	 * (the stop material's loss; selectivity 0: none). */
+	extern int geometry_core_polygon_etch(float **, int, int);
+	double yplane, xmin = 1e30, xmax = -1e30, ytop = 1e30, over, sel;
+	float *rect[2], rx[4], ry[4];
+	int ip, have_stop = 0;
+	for (ip = 0; ip < np; ip++) {
+	    if (pt[ip]->cord[0] < xmin) xmin = pt[ip]->cord[0];
+	    if (pt[ip]->cord[0] > xmax) xmax = pt[ip]->cord[0];
+	    if (pt[ip]->cord[1] < ytop) ytop = pt[ip]->cord[1];
+	}
+	if ( mater >= 0 ) {   /* top of the stop material */
+	    int ir, k;
+	    double ys = 1e30;
+	    for (ir = 0; ir < nreg; ir++) {
+		if (mat_reg(ir) != mater) continue;
+		for (k = 0; k < num_nd_reg(ir); k++) {
+		    double y = pt[ nd[ nd_reg(ir, k) ]->pt ]->cord[1];
+		    if (y < ys) ys = y;
+		}
+	    }
+	    if ( ys > 1e29 ) {
+		fprintf(stderr, "ERROR: cmp: no %s to stop on\n", MatNames[mater]);
+		return(-1);
+	    }
+	    over = get_float( param, "overpolish" ) * 1.0e-4;
+	    sel = get_float( param, "selectivity" );
+	    yplane = ys + (sel > 0 ? over / sel : 0.0);
+	    have_stop = 1;
+	}
+	else if ( is_specified( param, "y" ) ) yplane = get_float( param, "y" ) * 1.0e-4;
+	else {
+	    fprintf(stderr, "ERROR: cmp needs a stop material or y\n");
+	    return(-1);
+	}
+	if ( yplane <= ytop ) {
+	    fprintf(stderr, "[cmp] plane %.4f um is above the structure: nothing to polish\n", yplane * 1e4);
+	    return(0);
+	}
+	rx[0] = xmin - 1e-4; ry[0] = ytop - 1e-4;
+	rx[1] = xmax + 1e-4; ry[1] = ytop - 1e-4;
+	rx[2] = xmax + 1e-4; ry[2] = yplane;
+	rx[3] = xmin - 1e-4; ry[3] = yplane;
+	rect[0] = rx; rect[1] = ry;
+	fprintf(stderr, "[cmp] polishing to y = %.5f um%s\n", yplane * 1e4, have_stop ? " (stop material top, less the over-polish loss)" : "");
+	if ( geometry_core_polygon_etch( rect, 4, -1 ) < 0 ) {
+	    fprintf(stderr, "ERROR: cmp failed or needs the geometry core (SUPREM4_GEOMETRY_CORE=1)\n");
+	    return(-1);
+	}
+    }
+    else if ( CHOSEN( "isotropic" ) ) {
+	/* isotropic (wet) etch: the material within thick of its exposed surface, through
+	 * the geometry core (core/src/etch.cpp, isotropic_etch) */
+	extern int geometry_core_isotropic_etch(int, double);
+	thick = get_float( param, "thick" ) * 1.0e-4;
+	if ( !(thick > 0) ) {
+	    fprintf(stderr, "ERROR: isotropic etch needs thick > 0\n");
+	    return(-1);
+	}
+	if ( geometry_core_isotropic_etch( mater, thick ) < 0 ) {
+	    fprintf(stderr, "ERROR: isotropic etch failed or needs the geometry core (SUPREM4_GEOMETRY_CORE=1)\n");
+	    return(-1);
+	}
+    }
     else if ( CHOSEN( "dry" ) ) {
 
         const double *construction=NULL;

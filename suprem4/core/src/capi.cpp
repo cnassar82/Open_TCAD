@@ -1,3 +1,4 @@
+#include <functional>
 // C entry point for SUPREM (WP6).  SUPREM writes its current structure at the
 // start of every oxidation step, calls this, and reloads the result when a
 // new mesh was written.
@@ -732,15 +733,12 @@ static int geometry_pass_after(const Mesh &mesh, const char *out_path, const std
 // material) inside the closed polygon xy (n points, um) from the mesh in in_path.
 // Returns 1 (mesh written), 0 (cutter misses the material) or -1 (msg says why; SUPREM
 // then cuts its mesh itself as before).
-extern "C" int suprem_core_etch(const char *in_path, const char *out_path, const double *xy, int n, int material,
-                                char *msg, int msglen)
+// The checks and output shared by every etch (polygon and isotropic): SUPREM's float
+// coordinates, mesh invariants and contract, untouched materials exactly kept.
+static int finish_etch(const Mesh &m, EtchResult &r, int material, const char *out_path,
+                       const std::function<void(const std::string &)> &say)
 {
-    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
-    try {
-        Mesh m = from_str(read_str(in_path));
-        std::vector<Point> cutter;
-        for (int i = 0; i < n; ++i) cutter.push_back({xy[2 * i], xy[2 * i + 1]});
-        EtchResult r = polygon_etch(m, cutter, material);
+    {
         if (!r.ok) { say("polygon etch: " + r.message); return -1; }
         if (!r.changed) { say("polygon etch: " + r.message); return 0; }
         // SUPREM stores float coordinates: repair what flips there, as every core call does
@@ -788,8 +786,44 @@ extern "C" int suprem_core_etch(const char *in_path, const char *out_path, const
                       q.worst_coupling, q.significant_negative, flips, r.inventory_error);
         say(buf);
         return 1;
+    }
+}
+
+
+extern "C" int suprem_core_etch(const char *in_path, const char *out_path, const double *xy, int n, int material,
+                                char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        Mesh m = from_str(read_str(in_path));
+        std::vector<Point> cutter;
+        for (int i = 0; i < n; ++i) cutter.push_back({xy[2 * i], xy[2 * i + 1]});
+        EtchResult r = polygon_etch(m, cutter, material);
+        return finish_etch(m, r, material, out_path, say);
     } catch (const std::exception &e) {
         say(std::string("polygon etch failed: ") + e.what());
+        return -1;
+    }
+}
+
+// Isotropic (wet) etch (deck `etch <material> isotropic thick=`): remove the material within
+// thick_um of its exposed surface.  Returns 1 (mesh written), 0 (nothing to etch) or -1.
+extern "C" int suprem_core_isotropic_etch(const char *in_path, const char *out_path, int material, double thick_um,
+                                          char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        Mesh m = from_str(read_str(in_path));
+        EtchResult r = isotropic_etch(m, material, thick_um);
+        const int rc = finish_etch(m, r, material, out_path, say);
+        if (rc == 1) {
+            char buf[700];
+            std::snprintf(buf, sizeof buf, "isotropic %s", msg ? msg : "");
+            say(buf);
+        }
+        return rc;
+    } catch (const std::exception &e) {
+        say(std::string("isotropic etch failed: ") + e.what());
         return -1;
     }
 }

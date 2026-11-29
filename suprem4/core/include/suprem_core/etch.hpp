@@ -34,6 +34,8 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
 
 // Deposit `material` of thickness thick_um conformally (round joins, outer-edge spacing
 // space_um); the film is the new region res.new_region, its nodes zero.
+// Isotropic (wet) etch: remove `material` within `thick_um` of its exposed surface.
+EtchResult isotropic_etch(const Mesh &m, int material, double thick_um, const EtchOptions &opt = {});
 EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double space_um, int layers = 1);
 
 }  // namespace suprem_core

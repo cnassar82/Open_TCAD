@@ -406,7 +406,12 @@ int geometry_core_polygon_etch(float **p, int nump, int mater)
 	const char *dd = getenv("SUPREM4_ETCH_DUMP");
 	if (dd && *dd) {
 	    char name[1100]; FILE *f;
-	    snprintf(name, sizeof name, "%s/etch_%03d.str", dd, calls); rename(in, name);
+	    snprintf(name, sizeof name, "%s/etch_%03d.str", dd, calls);
+	    if (rename(in, name) != 0) {   /* across file systems: copy */
+		FILE *a = fopen(in, "rb"), *b = fopen(name, "wb"); char buf[65536]; size_t k;
+		if (a && b) while ((k = fread(buf, 1, sizeof buf, a)) > 0) fwrite(buf, 1, k, b);
+		if (a) fclose(a); if (b) fclose(b);
+	    }
 	    snprintf(name, sizeof name, "%s/etch_%03d.cutter", dd, calls);
 	    if ((f = fopen(name, "w"))) { fprintf(f, "%d\n", mater); for (i = 0; i < nump; i++) fprintf(f, "%.17g %.17g\n", xy[2*i], xy[2*i+1]); fclose(f); }
 	}
@@ -425,6 +430,44 @@ int geometry_core_polygon_etch(float **p, int nump, int mater)
     create_db(nn == 0);
     unlink(out);
     fprintf(stderr, "[geometry-core] polygon etch %d: %s\n", calls, msg);
+    return 1;
+}
+
+/* Isotropic (wet) etch through the geometry core (2026-11-29): the material within
+ * thick of its exposed surface (core/src/etch.cpp, isotropic_etch).  Returns 1 (mesh
+ * replaced), 0 (nothing to etch) or -1 (not available or refused). */
+extern int suprem_core_isotropic_etch(const char *in_path, const char *out_path, int material, double thick_um,
+				      char *msg, int msglen) __attribute__((weak));
+int geometry_core_isotropic_etch(int mater, double thick_cm)
+{
+    static int calls = 0;
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    char in[1024], out[1024], msg[4096];
+    const char *dir;
+    int rc;
+    if (!(e && *e && strcmp(e, "0") != 0)) return -1;
+    if (!suprem_core_isotropic_etch || mode != TWOD || nn == 0) return -1;
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.iso_etch_in_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.iso_etch_out_%d.str", dir, (int)getpid());
+    calls++;
+    if (ig2_write(in, 0, 1.0) < 0) return -1;
+    msg[0] = 0;
+    rc = suprem_core_isotropic_etch(in, out, mater, thick_cm * 1e4, msg, (int)sizeof msg);
+    unlink(in);
+    if (rc < 0) {
+	fprintf(stderr, "[geometry-core] isotropic etch %d: %s\n", calls, msg);
+	return -1;
+    }
+    if (rc == 0) {
+	fprintf(stderr, "[geometry-core] isotropic etch %d: %s\n", calls, msg);
+	return 0;
+    }
+    if (ig2_read(out, 0, 1.0) < 0) panic("isotropic etch: cannot reload the etched mesh");
+    create_db(nn == 0);
+    unlink(out);
+    fprintf(stderr, "[geometry-core] isotropic etch %d: %s\n", calls, msg);
     return 1;
 }
 

@@ -1,0 +1,17 @@
+option quiet
+line x loc=0 spac=0.02 tag=left
+line x loc=1.0 spac=0.02 tag=right
+line y loc=0 spac=0.005 tag=top
+line y loc=0.5 spac=0.02
+line y loc=1.0 spac=0.1 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=1e15 orient=100
+deposit oxide thick=0.1 divisions=10
+deposit nitride thick=0.1 divisions=5
+etch nitride start x=0.4 y=-1
+etch continue x=0.4 y=-0.1
+etch continue x=0.6 y=-0.1
+etch done x=0.6 y=-1
+structure outfile=c2.str
