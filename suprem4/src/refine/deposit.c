@@ -372,6 +372,21 @@ struct par_str *param;
     else if ( get_bool( param, "carbon" ))	imp = iC;
     else if ( get_bool( param, "generic" ))	imp = iG;
 
+    /* Polygon deposit through the geometry core (2026-11-28): the film as a polygon,
+     * triangulated and stitched; SUPREM's region, surface line, offset and skeleton gridder
+     * below are the fallback.  It runs before SUPREM's offset construction, which panicked
+     * on some surfaces ("domain deposition cannot represent the requested coating") before
+     * the core was asked.  Poly included: poly_init is a stub in this build (diffuse/poly.c). */
+    if (!sfile && mode == TWOD) {
+        extern int geometry_core_polygon_deposit(int, double, double, int);
+        int fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);
+        if (fr >= 0) {
+            r = fr;
+            process_surface_clear();
+            goto film_built;
+        }
+    }
+
     /*make a new region*/
     r = mk_reg( mater );
 
@@ -404,20 +419,6 @@ struct par_str *param;
     }
 #endif
     process_surface_clear();
-
-    /* Polygon deposit through the geometry core (2026-11-28): the film as a polygon,
-     * triangulated and stitched; SUPREM's skeleton gridder below is the fallback.  Poly
-     * stays on SUPREM's path (its grain-size initialisation indexes the new nodes). */
-    if (!sfile && mode == TWOD && mater != Poly) {
-        extern int geometry_core_polygon_deposit(int, double, double, int);
-        int fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);
-        if (fr >= 0) {
-            free(op);
-            r = fr;
-            if (construction) { free(construction); construction = NULL; }
-            goto film_built;
-        }
-    }
 
     /*build a skeleton region and go at it*/
     iskel = build_skel( nump, p, numop, op, ndiv, r, (double)thick/ndiv, square );

@@ -24,7 +24,8 @@ int main(int argc, char **argv)
     for (auto &b : sc.messages) std::printf("SUPREM %s\n", b.c_str());
     double a0 = 0, a1 = 0, film = 0;
     for (int t = 0; t < (int)m.triangle.size(); ++t) a0 += 0.5 * std::fabs(orient2(m, t));
-    for (int t = 0; t < (int)r.mesh.triangle.size(); ++t) { const double a = 0.5 * std::fabs(orient2(r.mesh, t)); a1 += a; if (r.mesh.triangle[t].region == r.new_region || r.mesh.triangle[t].region >= (int)m.region_material.size()) film += a; }
+    for (int t = 0; t < (int)r.mesh.triangle.size(); ++t) a1 += 0.5 * std::fabs(orient2(r.mesh, t));
+    film = r.film_area;
     std::printf("structure area %.9f -> %.9f (%+.3e), film %.6f\n", a0, a1 - film, a1 - film - a0, film);
     std::printf("quality: %s\n", format_quality(measure_quality(r.mesh)).c_str());
     if (argc > 6) write_str(to_str(r.mesh), argv[6]);

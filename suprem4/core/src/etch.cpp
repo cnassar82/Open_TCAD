@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "clipper2/clipper.h"
@@ -183,6 +184,9 @@ Paths64 boolop(ClipType ct, const Paths64 &subj, const Paths64 &clip)
     return out;
 }
 }  // namespace
+
+// public: one connected piece per region (used by the update path, capi.cpp)
+int split_disconnected_regions(Mesh &m) { return split_region_components(m); }
 
 EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int material, const EtchOptions &opt)
 {
@@ -620,6 +624,43 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
                 loop = kept;
             }
     }
+    // outline vertices that are not old points and lie within 0.1 A of the line through their
+    // neighbours (offset-curve chords, closing debris, near-duplicates) go: they made zero-area
+    // ears at the film surface ("border touches itself") and float-flat triangles (audit R1)
+    {
+        const double eps = 1e-5;
+        for (Shape &sh : shapes)
+            for (auto &loop : sh.loops)
+                for (bool again = true; again && loop.size() > 3;) {
+                    again = false;
+                    for (size_t i = 0; i < loop.size() && loop.size() > 3; ++i) {
+                        const Point &v = loop[i];
+                        const Point64 q = g64(v);
+                        if (exact.count({q.x, q.y})) continue;
+                        const Point &a = loop[(i + loop.size() - 1) % loop.size()], &b = loop[(i + 1) % loop.size()];
+                        const double L = std::hypot(b.x - a.x, b.y - a.y);
+                        const double dev = L > 0 ? std::fabs((v.x - a.x) * (b.y - a.y) - (v.y - a.y) * (b.x - a.x)) / L : std::hypot(v.x - a.x, v.y - a.y);
+                        const double near = std::min(std::hypot(v.x - a.x, v.y - a.y), std::hypot(v.x - b.x, v.y - b.y));
+                        // collinear and between its neighbours, or a near-duplicate
+                        const double t = L > 0 ? ((v.x - a.x) * (b.x - a.x) + (v.y - a.y) * (b.y - a.y)) / (L * L) : 0;
+                        if ((dev < eps && t > 0 && t < 1) || near < eps) { loop.erase(loop.begin() + (long)i); again = true; ++res.cleaned; --i; }
+                    }
+                }
+    }
+    if (const char *dbg = std::getenv("SUPREM4_DEP_DEBUG")) {
+        double x0, x1, y0, y1;
+        if (std::sscanf(dbg, "%lf %lf %lf %lf", &x0, &x1, &y0, &y1) == 4)
+            for (size_t si = 0; si < shapes.size(); ++si)
+                for (size_t li = 0; li < shapes[si].loops.size(); ++li) {
+                    const auto &loop = shapes[si].loops[li];
+                    for (size_t i = 0; i < loop.size(); ++i)
+                        if (loop[i].x >= x0 && loop[i].x <= x1 && loop[i].y >= y0 && loop[i].y <= y1) {
+                            const Point64 q = g64(loop[i]);
+                            std::fprintf(stderr, "[dep-debug] shape %zu loop %zu i %zu/%zu (%.7f, %.7f)%s\n", si, li, i, loop.size(), loop[i].x, loop[i].y,
+                                         exact.count({q.x, q.y}) ? " old" : "");
+                        }
+                }
+    }
     // interior points (2026-11-28): layers at thickness / divisions from the surface, points
     // `space` apart along each, strictly inside the coat (at least 0.3 of the smaller of the
     // two spacings from its outline).  The outline stays exactly as built, so the stitch is
@@ -708,10 +749,34 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
     out.node.clear();
     std::map<std::pair<int64_t, int64_t>, int> grid;
     for (int i = 0; i < (int)m.point.size(); ++i) { const Point64 q = g64(m.point[i]); grid[{q.x, q.y}] = i; }
+    // old surface points on a 1 A hash: a film vertex within 1 A of one takes it (audit
+    // R1: grid-rounded near-duplicates left sub-angstrom slivers and float flips)
+    const double snap = 1e-4;
+    std::map<std::pair<int64_t, int64_t>, std::vector<int>> surf_hash;
+    {
+        std::vector<char> on(m.point.size(), 0);
+        for (const Triangle &t : m.triangle)
+            for (int j = 0; j < 3; ++j)
+                if (t.nb[j] == EXPOSED) on[t.v[(j + 1) % 3]] = on[t.v[(j + 2) % 3]] = 1;
+        for (int i = 0; i < (int)m.point.size(); ++i)
+            if (on[i]) surf_hash[{(int64_t)std::floor(m.point[i].x / snap), (int64_t)std::floor(m.point[i].y / snap)}].push_back(i);
+    }
     auto add_point = [&](const Point &p) {
         const Point64 q = g64(p);
         auto it = grid.find({q.x, q.y});
         if (it != grid.end()) return it->second;
+        const int64_t hx = (int64_t)std::floor(p.x / snap), hy = (int64_t)std::floor(p.y / snap);
+        int best = -1; double bd = snap;
+        for (int64_t dx = -1; dx <= 1; ++dx)
+            for (int64_t dy = -1; dy <= 1; ++dy) {
+                auto h = surf_hash.find({hx + dx, hy + dy});
+                if (h == surf_hash.end()) continue;
+                for (int o : h->second) {
+                    const double d = std::hypot(m.point[o].x - p.x, m.point[o].y - p.y);
+                    if (d < bd) { bd = d; best = o; }
+                }
+            }
+        if (best >= 0) { ++res.cleaned; grid[{q.x, q.y}] = best; return best; }
         const int i = (int)out.point.size();
         out.point.push_back(p);
         grid[{q.x, q.y}] = i;
@@ -732,8 +797,70 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
         tr.region = film_region;
         out.triangle.push_back(tr);
     }
-    // (no T-junction splitting: the coat keeps every old surface vertex - collinear-
-    // preserving boolean operations - so new film vertices do not land on old edges)
+    // T-junctions (audit R1): a film vertex on an old exposed edge (where the coat outline
+    // meets the surface away from an old vertex: domain sides, closings) splits the old
+    // triangle there; otherwise film and structure overlap at the boundary
+    {
+        const int nold_pts = (int)m.point.size();
+        std::unordered_set<uint64_t> surface;   // the structure's exposed edges, updated by splits
+        for (const Triangle &t0 : m.triangle)
+            for (int j = 0; j < 3; ++j)
+                if (t0.nb[j] == EXPOSED) surface.insert(ekey(t0.v[(j + 1) % 3], t0.v[(j + 2) % 3]));
+        const double cs = 5e-3;
+        std::map<std::pair<int64_t, int64_t>, std::vector<int>> cell;
+        for (int i = nold_pts; i < (int)out.point.size(); ++i)
+            cell[{(int64_t)std::floor(out.point[i].x / cs), (int64_t)std::floor(out.point[i].y / cs)}].push_back(i);
+        for (int pass = 0; pass < 6 && !cell.empty(); ++pass) {
+            int splits = 0;
+            std::vector<Triangle> extra;
+            for (int t = 0; t < (int)out.triangle.size(); ++t) {
+                Triangle &tr = out.triangle[t];
+                if (tr.region == film_region) continue;
+                for (int j = 0; j < 3; ++j) {
+                    const int a = tr.v[(j + 1) % 3], b = tr.v[(j + 2) % 3], c = tr.v[j];
+                    if (!surface.count(ekey(a, b))) continue;
+                    const Point &A = out.point[a], &B = out.point[b];
+                    const double L2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y);
+                    if (L2 <= 0) continue;
+                    const double L = std::sqrt(L2);
+                    std::vector<std::pair<double, int>> on;
+                    const int64_t x0 = (int64_t)std::floor(std::min(A.x, B.x) / cs), x1 = (int64_t)std::floor(std::max(A.x, B.x) / cs);
+                    const int64_t y0 = (int64_t)std::floor(std::min(A.y, B.y) / cs), y1 = (int64_t)std::floor(std::max(A.y, B.y) / cs);
+                    for (int64_t ix = x0; ix <= x1; ++ix)
+                        for (int64_t iy = y0; iy <= y1; ++iy) {
+                            auto it = cell.find({ix, iy});
+                            if (it == cell.end()) continue;
+                            for (int q : it->second) {
+                                if (q == a || q == b) continue;
+                                const Point &P = out.point[q];
+                                const double tq = ((P.x - A.x) * (B.x - A.x) + (P.y - A.y) * (B.y - A.y)) / L2;
+                                const double dist = std::fabs((P.x - A.x) * (B.y - A.y) - (P.y - A.y) * (B.x - A.x)) / L;
+                                if (tq > 1e-9 && tq < 1 - 1e-9 && dist < 1e-6) on.push_back({tq, q});
+                            }
+                        }
+                    if (on.empty()) continue;
+                    std::sort(on.begin(), on.end());
+                    std::vector<int> chain{a};
+                    for (auto &e : on) chain.push_back(e.second);
+                    chain.push_back(b);
+                    surface.erase(ekey(a, b));
+                    for (size_t k = 0; k + 1 < chain.size(); ++k) surface.insert(ekey(chain[k], chain[k + 1]));
+                    const Triangle base_t = tr;   // (a, b, c) counter-clockwise: fan (chain[k], chain[k+1], c)
+                    tr.v[0] = chain[0]; tr.v[1] = chain[1]; tr.v[2] = c;
+                    for (size_t k = 1; k + 1 < chain.size(); ++k) {
+                        Triangle nt = base_t;
+                        nt.v[0] = chain[k]; nt.v[1] = chain[k + 1]; nt.v[2] = c;
+                        extra.push_back(nt);
+                    }
+                    ++splits;
+                    break;   // this triangle changed: its other edges in the next pass
+                }
+            }
+            for (const Triangle &t : extra) out.triangle.push_back(t);
+            res.merged += splits;
+            if (!splits) break;
+        }
+    }
     // A film triangle on an old exposed edge must lie on the far side of it from the old
     // triangle, in exact coordinates; near-zero-area film triangles between a chord and a
     // surface bulging a hair into the coat were labelled film by their grid-rounded centroid
@@ -753,7 +880,7 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
         for (int t = 0; t < (int)out.triangle.size(); ++t) {
             const Triangle &tr = out.triangle[t];
             bool bad = false;
-            if (t >= nold)
+            if (t >= nold && tr.region == film_region)
                 for (int j = 0; j < 3 && !bad; ++j) {
                     const int a = tr.v[(j + 1) % 3], b = tr.v[(j + 2) % 3];
                     auto it = apex.find(ekey(a, b));
@@ -765,6 +892,69 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
             keep.push_back(tr);
         }
         out.triangle = keep;
+    }
+    // film cleanup, repeated until stable (audit R1): (1) flat film triangles (altitude below
+    // 0.01 A) with an edge no other triangle shares are ears across a notch mouth or along a
+    // chord ("border touches itself"); (2) edge-connected film pieces below the resolution in
+    // area, or made only of old points (a hair-thin gap the grid rounding left inside the
+    // structure's union), overlap the structure.  Film triangles are those of film_region.
+    for (int round = 0; round < 6; ++round) {
+        int removed = 0;
+        std::unordered_map<uint64_t, int> uses;
+        for (const Triangle &t : out.triangle)
+            for (int j = 0; j < 3; ++j) ++uses[ekey(t.v[(j + 1) % 3], t.v[(j + 2) % 3])];
+        std::vector<Triangle> keep;
+        for (const Triangle &t : out.triangle) {
+            if (t.region == film_region) {
+                const Point &A = out.point[t.v[0]], &B = out.point[t.v[1]], &C = out.point[t.v[2]];
+                const double ar2 = std::fabs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
+                double lmax = 0;
+                for (int k = 0; k < 3; ++k) lmax = std::max(lmax, std::hypot(out.point[t.v[(k + 1) % 3]].x - out.point[t.v[k]].x, out.point[t.v[(k + 1) % 3]].y - out.point[t.v[k]].y));
+                bool open = false;
+                for (int j = 0; j < 3; ++j) open |= uses[ekey(t.v[(j + 1) % 3], t.v[(j + 2) % 3])] == 1;
+                if (lmax > 0 && ar2 / lmax < 1e-6 && open) { ++removed; continue; }
+            }
+            keep.push_back(t);
+        }
+        out.triangle = keep;
+        {
+            const int nold_pts = (int)m.point.size();
+            std::vector<int> film;
+            for (int t = 0; t < (int)out.triangle.size(); ++t) if (out.triangle[t].region == film_region) film.push_back(t);
+            std::unordered_map<uint64_t, std::vector<int>> by_edge;
+            for (int k = 0; k < (int)film.size(); ++k)
+                for (int j = 0; j < 3; ++j) by_edge[ekey(out.triangle[film[k]].v[(j + 1) % 3], out.triangle[film[k]].v[(j + 2) % 3])].push_back(k);
+            std::vector<int> comp(film.size(), -1);
+            std::vector<char> drop(out.triangle.size(), 0);
+            for (int k0 = 0; k0 < (int)film.size(); ++k0) {
+                if (comp[k0] >= 0) continue;
+                std::vector<int> members{k0};
+                comp[k0] = k0;
+                for (size_t q = 0; q < members.size(); ++q) {
+                    const Triangle &t = out.triangle[film[members[q]]];
+                    for (int j = 0; j < 3; ++j)
+                        for (int k : by_edge[ekey(t.v[(j + 1) % 3], t.v[(j + 2) % 3])])
+                            if (comp[k] < 0) { comp[k] = k0; members.push_back(k); }
+                }
+                double area = 0;
+                bool any_new = false;
+                for (int k : members) {
+                    const Triangle &t = out.triangle[film[k]];
+                    const Point &A = out.point[t.v[0]], &B = out.point[t.v[1]], &C = out.point[t.v[2]];
+                    area += 0.5 * std::fabs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
+                    for (int v : t.v) any_new |= v >= nold_pts;
+                }
+                if (area < kResolutionUm * kResolutionUm || !any_new)
+                    for (int k : members) { drop[film[k]] = 1; ++removed; }
+            }
+            if (removed) {
+                std::vector<Triangle> k2;
+                for (int t = 0; t < (int)out.triangle.size(); ++t) if (!drop[t]) k2.push_back(out.triangle[t]);
+                out.triangle = k2;
+            }
+        }
+        res.crumbs += removed;
+        if (!removed) break;
     }
 
     {
@@ -811,6 +1001,10 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
     res.new_region = (int)out.triangle.size() > (int)m.triangle.size() ? out.triangle[m.triangle.size()].region : film_region;
     res.mesh = std::move(out);
     res.band_triangles_out = (int)local.triangle.size();
+    for (const Triangle &t : local.triangle) {
+        const Point &A = local.point[t.v[0]], &B = local.point[t.v[1]], &C = local.point[t.v[2]];
+        res.film_area += 0.5 * std::fabs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x));
+    }
     res.ok = res.changed = true;
     return res;
 }

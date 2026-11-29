@@ -38,6 +38,17 @@
  *  Original:	MEL	1/85						*
  *									*
  ************************************************************************/
+/* total of solution sol over the mesh (concentration x node area, per cm width) */
+static double implant_total(int sol)
+{
+    int ie, j;
+    double t = 0;
+    if (sol < 0) return 0;
+    for (ie = 0; ie < ne; ie++)
+	for (j = 0; j < 3; j++) t += nd[tri[ie]->nd[j]]->sol[sol] * tri[ie]->earea[j];
+    return t;
+}
+
 int implant( char * par, struct par_str *param )
 {
     register int i, j;
@@ -129,8 +140,33 @@ int implant( char * par, struct par_str *param )
     }
 
     times(&before);
-    if (do_implant( ion, ang, dose, energy, damage, sol, isol, vsol ) < 0)
-	return -1;
+    {   /* dose check (2026-11-28): the gain of the implanted species must be close to
+	 * dose x domain width; a mesh whose surface was coded as a reflecting wall took
+	 * none of a 2e16 implant without any message */
+	double before_dose = implant_total(sol);
+	if (do_implant( ion, ang, dose, energy, damage, sol, isol, vsol ) < 0)
+	    return -1;
+	if (mode == TWOD && dose > 0) {
+	    /* expected: dose x the horizontal extent of the exposed surface that is not
+	     * photoresist (SUPREM keeps no dopant in resist: a masked implant lands only in
+	     * the windows) */
+	    double got, want, open = 0;
+	    int ie2, k;
+	    for (ie2 = 0; ie2 < ne; ie2++) {
+		if (mat_reg(reg_tri(ie2)) == PhRs) continue;
+		for (k = 0; k < 3; k++)
+		    if (tri[ie2]->nb[k] == EXPOSED) {
+			int a = pt_nd(vert_tri(ie2, (k + 1) % 3)), b = pt_nd(vert_tri(ie2, (k + 2) % 3));
+			open += fabs(pt[a]->cordo[0] - pt[b]->cordo[0]);
+		    }
+	    }
+	    got = implant_total(sol) - before_dose;
+	    want = dose * open;
+	    if (want > 0 && got < 0.7 * want)
+		fprintf(stderr, "ERROR: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface): no exposed surface?\n",
+			got / want, got, want);
+	}
+    }
     times(&after);
     print_time("Implantation calculation", &before, &after);
 

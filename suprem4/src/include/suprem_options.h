@@ -56,6 +56,8 @@ static const char *suprem_option(const char *name)
         {"SUPREM4_PLANAR_DEPOSIT","1"},
         /* Deposit as a polygon operation in the geometry core (refine/deposit.c). */
         {"SUPREM4_POLYGON_DEPOSIT","1"},
+        /* Native oxide no thinner than this (um) with the geometry core (diffuse.c). */
+        {"SUPREM4_NATIVE_MIN_UM","0.002"},
         /* Inert anneals below this temperature (C) are skipped as negligible (diffuse/diffuse.c). */
         {"SUPREM4_MIN_DIFFUSION_TEMP","600"},
     };

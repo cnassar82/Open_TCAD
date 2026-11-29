@@ -11,6 +11,7 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <math.h>
 #include "global.h"
 #include "constant.h"
@@ -480,6 +481,15 @@ FE_oxbulk( matco, mat, eps, sig)
 	d2 = matco[2];
 
 	synch2( tau/sigc, &f, &dfda);
+	{   /* SUPREM4_VISC_FMIN (2026-11-28, off by default): floor on the Eyring viscosity
+	     * factor f = asinh(a)/a.  At the singular nitride corner a grows without bound,
+	     * f -> 0 and the flow stiffness goes near-singular: Newton stalls (huge updates,
+	     * line-search steps of 1e-6) and half the LOCOS steps are redone at half size.
+	     * Below the floor f is constant (derivative 0, tangent consistent). */
+	    static double fmin = -1;
+	    if (fmin < 0) { const char *o = suprem_option("SUPREM4_VISC_FMIN"); fmin = o ? atof(o) : 0; if (fmin < 0) fmin = 0; }
+	    if (fmin > 0 && f < fmin) { f = fmin; dfda = 0; }
+	}
 	sig[XX] = s0xx * f;
 	sig[YY] = s0yy * f;
 	sig[XY] = s0xy * f;

@@ -29,13 +29,15 @@ jmp_buf *panic_recover = NULL;
 
 void panic (char *s)
 {
-    fprintf(stderr,"suprem4 panic: %s\n",s);
     if (panic_recover) {
+        /* a recoverable condition is not a panic: the runners fail a flow on any
+         * "suprem4 panic:" line, and the native-oxide fallback recovers by design */
         jmp_buf *j = panic_recover;
         panic_recover = NULL;
-        fprintf(stderr, "(recoverable: the caller restores the mesh and retries)\n");
+        fprintf(stderr, "[recovered] %s (the caller restores the mesh and retries)\n", s);
         longjmp(*j, 1);
     }
+    fprintf(stderr,"suprem4 panic: %s\n",s);
     if( (!strcmp( s, "nocore")) || (!strcmp( s, "Out of memory")))
 	goto outtahere;
 

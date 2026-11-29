@@ -20,8 +20,13 @@ struct EtchResult {
     int points_kept = 0, triangles_kept = 0, band_triangles_in = 0, band_triangles_out = 0;
     double inventory_error = 0;
     int new_region = -1;
+    double film_area = 0;   // deposit: area of the triangulated coat (um2)
     Mesh mesh;
 };
+
+// One connected piece per region (SUPREM's contract): further pieces of a region become
+// new regions of the same material; empty regions are dropped.  Returns the regions added.
+int split_disconnected_regions(Mesh &m);
 
 // material: SUPREM material number of the etched material, or < 0 for every material.
 // cutter: closed polygon (um), the region to remove.

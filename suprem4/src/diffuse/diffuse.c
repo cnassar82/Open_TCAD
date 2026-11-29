@@ -128,7 +128,18 @@ int diffuse( char *par, struct par_str *param )
 		/* any oxide model: etch and deposit use the core whenever it is on */
 		const char *mode_nd = suprem_option("SUPREM4_NATIVE_DEPOSIT");
 		const int core_on = core && *core && strcmp(core, "0") != 0;
-		snprintf(cmd, sizeof cmd, "deposit oxide thick=%.6g divisions=1 space=0.02", tinit * 1e4);
+		/* native film no thinner than twice the core's event size (2026-11-29,
+		 * SUPREM4_NATIVE_MIN_UM, default 0.002 um with the core): a 10 A film (the
+		 * modelrc "initial") equals the event size, so the core saw pinches and
+		 * necks along it on every oxidation step (regenerations, oxide split into
+		 * point-touching pieces, meshes 7k <-> 45k, a flat-triangle panic) */
+		double tnat = tinit;
+		if (core_on) {
+		    const char *mn = suprem_option("SUPREM4_NATIVE_MIN_UM");
+		    const double tmin_cm = (mn ? atof(mn) : 0) * 1e-4;
+		    if (tnat < tmin_cm) tnat = tmin_cm;
+		}
+		snprintf(cmd, sizeof cmd, "deposit oxide thick=%.6g divisions=1 space=0.02", tnat * 1e4);
 		if (core_on && mode_nd && !strcmp(mode_nd, "always")) {
 		    do_str(cmd);
 		} else if (core_on && mode_nd) {
@@ -142,10 +153,10 @@ int diffuse( char *par, struct par_str *param )
 		    char snap[1024];
 		    const char *dir = getenv("SUPREM4_CORE_TMP");
 		    snprintf(snap, sizeof snap, "%s/.native_snapshot_%d.str", dir && *dir ? dir : ".", (int)getpid());
-		    if (ig2_write(snap, 0, 1.0) < 0) NativeOxide(tinit);
+		    if (ig2_write(snap, 0, 1.0) < 0) NativeOxide(tnat);
 		    else if (setjmp(env) == 0) {
 			panic_recover = &env;
-			NativeOxide(tinit);
+			NativeOxide(tnat);
 			panic_recover = NULL;
 			unlink(snap);
 		    } else {

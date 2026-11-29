@@ -22,6 +22,8 @@
 // flat or inverted there is repaired by edge flips evaluated on those floats,
 // and the result must pass check_suprem (suprem_check.hpp) before it is written.
 #include <stdexcept>
+#include <set>
+#include "suprem_core/etch.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -88,6 +90,85 @@ void rebuild_neighbours(Mesh &m, const std::map<std::pair<int, int>, int> &code)
             auto c = code.find({std::min(a, b), std::max(a, b)});
             t.nb[j] = c == code.end() ? BC_OFFSET : c->second;
         }
+}
+
+// Regions left without triangles (a film of about twice the resolution welded away by the
+// update, or emptied by a merge) are dropped and the rest renumbered (audit R5).  Before,
+// the SUPREM contract rejected the update ("region N has no triangles") and the core fell
+// back to a full regeneration that doubled the points (SubCmos native oxide).
+int drop_empty_regions(Mesh &m)
+{
+    std::vector<int> used(m.region_material.size(), 0);
+    for (const Triangle &t : m.triangle) used[t.region] = 1;
+    std::vector<int> map(m.region_material.size(), -1);
+    std::vector<int> mats;
+    for (size_t r = 0; r < used.size(); ++r)
+        if (used[r]) { map[r] = (int)mats.size(); mats.push_back(m.region_material[r]); }
+    const int dropped = (int)(m.region_material.size() - mats.size());
+    if (!dropped) return 0;
+    for (Triangle &t : m.triangle) t.region = map[t.region];
+    m.region_material = mats;
+    return dropped;
+}
+
+// Outer boundary by geometry (audit, 2026-11-28): a face without a neighbouring triangle is
+// a reflecting side on x = xmin / xmax, the backside on y = ymax, and the ambient surface
+// otherwise.  A face's default code is BC_OFFSET, so a meshing path that forgot to set a code
+// silently made a reflecting wall: a regenerated poly film's top surface was BC_OFFSET and a
+// 2e16 phosphorus implant vanished (no surface to enter).  Gas nodes then sit exactly on the
+// exposed and backside points (added with zero values, stale ones removed).  Returns the
+// faces recoded.
+int outer_boundary_by_geometry(Mesh &m)
+{
+    if (m.point.empty()) return 0;
+    double xmin = 1e300, xmax = -1e300, ymax = -1e300;
+    for (const Point &p : m.point) { xmin = std::min(xmin, p.x); xmax = std::max(xmax, p.x); ymax = std::max(ymax, p.y); }
+    // the domain sides drift by up to ~1 A (moving interfaces next to them): side faces are
+    // those within the core's resolution of xmin / xmax (a 0.1 A tolerance called a ragged side
+    // face exposed, gave it gas nodes, and SUPREM's implant then found no surface at all)
+    const double tol = kResolutionUm;
+    int recoded = 0;
+    for (Triangle &t : m.triangle)
+        for (int j = 0; j < 3; ++j) {
+            if (t.nb[j] >= 0) continue;
+            const Point &a = m.point[t.v[(j + 1) % 3]], &b = m.point[t.v[(j + 2) % 3]];
+            int code = EXPOSED;
+            const bool left = std::fabs(a.x - xmin) < tol && std::fabs(b.x - xmin) < tol;
+            const bool right = std::fabs(a.x - xmax) < tol && std::fabs(b.x - xmax) < tol;
+            if (left || right) {
+                code = BC_OFFSET;
+                // a reflecting face must lie on the side exactly: SUPREM's oxide mesh patch
+                // panicked ("Invalid mesh patch input", neumann face not parallel to an axis)
+                // on side faces whose ends had drifted up to 4.5 A off x = xmax
+                const double xs = left ? xmin : xmax;
+                m.point[t.v[(j + 1) % 3]].x = xs;
+                m.point[t.v[(j + 2) % 3]].x = xs;
+            }
+            else if (std::fabs(a.y - ymax) < tol && std::fabs(b.y - ymax) < tol)
+                code = BACKSIDE;
+            if (t.nb[j] != code) { t.nb[j] = code; ++recoded; }
+        }
+    std::set<int> need;
+    for (const Triangle &t : m.triangle)
+        for (int j = 0; j < 3; ++j)
+            if (t.nb[j] == EXPOSED || t.nb[j] == BACKSIDE) { need.insert(t.v[(j + 1) % 3]); need.insert(t.v[(j + 2) % 3]); }
+    bool changed = false;
+    {   // gas nodes exactly on the exposed and backside points
+        std::vector<Node> kept;
+        kept.reserve(m.node.size());
+        for (const Node &n : m.node) {
+            if (n.material == GAS && !need.count(n.point)) { changed = true; continue; }
+            kept.push_back(n);
+        }
+        if (changed) { m.node = kept; m.rebuild_index(); }
+    }
+    for (int p : need)
+        if (m.node_at(p, GAS) < 0) {
+            Node n; n.point = p; n.material = GAS; n.value.assign(m.species.size(), 0.0);
+            m.node.push_back(n); changed = true;
+        }
+    if (changed) m.rebuild_index();
+    return recoded;
 }
 
 // Round to SUPREM's floats, then flip interior edges of triangles that are
@@ -267,6 +348,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         char buf[1024];
         // validity in SUPREM's representation, then write; returns the check failure or ""
         auto finish = [&](Mesh &fresh, int &flips) -> std::string {
+            if (int rc = outer_boundary_by_geometry(fresh)) std::fprintf(stderr, "[geometry-core] outer boundary: %d faces recoded by geometry\n", rc);
             int still = float_repair(fresh, flips);
             if (still) return std::to_string(still) + " triangles not positive in SUPREM float coordinates";
             auto bad = check_invariants(fresh, 3);
@@ -368,6 +450,11 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 UpdateReport ur;
                 Mesh fresh = update_mesh(g0, st.reference, uo, ur);
                 if (geometry) merges = merge_same_material_regions(fresh);   // relabelling only
+                if (int dr = drop_empty_regions(fresh)) std::fprintf(stderr, "[geometry-core] update: %d empty region(s) dropped\n", dr);
+                // a region the update cut into pieces (a thin film partly welded away) becomes
+                // one region per piece; before, the contract check rejected the update and the
+                // core regenerated the whole mesh (2-3x the points, SubCmos native oxide)
+                if (int sp = split_disconnected_regions(fresh)) std::fprintf(stderr, "[geometry-core] update: %d region piece(s) split off\n", sp);
                 if (have_geom)   // vertices of the locally repaired triangles
                     for (size_t i = 0; i < fresh.point.size(); ++i)
                         if (ur.origin[i] >= 0 && lr.touched[ur.origin[i]]) ur.changed[i] = 1;
@@ -460,6 +547,11 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             why = "update failed (" + update_failure + "); ";
         }
 
+        // A resolution re-run (depth > 0) polishes a result that already passed every check:
+        // it may update, never regenerate.  A re-run whose update failed regenerated a
+        // 10 A native-oxide film's mesh from 8.5k to 18.6k points (SubCmos NMOS); now the
+        // first, valid result stands.
+        if (depth > 0) { say(why + "re-run: no regeneration, the first result is kept"); return 0; }
         // fallback / events: full regeneration (WP3) from the repaired shapes
         RemeshOptions o;
         o.hmax = env("SUPREM4_CORE_HMAX", o.hmax);
@@ -469,12 +561,33 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         // simplification at delta/10 removes the sub-angstrom debris of the
         // morphology operations (geometry kept to 1 A for delta = 1 nm)
         o.coarsen_tol = env("SUPREM4_CORE_COARSEN_TOL", delta_um / 10);
-        SizeField h(st.reference, SizeField::AREA, o.scale, o.hmin, o.hmax);
-        h.adapt_to_solution(env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
         RemeshReport rr;
         std::vector<std::string> notes;
         int cleaned = clean_shapes(shapes, ro);
-        Mesh fresh = mesh_from_shapes(shapes, m, boundary_codes_of(m), &h, o, rr, &notes);
+        // point budget on the regeneration (audit S2): a size field taken from a mesh with
+        // sub-nanometre slivers asked for tiny elements around them (40k -> 118k points); above
+        // 1.5x the input the size field is coarsened by the excess ratio and the mesh rebuilt
+        // (at most twice; areas scale with the square of the size)
+        Mesh fresh;
+        {
+            const double factor = env("SUPREM4_POINT_BUDGET", 1.5);
+            const double budget = factor > 0 ? factor * (double)m.point.size() + 2000 : 1e300;
+            double scale = o.scale;
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                SizeField h(st.reference, SizeField::AREA, scale, o.hmin, o.hmax);
+                h.adapt_to_solution(env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
+                RemeshOptions oa = o;
+                oa.scale = scale;
+                rr = RemeshReport();
+                notes.clear();
+                fresh = mesh_from_shapes(shapes, m, boundary_codes_of(m), &h, oa, rr, &notes);
+                if ((double)fresh.point.size() <= budget || attempt == 2) break;
+                const double ratio = (double)fresh.point.size() / budget;
+                std::fprintf(stderr, "[point-budget] regeneration %zu -> %zu points (budget %.0f): size field x%.2f\n", m.point.size(),
+                             fresh.point.size(), budget, std::sqrt(ratio) * 1.05);
+                scale *= std::sqrt(ratio) * 1.05;
+            }
+        }
         TransferReport tr;
         transfer_fields(m, fresh, tr);
         int flips = 0;
@@ -531,7 +644,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         return 1;
     } catch (const std::exception &e) {
         if (!budget_backup.empty()) return keep_update(std::string("regeneration failed: ") + e.what());
-        say(std::string("error: ") + e.what());
+        say(std::string("exception: ") + e.what());
         return -1;
     }
 }
@@ -579,6 +692,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         o.float_cm_grid = true;
         RemeshReport rep;
         Mesh out = remesh(in, o, rep);
+        outer_boundary_by_geometry(out);
         TransferReport tr;
         transfer_fields(in, out, tr, true, true, Restore::WEIGHTED);
         SupremCheck sc = check_suprem(out, 5);
@@ -618,7 +732,6 @@ static int geometry_pass_after(const Mesh &mesh, const char *out_path, const std
 // material) inside the closed polygon xy (n points, um) from the mesh in in_path.
 // Returns 1 (mesh written), 0 (cutter misses the material) or -1 (msg says why; SUPREM
 // then cuts its mesh itself as before).
-#include "suprem_core/etch.hpp"
 extern "C" int suprem_core_etch(const char *in_path, const char *out_path, const double *xy, int n, int material,
                                 char *msg, int msglen)
 {
@@ -635,6 +748,7 @@ extern "C" int suprem_core_etch(const char *in_path, const char *out_path, const
         const std::string head = "polygon etch: removed " + std::to_string(r.removed) + ", crossing " + std::to_string(r.crossing) +
                                  ", band " + std::to_string(r.band_triangles_in) + " -> " + std::to_string(r.band_triangles_out);
         std::string why;
+        if (int rc = outer_boundary_by_geometry(r.mesh)) std::fprintf(stderr, "[geometry-core] outer boundary: %d faces recoded by geometry\n", rc);
         if (int still = float_repair(r.mesh, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
         if (why.empty()) {   // validity: mesh invariants, gas nodes, SUPREM's contract
             auto bad = check_invariants(r.mesh, 3);
@@ -694,6 +808,7 @@ extern "C" int suprem_core_deposit(const char *in_path, const char *out_path, in
         if (!r.ok) { say("polygon deposit: " + r.message); return -1; }
         int flips = 0;
         std::string why;
+        if (int rc = outer_boundary_by_geometry(r.mesh)) std::fprintf(stderr, "[geometry-core] outer boundary: %d faces recoded by geometry\n", rc);
         if (int still = float_repair(r.mesh, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
         if (why.empty()) {
             auto bad = check_invariants(r.mesh, 3);
@@ -710,15 +825,13 @@ extern "C" int suprem_core_deposit(const char *in_path, const char *out_path, in
             // SUPREM finds the film as the region of the deposited material at the top
             return rc2 == 1 ? r.new_region : -1;
         }
-        // the old triangles come first, unchanged; the film's are appended after them
-        double a0 = 0, a1 = 0, film = 0;
+        // total area = old structure + the triangulated coat (old triangles may be split at
+        // T-junctions, so the film is not identified by position)
+        double a0 = 0, a1 = 0;
+        const double film = r.film_area;
         for (int t = 0; t < (int)m.triangle.size(); ++t) a0 += 0.5 * std::fabs(orient2(m, t));
-        for (int t = 0; t < (int)r.mesh.triangle.size(); ++t) {
-            const double a = 0.5 * std::fabs(orient2(r.mesh, t));
-            a1 += a;
-            if (t >= (int)m.triangle.size()) film += a;
-        }
-        if (std::fabs(a1 - film - a0) > std::max(1e-9 * a0, 1e-6)) { say("polygon deposit changed the existing structure's area"); return -1; }
+        for (int t = 0; t < (int)r.mesh.triangle.size(); ++t) a1 += 0.5 * std::fabs(orient2(r.mesh, t));
+        if (std::fabs(a1 - film - a0) > std::max(1e-6 * film, 1e-6)) { say("polygon deposit changed the existing structure's area"); return -1; }
         const Quality q = measure_quality(r.mesh);
         write_str(to_str(r.mesh), out_path);
         char buf[400];

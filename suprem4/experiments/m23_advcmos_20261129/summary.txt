@@ -1,0 +1,4 @@
+advcmos electricals skipped: a flow failed 04:14
+all done 04:14
+advcmos electricals started (flows complete; only recovered core diagnostics) 04:15
+advcmos electricals done 04:25

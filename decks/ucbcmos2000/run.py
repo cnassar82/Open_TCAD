@@ -76,7 +76,8 @@ def main():
         r['checkpoints'] = [c for c in expected if (d / f'{c}.str').exists()]
         r['missing'] = [c for c in expected if c not in r['checkpoints']]
         log_text = (d / 'suprem4.log').read_text(errors='replace')
-        r['errors'] = [l for l in log_text.splitlines() if l.startswith(('ERROR', '*** Panic', 'panic'))][:20]
+        r['errors'] = [l for l in log_text.splitlines()
+                       if l.startswith(('ERROR', '*** Panic', 'panic')) or 'suprem4 panic:' in l][:20]
         r['passed'] = r['returncode'] == 0 and not r['missing'] and not r['errors']
         return r
 
@@ -87,7 +88,8 @@ def main():
         print(f"{r['device']}: {'PASS' if r['passed'] else 'FAIL'} {len(r['checkpoints'])} checkpoints, "
               f"{r['elapsed_seconds']:.0f} s" + (f", missing {r['missing'][0]}..." if r['missing'] else '')
               + (f", {r['errors'][0]}" if r['errors'] else ''))
+    return int(not all(r['passed'] for r in results))
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

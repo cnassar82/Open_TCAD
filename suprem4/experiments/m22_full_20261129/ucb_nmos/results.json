@@ -1,0 +1,32 @@
+[
+ {
+  "device": "nmos",
+  "binary": "/home/chris/Open_TCAD/suprem4/build/native64_ti7vvjmz/src/suprem4",
+  "through": "metal1",
+  "resumed_from": null,
+  "input_sha256": "b38b9b5a509e491c6552bab5a925ebd667168f07cce9857494a3c60701edb732",
+  "returncode": 0,
+  "timed_out": false,
+  "elapsed_seconds": 5621.132573604584,
+  "checkpoints": [
+   "initial",
+   "nitride_mask",
+   "nwell_cover",
+   "wells",
+   "locos_mask",
+   "locos",
+   "sacrificial",
+   "threshold",
+   "gate_oxide",
+   "gate",
+   "reox",
+   "source_drain",
+   "psg",
+   "contacts",
+   "metal1"
+  ],
+  "missing": [],
+  "errors": [],
+  "passed": true
+ }
+]

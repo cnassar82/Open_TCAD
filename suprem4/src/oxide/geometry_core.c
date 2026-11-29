@@ -451,6 +451,19 @@ int geometry_core_polygon_deposit(int mater, double thick_cm, double space_cm, i
     if (ig2_write(in, 0, 1.0) < 0) return -1;
     msg[0] = 0;
     rc = suprem_core_deposit(in, out, mater, thick_cm * 1e4, space_cm * 1e4, layers, msg, (int)sizeof msg);
+    {   /* SUPREM4_DEPOSIT_DUMP=dir: keep the input and arguments for core_deposit replay */
+	const char *dd = getenv("SUPREM4_DEPOSIT_DUMP");
+	if (dd && *dd) {
+	    char keep[1200], cmd[2600];
+	    FILE *f;
+	    snprintf(keep, sizeof keep, "%s/deposit_%03d_%d.str", dd, calls, (int)getpid());
+	    snprintf(cmd, sizeof cmd, "cp '%s' '%s'", in, keep);
+	    if (system(cmd) == 0) {
+		snprintf(keep, sizeof keep, "%s/deposit_%03d_%d.args", dd, calls, (int)getpid());
+		if ((f = fopen(keep, "w"))) { fprintf(f, "%d %.9g %.9g %d rc=%d\n", mater, thick_cm * 1e4, space_cm * 1e4, layers, rc); fclose(f); }
+	    }
+	}
+    }
     unlink(in);
     if (rc < 0) {
 	fprintf(stderr, "[geometry-core] polygon deposit %d: %s; SUPREM builds the film\n", calls, msg);
