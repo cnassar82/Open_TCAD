@@ -1,5 +1,5 @@
 # RIT Advanced CMOS 2014: PMOS, isolated well cross-section.
-# Source: rit_process/AdvCmos2014_0p25um.pdf; see README.md.
+# Source: process_flows/RIT/AdvCmos2014_0p25um.pdf; see README.md.
 # 0.5 um drawn poly gate (0.25 um lambda); assumed 2D masks.
 option quiet
 method fermi vertical grid.oxide=0.02

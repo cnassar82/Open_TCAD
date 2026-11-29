@@ -1,8 +1,8 @@
 # Dual-Pearson implants
 
-Status 2026-11-27: model, table reader and the B / BF2 table are implemented and
-validated. P and As are still to come (from Suzuki 1998, which uses a different
-model and needs conversion).
+Status 2026-11-29: the model and the table reader are implemented, with data for
+B and BF2 (Tasch 1989) and for P and As (the University of Texas dual-Pearson
+tables). Tilt and rotation geometry: doc/implant_tilt.md.
 
 ## Model
 
@@ -91,15 +91,46 @@ and their sources.
   - peak depth 0.137 µm vs about 0.145 µm, inside the paper's 5% depth
     calibration.
 
-## Known issue (pre-existing, tilt geometry)
+## Tilt geometry (resolved 2026-11-29)
 
-Tilted implants (`angle` ≠ 0) lose dose near the lateral domain boundaries:
-- in a 0.2 µm wide strip at 7°, 13% with a single Pearson and 7.5% with the
-  dual Pearson;
-- even 2 µm from the edges of a 4 µm domain, 1%.
+The dose lost near the domain sides by tilted implants is fixed: 13 % in a 0.2 µm
+strip with a single Pearson, and 29 % for Tasch B at 7°. See doc/implant_tilt.md.
+The Tasch 35 keV profiles above were validated on the old, depleted geometry. With
+the fix, their peaks are 4-9 % higher and closer to Fig. 4:
 
-With `angle` = 0 the dose is exact. This belongs to the planned
-tilt-and-rotation implant work.
+| dose (cm⁻²) | now | Fig. 4 SIMS |
+|---|---|---|
+| 2e13 | 1.50e18 | about 1.6e18 |
+| 1e14 | 7.63e18 | about 8e18 |
+| 1e16 | 7.92e20 | about 8e20 |
+
+## P and As (2026-11-29)
+
+**Source.** The University of Texas dual-Pearson tables, from the same group and
+model as Tasch 1989. Both components and the dose ratio are fitted to SIMS of
+(100) Si:
+- P: 15-180 keV, tilts 0-10°, rotations 0-45°, doses 1e13-8e15 cm⁻²;
+- As: 0.5-180 keV, tilts 0-10°, rotations 0-45°, doses 1e13-8e15 cm⁻².
+
+**Conversion.** `tools/build_dual_table.py --ut P=FILE --ut As=FILE` reads their table
+format. It checks every block's energy, tilt and rotation address, and stores lengths
+along the beam (divided by cos tilt). The tables have no lateral straggle, so it
+comes from TRIM at normal incidence.
+
+**Checks.**
+- The As main component's Rp agrees with TRIM within about 5 % at 5-180 keV. The P
+  main component is 5-20 % shallower than TRIM.
+- The SIMS straggles are wider than TRIM's, since SIMS includes the ions that
+  dechannel.
+- Dose is conserved in SUPREM.
+- The channeling tail falls with tilt, as it should:
+
+  | implant | 0° tail | 1e16 depth | 7° / 22° rotation tail | 1e16 depth |
+  |---|---|---|---|---|
+  | As 50 keV 1e14 | 9 % | 0.49 µm | 1.6 % | 0.25 µm |
+  | P 80 keV 1e13 | 29 % | 0.76 µm | 4.4 % | 0.34 µm |
+
+- Above 10° tilt the lookup clamps to 10°.
 
 ## Tests (build/tmp/dual_test, build/tmp/dual_tasch)
 

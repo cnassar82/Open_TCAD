@@ -1,5 +1,5 @@
 # RIT Sub-CMOS 2014: PMOS, isolated well cross-section.
-# Source: rit_process/SubCmos2014_0p5um.pdf; see README.md.
+# Source: process_flows/RIT/SubCmos2014_0p5um.pdf; see README.md.
 # 1 um drawn gate (0.5 um layout lambda); assumed 2D masks.
 option quiet
 method fermi vertical grid.oxide=0.04

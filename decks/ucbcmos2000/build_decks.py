@@ -2,7 +2,7 @@
 """Generate isolated NMOS/PMOS process cuts of the UC Berkeley Microlab CMOS baseline.
 
 Source: L. Voros, "CMOS Baseline Process in the UC Berkeley Microfabrication Laboratory,
-Report II", Memorandum UCB/ERL M00/61 (7 December 2000), UCB_process/ERL-00-61.pdf.
+Report II", Memorandum UCB/ERL M00/61 (7 December 2000), process_flows/UCB/ERL-00-61.pdf.
 Process: Microlab CMOS process version 5.0 (Nov. 1997), 1.3 um twin-well, double poly,
 double metal (runs CMOS58-60); Appendix A is the run sheet.  "App. A x.y" below cites its
 step numbers; "PDF p.N" counts the cover as page 1.
@@ -17,6 +17,9 @@ The run sheet gives furnace soaks only (no push/pull or ramps) except the well d
 (60 min ramp 750 -> 1120 C).  Soaks are used as written; ramps are discretized in
 <= 50 C steps.  See README.md for every assumption.
 """
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))
+from implant_model import implant_lines  # noqa: E402
 import argparse
 import json
 import math
@@ -39,7 +42,7 @@ class Deck:
     def __init__(self, device):
         self.device = device
         self.lines = [f'# UCB Microlab CMOS baseline (ERL M00/61, process v5.0): {device.upper()} cut.',
-                      '# Source: UCB_process/ERL-00-61.pdf; see README.md for the assumptions.',
+                      '# Source: process_flows/UCB/ERL-00-61.pdf; see README.md for the assumptions.',
                       '# 1 um drawn gate (Table 3 devices W/L = 10/1); assumed 2D masks.',
                       'option quiet',
                       'method fermi vertical grid.oxide=0.04',
@@ -63,7 +66,7 @@ class Deck:
         for lo, hi in windows: self.cut('photoresist', lo, hi)
 
     def implant(self, ion, dose, energy, src):
-        self.add(f'# {src}', f'implant {ion} dose={dose:g} energy={energy:g} pearson')
+        self.add(f'# {src}', *implant_lines(ion, dose, energy))
 
     def furnace(self, name, src, temp, segments, ramp=None):
         """segments: (minutes, ambient) soaks at `temp`; ramp: (minutes, from_C, ambient)"""
@@ -222,7 +225,7 @@ def main():
     a = ap.parse_args()
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    meta = {'source': 'UCB_process/ERL-00-61.pdf (UCB/ERL M00/61, Appendix A process v5.0)',
+    meta = {'source': 'process_flows/UCB/ERL-00-61.pdf (UCB/ERL M00/61, Appendix A process v5.0)',
             'gate_length_um': 1.0, 'substrate_boron_cm3': SUBSTRATE_BORON,
             'poly_phosphorus_cm3': POLY_PHOSPHORUS, 'checkpoints': CHECKPOINTS, 'devices': {}}
     for device in ['nmos', 'pmos']:

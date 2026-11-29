@@ -261,3 +261,71 @@ three polygon etches whose safety net failed and SUPREM cut the mesh; core wordi
 0.639 V at 100 nA (target 0.75; 2026-11-22: 0.781 / 0.729), SS 104, DIBL 7.3; PMOS -0.854 /
 -0.860 V (target -0.75; before -0.823 / -0.807), SS 90.5, Ioff 5.7e-14 A/um (before 1.2e-5:
 the old PMOS leaked).  All six flows (UCB, SubCmos, AdvCmos x NMOS/PMOS) complete end to end.
+
+## R3 progress (2026-11-29): polygon-etch stitch
+
+Two etch failures from the m24 implant run (7° / 30° implants changed the meshes), both
+replayed from captured core inputs (`build/tmp/r3_spacer`, `build/tmp/r3_ldd`):
+
+1. **AdvCmos NMOS spacer etch.**
+   - **Failure:** a flat, slightly inverted triangle in the oxide under the cut, and a
+     T-junction where a thin nitride wedge's vertex lay on the oxide edge. The stitch
+     overlapped, SUPREM cut the mesh, and the run hit "panic: error in chop".
+   - **Fix:** after stitching, flat triangles in any material are removed, with the
+     neighbour across the long edge split at the middle vertex. Vertices lying on another
+     unshared edge (within 0.1 Å) split that edge. Both repairs repeat until nothing
+     changes, because removing a flat triangle exposed the T-junction.
+2. **AdvCmos PMOS LDD resist etch.**
+   - **Failure:** the mask edge lay 2–4 Å off the gate's sidewall oxide.
+     `clean_shapes` filled the sub-resolution slit with oxide (first in the fill order):
+     "changed the area of an unetched material".
+   - **What followed:** SUPREM cut the mesh and the core regenerated it, 16k → 25k
+     points. This was inside the per-step budget, but the later films layered on the
+     finer surface compounded it to 60k points at metal1, and the flow took 98 min
+     instead of about 25.
+   - **Fix:** in an etch, a slit goes back to the etched material first.
+
+**Verified:**
+- both captured cases pass the full check;
+- the unetched oxide changes by under 2e-9 µm²;
+- the AdvCmos NMOS rerun had 0 fallbacks (3 the night before);
+- the LDD etch replay ends at 15.1k points (24.8k before).
+
+**Open:** the point budget is per step. Several steps inside the budget can still
+compound, here after one regeneration, so a regeneration should target the size field
+of the mesh before the failure rather than of the current mesh.
+
+### R3 resolved (2026-11-29): the etch band is triangulated exactly
+
+The two repairs above cured symptoms. The rerun then showed a third kind ("edge shared
+by 3 triangles"), from the same cause: the band was rebuilt from Clipper outlines
+(grid-rounded, simplified, cut separately per material), which can disagree with the
+kept triangles by fractions of an ångström.
+
+**Polygon etch, now** (`core/src/etch.cpp`):
+- **Geometry:** a constrained triangulation of the old mesh's own vertices and edges.
+  The constraints are the band's border and every edge between regions, plus the cutter
+  clipped to the triangles it crosses. Each cutter/edge crossing is computed once and
+  shared by both sides.
+- **Labels:** every new triangle keeps the region of the old triangle that contains its
+  centroid. A strict inside test is needed, because the locator returns the nearest
+  triangle for ambient points, and the first version labelled ambient pockets as nitride.
+- **Clipper's role:** it only decides which etched-material triangles remain (the cut,
+  the sub-resolution opening, the slit rule).
+- **Guarantees:** unetched materials are unchanged by construction, and the border with
+  the kept mesh is exact by construction.
+
+**Verified:**
+- the three captured cases (oxide strip, spacer etch, LDD resist etch) pass the full
+  check, with unetched materials changed by at most 2e-15 µm²;
+- the existing etch and deposit tests pass;
+- AdvCmos PMOS from scratch (`experiments/m25_etch_20261129`, `native64_j3lfk81q`)
+  ran 24 polygon etches with no fallback and no regeneration, in 17 min. Before:
+
+  | run | time |
+  |---|---|
+  | m23 | 23 min, 3 fallbacks |
+  | m24 | 98 min, 60k points |
+  | m24 rerun | 59 min, 49k points |
+
+**Open:** 35.6k points at metal1 against 26.5k in m23 (contact and metal steps).

@@ -1,0 +1,12 @@
+option quiet
+line x loc=0 spac=0.02 tag=left
+line x loc=1.0 spac=0.02 tag=right
+line y loc=0 spac=0.002 tag=top
+line y loc=0.3 spac=0.005
+line y loc=1.0 spac=0.05 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=1e10 orient=100
+implant arsenic dose=1e15 energy=30 pearson angle=60
+structure outfile=flat_60.str

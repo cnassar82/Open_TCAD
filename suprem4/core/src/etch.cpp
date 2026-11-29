@@ -295,23 +295,24 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
             shapes.push_back(s);
         }
     }
-    // 4. remesh the band from its shapes; the band's outer boundary (shared with the kept
-    // triangles) keeps its vertices
-    RemeshOptions o;
-    o.float_cm_grid = true;
-    o.keep_chains = true;
-    o.film_threshold = 0;
-    o.size_mode = "area_si";
-    o.coarsen_tol = 0;
-    SizeField h(m, SizeField::AREA, 1.0, o.hmin, o.hmax);
-    RemeshReport rr;
-    std::vector<std::string> notes;
+    // 4. the band is triangulated from the old mesh itself (below); the outlines just
+    // built only decide which triangles of the etched material remain
     // sub-resolution disagreements between the separately cut material outlines (grid
     // rounding near corners, a hole touching its outer loop): the same cleanup as the
     // core's regeneration path
     {
         RepairOptions ro;
         ro.delta = 1e-3;
+        // a slit thinner than the resolution that the cut leaves between the etched
+        // material and another one cannot be opened: it goes back to the etched
+        // material (its edge moves onto the neighbour), never to the neighbour.  With
+        // the default order a resist mask edge 2-4 A off a gate's sidewall oxide filled
+        // the slit with oxide: "changed the area of an unetched material", SUPREM cut
+        // the mesh, and the regenerated mesh grew 16k -> 25k points (2026-11-29).
+        if (material >= 0) {
+            ro.fill_priority.erase(std::remove(ro.fill_priority.begin(), ro.fill_priority.end(), material), ro.fill_priority.end());
+            ro.fill_priority.insert(ro.fill_priority.begin(), material);
+        }
         res.cleaned = clean_shapes(shapes, ro);
     }
     if (const char *dbg = std::getenv("SUPREM4_ETCH_DEBUG")) {   // local outlines for inspection
@@ -323,15 +324,6 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
             std::fclose(f);
         }
     }
-    Mesh local;
-    {
-        std::string err;
-        std::map<std::pair<int64_t, int64_t>, Point> exact;
-        for (int t = 0; t < nt; ++t)
-            if (band[t]) for (int v : m.triangle[t].v) { const Point64 q = g64(m.point[v]); exact[{q.x, q.y}] = m.point[v]; }
-        if (!band_cdt(shapes, exact, local, err)) { res.message = "band triangulation: " + err; return res; }
-    }
-
     // 5. stitch: kept triangles + band mesh; band-boundary points must coincide exactly
     Mesh out;
     out.version = m.version; out.dim = m.dim; out.nvrt = m.nvrt; out.nedg = m.nedg;
@@ -366,22 +358,210 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
     }
     const int kept_points = (int)out.point.size();
     const int kept_tris = (int)out.triangle.size();
-    // region of a band triangle: the old region of its material at its centroid
-    TriangleLocator loc(m);
-    for (const Triangle &lt : local.triangle) {
-        Triangle tr = lt;
-        const int k = local.region_material[lt.region];
-        for (int v = 0; v < 3; ++v) tr.v[v] = add_point(local.point[lt.v[v]]);
-        Point c{(local.point[lt.v[0]].x + local.point[lt.v[1]].x + local.point[lt.v[2]].x) / 3,
-                (local.point[lt.v[0]].y + local.point[lt.v[1]].y + local.point[lt.v[2]].y) / 3};
-        double bary[3];
-        const int ot = loc.locate(c, bary);
-        int r = ot >= 0 && m.material_of(ot) == k ? m.triangle[ot].region : -1;
-        if (r < 0)
-            for (size_t q = 0; q < m.region_material.size(); ++q) if (m.region_material[q] == k) { r = (int)q; break; }
-        if (r < 0) { out.region_material.push_back(k); r = (int)out.region_material.size() - 1; }
-        tr.region = r;   // band faces get their codes by geometry below (old coded boundary, else ambient)
-        out.triangle.push_back(tr);
+    std::unordered_set<int> fresh_pts;   // points the triangulation created (not old vertices)
+    // The band, triangulated exactly (2026-11-29).  Rebuilding it from Clipper outlines
+    // (grid-rounded, simplified, separately cut per material) let it disagree with the
+    // kept triangles by fractions of an angstrom: flat triangles, T-junctions, edges shared
+    // by three triangles, each a fallback to SUPREM's cut or a regeneration.  Now the
+    // triangulation is constrained by the old mesh's own edges, exactly:
+    //   - the band's border (edges to kept triangles or to the ambient) and every edge
+    //     between two band regions, with their old vertices;
+    //   - the cutter, clipped to the triangles it crosses; its crossings with old edges are
+    //     points on those edges (computed once per pair, shared by both sides).
+    // Each new triangle lies inside one old region and keeps it; an unetched material is
+    // never changed.  The outlines above (cut, sub-resolution opening and slit rules) only
+    // decide which triangles of the etched material, inside a crossing triangle, remain.
+    {
+        std::vector<CDT::V2d<double>> V;
+        std::vector<int> cdt_old;                       // cdt vertex -> old point, or -1
+        std::unordered_map<int, int> old_cdt;
+        std::map<std::pair<double, double>, int> newv;
+        auto vold = [&](int v) {
+            auto it = old_cdt.find(v);
+            if (it != old_cdt.end()) return it->second;
+            const int i = (int)V.size();
+            V.push_back(CDT::V2d<double>(m.point[v].x, m.point[v].y));
+            cdt_old.push_back(v); old_cdt[v] = i;
+            return i;
+        };
+        auto vnew = [&](const Point &p) {
+            auto it = newv.find({p.x, p.y});
+            if (it != newv.end()) return it->second;
+            const int i = (int)V.size();
+            V.push_back(CDT::V2d<double>(p.x, p.y));
+            cdt_old.push_back(-1); newv[{p.x, p.y}] = i;
+            return i;
+        };
+        auto orient = [](const Point &p, const Point &q, const Point &r) {
+            return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+        };
+        const double snap = 1e-5;   // um: a crossing this close to an old vertex is that vertex
+        std::vector<Point> cut;
+        for (const Point64 &q : C) cut.push_back(gf(q));
+        const int nc = (int)cut.size();
+        // crossings of cutter edge i with old edge (u, v), u < v: the point lies on the old edge
+        std::map<std::pair<int, uint64_t>, std::pair<double, int>> xcache;   // -> (t along the cutter, cdt vertex) or t < 0
+        std::unordered_map<uint64_t, std::vector<std::pair<double, int>>> on_edge;   // old edge -> (s from the lower index, vertex)
+        auto crossing_of = [&](int i, int u, int v) -> std::pair<double, int> {
+            if (u > v) std::swap(u, v);
+            const auto key = std::make_pair(i, ekey(u, v));
+            auto it = xcache.find(key);
+            if (it != xcache.end()) return it->second;
+            std::pair<double, int> r{-1.0, -1};
+            const Point &A = cut[i], &B = cut[(i + 1) % nc], &U = m.point[u], &W = m.point[v];
+            const double dx = B.x - A.x, dy = B.y - A.y, ex = W.x - U.x, ey = W.y - U.y;
+            const double den = dx * ey - dy * ex;
+            const double le = std::hypot(ex, ey), lc = std::hypot(dx, dy);
+            if (std::fabs(den) > 1e-15 * le * lc && le > 0 && lc > 0) {
+                const double t = ((U.x - A.x) * ey - (U.y - A.y) * ex) / den;
+                const double sp = ((U.x - A.x) * dy - (U.y - A.y) * dx) / den;
+                const double et = 1e-12, es = 1e-12;
+                if (t >= -et && t <= 1 + et && sp >= -es && sp <= 1 + es) {
+                    int id;
+                    if (sp * le < snap) id = vold(u);
+                    else if ((1 - sp) * le < snap) id = vold(v);
+                    else {
+                        id = vnew({U.x + sp * ex, U.y + sp * ey});
+                        on_edge[ekey(u, v)].push_back({sp, id});
+                    }
+                    r = {std::min(1.0, std::max(0.0, t)), id};
+                }
+            }
+            xcache[key] = r;
+            return r;
+        };
+        std::vector<CDT::Edge> E;
+        std::set<std::pair<int, int>> eseen;
+        auto add_edge = [&](int a, int b) {
+            if (a == b) return;
+            if (eseen.insert({std::min(a, b), std::max(a, b)}).second) E.push_back(CDT::Edge((CDT::VertInd)a, (CDT::VertInd)b));
+        };
+        // band vertices first (exact old coordinates)
+        for (int t = 0; t < nt; ++t) if (band[t]) for (int v : m.triangle[t].v) vold(v);
+        // the cutter inside the crossing triangles
+        for (int t = 0; t < nt; ++t) {
+            if (state[t] != 2) continue;
+            const Triangle &tr = m.triangle[t];
+            const Point &P0 = m.point[tr.v[0]], &P1 = m.point[tr.v[1]], &P2 = m.point[tr.v[2]];
+            const double ar = orient(P0, P1, P2);
+            const double sg = ar > 0 ? 1 : -1;
+            const double tx0 = std::min({P0.x, P1.x, P2.x}), tx1 = std::max({P0.x, P1.x, P2.x});
+            const double ty0 = std::min({P0.y, P1.y, P2.y}), ty1 = std::max({P0.y, P1.y, P2.y});
+            auto inside = [&](const Point &p, double tol) {
+                return sg * orient(P0, P1, p) >= -tol && sg * orient(P1, P2, p) >= -tol && sg * orient(P2, P0, p) >= -tol;
+            };
+            for (int i = 0; i < nc; ++i) {
+                const Point &A = cut[i], &B = cut[(i + 1) % nc];
+                if (std::max(A.x, B.x) < tx0 || std::min(A.x, B.x) > tx1 || std::max(A.y, B.y) < ty0 || std::min(A.y, B.y) > ty1) continue;
+                std::vector<std::pair<double, int>> pts;
+                for (int k = 0; k < 3; ++k) {
+                    auto r = crossing_of(i, tr.v[(k + 1) % 3], tr.v[(k + 2) % 3]);
+                    if (r.second >= 0) pts.push_back(r);
+                }
+                for (int e = 0; e < 2; ++e) {   // cutter end points inside the triangle
+                    const Point &p = e ? B : A;
+                    if (!inside(p, 0)) continue;
+                    int id = -1;
+                    for (int v : tr.v) if (std::hypot(m.point[v].x - p.x, m.point[v].y - p.y) < snap) id = vold(v);
+                    if (id < 0) id = vnew(p);
+                    pts.push_back({e ? 1.0 : 0.0, id});
+                }
+                std::sort(pts.begin(), pts.end());
+                for (size_t q = 0; q + 1 < pts.size(); ++q) {
+                    if (pts[q].second == pts[q + 1].second) continue;
+                    const double tm = 0.5 * (pts[q].first + pts[q + 1].first);
+                    const Point mid{A.x + tm * (B.x - A.x), A.y + tm * (B.y - A.y)};
+                    if (inside(mid, 1e-18)) add_edge(pts[q].second, pts[q + 1].second);
+                }
+            }
+        }
+        // old edges that separate regions or bound the band, split at the cutter crossings
+        for (int t = 0; t < nt; ++t) {
+            if (!band[t]) continue;
+            const Triangle &tr = m.triangle[t];
+            for (int j = 0; j < 3; ++j) {
+                const int n = tr.nb[j];
+                if (n >= 0 && band[n] && m.triangle[n].region == tr.region) continue;
+                int u = tr.v[(j + 1) % 3], v = tr.v[(j + 2) % 3];
+                if (u > v) std::swap(u, v);
+                std::vector<std::pair<double, int>> pts{{0.0, vold(u)}, {1.0, vold(v)}};
+                auto it = on_edge.find(ekey(u, v));
+                if (it != on_edge.end()) pts.insert(pts.end(), it->second.begin(), it->second.end());
+                std::sort(pts.begin(), pts.end());
+                for (size_t q = 0; q + 1 < pts.size(); ++q) add_edge(pts[q].second, pts[q + 1].second);
+            }
+        }
+        // what remains of each etched material (outlines after the cut and the
+        // sub-resolution rules), for the labels
+        std::map<int, std::vector<std::vector<Path64>>> keep;
+        for (const Shape &sh : shapes) {
+            if (sh.material == GAS || !(material < 0 || sh.material == material)) continue;
+            std::vector<Path64> loops;
+            for (const auto &l : sh.loops) { Path64 p; for (const Point &q : l) p.push_back(g64(q)); loops.push_back(p); }
+            keep[sh.material].push_back(loops);
+        }
+        auto kept_at = [&](int k, const Point &c) {
+            auto it = keep.find(k);
+            if (it == keep.end()) return false;
+            const Point64 q = g64(c);
+            for (const auto &loops : it->second) {
+                if (loops.empty() || PointInPolygon(q, loops[0]) == PointInPolygonResult::IsOutside) continue;
+                bool hole = false;
+                for (size_t h = 1; h < loops.size() && !hole; ++h) hole = PointInPolygon(q, loops[h]) == PointInPolygonResult::IsInside;
+                if (!hole) return true;
+            }
+            return false;
+        };
+        CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::TryResolve, 0.0);
+        try {
+            cdt.insertVertices(V);
+            cdt.insertEdges(E);
+            cdt.eraseSuperTriangle();
+        } catch (const std::exception &e) {
+            res.message = std::string("band triangulation: ") + e.what();
+            return res;
+        }
+        TriangleLocator loc(m);
+        std::vector<int> outv(cdt.vertices.size(), -1);
+        auto out_index = [&](int i) {
+            if (outv[i] >= 0) return outv[i];
+            const int ov = i < (int)cdt_old.size() ? cdt_old[i] : -1;
+            if (ov >= 0) {
+                if (old_new[ov] < 0) { old_new[ov] = (int)out.point.size(); out.point.push_back(m.point[ov]); }
+                outv[i] = old_new[ov];
+            } else {
+                outv[i] = (int)out.point.size();
+                fresh_pts.insert(outv[i]);
+                out.point.push_back({cdt.vertices[i].x, cdt.vertices[i].y});
+            }
+            return outv[i];
+        };
+        for (const auto &ct : cdt.triangles) {
+            const auto &a = cdt.vertices[ct.vertices[0]], &b = cdt.vertices[ct.vertices[1]], &c = cdt.vertices[ct.vertices[2]];
+            const double ar = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            if (ar == 0) continue;
+            const Point cen{(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3};
+            double bary[3];
+            const int ot = loc.locate(cen, bary);
+            if (ot < 0 || !band[ot]) continue;                         // outside the band
+            {   // the locator returns the nearest triangle for a point outside the mesh (its
+                // coordinates clipped): a triangle in the ambient between band triangles
+                // took that triangle's material.  The centroid must lie inside it.
+                const Triangle &o = m.triangle[ot];
+                const Point &p0 = m.point[o.v[0]], &p1 = m.point[o.v[1]], &p2 = m.point[o.v[2]];
+                const double a0 = orient(p0, p1, p2), sg = a0 > 0 ? 1.0 : -1.0, tol = 1e-9 * std::fabs(a0);
+                if (sg * orient(p0, p1, cen) < -tol || sg * orient(p1, p2, cen) < -tol || sg * orient(p2, p0, cen) < -tol) continue;
+            }
+            const int k = m.material_of(ot);
+            const bool etched = k != GAS && (material < 0 || k == material);
+            if (etched && state[ot] == 2 && !kept_at(k, cen)) continue;   // removed by the etch
+            Triangle tr;
+            tr.region = m.triangle[ot].region;
+            tr.v[0] = out_index((int)ct.vertices[0]); tr.v[1] = out_index((int)ct.vertices[1]); tr.v[2] = out_index((int)ct.vertices[2]);
+            if (ar < 0) std::swap(tr.v[1], tr.v[2]);
+            for (int j = 0; j < 3; ++j) tr.nb[j] = EXPOSED;
+            out.triangle.push_back(tr);
+        }
     }
     // new points closer than 1 A to an earlier point (an intersection the triangulation
     // inserted next to an existing vertex) merge into it; triangles that collapse go,
@@ -394,7 +574,7 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
         for (int i = 0; i < (int)out.point.size(); ++i) {
             to[i] = i;
             const Point &p = out.point[i];
-            if (i >= kept_points) {
+            if (i >= kept_points && fresh_pts.count(i)) {   // only points the triangulation made
                 const auto c = ck(p);
                 int best = -1; double bd = tol;
                 for (int64_t dx = -1; dx <= 1; ++dx)
@@ -409,6 +589,18 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
                 if (best >= 0) { to[i] = best; continue; }
             }
             hash[ck(p)].push_back(i);
+        }
+        // a merge that would turn a triangle over is undone
+        for (int pass = 0; pass < 3; ++pass) {
+            bool undo = false;
+            for (const Triangle &t0 : out.triangle) {
+                int w[3] = {to[t0.v[0]], to[t0.v[1]], to[t0.v[2]]};
+                if (w[0] == w[1] || w[1] == w[2] || w[0] == w[2]) continue;
+                const Point &a = out.point[w[0]], &b = out.point[w[1]], &c = out.point[w[2]];
+                if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0) continue;
+                for (int v : t0.v) if (to[v] != v) { to[v] = v; undo = true; }
+            }
+            if (!undo) break;
         }
         std::vector<Triangle> tris;
         for (Triangle t : out.triangle) {
@@ -480,6 +672,142 @@ EtchResult polygon_etch(const Mesh &m, const std::vector<Point> &cutter, int mat
         res.merged += shaved;
         out.triangle = keep;
         link();
+    }
+    // repairs after stitching (2026-11-29): flat triangles and T-junctions, repeated
+    // until neither changes anything (removing a flat triangle can open an edge that
+    // then needs a T-junction split, and the reverse)
+    for (int round = 0; round < 6; ++round) {
+    const int merged_before = res.merged;
+    // flat triangles anywhere (any material, 2026-11-29): three nearly collinear points
+    // the band triangulation joined into a zero-area triangle instead of splitting an
+    // edge (a T-junction).  Its middle vertex lies on its long edge; the triangle goes
+    // and the neighbour across the long edge is split at the middle vertex, so every
+    // material keeps its area and the mesh conforms.  (A spacer etch left one in the
+    // oxide under the cut, slightly inverted: "triangles overlap", then SUPREM's cut
+    // panicked.)  Without a neighbour the long edge is boundary and the triangle just goes.
+    for (int pass = 0; pass < 8; ++pass) {
+        std::vector<char> gone(out.triangle.size(), 0), touched(out.triangle.size(), 0);
+        std::vector<Triangle> extra;
+        int fixed = 0;
+        for (int t = 0; t < (int)out.triangle.size(); ++t) {
+            if (touched[t]) continue;
+            const Triangle &tr = out.triangle[t];
+            const Point &a = out.point[tr.v[0]], &b = out.point[tr.v[1]], &c = out.point[tr.v[2]];
+            const double ar = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            int j = 0; double lmax = -1;   // j: the middle vertex, opposite the long edge
+            for (int k = 0; k < 3; ++k) {
+                const Point &p = out.point[tr.v[(k + 1) % 3]], &q = out.point[tr.v[(k + 2) % 3]];
+                const double l = std::hypot(q.x - p.x, q.y - p.y);
+                if (l > lmax) { lmax = l; j = k; }
+            }
+            if (!(lmax > 0) || std::fabs(ar) / lmax >= 1e-6) continue;   // altitude >= 0.01 A
+            const int n = tr.nb[j];
+            const int va = tr.v[(j + 1) % 3], vb = tr.v[(j + 2) % 3], vm = tr.v[j];
+            if (n >= 0) {
+                if (touched[n] || gone[n]) continue;
+                Triangle t1 = out.triangle[n], t2 = out.triangle[n];
+                int ia = -1, ib = -1;
+                for (int k = 0; k < 3; ++k) { if (t1.v[k] == va) ia = k; if (t1.v[k] == vb) ib = k; }
+                if (ia < 0 || ib < 0) continue;
+                t1.v[ib] = vm;   // (a, m, w)
+                t2.v[ia] = vm;   // (m, b, w)
+                auto pos = [&](const Triangle &q) {
+                    const Point &p0 = out.point[q.v[0]], &p1 = out.point[q.v[1]], &p2 = out.point[q.v[2]];
+                    return (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x) > 0;
+                };
+                if (!pos(t1) || !pos(t2)) continue;
+                gone[n] = 1; touched[n] = 1;
+                extra.push_back(t1); extra.push_back(t2);
+            }
+            gone[t] = 1; touched[t] = 1;
+            ++fixed;
+        }
+        if (!fixed) break;
+        std::vector<Triangle> keep;
+        for (int t = 0; t < (int)out.triangle.size(); ++t) if (!gone[t]) keep.push_back(out.triangle[t]);
+        for (const Triangle &t : extra) keep.push_back(t);
+        out.triangle = keep;
+        res.merged += fixed;
+        link();
+    }
+    // T-junctions anywhere (2026-11-29): a vertex of one unshared edge lying on another
+    // unshared edge (within 0.1 A, strictly inside) splits that edge's triangle there, so
+    // the two sides share the edge.  A spacer etch left a thin nitride wedge whose vertex
+    // sat on the oxide's edge: "triangles overlap or touch at boundary".  Domain-side
+    // edges qualify too (a band vertex on an old side edge).
+    for (int pass = 0; pass < 6; ++pass) {
+        std::unordered_map<uint64_t, std::pair<int, int>> open;   // unshared edge -> (triangle, j)
+        std::vector<int> cand;
+        {
+            std::vector<char> seen(out.point.size(), 0);
+            for (int t = 0; t < (int)out.triangle.size(); ++t)
+                for (int j = 0; j < 3; ++j) {
+                    if (out.triangle[t].nb[j] >= 0) continue;
+                    const int a = out.triangle[t].v[(j + 1) % 3], b = out.triangle[t].v[(j + 2) % 3];
+                    open[ekey(a, b)] = {t, j};
+                    for (int v : {a, b}) if (!seen[v]) { seen[v] = 1; cand.push_back(v); }
+                }
+        }
+        const double cs = 5e-3;
+        std::unordered_map<uint64_t, std::vector<int>> cell;
+        auto ckey = [&](int64_t ix, int64_t iy) { return ((uint64_t)(uint32_t)ix << 32) ^ (uint64_t)(uint32_t)iy; };
+        for (int v : cand) cell[ckey((int64_t)std::floor(out.point[v].x / cs), (int64_t)std::floor(out.point[v].y / cs))].push_back(v);
+        std::vector<char> changed(out.triangle.size(), 0);
+        std::vector<Triangle> extra;
+        int splits = 0;
+        for (auto &[key, tj] : open) {
+            const int t = tj.first, j = tj.second;
+            if (changed[t]) continue;
+            Triangle &tr = out.triangle[t];
+            const int a = tr.v[(j + 1) % 3], b = tr.v[(j + 2) % 3], c = tr.v[j];
+            const Point &A = out.point[a], &B = out.point[b];
+            const double L2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y);
+            if (L2 <= 0) continue;
+            const double L = std::sqrt(L2);
+            std::vector<std::pair<double, int>> on;
+            const int64_t x0 = (int64_t)std::floor(std::min(A.x, B.x) / cs), x1 = (int64_t)std::floor(std::max(A.x, B.x) / cs);
+            const int64_t y0 = (int64_t)std::floor(std::min(A.y, B.y) / cs), y1 = (int64_t)std::floor(std::max(A.y, B.y) / cs);
+            for (int64_t ix = x0; ix <= x1; ++ix)
+                for (int64_t iy = y0; iy <= y1; ++iy) {
+                    auto it = cell.find(ckey(ix, iy));
+                    if (it == cell.end()) continue;
+                    for (int q : it->second) {
+                        if (q == a || q == b || q == c) continue;
+                        const Point &P = out.point[q];
+                        const double tq = ((P.x - A.x) * (B.x - A.x) + (P.y - A.y) * (B.y - A.y)) / L2;
+                        const double dist = std::fabs((P.x - A.x) * (B.y - A.y) - (P.y - A.y) * (B.x - A.x)) / L;
+                        if (tq * L > 1e-5 && (1 - tq) * L > 1e-5 && dist < 1e-5) on.push_back({tq, q});
+                    }
+                }
+            if (on.empty()) continue;
+            std::sort(on.begin(), on.end());
+            std::vector<int> chain{a};
+            for (auto &e : on) if (e.second != chain.back()) chain.push_back(e.second);
+            chain.push_back(b);
+            // (a, b, c) is counter-clockwise: the fan (chain[k], chain[k+1], c), each positive
+            auto pos = [&](int p0, int p1, int p2) {
+                const Point &u = out.point[p0], &v = out.point[p1], &w = out.point[p2];
+                return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x) > 0;
+            };
+            bool okfan = true;
+            for (size_t k = 0; k + 1 < chain.size(); ++k) okfan &= pos(chain[k], chain[k + 1], c);
+            if (!okfan) continue;
+            const Triangle base_t = tr;
+            int ia = (j + 1) % 3, ib = (j + 2) % 3;
+            for (size_t k = 0; k + 1 < chain.size(); ++k) {
+                Triangle nt = base_t;
+                nt.v[ia] = chain[k]; nt.v[ib] = chain[k + 1]; nt.v[j] = c;
+                if (k == 0) tr = nt; else extra.push_back(nt);
+            }
+            changed[t] = 1;
+            ++splits;
+        }
+        if (!splits) break;
+        for (const Triangle &t : extra) out.triangle.push_back(t);
+        res.merged += splits;
+        link();
+    }
+    if (res.merged == merged_before) break;
     }
     {   // points no triangle uses any more (shaved ear apexes) go
         std::vector<int> used(out.point.size(), -1);

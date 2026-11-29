@@ -34,11 +34,13 @@ struct rect_pt {
     struct rect_nd *nd;
 };
 
+/* layers along one beam column: mesh crossings plus the two side pads */
+#define SURF_MAXL (4*MAXMAT)
 struct surf_info {
     int nmat;
-    int mat[MAXMAT];		/*materials*/
-    double top[MAXMAT];		/*effective depth for material*/
-    double bot[MAXMAT];		/*effective depth for material*/
+    int mat[SURF_MAXL];		/*materials*/
+    double top[SURF_MAXL];	/*effective depth for material*/
+    double bot[SURF_MAXL];	/*effective depth for material*/
     double lft[MAXDIM];		/*the left and right edges*/
     double rht[MAXDIM];		/*the left and right edges*/
     struct surf_info *next;
@@ -88,6 +90,12 @@ struct imp_info {
 struct dual_rec { double rp[2], sig[2], gam[2], kurt[2], lat[2], ratio, rot_used; };
 extern int dual_lookup(int ion, double energy, double dose, double tilt_deg, double rot_deg, struct dual_rec *d);
 extern const char *dual_table_name(void);
+/* tilt dependence of the normal-incidence moments (imp_tilt.c): vertical range and
+ * straggle as ratios, skewness and kurtosis as differences, lateral spreads along the
+ * tilt plane and normal to it as ratios to the normal-incidence lateral straggle */
+struct tilt_factors { double rp, sig, dgam, dbeta, lat_tp, lat_n, tilt_used; };
+extern const char *tilt_table_name(void);
+extern int imp_tilt_factors(int ion, int mat, double energy, double tilt_deg, struct tilt_factors *f);
 EXTERN int imp_dual;            /* dualpearson requested */
 EXTERN int imp_comp;            /* component being set up: 0 or 1 */
 EXTERN double imp_tilt_deg;     /* implant angle (tilt), degrees */
@@ -121,6 +129,11 @@ extern double imp_vert();
 extern double prson();
 extern double zeqv(double dose,double qtot,double dx,double bt,struct imp_info *data);
 extern double qeqv(double xst,double xen,double qtot,double dx,struct imp_info *data);
+/* cumulative profile cache (imp_qeqv.c): v = profile, q = its integral, on x_k = k dx */
+struct cum { double key[9]; int n; double *v, *q; };
+extern void imp_cum_reset(void);
+extern struct cum *imp_cum(struct imp_info *d, double dx);
+extern double imp_cum_at(struct cum *c, double x, double dx, double maxz);
 extern double dam_vert();
 extern double imp_latr();
 extern double dam_lat();

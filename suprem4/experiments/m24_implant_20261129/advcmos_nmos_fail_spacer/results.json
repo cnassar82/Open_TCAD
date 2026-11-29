@@ -1,0 +1,920 @@
+[
+  {
+    "device": "nmos",
+    "binary": "/home/chris/Open_TCAD/suprem4/build/native64_ip3aguz0/src/suprem4",
+    "through": "metal1",
+    "input_sha256": "bab26ce58345660c7a5ba22e52786f18429c8c527d40a12664d4a836ce3c00e6",
+    "provenance": {
+      "runtime_options": {
+        "SUPREM4_MATERIAL_DOMAINS": null,
+        "SUPREM4_MESH_PATCH_REMOVAL": null,
+        "SUPREM4_MASS_LUMPING": null,
+        "SUPREM4_TIME_INTEGRATOR": null,
+        "SUPREM4_POSITIVITY_STEP": null,
+        "SUPREM4_DEPOSITION_GEOMETRY": null,
+        "SUPREM4_VERTICAL_CONSTRAINTS": null,
+        "SUPREM4_PROCESS_SURFACE": null,
+        "SUPREM4_MESH_QUALITY": null,
+        "SUPREM4_FE_OXIDANT_P1": null,
+        "SUPREM4_FE_BBAR_P1": null,
+        "SUPREM4_FE_LINEAR_TRACE": null,
+        "SUPREM4_FE_TRUST_REGION": null,
+        "SUPREM4_CHARGED_FLUX": null,
+        "SUPREM4_NORMAL_LAYERS": null,
+        "SUPREM4_CORE_TMP": "/dev/shm/m24_advcmos_nmos",
+        "SUPREM4_GEOMETRY_CORE": "1",
+        "SUPREM4_PROFILE": "1"
+      },
+      "auditor_sha256": {
+        "decks/advcmos2014/run.py": "a222fda8b39edab38a9b7843519f94d815236c234587770f6faf7c2f78f595bc",
+        "decks/advcmos2014/validate.py": "cb7f82005eed14b4ffe795d486f80af9ba9a7f3ba99794bf3d0405698c6ab608",
+        "suprem4/tests/partition_audit.py": "a4e6dff8815361538ec35b3f52363236335c53bc80a597077332bc608578dfde",
+        "suprem4/tests/inventory_audit.py": "d8eb752ddc0ff23c274471a97b834e472a1d8efc15d21e9c2f755171ff88069f",
+        "suprem4/tests/run_oxidation_perturbations.py": "9b7fb1bd85cdcb828c9f79605f62451e9c6666b9320975e68cc1d4c6d5f17ad4"
+      },
+      "binary_sha256": "57acdac47047f95f0c0d29a821db9b9d692943cfcbbbbcb77881fcc44465a9c8",
+      "data_sha256": {
+        "modelrc": "b538a6b87eb32434fdabed08590343d8f7a700cf63d9394372f8e2b565e793c6",
+        "sup4gs.imp": "bdf5bdad20f2ba9654ecfa9e6c0eca4b1447a95ed69e4da87e58e352c26b43fe",
+        "suprem.uk": "a07235280b74e8aad01b4f3cb3dec61c5b770cc9422f327afece34c8833b0a2a"
+      },
+      "build_manifest_sha256": "6f515aaef9aca7ebddb75e6c2e7452574399bba6714d2b48db0f2e64b2174232"
+    },
+    "timed_out": false,
+    "checkpoints": {
+      "initial": {
+        "audit": {
+          "triangles": 20116,
+          "area_by_region_um2": {
+            "1": 57.00000366847973
+          }
+        },
+        "summary": {
+          "points": 10411,
+          "nodes": 10411,
+          "triangles": 20116,
+          "regions": 1,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            0.0,
+            6.000000284984708
+          ],
+          "min_edge": 0.0029675053268411905,
+          "min_area": 7.297575684513275e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "3": {
+              "area": 57.00000366847973,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.0,
+                6.000000284984708
+              ],
+              "triangles": 20116
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 50896,
+          "boundary_pairs_checked": 704,
+          "triangles": 20116,
+          "boundary_edges": 704
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "3:5": 7.410000648270816e+16
+          }
+        },
+        "device_checks": {}
+      },
+      "pad": {
+        "audit": {
+          "triangles": 11062,
+          "area_by_region_um2": {
+            "2": 0.44046379101422994,
+            "1": 56.80842923365919
+          }
+        },
+        "summary": {
+          "points": 5951,
+          "nodes": 5951,
+          "triangles": 11062,
+          "regions": 2,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.02619888391564018,
+            6.000000284984708
+          ],
+          "min_edge": 0.0029639340937146325,
+          "min_area": 8.346225058553544e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "1": {
+              "area": 0.44046379101422994,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.02619888391564018,
+                0.020165732621535426
+              ],
+              "triangles": 3394
+            },
+            "3": {
+              "area": 56.80842923365919,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.02016572352658841,
+                6.000000284984708
+              ],
+              "triangles": 7668
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 26920,
+          "boundary_pairs_checked": 838,
+          "triangles": 11062,
+          "boundary_edges": 838
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "1:5": 726933486051685.6,
+            "3:5": 7.336470375135526e+16
+          }
+        },
+        "device_checks": {}
+      },
+      "active_mask": {
+        "audit": {
+          "triangles": 14345,
+          "area_by_region_um2": {
+            "3": 0.9900007668662719,
+            "1": 56.808429233659446,
+            "2": 0.4404637910142288,
+            "4": 0.18000014421393198
+          }
+        },
+        "summary": {
+          "points": 7525,
+          "nodes": 7525,
+          "triangles": 14345,
+          "regions": 4,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.17619899153942242,
+            6.000000284984708
+          ],
+          "min_edge": 0.0029639340937146325,
+          "min_area": 8.346225058553544e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "2": {
+              "area": 1.170000911080202,
+              "bbox": [
+                0.29999999242136255,
+                8.500000112690032,
+                -0.17619899153942242,
+                -0.0261988679994829
+              ],
+              "triangles": 3283
+            },
+            "3": {
+              "area": 56.808429233659446,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.02016572352658841,
+                6.000000284984708
+              ],
+              "triangles": 7668
+            },
+            "1": {
+              "area": 0.4404637910142288,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.02619888391564018,
+                0.020165732621535426
+              ],
+              "triangles": 3394
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 30180,
+          "boundary_pairs_checked": 703,
+          "triangles": 14345,
+          "boundary_edges": 703
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "2:5": 0.0,
+            "3:5": 7.336470375135526e+16,
+            "1:5": 726933486051685.6
+          }
+        },
+        "device_checks": {}
+      },
+      "first_oxide": {
+        "audit": {
+          "triangles": 16426,
+          "area_by_region_um2": {
+            "3": 0.9900506969254335,
+            "1": 56.4633395742459,
+            "2": 1.19964849522777,
+            "4": 0.18004648692443467
+          }
+        },
+        "summary": {
+          "points": 8576,
+          "nodes": 8576,
+          "triangles": 16426,
+          "regions": 4,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.3285652564954944,
+            6.000000284984708
+          ],
+          "min_edge": 0.0029639340937146325,
+          "min_area": 6.186541505403626e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "2": {
+              "area": 1.1700971838498675,
+              "bbox": [
+                0.29999999242136255,
+                8.500000112690032,
+                -0.3285652564954944,
+                -0.0261988679994829
+              ],
+              "triangles": 3299
+            },
+            "3": {
+              "area": 56.4633395742459,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.02016572352658841,
+                6.000000284984708
+              ],
+              "triangles": 7140
+            },
+            "1": {
+              "area": 1.19964849522777,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.2155359288735781,
+                0.1779466401785612
+              ],
+              "triangles": 5987
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 37901,
+          "boundary_pairs_checked": 724,
+          "triangles": 16426,
+          "boundary_edges": 724
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "2:5": 2505220942691.1157,
+            "3:5": 7.273004947538915e+16,
+            "1:5": 1357989205759702.0
+          }
+        },
+        "device_checks": {}
+      },
+      "recessed_oxide": {
+        "audit": {
+          "triangles": 16955,
+          "area_by_region_um2": {
+            "3": 0.9900991241505127,
+            "1": 55.987591030610794,
+            "2": 1.6124289966683425,
+            "4": 0.1800656036559841
+          }
+        },
+        "summary": {
+          "points": 8864,
+          "nodes": 8864,
+          "triangles": 16955,
+          "regions": 4,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.5123866867506877,
+            6.000000284984708
+          ],
+          "min_edge": 0.0008917462586497561,
+          "min_area": 6.003505891133648e-07,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "2": {
+              "area": 1.1701647278064962,
+              "bbox": [
+                0.29999999242136255,
+                8.500000112690032,
+                -0.5123866867506877,
+                -0.0261988679994829
+              ],
+              "triangles": 3379
+            },
+            "3": {
+              "area": 55.987591030610794,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.02016572352658841,
+                6.000000284984708
+              ],
+              "triangles": 6829
+            },
+            "1": {
+              "area": 1.6124289966683425,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.36238678148947656,
+                0.35232980735599995
+              ],
+              "triangles": 6747
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 40501,
+          "boundary_pairs_checked": 771,
+          "triangles": 16955,
+          "boundary_edges": 771
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "2:5": 4871765608073.07,
+            "3:5": 7.196059553442533e+16,
+            "1:5": 1506073941678184.2
+          }
+        },
+        "device_checks": {
+          "field_oxide_um": 0.3544612699977405
+        }
+      },
+      "wells": {
+        "audit": {
+          "triangles": 15368,
+          "area_by_region_um2": {
+            "2": 1.612429002426886,
+            "1": 55.98759103041191
+          }
+        },
+        "summary": {
+          "points": 8157,
+          "nodes": 8157,
+          "triangles": 15368,
+          "regions": 2,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.36238678148947656,
+            6.000000284984708
+          ],
+          "min_edge": 0.0012572722121965345,
+          "min_area": 1.0845993356465601e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "1": {
+              "area": 1.612429002426886,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.36238678148947656,
+                0.35232980735599995
+              ],
+              "triangles": 8963
+            },
+            "3": {
+              "area": 55.98759103041191,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.02016572352658841,
+                6.000000284984708
+              ],
+              "triangles": 6405
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 38573,
+          "boundary_pairs_checked": 944,
+          "triangles": 15368,
+          "boundary_edges": 944
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "1:5": 2.8538518899055473e+18,
+            "3:5": 3.3245178422132946e+18
+          }
+        },
+        "device_checks": {
+          "field_oxide_um": 0.3544612699977405,
+          "well_0p5um_below_surface": {
+            "boron_cm3": 4.2457736407927795e+17,
+            "phosphorus_cm3": 0.0,
+            "net_donor_cm3": -4.2457736407927795e+17
+          }
+        }
+      },
+      "threshold": {
+        "audit": {
+          "triangles": 15368,
+          "area_by_region_um2": {
+            "2": 1.612429002426886,
+            "1": 55.98759103041191
+          }
+        },
+        "summary": {
+          "points": 8157,
+          "nodes": 8157,
+          "triangles": 15368,
+          "regions": 2,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.36238678148947656,
+            6.000000284984708
+          ],
+          "min_edge": 0.0012572722121965345,
+          "min_area": 1.0845993356465601e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "1": {
+              "area": 1.612429002426886,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.36238678148947656,
+                0.35232980735599995
+              ],
+              "triangles": 8963
+            },
+            "3": {
+              "area": 55.98759103041191,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.02016572352658841,
+                6.000000284984708
+              ],
+              "triangles": 6405
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 38573,
+          "boundary_pairs_checked": 944,
+          "triangles": 15368,
+          "boundary_edges": 944
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "1:5": 2.970805981242608e+18,
+            "3:5": 3.4907163195904097e+18
+          }
+        },
+        "device_checks": {}
+      },
+      "gate_oxide": {
+        "audit": {
+          "triangles": 15506,
+          "area_by_region_um2": {
+            "2": 1.1781857161062435,
+            "1": 55.963131379968225
+          }
+        },
+        "summary": {
+          "points": 8253,
+          "nodes": 8253,
+          "triangles": 15506,
+          "regions": 2,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.30329842047649436,
+            6.000000284984708
+          ],
+          "min_edge": 0.001888256520082165,
+          "min_area": 3.40893471967842e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "1": {
+              "area": 1.1781857161062435,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.30329842047649436,
+                0.3531155743985437
+              ],
+              "triangles": 7031
+            },
+            "3": {
+              "area": 55.963131379968225,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.023918569240777288,
+                6.000000284984708
+              ],
+              "triangles": 8475
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 39419,
+          "boundary_pairs_checked": 998,
+          "triangles": 15506,
+          "boundary_edges": 998
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "1:5": 1.9790061757884744e+18,
+            "3:5": 3.442317721006312e+18
+          }
+        },
+        "device_checks": {
+          "field_oxide_um": 0.2960539918752283,
+          "gate_oxide_um": 0.010256866571189663
+        }
+      },
+      "poly": {
+        "audit": {
+          "triangles": 29368,
+          "area_by_region_um2": {
+            "3": 4.253150600300305,
+            "1": 55.96313137996809,
+            "2": 1.1781857161062477
+          }
+        },
+        "summary": {
+          "points": 15124,
+          "nodes": 15124,
+          "triangles": 29368,
+          "regions": 3,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.703272016835399,
+            6.000000284984708
+          ],
+          "min_edge": 0.0010330710050789537,
+          "min_area": 3.40893471967842e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "4": {
+              "area": 4.253150600300305,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.703272016835399,
+                0.03153916168230353
+              ],
+              "triangles": 13860
+            },
+            "3": {
+              "area": 55.96313137996809,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.023918569240777288,
+                6.000000284984708
+              ],
+              "triangles": 8475
+            },
+            "1": {
+              "area": 1.1781857161062477,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.30329842047649436,
+                0.3531155743985437
+              ],
+              "triangles": 7033
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 73213,
+          "boundary_pairs_checked": 878,
+          "triangles": 29368,
+          "boundary_edges": 878
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "4:5": 0.0,
+            "3:5": 3.442317721006312e+18,
+            "1:5": 1.9790081782972275e+18
+          }
+        },
+        "device_checks": {}
+      },
+      "gate": {
+        "audit": {
+          "triangles": 16250,
+          "area_by_region_um2": {
+            "3": 0.19995260304602808,
+            "1": 55.96313137996812,
+            "2": 1.178185716098812
+          }
+        },
+        "summary": {
+          "points": 8624,
+          "nodes": 8624,
+          "triangles": 16250,
+          "regions": 3,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.38625599700026214,
+            6.000000284984708
+          ],
+          "min_edge": 0.001888256520082165,
+          "min_area": 3.40893471967842e-06,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "4": {
+              "area": 0.19995260304602808,
+              "bbox": [
+                4.750000080093741,
+                5.2499998128041625,
+                -0.38625599700026214,
+                0.013662067885888973
+              ],
+              "triangles": 740
+            },
+            "3": {
+              "area": 55.96313137996812,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.023918569240777288,
+                6.000000284984708
+              ],
+              "triangles": 8475
+            },
+            "1": {
+              "area": 1.178185716098812,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.30329842047649436,
+                0.3531155743985437
+              ],
+              "triangles": 7035
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 40354,
+          "boundary_pairs_checked": 996,
+          "triangles": 16250,
+          "boundary_edges": 996
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "4:5": 0.0,
+            "3:5": 3.442317721006312e+18,
+            "1:5": 1.9790178563852705e+18
+          }
+        },
+        "device_checks": {
+          "gate_length_um": 0.4999997327104211,
+          "gate_dielectric_um": 0.010256866571189663,
+          "gate_oxide_material_probes": [
+            {
+              "x_um": 4.8000000533647835,
+              "oxide_thickness_um": 0.01025676580213607
+            },
+            {
+              "x_um": 4.875000013271347,
+              "oxide_thickness_um": 0.010256851472578304
+            },
+            {
+              "x_um": 4.999999946448952,
+              "oxide_thickness_um": 0.010256866571460592
+            },
+            {
+              "x_um": 5.124999879626557,
+              "oxide_thickness_um": 0.010256927731136458
+            },
+            {
+              "x_um": 5.19999983953312,
+              "oxide_thickness_um": 0.010256787423828075
+            }
+          ]
+        }
+      },
+      "reox": {
+        "audit": {
+          "triangles": 25860,
+          "area_by_region_um2": {
+            "1": 55.847659534893246,
+            "3": 0.19995262265339947,
+            "2": 1.4322286984125792,
+            "4": 0.002576877390300055
+          }
+        },
+        "summary": {
+          "points": 13641,
+          "nodes": 13641,
+          "triangles": 25860,
+          "regions": 4,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.40461109165335074,
+            6.000000284984708
+          ],
+          "min_edge": 1.1368683772161603e-09,
+          "min_area": 3.3087224502121107e-16,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "3": {
+              "area": 55.847659534893246,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.023983955088624498,
+                6.000000284984708
+              ],
+              "triangles": 8833
+            },
+            "4": {
+              "area": 0.19995262265339947,
+              "bbox": [
+                4.750000080093741,
+                5.2499998128041625,
+                -0.40291310142492875,
+                0.013583297686636797
+              ],
+              "triangles": 1668
+            },
+            "1": {
+              "area": 1.434805575802878,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.40461109165335074,
+                0.35826455132337287
+              ],
+              "triangles": 15359
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 68286,
+          "boundary_pairs_checked": 1420,
+          "triangles": 25860,
+          "boundary_edges": 1420
+        },
+        "chemistry": {
+          "species_checked": [
+            5
+          ],
+          "inventory_by_material_species": {
+            "3:5": 3.3087024127096586e+18,
+            "4:5": 91364385327609.72,
+            "1:5": 2.1062030966634936e+18
+          }
+        },
+        "device_checks": {}
+      },
+      "ldd": {
+        "audit": {
+          "triangles": 25504,
+          "area_by_region_um2": {
+            "3": 0.19995262265339903,
+            "1": 55.84765953489342,
+            "2": 1.4322286984125736,
+            "4": 0.002576877390300056
+          }
+        },
+        "summary": {
+          "points": 13463,
+          "nodes": 13463,
+          "triangles": 25504,
+          "regions": 4,
+          "bbox": [
+            0.0,
+            9.500000160187483,
+            -0.40461109165335074,
+            6.000000284984708
+          ],
+          "min_edge": 0.0005023339971994264,
+          "min_area": 1.3568335537104204e-07,
+          "missing_tri_vertices": 0,
+          "materials": {
+            "4": {
+              "area": 0.19995262265339903,
+              "bbox": [
+                4.750000080093741,
+                5.2499998128041625,
+                -0.40291310142492875,
+                0.013583297686636797
+              ],
+              "triangles": 1668
+            },
+            "3": {
+              "area": 55.84765953489342,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                0.023983955088624498,
+                6.000000284984708
+              ],
+              "triangles": 8833
+            },
+            "1": {
+              "area": 1.4348055758028713,
+              "bbox": [
+                0.0,
+                9.500000160187483,
+                -0.40461109165335074,
+                0.35826455132337287
+              ],
+              "triangles": 15003
+            }
+          }
+        },
+        "partition": {
+          "triangle_pairs_checked": 66521,
+          "boundary_pairs_checked": 1420,
+          "triangles": 25504,
+          "boundary_edges": 1420
+        },
+        "chemistry": {
+          "species_checked": [
+            3,
+            5
+          ],
+          "inventory_by_material_species": {
+            "4:3": 1.922458696088677e+17,
+            "4:5": 91364385327609.72,
+            "3:3": 1.6909615286910702e+18,
+            "3:5": 3.3087024127096586e+18,
+            "1:3": 6.998424567656984e+17,
+            "1:5": 2.1062020618262492e+18
+          }
+        },
+        "device_checks": {}
+      }
+    },
+    "errors": [
+      "simulator reported a command or mesh error",
+      "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/advcmos_nmos/nmos/spacers.str'",
+      "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/advcmos_nmos/nmos/source_drain.str'",
+      "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/advcmos_nmos/nmos/annealed.str'",
+      "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/advcmos_nmos/nmos/contacts.str'",
+      "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/advcmos_nmos/nmos/metal1.str'"
+    ],
+    "elapsed_seconds": 1072.0136091039749,
+    "returncode": -6,
+    "passed": false
+  }
+]

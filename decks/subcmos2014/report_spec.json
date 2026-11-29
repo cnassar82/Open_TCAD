@@ -1,6 +1,6 @@
 {
  "title": "RIT Sub-CMOS (SubCmos2014, 0.5 um lambda) process flow",
- "pdf": "rit_process/SubCmos2014_0p5um.pdf",
+ "pdf": "process_flows/RIT/SubCmos2014_0p5um.pdf",
  "pdf_note": "RIT slides by Dr. Lynn Fuller (September 10, 2015). Page numbers count the cover as page 1. Nominal values are the slide targets; the simulator grows oxides from the furnace recipes rather than forcing them, so deviations measure the model and recipe translation, not a fit.",
  "layout": "Assumed masks (the PDF has drawings, not coordinates): 10 um wide, 8 um deep cut; active island x=3-9, body-tie island x=0.5-2, gate x=5.5-6.5; contacts at x=1.25 (body), 4.25 (source), 6 (gate), 7.75 (drain).",
  "zoom": [

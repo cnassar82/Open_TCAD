@@ -1,0 +1,190 @@
+{
+  "nmos": {
+    "gate_oxide_material_validation": {
+      "passed": true,
+      "probes": [
+        {
+          "x_um": 5.599999974947423,
+          "oxide_thickness_um": 0.02189587137504373
+        },
+        {
+          "x_um": 5.74999998207204,
+          "oxide_thickness_um": 0.019916304579150418
+        },
+        {
+          "x_um": 5.999999993946403,
+          "oxide_thickness_um": 0.019531628945426593
+        },
+        {
+          "x_um": 6.250000005820766,
+          "oxide_thickness_um": 0.0197436774501914
+        },
+        {
+          "x_um": 6.400000012945384,
+          "oxide_thickness_um": 0.021144719623751196
+        }
+      ]
+    },
+    "diagnostic_only": false,
+    "input_structure": "/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/ucb_electrical/process/nmos/metal1.str",
+    "input_sha256": "e0d1c6d45fc8c59a5761ebd39cbd011225f3a0f7f4400eca4cfc48d754b57845",
+    "tif_sha256": "67c4c448bfe51c05a6d8bd68d3f0a90276f56480f5f1af81fd3813306ab941df",
+    "counts": {
+      "nodes": 19173,
+      "triangles": 37729,
+      "edges": 2235,
+      "body_edges": 0
+    },
+    "contacts": {
+      "Body": {
+        "region": 6,
+        "original_region": 7,
+        "bounds_um": [
+          0.4999999873689376,
+          1.9999999494757503,
+          -1.5321890532504767,
+          0.3766080044442788
+        ]
+      },
+      "Source": {
+        "region": 7,
+        "original_region": 8,
+        "bounds_um": [
+          3.3999999868683517,
+          5.0000002374872565,
+          -1.5332820476032794,
+          0.1931133374455385
+        ]
+      },
+      "Gate": {
+        "region": 8,
+        "original_region": 9,
+        "bounds_um": [
+          5.2499998128041625,
+          6.750000175088644,
+          -1.6296509420499206,
+          -0.3123524584225379
+        ]
+      },
+      "Drain": {
+        "region": 9,
+        "original_region": 10,
+        "bounds_um": [
+          6.99999975040555,
+          8.800000068731606,
+          -1.5329830057453364,
+          0.19390599845792167
+        ]
+      }
+    },
+    "merged_poly_region": 3,
+    "poly_metal_shared_edges": 22,
+    "gate_work_function_eV": 4.17,
+    "width_um": 1.0,
+    "temperature_K": 300.0,
+    "fixed_interface_charge_cm2": 10000000000.0,
+    "drain_bias_V": 0.025,
+    "active_dopants": true,
+    "assumptions": [
+      "Ideal degenerate n+ poly gate on both devices (4.17 eV)",
+      "Active B/P profiles; fully ionized fixed dopants",
+      "Lucent mobility; Fermi statistics",
+      "Fixed interface charge QF=1e+10 cm^-2 (fitted to RIT Vt); no interface traps",
+      "One micron device width (UCB devices W=10 um: scale currents by 10)"
+    ]
+  },
+  "pmos": {
+    "gate_oxide_material_validation": {
+      "passed": true,
+      "probes": [
+        {
+          "x_um": 5.599999974947423,
+          "oxide_thickness_um": 0.026794617966166667
+        },
+        {
+          "x_um": 5.74999998207204,
+          "oxide_thickness_um": 0.02112563475996676
+        },
+        {
+          "x_um": 5.999999993946403,
+          "oxide_thickness_um": 0.01976831508772925
+        },
+        {
+          "x_um": 6.250000005820766,
+          "oxide_thickness_um": 0.02112164710047787
+        },
+        {
+          "x_um": 6.400000012945384,
+          "oxide_thickness_um": 0.02670488466521448
+        }
+      ]
+    },
+    "diagnostic_only": false,
+    "input_structure": "/home/chris/Open_TCAD/suprem4/experiments/m24_implant_20261129/ucb_electrical/process/pmos/metal1.str",
+    "input_sha256": "54932007ec81b5774701ae4fd8f7d62fb5f6c1bdc845fbd114820da09a63d2ac",
+    "tif_sha256": "e833df5f2c2eb4dc855dc49dfcf19724eb4573ed0a0c75f5cdeeedb882da26cf",
+    "counts": {
+      "nodes": 29846,
+      "triangles": 59051,
+      "edges": 2717,
+      "body_edges": 0
+    },
+    "contacts": {
+      "Body": {
+        "region": 7,
+        "original_region": 8,
+        "bounds_um": [
+          0.4999999873689376,
+          1.9999999494757503,
+          -1.347544020973146,
+          0.5562750084209256
+        ]
+      },
+      "Source": {
+        "region": 8,
+        "original_region": 9,
+        "bounds_um": [
+          3.3999999868683517,
+          5.0000002374872565,
+          -1.343238982371986,
+          0.3653849853435531
+        ]
+      },
+      "Gate": {
+        "region": 6,
+        "original_region": 7,
+        "bounds_um": [
+          5.2499998128041625,
+          6.750000175088644,
+          -1.4402270608115941,
+          -0.12909399629279505
+        ]
+      },
+      "Drain": {
+        "region": 9,
+        "original_region": 10,
+        "bounds_um": [
+          6.99999975040555,
+          8.800000068731606,
+          -1.3432100240606815,
+          0.3655529872048646
+        ]
+      }
+    },
+    "merged_poly_region": 2,
+    "poly_metal_shared_edges": 36,
+    "gate_work_function_eV": 4.17,
+    "width_um": 1.0,
+    "temperature_K": 300.0,
+    "fixed_interface_charge_cm2": 10000000000.0,
+    "drain_bias_V": -0.025,
+    "active_dopants": true,
+    "assumptions": [
+      "Ideal degenerate n+ poly gate on both devices (4.17 eV)",
+      "Active B/P profiles; fully ionized fixed dopants",
+      "Lucent mobility; Fermi statistics",
+      "Fixed interface charge QF=1e+10 cm^-2 (fitted to RIT Vt); no interface traps",
+      "One micron device width (UCB devices W=10 um: scale currents by 10)"
+    ]
+  }
+}

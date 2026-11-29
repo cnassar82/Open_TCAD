@@ -1,5 +1,5 @@
 {
- "source": "UCB_process/ERL-00-61.pdf (UCB/ERL M00/61, Appendix A process v5.0)",
+ "source": "process_flows/UCB/ERL-00-61.pdf (UCB/ERL M00/61, Appendix A process v5.0)",
  "gate_length_um": 1.0,
  "substrate_boron_cm3": 450000000000000.0,
  "poly_phosphorus_cm3": 1.5e+20,

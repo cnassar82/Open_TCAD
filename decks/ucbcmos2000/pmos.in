@@ -1,5 +1,5 @@
 # UCB Microlab CMOS baseline (ERL M00/61, process v5.0): PMOS cut.
-# Source: UCB_process/ERL-00-61.pdf; see README.md for the assumptions.
+# Source: process_flows/UCB/ERL-00-61.pdf; see README.md for the assumptions.
 # 1 um drawn gate (Table 3 devices W/L = 10/1); assumed 2D masks.
 option quiet
 method fermi vertical grid.oxide=0.04
@@ -35,7 +35,7 @@ deposit nitride thick=0.1 divisions=4
 # App. A 3.0-4.0: NWELL photo, plasma nitride etch
 etch nitride all
 # App. A 5.0: n-well implant
-implant phosphorus dose=4e+12 energy=80 pearson
+implant phosphorus dose=4e+12 energy=80 dualpearson angle=7 rotation=30
 structure outfile=nitride_mask.str
 # App. A 6.4: n-well cover oxidation
 diffuse time=30 temp=950 dryo2
@@ -46,7 +46,7 @@ diffuse time=20 temp=950 nitrogen continue
 etch oxide dry thick=0.005
 etch nitride all
 # App. A 8.0: p-well implant, self-aligned (n-well cover oxide masks)
-implant boron dose=3e+12 energy=80 pearson
+implant boron dose=3e+12 energy=80 dualpearson angle=7 rotation=30
 structure outfile=nwell_cover.str
 # App. A 9.3: well drive-in
 diffuse time=7.5 temp=773.125 nitrogen
@@ -94,7 +94,7 @@ etch continue x=9 y=1
 etch continue x=10.1 y=1
 etch done x=10.1 y=-5
 # App. A 15.0-16.0: n-well field implant
-implant phosphorus dose=3e+12 energy=40 pearson
+implant phosphorus dose=3e+12 energy=40 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=locos_mask.str
 # Stress coefficients from SUPREM example 9, not calibrated to this process.
@@ -118,9 +118,10 @@ diffuse time=30 temp=950 dryo2
 diffuse time=30 temp=950 nitrogen continue
 structure outfile=sacrificial.str
 # App. A 23.0(1): p-channel punch-through
-implant phosphorus dose=1e+12 energy=190 pearson
+# phosphorus 190 keV is outside the dual-Pearson table: single Pearson
+implant phosphorus dose=1e+12 energy=190 pearson angle=7 rotation=30
 # App. A 23.0(2): p-channel threshold adjust
-implant boron dose=2.4e+12 energy=20 pearson
+implant boron dose=2.4e+12 energy=20 dualpearson angle=7 rotation=30
 structure outfile=threshold.str
 # App. A 24.3: 10:1 HF until dewet (~1 min): sacrificial oxide cleared
 etch oxide dry thick=0.025
@@ -145,7 +146,7 @@ etch continue x=0.5 y=1
 etch continue x=2 y=1
 etch done x=2 y=-5
 # App. A 30.0-31.0: N+ S/D implant (self-aligned to the gate)
-implant arsenic dose=5e+15 energy=100 pearson
+implant arsenic dose=5e+15 energy=100 dualpearson angle=7 rotation=30
 etch photoresist all
 # App. A 32.4: N+ S/D anneal
 diffuse time=30 temp=900 nitrogen
@@ -155,7 +156,7 @@ etch continue x=3 y=1
 etch continue x=9 y=1
 etch done x=9 y=-5
 # App. A 33.0-34.0: P+ S/D implant
-implant boron dose=5e+15 energy=20 pearson
+implant boron dose=5e+15 energy=20 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=source_drain.str
 # App. A 35.3: 700 nm PSG at 450 C (phosphorus in the glass not modelled)

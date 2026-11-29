@@ -1,0 +1,14 @@
+option quiet
+line x loc=0 spac=0.02 tag=left
+line x loc=1.0 spac=0.02 tag=right
+line y loc=-0.01 spac=0.001 tag=otop
+line y loc=0 spac=0.001 tag=top
+line y loc=0.3 spac=0.004
+line y loc=1.0 spac=0.05 tag=bottom
+region oxide xlo=left xhi=right ylo=otop yhi=top
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=otop yhi=otop
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=1e10 orient=100
+implant arsenic dose=1e15 energy=30 pearson angle=30 rotation=0 
+structure outfile=scr_a30.str

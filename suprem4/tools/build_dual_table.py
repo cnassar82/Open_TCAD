@@ -11,10 +11,16 @@ Sources:
   Lateral straggle (not in the paper): TRIM, tilt 7 deg (tools/srim_tables.py grid,
     build/srim_trim_tables), both components.
 
-The paper's moments are SIMS depths at 7 deg tilt; the table stores lengths along the
-beam (divided by cos 7 deg), since SUPREM rotates the profile by the implant `angle`.
+  P, As into (100) Si, tilts 0-10 deg, rotations 0-45 deg, doses 1e13-8e15 cm-2:
+    the University of Texas dual-Pearson tables (SIMS-fitted, same model and group as
+    Tasch 1989), read with --ut ION=FILE from their table format (see read_ut).
+  Lateral straggle: TRIM at normal incidence for these (the tables have none).
 
-    build_dual_table.py [--trim build/srim_trim_tables] [--out data/sup4gs.dual]
+The moments are SIMS depths at the implant tilt; the table stores lengths along the
+beam (divided by cos tilt), and the implant (imp_setprs.c) takes them back to the
+vertical for the tilt of the implant.
+
+    build_dual_table.py [--trim build/srim_trim_tables] [--out data/sup4gs.dual] [--ut P=FILE --ut As=FILE]
 """
 from __future__ import annotations
 
@@ -89,10 +95,47 @@ def trim_lateral(trim: Path, ion: str, e: float) -> float:
     return interp_log(e, [r["energy_keV"] for r in recs], [r["lateral_um"] for r in recs])
 
 
+def trim_lateral0(trim: Path, ion: str, e: float) -> float:
+    recs = [r for r in json.loads((trim / f"{ion}_Si.json").read_text()) if r.get("tilt_deg", 0.0) == 0.0]
+    recs.sort(key=lambda r: r["energy_keV"])
+    return interp_log(e, [r["energy_keV"] for r in recs], [r["lateral_um"] for r in recs])
+
+
+def read_ut(path: Path):
+    """University of Texas dual-Pearson table: comment lines start with '*' or '#'; four
+    header lines 'n v1 .. vn' give the energies (keV), tilts and rotations (deg) and doses
+    (cm-2); then, energy outermost, then tilt, then rotation, one block per point: an
+    address line 'MAT  E<tt><rr>.' (material 1 = crystalline silicon) followed by one row
+    per dose: Rp1 dRp1 gamma1 beta1  Rp2 dRp2 gamma2 beta2  ratio (um; ratio = fraction of
+    the dose in the first component), all from SIMS depth profiles.  Yields
+    (E, tilt, rot, dose, [9 values])."""
+    toks = []
+    for line in path.read_text(errors="replace").splitlines():
+        if not line.strip() or line.lstrip()[0] in "*#":
+            continue
+        toks.append(line.split())
+    hdr = [[float(x) for x in t[1:1 + int(t[0])]] for t in toks[:4]]
+    es, tilts, rots, doses = hdr
+    k = 4
+    for e in es:
+        for t in tilts:
+            for r in rots:
+                mat, addr = toks[k][0], toks[k][1].rstrip(".")
+                if mat != "1" or int(addr[-4:-2]) != int(t) or int(addr[-2:]) != int(r) \
+                        or abs(float(addr[:-4]) - e) > 1e-9:
+                    raise ValueError(f"{path}: block {k}: address {toks[k]} is not E={e} tilt={t} rot={r}")
+                for j, d in enumerate(doses):
+                    v = [float(x) for x in toks[k + 1 + j][:9]]
+                    yield e, t, r, d, v
+                k += 1 + len(doses)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--trim", type=Path, default=ROOT / "build/srim_trim_tables")
     ap.add_argument("--out", type=Path, default=ROOT / "data/sup4gs.dual")
+    ap.add_argument("--ut", action="append", default=[], metavar="ION=FILE",
+                    help="University of Texas dual-Pearson table for ION (P, As)")
     a = ap.parse_args()
     c = 1.0 / math.cos(math.radians(TILT))
     lines = ["# Dual-Pearson implant table for SUPREM-IV (format: doc/dual_pearson.md).",
@@ -112,6 +155,17 @@ def main():
                 lines.append(f"{ion:<4} Si {TILT:g} {ROT:g} {e:g} {dose:.3g}  "
                              + " ".join(f"{x:.5g}" for x in v) + f"  {r:.4f}  {lat:.5f} {lat:.5f}")
                 n += 1
+    for spec in a.ut:
+        ion, path = spec.split("=", 1)
+        lines.append(f"# {ion}: University of Texas dual-Pearson table (SIMS fits), lengths along the beam;"
+                     " lateral straggle: TRIM, normal incidence")
+        for e, t, r, dose, v in read_ut(Path(path)):
+            cb = 1.0 / math.cos(math.radians(t))
+            lat = trim_lateral0(a.trim, ion, e)
+            w = [v[0] * cb, v[1] * cb, v[2], v[3], v[4] * cb, v[5] * cb, v[6], v[7]]
+            lines.append(f"{ion:<4} Si {t:g} {r:g} {e:g} {dose:.3g}  "
+                         + " ".join(f"{x:.5g}" for x in w) + f"  {v[8]:.4f}  {lat:.5f} {lat:.5f}")
+            n += 1
     a.out.write_text("\n".join(lines) + "\n")
     print(f"{n} records -> {a.out}")
 

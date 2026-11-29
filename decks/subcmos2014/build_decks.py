@@ -2,6 +2,9 @@
 """Generate isolated NMOS/PMOS process cuts from RIT Sub-CMOS slides.
 All lengths are microns. Mask coordinates are assumed, not extracted artwork.
 """
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))
+from implant_model import implant_lines  # noqa: E402
 import argparse
 import json
 import math
@@ -20,7 +23,7 @@ class Deck:
         self.blanket_vt_dose = blanket_vt_dose
         self.post_locos_model = post_locos_model
         self.lines = [f'# RIT Sub-CMOS 2014: {device.upper()}, isolated well cross-section.',
-                      '# Source: rit_process/SubCmos2014_0p5um.pdf; see README.md.',
+                      '# Source: process_flows/RIT/SubCmos2014_0p5um.pdf; see README.md.',
                       '# 1 um drawn gate (0.5 um layout lambda); assumed 2D masks.',
                       'option quiet', 'method fermi vertical grid.oxide=0.04',
                       # P diffusivity in SiO2: TSUPREM-4 2002.4 default (Table A-3,
@@ -44,7 +47,7 @@ class Deck:
                  'deposit photoresist thick=1.5 divisions=6')
         for lo, hi in windows: self.cut('photoresist',lo,hi)
     def implant(self, ion, dose, energy):
-        self.add(f'implant {ion} dose={dose:g} energy={energy:g} pearson')
+        self.add(*implant_lines(ion, dose, energy))
     def recipe(self, name, page, target, ramp_up, soak, cool, gas,
                anneal=5, flood=0, ramp_gas=None, pull=15):
         self.add(f'# PDF p.{page}: {name}; ramps discretized in <=50 C intervals.')
@@ -195,7 +198,7 @@ def main():
                         help='write a separate deck variant without replacing the main decks')
     args=parser.parse_args()
     output=args.output.resolve();output.mkdir(parents=True,exist_ok=True)
-    metadata={'source':'rit_process/SubCmos2014_0p5um.pdf','pwell_variant':args.pwell,
+    metadata={'source':'process_flows/RIT/SubCmos2014_0p5um.pdf','pwell_variant':args.pwell,
               'gate_length_um':1.0,'post_locos_model':args.post_locos_model,
               'pmos_vt_dose_cm2':args.pmos_vt_dose,'pmos_vt_energy_keV':args.pmos_vt_energy,
               'blanket_vt_dose_cm2':args.blanket_vt_dose,

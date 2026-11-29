@@ -1,5 +1,5 @@
 # RIT Advanced CMOS 2014: NMOS, isolated well cross-section.
-# Source: rit_process/AdvCmos2014_0p25um.pdf; see README.md.
+# Source: process_flows/RIT/AdvCmos2014_0p25um.pdf; see README.md.
 # 0.5 um drawn poly gate (0.25 um lambda); assumed 2D masks.
 option quiet
 method fermi vertical grid.oxide=0.02
@@ -101,7 +101,7 @@ diffuse time=9.166666667 temp=875 nitrogen continue
 diffuse time=9.166666667 temp=825 nitrogen continue
 diffuse time=12 temp=800 nitrogen continue
 structure outfile=recessed_oxide.str
-implant boron dose=8e+13 energy=80 pearson
+implant boron dose=8e+13 energy=80 dualpearson angle=7 rotation=30
 # PDF p.40: hot phosphoric acid nitride strip.
 etch nitride all
 # PDF p.43: well drive, recipe 11; ramps discretized in <=50 C intervals.
@@ -123,7 +123,7 @@ diffuse time=10 temp=875 nitrogen continue
 diffuse time=10 temp=825 nitrogen continue
 diffuse time=12 temp=800 nitrogen continue
 structure outfile=wells.str
-implant boron dose=3e+12 energy=30 pearson
+implant boron dose=3e+12 energy=30 dualpearson angle=7 rotation=30
 structure outfile=threshold.str
 etch oxide dry thick=0.06
 # PDF p.58: 100 A N2O gate oxide, recipe 213; ramps discretized in <=50 C intervals.
@@ -163,7 +163,7 @@ etch photoresist start x=1.9 y=-5
 etch continue x=1.9 y=1
 etch continue x=8.5 y=1
 etch done x=8.5 y=-5
-implant phosphorus dose=4e+13 energy=60 pearson
+implant phosphorus dose=4e+13 energy=60 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=ldd.str
 deposit nitride thick=0.35 divisions=10 space=0.03
@@ -174,14 +174,14 @@ etch photoresist start x=1.9 y=-5
 etch continue x=1.9 y=1
 etch continue x=8.5 y=1
 etch done x=8.5 y=-5
-implant phosphorus dose=4e+15 energy=60 pearson
+implant phosphorus dose=4e+15 energy=60 dualpearson angle=7 rotation=30
 etch photoresist all
 deposit photoresist file=resist_top.dat divisions=8
 etch photoresist start x=0.3 y=-5
 etch continue x=0.3 y=1
 etch continue x=1.5 y=1
 etch done x=1.5 y=-5
-implant boron dose=4e+15 energy=50 pearson
+implant boron dose=4e+15 energy=50 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=source_drain.str
 # PDF p.95: D/S anneal, recipe 284; ramps discretized in <=50 C intervals.

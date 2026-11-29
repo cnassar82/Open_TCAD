@@ -1,0 +1,16 @@
+option quiet
+line x loc=0 spac=0.01 tag=left
+line x loc=1.0 spac=0.01 tag=right
+line y loc=0 spac=0.002 tag=top
+line y loc=0.3 spac=0.005
+line y loc=1.0 spac=0.05 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=1e10 orient=100
+deposit oxide thick=0.01 divisions=4
+deposit poly thick=0.2 divisions=10
+etch poly left p1.x=0.4
+etch poly right p1.x=0.6
+implant arsenic dose=1e15 energy=30 pearson angle=0 rotation=0
+structure outfile=g_0.str

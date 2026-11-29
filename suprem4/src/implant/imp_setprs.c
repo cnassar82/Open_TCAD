@@ -26,6 +26,13 @@
  */
 #define S3_BF2  6
 
+/* straggle of a distribution with independent depth (sig) and lateral (lat) spreads,
+ * seen along a direction at angle a from the beam */
+static double proj_sig(double a, double sig, double lat)
+{
+    return sqrt( cos(a)*cos(a) * sig*sig + sin(a)*sin(a) * lat*lat );
+}
+
 /* "setprs" : get Pearson constants for given ion/matterial/energy */
 int
 setprs(ion, mat, energy, cvals)
@@ -36,6 +43,7 @@ setprs(ion, mat, energy, cvals)
 	{
 
 	double	 rang, sigp, gam1, kurt, later ;
+	int	 from_dual_table = 0 ;
 	int	 ierr ;
 	int	 ion4 = ion, mat4 = mat ;	/* SUPREM-IV numbers, before the table mapping */
 
@@ -124,7 +132,54 @@ setprs(ion, mat, energy, cvals)
 		rang = d.rp[imp_comp]; sigp = d.sig[imp_comp];
 		gam1 = d.gam[imp_comp]; kurt = d.kurt[imp_comp];
 		later = d.lat[imp_comp];
+		from_dual_table = 1;
 	    }
+	}
+
+	/* Tilted beam (2026-11-29).  The implant (pearson.c) gives a node the profile of
+	 * its own depth along the in-plane beam direction e below its entry point, times
+	 * a lateral weight across e; the mesh is turned by the in-plane angle
+	 * p = atan(tan t cos r) (tilt t, rotation r from the cut).  The moments along e
+	 * are set so that a flat wafer gets the vertical profile V(t) of a beam at tilt t
+	 * and a mask edge the lateral spread S_x along the cut:
+	 *     Rp_e = Rp_v / cos p,  dRp_e = dRp_v / cos p,  lat_e = S_x cos p.
+	 * V(t) and the lateral spreads at tilt come from the tilt table where it has the
+	 * ion and material (imp_tilt.c, ratios to normal incidence); otherwise from the
+	 * normal-incidence moments projected as for independent depth and lateral
+	 * spreads: Rp_v = Rp cos t, dRp_v^2 = cos^2 t dRp^2 + sin^2 t lat^2, and along
+	 * the tilt plane / normal to it  S_tp^2 = sin^2 t dRp^2 + cos^2 t lat^2,
+	 * S_n = lat.  The dual-Pearson silicon table holds moments along the beam taken
+	 * from SIMS at tilt (vertical / cos t), so there V = moments x cos t, unmixed. */
+	if ( imp_tilt_deg != 0.0 ) {
+	    double t = imp_tilt_deg * PI / 180.0, r = imp_rot_deg * PI / 180.0;
+	    double p = atan( tan(t) * cos(r) );
+	    double rv, sv, stp, sn, sx;
+	    struct tilt_factors tf;
+	    if ( from_dual_table ) {
+		rv = rang * cos(t); sv = sigp * cos(t); stp = later; sn = later;
+	    }
+	    else if ( imp_tilt_factors(ion4, mat4, energy, imp_tilt_deg, &tf) == 0 ) {
+		rv = rang * tf.rp; sv = sigp * tf.sig;
+		gam1 += tf.dgam; kurt += tf.dbeta;
+		stp = later * tf.lat_tp; sn = later * tf.lat_n;
+		if ( tf.tilt_used < fabs(imp_tilt_deg) ) {
+		    /* above the table: continue with the projection from its last tilt */
+		    double u = tf.tilt_used * PI / 180.0;
+		    rv *= cos(t) / cos(u);
+		    sv *= proj_sig(t, sigp, later) / proj_sig(u, sigp, later);
+		    stp *= proj_sig(PI/2 - t, sigp, later) / proj_sig(PI/2 - u, sigp, later);
+		}
+	    }
+	    else {
+		rv = rang * cos(t);
+		sv = proj_sig(t, sigp, later);
+		stp = proj_sig(PI/2 - t, sigp, later);
+		sn = later;
+	    }
+	    sx = sqrt( cos(r)*cos(r) * stp*stp + sin(r)*sin(r) * sn*sn );
+	    rang = rv / cos(p);
+	    sigp = sv / cos(p);
+	    later = sx * cos(p);
 	}
 
 	/*We found the data, but before we leave, we munge it up a bit */

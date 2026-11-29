@@ -1,0 +1,80 @@
+# Literature
+
+This is the list of published sources the code, data and decks depend on. The
+`literature/` folder (local, excluded from git) holds personal copies of some papers,
+their extracted text (`literature/text/`) and figure crops (`literature/img/`). The PDFs
+are not committed; this list says where to get them. The process-flow documents the
+decks are built from are in git, in `process_flows/`.
+
+Each entry gives what it is used for and where; "local" means a copy is in
+`literature/`.
+
+## Implant tables and models
+
+| Reference | Used for | Where |
+|---|---|---|
+| A. F. Tasch, H. Shin, C. Park, J. Alvis, S. Novak, "An improved approach to accurately model shallow B and BF2 implants in silicon", J. Electrochem. Soc. 136, 810–814 (1989). Local: `8903_JECS_DualPearson.pdf` | B and BF2 dual-Pearson moments (Tables I–II) and dose ratios (Figs. 5, 7); Fig. 4 SIMS for validation | `data/sup4gs.dual`, `tools/build_dual_table.py`, `doc/dual_pearson.md` |
+| University of Texas at Austin dual-Pearson implant tables (Tasch group; SIMS fits in (100) Si over energy, tilt 0–10°, rotation 0–45° and dose) | P and As dual-Pearson data | `data/sup4gs.dual` (converted with `tools/build_dual_table.py --ut`) |
+| K. Suzuki, R. Sudo, Y. Tada, M. Tomotani, T. Feudel, W. Fichtner, "Comprehensive analytical expression for dose dependent ion-implanted impurity concentration profiles", Solid-State Electron. 42, 1671–1678 (1998). Local: `suzuki1998.pdf` | Planned cross-check for the P, As and Sb channeling tails | `doc/dual_pearson.md` |
+| C. Park et al., J. Electron. Mater. (1994): As dual Pearson | Data plan (not yet used) | `doc/dual_pearson.md` |
+| Parab et al. (1995–96): B, BF2 and As at 1–15 keV, 0–10° tilt | Data plan (not yet used) | `doc/dual_pearson.md` |
+| J. F. Ziegler, J. P. Biersack, M. D. Ziegler, SRIM-2013 / TRIM (srim.org) | Single-Pearson moments, lateral straggle, and the tilt table (TRIM at 0, 7, 10 and 30°) | `tools/srim_tables.py`, `data/sup4gs.tilt`, `tools/build_tilt_table.py` |
+
+## Process simulators (manuals)
+
+| Reference | Used for | Where |
+|---|---|---|
+| Synopsys, Taurus TSUPREM-4 User Guide, Z-2007.03 (2007); online copy at [RPI](https://sites.ecse.rpi.edu/courses/S23/ECSE-6300/supplements/TSuprem4_Manual.pdf) | TiSi2 silicide model and defaults (pp. 3-109–3-114, Tables A-3, A-9, A-42); default coefficients | `doc/ucb_cmos180_sti_plan.md` |
+| TSUPREM-4 2002.4, Appendix A (P in SiO2 from Ghezzo & Brown, J. Electrochem. Soc. 120, 146 (1973)) | Phosphorus diffusivity in oxide | docs on diffusion parameters |
+| Synopsys, Sentaurus Process User Guide Y-2006.06, Mesh Generation chapter ([copy](https://dunham.ece.uw.edu/protected/PDFManual/data/sprocess_ug.pdf)) | Conservative field transfer and mesh smoothing | mesh docs |
+| Silvaco, ATLAS User's Manual ([RIT copy](https://ridl.cfd.rit.edu/products/Manuals/Silvaco/atlas_users.pdf)) | Max-gm threshold extraction | electrical docs |
+
+## Oxidation, point defects and diffusion
+
+- **Oxidation:** H. Z. Massoud, J. D. Plummer, E. A. Irene, J. Electrochem. Soc. 132,
+  2685 (1985). The thin-oxide growth regime.
+- **Oxidation-enhanced diffusion (OED):** M. Uematsu, H. Kageshima, K. Shiraishi,
+  J. Appl. Phys. 89, 1948 (2001). The Si emission model and interstitial injection.
+- **Self-diffusion and interstitialcy:**
+  - A. Ural et al., Phys. Rev. Lett. 83, 3454 (1999);
+  - A. Ural et al., Appl. Phys. Lett. 73, 1706 (1998).
+- **Defect kinetics:** J. S. Jeng and S. T. Dunham, J. Appl. Phys. 72, 2049 (1992).
+- **Transient-enhanced diffusion (TED):**
+  - P. A. Stolk et al., J. Appl. Phys. 81, 6031 (1997): TED physics;
+  - C. S. Rafferty et al.: the {311} defect model.
+- **Boron–interstitial clusters:** L. Pelaz et al. and Aboy, Pelaz et al.
+- **End-of-range loops:**
+  - Zographos et al.;
+  - I. Avci et al., J. Appl. Phys. 95, 2452 (2004).
+- **Dopant activation:** Dunham et al.
+
+## Numerics and meshing
+
+- **Robustness of the original code:** Oda et al., IEICE Trans. Electron. E75-C, 150
+  (1992). SUPREM robustness (incompressibility).
+- **Anisotropic mesh metric:** Wessner et al., IEEE Trans. CAD (2006).
+- **Conservative interpolation:**
+  - Farrell et al., conservative interpolation via supermesh construction, Comput.
+    Methods Appl. Mech. Eng. (2009);
+  - Alauzet et al., mesh adaptation and P1-conservative interpolation.
+- **Triangle quadrature:** D. A. Dunavant, Int. J. Numer. Methods Eng. 21, 1129 (1985).
+- **Libraries:** CGAL (Mesh_2, Polygon Mesh Processing), Clipper2, PETSc (SNES, TS).
+  These are software, cited in the code where used.
+
+## Process flows (in git, `process_flows/`)
+
+**RIT** (L. Fuller):
+- `SubCmos2014_0p5um.pdf`;
+- `AdvCmos2014_0p25um.pdf`;
+- `PMOS150.pdf` and `SHORT_CAD_PMOS150.pdf`;
+- the two 100 nm (Leff) CMOS theses.
+
+**UCB:**
+- `ERL-00-61.pdf`: L. Voros, UCB/ERL M00/61 (2000), 1 µm baseline;
+- `baselinerptIV.pdf`: A. Horvath, S. Parsa, H.-Y. Wong, UCB/ERL M05/15 (2005), 0.35 µm
+  with TSUPREM4 and MEDICI decks;
+- `EECS-2008-168.pdf`: L. Petho, A. Pongracz, UCB/EECS-2008-168 (2008), CMOS180 with
+  the STI split.
+
+**RPI:** `FinalProjectReport.pdf`: S. Thayaaparan, "CMOS Process Flow at 180nm, a
+Sentaurus TCAD Study" (2025).

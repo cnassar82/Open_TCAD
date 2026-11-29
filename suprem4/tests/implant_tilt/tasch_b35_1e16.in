@@ -1,0 +1,13 @@
+option quiet
+line x loc=0 spac=0.1 tag=left
+line x loc=0.2 spac=0.1 tag=right
+line y loc=0 spac=0.002 tag=top
+line y loc=1.2 spac=0.005 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=1e10 orient=100
+implant boron dose=1e16 energy=35 dualpearson angle=7 rotation=30
+select z=boron-1e10
+print.1d x.v=0.1
+structure outfile=tasch_b35_1e16.str

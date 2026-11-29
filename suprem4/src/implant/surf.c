@@ -41,10 +41,17 @@ double tr[MAXDIM][MAXDIM];
  *  Original:	MEL	12/86						*
  *									*
  ************************************************************************/
-make_surf( v, ang, lat )
+static int cmp_double( const void *a, const void *b )
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x < y) ? -1 : (x > y);
+}
+
+make_surf( v, ang, lat, reach )
 struct surf_info **v;
 double ang;
-double lat;
+double lat;	/* largest lateral straggle, um */
+double reach;	/* largest ion reach along the beam, um */
 {
     register int i,j,k,in;   /*every routine needs these for indexing*/
     struct line *s;		/*surface list*/
@@ -66,12 +73,6 @@ double lat;
     /* generate a surface description */
     ns = find_surf( &s );
 
-    /*before angular rotation, get the materials at left and right*/
-    lft.rht[0] = lft.lft[0] = pt[ s[0].p ]->cord[0] + ERR;
-    get_mat( &lft, TRUE );
-    rht.lft[0] = rht.rht[0] = pt[ s[ns-1].p ]->cord[0] - ERR;
-    get_mat( &rht, TRUE );
-
     /*translate the mesh onto the new angle coordinates*/
     for(i = 0; i < np; i++) {
 	for(j = 0; j < mode; j++) {
@@ -89,81 +90,151 @@ double lat;
 	return;
     }
 
-    if ( mode != ONED ) {
-	/*copy the line into the surface info structure*/
-	cur = scalloc( struct surf_info, 1 );
-	*v = cur;
-	prev = cur;
-	x = pdist( s[0].p, s[1].p );
-	for(i = 0; i < mode; i++) {
-	    cur->rht[i] = pt[ s[0].p ]->cord[i];
-	    cur->lft[i] = lat * (pt[ s[0].p ]->cord[i] - pt[ s[1].p ]->cord[i])
-			    / x + pt[ s[0].p ]->cord[i];
+    /* 2D (2026-11-29).  The structure is extended beyond both sides of the domain by
+     * pads: the edge column's layer stack, continued horizontally to infinity.  A
+     * flat wafer then receives the same dose everywhere, also next to the sides.
+     *  - the exposed surface is extended over each pad far enough that every beam
+     *    column that can reach the domain starts on it: the ion reach along the beam
+     *    times |sin(ang)|, plus 8 lateral straggles;
+     *  - each column's layer stack is traced through the padded structure, so a
+     *    column that crosses a side wall continues in the pad and a column that
+     *    starts on a pad enters the domain through the side wall.
+     * Lengths: mesh coordinates are cm; lat (straggle) and reach are um. */
+    {
+	double c = tr[0][0], sn = tr[0][1];
+	double x0 = pt[ s[0].p ]->cordo[0], x1 = pt[ s[ns-1].p ]->cordo[0];
+	double W = (reach * fabs(sn) + 8.0 * lat) * 1e-4;   /* pad width, cm */
+	double seg0 = pdist( s[0].p, s[1].p ), seg1 = pdist( s[ns-2].p, s[ns-1].p );
+	double h, P[2][2], Q[2];
+	int npl, npr, side;
+
+	/* pad stacks in the original frame (vertical columns, no beam transform) */
+	for(i = 0; i < np; i++) for(j = 0; j < mode; j++) pt[i]->cord[j] = pt[i]->cordo[j];
+	lft.rht[0] = lft.lft[0] = x0 + 1e-3 * seg0;  get_mat( &lft, FALSE );
+	rht.rht[0] = rht.lft[0] = x1 - 1e-3 * seg1;  get_mat( &rht, FALSE );
+	for(i = 0; i < np; i++) {
+	    pt[i]->cord[0] = XTRAN(pt[i]->cordo[0], pt[i]->cordo[1]);
+	    pt[i]->cord[1] = YTRAN(pt[i]->cordo[0], pt[i]->cordo[1]);
 	}
-    }
 
-    /*build the list*/
-    for(i = 1; i < ns; i++) {
+	/* pad pieces no longer than the end segments or 2 straggles, and at most
+	 * about 100 per pad */
+	h = fmax( 2.0 * lat * 1e-4, W / 100.0 );
+	npl = (int)ceil(W / fmin(h, seg0)); if (npl < 1) npl = 1; if (npl > 400) npl = 400;
+	npr = (int)ceil(W / fmin(h, seg1)); if (npr < 1) npr = 1; if (npr > 400) npr = 400;
 
-	cur = scalloc( struct surf_info, 1 );
-
-	for(j = 0; j < mode; j++) {
-	    cur->lft[j] = pt[ s[i-1].p ]->cord[j];
-	    cur->rht[j] = pt[ s[i].p ]->cord[j];
-	}
-
-	/*set up linked list*/
-	prev->next = cur;
-	prev = cur;
-
-    }
-
-    if (mode != ONED ) {
-	cur = scalloc( struct surf_info, 1 );
-	prev->next = cur;
-	cur->next = NULL;
-	x = pdist( s[ns-2].p, s[ns-1].p );
-	for(i = 0; i < mode; i++) {
-	    cur->rht[i] = lat*(pt[s[ns-1].p]->cord[i]-pt[s[ns-2].p]->cord[i]) / x
-			   + pt[ s[ns-1].p]->cord[i];
-	    cur->lft[i] = pt[ s[ns-1].p ]->cord[i];
-	}
-    }
-
-    prev = NULL;
-    if (mode==ONED)
-	id = 0;
-    else
-	id = 1;
-
-    cur = *v;
-    while ( cur != NULL ) {
-	if ( prev == NULL ) {
-	    atop = 0.5 * (cur->lft[id] + cur->rht[id]);
-	    cur->nmat = lft.nmat;
-	    for(j = 0; j < lft.nmat; j++) {
-		cur->top[j] = lft.top[j] - lft.top[0] + atop;
-		cur->bot[j] = lft.bot[j] - lft.top[0] + atop;
-		cur->mat[j] = lft.mat[j];
+	/* the surface polyline (left pad, mesh surface, right pad) in the rotated frame,
+	 * keeping the segments that face the beam */
+	{
+	    int nseg = 0, nbrk = 0, maxseg = npl + npr + ns;
+	    double (*sg)[4] = malloc( sizeof(double[4]) * maxseg );
+	    double *brk = malloc( sizeof(double) * 2 * maxseg );
+	    for(side = 0; side < 3; side++) {
+		int n = (side == 0) ? npl : (side == 1) ? ns - 1 : npr;
+		for(k = 0; k < n; k++) {
+		    if (side == 1) {
+			for(j = 0; j < 2; j++) {
+			    P[0][j] = pt[ s[k].p ]->cord[j];
+			    P[1][j] = pt[ s[k+1].p ]->cord[j];
+			}
+		    }
+		    else {
+			/* original-frame pad surface points, then rotated */
+			double xa, xb, yt = (side == 0) ? lft.top[0] : rht.top[0];
+			if (side == 0) { xa = x0 - W * (n - k) / n; xb = x0 - W * (n - k - 1) / n; }
+			else           { xa = x1 + W * k / n;       xb = x1 + W * (k + 1) / n; }
+			P[0][0] = XTRAN(xa, yt); P[0][1] = YTRAN(xa, yt);
+			P[1][0] = XTRAN(xb, yt); P[1][1] = YTRAN(xb, yt);
+		    }
+		    if ( !(P[1][0] - P[0][0] > 1e-12) ) continue;          /* faces away */
+		    sg[nseg][0] = P[0][0]; sg[nseg][1] = P[0][1];
+		    sg[nseg][2] = P[1][0]; sg[nseg][3] = P[1][1];
+		    brk[nbrk++] = P[0][0]; brk[nbrk++] = P[1][0];
+		    nseg++;
+		}
 	    }
-	}
-	else if (cur->next == FALSE) {
-	    cur->nmat = rht.nmat;
-	    atop = 0.5 * (cur->lft[id] + cur->rht[id]);
-	    for(j = 0; j < rht.nmat; j++) {
-		cur->top[j] = rht.top[j] - rht.top[0] + atop;
-		cur->bot[j] = rht.bot[j] - rht.top[0] + atop;
-		cur->mat[j] = rht.mat[j];
+	    /* Occlusion: the columns partition the beam-normal axis once.  Over each
+	     * interval between segment end points the source is the segment the beam meets
+	     * first (smallest y').  A surface in a shadow (behind a gate, under an
+	     * overhang) would otherwise be a second source whose column, traced along the
+	     * whole beam line, passes through the shadowing material and counts its flux
+	     * twice. */
+	    qsort( brk, nbrk, sizeof(double), cmp_double );
+	    *v = NULL; prev = NULL;
+	    for(k = 0; k + 1 < nbrk; k++) {
+		double u0 = brk[k], u1 = brk[k+1], um, best = 1e30, f0, f1;
+		int bs = -1;
+		if ( !(u1 - u0 > 1e-12) ) continue;
+		um = 0.5 * (u0 + u1);
+		for(j = 0; j < nseg; j++) {
+		    double y;
+		    if ( um < sg[j][0] || um > sg[j][2] ) continue;
+		    y = sg[j][1] + (um - sg[j][0]) / (sg[j][2] - sg[j][0]) * (sg[j][3] - sg[j][1]);
+		    if ( y < best ) { best = y; bs = j; }
+		}
+		if ( bs < 0 ) continue;
+		f0 = (u0 - sg[bs][0]) / (sg[bs][2] - sg[bs][0]);
+		f1 = (u1 - sg[bs][0]) / (sg[bs][2] - sg[bs][0]);
+		cur = scalloc( struct surf_info, 1 );
+		cur->lft[0] = u0; cur->lft[1] = sg[bs][1] + f0 * (sg[bs][3] - sg[bs][1]);
+		cur->rht[0] = u1; cur->rht[1] = sg[bs][1] + f1 * (sg[bs][3] - sg[bs][1]);
+		if (prev) prev->next = cur; else *v = cur;
+		prev = cur;
 	    }
+	    free( sg ); free( brk );
 	}
-	else if ( cur->lft[0] >= cur->rht[0] ) {
+
+	/* each column's stack along the beam (y' in the rotated frame) */
+	for(cur = *v; cur != NULL; cur = cur->next) {
+	    double u, top[SURF_MAXL], bot[SURF_MAXL], t, b, lo, hi;
+	    int rg[SURF_MAXL], n = 0, p;
+	    if ( cur->lft[0] >= cur->rht[0] ) { cur->nmat = 0; continue; }  /* faces away */
+	    u = 0.5 * (cur->lft[0] + cur->rht[0]);
+	    get_mat( cur, FALSE );                                  /* inside the mesh */
+	    for(j = 0; j < cur->nmat && n < SURF_MAXL; j++, n++) {
+		top[n] = cur->top[j]; bot[n] = cur->bot[j]; rg[n] = cur->mat[j];
+	    }
+	    /* pads: original x = c u - sn y'; layer y in [t, b] <=> y' in [(t - sn u)/c, (b - sn u)/c] */
+	    for(side = 0; side < 2; side++) {
+		struct surf_info *ps = side ? &rht : &lft;
+		double xe = side ? x1 : x0;
+		if (fabs(sn) < 1e-12) {
+		    if ( side ? (c * u <= xe) : (c * u >= xe) ) continue;
+		    lo = -1e30; hi = 1e30;
+		}
+		else {
+		    Q[0] = (c * u - xe) / sn;   /* y' where the column crosses the side */
+		    /* left pad (x < x0): sn > 0 -> y' > Q; right pad (x > x1): sn > 0 -> y' < Q */
+		    if ( (sn > 0) != (side == 1) ) { lo = Q[0]; hi = 1e30; }
+		    else                           { lo = -1e30; hi = Q[0]; }
+		}
+		for(j = 0; j < ps->nmat && n < SURF_MAXL; j++) {
+		    t = (ps->top[j] - sn * u) / c;  b = (ps->bot[j] - sn * u) / c;
+		    if (t < lo) t = lo;
+		    if (b > hi) b = hi;
+		    if (b - t > ERR) { top[n] = t; bot[n] = b; rg[n] = ps->mat[j]; n++; }
+		}
+	    }
+	    /* sort by depth along the beam, then join the pieces of one region that
+	     * meet at a side wall */
+	    for(j = 1; j < n; j++)
+		for(p = j; p > 0 && top[p] < top[p-1]; p--) {
+		    t = top[p]; top[p] = top[p-1]; top[p-1] = t;
+		    t = bot[p]; bot[p] = bot[p-1]; bot[p-1] = t;
+		    k = rg[p]; rg[p] = rg[p-1]; rg[p-1] = k;
+		}
 	    cur->nmat = 0;
+	    for(j = 0; j < n; j++) {
+		int m = cur->nmat;
+		if (m > 0 && cur->mat[m-1] == rg[j] && top[j] - cur->bot[m-1] < 1e-8) {
+		    if (bot[j] > cur->bot[m-1]) cur->bot[m-1] = bot[j];
+		    continue;
+		}
+		if (m >= SURF_MAXL) break;
+		cur->top[m] = top[j]; cur->bot[m] = bot[j]; cur->mat[m] = rg[j];
+		cur->nmat++;
+	    }
 	}
-	else {
-	    get_mat( cur, FALSE );
-	}
-	prev = cur;
-	cur = cur->next;
     }
 }
 

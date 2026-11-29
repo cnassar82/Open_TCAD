@@ -35,7 +35,7 @@ and the broader robustness matrix can establish acceptance.
 ## Objective and scope
 
 Run the separate NMOS and PMOS process cuts derived from
-`rit_process/SubCmos2014_0p5um.pdf`, from substrate initialization through first
+`process_flows/RIT/SubCmos2014_0p5um.pdf`, from substrate initialization through first
 patterned metal, with valid material geometry, defensible dopant profiles,
 bounded failure handling, and demonstrated mesh and mask robustness.
 

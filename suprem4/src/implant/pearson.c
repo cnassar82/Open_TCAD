@@ -61,6 +61,13 @@ int vs;		/*storage location of V defects*/
     double depth, tp, bt;
     double l[MAXDIM];
     double maxlat = 0;
+    double maxreach = 0;
+
+    extern double prof_now(void);
+    const int prof = getenv("SUPREM4_PROFILE") != NULL;
+    double pt0 = prof ? prof_now() : 0, pt1 = 0, pt2 = 0;
+
+    imp_cum_reset();
 
     /* dual Pearson: split the dose between the two components */
     cdose[0] = dose; cdose[1] = 0.0;
@@ -113,14 +120,32 @@ int vs;		/*storage location of V defects*/
 	}
 
 	if ( Idat[r].lat[LATSIG] > maxlat ) maxlat = Idat[r].lat[LATSIG];
+	{   /* reach: depth along the beam holding all but 1e-6 of this profile */
+	    double z, q = 0, v0 = imp_vert(0.0, &Idat[r]), v1, need = (1.0 - 1e-6) * Idat[r].area * 1e4;
+	    for (z = PRS_DX; z < Idat[r].maxz; z += PRS_DX) {
+		v1 = imp_vert(z, &Idat[r]);
+		q += 0.5 * (v0 + v1) * PRS_DX;
+		v0 = v1;
+		if (q >= need) break;
+	    }
+	    if ( z > maxreach ) maxreach = z;
+	}
 
     }
+
+    /* Dose is counted per unit wafer area.  The columns integrate the flux across
+     * the beam, and a beam tilted by angle in the plane covers a wafer width w over
+     * a beam width w cos(angle): the flux per beam width is dose / cos(angle). */
+    if ( mode == TWOD )
+	for(c = 0; c < ncomp; c++) cdose[c] /= cos(angle);
 
     /*compute a node to region mapping*/
     node_done = salloc(int, nn);
 
     /*initialize the surface structure information*/
-    make_surf( &surf, angle, 8*maxlat );
+    if ( prof ) pt1 = prof_now();
+    make_surf( &surf, angle, maxlat, maxreach );
+    if ( prof ) pt2 = prof_now();
 
     /*using the mode information, figure out the depth dimension*/
     if ( mode == ONED ) {
@@ -138,93 +163,92 @@ int vs;		/*storage location of V defects*/
     Idat = Idat2[c];
     if ( !(cdose[c] > 0.0) ) continue;
     for( cur = surf; cur != NULL; cur = cur->next ) {
+	double cbias[SURF_MAXL], ulo, uhi, flft[MAXDIM], frht[MAXDIM];
+	int live[SURF_MAXL];
 
 	/*work out the material by material offsets*/
+	if ( cur->nmat <= 0 ) continue;
 	bias = cur->top[0];		/*location of material top*/
 	dosofar = 0.0;
 
-	/*each slice adds a contribution to each node just once*/
-	for(i = 0; i < nn; i++) node_done[i] = FALSE;
-
+	/* the equivalent-depth chain: the offset of every layer of the column */
 	for(rm = 0; rm < cur->nmat; rm++) {
-	    r = cur->mat[rm];
-
-	    /*if into silicon, and calculating damage get it set up*/
-	    mat = mat_reg(r);
-	    data = &(Idat[r]);
-
-	    if ( dosofar > cdose[c] ) continue;
-
-	    /* find the (new) equivalent depth */
+	    data = &(Idat[cur->mat[rm]]);
+	    live[rm] = ( dosofar <= cdose[c] );
+	    if ( !live[rm] ) continue;
 	    if ( dosofar != 0.0 ) {
 		depth = (cur->bot[rm] - cur->top[rm]) * 1.0e4;
-		bias = cur->top[rm] -
-		       zeqv(dosofar,cdose[c],PRS_DX,depth,data)*1e-4;
+		bias = cur->top[rm] - zeqv(dosofar,cdose[c],PRS_DX,depth,data)*1e-4;
 	    }
-
+	    cbias[rm] = bias;
 	    tp = (cur->top[rm] - bias) * 1.0e4;
 	    bt = (cur->bot[rm] - bias) * 1.0e4;
 	    dosofar += qeqv(tp, bt, cdose[c], PRS_DX, data );
+	}
 
-	    /*for all the nodes*/
-	    /*Here we assume ions make right turns in the substrate...
-	      They go straight down in this material, but go laterally
-	      in their own....*/
-	    for(rx = 0; rx < nreg; rx++) {
-		/* Each stack interval has its own stopping distribution and
-		 * equivalent-depth bias.  Applying the first interval to every
-		 * node can conserve a transmitted sheet dose while giving the
-		 * substrate the overlayer's incorrect profile shape. */
-		if(mat_reg(rx)!=mat)continue;
-		for(j = 0; j < num_nd_reg(rx); j++) {
-		    i = nd_reg(rx, j);
-
-		    if (node_done[i]) continue;
-		    l[0] = pt[ nd[i]->pt ]->cord[id];
-		    if(l[0]<cur->top[rm] || l[0]>cur->bot[rm])continue;
-		    l[0] -= bias;
-
-		    l[1] = pt[ nd[i]->pt ]->cord[il];
-		    l[2] = pt[ nd[i]->pt ]->cord[2];
-
-		    node_done[i] = TRUE;
-
-		    /* Infinite width value - no lateral accounting yet... */
-		    val = evaluate(l,cur->lft,cur->rht,data)*cdose[c]/data->area;
-		    nd[i]->sol[sol] += val;
-		} /*for all nodes...*/
-	    } /*for all regions*/
-
-#ifdef FOO
-	    /*do a damage calculation*/
-	    if ( ((mat == Si) || (mat == Poly) || (mat == GaAs) ) && damage ) {
-		for(j = 0; j < num_nd_reg(r); j++) {
-		    i = nd_reg(r, j);
-
-		    l[0] = pt[ nd[i]->pt ]->cord[0];
-		    l[1] = pt[ nd[i]->pt ]->cord[1];
-		    l[2] = pt[ nd[i]->pt ]->cord[2];
-
-		    if (l[id] < cur->top[rm]) continue;
-		    if (l[id] > cur->bot[rm]) continue;
-
-		    /*scale depth into microns*/
-		    depth = (l[id] - bias) * 1.0e4;
-
-		    /*calculate the damage done here*/
-		    val = dam_vert(depth, data->dam) * dose;
-		    for(k = 0; k < 2*(mode-1); k += 2) {
-			val *= dam_lat(l[il],cur->edge[k],cur->edge[k+1],data);
-		    }
-		    nd[i]->sol[is] += val;
-		    nd[i]->sol[vs] += val;
+	/* Every node takes the profile of its own material, with the offset of the
+	 * column's layer of that material that is nearest along the beam (2026-11-29),
+ * after moving the stack along the surface to the node (below).
+	 * Before, a node was served only when its depth along the beam fell inside the
+	 * column's layer; with a tilted beam the interfaces are sloped across a column,
+	 * and silicon beside a column just under a screen oxide lay above the column's
+	 * own interface depth and got nothing from it: 30 deg through 10 nm oxide kept
+	 * 50 % of the dose.  Nodes beyond 8 lateral straggles are skipped. */
+	flft[0] = cur->lft[0]; frht[0] = cur->rht[0];
+	flft[1] = frht[1] = 0.5 * (cur->lft[1] + cur->rht[1]);
+	flft[2] = frht[2] = 0.0;
+	ulo = (mode == TWOD) ? fmin(cur->lft[0], cur->rht[0]) - 8.0 * maxlat * 1e-4 : -1e30;
+	uhi = (mode == TWOD) ? fmax(cur->lft[0], cur->rht[0]) + 8.0 * maxlat * 1e-4 :  1e30;
+	for(rx = 0; rx < nreg; rx++) {
+	    mat = mat_reg(rx);
+	    for(rm = 0; rm < cur->nmat; rm++)
+		if ( live[rm] && mat_reg(cur->mat[rm]) == mat ) break;
+	    if ( rm == cur->nmat ) continue;            /* material not in this column */
+	    for(j = 0; j < num_nd_reg(rx); j++) {
+		double y, ysel, dist, best = 1e30;
+		int bm = -1;
+		i = nd_reg(rx, j);
+		if ( mode == TWOD ) {
+		    double u = pt[ nd[i]->pt ]->cord[il];
+		    if ( u < ulo || u > uhi ) continue;
 		}
+		y = pt[ nd[i]->pt ]->cord[id];
+		/* the column's stack belongs to its entry point; beside the column it
+		 * is moved along the column's surface (slope m in the beam frame), which
+		 * is exact for layers parallel to the surface */
+		if ( mode == TWOD && cur->rht[0] > cur->lft[0] ) {
+		    double m = (cur->rht[1] - cur->lft[1]) / (cur->rht[0] - cur->lft[0]);
+		    ysel = y - m * (pt[ nd[i]->pt ]->cord[il] - 0.5 * (cur->lft[0] + cur->rht[0]));
+		}
+		else ysel = y;
+		for(rm = 0; rm < cur->nmat; rm++) {
+		    if ( !live[rm] || mat_reg(cur->mat[rm]) != mat ) continue;
+		    dist = (ysel < cur->top[rm]) ? cur->top[rm] - ysel :
+			   (ysel > cur->bot[rm]) ? ysel - cur->bot[rm] : 0.0;
+		    if ( dist < best ) { best = dist; bm = rm; }
+		}
+		if ( bm < 0 ) continue;
+		data = &(Idat[cur->mat[bm]]);
+		/* depth along the beam below the moved entry point; the lateral weight is
+		 * the column's beam-normal width.  For layers parallel to the surface
+		 * every column then gives the node the same depth, and the weights sum
+		 * to one: the dose is conserved at any tilt. */
+		l[0] = ysel - cbias[bm];
+		l[1] = pt[ nd[i]->pt ]->cord[il];
+		l[2] = pt[ nd[i]->pt ]->cord[2];
+		val = evaluate(l,flft,frht,data)*cdose[c]/data->area;
+		nd[i]->sol[sol] += val;
 	    }
-#endif
-	} /*foreach each region at this slice*/
+	}
     }/*of foreach vertical slice */
     }/*of foreach component */
 
+    if ( prof ) {
+	int ncol = 0;
+	for( cur = surf; cur != NULL; cur = cur->next ) ncol++;
+	fprintf(stderr, "[implant-profile] setup %.3f s, columns %.3f s, nodes %.3f s: %d columns, %d nodes, %d components, reach %.3g um, lateral %.3g um\n",
+		pt1 - pt0, pt2 - pt1, prof_now() - pt2, ncol, nn, ncomp, maxreach, maxlat);
+    }
     free_surf( &surf );
     free(node_done);
 

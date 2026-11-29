@@ -1,6 +1,6 @@
 # RIT Advanced CMOS 2014 NMOS and PMOS (0.25 µm lambda)
 
-Separate 2D transistor process cuts based on `rit_process/AdvCmos2014_0p25um.pdf`
+Separate 2D transistor process cuts based on `process_flows/RIT/AdvCmos2014_0p25um.pdf`
 (Lynn Fuller, slides dated August 17, 2014). λ = 0.25 µm and Lpoly = 0.5 µm
 (p.4), so both decks use a 0.5 µm drawn poly gate. Targets (p.6): Vdd 3.3 V,
 Vt = ±0.75 V, 100 Å gate oxide, n-well and p-well 1e17 cm⁻³.

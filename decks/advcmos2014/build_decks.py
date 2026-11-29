@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Generate isolated NMOS/PMOS process cuts from the RIT Advanced CMOS slides.
 
-Source: rit_process/AdvCmos2014_0p25um.pdf (Lynn Fuller, August 17, 2014).
+Source: process_flows/RIT/AdvCmos2014_0p25um.pdf (Lynn Fuller, August 17, 2014).
 lambda = 0.25 um, Lpoly = 0.5 um. All lengths are microns. Mask coordinates
 are assumed, not extracted artwork. See README.md for every PDF reference and
 every assumption the PDF does not settle.
 """
+import sys as _sys, pathlib as _pl
+_sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))
+from implant_model import implant_lines  # noqa: E402
 import argparse
 import os
 import json
@@ -44,7 +47,7 @@ class Deck:
         self.rox_soak, self.gate_soak, self.n2o_as = rox_soak, gate_soak, n2o_as
         self.pad_soak = pad_soak
         self.lines = [f'# RIT Advanced CMOS 2014: {device.upper()}, isolated well cross-section.',
-                      '# Source: rit_process/AdvCmos2014_0p25um.pdf; see README.md.',
+                      '# Source: process_flows/RIT/AdvCmos2014_0p25um.pdf; see README.md.',
                       '# 0.5 um drawn poly gate (0.25 um lambda); assumed 2D masks.',
                       'option quiet', 'method fermi vertical grid.oxide=0.02',
                       # TSUPREM-4 2002.4 default P diffusivity in SiO2; see
@@ -67,7 +70,7 @@ class Deck:
         for lo, hi in windows: self.cut('photoresist', lo, hi)
 
     def implant(self, ion, dose, energy):
-        self.add(f'implant {ion} dose={dose:g} energy={energy:g} pearson')
+        self.add(*implant_lines(ion, dose, energy))
 
     def recipe(self, name, page, target, intervals, push=12, stabilize=15, pull=12):
         """Bruce furnace recipe: push/stabilize at 800 C, then (minutes,
@@ -247,7 +250,7 @@ def main():
     parser.add_argument('--output', type=Path, default=HERE)
     args = parser.parse_args()
     output = args.output.resolve(); output.mkdir(parents=True, exist_ok=True)
-    metadata = {'source': 'rit_process/AdvCmos2014_0p25um.pdf', 'gate_length_um': GATE[1] - GATE[0],
+    metadata = {'source': 'process_flows/RIT/AdvCmos2014_0p25um.pdf', 'gate_length_um': GATE[1] - GATE[0],
                 'pad_soak_min': args.pad_soak, 'rox_soak_min': args.rox_soak, 'gate_soak_min': args.gate_soak,
                 'n2o_as': args.n2o_as, 'poly_reox': args.poly_reox,
                 'poly_reox_ox_um': args.poly_reox_ox, 'checkpoints': CHECKPOINTS,

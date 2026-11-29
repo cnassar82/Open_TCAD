@@ -10,7 +10,7 @@ establish that every required material volume existed.
 
 ## PDF comparison
 
-Reference: `rit_process/SubCmos2014_0p5um.pdf`, page 11. Gate-oxide recipe and
+Reference: `process_flows/RIT/SubCmos2014_0p5um.pdf`, page 11. Gate-oxide recipe and
 measurement targets are repeated on pages 81-82. The PDF specifies nominal
 thresholds, rather than a measured transfer curve or a threshold extraction
 criterion for this particular 2D cut.

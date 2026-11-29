@@ -1,5 +1,5 @@
 {
- "source": "UCB_process/ERL-00-61.pdf: L. Voros, CMOS Baseline Process in the UC Berkeley Microfabrication Laboratory, Report II, UCB/ERL M00/61 (2000). PDF pages count the cover as page 1.",
+ "source": "process_flows/UCB/ERL-00-61.pdf: L. Voros, CMOS Baseline Process in the UC Berkeley Microfabrication Laboratory, Report II, UCB/ERL M00/61 (2000). PDF pages count the cover as page 1.",
  "devices": "W/L = 10/1 um (Table 3 is extracted from L = 1 um devices of a process designed for 1.3 um); lots CMOS58-60, SRA on CMOS59b, HP4145 on CMOS59b wafer 3.",
  "process": {
   "initial_oxide_nm":   {"value": 30,  "tol": "+-5 %",   "src": "App. A 1.0 (PDF p.27)"},

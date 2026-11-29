@@ -21,7 +21,7 @@ evidence in `suprem4/doc/rit_cmos_electrical_pdf_comparison.md`. General release
 qualification and PDF electrical calibration are separate from this repair.
 
 These are separate 2D transistor process cuts based on
-`rit_process/SubCmos2014_0p5um.pdf` (Lynn Fuller, slides dated September 10, 2015).
+`process_flows/RIT/SubCmos2014_0p5um.pdf` (Lynn Fuller, slides dated September 10, 2015).
 The PDF's **0.5 µm is the layout lambda**; page 11 specifies a **1 µm minimum
 channel length**. Both generated decks therefore use a 1 µm drawn gate.
 

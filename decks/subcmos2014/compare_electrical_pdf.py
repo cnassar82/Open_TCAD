@@ -10,7 +10,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from validate import read,intervals,concentration,gate_dielectric
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--process-results',type=Path,required=True);p.add_argument('--electrical-results',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False);report={'pdf':'rit_process/SubCmos2014_0p5um.pdf','target_page':11,'devices':{}};fig,axes=plt.subplots(1,2,figsize=(10,4.4),layout='constrained')
+a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False);report={'pdf':'process_flows/RIT/SubCmos2014_0p5um.pdf','target_page':11,'devices':{}};fig,axes=plt.subplots(1,2,figsize=(10,4.4),layout='constrained')
 for ax,dev in zip(axes,('nmos','pmos')):
  d=a.electrical_results/dev;cols={};rows=[]
  for line in (d/'transfer.dat').read_text().splitlines():

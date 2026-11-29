@@ -124,6 +124,11 @@ int implant( char * par, struct par_str *param )
 	ang = 0.0;
     imp_tilt_deg = ang * 180.0 / PI;
     imp_rot_deg = is_specified( param, "rotation" ) ? get_float( param, "rotation" ) : 0.0;
+    /* rotation: azimuth of the beam from the simulation x axis (the device cut,
+     * conventionally along <110>, so the same angle is the twist from the flat used by
+     * the channeling tables).  The mesh is turned by the beam's in-plane angle. */
+    if ( imp_rot_deg != 0.0 )
+	ang = atan( tan(ang) * cos(imp_rot_deg * PI / 180.0) );
 
     /*get defects created*/
     if ( damage ) {

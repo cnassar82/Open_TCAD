@@ -1,5 +1,5 @@
 {
-  "source": "rit_process/SubCmos2014_0p5um.pdf",
+  "source": "process_flows/RIT/SubCmos2014_0p5um.pdf",
   "pwell_variant": "bf2",
   "gate_length_um": 1.0,
   "post_locos_model": "vertical",

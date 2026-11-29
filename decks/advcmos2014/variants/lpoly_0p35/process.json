@@ -1,5 +1,5 @@
 {
-  "source": "rit_process/AdvCmos2014_0p25um.pdf",
+  "source": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
   "gate_length_um": 0.34999999999999964,
   "pad_soak_min": 51,
   "rox_soak_min": 22,

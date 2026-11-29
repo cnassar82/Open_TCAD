@@ -1,6 +1,6 @@
 {
  "title": "RIT Advanced CMOS (AdvCmos2014, 0.25 um) process flow",
- "pdf": "rit_process/AdvCmos2014_0p25um.pdf",
+ "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
  "pdf_note": "RIT slides (Dr. Lynn Fuller). Page numbers as cited in decks/advcmos2014/README.md. Some furnace soaks of the deck are calibrated to the slide thicknesses (pad oxide 51 min, recessed oxide 22 min, gate oxide final O2 12 min, see the README); TiSi2 salicide is not modeled.",
  "layout": "Assumed masks: field windows x = -0.1-0.3, 1.5-1.9, 8.5-9.6; body-tie active x = 0.3-1.5; device active x = 1.9-8.5; gate centred at x = 5.0 (drawn 0.5 um); probes body 0.9, source 3.9, channel 5.0, drain 6.1.",
  "zoom": [
