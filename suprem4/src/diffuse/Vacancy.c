@@ -438,6 +438,8 @@ struct par_str *param;
     if ( get_bool( param, "aluminum" ) )	mat = Al;
     if ( get_bool( param, "photoresist" ) )	mat = PhRs;
     if ( get_bool( param, "gaas" ) )		mat = GaAs;
+    if ( get_bool( param, "titanium" ) )		mat = Ti;
+    if ( get_bool( param, "tisi2" ) )		mat = TiSi2;
 
     /*get the bulk values, if specified*/
     Fetch( D0(V,mat), "D.0" );
@@ -457,6 +459,8 @@ struct par_str *param;
     if ( Listed( "/poly" ) )       mat2 = Poly;
     if ( Listed( "/gas" ) )        mat2 = GAS;
     if ( Listed( "/gaas" ) )       mat2 = GaAs;
+    if ( Listed( "/titanium" ) )       mat2 = Ti;
+    if ( Listed( "/tisi2" ) )       mat2 = TiSi2;
 
     /*if no second material listed, no interfce parameters can be*/
     if ( mat2 != -1 ) {

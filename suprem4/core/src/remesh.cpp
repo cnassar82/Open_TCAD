@@ -1095,7 +1095,8 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
         own = std::make_unique<SizeField>(m, o.size_mode == "min" ? SizeField::FINEST : o.size_mode == "area_si" ? SizeField::AREA_SI : SizeField::AREA, o.scale,
                                           o.hmin, o.hmax);
         if (o.coarsen_factor > 1 && o.solution_decades > 0) own->coarsen_to_solution(o.solution_decades, o.coarsen_factor);
-        own->adapt_to_solution(o.solution_decades);
+        own->adapt_to_solution(o.solution_decades, o.solution_floor);
+        own->adapt_to_potential(o.device_dpsi);
         size = own.get();
     }
     const SizeField &h = *size;
@@ -1497,6 +1498,7 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             f.area = std::make_unique<SizeField>(reference, SizeField::AREA, o.scale, o.hmin, o.hmax, mat);
             f.longest = std::make_unique<SizeField>(reference, SizeField::LONGEST, o.scale, o.hmin, o.hmax, mat);
             f.area->adapt_to_solution(o.solution_decades);
+            f.area->adapt_to_potential(o.device_dpsi);
         }
     }
     auto F = [&](int region) -> const Fields & {

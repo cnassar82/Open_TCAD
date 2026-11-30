@@ -356,3 +356,46 @@ at 1000 °C for 21 min, 2 µm fill, CMP, nitride strip, 0.03 µm HF):
 sidewalls.
 
 **Next:** step 3, the Ti and TiSi2 materials and the TSUPREM-4 silicide model.
+
+**2026-11-29: step 3 (silicide) done, step 4 started.**
+
+**Materials.** `titanium` (9) and `tisi2` (10); `MAXMAT` 10 → 12.
+- **SUPREM:** names and defines, a `titanium`/`tisi2` switch in every key-file card, the
+  dopant parsers, and the mesh checks.
+- **Core:** the enum, the SUPREM check, the inventory slots, and the fill order.
+- **modelrc:** rigid, no field, and TSUPREM-4's dopant diffusivities in TiSi2 and Si/TiSi2
+  segregation. Ti holds no dopant. Inert point defects, as in nitride.
+
+**Model** (`core`: `relabel_near`, `suprem_core_silicide_init`, `suprem_core_silicide`).
+- **Relabelling:** the exact polygon etch in "relabel" mode. The converted part keeps its
+  dopant, because the new TiSi2 nodes take the old silicon field.
+- **Deposit:** `deposit titanium` first converts 2 nm of the exposed silicon and poly into
+  TiSi2.
+- **Anneal:** each `diffuse` with titanium left integrates TSUPREM-4's kinetics (Si through
+  the silicide, the two interface reactions) and converts silicon/poly by
+  2.27/2.43 · Δx and titanium by 0.16/2.43 · Δx.
+- **Strip:** `etch titanium all` ends it.
+- **Test cell, 300 Å Ti, 650 °C 15 s** (`build/tmp/silicide`):
+  - 1.9 → 25.5 nm of TiSi2, against about 25 nm in the authors' TSUPREM4;
+  - 24.0 nm of silicon consumed;
+  - none on the oxide;
+  - phosphorus conserved to 0.1 % (1.04e15 of 4.98e15 carried into the silicide).
+
+**Two latent SUPREM bugs fixed along the way.** Any anneal below 800 °C, or with a metal
+present, failed at t = 0:
+1. the interface flux divided by a segregation coefficient of 0 for material pairs
+   without data; such a pair now carries no flux;
+2. the solid-solubility tables (from 800 °C) were extrapolated linearly to negative
+   values, then `log`; the extrapolation is now geometric at both ends.
+
+Aluminium also got nitride's inert point-defect line (Cstar was 0).
+
+**Deck builder** `decks/ucbcmos180/build_decks.py`.
+- **Content:** App. B, STI split, to M1, with the Table 1 STI implants and the run sheet's
+  angles (LDD at 7° tilt, rotations 0° and 180°).
+- **HF dips** are isotropic oxide etches of thermal-oxide-equivalent thickness. PECVD
+  TEOS etches several times faster in HF, which is not modelled, so the trench recess is
+  a lower bound.
+- **Cut:** STI 0–1.5 µm and 6.6–8.1 µm, gate 3.9–4.2 µm, contacts 1.95–3.15 µm and
+  4.95–6.15 µm.
+- **Run:** `experiments/m26_ucb180_20261129`.

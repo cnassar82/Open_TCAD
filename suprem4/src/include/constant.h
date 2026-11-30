@@ -24,7 +24,7 @@
 /*some global generally used sizes of arrays and structures*/
 
 /*the maximum number of different materials that may be present*/
-#define MAXMAT 10
+#define MAXMAT 12
 
 /*the maximum number of regions > MAXMAT*/
 #define MAXREG 100

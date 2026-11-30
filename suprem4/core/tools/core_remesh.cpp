@@ -45,6 +45,7 @@ int main(int argc, char **argv)
         else if (a == "--hmax") o.hmax = std::atof(next());
         else if (a == "--coarsen-tol") o.coarsen_tol = std::atof(next());
         else if (a == "--solution-decades") o.solution_decades = std::atof(next());
+        else if (a == "--device-dpsi") o.device_dpsi = std::atof(next());
         else if (a == "--hgrad") o.hgrad = std::atof(next());
         else if (a == "--coarsen-factor") o.coarsen_factor = std::atof(next());
         else if (a == "--film-threshold") o.film_threshold = std::atof(next());

@@ -520,11 +520,19 @@ Mesh mesh_from_shapes(const std::vector<Shape> &shapes_in, const Mesh &reference
         V.push_back(p);
         return (int)V.size() - 1;
     };
+    // vertices go on the consumer's grid first (SUPREM holds float cm): two shape vertices that
+    // are distinct on the integer grid but one point in float cm were two B-rep vertices at one
+    // place, and remesh's simplicity check (on the float grid) saw their segments touch - the
+    // point-budget regeneration of the CMOS180 LOCOS PSG failed on that (gate edge, 2026-11-29)
+    auto on_grid = [&](const Point &p) {
+        if (!o.float_cm_grid) return p;
+        return Point{(double)(float)(1e-4 * p.x) * 1e4, (double)(float)(1e-4 * p.y) * 1e4};
+    };
     std::vector<std::pair<int, int>> E;
     for (const Shape &s : shapes)
         for (const auto &l : s.loops)
             for (size_t i = 0; i < l.size(); ++i) {
-                int a = vertex(to64(l[i])), b = vertex(to64(l[(i + 1) % l.size()]));
+                int a = vertex(to64(on_grid(l[i]))), b = vertex(to64(on_grid(l[(i + 1) % l.size()])));
                 if (a != b) E.push_back({std::min(a, b), std::max(a, b)});
             }
     // split edges at vertices lying exactly on them (T-junctions)
@@ -573,10 +581,21 @@ Mesh mesh_from_shapes(const std::vector<Shape> &shapes_in, const Mesh &reference
         if (o.float_cm_grid) { q.x = (double)(float)(1e-4 * q.x) * 1e4; q.y = (double)(float)(1e-4 * q.y) * 1e4; }
         P.push_back(q);
     }
+    // vertices that coincide on the consumer's grid are one vertex: a crossing the CDT resolved
+    // can land, once snapped, on an existing vertex (CMOS180 LOCOS PSG: two B-rep vertices at the
+    // gate edge, the regeneration rejected as 'segments intersect').  Triangles that collapse
+    // (zero area by construction) go.
+    std::vector<int> canon(P.size());
+    {
+        std::map<std::pair<double, double>, int> at;
+        for (size_t i = 0; i < P.size(); ++i) canon[i] = at.emplace(std::make_pair(P[i].x, P[i].y), (int)i).first->second;
+    }
     std::vector<std::array<int, 3>> T;
     for (const auto &t : cdt.triangles) {
-        std::array<int, 3> v{(int)t.vertices[0], (int)t.vertices[1], (int)t.vertices[2]};
+        std::array<int, 3> v{canon[t.vertices[0]], canon[t.vertices[1]], canon[t.vertices[2]]};
+        if (v[0] == v[1] || v[1] == v[2] || v[0] == v[2]) continue;
         const Point &a = P[v[0]], &b = P[v[1]], &c = P[v[2]];
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) == 0) continue;
         if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) std::swap(v[1], v[2]);
         T.push_back(v);
     }

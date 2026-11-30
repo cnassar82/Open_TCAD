@@ -46,7 +46,7 @@ EXTERN float gas_conc;		/*gas conc of impurity, -1 for solid sol*/
 EXTERN char *MatNames[MAXMAT]
 #ifdef STATIC_ALLOCATION_TIME
     = {"/gas", "/oxide", "/nitride", "/silicon", "/poly", "/oxynitride",
-       "/aluminum", "/photoresist" , "/gaas"}
+       "/aluminum", "/photoresist" , "/gaas", "/titanium", "/tisi2"}
 #endif
 ;       
 
@@ -72,6 +72,10 @@ EXTERN char *BCNames[3]
 
 /*let's not leave metals out*/
 #define Al	6
+/*titanium and its silicide (2026-11-29, TSUPREM-4 silicide model): conductors,
+ * no field terms (INSULATE below) */
+#define Ti	9
+#define TiSi2	10
 
 /*don't compute field terms in these*/
 #define INSULATE(A)	(((A) != Si) && ((A) != Poly) && ((A) != GaAs))

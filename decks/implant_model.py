@@ -15,12 +15,14 @@ TILT, ROTATION = 7, 30
 DUAL_KEV = {"boron": (15, 80), "bf2": (15, 80), "phosphorus": (15, 180), "arsenic": (0.5, 180)}
 
 
-def implant_lines(ion, dose, energy):
+def implant_lines(ion, dose, energy, tilt=TILT, rotation=ROTATION):
+    """tilt/rotation override the default where the run sheet states them (e.g. the
+    UCB CMOS180 LDDs: +7 deg at 0 and -7 deg at 180 deg rotation)"""
     lo, hi = DUAL_KEV.get(ion, (1, 0))
     if lo <= energy <= hi:
-        return [f"implant {ion} dose={dose:g} energy={energy:g} dualpearson angle={TILT} rotation={ROTATION}"]
+        return [f"implant {ion} dose={dose:g} energy={energy:g} dualpearson angle={tilt:g} rotation={rotation:g}"]
     return [f"# {ion} {energy:g} keV is outside the dual-Pearson table: single Pearson",
-            f"implant {ion} dose={dose:g} energy={energy:g} pearson angle={TILT} rotation={ROTATION}"]
+            f"implant {ion} dose={dose:g} energy={energy:g} pearson angle={tilt:g} rotation={rotation:g}"]
 
 
 def rewrite(path):

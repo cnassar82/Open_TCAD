@@ -52,6 +52,7 @@ int main(int argc, char **argv)
         else if (a == "--hmax") o.hmax = std::atof(next());
         else if (a == "--grow") o.grow = std::atof(next());
         else if (a == "--solution-decades") o.solution_decades = std::atof(next());
+        else if (a == "--device-dpsi") o.device_dpsi = std::atof(next());
         else if (a == "--near") o.near = std::atof(next());
         else if (a == "--short") o.short_edge = std::atof(next());
         else if (a == "--tol") o.tol = std::atof(next());

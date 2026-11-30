@@ -119,7 +119,8 @@ mtest1(when)
 	if( mat_reg(i) != Si   && mat_reg(i) != Poly &&
 	    mat_reg(i) != SiNi && mat_reg(i) != SiO2 &&
 	    mat_reg(i) != OxNi && mat_reg(i) != PhRs &&
-	    mat_reg(i) != Al   && mat_reg(i) != GaAs)
+	    mat_reg(i) != Al   && mat_reg(i) != GaAs &&
+	    mat_reg(i) != Ti   && mat_reg(i) != TiSi2)
 	    report("region %d has bad material code %d\n", i, mat_reg(i), 0)
 
     /*Check points*/

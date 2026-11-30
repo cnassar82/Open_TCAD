@@ -150,12 +150,15 @@ double *noni;
     /*if we are at the low end*/
     if ( i == 0 ) {
 	tmp = (temp - Sisolid[0][0]) / (Sisolid[0][1] - Sisolid[0][0]);
-	Siss = tmp * (Sisolid[1][1] - Sisolid[1][0]) + Sisolid[1][0];
+	/* below the table: geometric (linear in log), so the solubility stays positive (2026-11-29) */
+	Siss = (Sisolid[1][0] > 0 && Sisolid[1][1] > 0) ? Sisolid[1][0] * pow(Sisolid[1][1] / Sisolid[1][0], tmp)
+	     : tmp * (Sisolid[1][1] - Sisolid[1][0]) + Sisolid[1][0];
     }
     else if ( i == Sissmax ) {
 	j = Sissmax - 1;
 	tmp = (temp - Sisolid[0][j]) / (Sisolid[0][j-1] - Sisolid[0][j]);
-	Siss = tmp * (Sisolid[1][j-1] - Sisolid[1][j]) + Sisolid[1][j];
+	Siss = (Sisolid[1][j] > 0 && Sisolid[1][j-1] > 0) ? Sisolid[1][j] * pow(Sisolid[1][j-1] / Sisolid[1][j], tmp)
+	     : tmp * (Sisolid[1][j-1] - Sisolid[1][j]) + Sisolid[1][j];
     }
     else {
 	tmp = (temp - Sisolid[0][i-1]) / (Sisolid[0][i] - Sisolid[0][i-1]);
@@ -243,6 +246,9 @@ struct bound_str *bval;
     /*calculate the transport terms*/
     m = Seg0(mat0,mat1) * exp ( - SegE(mat0, mat1) / (kb * temp) );
     h = sqrt( m ) * Trn0(mat0,mat1) * exp ( - TrnE(mat0, mat1) / (kb * temp) );
+    /* a pair of materials with no segregation data (Seg.0 = 0, e.g. TiSi2 against the
+     * gas) has no transport across it; the terms below divide by m (2026-11-29) */
+    if ( !(m > 0.0) || !(h > 0.0) ) return(0);
 
     /*material 1 side derivative of segregation terms*/
     f = h * bval->cpl;

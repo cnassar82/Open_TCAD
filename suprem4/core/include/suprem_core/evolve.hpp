@@ -48,7 +48,7 @@ BoundaryCode boundary_codes_of(const Mesh &m);
 
 struct RepairOptions {
     double delta = 1e-3;   // um
-    std::vector<int> fill_priority = {SIO2, OXNI, SINI, POLY, SI, AL, PHRS, GAAS};
+    std::vector<int> fill_priority = {SIO2, OXNI, SINI, POLY, SI, AL, PHRS, GAAS, TISI2, TI};
     // Growing materials: a film thinner than delta is real (native / early
     // oxide), never thinned away; only their crumbs smaller than delta^2 go.
     std::vector<int> protect = {SIO2};

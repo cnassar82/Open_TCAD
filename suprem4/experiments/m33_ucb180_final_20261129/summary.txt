@@ -1,0 +1,13 @@
+sti pmos flow rc=0 00:01 points 69687
+sti pmos equilibrium ok, sweeps started 00:02
+locos pmos flow rc=0 00:16 points 86970
+locos pmos equilibrium ok, sweeps started 00:18
+locos nmos flow rc=0 00:33 points 124504
+locos nmos equilibrium ok, sweeps started 00:36
+sti pmos electricals done 00:53
+sti nmos flow rc=0 00:54 points 136525
+sti nmos equilibrium ok, sweeps started 00:57
+locos pmos electricals done 01:16
+locos nmos electricals done 01:40
+sti nmos electricals done 01:46
+all done 01:46

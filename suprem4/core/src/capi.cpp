@@ -442,7 +442,11 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             // and the flow-quality rule would bisect the layer cells again (+60 % points)
             const bool flow_film = film_region >= 0 && (m.region_material[film_region] == SIO2 ||
                                    m.region_material[film_region] == SINI || m.region_material[film_region] == OXNI);
-            if (film_region >= 0 && !flow_film && env("SUPREM4_CORE_LAYERED_FILM", 1) != 0) {
+            // off by default (2026-11-29): polygon_deposit now builds a graded film interior; the
+            // layered pass replaced it with columns at the bottom vertices' lateral spacing (10 A on
+            // TiSi2) but thickness/divisions apart vertically - stripes and fans through the CMOS180
+            // Al.  SUPREM4_CORE_LAYERED_FILM=1 restores it.
+            if (film_region >= 0 && !flow_film && env("SUPREM4_CORE_LAYERED_FILM", 0) != 0) {
                 uo.film_region = film_region;
                 uo.film_layers = film_layers;
                 uo.film_thick = film_thick;
@@ -674,7 +678,7 @@ extern "C" int suprem_core_geometry_check(const char *in_path, const char *out_p
 // restoration of every core call.  Returns 1 (mesh written to out_path) or
 // -1 (msg says why; SUPREM keeps its mesh).
 extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, double hmax, double scale, double decades,
-                                  double coarsen, double hgrad, char *msg, int msglen)
+                                  double coarsen, double hgrad, double hmin, char *msg, int msglen)
 {
     auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
     try {
@@ -690,6 +694,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         o.keep_chains = true;
         o.film_threshold = 0;
         if (hgrad > 1) o.hgrad = hgrad;
+        if (hmin > 0) o.solution_floor = hmin;
         o.float_cm_grid = true;
         RemeshReport rep;
         Mesh out = remesh(in, o, rep);
@@ -826,6 +831,115 @@ extern "C" int suprem_core_isotropic_etch(const char *in_path, const char *out_p
         say(std::string("isotropic etch failed: ") + e.what());
         return -1;
     }
+}
+
+// Silicide (2026-11-29, TSUPREM-4's TiSi2 model).  Validity of a relabelled mesh: the
+// same checks as an etch; the total area is conserved (relabelling only).
+static int finish_relabel(const Mesh &m0, Mesh &mm, const char *out_path, const std::string &head,
+                          const std::function<void(const std::string &)> &say)
+{
+    int flips = 0;
+    std::string why;
+    outer_boundary_by_geometry(mm);
+    if (int still = float_repair(mm, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
+    if (why.empty()) {
+        auto bad = check_invariants(mm, 3);
+        auto gas = check_gas_nodes(mm, 3);
+        bad.insert(bad.end(), gas.begin(), gas.end());
+        if (!bad.empty()) why = "invalid: " + bad.front();
+        else { SupremCheck sc = check_suprem(mm, 3); if (!sc.ok()) why = sc.messages.empty() ? std::string("SUPREM contract") : sc.messages.front(); }
+    }
+    auto total = [](const Mesh &x) { double a = 0; for (int t = 0; t < (int)x.triangle.size(); ++t) a += 0.5 * std::fabs(orient2(x, t)); return a; };
+    if (why.empty() && std::fabs(total(mm) - total(m0)) > std::max(1e-9 * total(m0), 1e-6)) why = "the total area changed";
+    if (!why.empty()) {
+        std::string m2;
+        const int rc2 = geometry_pass_after(mm, out_path, head + "; " + why, m2);
+        say(m2);
+        return rc2 == 1 ? 1 : -1;
+    }
+    write_str(to_str(mm), out_path);
+    return 1;
+}
+
+// The silicide's first 2 nm (TSUPREM-4 inserts it wherever titanium will touch silicon or
+// poly): exposed silicon and poly within 2 nm x 2.27/2.43 of the surface become TiSi2.
+extern "C" int suprem_core_silicide_init(const char *in_path, const char *out_path, char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        const Mesh m = from_str(read_str(in_path));
+        const double d = 0.002 * 2.27 / 2.43;
+        Mesh cur = m;
+        bool changed = false;
+        for (int from : {SI, POLY}) {
+            EtchResult r = relabel_near(cur, from, GAS, d, TISI2);
+            if (!r.ok) { say("silicide init: " + r.message); return -1; }
+            if (r.changed) { cur = std::move(r.mesh); changed = true; }
+        }
+        if (!changed) { say("silicide init: no exposed silicon or poly"); return 0; }
+        const int rc = finish_relabel(m, cur, out_path, "silicide init", say);
+        if (rc == 1) say("silicide init: 2 nm TiSi2 on the exposed silicon and poly");
+        return rc;
+    } catch (const std::exception &e) { say(std::string("silicide init failed: ") + e.what()); return -1; }
+}
+
+// One silicidation step: TSUPREM-4's kinetics integrated over `time_s` (temperature linear
+// from t0 to t1, deg C), the growth applied as converted layers.  ti_left_um: titanium left
+// to react; *ti_reacted_um: what this step used.  Returns 1 (mesh written), 0 (no growth)
+// or -1.
+extern "C" int suprem_core_silicide(const char *in_path, const char *out_path, double t0_C, double t1_C, double time_s,
+                                    double ti_left_um, double *ti_reacted_um, char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    if (ti_reacted_um) *ti_reacted_um = 0;
+    try {
+        const Mesh m = from_str(read_str(in_path));
+        const double Lsi = interface_length(m, TISI2, SI) + interface_length(m, TISI2, POLY);
+        const double Lti = interface_length(m, TISI2, TI);
+        if (!(Lsi > 0) || !(Lti > 0) || !(ti_left_um > 0) || !(time_s > 0)) { say("silicide: nothing to react"); return 0; }
+        double area = 0;
+        for (int t = 0; t < (int)m.triangle.size(); ++t) if (m.material_of(t) == TISI2) area += 0.5 * std::fabs(orient2(m, t));
+        // TSUPREM-4 defaults: Si diffuses through TiSi2 (steady state); Si(Si) <-> Si(TiSi2)
+        // at the silicon (rate 1e-3 cm/s, equilibrium 1e20 cm-3); 2 Si + Ti -> TiSi2 at the
+        // titanium (104 exp(-1.0 eV/kT) cm/s).  Flux F = Ceq / (1/k1 + x/D + 1/k2); the
+        // silicide grows by F / (2 N), N = 2.34e22 cm-3 (density 4.043, M 104.038).
+        const double kB = 8.617333e-5, Ceq = 1e20, N = 4.043 / 104.038 * 6.02214e23, k1 = 1e-3;
+        double x = area / Lsi * 1e-4;   // cm, mean silicide thickness
+        const double x_start = x;
+        const int nsub = 50;
+        for (int i = 0; i < nsub; ++i) {
+            const double T = 273.15 + t0_C + (t1_C - t0_C) * (i + 0.5) / nsub;
+            const double D = 2.0 * std::exp(-1.86 / (kB * T)), k2 = 104.0 * std::exp(-1.0 / (kB * T));
+            const double a = 1.0 / (2 * D), b = 1.0 / k1 + 1.0 / k2, c = Ceq / (2 * N);
+            const double rhs = a * x * x + b * x + c * time_s / nsub;
+            x = (-b + std::sqrt(b * b + 4 * a * rhs)) / (2 * a);
+        }
+        double dx = (x - x_start) * 1e4;   // um of silicide
+        double ti = dx / 2.43;            // um of titanium reacted
+        if (ti > ti_left_um) { ti = ti_left_um; dx = 2.43 * ti; }
+        if (dx < 1e-4) { char b2[200]; std::snprintf(b2, sizeof b2, "silicide: %.2g A of growth, not applied", dx * 1e4); say(b2); return 0; }
+        const double dsi = 2.27 / 2.43 * dx, dti = (2.43 - 2.27) / 2.43 * dx;
+        Mesh cur = m;
+        for (int from : {SI, POLY}) {
+            EtchResult r = relabel_near(cur, from, TISI2, dsi, TISI2);
+            if (!r.ok) { say("silicide: " + r.message); return -1; }
+            if (r.changed) cur = std::move(r.mesh);
+        }
+        if (dti >= 5e-4) {   // the titanium part of the volume balance, when above the resolution
+            EtchResult r = relabel_near(cur, TI, TISI2, dti, TISI2);
+            if (!r.ok) { say("silicide: " + r.message); return -1; }
+            if (r.changed) cur = std::move(r.mesh);
+        }
+        const int rc = finish_relabel(m, cur, out_path, "silicide", say);
+        if (rc == 1) {
+            if (ti_reacted_um) *ti_reacted_um = ti;
+            char b3[400];
+            std::snprintf(b3, sizeof b3, "silicide: %.1f -> %.1f nm TiSi2 (Si consumed %.1f nm, Ti reacted %.1f nm, %.0f..%.0f C, %.3g s); points %zu -> %zu",
+                          x_start * 1e7, x_start * 1e7 + dx * 1e3, dsi * 1e3, ti * 1e3, t0_C, t1_C, time_s, m.point.size(), cur.point.size());
+            say(b3);
+        }
+        return rc;
+    } catch (const std::exception &e) { say(std::string("silicide failed: ") + e.what()); return -1; }
 }
 
 // Polygon deposit (deck `deposit`, SUPREM refine/deposit.c): conformal film of `material`,

@@ -43,6 +43,8 @@ struct RemeshOptions {
     double hmin = 2e-4, hmax = 0.5;   // um
     double hgrad = 1.3;
     double solution_decades = 0.25;   // max dopant variation (log10) per old element before refining (0: off)
+    double device_dpsi = 0;          // > 0: refine silicon junctions to this potential step (V)
+    double solution_floor = 0;       // > 0: dopant refinement may go down to this size (um); 0: the local finest
     bool keep_chains = false;         // boundary / interface vertices unchanged (regrid: films keep their discretization)
     double coarsen_factor = 0;        // > 1: silicon interiors may coarsen by up to this per remesh (SizeField::coarsen_to_solution)
     double coarsen_tol = 1e-5;        // um; chain vertices may be dropped within this (0: keep all)
@@ -108,6 +110,7 @@ struct UpdateOptions {
     int rounds = 8;                // interior insertion rounds
     double scale = 1.0, hmin = 2e-4, hmax = 0.5;   // size fields (um)
     double solution_decades = 0;   // area field: dopant adaptation as in WP3 (0: off)
+    double device_dpsi = 0;        // > 0: refine silicon to this equilibrium-potential step per element (V; device export)
     double encroach_angle = 91;    // deg: prevention rules (reject_encroaching); the pass uses conform_angle
     double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     bool float_cm_grid = false;    // inserted points on SUPREM's float cm grid

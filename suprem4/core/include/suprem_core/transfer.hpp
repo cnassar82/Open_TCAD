@@ -33,7 +33,7 @@ namespace suprem_core {
 std::vector<double> node_volumes(const Mesh &m, bool p1_lumping = false);
 
 // Inventory of species slot s per material: sum of value x volume.
-std::vector<double> inventory(const Mesh &m, const std::vector<double> &vol, int slot, int nmat = 9);
+std::vector<double> inventory(const Mesh &m, const std::vector<double> &vol, int slot, int nmat = 12);   // material slots (SUPREM MAXMAT)
 
 bool conserved_species(int impurity);
 // Total species whose factor an active species takes (-1 if not active).

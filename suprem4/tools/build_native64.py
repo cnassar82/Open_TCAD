@@ -78,7 +78,7 @@ def main():
         # archives, the linker resolved SUPREM's deposition to the core's copy
         # and a build with the core switched off was no longer bit-identical
         # to one without it (WP7).
-        api = ['suprem_core_oxidation_check', 'suprem_core_geometry_check', 'suprem_core_set_param', 'suprem_core_regrid', 'suprem_core_etch', 'suprem_core_deposit', 'suprem_core_isotropic_etch']
+        api = ['suprem_core_oxidation_check', 'suprem_core_geometry_check', 'suprem_core_set_param', 'suprem_core_regrid', 'suprem_core_etch', 'suprem_core_deposit', 'suprem_core_isotropic_etch', 'suprem_core_silicide_init', 'suprem_core_silicide']
         combined, exported = work / 'src/suprem_core_all.o', work / 'src/suprem_core_api.o'
         offset_commands.append(['ld', '-r', '--force-group-allocation', '-o', str(combined), '--whole-archive',
                                 str(core / 'libsuprem_core.a'), str(core / 'third_party/mmg/lib/libmmg2d.a'),

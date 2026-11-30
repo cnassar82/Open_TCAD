@@ -321,9 +321,11 @@ int geometry_core_after_geometry(const char *what)
  * transferred with the core's inventory restoration; the result is reloaded
  * like "structure infile=". */
 extern int suprem_core_regrid(const char *in_path, const char *out_path, double hmax, double scale, double decades,
-			      double coarsen, double hgrad, char *msg, int msglen) __attribute__((weak));
+			      double coarsen, double hgrad, double hmin, char *msg, int msglen) __attribute__((weak));
 #include "check.h"
 static int regrid_now(double coarsen, const char *why);
+/* the deck's regrid parameters (the automatic regrids use the defaults) */
+static double rg_hmax = 0.5, rg_scale = 1.0, rg_decades = 0.25, rg_hgrad = 1.3, rg_hmin = 0.0;
 /* Automatic regrid (SUPREM4_AUTO_REGRID, default on with the core): after
  * initialize (the tensor-product line grid becomes graded) and after long
  * diffusions (>= 30 min; flat profiles coarsen by up to 2x). */
@@ -335,7 +337,14 @@ void geometry_core_auto_regrid(const char *why, double coarsen)
 }
 int user_regrid(char *par, struct par_str *param)
 {
-    return regrid_now(get_float(param, "coarsen"), "regrid") < 0 ? -1 : 0;
+    int rc;
+    /* the deck's values (they were not passed before 2026-11-29: decades was always 0.25) */
+    rg_hmax = get_float(param, "hmax"); rg_scale = get_float(param, "scale");
+    rg_decades = get_float(param, "decades"); rg_hgrad = get_float(param, "hgrad");
+    rg_hmin = get_float(param, "hmin");
+    rc = regrid_now(get_float(param, "coarsen"), "regrid");
+    rg_hmax = 0.5; rg_scale = 1.0; rg_decades = 0.25; rg_hgrad = 1.3; rg_hmin = 0.0;
+    return rc < 0 ? -1 : 0;
 }
 static int regrid_now(double coarsen, const char *why)
 {
@@ -362,7 +371,7 @@ static int regrid_now(double coarsen, const char *why)
 	return -1;
     }
     msg[0] = 0;
-    rc = suprem_core_regrid(in, out, 0.5, 1.0, 0.25, coarsen, 1.3, msg, (int)sizeof msg);
+    rc = suprem_core_regrid(in, out, rg_hmax, rg_scale, rg_decades, coarsen, rg_hgrad, rg_hmin, msg, (int)sizeof msg);
     unlink(in);
     if (rc < 0) {
 	fprintf(stderr, "%s %d: %s; keeping SUPREM's mesh\n", why, calls, msg);
@@ -469,6 +478,56 @@ int geometry_core_isotropic_etch(int mater, double thick_cm)
     unlink(out);
     fprintf(stderr, "[geometry-core] isotropic etch %d: %s\n", calls, msg);
     return 1;
+}
+
+/* Titanium silicide (2026-11-29, TSUPREM-4's TiSi2 model; core capi.cpp).  The titanium
+ * left to react is tracked here: set by a titanium deposit, used up by the growth, cleared
+ * when the titanium is etched. */
+static double silicide_ti_left_um = 0;
+extern int suprem_core_silicide_init(const char *in_path, const char *out_path, char *msg, int msglen) __attribute__((weak));
+extern int suprem_core_silicide(const char *in_path, const char *out_path, double t0_C, double t1_C, double time_s,
+				double ti_left_um, double *ti_reacted_um, char *msg, int msglen) __attribute__((weak));
+void geometry_core_silicide_titanium(double thick_um) { silicide_ti_left_um = thick_um > 0 ? thick_um : 0; }
+static int silicide_call(int init, double t0_C, double t1_C, double time_s)
+{
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    char in[1024], out[1024], msg[4096];
+    const char *dir;
+    double used = 0;
+    int rc;
+    if (!(e && *e && strcmp(e, "0") != 0) || mode != TWOD || nn == 0) return -1;
+    if (init ? !suprem_core_silicide_init : !suprem_core_silicide) return -1;
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.silicide_in_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.silicide_out_%d.str", dir, (int)getpid());
+    if (ig2_write(in, 0, 1.0) < 0) return -1;
+    msg[0] = 0;
+    rc = init ? suprem_core_silicide_init(in, out, msg, (int)sizeof msg)
+	      : suprem_core_silicide(in, out, t0_C, t1_C, time_s, silicide_ti_left_um, &used, msg, (int)sizeof msg);
+    unlink(in);
+    fprintf(stderr, "[geometry-core] %s\n", msg);
+    if (rc <= 0) return rc;
+    if (ig2_read(out, 0, 1.0) < 0) panic("silicide: cannot reload the mesh");
+    create_db(nn == 0);
+    unlink(out);
+    if (!init) silicide_ti_left_um -= used;
+    /* the geometry pass every etch and deposit gets: the conversion bands' round ends
+     * at a gate's top corners left a 4 A notch in the silicide surface (obtuse slivers,
+     * negative couplings; the next diffusion step collapsed to 1e-16 s) */
+    { extern int geometry_core_after_geometry(const char *); geometry_core_after_geometry("silicide"); }
+    return 1;
+}
+/* before a titanium deposit: the first 2 nm of TiSi2 on the exposed silicon and poly */
+int geometry_core_silicide_init(void) { return silicide_call(1, 0, 0, 0); }
+/* at an anneal (time in s, temperatures in C): growth while titanium is left */
+int geometry_core_silicide(double t0_C, double t1_C, double time_s)
+{
+    int i, have_ti = 0;
+    if (!(silicide_ti_left_um > 0)) return 0;
+    for (i = 0; i < nreg; i++) if (mat_reg(i) == Ti) have_ti = 1;
+    if (!have_ti) { silicide_ti_left_um = 0; return 0; }
+    return silicide_call(0, t0_C, t1_C, time_s);
 }
 
 /* Polygon deposit through the geometry core (2026-11-28; SUPREM4_POLYGON_DEPOSIT): the

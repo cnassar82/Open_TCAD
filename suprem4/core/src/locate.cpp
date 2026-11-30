@@ -111,7 +111,7 @@ SizeField::SizeField(const Mesh &m, Mode mode, double scale, double hmin, double
     }
 }
 
-void SizeField::adapt_to_solution(double decades)
+void SizeField::adapt_to_solution(double decades, double floor_um)
 {
     if (decades <= 0) return;
     const Mesh &m = m_;
@@ -140,8 +140,53 @@ void SizeField::adapt_to_solution(double decades)
         double h = std::sqrt(4 * area / std::sqrt(3.0)) * decades / var;
         for (int v : tr.v) sol[v] = std::min(sol[v], h);
     }
+    // the refinement stops at the local finest size unless a floor is given (regrid hmin)
     for (size_t p = 0; p < size_.size(); ++p)
-        if (sol[p] < size_[p]) size_[p] = std::max(finest_[p], sol[p]);
+        if (sol[p] < size_[p]) size_[p] = std::max(floor_um > 0 ? floor_um : finest_[p], sol[p]);
+}
+
+void SizeField::adapt_to_potential(double dpsi_v)
+{
+    if (dpsi_v <= 0) return;
+    const Mesh &m = m_;
+    const int Si = 3;
+    const double kT = 0.025852, ni = 1.0e10;
+    int sAs = -1, sP = -1, sSb = -1, sB = -1;
+    for (size_t s = 0; s < m.species.size(); ++s) {
+        if (m.species[s] == 2) sAs = (int)s;
+        if (m.species[s] == 3) sP = (int)s;
+        if (m.species[s] == 4) sSb = (int)s;
+        if (m.species[s] == 5) sB = (int)s;
+    }
+    auto psi = [&](int n) {
+        const auto &v = m.node[n].value;
+        double net = 0;
+        if (sAs >= 0) net += v[sAs];
+        if (sP >= 0) net += v[sP];
+        if (sSb >= 0) net += v[sSb];
+        if (sB >= 0) net -= v[sB];
+        return kT * std::asinh(net / (2 * ni));
+    };
+    std::vector<double> sol(m.point.size(), 1e300);
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        if (m.material_of(t) != Si) continue;
+        const Triangle &tr = m.triangle[t];
+        double lo = 1e300, hi = -1e300;
+        bool ok = true;
+        for (int v : tr.v) {
+            const int n = m.node_at(v, Si);
+            if (n < 0) { ok = false; break; }
+            const double p = psi(n);
+            lo = std::min(lo, p); hi = std::max(hi, p);
+        }
+        if (!ok || hi - lo <= dpsi_v) continue;
+        const double area = 0.5 * std::fabs(orient2(m, t));
+        const double h = std::sqrt(4 * area / std::sqrt(3.0)) * dpsi_v / (hi - lo);
+        for (int v : tr.v) sol[v] = std::min(sol[v], h);
+    }
+    // a floor of 5 A: below that the size field asks for more than a device mesh needs
+    for (size_t p = 0; p < size_.size(); ++p)
+        if (sol[p] < size_[p]) size_[p] = std::max(5e-4, sol[p]);
 }
 
 void SizeField::coarsen_to_solution(double decades, double factor)

@@ -550,7 +550,13 @@ static double state_loss_step(float temp,double *oarea)
            impur[soltoimp[is]].time_val!=time_val)continue;
 	for(j = 0; j < nn; j++) {
 	    tmp=diffusion_loss_step(old[is][j],oarea[j],newb[is][j]);
-	    if(tmp<del)del=tmp;
+	    if(tmp<del) {
+		del=tmp;
+		if(getenv("SUPREM4_SOLVE_DIAG"))
+		    fprintf(stderr,"[start-diag] imp=%d node=%d mat=%d x=%.5f y=%.5f conc=%.4g area=%.4g rhs=%.4g dt=%.4g\n",
+			    soltoimp[is],j,nd[j]->mater,pt[nd[j]->pt]->cord[0]*1e4,pt[nd[j]->pt]->cord[1]*1e4,
+			    old[is][j],oarea[j],newb[is][j],tmp);
+	    }
 	}
     }
     return( del );

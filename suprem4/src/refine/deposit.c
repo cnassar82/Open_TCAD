@@ -282,6 +282,8 @@ struct par_str *param;
     if (chosen ("photoresist")) mater = PhRs;
     if (chosen ("aluminum")) mater = Al;
     if (chosen ("gaas")) mater = GaAs;
+    if (chosen ("titanium")) mater = Ti;
+    if (chosen ("tisi2")) mater = TiSi2;
 
     thick = 1e-4 * get_float( param, "thick");
     ndiv = get_int( param, "divisions");
@@ -303,7 +305,7 @@ struct par_str *param;
             int nl = string_offset(sfile, &ln), ns = find_surf(&sf), i, j;
             const char *name = mater == Si ? "silicon" : mater == SiO2 ? "oxide" : mater == SiNi ? "nitride" :
                                mater == Poly ? "poly" : mater == OxNi ? "oxynitride" : mater == PhRs ? "photoresist" :
-                               mater == Al ? "aluminum" : mater == GaAs ? "gaas" : NULL;
+                               mater == Al ? "aluminum" : mater == GaAs ? "gaas" : mater == Ti ? "titanium" : mater == TiSi2 ? "tisi2" : NULL;
             if (name && nl >= 2 && ns >= 1) {
                 double need = 0, top = 1e30, x, yl, t;
                 char cmd[256];
@@ -377,6 +379,15 @@ struct par_str *param;
      * below are the fallback.  It runs before SUPREM's offset construction, which panicked
      * on some surfaces ("domain deposition cannot represent the requested coating") before
      * the core was asked.  Poly included: poly_init is a stub in this build (diffuse/poly.c). */
+    if (!sfile && mode == TWOD && mater == Ti) {
+        /* titanium (TSUPREM-4 silicide model): the first 2 nm of TiSi2 on the exposed
+         * silicon and poly, then the titanium over everything; the titanium left to react
+         * is its thickness less the 2 nm's share (2 / 2.43 nm) */
+        extern int geometry_core_silicide_init(void);
+        extern void geometry_core_silicide_titanium(double);
+        int ri = geometry_core_silicide_init();
+        geometry_core_silicide_titanium(thick * 1e4 - (ri > 0 ? 0.002 / 2.43 : 0.0));
+    }
     if (!sfile && mode == TWOD) {
         extern int geometry_core_polygon_deposit(int, double, double, int);
         int fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);

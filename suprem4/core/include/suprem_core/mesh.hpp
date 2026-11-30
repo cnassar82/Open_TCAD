@@ -14,7 +14,7 @@
 namespace suprem_core {
 
 // SUPREM-IV material numbers (include/material.h).
-enum Material { GAS = 0, SIO2 = 1, SINI = 2, SI = 3, POLY = 4, OXNI = 5, AL = 6, PHRS = 7, GAAS = 8 };
+enum Material { GAS = 0, SIO2 = 1, SINI = 2, SI = 3, POLY = 4, OXNI = 5, AL = 6, PHRS = 7, GAAS = 8, TI = 9, TISI2 = 10 };
 
 // Neighbour codes for triangle faces without a neighbouring triangle.
 constexpr int BC_OFFSET = -1024;           // reflecting / internal boundary

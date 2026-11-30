@@ -362,9 +362,16 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
     };
     (void)at; (void)gkey;
     std::map<uint64_t, int> codes;
+    const bool relabel = opt.relabel_to >= 0;
+    int new_reg = -1;   // relabel: a region of the new material (pieces split / merged below)
+    if (relabel) {
+        for (size_t q = 0; q < out.region_material.size() && new_reg < 0; ++q) if (out.region_material[q] == opt.relabel_to) new_reg = (int)q;
+        if (new_reg < 0) { new_reg = (int)out.region_material.size(); out.region_material.push_back(opt.relabel_to); }
+    }
     for (int t = 0; t < nt; ++t) {
-        if (state[t] == 1 || band[t]) continue;
+        if (band[t] || (state[t] == 1 && !relabel)) continue;
         Triangle tr = m.triangle[t];
+        if (state[t] == 1) tr.region = new_reg;
         for (int k = 0; k < 3; ++k) {
             if (old_new[tr.v[k]] < 0) old_new[tr.v[k]] = add_point(m.point[tr.v[k]]);
         }
@@ -569,9 +576,10 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             }
             const int k = m.material_of(ot);
             const bool etched = k != GAS && (material < 0 || k == material);
-            if (etched && state[ot] == 2 && !kept_at(k, cen)) continue;   // removed by the etch
+            const bool cut_here = etched && state[ot] == 2 && !kept_at(k, cen);
+            if (cut_here && !relabel) continue;   // removed by the etch
             Triangle tr;
-            tr.region = m.triangle[ot].region;
+            tr.region = cut_here ? new_reg : m.triangle[ot].region;
             tr.v[0] = out_index((int)ct.vertices[0]); tr.v[1] = out_index((int)ct.vertices[1]); tr.v[2] = out_index((int)ct.vertices[2]);
             if (ar < 0) std::swap(tr.v[1], tr.v[2]);
             for (int j = 0; j < 3; ++j) tr.nb[j] = EXPOSED;
@@ -834,6 +842,7 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             }
         out.point = pts;
     }
+    if (relabel) merge_same_material_regions(out);
     res.split_regions += split_region_components(out);
     // nodes: one per (point, material) of the incident triangles, values by transfer
     {
@@ -855,6 +864,44 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
     // to the pre-etch inventory put the removed oxide's phosphorus back into the rest)
     transfer_fields(m, out, tr, false, true, Restore::WEIGHTED);
     res.inventory_error = tr.max_rel_final;
+    if (relabel) {
+        // the converted material's dopant goes with it: a node of the new material inside
+        // an old triangle of the converted material takes the old field there
+        std::set<int> from;
+        for (int t = 0; t < nt; ++t) if (state[t] != 0) { const int k = m.material_of(t); if (k != GAS && (material < 0 || k == material)) from.insert(k); }
+        for (int k : from) {
+            TriangleLocator lk(m, k);
+            for (Node &n : out.node) {
+                if (n.material != opt.relabel_to) continue;
+                const Point &p = out.point[n.point];
+                double bary[3];
+                const int ot = lk.locate(p, bary);
+                if (ot < 0 || m.material_of(ot) != k) continue;
+                const Triangle &o = m.triangle[ot];
+                const Point &p0 = m.point[o.v[0]], &p1 = m.point[o.v[1]], &p2 = m.point[o.v[2]];
+                const double a = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+                const double tol = 1e-9 * std::fabs(a);
+                auto orr = [](const Point &u, const Point &v, const Point &w) { return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x); };
+                const double sg = a > 0 ? 1 : -1;
+                if (sg * orr(p0, p1, p) < -tol || sg * orr(p1, p2, p) < -tol || sg * orr(p2, p0, p) < -tol) continue;
+                int on[3];
+                for (int j = 0; j < 3; ++j) on[j] = m.node_at(o.v[j], k);
+                if (on[0] < 0 || on[1] < 0 || on[2] < 0) continue;
+                for (size_t sl = 0; sl < n.value.size(); ++sl) {
+                    // dopants only (SUPREM numbers: As 2, P 3, Sb 4, B 5, Au 13, Cs 18, the
+                    // active parts 20-23, 25, and the extended dopants from 31).  Point
+                    // defects, potential, carriers, velocities and stresses belong to the
+                    // material: a converted silicon node kept silicon's vacancies, 1e12
+                    // times TiSi2's equilibrium, and the arsenic diffusivity there (scaled
+                    // by V/V*) went up by as much: the next anneal's step fell to 1e-16 s.
+                    const int sp = sl < m.species.size() ? m.species[sl] : -1;
+                    const bool dopant = (sp >= 2 && sp <= 5) || sp == 13 || sp == 18 || (sp >= 20 && sp <= 23) || sp == 25 || sp >= 31;
+                    if (!dopant) continue;
+                    n.value[sl] = bary[0] * m.node[on[0]].value[sl] + bary[1] * m.node[on[1]].value[sl] + bary[2] * m.node[on[2]].value[sl];
+                }
+            }
+        }
+    }
     res.points_kept = kept_points;
     res.triangles_kept = kept_tris;
     res.band_triangles_in = 0;
@@ -897,6 +944,46 @@ EtchResult isotropic_etch(const Mesh &m, int material, double thick_um, const Et
     const Paths64 cut = InflatePaths(segs, thick_um * S, JoinType::Round, EndType::Round, 2.0, 0.25 * opt.resolution_um * S);
     if (cut.empty()) { res.ok = true; res.changed = false; res.message = "empty etch region"; return res; }
     return polygon_etch_paths(m, cut, material, opt);
+}
+
+// Material near an interface (2026-11-29): `from` within d of its edges shared with `near`
+// (GAS: its exposed edges) becomes `to`, through the exact relabelling etch.
+EtchResult relabel_near(const Mesh &m, int from, int near, double d_um, int to, const EtchOptions &opt0)
+{
+    EtchResult res;
+    if (!(d_um > 0)) { res.ok = true; res.changed = false; res.message = "zero depth"; return res; }
+    Paths64 segs;
+    for (const Triangle &t : m.triangle) {
+        if (m.region_material[t.region] != from) continue;
+        for (int j = 0; j < 3; ++j) {
+            const int n = t.nb[j];
+            const bool hit = near == GAS ? n == EXPOSED : (n >= 0 && m.material_of(n) == near);
+            if (hit) segs.push_back(Path64{g64(m.point[t.v[(j + 1) % 3]]), g64(m.point[t.v[(j + 2) % 3]])});
+        }
+    }
+    if (segs.empty()) { res.ok = true; res.changed = false; res.message = "no interface"; return res; }
+    EtchOptions opt = opt0;
+    opt.relabel_to = to;
+    const Paths64 cut = InflatePaths(segs, d_um * S, JoinType::Round, EndType::Round, 2.0, 0.25 * opt.resolution_um * S);
+    if (cut.empty()) { res.ok = true; res.changed = false; res.message = "empty region"; return res; }
+    return polygon_etch_paths(m, cut, from, opt);
+}
+
+// Total length of the edges between materials a and b (b = GAS: a's exposed edges), um.
+double interface_length(const Mesh &m, int a, int b)
+{
+    double L = 0;
+    for (const Triangle &t : m.triangle) {
+        if (m.region_material[t.region] != a) continue;
+        for (int j = 0; j < 3; ++j) {
+            const int n = t.nb[j];
+            if (b == GAS ? n == EXPOSED : (n >= 0 && m.material_of(n) == b)) {
+                const Point &p = m.point[t.v[(j + 1) % 3]], &q = m.point[t.v[(j + 2) % 3]];
+                L += std::hypot(q.x - p.x, q.y - p.y);
+            }
+        }
+    }
+    return L;
 }
 
 // Polygon deposit (2026-11-28): coat = (structure grown by the thickness, round joins,
@@ -1044,41 +1131,57 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
     // across the film and the next core pass inserted 154k points).
     std::vector<Point> interior;
     {
+        // Graded film (2026-11-29): the layers start at the size of the surface they sit on and
+        // grow geometrically (ratio 1 + kGrade) to the uniform thickness / divisions step; along a
+        // layer, points sit at the local size h(p) = min(target, l + kGrade * dist), l the length of
+        // the nearest outline edge and dist the distance to it, and a point within 0.7 h(p) of an
+        // accepted point or of the outline is dropped.  The film is then an isotropic graded point
+        // cloud: fine only beside a fine surface.  The uniform layering laid 875 A layers on a 17 A
+        // surface (CMOS180 PSG on TiSi2): 6000 slivers, and the next core pass inserted 157k points.
+        constexpr double kGrade = 0.5;
         const int L = std::max(1, layers);
         const double step = thick_um / L, sp = std::max(space_um, step * 0.5);
-        const double clear = 0.3 * std::min(step, sp);
-        // distance test against the coat outline: points on a grid hash
+        const double target = std::min(step, sp);
+        const double clear_max = 0.3 * target;
         std::vector<std::pair<Point, Point>> segs;
         for (const Shape &sh : shapes)
             for (const auto &loop : sh.loops)
                 for (size_t i = 0; i < loop.size(); ++i) segs.push_back({loop[i], loop[(i + 1) % loop.size()]});
-        const double cs = std::max(clear, 1e-3);
+        auto seg_dist = [&](const Point &p, int i) {
+            const Point &a = segs[i].first, &b2 = segs[i].second;
+            const double vx = b2.x - a.x, vy = b2.y - a.y, l2 = vx * vx + vy * vy;
+            double t = l2 > 0 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2 : 0;
+            t = std::clamp(t, 0.0, 1.0);
+            return std::hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
+        };
+        // segment hash on cells of the target size: the local size needs the nearest edge within
+        // reach of the grading (beyond 2 cells the size is the target anyway)
+        const double cs = std::max(target, 1e-3);
         std::map<std::pair<int64_t, int64_t>, std::vector<int>> cell;
-        auto key = [&](double x, double y) { return std::make_pair((int64_t)std::floor(x / cs), (int64_t)std::floor(y / cs)); };
         for (int i = 0; i < (int)segs.size(); ++i) {
             const auto [a, b2] = segs[i];
             const int64_t x0 = (int64_t)std::floor(std::min(a.x, b2.x) / cs), x1 = (int64_t)std::floor(std::max(a.x, b2.x) / cs);
             const int64_t y0 = (int64_t)std::floor(std::min(a.y, b2.y) / cs), y1 = (int64_t)std::floor(std::max(a.y, b2.y) / cs);
             for (int64_t ix = x0; ix <= x1; ++ix) for (int64_t iy = y0; iy <= y1; ++iy) cell[{ix, iy}].push_back(i);
         }
-        auto near_outline = [&](const Point &p) {
-            const auto k = key(p.x, p.y);
-            for (int64_t dx = -1; dx <= 1; ++dx)
-                for (int64_t dy = -1; dy <= 1; ++dy) {
-                    auto it = cell.find({k.first + dx, k.second + dy});
+        // local size and distance to the outline
+        auto local_size = [&](const Point &p, double &dist) {
+            const int64_t kx = (int64_t)std::floor(p.x / cs), ky = (int64_t)std::floor(p.y / cs);
+            double h = target;
+            dist = 1e300;
+            for (int64_t dx = -2; dx <= 2; ++dx)
+                for (int64_t dy = -2; dy <= 2; ++dy) {
+                    auto it = cell.find({kx + dx, ky + dy});
                     if (it == cell.end()) continue;
                     for (int i : it->second) {
-                        const Point &a = segs[i].first, &b2 = segs[i].second;
-                        const double vx = b2.x - a.x, vy = b2.y - a.y, l2 = vx * vx + vy * vy;
-                        double t = l2 > 0 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2 : 0;
-                        t = std::clamp(t, 0.0, 1.0);
-                        if (std::hypot(p.x - a.x - t * vx, p.y - a.y - t * vy) < clear) return true;
+                        const double d = seg_dist(p, i);
+                        dist = std::min(dist, d);
+                        const double l = std::hypot(segs[i].second.x - segs[i].first.x, segs[i].second.y - segs[i].first.y);
+                        h = std::min(h, std::max(l, 1e-4) + kGrade * d);
                     }
                 }
-            return false;
+            return h;
         };
-        Paths64 coat64;
-        for (const Shape &sh : shapes) for (const auto &loop : sh.loops) { Path64 q; for (const Point &p : loop) q.push_back(g64(p)); coat64.push_back(q); }
         auto inside = [&](const Point &p) {   // inside an outer loop and outside its holes, per shape
             const Point64 q = g64(p);
             for (const Shape &sh : shapes) {
@@ -1091,23 +1194,46 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
             }
             return false;
         };
-        std::set<std::pair<int64_t, int64_t>> taken;
-        const double pc = 0.5 * std::min(step, sp);
-        for (int k = 1; k < L + 1; ++k) {
-            const double d = k * step - (k == L ? 0.5 * step : 0);   // the last row half a step below the top
+        // accepted points on a hash of the finest size: a candidate is rejected when an accepted
+        // point is within 0.7 of its own size (the search reaches far enough for the target size)
+        double hmin = target;
+        for (const auto &sg : segs) hmin = std::min(hmin, std::max(std::hypot(sg.second.x - sg.first.x, sg.second.y - sg.first.y), 2e-4));
+        const double ac = std::max(0.7 * target, 1e-4);
+        std::map<std::pair<int64_t, int64_t>, std::vector<int>> acc;
+        auto too_close = [&](const Point &p, double r) {
+            const int64_t kx = (int64_t)std::floor(p.x / ac), ky = (int64_t)std::floor(p.y / ac);
+            for (int64_t dx = -1; dx <= 1; ++dx)
+                for (int64_t dy = -1; dy <= 1; ++dy) {
+                    auto it = acc.find({kx + dx, ky + dy});
+                    if (it == acc.end()) continue;
+                    for (int j : it->second) if (std::hypot(interior[j].x - p.x, interior[j].y - p.y) < r) return true;
+                }
+            return false;
+        };
+        // offsets: d_1 = hmin, then each layer one local size further, up to the uniform step;
+        // the last row half a step below the top, as before
+        std::vector<double> levels;
+        for (double d = hmin; d < thick_um - 0.5 * std::min(step, thick_um);) {
+            levels.push_back(d);
+            d += std::min(step, hmin + kGrade * d);
+        }
+        if (L > 1 || levels.empty()) levels.push_back(thick_um - 0.5 * step);
+        for (double d : levels) {
             if (d <= 0 || d >= thick_um) continue;
-            Paths64 lev = InflatePaths(base, d * S, JoinType::Round, EndType::Polygon, 2.0, std::max(1.0, 0.25 * clear * S));
+            const double h_lev = std::min(target, hmin + kGrade * d);
+            Paths64 lev = InflatePaths(base, d * S, JoinType::Round, EndType::Polygon, 2.0, std::max(1.0, 0.25 * std::min(h_lev, clear_max) * S));
             for (const Path64 &path : lev) {
                 for (size_t i = 0; i < path.size(); ++i) {
                     const Point a = gf(path[i]), b2 = gf(path[(i + 1) % path.size()]);
                     const double len = std::hypot(b2.x - a.x, b2.y - a.y);
-                    const int n = std::max(1, (int)std::ceil(len / sp));
-                    for (int j = 0; j < n; ++j) {
-                        const Point p{a.x + (b2.x - a.x) * j / n, a.y + (b2.y - a.y) * j / n};
-                        const auto tk = std::make_pair((int64_t)std::floor(p.x / pc), (int64_t)std::floor(p.y / pc));
-                        if (taken.count(tk)) continue;
-                        if (!inside(p) || near_outline(p)) continue;
-                        taken.insert(tk);
+                    // walk the edge at the local size
+                    for (double t = 0; t < len;) {
+                        const Point p{a.x + (b2.x - a.x) * t / len, a.y + (b2.y - a.y) * t / len};
+                        double dist;
+                        const double h = local_size(p, dist);
+                        t += std::max(h, 1e-4);
+                        if (dist < std::min(0.5 * h, clear_max) || !inside(p) || too_close(p, 0.7 * h)) continue;
+                        acc[{(int64_t)std::floor(p.x / ac), (int64_t)std::floor(p.y / ac)}].push_back((int)interior.size());
                         interior.push_back(p);
                     }
                 }
@@ -1354,6 +1480,24 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
             else if ((std::fabs(a.x - xmin) < tol && std::fabs(b.x - xmin) < tol) || (std::fabs(a.x - xmax) < tol && std::fabs(b.x - xmax) < tol))
                 code = BC_OFFSET;   // the film's ends on the reflecting domain sides
             out.triangle[tf.first].nb[tf.second] = code;
+        }
+    }
+    {   // the crumb removal above drops film triangles but not their vertices: a new point no
+        // triangle uses would have no node (SUPREM's mtest1 panics; the caller then fell back to
+        // a full geometry pass, 46k -> 280k points on the CMOS180 LOCOS PSG).  Old points keep
+        // their indices (node values are carried over by index).
+        const int nold = (int)m.point.size();
+        std::vector<char> used(out.point.size(), 0);
+        for (const Triangle &t : out.triangle) for (int v : t.v) used[v] = 1;
+        std::vector<int> to(out.point.size(), -1);
+        std::vector<Point> kept;
+        kept.reserve(out.point.size());
+        for (int i = 0; i < (int)out.point.size(); ++i)
+            if (i < nold || used[i]) { to[i] = (int)kept.size(); kept.push_back(out.point[i]); }
+        if (kept.size() != out.point.size()) {
+            res.crumbs += (int)(out.point.size() - kept.size());
+            out.point = std::move(kept);
+            for (Triangle &t : out.triangle) for (int &v : t.v) v = to[v];
         }
     }
     res.split_regions += split_region_components(out);

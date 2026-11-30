@@ -45,7 +45,10 @@ class SizeField {
     // proportion, but never below the old mesh's finest local size (smallest
     // altitude): the new mesh resolves at least what the old one did, and
     // is never refined beyond it.
-    void adapt_to_solution(double decades);
+    void adapt_to_solution(double decades, double floor_um = 0);
+    // device export: refine silicon where the equilibrium potential psi = kT asinh(N/2ni) of the
+    // net doping varies by more than dpsi_v volts across a triangle (junctions)
+    void adapt_to_potential(double dpsi_v);
     // Solution coarsening (regrid): inside silicon, away from every material
     // boundary, the size may grow to where a conserved dopant varies by
     // `decades` (log10) per element, by at most `factor` per call (and up to

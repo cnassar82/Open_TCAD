@@ -139,6 +139,9 @@ struct bound_str *bval;
     /*calculate the transport terms*/
     m = Seg0(mat0,mat1) * exp ( - SegE(mat0, mat1) / (kb * temp) );
     h = sqrt( m ) * Trn0(mat0,mat1) * exp ( - TrnE(mat0, mat1) / (kb * temp) );
+    /* a pair of materials with no segregation data (Seg.0 = 0, e.g. TiSi2 against the
+     * gas) has no transport across it; the terms below divide by m (2026-11-29) */
+    if ( !(m > 0.0) || !(h > 0.0) ) return(0);
 
     /*material 1 side derivative of segregation terms*/
     f = h * bval->cpl;
@@ -214,12 +217,15 @@ double *noni;
     /*if we are at the low end*/
     if ( i == 0 ) {
 	tmp = (temp - Sbsolid[0][0]) / (Sbsolid[0][1] - Sbsolid[0][0]);
-	Sbss = tmp * (Sbsolid[1][1] - Sbsolid[1][0]) + Sbsolid[1][0];
+	/* below the table: geometric (linear in log), so the solubility stays positive (2026-11-29) */
+	Sbss = (Sbsolid[1][0] > 0 && Sbsolid[1][1] > 0) ? Sbsolid[1][0] * pow(Sbsolid[1][1] / Sbsolid[1][0], tmp)
+	     : tmp * (Sbsolid[1][1] - Sbsolid[1][0]) + Sbsolid[1][0];
     }
     else if ( i == Sbssmax ) {
 	j = Sbssmax - 1;
 	tmp = (temp - Sbsolid[0][j]) / (Sbsolid[0][j-1] - Sbsolid[0][j]);
-	Sbss = tmp * (Sbsolid[1][j-1] - Sbsolid[1][j]) + Sbsolid[1][j];
+	Sbss = (Sbsolid[1][j] > 0 && Sbsolid[1][j-1] > 0) ? Sbsolid[1][j] * pow(Sbsolid[1][j-1] / Sbsolid[1][j], tmp)
+	     : tmp * (Sbsolid[1][j-1] - Sbsolid[1][j]) + Sbsolid[1][j];
     }
     else {
 	tmp = (temp - Sbsolid[0][i-1]) / (Sbsolid[0][i] - Sbsolid[0][i-1]);
@@ -311,6 +317,8 @@ struct par_str *param;
     if ( get_bool( param, "nitride" ) )	mat = SiNi;
     if ( get_bool( param, "gas" ) )	mat = GAS;
     if ( get_bool( param, "gaas" ) )	mat = GaAs;
+    if ( get_bool( param, "titanium" ) )	mat = Ti;
+    if ( get_bool( param, "tisi2" ) )	mat = TiSi2;
 
     /*fetch the values for each constant in this material*/
     i = 0; j = 1;
@@ -373,6 +381,8 @@ struct par_str *param;
     if ( Listed( "/nitride" ) )	mat2 = SiNi;
     if ( Listed( "/gas" ) )	mat2 = GAS;
     if ( Listed( "/gaas" ) )	mat2 = GaAs;
+    if ( Listed( "/titanium" ) )	mat2 = Ti;
+    if ( Listed( "/tisi2" ) )	mat2 = TiSi2;
     
     if (mat2 != -1) {
 	if (is_specified(param, "Seg.0")) {

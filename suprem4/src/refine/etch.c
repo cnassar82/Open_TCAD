@@ -271,6 +271,8 @@ user_etch( par, param)
     if (CHOSEN ("photoresist")) mater = PhRs;
     if (CHOSEN ("aluminum")) mater = Al;
     if (CHOSEN ("gaas")) mater = GaAs;
+    if (CHOSEN ("titanium")) mater = Ti;
+    if (CHOSEN ("tisi2")) mater = TiSi2;
 
     /*get the limits of the given material*/
     xmi = xma = cordinate(pt_nd(0),0);
@@ -532,6 +534,7 @@ user_etch( par, param)
 
     }
     else if ( CHOSEN( "all" ) ) {
+	if ( mater == Ti ) { extern void geometry_core_silicide_titanium(double); geometry_core_silicide_titanium(0); }
 	for(i = 0; i < nreg; i++)
 	    if ( mat_reg(i) == mater ) rem_reg(i);
 	bd_connect("after etch");
