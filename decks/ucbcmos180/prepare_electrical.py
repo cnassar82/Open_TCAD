@@ -27,6 +27,15 @@ p.add_argument('--checkpoint', default='metal1')
 # active poly doping, e.g. with act.poly) so gate depletion is modelled; the gate electrode is the
 # silicide on the poly (ohmic).  metal: the poly + silicide is one ideal electrode with the work function.
 p.add_argument('--poly-gate', choices=['metal', 'semiconductor'], default='metal')
+# silicon mobility model (Genius PMI): Lucent (default), HP (Hewlett-Packard transverse-field model,
+# as UCB's MEDICI hpmob), Philips, Lombardi, Constant
+p.add_argument('--mobility', default='Lucent')
+# lumped source / drain contact resistance, ohm x um of width (each contact; Genius Res for Z.Width = 1 um):
+# e.g. Table 8 of CMOS161 (Rc M1-diff 79 / 16 ohm on W = 2.5 um): --contact-res nmos=198 pmos=40
+p.add_argument('--contact-res', nargs='*', default=[], help='device=ohm_um pairs')
+# mobility model parameters (Genius PMI real<NAME>=value, the model's units), e.g. Lombardi surface
+# roughness: --mobility-params DN.LSM=4e13
+p.add_argument('--mobility-params', nargs='*', default=[], help='NAME=value pairs')
 p.add_argument('--devices', nargs='+', default=['nmos', 'pmos'])
 # Boltzmann by default (2026-11-29): with Fermi-Dirac the LOCOS NMOS equilibrium stalls (electron
 # residual ~1e-3; Boltzmann converges in ~25 iterations, Fermi from the Boltzmann solution stalls
@@ -34,6 +43,7 @@ p.add_argument('--devices', nargs='+', default=['nmos', 'pmos'])
 p.add_argument('--statistics', choices=['boltzmann', 'fermi'], default='boltzmann')
 a = p.parse_args(); a.output.mkdir(parents=True, exist_ok=False); manifest = {}
 WF = {'nmos': 4.17, 'pmos': 4.17 + 1.12}
+RC = {k: float(v) for k, v in (x.split('=') for x in a.contact_res)}
 AL, POLY, TISI2 = 6, 4, 10
 for device in a.devices:
     wf = WF[device]; d = a.output / device; d.mkdir(); original = a.process_results / device / f'{a.checkpoint}.str'
@@ -82,20 +92,22 @@ for device in a.devices:
     deck = 'GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0\nIMPORT TIFFile=device.tif\n'
     for c in contacts:   # a region electrode is a CONTACT; the backside body is a BOUNDARY
         kw = 'BOUNDARY' if c.target == 'boundary' else 'CONTACT'
-        deck += f'{kw} Type={c.genius_type} ID={c.name} ' + (f'WorkFunction={wf:g} ' if c.kind == 'gate' else '') + 'Res=0 Cap=0 Ind=0\n'
+        res = RC.get(device, 0.0) if c.name in ('Source', 'Drain') else 0.0   # Z.Width = 1 um
+        deck += f'{kw} Type={c.genius_type} ID={c.name} ' + (f'WorkFunction={wf:g} ' if c.kind == 'gate' else '') + f'Res={res:g} Cap=0 Ind=0\n'
     _, _, own2 = build_edges(tris)
     pairs = {tuple(sorted(o)) for o in own2.values() if len(o) == 2 and {regions[r].mat_id for r in o} == {1, 3}}
     for pr in sorted(pairs):
         deck += f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted(regions[r].name for r in pr))} QF={a.qf:g}\n"
-    deck += f'PMI Region={silicon[0]} Type=Mobility Model=Lucent\nMODEL Region={silicon[0]} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
+    mp = ''.join(f' real<{k}>={v}' for k, v in (x.split('=') for x in a.mobility_params))
+    deck += f'PMI Region={silicon[0]} Type=Mobility Model={a.mobility}{mp}\nMODEL Region={silicon[0]} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
     for r in regions.values():
         if semi and r.mat_id == POLY:
             deck += f'MODEL Region={r.name} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
     deck += 'METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential\nSOLVE Type=EQUILIBRIUM\n'
     (d / 'equilibrium.in').write_text(deck + 'EXPORT CGNSFile=equilibrium.cgns VTKFile=equilibrium.vtu\nEND\n')
     manifest[device] = {'input_structure': str(original.resolve()), 'input_sha256': hashlib.sha256(original.read_bytes()).hexdigest(),
-                        'counts': counts, 'gate_work_function_eV': wf, 'qf_cm2': a.qf, 'merged_silicide': {str(k): v for k, v in merged.items()},
+                        'counts': counts, 'gate_work_function_eV': wf, 'contact_res_ohm_um': RC.get(device, 0.0), 'qf_cm2': a.qf, 'merged_silicide': {str(k): v for k, v in merged.items()},
                         'width_um': 1.0, 'assumptions': ['silicide and Al ideal conductors', ('poly gate semiconductor (PolySi, gate depletion)' if semi else 'dual poly, degenerate, no depletion'),
-                                                         f'QF={a.qf:g} cm^-2 (2005 MEDICI decks)', 'Lucent mobility', f'{a.statistics} statistics']}
+                                                         f'QF={a.qf:g} cm^-2 (2005 MEDICI decks)', f'{a.mobility} mobility' + (f' ({" ".join(a.mobility_params)})' if a.mobility_params else ''), f'{a.statistics} statistics']}
 (a.output / 'export_manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 print(a.output.resolve())

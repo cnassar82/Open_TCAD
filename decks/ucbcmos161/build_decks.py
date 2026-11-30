@@ -80,14 +80,20 @@ class Deck(c180.Deck):
         self.notes = _notes.NOTES if layout == 'transistor' else {}
         if self.notes:
             self.note(self.notes['title'])
+        import os
+        # diffusion model: fermi (no point defects); CMOS161_METHOD=two.dim / steady / full.cpl for experiments
+        dm = os.environ.get('CMOS161_METHOD', 'fermi')
         self.add('option quiet',
-                 'method fermi viscous oxide.rel=1e-2 grid.oxide=0.02',
+                 f'method {dm} viscous oxide.rel=1e-2 grid.oxide=0.02',
                  'phosphorus oxide Dix.0=7.23 Dix.E=4.44')
         import os
         act = dict(POLY_ACT)
         for item in filter(None, os.environ.get('CMOS161_POLY_ACT', '').split(',')):
             k, v = item.split('=')
             act[k.strip()] = float(v)
+        # extra model cards for experiments: CMOS161_EXTRA="boron silicon /oxide Seg.0=546;..."
+        for line in filter(None, (x.strip() for x in os.environ.get('CMOS161_EXTRA', '').split(';'))):
+            self.add(f'# experiment: {line}', line)
         for imp, limit in act.items():
             self.add(f'# poly gate activation: at most {limit:g} cm-3 {imp} active in poly (grain boundaries)',
                      f'{imp} poly act.poly={limit:g}')
