@@ -4,6 +4,8 @@
 option quiet
 method fermi viscous oxide.rel=1e-2 grid.oxide=0.02
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
+# poly gate activation: at most 1.6e+19 cm-3 phosphorus active in poly (grain boundaries)
+phosphorus poly act.poly=1.6e+19
 line x loc=0 spac=0.1 tag=left
 line x loc=1.5 spac=0.05
 line x loc=4.05 spac=0.02

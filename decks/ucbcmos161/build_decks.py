@@ -51,6 +51,12 @@ CONTACTS = [(2.15, 3.35), (5.15, 6.35)]    # 1.2 um holes (their 2.7-3.9, 5.7-6.
 # 80 A, so they deposited 14 A).  Measured Tox 8 nm (Table 8): 42.5 min at 850 C grows ~80 A
 # (CMOS180 calibration: 30 min 65 A, 40 min 77 A, 50 min 89 A).
 GATE_OX_MIN = 42.5
+# Electrically active limit of dopants in poly (SUPREM act.poly, diffuse/active.c; cm-3).  Phosphorus
+# 1.6e19: calibrated on the Fig. 10 gate C-V (m36, 2026-11-30; rms 0.043 fF/um2 over 1.5-4 V, no
+# bias; 1.5e19 / 2e19 / 1.2e19: rms 0.046 / 0.087 / 0.109) - ~2.4e19 active of 1.1e20 in the n+ gate.
+# Boron (p+ gate) and arsenic: no C-V data, left as silicon.  Environment override for experiments:
+# CMOS161_POLY_ACT="phosphorus=2e19,boron=1e19" (the empty string keeps the default).
+POLY_ACT = {'phosphorus': 1.6e19}
 SPLIT = {'nwell_p': 1e13, 'nmos_vt_bf2': 4e12, 'pmos_vt_p': 2e12}   # Table 4, wafers 1-3
 
 
@@ -77,6 +83,14 @@ class Deck(c180.Deck):
         self.add('option quiet',
                  'method fermi viscous oxide.rel=1e-2 grid.oxide=0.02',
                  'phosphorus oxide Dix.0=7.23 Dix.E=4.44')
+        import os
+        act = dict(POLY_ACT)
+        for item in filter(None, os.environ.get('CMOS161_POLY_ACT', '').split(',')):
+            k, v = item.split('=')
+            act[k.strip()] = float(v)
+        for imp, limit in act.items():
+            self.add(f'# poly gate activation: at most {limit:g} cm-3 {imp} active in poly (grain boundaries)',
+                     f'{imp} poly act.poly={limit:g}')
 
     def note(self, text):
         if self.device == 'nmos':

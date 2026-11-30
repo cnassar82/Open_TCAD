@@ -71,6 +71,46 @@ solver fails in this build (even its own MOSCAP example).
   somewhat high), inversion starts ~0.1 V early, and the measured accumulation-to-depletion edge
   is more gradual (quantum confinement and interface traps, neither modelled).
 
+### Poly activation model (added 2026-11-30, run m36)
+
+SUPREM-IV now has an electrically active limit for dopants in polysilicon:
+`<impurity> poly act.poly=<cm-3>` (phosphorus, arsenic, boron, antimony; `diffuse/active.c`
+`poly_activation`; 0 = off, the default, so other decks are unchanged).  In poly nodes the active
+value is capped with the solid-solubility form of the silicon models (continuous value and slope),
+during every diffusion step and in the saved structures.  Calibrated on the Fig. 10 C-V over the
+inversion branch (1.5-4 V):
+
+| phosphorus act.poly (cm-3) | rms (fF/um2) | mean bias | C at +4 V (measured 3.48) |
+|---|---|---|---|
+| none | | | 4.10 |
+| 1.2e19 | 0.109 | -0.100 | 3.35 |
+| 1.5e19 | 0.046 | -0.021 | 3.45 |
+| **1.6e19** | **0.043** | **0.000** | **3.48** |
+| 2e19 | 0.087 | +0.071 | 3.57 |
+
+1.6e19 leaves ~2.4e19 of the 1.1e20 phosphorus active in the n+ gate (the smooth roll-off sits a
+little above the limit); the CMOS161 decks use it (`build_decks.POLY_ACT`).  Boron (p+ gate) and
+arsenic have no C-V data and are left as silicon.  The Genius export keeps the poly a semiconductor
+with `prepare_electrical.py --poly-gate semiconductor` (or the workbench gate-depletion option).
+Figure: `suprem4/experiments/m36_ucb161_polyact_20261130/cv_polyact_calibration.png`.
+
+**Effect on the transistors (m36: act.poly = 1.6e19 and a semiconductor poly gate in Genius,
+`--poly-gate semiconductor`), against m35 (ideal metal gate):**
+
+| | m35 | m36 | measured |
+|---|---|---|---|
+| NMOS Vt, linear extrapolation (V) | 0.68 | 0.73 | 0.64 |
+| NMOS Vt, constant current (V) | 0.67 | **0.72** | 0.71 |
+| NMOS K (uA/V2) | 134 | 130 | 70 |
+| NMOS Ion (uA/um) | 452 | 434 | 298 |
+| PMOS (p+ gate, no limit) | unchanged | unchanged | |
+
+Gate depletion is now consistent with the C-V, but it moves the NMOS by only ~50 mV and 3-4 % in
+current: it is not the cause of the 2x NMOS gain.  At |Vd| = 50 mV the measured contact resistance
+(79 ohm per contact, Table 8) drops ~1 mV, a few percent at most, so the linear gain points at the
+electron mobility: K = muCox gives ~300 cm2/Vs here against ~165 measured (Table 8 mu_eff 205 after
+UCB's 1.23 depletion correction).  ΔL = 0.048 um would raise, not lower, the measured K.
+
 ## Electrical: Table 8, measurement and MEDICI
 
 Genius drift-diffusion on the final structures: silicide source/drain electrodes, poly + TiSi2 gate as

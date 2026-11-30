@@ -23,6 +23,10 @@ p.add_argument('--qf', type=float, default=1e10)
 # --checkpoint silicide: a structure without metal (e.g. CMOS161, as UCB's TSUPREM4 / MEDICI): the
 # source / drain electrodes are the two silicide regions on the silicon beside the gate
 p.add_argument('--checkpoint', default='metal1')
+# --poly-gate semiconductor (2026-11-30): the poly stays a doped semiconductor (Genius PolySi, SUPREM's
+# active poly doping, e.g. with act.poly) so gate depletion is modelled; the gate electrode is the
+# silicide on the poly (ohmic).  metal: the poly + silicide is one ideal electrode with the work function.
+p.add_argument('--poly-gate', choices=['metal', 'semiconductor'], default='metal')
 p.add_argument('--devices', nargs='+', default=['nmos', 'pmos'])
 # Boltzmann by default (2026-11-29): with Fermi-Dirac the LOCOS NMOS equilibrium stalls (electron
 # residual ~1e-3; Boltzmann converges in ~25 iterations, Fermi from the Boltzmann solution stalls
@@ -46,18 +50,24 @@ for device in a.devices:
         metal = sorted(sd, key=lambda i: bounds[i][0]); sil = [s for s in sil if s not in sd]
     assert len(metal) == 2, metal
     merged = {}
+    semi = a.poly_gate == 'semiconductor'
+    cap = [s for s in sil if touching(s, poly[0])] if semi else []
+    assert not semi or cap, 'semiconductor poly gate: no silicide on the poly to contact'
     for s in sil:   # each silicide region joins the conductor it touches
         target = next((m for m in metal if touching(s, m)), None)
-        if target is None and touching(s, poly[0]): target = poly[0]
-        if target is not None: merged[s] = target
+        if target is None and touching(s, poly[0]): target = cap[0] if semi else poly[0]
+        if target is not None and target != s: merged[s] = target
     for t in tris:
         if t.region in merged: t.region = merged[t.region]
     for s in merged: del regions[s]
-    # the gate conductor is the poly region (now including its silicide)
-    regions[poly[0]].mat_id = AL
+    if semi:   # gate electrode: the silicide on the poly; the poly is PolySi
+        mgc.SUPREM_MATERIAL_TO_TIF[POLY] = 'PolySi'
+        gate = ContactSpec('Gate', 'ohmic', 'region', region=cap[0])
+    else:      # the gate conductor is the poly region (now including its silicide)
+        regions[poly[0]].mat_id = AL
+        gate = ContactSpec('Gate', 'gate', 'region', region=poly[0], work_function=wf)
     contacts = [ContactSpec('Source', 'ohmic', 'region', region=metal[0]),
-                ContactSpec('Drain', 'ohmic', 'region', region=metal[1]),
-                ContactSpec('Gate', 'gate', 'region', region=poly[0], work_function=wf)]
+                ContactSpec('Drain', 'ohmic', 'region', region=metal[1]), gate]
     _, edge_number, owners = build_edges(tris)
     body = find_body_edges(nodes, regions, owners, edge_number, 1e-6); assert body
     contacts.append(ContactSpec('Body', 'ohmic', 'boundary', edges=body))
@@ -78,11 +88,14 @@ for device in a.devices:
     for pr in sorted(pairs):
         deck += f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted(regions[r].name for r in pr))} QF={a.qf:g}\n"
     deck += f'PMI Region={silicon[0]} Type=Mobility Model=Lucent\nMODEL Region={silicon[0]} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
+    for r in regions.values():
+        if semi and r.mat_id == POLY:
+            deck += f'MODEL Region={r.name} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
     deck += 'METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential\nSOLVE Type=EQUILIBRIUM\n'
     (d / 'equilibrium.in').write_text(deck + 'EXPORT CGNSFile=equilibrium.cgns VTKFile=equilibrium.vtu\nEND\n')
     manifest[device] = {'input_structure': str(original.resolve()), 'input_sha256': hashlib.sha256(original.read_bytes()).hexdigest(),
                         'counts': counts, 'gate_work_function_eV': wf, 'qf_cm2': a.qf, 'merged_silicide': {str(k): v for k, v in merged.items()},
-                        'width_um': 1.0, 'assumptions': ['silicide and Al ideal conductors', 'dual poly, degenerate, no depletion',
+                        'width_um': 1.0, 'assumptions': ['silicide and Al ideal conductors', ('poly gate semiconductor (PolySi, gate depletion)' if semi else 'dual poly, degenerate, no depletion'),
                                                          f'QF={a.qf:g} cm^-2 (2005 MEDICI decks)', 'Lucent mobility', f'{a.statistics} statistics']}
 (a.output / 'export_manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 print(a.output.resolve())

@@ -375,6 +375,12 @@ struct par_str *param;
     CLEAR_FLAGS(P, ALL_FLAGS);
     SET_FLAGS(P, tmpfl);
 
+    /* electrically active limit in poly (diffuse/active.c poly_activation) */
+    if ( is_specified( param, "act.poly" ) ) {
+	extern double poly_act_limit[];
+	poly_act_limit[P] = get_float( param, "act.poly" );
+    }
+
     /*deal with the solid solubility numbers*/
     if ( get_bool( param, "ss.clear") && is_specified( param, "ss.clear" )) {
 	Pssmax = 0;

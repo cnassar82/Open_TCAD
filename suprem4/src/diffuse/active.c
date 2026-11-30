@@ -34,6 +34,50 @@
 
 /************************************************************************
  *									*
+ *	poly_activation() - electrically active limit of a dopant in	*
+ *  polysilicon (2026-11-30).						*
+ *									*
+ *  SUPREM-IV activates dopant in poly exactly as in silicon (the	*
+ *  single-crystal solid solubility).  In poly a large part segregates	*
+ *  to the grain boundaries and is electrically inactive: the CMOS161	*
+ *  gate C-V (UCB/ERL M05/15 Fig. 10) and poly sheet resistance need	*
+ *  ~2e19 cm-3 active in an n+ gate holding 1.2e20.  The limit L	*
+ *  (<impurity> act.poly=, cm-3; 0 = off, the default) caps the active	*
+ *  value in poly nodes with the solid-solubility form of the silicon	*
+ *  models (b = 0.9): g(x) = x below L, L - p ln p + p ln(x - bL)	*
+ *  above, p = (1 - b) L; g and g' are continuous at L.  Derivatives	*
+ *  follow by the chain rule.						*
+ *									*
+ ************************************************************************/
+double poly_act_limit[MAXIMP];
+
+static void poly_activation( int imp, int j, int simple, double **active )
+{
+    const double b = 0.90, L = poly_act_limit[imp];
+    double p, a, x, g;
+    int i, k, ks[3];
+
+    if ( L <= 0.0 ) return;
+    p = (1.0 - b) * L;
+    a = L - p * log( p );
+    ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
+    for(i = 0; i < nn; i++) {
+	if ( nd[i]->mater != Poly ) continue;
+	x = active[j][i];
+	if ( x <= L ) continue;
+	active[j][i] = a + p * log( x - b * L );
+	if ( !simple ) {
+	    g = p / ( x - b * L );
+	    for(k = 0; k < 3; k++)
+		if ( ks[k] >= 0 && dact[j][ks[k]] != NULL && (k == 0 || ks[k] != j) )
+		    dact[j][ks[k]][i] *= g;
+	}
+    }
+}
+
+
+/************************************************************************
+ *									*
  *	active() - This routine computes the active concentration and	*
  * the electron concentration at the passed node.			*
  *									*
@@ -87,6 +131,7 @@ double **dequ;		/*the equilibrium concentration*/
 	imp = soltoimp[j];
 	if ( impur[imp].active != NULL )  {
 	    impur[imp].active( simple, nn, temp, chem, active, equil, noni );
+	    poly_activation( imp, j, simple, active );
 
 	    if ( !simple ) {
 		if ( imp == As ) {
