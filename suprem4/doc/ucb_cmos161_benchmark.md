@@ -113,6 +113,8 @@ there, for measured, MEDICI and this work alike.
 - **NMOS gain is 2x the measurement** (as on CMOS180), PMOS 1.25x.  Candidates, in order: gate
   depletion (the ideal-metal gate here; the C-V shows ~12 % less inversion charge), source/drain
   series resistance (contacts at 79 ohm measured for NMOS, Table 8), and mobility.
+- **Id-Vd (Fig. 17)**: PMOS output curves match (|Vg| = 2 V almost exactly, 3-4 V within ~10 %);
+  NMOS is 1.4-1.5x the measurement at |Vg| = 3-4 V, the same excess as the linear gain.
 - **Leakage**: the measured 1e-11 A/um is gate-induced drain leakage / junction leakage (UCB:
   "more GIDL for the measured"); band-to-band tunnelling is not in our Genius setup.
 
