@@ -6,7 +6,7 @@ Launch the desktop app from the repository root.
 python3 workbench/app.py
 ```
 
-The editor uses Python's Tkinter. Install NumPy and Matplotlib in the same Python environment for plotting and the existing structure viewer. The app uses the checkout's validated SUPREM4 launcher and local Genius runtime. Set `TCAD_SUPREM4` or `TCAD_GENIUS` to select a different executable. Set `TCAD_GENIUS_DIR` to the runtime directory that contains the Genius `lib` folder.
+The editor uses Python's Tkinter. Install NumPy and Matplotlib in the same Python environment for plotting and the existing structure viewer. The app runs SUPREM4 through `suprem4/bin/suprem4` (`suprem4/tools/launch_suprem4.sh`), which uses the newest production build, `suprem4/build/latest`, with the geometry core on. Build or update it with `python3 suprem4/tools/build_native64.py` after pulling new code. Genius runs from the local runtime. Set `TCAD_SUPREM4` or `TCAD_GENIUS` to select a different executable. Set `TCAD_GENIUS_DIR` to the runtime directory that contains the Genius `lib` folder.
 
 GDS import uses [gdstk](https://heitzmann.github.io/gdstk/library/gdstk.read_gds.html). For a local environment with the same plotting libraries as your current Python, run these commands from the repository root.
 

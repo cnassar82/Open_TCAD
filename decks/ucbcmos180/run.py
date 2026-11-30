@@ -22,7 +22,8 @@ from build_decks import ALL_CHECKPOINTS, SPLIT_CHECKPOINTS, Deck
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--binary', type=Path, required=True)
+    p.add_argument('--binary', type=Path, default=Path(__file__).resolve().parents[2] / 'suprem4/build/latest/src/suprem4',
+                   help='SUPREM build (default: suprem4/build/latest, from tools/build_native64.py)')
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--devices', nargs='+', choices=['nmos', 'pmos'], default=['nmos', 'pmos'])
     p.add_argument('--split', choices=sorted(SPLIT_CHECKPOINTS), default='sti')

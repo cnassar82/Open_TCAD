@@ -34,7 +34,7 @@ def audit_checkpoint(path, device, stage):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--binary',type=Path,required=True,help='native64 candidate produced by build_native64.py')
+    p.add_argument('--binary',type=Path,default=Path(__file__).resolve().parents[2]/'suprem4/build/latest/src/suprem4',help='SUPREM build (default: suprem4/build/latest, from tools/build_native64.py)')
     p.add_argument('--devices',nargs='+',choices=['nmos','pmos'],default=['nmos','pmos'])
     p.add_argument('--through',choices=CHECKPOINTS,default='metal1')
     p.add_argument('--output',type=Path)

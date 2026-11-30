@@ -61,9 +61,9 @@ python3 decks/subcmos2014/run.py --binary suprem4/build/native64_rxq2pnrb/src/su
 The fresh audited outputs are in `results/directional_final_fresh_20261117`.
 The frozen contact-shielding regression now passes without reducing its etch depth.
 
-To rebuild, run `python3 suprem4/tools/build_native64.py --ordering amd
---domain-offset --jobs 4`, then substitute the printed executable in the command
-above with the same runtime options. `build_decks.py` regenerates the recipes
+To rebuild, run `python3 suprem4/tools/build_native64.py` (the production
+configuration; it points `suprem4/build/latest` at the new build, which `run.py`
+uses when `--binary` is omitted), keeping the runtime options above. `build_decks.py` regenerates the recipes
 if you deliberately change their translation settings.
 
 Run from the workspace root. The runner prints an output directory and writes

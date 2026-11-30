@@ -24,7 +24,7 @@ TERMINALS = {
     "BJT": (("Emitter", "ohmic"), ("Base", "ohmic"), ("Collector", "ohmic")),
     "Custom": (),
 }
-CONDUCTORS = {4, 6}
+CONDUCTORS = {4, 6, 9, 10}   # poly, Al, Ti, TiSi2: touching ones form one electrode
 
 
 def contact_mesh(triangles, regions, contacts):
