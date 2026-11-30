@@ -111,7 +111,7 @@ Select a metal or polysilicon region, or use **Edge** or **Box edges** to select
 
 **Generate Genius deck** saves a paired `.inp` and `.tif` and opens the deck with its mesh staged. Click **Run deck** to solve equilibrium and produce a structure for inspection before adding biased electrical tests.
 
-The starter deck uses `METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIt=30`. It sets the contact types and gate work function, and Genius supplies its default device physics. Add region-specific `MODEL` and `PMI` cards before the solve when you want to control the physical models or material parameters explicitly. The terminal preset only supplies contact names and types.
+**Device models** sets the physics written into the deck: the silicon mobility model (Genius default, Lucent, Philips, Lombardi, HP or Constant), a fixed charge QF on every Si/SiO2 interface, Boltzmann or Fermi-Dirac statistics, and potential damping with 80 Newton iterations for a robust start (otherwise `MaxIt=30`). **UCB CMOS180 settings** fills in what the Table 6 runs used: Lucent mobility, QF = 1e10 cm⁻², Boltzmann statistics and damping. Titanium silicide counts as a conductor and joins the metal or polysilicon it touches. On CMOS180 structures, assign the two Al lines as Source and Drain and the poly as Gate (work function 4.17 eV for n+ poly). Add further `MODEL` and `PMI` cards before the solve as needed. The terminal preset only supplies contact names and types.
 
 For a Genius MOSFET deck, open **Electrical wizards**. Insert the cards after device, contact, model, and solver setup and before `END`. Set the source and body at 0 V. Use the electrode labels already present on your device and a distinct output prefix for each measurement.
 

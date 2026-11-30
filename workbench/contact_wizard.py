@@ -5,7 +5,7 @@ import json
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from contact_export import TERMINALS, export_device
+from contact_export import CMOS180, MOBILITY_MODELS, TERMINALS, DeviceModels, export_device
 from genius_contact_gui import ContactDialog, ContactGui
 from implant_study import make_contact_map
 from runner import ROOT
@@ -66,9 +66,48 @@ class ContactWizard(ContactGui):
         ttk.Label(bar, textvariable=self.next_terminal, style="Toolbar.TLabel").pack(side="left", padx=10)
         selector.bind("<<ComboboxSelected>>", lambda _: self.update_terminals())
         super()._build_widgets()
+        self._build_model_panel()
         self.save_button.configure(text="Generate Genius deck", style="Primary.TButton")
         ttk.Button(self.save_button.master, text="Save contact map", command=self.save_map).pack(
             fill="x", pady=(5, 0))
+
+    def _build_model_panel(self):
+        """Genius physics for the generated deck (contact_export.DeviceModels)"""
+        defaults = DeviceModels()
+        self.mobility = tk.StringVar(self.root, value=defaults.mobility)
+        self.qf = tk.StringVar(self.root, value=f"{defaults.qf:g}")
+        self.statistics = tk.StringVar(self.root, value="Fermi" if defaults.fermi else "Boltzmann")
+        self.damping = tk.BooleanVar(self.root, value=defaults.damping)
+        panel = ttk.LabelFrame(self.save_button.master, text="Device models", padding=(8, 4))
+        panel.pack(fill="x", pady=(14, 0), before=self.save_button)
+        rows = (("Mobility", ttk.Combobox(panel, textvariable=self.mobility, values=MOBILITY_MODELS,
+                                          state="readonly", width=15)),
+                ("Interface QF (cm⁻²)", ttk.Entry(panel, textvariable=self.qf, width=10)),
+                ("Statistics", ttk.Combobox(panel, textvariable=self.statistics, values=("Boltzmann", "Fermi"),
+                                            state="readonly", width=15)))
+        for row, (label, widget) in enumerate(rows):
+            ttk.Label(panel, text=label).grid(row=row, column=0, sticky="w", pady=2)
+            widget.grid(row=row, column=1, sticky="ew", padx=(6, 0), pady=2)
+        ttk.Checkbutton(panel, text="Potential damping (robust start)", variable=self.damping).grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Button(panel, text="UCB CMOS180 settings", command=lambda: self.set_models(CMOS180)).grid(
+            row=4, column=0, columnspan=2, sticky="ew", pady=(4, 2))
+        panel.columnconfigure(1, weight=1)
+
+    def set_models(self, models):
+        self.mobility.set(models.mobility)
+        self.qf.set(f"{models.qf:g}")
+        self.statistics.set("Fermi" if models.fermi else "Boltzmann")
+        self.damping.set(models.damping)
+
+    def models(self):
+        try:
+            qf = float(self.qf.get() or 0)
+        except ValueError:
+            raise ValueError("Enter the interface charge as a number, e.g. 1e10.") from None
+        models = DeviceModels(self.mobility.get(), qf, self.statistics.get() == "Fermi", self.damping.get())
+        models.check()
+        return models
 
     def pending(self):
         used = {contact.name.casefold() for contact in self.contacts}
@@ -99,7 +138,7 @@ class ContactWizard(ContactGui):
             return
         try:
             deck, tif = export_device(Path(destination), self.path, self.nodes, self.tris, self.regions,
-                                      self.sol_codes, self.sol_rows, self.contacts)
+                                      self.sol_codes, self.sol_rows, self.contacts, self.models())
             self.app.load_generated_device(deck, tif)
         except (OSError, RuntimeError, ValueError, KeyError) as error:
             self.app.error(error, self.root)

@@ -1,6 +1,6 @@
 """Prepare explicitly assigned SUPREM4 contacts for the existing Genius exporter."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from math import isfinite
 from pathlib import Path
 import shutil
@@ -25,6 +25,28 @@ TERMINALS = {
     "Custom": (),
 }
 CONDUCTORS = {4, 6, 9, 10}   # poly, Al, Ti, TiSi2: touching ones form one electrode
+
+
+MOBILITY_MODELS = ("Genius default", "Lucent", "Philips", "Lombardi", "HP", "Constant")
+
+
+@dataclass(frozen=True)
+class DeviceModels:
+    """Genius physics written into the equilibrium deck.  The defaults keep the plain export; the
+    UCB CMOS180 Table 6 runs (decks/ucbcmos180/prepare_electrical.py) used CMOS180."""
+    mobility: str = "Genius default"
+    qf: float = 0.0              # fixed charge on every Si/SiO2 interface (cm^-2)
+    fermi: bool = False          # Fermi-Dirac statistics (Boltzmann when False)
+    damping: bool = True         # potential damping, 80 Newton iterations (robust start)
+
+    def check(self):
+        if self.mobility not in MOBILITY_MODELS:
+            raise ValueError(f"Unknown mobility model {self.mobility}.")
+        if not isfinite(self.qf) or abs(self.qf) > 1e14:
+            raise ValueError("Enter an interface charge between -1e14 and 1e14 cm^-2.")
+
+
+CMOS180 = DeviceModels(mobility="Lucent", qf=1e10, fermi=False, damping=True)
 
 
 def contact_mesh(triangles, regions, contacts):
@@ -110,14 +132,58 @@ def contact_mesh(triangles, regions, contacts):
     return new_tris, new_regions, new_contacts
 
 
-def export_device(destination, source, nodes, triangles, regions, codes, rows, contacts):
+def tif_region_names(tif):
+    """region index -> (TIF material, name) as written in the TIF file"""
+    names = {}
+    for line in Path(tif).read_text().splitlines():
+        if line.startswith("r "):
+            _, idx, material, name = line.split()[:4]
+            names[int(idx)] = (material, name)
+    return names
+
+
+def write_model_deck(deck, tif, triangles, contacts, models):
+    """the equilibrium deck with the chosen models (Genius interface IDs are the sorted region names)"""
+    models.check()
+    names = tif_region_names(tif)
+    silicon = [name for material, name in names.values() if material == "Si"]
+    _, _, owners = build_edges(triangles)
+    pairs = sorted({tuple(sorted(names[r][1] for r in shared)) for shared in owners.values()
+                    if len(shared) == 2 and {names[r][0] for r in shared} == {"Si", "Ox"}})
+    lines = ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
+    for contact in contacts:
+        if contact.target == "region":
+            if contact.kind == "gate":
+                lines.append(f"CONTACT  Type=GateContact  ID={contact.name} "
+                             f"WorkFunction={contact.work_function:g} Res=0 Cap=0 Ind=0")
+            else:
+                lines.append(f"CONTACT  Type=OhmicContact ID={contact.name} Res=0 Cap=0 Ind=0")
+    for contact in contacts:
+        if contact.target == "boundary":
+            lines.append(f"BOUNDARY Type={contact.genius_type} ID={contact.name} Res=0 Cap=0 Ind=0")
+    if models.qf:
+        lines += [f"BOUNDARY Type=InsulatorInterface ID={a}_to_{b} QF={models.qf:g}" for a, b in pairs]
+    for region in silicon:
+        if models.mobility != "Genius default":
+            lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
+        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}")
+    method = "MaxIteration=80 Damping=Potential" if models.damping else "MaxIt=30"
+    lines += ["", f"METHOD Type=DDML1 NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
+              f"EXPORT VTKFile={Path(tif).stem}_equilibrium.vtu", "", "END"]
+    Path(deck).write_text("\n".join(lines) + "\n")
+
+
+def export_device(destination, source, nodes, triangles, regions, codes, rows, contacts, models=None):
     triangles, regions, contacts = contact_mesh(triangles, regions, contacts)
     folder = Path(tempfile.mkdtemp(prefix=f"{source.stem}-device-", dir=destination))
     tif = folder / "device.tif"
     deck = folder / "device.inp"
     try:
         write_tif(tif, nodes, triangles, regions, codes, rows, body_tol=1e-6, contacts=contacts)
-        write_deck(deck, tif, contacts)
+        if models is None:
+            write_deck(deck, tif, contacts)
+        else:
+            write_model_deck(deck, tif, triangles, contacts, models)
     except (OSError, ValueError, RuntimeError):
         shutil.rmtree(folder)
         raise
