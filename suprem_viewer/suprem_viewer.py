@@ -36,8 +36,8 @@ MATERIALS = {
     6: "Al",
     7: "Photoresist",
     8: "GaAs",
-    9: "SiC6H",
-    10: "SiC4H",
+    9: "Ti",
+    10: "TiSi2",
     11: "SiC3C",
 }
 

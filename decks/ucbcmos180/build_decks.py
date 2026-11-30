@@ -21,11 +21,13 @@ Each device is its own cut, entirely in its well (twin well).
 """
 import sys as _sys, pathlib as _pl
 _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))
+_sys.path.insert(0, str(_pl.Path(__file__).resolve().parent))
 from implant_model import implant_lines  # noqa: E402
 import argparse
 import json
 import os
 from pathlib import Path
+from textwrap import dedent
 
 HERE = Path(__file__).resolve().parent
 _FRONT = ['initial', 'wells', 'pad_nitride']
@@ -43,6 +45,11 @@ SUBSTRATE_BORON = 5.5e14
 WELL_P = {'sti': (50, 1e13), 'locos': (150, 1e13)}
 WELL_B = {'sti': (20, 5e12), 'locos': (60, 5e12)}
 NMOS_VT_BF2 = {'sti': 3.1e12, 'locos': 3e12}
+# split-dependent phrases for the report notes (report_notes.py)
+SPLIT_TEXT = {'sti': dict(well_p=f'{WELL_P["sti"][0]} keV', well_b=f'{WELL_B["sti"][0]} keV', vt_bf2=f'{NMOS_VT_BF2["sti"]:g}',
+                          isolation='shallow trench isolation (1.5 um wide, 1.5 um deep, TEOS fill, CMP)'),
+              'locos': dict(well_p=f'{WELL_P["locos"][0]} keV', well_b=f'{WELL_B["locos"][0]} keV',
+                            vt_bf2=f'{NMOS_VT_BF2["locos"]:g}', isolation='LOCOS (5500 A wet field oxide)')}
 W = 11.3                        # cut width
 STI = [(0.0, 1.5), (9.8, 11.3)]  # trench windows (1.5 um, section 2.2)
 GATE = (5.5, 5.8)                # 0.3 um drawn
@@ -71,15 +78,26 @@ class Deck:
         self.bare = False       # silicon exposed by a dewet dip or the spacer etch
         self.lines = [f'# UCB 0.35 um CMOS baseline CMOS180, {split.upper()} split (UCB/EECS-2008-168): {device.upper()} cut.',
                       '# Source: process_flows/UCB/EECS-2008-168.pdf; see README.md for the assumptions.',
-                      '# 0.3 um drawn gate (Table 6 devices W/L = 2.5/0.3); assumed 2D masks.',
-                      'option quiet',
+                      '# 0.3 um drawn gate (Table 6 devices W/L = 2.5/0.3); assumed 2D masks.']
+        from report_notes import NOTES
+        self.note(NOTES['title'].format(split=split.upper(), **SPLIT_TEXT[split]))
+        self.add('option quiet',
                       # trench liner / LOCOS: 2D viscous oxidation
                       'method fermi viscous oxide.rel=1e-2 grid.oxide=0.02',
-                      'phosphorus oxide Dix.0=7.23 Dix.E=4.44']
+                      'phosphorus oxide Dix.0=7.23 Dix.E=4.44')
 
     def add(self, *lines): self.lines.extend(lines)
 
-    def checkpoint(self, name): self.add(f'structure outfile={name}.str')
+    def note(self, text):
+        """workbench report notes ('#|' Markdown + @directives, workbench/deck_report.py); NMOS decks only"""
+        if self.device == 'nmos':
+            self.add(*[f'#| {line}' if line else '#|' for line in dedent(text).strip('\n').splitlines()])
+
+    def checkpoint(self, name):
+        self.add(f'structure outfile={name}.str')
+        from report_notes import NOTES
+        if name in NOTES:
+            self.note(NOTES[name].format(split=self.split.upper(), **SPLIT_TEXT[self.split]))
 
     def cut(self, material, left, right, top=-5, bottom=None):
         bottom = 1 if bottom is None else bottom
