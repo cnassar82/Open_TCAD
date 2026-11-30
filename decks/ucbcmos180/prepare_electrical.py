@@ -20,6 +20,9 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--process-results', type=Path, required=True)
 p.add_argument('--output', type=Path, required=True)
 p.add_argument('--qf', type=float, default=1e10)
+# --checkpoint silicide: a structure without metal (e.g. CMOS161, as UCB's TSUPREM4 / MEDICI): the
+# source / drain electrodes are the two silicide regions on the silicon beside the gate
+p.add_argument('--checkpoint', default='metal1')
 p.add_argument('--devices', nargs='+', default=['nmos', 'pmos'])
 # Boltzmann by default (2026-11-29): with Fermi-Dirac the LOCOS NMOS equilibrium stalls (electron
 # residual ~1e-3; Boltzmann converges in ~25 iterations, Fermi from the Boltzmann solution stalls
@@ -29,14 +32,19 @@ a = p.parse_args(); a.output.mkdir(parents=True, exist_ok=False); manifest = {}
 WF = {'nmos': 4.17, 'pmos': 4.17 + 1.12}
 AL, POLY, TISI2 = 6, 4, 10
 for device in a.devices:
-    wf = WF[device]; d = a.output / device; d.mkdir(); original = a.process_results / device / 'metal1.str'
+    wf = WF[device]; d = a.output / device; d.mkdir(); original = a.process_results / device / f'{a.checkpoint}.str'
     nodes, tris, regions, codes, rows = parse_suprem(original, auto_name_electrodes=False)
     bounds = region_extents(nodes, tris)
     _, edge_number, owners = build_edges(tris)
     def touching(r1, r2): return any(o == {r1, r2} for o in owners.values())
-    metal = sorted([r.idx for r in regions.values() if r.mat_id == AL], key=lambda i: bounds[i][0]); assert len(metal) == 2, metal
+    metal = sorted([r.idx for r in regions.values() if r.mat_id == AL], key=lambda i: bounds[i][0])
     poly = [r.idx for r in regions.values() if r.mat_id == POLY]; assert len(poly) == 1, poly
     sil = [r.idx for r in regions.values() if r.mat_id == TISI2]
+    if not metal:   # no metal: the two largest silicide regions off the gate are source and drain
+        area = lambda i: (bounds[i][1] - bounds[i][0])
+        sd = sorted([s for s in sil if not touching(s, poly[0])], key=area)[-2:]
+        metal = sorted(sd, key=lambda i: bounds[i][0]); sil = [s for s in sil if s not in sd]
+    assert len(metal) == 2, metal
     merged = {}
     for s in sil:   # each silicide region joins the conductor it touches
         target = next((m for m in metal if touching(s, m)), None)

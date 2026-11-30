@@ -314,14 +314,9 @@ def write_tif(
     }
 
     name_to_index = solution_name_to_index(sol_codes)
-    material_name = {
-        0: "Vacuum",
-        1: "Ox",
-        2: "Nit",
-        3: "Si",
-        4: "Elec",
-        6: "Elec",
-    }
+    # node doping rows carry the same material names as their regions (SUPREM_MATERIAL_TO_TIF;
+    # e.g. poly kept as the PolySi semiconductor for gate-depletion C-V)
+    material_name = {0: "Vacuum", **SUPREM_MATERIAL_TO_TIF}
 
     with out_path.open("w") as fout:
         fout.write("h TIF V1.2.1 MEDICI generated_by_make_genius_contacts.py\n")

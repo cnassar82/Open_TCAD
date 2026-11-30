@@ -38,18 +38,26 @@ class DeviceModels:
     qf: float = 0.0              # fixed charge on every Si/SiO2 interface (cm^-2)
     fermi: bool = False          # Fermi-Dirac statistics (Boltzmann when False)
     damping: bool = True         # potential damping, 80 Newton iterations (robust start)
+    # Gate depletion (2026-11-30): keep the poly a doped semiconductor (Genius PolySi) contacted by
+    # the silicide / metal on top, instead of an ideal metal gate.  poly_active_max caps the
+    # electrically active poly doping (cm^-3; 0 = SUPREM's value): SUPREM-IV activates all poly
+    # dopant, but real poly holds much of it inactive at grain boundaries (CMOS161 C-V: 2e19).
+    poly_depletion: bool = False
+    poly_active_max: float = 0.0
 
     def check(self):
         if self.mobility not in MOBILITY_MODELS:
             raise ValueError(f"Unknown mobility model {self.mobility}.")
         if not isfinite(self.qf) or abs(self.qf) > 1e14:
             raise ValueError("Enter an interface charge between -1e14 and 1e14 cm^-2.")
+        if not isfinite(self.poly_active_max) or not 0 <= self.poly_active_max <= 1e22:
+            raise ValueError("Enter an active poly limit between 0 (none) and 1e22 cm^-3.")
 
 
 CMOS180 = DeviceModels(mobility="Lucent", qf=1e10, fermi=False, damping=True)
 
 
-def contact_mesh(triangles, regions, contacts):
+def contact_mesh(triangles, regions, contacts, conductors=CONDUCTORS):
     if not contacts:
         raise ValueError("Assign at least one contact before generating a Genius deck.")
     unsupported = {region.mat_id for region in regions.values()} - SUPREM_MATERIAL_TO_TIF.keys()
@@ -62,7 +70,7 @@ def contact_mesh(triangles, regions, contacts):
         raise ValueError("Contact names must be unique Genius labels, without spaces.")
     edges, numbers, owners = build_edges(triangles)
     by_number = {numbers[edge]: edge for edge in edges}
-    links = {index: set() for index, region in regions.items() if region.mat_id in CONDUCTORS}
+    links = {index: set() for index, region in regions.items() if region.mat_id in conductors}
     for shared in owners.values():
         conductive = shared & links.keys()
         for index in conductive:
@@ -91,7 +99,9 @@ def contact_mesh(triangles, regions, contacts):
             group = group_of.get(contact.region)
             if group is None:
                 raise ValueError(f"Select a metal or polysilicon region for {contact.name}. "
-                                 "Use exposed edges for a direct semiconductor contact.")
+                                 "Use exposed edges for a direct semiconductor contact."
+                                 + (" With gate depletion on, contact the gate on the silicide or metal "
+                                    "above the poly." if 4 not in conductors else ""))
             if group in assigned_groups:
                 other = assigned_groups[group]
                 raise ValueError(f"{other} and {contact.name} are on the same connected conductor.")
@@ -147,13 +157,16 @@ def write_model_deck(deck, tif, triangles, contacts, models):
     models.check()
     names = tif_region_names(tif)
     silicon = [name for material, name in names.values() if material == "Si"]
+    poly = [name for material, name in names.values() if material == "PolySi"]
     _, _, owners = build_edges(triangles)
     pairs = sorted({tuple(sorted(names[r][1] for r in shared)) for shared in owners.values()
                     if len(shared) == 2 and {names[r][0] for r in shared} == {"Si", "Ox"}})
     lines = ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
     for contact in contacts:
         if contact.target == "region":
-            if contact.kind == "gate":
+            if contact.kind == "gate" and models.poly_depletion:   # electrode on the doped poly
+                lines.append(f"CONTACT  Type=OhmicContact ID={contact.name} Res=0 Cap=0 Ind=0")
+            elif contact.kind == "gate":
                 lines.append(f"CONTACT  Type=GateContact  ID={contact.name} "
                              f"WorkFunction={contact.work_function:g} Res=0 Cap=0 Ind=0")
             else:
@@ -167,19 +180,47 @@ def write_model_deck(deck, tif, triangles, contacts, models):
         if models.mobility != "Genius default":
             lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
         lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}")
+    for region in poly:
+        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}")
     method = "MaxIteration=80 Damping=Potential" if models.damping else "MaxIt=30"
     lines += ["", f"METHOD Type=DDML1 NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
               f"EXPORT VTKFile={Path(tif).stem}_equilibrium.vtu", "", "END"]
     Path(deck).write_text("\n".join(lines) + "\n")
 
 
+def poly_rows(codes, rows, limit):
+    """copies of the doping rows with the total active poly doping capped at limit (cm^-3)"""
+    from make_genius_contacts import solution_name_to_index
+    active = [i for name, i in solution_name_to_index(codes).items() if name.endswith("Active")]
+    out = []
+    for row in rows:
+        total = sum(row.values[i] for i in active) if row.material_id == 4 and limit else 0
+        if total > limit:   # scale every active species: the total stays at the limit
+            values = list(row.values)
+            for i in active:
+                values[i] *= limit / total
+            row = replace(row, values=values)
+        out.append(row)
+    return out
+
+
 def export_device(destination, source, nodes, triangles, regions, codes, rows, contacts, models=None):
-    triangles, regions, contacts = contact_mesh(triangles, regions, contacts)
+    depletion = models is not None and models.poly_depletion
+    triangles, regions, contacts = contact_mesh(triangles, regions, contacts,
+                                                CONDUCTORS - {4} if depletion else CONDUCTORS)
     folder = Path(tempfile.mkdtemp(prefix=f"{source.stem}-device-", dir=destination))
     tif = folder / "device.tif"
     deck = folder / "device.inp"
     try:
-        write_tif(tif, nodes, triangles, regions, codes, rows, body_tol=1e-6, contacts=contacts)
+        if depletion:   # poly as the PolySi semiconductor, in the regions and the doping rows
+            SUPREM_MATERIAL_TO_TIF[4] = "PolySi"
+            try:
+                write_tif(tif, nodes, triangles, regions, codes, poly_rows(codes, rows, models.poly_active_max),
+                          body_tol=1e-6, contacts=contacts)
+            finally:
+                SUPREM_MATERIAL_TO_TIF[4] = "Elec"
+        else:
+            write_tif(tif, nodes, triangles, regions, codes, rows, body_tol=1e-6, contacts=contacts)
         if models is None:
             write_deck(deck, tif, contacts)
         else:

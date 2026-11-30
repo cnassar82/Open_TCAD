@@ -78,6 +78,8 @@ class ContactWizard(ContactGui):
         self.qf = tk.StringVar(self.root, value=f"{defaults.qf:g}")
         self.statistics = tk.StringVar(self.root, value="Fermi" if defaults.fermi else "Boltzmann")
         self.damping = tk.BooleanVar(self.root, value=defaults.damping)
+        self.depletion = tk.BooleanVar(self.root, value=defaults.poly_depletion)
+        self.poly_max = tk.StringVar(self.root, value=f"{defaults.poly_active_max:g}")
         panel = ttk.LabelFrame(self.save_button.master, text="Device models", padding=(8, 4))
         panel.pack(fill="x", pady=(14, 0), before=self.save_button)
         rows = (("Mobility", ttk.Combobox(panel, textvariable=self.mobility, values=MOBILITY_MODELS,
@@ -90,8 +92,12 @@ class ContactWizard(ContactGui):
             widget.grid(row=row, column=1, sticky="ew", padx=(6, 0), pady=2)
         ttk.Checkbutton(panel, text="Potential damping (robust start)", variable=self.damping).grid(
             row=3, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Checkbutton(panel, text="Poly gate as semiconductor (gate depletion)", variable=self.depletion).grid(
+            row=4, column=0, columnspan=2, sticky="w", pady=2)
+        ttk.Label(panel, text="Active poly limit (cm⁻³, 0 = none)").grid(row=5, column=0, sticky="w", pady=2)
+        ttk.Entry(panel, textvariable=self.poly_max, width=10).grid(row=5, column=1, sticky="ew", padx=(6, 0), pady=2)
         ttk.Button(panel, text="UCB CMOS180 settings", command=lambda: self.set_models(CMOS180)).grid(
-            row=4, column=0, columnspan=2, sticky="ew", pady=(4, 2))
+            row=6, column=0, columnspan=2, sticky="ew", pady=(4, 2))
         panel.columnconfigure(1, weight=1)
 
     def set_models(self, models):
@@ -99,13 +105,20 @@ class ContactWizard(ContactGui):
         self.qf.set(f"{models.qf:g}")
         self.statistics.set("Fermi" if models.fermi else "Boltzmann")
         self.damping.set(models.damping)
+        self.depletion.set(models.poly_depletion)
+        self.poly_max.set(f"{models.poly_active_max:g}")
 
     def models(self):
         try:
             qf = float(self.qf.get() or 0)
         except ValueError:
             raise ValueError("Enter the interface charge as a number, e.g. 1e10.") from None
-        models = DeviceModels(self.mobility.get(), qf, self.statistics.get() == "Fermi", self.damping.get())
+        try:
+            poly_max = float(self.poly_max.get() or 0)
+        except ValueError:
+            raise ValueError("Enter the active poly limit as a number, e.g. 2e19 (0 = none).") from None
+        models = DeviceModels(self.mobility.get(), qf, self.statistics.get() == "Fermi", self.damping.get(),
+                              self.depletion.get(), poly_max)
         models.check()
         return models
 

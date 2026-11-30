@@ -1,0 +1,13 @@
+{
+ "source": "process_flows/UCB/baselinerptIV.pdf (UCB/ERL M05/15), Table 8: CMOS161, W/L = 2.5/0.4 um; split group w#1-3 (n-well 1e13, NMOS Vt BF2 4e12, PMOS Vt P 2e12), the simulated target group (Table 4)",
+ "methods": "Vt: linear extrapolation (autoprobe Vt module), |Vd| = 50 mV; K = muCox from Ids = K W/L (Vgs - Vt - Vds/2) Vds at max gm; gamma at |Vsb| = 1, 3 V with phiB = kT/q ln(Nwell/ni); SS: one decade read at |Vd| = 50 mV; leakage: Id at Vg = 0 on the |Vd| = 3.3 V curve; Xj and well depth from SRA; sheet resistances by 4-point probe during processing; mu_eff (EFFMOB) multiplied by 1.23 for the poly-depleted inversion Cox",
+ "nmos": {"vt_V": 0.67, "ss_mV_dec": 85, "k_uA_V2": 68, "delta_l_um": 0.048, "delta_w_um": 0.058, "gamma1": 0.37, "gamma2": 0.27,
+          "surface_cm3": 5.0e16, "nsub_cm3": 1.0e16, "tox_nm": 8, "xj_um": 0.25, "well_depth_um": 3.6,
+          "rs_sd_ohm_sq": 40, "rs_poly_ohm_sq": 200, "rs_well_ohm_sq": 710, "rc_m1_diff_ohm": 79, "rc_m1_poly_ohm": 4,
+          "leak_A_per_um": 1.2e-11, "mu_eff_cm2_Vs": 205},
+ "pmos": {"vt_V": -0.57, "ss_mV_dec": 90, "k_uA_V2": 28, "delta_l_um": 0.05, "delta_w_um": 0.29, "gamma1": 0.33, "gamma2": 0.31,
+          "surface_cm3": 6.0e16, "nsub_cm3": 2.0e16, "tox_nm": 8, "xj_um": 0.26, "well_depth_um": 2.6,
+          "rs_sd_ohm_sq": 80, "rs_poly_ohm_sq": 200, "rs_well_ohm_sq": 770, "rc_m1_diff_ohm": 16, "rc_m1_poly_ohm": 0.5,
+          "leak_A_per_um": 7.6e-12, "mu_eff_cm2_Vs": 66},
+ "cv_fit_fig10": {"tox_nm": 8, "npoly_cm3": 2e19, "nsub_cm3": 2.1e17, "vfb_V": -0.75, "inversion_vs_accumulation": 0.88}
+}

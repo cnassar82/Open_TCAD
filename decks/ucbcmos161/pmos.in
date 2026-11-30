@@ -1,0 +1,156 @@
+# UCB 0.35 um CMOS baseline run CMOS161 (UCB/ERL M05/15): PMOS cut.
+# Source: process_flows/UCB/baselinerptIV.pdf, App. B run sheet; masks from the App. C TSUPREM4 deck.
+# 0.4 um drawn gate (Table 8 devices W/L = 2.5/0.4); split group wafers 1-3.
+option quiet
+method fermi viscous oxide.rel=1e-2 grid.oxide=0.02
+phosphorus oxide Dix.0=7.23 Dix.E=4.44
+line x loc=0 spac=0.1 tag=left
+line x loc=1.5 spac=0.05
+line x loc=4.05 spac=0.02
+line x loc=4.45 spac=0.02
+line x loc=7.05 spac=0.05
+line x loc=8.55 spac=0.1 tag=right
+line y loc=0 spac=0.01 tag=top
+line y loc=0.3 spac=0.03
+line y loc=1.6 spac=0.08
+line y loc=4 spac=0.4
+line y loc=10 spac=1.5 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=3e+14 orient=100
+structure outfile=initial.str
+# App. B 1.3: initial oxidation 250 A (950 C 30 min dry, 20 min N2)
+diffuse time=30 temp=950 dryo2
+diffuse time=20 temp=950 nitrogen continue
+# App. B 3.2: 25:1 HF until dewet
+etch oxide isotropic thick=0.03
+# App. B 3: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen continue
+# App. B 3: LPCVD nitride 1800 A
+deposit nitride thick=0.18 divisions=4
+# App. B 4-5: N-well photo, nitride etch
+etch nitride all
+# App. B 6: n-well implant (Table 3: 150 keV, 1e13 for wafers 1-5)
+implant phosphorus dose=1e+13 energy=150 dualpearson angle=7 rotation=30
+# App. B 7: nitride removal (hot phosphoric)
+etch nitride all
+# App. B 7.3: pad oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.03
+# App. B 8: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen continue
+# App. B 8: LPCVD nitride 1800 A
+deposit nitride thick=0.18 divisions=4
+# App. B 9-10: P-well photo; the n-well cut stays under nitride + resist
+deposit photoresist thick=0.9 divisions=4
+# App. B 11: p-well implant (60 keV, 5e12)
+implant boron dose=5e+12 energy=60 dualpearson angle=7 rotation=30
+etch photoresist all
+# App. B 12: nitride removal
+etch nitride all
+# App. B 12.3: pad oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.03
+# App. B 13.3: well drive-in 1100 C 150 min dry O2 + 15 min N2, after a 60 min ramp from 750 C
+# pre-furnace clean: 15 A chemical oxide on the exposed silicon
+deposit oxide thick=0.0015 divisions=1
+diffuse time=15 temp=794 nitrogen
+diffuse time=15 temp=881 nitrogen continue
+diffuse time=15 temp=969 nitrogen continue
+diffuse time=15 temp=1056 nitrogen continue
+diffuse time=150 temp=1100 dryo2
+diffuse time=15 temp=1100 nitrogen continue
+# App. B 13.4: drive-in oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.25
+structure outfile=wells.str
+# App. B 14: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen continue
+# App. B 14: LPCVD nitride 1800 A
+deposit nitride thick=0.18 divisions=4
+structure outfile=pad_nitride.str
+# App. B 15-16: ACTV photo, nitride etch over the field
+etch nitride start x=-0.5 y=-5
+etch continue x=-0.5 y=1
+etch continue x=1.5 y=1
+etch done x=1.5 y=-5
+etch nitride start x=7.05 y=-5
+etch continue x=7.05 y=1
+etch continue x=9.05 y=1
+etch done x=9.05 y=-5
+structure outfile=active.str
+structure outfile=field_implant.str
+# App. B 19.3: LOCOS, target 550 nm (1000 C 2 h wet, 20 min N2; their deck: measured 520 nm)
+diffuse time=120 temp=1000 weto2
+diffuse time=20 temp=1000 nitrogen continue
+structure outfile=locos.str
+# App. B 20: 10:1 HF 60 s (oxide skin on the nitride)
+etch oxide isotropic thick=0.023
+# App. B 20: nitride removal (hot phosphoric, 3-4 h)
+etch nitride all
+# App. B 20: pad oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.03
+structure outfile=nitride_strip.str
+# App. B 21.3: sacrificial oxide 250 A (900 C 40 min dry, no N2)
+diffuse time=40 temp=900 dryo2
+# App. B 22.2: 25:1 HF until dewet (sacrificial oxide)
+etch oxide isotropic thick=0.03
+# App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2)
+diffuse time=40 temp=900 dryo2
+diffuse time=15 temp=900 nitrogen continue
+structure outfile=screen_oxide.str
+# App. B 26: PMOS Vt implant (P 30 keV, 2e12 for wafers 1-5)
+implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
+structure outfile=threshold.str
+# App. B 27.2: 25:1 HF until dewet (screen oxide)
+etch oxide isotropic thick=0.03
+# App. B 27.3: gate oxide, target 8 nm (run sheet 850 C 30 min dry; 42.5 min here to grow the measured 8 nm, Table 8), 900 C 30 min N2
+diffuse time=42.5 temp=850 dryo2
+diffuse time=30 temp=900 nitrogen continue
+structure outfile=gate_oxide.str
+# App. B 27.4: 250 nm undoped poly (610 C)
+deposit poly thick=0.25 divisions=6
+# App. B 28-29: POLY photo, poly etch (0.4 um gate)
+etch poly start x=-0.5 y=-5
+etch continue x=-0.5 y=1
+etch continue x=4.05 y=1
+etch done x=4.05 y=-5
+etch poly start x=4.45 y=-5
+etch continue x=4.45 y=1
+etch continue x=9.05 y=1
+etch done x=9.05 y=-5
+structure outfile=gate.str
+# App. B 31: P-LDD, 7 deg tilt at 0 deg
+# bf2 10 keV is outside the dual-Pearson table: single Pearson
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0
+# App. B 31: P-LDD, 7 deg tilt at 180 deg
+# bf2 10 keV is outside the dual-Pearson table: single Pearson
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=180
+regrid decades=0.5 hmin=0.005
+structure outfile=ldd.str
+# App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)
+deposit oxide thick=0.425 divisions=8
+# App. B 34.3: TEOS anneal 900 C 30 min
+diffuse time=30 temp=900 nitrogen
+# App. B 35: spacer etch to endpoint (+ overetch: clears the gate oxide over S/D)
+etch oxide dry thick=0.445
+structure outfile=spacers.str
+# App. B 37: P+ gate and S/D (B 20 keV, 3e15)
+implant boron dose=3e+15 energy=20 dualpearson angle=7 rotation=30
+structure outfile=source_drain.str
+# App. B 41.3: RTA 900 C 10 s, 1050 C 5 s in N2
+diffuse time=0.1666666667 temp=900 nitrogen
+diffuse time=0.08333333333 temp=1050 nitrogen continue
+structure outfile=rta.str
+# App. B 42.1: sputter etch (native oxide off the silicon)
+etch oxide dry thick=0.003
+# App. B 42.2: 300 A Ti
+deposit titanium thick=0.03 divisions=3
+# App. B 42.3: RTA 650 C 15 s in N2
+diffuse time=0.25 temp=650 nitrogen
+# App. B 42.4: unreacted Ti / TiN off in piranha
+etch titanium all
+structure outfile=silicide.str
+# App. B 43-49 (PSG, contacts, metal 1, sinter): not simulated
+quit

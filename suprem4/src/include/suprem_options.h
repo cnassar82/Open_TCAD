@@ -58,8 +58,12 @@ static const char *suprem_option(const char *name)
         {"SUPREM4_POLYGON_DEPOSIT","1"},
         /* Native oxide no thinner than this (um) with the geometry core (diffuse.c). */
         {"SUPREM4_NATIVE_MIN_UM","0.002"},
-        /* Inert anneals below this temperature (C) are skipped as negligible (diffuse/diffuse.c). */
-        {"SUPREM4_MIN_DIFFUSION_TEMP","600"},
+        /* Inert anneals below this temperature (C) are skipped as negligible (diffuse/diffuse.c).
+         * 700 (2026-11-30, was 600): the activation model sets the active level from the solid
+         * solubility of each step's temperature, so a final 650 C silicide RTA (15 s) 'deactivated'
+         * a P+ source/drain from 1.9e20 to 2e19; neither diffusion nor deactivation is significant in
+         * such steps.  Silicide growth still runs (it precedes the skip). */
+        {"SUPREM4_MIN_DIFFUSION_TEMP","700"},
     };
     static const char *const disabling[]={"0","off","no","false","legacy",""};
     const char *value=getenv(name);

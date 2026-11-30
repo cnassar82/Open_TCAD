@@ -98,7 +98,7 @@ int diffuse( char *par, struct par_str *param )
     }
 
     /* Negligible thermal budget (2026-11-28): below SUPREM4_MIN_DIFFUSION_TEMP (C,
-     * default 600) an inert anneal moves no dopant (boron: sqrt(D t) < 1 A per hour at
+     * default 700; suprem_options.h) an inert anneal moves no dopant (boron: sqrt(D t) < 1 A per hour at
      * 600 C) and the models, calibrated for ~700-1200 C, underflow to NaN (a 400 C
      * metal sinter failed at t=0 in every structure).  Time passes, nothing is solved. */
     if (!oxidizing && gas_type != GAS_B && gas_type != GAS_P && gas_type != GAS_As && gas_type != GAS_Sb) {

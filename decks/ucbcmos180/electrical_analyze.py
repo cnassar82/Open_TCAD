@@ -1,13 +1,15 @@
 """CMOS180 Table 6 parameters from the Genius sweeps (EECS-2008-168, W/L = 2.5/0.3 um).
 Vt: linear extrapolation at max gm at |Vd| = 50 mV, minus Vd/2 (Ids = K W/L (Vgs - Vt - Vds/2) Vds).
-K = muCox = gm_max L / (W Vds) with the simulated W = 1 um and L = 0.3 um drawn.
+K = muCox = gm_max L / (W Vds) with the simulated W = 1 um and the drawn L (GATE_L, default 0.3 um).
 gamma1 / gamma2 = dVt / (sqrt(2phiB + |Vsb|) - sqrt(2phiB)) at |Vsb| = 1 / 3 V, phiB = kT/q ln(Nsub/ni)
 with Table 6's substrate concentrations.  SS: steepest decade at |Vd| = 50 mV.
 Leakage: |Id| at Vg = 0, |Vd| = 3.3 V (A/um)."""
 import os, re, json, numpy as np
 from pathlib import Path
 here = Path.cwd()
-targets = json.loads(Path('/home/chris/Open_TCAD/decks/ucbcmos180/targets.json').read_text())
+# TARGETS: targets.json of the process (default CMOS180 Table 6); GATE_L: drawn gate length (um)
+targets = json.loads(Path(os.environ.get('TARGETS', Path(__file__).resolve().parent / 'targets.json')).read_text())
+GATE_L = float(os.environ.get('GATE_L', 0.3))
 
 def parse(p):
     cols = {}; rows = []
@@ -17,7 +19,8 @@ def parse(p):
     r = np.array(rows); ix = lambda s: [j for k, j in cols.items() if k.startswith(s)]
     return np.abs(r[:, ix('Vapp(Gate[')[0]]), np.abs(r[:, ix('I(Drain[')[0]])
 
-def vt_k(x, i, vd=0.05, L=0.3, W=1.0):
+def vt_k(x, i, vd=0.05, L=None, W=1.0):
+    L = GATE_L if L is None else L
     gm = np.diff(i) / np.diff(x); j = int(np.argmax(gm))
     return x[j] - i[j] / gm[j] - vd / 2, gm[j] * L / (W * vd)
 

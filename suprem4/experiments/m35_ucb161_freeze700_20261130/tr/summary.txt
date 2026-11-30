@@ -1,0 +1,4 @@
+process done (silicide) 08:55
+pmos equilibrium ok, sweeps started 08:57
+nmos equilibrium ok, sweeps started 08:57
+pmos electricals done 10:15
