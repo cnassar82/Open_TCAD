@@ -66,12 +66,17 @@ double poly_act_limit[MAXIMP];
  *  activate partially, as the CMOS161 / CMOS180 S/D sheet		*
  *  resistances after the 5 s RTA show.  Deactivation follows the	*
  *  same kinetics (no instant deactivation in short low-T steps).	*
- *  act_dt = 0 (outside time stepping) leaves the equilibrium value.	*
+ *  act_dt is the time elapsed since the stored state at each		*
+ *  evaluation (time.c: 0 for the old state, the stage length for	*
+ *  the TR stage, the full step for BDF2 and the comparison solve),	*
+ *  so every stage relaxes from the same stored state consistently.	*
+ *  act_kinetic = 0 (outside time stepping) leaves the equilibrium.	*
  *  Off by default (act.tau.0 = 0).					*
  *									*
  ************************************************************************/
 double act_tau0[MAXIMP], act_tauE[MAXIMP], act_thresh[MAXIMP];
 double act_dt = 0.0;
+int act_kinetic = 0;
 
 int active_sol_of( int imp )
 {
@@ -89,9 +94,9 @@ static void transient_activation( int imp, int j, int simple, float temp, double
     double tau, g, th, a_eq, prev, slow_eq, slow_prev, a;
     int i, ja = active_sol_of( imp ), ks[3], k;
 
-    if ( act_tau0[imp] <= 0.0 || act_dt <= 0.0 || ja < 0 ) return;
+    if ( act_tau0[imp] <= 0.0 || !act_kinetic || ja < 0 ) return;
     tau = act_tau0[imp] * exp( act_tauE[imp] / (kb * temp) );
-    g = 1.0 - exp( -act_dt / tau );
+    g = act_dt > 0.0 ? 1.0 - exp( -act_dt / tau ) : 0.0;
     th = act_thresh[imp];
     ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
     for(i = 0; i < nn; i++) {

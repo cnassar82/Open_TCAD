@@ -61,8 +61,8 @@ int diffuse( char *par, struct par_str *param )
     SET_FLAGS(Psi, (PSEUDO | MOBILE | DIFFUSING | STEADY | LOCKSTEP) );
 
     {   /* activation kinetics: equilibrium until a time step sets the step size */
-	extern double act_dt;
-	act_dt = 0.0;
+	extern double act_dt; extern int act_kinetic;
+	act_dt = 0.0; act_kinetic = 0;
     }
     time = get_float( param, "time" ) * 60;		/*convert to seconds*/
     last_temp = temp = get_float( param, "temp" ) + 273; 	/*convert to Kelvin*/

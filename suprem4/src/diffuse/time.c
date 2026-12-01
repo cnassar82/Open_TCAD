@@ -52,7 +52,7 @@ double delta;
 float temp;
 int compute;	/*flag for computing the comparison*/
 {
-    extern double act_dt;
+    extern double act_dt; extern int act_kinetic;
     double del_t, old_t;	/*temp holder of the timestep*/
     double Kt;		/*the constant in the error term*/
     int xv= imptosol[XVEL], yv = imptosol[YVEL];
@@ -68,7 +68,8 @@ int compute;	/*flag for computing the comparison*/
     struct mesh_trial *trial = NULL;
     const char *stage = "initial";
 
-    act_dt = delta;   /* activation kinetics over this step (diffuse/active.c) */
+    /* activation kinetics (diffuse/active.c): act_dt = time since the stored (old) state */
+    act_kinetic = 1;
     {
         const char *scheme=getenv("SUPREM4_TIME_INTEGRATOR");
         if (scheme && !strcmp(scheme,"be"))
@@ -107,6 +108,7 @@ int compute;	/*flag for computing the comparison*/
 
     /*compute the initial right hand side*/
     do_vel(delta,gam);
+    act_dt = 0.0;
     init_rhs( temp, old, olda, oarea );
 
     /*set up for the first TR step*/
@@ -116,6 +118,7 @@ int compute;	/*flag for computing the comparison*/
     }
 
     /*solve TR step to del_t*/
+    act_dt = del_t;
     stage = "TR motion";
     if ( xv != -1 ) {
 	/*update the grid locations*/
@@ -143,6 +146,7 @@ int compute;	/*flag for computing the comparison*/
     }
 
     /*now solve BDF2 for (1.0 - gam) * delta*/
+    act_dt = delta;
     stage = "BDF motion";
     if ( xv != -1 ) {
 	fact = upd_diff( del_t, narea, FALSE, FALSE );
@@ -176,6 +180,7 @@ int compute;	/*flag for computing the comparison*/
 	}
 
 	/*Solve the big step*/
+	act_dt = delta;
 	stage = "comparison solve";
 	if ( xv != -1 ) {
 	    /*update the grid locations*/
@@ -322,12 +327,14 @@ static double timed_backward_euler(double delta, float temp)
         for(i=0;i<nn;i++)old[j][i]=mid[j][i]=new[j][i]=nd[i]->sol[j];
     }
     do_vel(delta,.5);
+    { extern double act_dt; extern int act_kinetic; act_kinetic = 1; act_dt = 0.0; }
     init_rhs(temp,old,olda,oarea);
     stage="coarse motion";
     if(xv!=-1 && upd_diff(delta,narea,FALSE,FALSE)<0)goto reject;
     if(xv==-1)memcpy(narea,oarea,nn*sizeof(double));
     do_vel(delta,.5);
     stage="coarse BE";
+    { extern double act_dt; act_dt = delta; }
     if(soldif_be(delta,temp,old,new,olda,newa,oarea,narea))goto reject;
     for(k=0;k<tm_nsol;k++)for(i=0;i<nn;i++)
         coarse[(size_t)k*nn+i]=new[tm_sol[k]][i];
@@ -341,6 +348,7 @@ static double timed_backward_euler(double delta, float temp)
     if(xv==-1)memcpy(marea,oarea,nn*sizeof(double));
     do_vel(delta,.5);
     stage="first half BE";
+    { extern double act_dt; act_dt = half; }
     if(soldif_be(half,temp,old,mid,olda,mida,oarea,marea))goto reject;
     for(k=0;k<tm_nsol;k++)for(i=0;i<nn;i++)
         new[tm_sol[k]][i]=mid[tm_sol[k]][i];
@@ -350,6 +358,7 @@ static double timed_backward_euler(double delta, float temp)
     if(xv==-1)memcpy(narea,oarea,nn*sizeof(double));
     do_vel(delta,.5);
     stage="second half BE";
+    { extern double act_dt; act_dt = delta; }   /* elapsed since the stored state */
     if(soldif_be(half,temp,mid,new,mida,newa,marea,narea))goto reject;
     for(k=0;k<tm_nsol;k++) {
         sk=tm_sol[k];imp=soltoimp[sk];
