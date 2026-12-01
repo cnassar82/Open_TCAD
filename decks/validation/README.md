@@ -33,3 +33,15 @@ Fig. 4b), seconds per run.  Findings, at the measured 10 min:
   interstitials leave another way; these 1-2e19 spikes also cluster, which hides the difference.
 - Needed: low-concentration marker data (no clustering) at several temperatures / doses, e.g. Stolk
   et al., J. Appl. Phys. 81, 6031 (1997), and a low-temperature D_I C_I* (Cowern et al.).
+
+### Version b (proto311b.py): trap-limited transport + B clustering (Stolk et al. 1997)
+
+Stolk et al., JAP 81, 6031 (1997) (`literature/stolk1997.pdf`) and Cowern et al., PRL 69, 116 (1992)
+(`literature/cowern1992.pdf`): in MBE superlattices (C ~1e18) interstitial transport is trap-limited,
+D_I^eff = 1.3e-12 cm2/s at 790 C (Ea ~3.8 eV) vs SUPREM's free D_I ~6e-10; Eaglesham's Fig. 1 is Stolk's
+Fig. 11a at the calibrated sample temperature 790 C; {311} decay K311 Ea = 3.8 +- 0.2 eV; B clustering
+dBc/dt = 4 pi a_c D_B B_s^2 (a_c = 0.5 A).  Saturable traps with D_eff set to Stolk's value give, with no
+fitting, I/I* ~110-310 near the damage at 10 min and 27-63 at 30 min (Stolk Fig. 12a: ~200 and ~60).
+Spike peaks / SIMS at 10 min: 0.59 0.49 1.41 1.22 1.34 1.25 (clustering freezes the deep 1.7e19 peaks,
+which Stolk finds mobile); next: the clustering kinetics and Stolk's 1e18 superlattice (Fig. 14a, no
+clustering) and multi-temperature data (Figs. 5, 12, 15).

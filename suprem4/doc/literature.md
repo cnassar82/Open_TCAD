@@ -46,6 +46,11 @@ Each entry gives what it is used for and where; "local" means a copy is in
   Appl. Phys. Lett. 65, 2305 (1994) (`literature/eaglesham1994.pdf`). B delta-spike SIMS after a
   40 keV 5e13 Si implant, 815 C (Fig. 1); {311} interstitial content 5e13 exp(-0.024 t/s) (Fig. 4b);
   digitized for `decks/validation/ted_eaglesham1994`.
+- **TED mechanisms (reference dataset):** P. A. Stolk et al., J. Appl. Phys. 81, 6031 (1997)
+  (`literature/stolk1997.pdf`): {311} decay vs T (3.8 eV), +1.4 dose rule, trap-limited I diffusion in
+  MBE Si, B clustering, C suppression; superlattice SIMS at 550-790 C.
+- **Point-defect / B reactions:** N. E. B. Cowern et al., Phys. Rev. Lett. 69, 116 (1992)
+  (`literature/cowern1992.pdf`): diffusion-limited I+B, B_i+V, I+V; vacancy-like traps ~2e16 in MBE Si.
 - **Transient-enhanced diffusion (TED):**
   - P. A. Stolk et al., J. Appl. Phys. 81, 6031 (1997): TED physics;
   - C. S. Rafferty et al.: the {311} defect model.
