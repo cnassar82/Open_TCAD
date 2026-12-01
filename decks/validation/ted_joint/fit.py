@@ -26,14 +26,30 @@ SK_REF = json.loads((V / 'ted_stolk1997_fz' / 'reference.json').read_text())
 CW_REF = json.loads((V / 'ted_cowern1990' / 'reference.json').read_text())
 OUT = HERE / 'out'
 N_F_SI180 = 4.6e13
+PK_OXIDE = False  # --packan-oxide
+WITH_LIM = False  # --with-lim
+_l = importlib.util.spec_from_file_location('lim_sc', V / 'ted_lim1995' / 'suprem_case.py'); LIM = importlib.util.module_from_spec(_l); _l.loader.exec_module(LIM)
+LIM_REF = LIM.REF['fig2']
+DROP = set()  # Cowern doses left out of the fit (--drop), diagnosis only
+LOG = HERE / 'fit.log'
 
 
-def icards(scale, dE, ks):
+def icards(scale, dE, ks, ks_ox=None, ksE=0.0):
+    """interstitial cards; ks_ox: separate recombination at a Si/SiO2 interface (default: ks, one value for both);
+    ksE > 0: Ksurf thermally activated, ks (and ks_ox) are then the values at 800 C (a recombination length
+    lambda = D_I / Ksurf that is constant in T gives ksE = D_I's activation, Lim et al. 1995)"""
     E = 1.58 - dE
     C0 = scale * 3.11e19 * np.exp(-1.58 / (KB * 1273.15)) / np.exp(-E / (KB * 1273.15))
+    ko = ks if ks_ox is None else ks_ox
+    f = np.exp(ksE / (KB * 1073.15))
     return [f'interst silicon Cstar.0={C0:.5e} Cstar.E={E:.5f}',
-            f'interst silicon /gas Ksurf.0={ks:.5g} Ksurf.E=0 Krat.0=0 Krat.E=0',
-            f'interst silicon /oxide Ksurf.0={ks:.5g} Ksurf.E=0 Krat.0=0 Krat.E=0']
+            f'interst silicon /gas Ksurf.0={ks * f:.5g} Ksurf.E={ksE:.4f} Krat.0=0 Krat.E=0',
+            f'interst silicon /oxide Ksurf.0={ko * f:.5g} Ksurf.E={ksE:.4f} Krat.0=0 Krat.E=0']
+
+
+def pcards(P):
+    """cards from a result file (fit.json format; Ksurf_oxide_cm_s optional)"""
+    return icards(P['DICI_scale_1000C'], -P['DICI_dE_eV'], P['Ksurf_cm_s'], P.get('Ksurf_oxide_cm_s'), P.get('Ksurf_E_eV', 0.0))
 
 
 def with_cards(txt, cards, extra_boron=''):
@@ -62,16 +78,26 @@ def cowern_deck(wd, dose, cards, cl_n, T=900, minutes=15):
 
 def evaluate(q, tag='e', verbose=False):
     scale, dE, ks, cl_n = float(np.exp(q[0])), float(q[1]), float(np.exp(q[2])), float(q[3])
-    cards = icards(scale, dE, ks); jobs = {}
+    ks_ox = float(np.exp(q[4])) if len(q) > 4 else None   # q[4]: ln Ksurf at Si/SiO2 (--split-ksurf)
+    n_f = N_F_SI180 * float(np.exp(q[5])) if len(q) > 5 else N_F_SI180  # q[5]: ln(N_F / 4.6e13) (--fit-nf; near 0, so scipy's relative finite-difference step stays small)
+    ksE = float(q[6]) if len(q) > 6 else 0.0   # q[6]: Ksurf activation (eV), ks then at 800 C (--ksurf-act)
+    cards = icards(scale, dE, ks, ks_ox, ksE); jobs = {}
     for T in ('800', '900', '1000'):
         for dose in PK_REF['dose_cm2']:
             wd = OUT / tag / f'pk_T{T}_{dose:.0e}'
-            txt = PK.deck(int(T), PK_REF['anneal_s'][T], dose, 'default', N_F_SI180, wd)
-            jobs[('pk', T, dose)] = (with_cards(txt, cards), wd)
+            txt = with_cards(PK.deck(int(T), PK_REF['anneal_s'][T], dose, 'default', n_f, wd), cards)
+            if PK_OXIDE:   # the 30 nm thermal oxide grown before the B implant stays on (C-V profiling)
+                k = txt.index('diffuse time'); txt = txt[:k] + 'deposit oxide thick=0.03 divisions=4\n' + txt[k:]
+            jobs[('pk', T, dose)] = (txt, wd)
+    if WITH_LIM:   # Lim, Rafferty & Klemens 1995: TED of a deep marker vs etch-back of the bare surface
+        for e in LIM_REF['etch_um']:
+            wd = OUT / tag / f'lim_e{e:.3f}'; jobs[('lim', e)] = (LIM.deck(e, cards, n_f, wd), wd)
     wd = OUT / tag / 'stolk'
     txt = SK.deck(SK_REF, wd).replace('cl.fac=1.9', f'cl.fac=1.9 cl.n={cl_n:g}')
     jobs[('sk',)] = (with_cards(txt, cards), wd)
     for dose, key in ((2e13, '2e13'), (3e14, '3e14')):
+        if key in DROP:
+            continue
         wd = OUT / tag / f'cw_{key}'; jobs[('cw', key)] = (cowern_deck(wd, dose, cards, cl_n), wd)
     res = common.run_all(jobs, workers=8)
     r_pk, r_sk, r_cw, info = [], [], [], {}
@@ -94,6 +120,8 @@ def evaluate(q, tag='e', verbose=False):
     except Exception:
         r_sk += [5.0] * 20
     for key in ('2e13', '3e14'):
+        if key in DROP:
+            continue
         try:
             f = jobs[('cw', key)][1] / 't1.str'
             x, Bt = common.profile(f, 'Boron', depth=0.8)
@@ -103,11 +131,25 @@ def evaluate(q, tag='e', verbose=False):
         except Exception:
             r_cw += [5.0] * 10
     rms = lambda r: float(np.sqrt(np.mean(np.square(r))))
+    r_lim = []
+    if WITH_LIM:   # residual (model - data) / error x 0.1: one error bar weighs like a 10 % miss elsewhere
+        Dt = []
+        for e, d, er in zip(LIM_REF['etch_um'], LIM_REF['Dt_nm2'], LIM_REF['Dt_err_nm2']):
+            wd = jobs[('lim', e)][1]; c = LIM.REF['boron_marker_assumed']['Rp_um'] - e
+            try:
+                v = (LIM.sigma2(wd / 't1.str', c) - LIM.sigma2(wd / 't0.str', c)) / 2 * 1e6
+            except Exception:
+                v = 1e5
+            Dt.append(round(v)); r_lim.append(0.1 * (v - d) / er)
+        info['lim_Dt'] = Dt
     info.update(pk=rms(r_pk), sk=rms(r_sk), cw=rms(r_cw), failed=[str(k) for k, (rc, _) in res.items() if rc != 0])
-    out = np.r_[np.array(r_pk) / np.sqrt(len(r_pk)), np.array(r_sk) / np.sqrt(len(r_sk)), np.array(r_cw) / np.sqrt(len(r_cw))]
-    with open(HERE / 'fit.log', 'a') as lg:
-        print(f'scale {scale:.4g} dE {dE:.4f} Ksurf {ks:.4g} cl.n {cl_n:.3f} -> Packan {info["pk"]:.3f} Stolk {info["sk"]:.3f} '
-              f'Cowern {info["cw"]:.3f} (ln rms) {json.dumps({k: v for k, v in info.items() if k not in ("pk", "sk", "cw")})}', file=lg, flush=True)
+    if WITH_LIM:
+        info['lim'] = rms(r_lim)
+    out = np.r_[np.array(r_pk) / np.sqrt(len(r_pk)), np.array(r_sk) / np.sqrt(len(r_sk)), np.array(r_cw) / np.sqrt(len(r_cw)),
+                np.array(r_lim) / np.sqrt(max(1, len(r_lim)))]
+    with open(LOG, 'a') as lg:
+        print(f'scale {scale:.4g} dE {dE:.4f} Ksurf {ks:.4g}{"" if ks_ox is None else f" Ksurf_ox {ks_ox:.4g}"} cl.n {cl_n:.3f} -> Packan {info["pk"]:.3f} Stolk {info["sk"]:.3f} '
+              f'Cowern {info["cw"]:.3f}{f" Lim {info['lim']:.3f}" if WITH_LIM else ""} (ln rms) {json.dumps({k: v for k, v in info.items() if k not in ("pk", "sk", "cw", "lim")})}', file=lg, flush=True)
     if verbose:
         print(json.dumps(info, indent=1))
     return out, info
@@ -115,22 +157,76 @@ def evaluate(q, tag='e', verbose=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--eval'); a = p.parse_args()
+    p.add_argument('--eval')
+    p.add_argument('--drop', default='', help='comma list of Cowern doses to leave out (2e13,3e14); diagnosis only')
+    p.add_argument('--out', default='fit.json', help='result file (in this folder)')
+    p.add_argument('--cln', type=float, help='fix cl.n at this value (3 free parameters)')
+    p.add_argument('--with-lim', action='store_true', help='add Lim et al. 1995 (surface etch-back) to the fit set')
+    p.add_argument('--packan-oxide', action='store_true', help='Packan anneals keep the 30 nm oxide (/oxide surface)')
+    p.add_argument('--fit-nf', action='store_true', help='also fit the Frenkel floor of the 180 keV Si implants (with --split-ksurf)')
+    p.add_argument('--ksurf-act', action='store_true', help='Ksurf thermally activated (free E_K; Ksurf fitted at 800 C); needs --cln --fit-nf')
+    p.add_argument('--split-ksurf', action='store_true', help='separate Ksurf for bare (/gas) and oxide-capped (/oxide) surfaces; needs --cln')
+    a = p.parse_args()
+    global LOG, PK_OXIDE, WITH_LIM
+    PK_OXIDE = a.packan_oxide; WITH_LIM = a.with_lim
+    DROP.update(k for k in a.drop.split(',') if k)
+    if a.out != 'fit.json':
+        LOG = HERE / (Path(a.out).stem + '.log')
     if a.eval:
         sc, dE, ks, cn = map(float, a.eval.split(','))
         evaluate([np.log(sc), dE, np.log(ks), cn], tag='single', verbose=True); return
     f0 = json.loads((V / 'ted_packan1990' / 'fit_suprem.json').read_text())
     x0 = [np.log(f0['DICI_scale_1000C']), -f0['DICI_dE_eV'], np.log(3e-3), 1.0]
     lo = [np.log(0.02), 0.0, np.log(1e-5), 0.0]; hi = [np.log(10.0), 2.0, np.log(1e-2), 2.0]
-    fit = least_squares(lambda q: evaluate(q)[0], x0, bounds=(lo, hi), diff_step=[0.05, 0.02, 0.05, 0.05], max_nfev=80, x_scale=[1, 0.3, 1, 0.5])
-    J = fit.jac; cov = np.linalg.pinv(J.T @ J) * (2 * fit.cost / max(1, len(fit.fun) - 4))
-    _, info = evaluate(fit.x, tag='final')
-    res = dict(DICI_scale_1000C=float(np.exp(fit.x[0])), DICI_dE_eV=float(-fit.x[1]), Ksurf_cm_s=float(np.exp(fit.x[2])), cl_n=float(fit.x[3]),
+    if a.split_ksurf and a.cln is None:
+        p.error('--split-ksurf needs --cln')
+    if a.cln is not None:   # cl.n fixed: fit the others, pad the covariance
+        if a.split_ksurf:   # free: ln scale, dE, ln Ksurf(/gas), ln Ksurf(/oxide) (<= 1e-1: Si/SiO2 may be sink-like)
+            full = lambda q: np.r_[q[:3], a.cln, q[3:]]
+            x0f, lof, hif = x0[:3] + [np.log(3e-3)], lo[:3] + [np.log(1e-5)], hi[:3] + [np.log(1e-1)]
+            ds, xs = [0.05, 0.02, 0.05, 0.05], [1, 0.3, 1, 1]
+            if a.fit_nf:
+                x0f, lof, hif = x0f + [0.0], lof + [np.log(3e12 / N_F_SI180)], hif + [np.log(5e14 / N_F_SI180)]
+                ds, xs = ds + [0.05], xs + [1]
+        elif a.fit_nf and a.ksurf_act:   # one Ksurf (at 800 C) with activation E_K, N_F free: q = ln s, dE, ln Ks800, ln N_F/N_F0, E_K
+            full = lambda q: np.r_[q[:3], a.cln, q[2], q[3], q[4]]
+            x0f, lof, hif = x0[:3] + [0.0, 1.5], lo[:3] + [np.log(3e12 / N_F_SI180), 0.0], hi[:3] + [np.log(5e14 / N_F_SI180), 4.0]
+            lof[2], hif[2] = np.log(1e-6), np.log(1e-2)    # Ksurf at 800 C
+            x0f[2] = np.log(1e-4)
+            ds, xs = [0.05, 0.02, 0.005, 0.05, 0.05], [1, 0.3, 1, 1, 0.5]   # ln Ks800 ~ -9: 0.005 relative = 0.05 absolute
+        elif a.fit_nf:   # one Ksurf for both surfaces, Frenkel floor free: q = ln s, dE, ln Ksurf, ln N_F
+            full = lambda q: np.r_[q[:3], a.cln, q[2], q[3]]
+            x0f, lof, hif = x0[:3] + [0.0], lo[:3] + [np.log(3e12 / N_F_SI180)], hi[:3] + [np.log(5e14 / N_F_SI180)]
+            ds, xs = [0.05, 0.02, 0.05, 0.05], [1, 0.3, 1, 1]
+        else:
+            full = lambda q: np.r_[q, a.cln]
+            x0f, lof, hif, ds, xs = x0[:3], lo[:3], hi[:3], [0.05, 0.02, 0.05], [1, 0.3, 1]
+        n = len(x0f)
+        fit = least_squares(lambda q: evaluate(full(q))[0], x0f, bounds=(lof, hif), diff_step=ds, max_nfev=80, x_scale=xs)
+        J = fit.jac; cn = np.linalg.pinv(J.T @ J) * (2 * fit.cost / max(1, len(fit.fun) - n))
+        at_b = [bool(abs(fit.x[i] - lof[i]) < 1e-6 or abs(fit.x[i] - hif[i]) < 1e-6) for i in range(n)]
+        cov = np.full((4, 4), np.nan); cov[:3, :3] = cn[:3, :3]; cov[3, 3] = 0.0; xf = fit.x; fit.x = full(xf); lo[3] = hi[3] = np.nan
+    else:
+        a.split_ksurf = False
+        fit = least_squares(lambda q: evaluate(q)[0], x0, bounds=(lo, hi), diff_step=[0.05, 0.02, 0.05, 0.05], max_nfev=80, x_scale=[1, 0.3, 1, 0.5])
+        J = fit.jac; cov = np.linalg.pinv(J.T @ J) * (2 * fit.cost / max(1, len(fit.fun) - 4))
+    _, info = evaluate(fit.x, tag='final' if a.out == 'fit.json' else Path(a.out).stem)
+    extra = dict(with_lim=a.with_lim, packan_oxide=a.packan_oxide)
+    if a.ksurf_act:
+        extra.update(Ksurf_E_eV=float(xf[4]), sd_Ksurf_E=float(np.sqrt(cn[4, 4])), Ksurf_note='Ksurf_cm_s is the value at 800 C')
+    if a.fit_nf and not a.split_ksurf:
+        extra.update(N_F_Si180_fit=N_F_SI180 * float(np.exp(xf[3])), sd_ln_N_F=float(np.sqrt(cn[3, 3])),
+                     corr_free=np.round(cn / np.sqrt(np.outer(np.diag(cn), np.diag(cn))), 2).tolist())
+    if a.split_ksurf:
+        extra.update(Ksurf_oxide_cm_s=float(np.exp(xf[3])), sd_ln_Ksurf_oxide=float(np.sqrt(cn[3, 3])),
+                     **({'N_F_Si180_fit': N_F_SI180 * float(np.exp(xf[4])), 'sd_ln_N_F': float(np.sqrt(cn[4, 4]))} if a.fit_nf else {}),
+                     corr_split=np.round(cn / np.sqrt(np.outer(np.diag(cn), np.diag(cn))), 2).tolist(), at_bounds_split=at_b)
+    res = dict(**extra, DICI_scale_1000C=float(np.exp(fit.x[0])), DICI_dE_eV=float(-fit.x[1]), Ksurf_cm_s=float(np.exp(fit.x[2])), cl_n=float(fit.x[3]),
                sd=dict(ln_scale=float(np.sqrt(cov[0, 0])), dE=float(np.sqrt(cov[1, 1])), ln_Ksurf=float(np.sqrt(cov[2, 2])), cl_n=float(np.sqrt(cov[3, 3]))),
-               corr=np.round(cov / np.sqrt(np.outer(np.diag(cov), np.diag(cov))), 2).tolist(), at_bounds=[bool(abs(fit.x[i] - lo[i]) < 1e-6 or abs(fit.x[i] - hi[i]) < 1e-6) for i in range(4)],
+               corr=np.round(cov[:3, :3] / np.sqrt(np.outer(np.diag(cov)[:3], np.diag(cov)[:3])), 2).tolist(), at_bounds=[bool(abs(fit.x[i] - lo[i]) < 1e-6 or abs(fit.x[i] - hi[i]) < 1e-6) for i in range(4)],
                errors=info, nfev=int(fit.nfev),
-               fixed=dict(k311='0.024/s at 815 C, 3.8 eV', cl_ac='5e-9 cm', cl_fac=1.9, N_F_Si180=N_F_SI180, N_F_B=0))
-    (HERE / 'fit.json').write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1))
+               fixed=dict(k311='0.024/s at 815 C, 3.8 eV', cl_ac='5e-9 cm', cl_fac=1.9, N_F_Si180=N_F_SI180, N_F_B=0), dropped=sorted(DROP), cl_n_fixed=a.cln is not None)
+    (HERE / a.out).write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1))
 
 
 if __name__ == '__main__':

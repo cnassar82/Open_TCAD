@@ -199,3 +199,178 @@ No term moves 800 C / 1.5e14 up and 900 C / 3e14 down, as the data require: a me
 interstitials at high dose and higher temperature is missing.  Candidate (Stolk 1997 Sec. III, Fig. 10): above
 ~1e14 cm-2 {311} defects unfault into dislocation loops, far more stable interstitial sinks / stores.  The Cowern
 2e13 deficit (-17 nm) responds to nothing and is near the +-10 nm reading uncertainty of that figure.
+
+### Loop-sink test and the real cause of the held-out failure (2026-12-01)
+
+Test of the proposed {311} -> loop sink before implementing it: a sink can only remove interstitials, so the fit
+was redone without Cowern 900 C / 3e14 (`ted_joint/fit.py --drop 3e14 --out fit_no3e14.json`; then
+`TED_PARAMS=fit_no3e14.json accept.py`).  Result: D_I C_I* 0.15x at 1000 C, activation 3.36 eV, Ksurf 8.7e-3,
+cl.n 1.62; Stolk 1e17 depth 0.426 um (0.433), Cowern 2e13 0.288 (0.299), Packan 0.21 ln rms.  The held-out case is
+unchanged: 1e17 at 0.364 / 0.380 um (15 min / 4 h; data 0.411 / 0.438), ~1 dec rms.  A high-dose sink cannot fix
+it; the loop model was not built.  (`build/latest` had to be rebuilt first: it pointed at a build without the
+TED cards; the committed fit reproduces exactly on native64_20261201_9ab4074.)
+
+The data themselves are consistent at 800 C: Stolk 1.5e14 moves 0.335 -> 0.433 um in 35 min, Cowern 2e14
+0.330 -> 0.411 (15 min) -> 0.438 (4 h).  The model moves Stolk +91 nm but Cowern only +34 nm.  Single-factor
+variants of the held-out case (`ted_joint/heldout_variants.py`, fit_no3e14 parameters, 15 min):
+
+| variant | 1e17 depth (0.411) | rms (dec) |
+|---|---|---|
+| as fitted (cl.n 1.62) | 0.364 | 1.07 |
+| cl.n = 0 | 0.458 | 0.31 |
+| no clusters at all | 0.465 | 0.48 |
+| no oxide cap | 0.363 | 1.09 |
+
+Cause: the interstitials bound in boron clusters (cl.n).  Cowern's 800 C peak (1.7e19, 4.9x C_enh) is 2x Stolk's,
+so a fixed cl.n locks up most of the +1 interstitials there; the fit sets cl.n from the 900 C / 3e14 case alone.
+The oxide cap is irrelevant.  With cl.n = 0, Cowern 900 C / 3e14 becomes too deep (0.480 vs 0.424, sensitivity
+table above): the fixed-stoichiometry binding is the mis-specified term, not a missing sink.
+Note: the held-out set has now been looked at in three diagnoses; it is no longer a clean blind test.
+
+### Cluster time line: S-dependent release ruled out (2026-12-01, `ted_joint/cluster_timeline.py`)
+
+Joint-fit parameters, restarts at the listed times, Cowern 900 C / 3e14 and 800 C / 2e14 (1e17 depth, um):
+
+| | 900 C 2 s | 15 s | 900 s | 800 C 10 s | 100 s | 900 s |
+|---|---|---|---|---|---|---|
+| cl.n 1.09 | 0.360 | 0.424 | 0.449 | 0.332 | 0.346 | 0.369 |
+| cl.n 0 | 0.420 | 0.472 | 0.480 | 0.337 | 0.388 | 0.410 |
+
+- 900 C: all 1.2e14 clustered B forms within 2 s, during the {311} burst; the burst sets the depth by 15 s.  With
+  cl.n 1.09 the 15 s depth equals the data (0.424); the later +25 nm comes from clusters dissolving
+  (1.2e14 -> 7.4e13, boron act.tau) and returning their bound interstitials.
+- 800 C: clusters form over ~100 s, alongside the {311} release, and bind 1e14 interstitials: -41 nm.  With
+  cl.n 0 the held-out 15 min depth is 0.410 (data 0.411).
+Consequence: releasing bound interstitials as S falls (the proposed "option 1") adds TED in both cases, which is
+the wrong direction at 900 C.  The binding per clustered B is similar in both cases (~1e14), and the data
+want it at 900 C / 3e14 but not at 800 C / 2e14.  So the discriminating physics is not in the cluster-
+interstitial balance.  With cl.n = 0 both 800 C cases are within 20 nm and only the 900 C high-dose burst is
+too strong (by 0.05 um, already at 15 s).
+
+### {311} release rate at 900 C: no lever (2026-12-01, `ted_joint/k311_scan.py`)
+
+Cowern 900 C, cl.n 0, joint-fit D_I C_I* and Ksurf, k311.0 scaled by f (k311 at 900 C 0.53 ... 0.0045 /s; Stolk's
++-0.2 eV pinned at 815 C allows only +-17 %): 1e17 depth 0.480-0.482 (3e14) and 0.281-0.282 (2e13) for f = 1.17 ...
+0.03, 0.476 at f = 0.01.  The TED depth is set by the interstitial inventory (+1) and D_I C_I*, not by how fast
+the store releases it.  The 900 C / 3e14 excess is not a release-rate effect either.
+Fallback (agreed): cl.n = 0, fit on Packan + Stolk + Cowern 2e13 (`fit.py --drop 3e14 --cln 0 --out fit_cln0.json`),
+900 C / 3e14 documented as out of scope.
+
+### Fallback fit with cl.n = 0 (2026-12-01, `ted_joint/fit_cln0.json`, `accept_fit_cln0.json`): NOT accepted
+
+Packan + Stolk FZ + Cowern 2e13, cl.n fixed 0: D_I C_I* 0.97x SUPREM's at 1000 C, activation shift -0.74 eV
+(sd 0.08), Ksurf 1.4e-4 cm/s (ln sd 0.26); correlations <= 0.58 (well determined, unlike the joint fit).
+Errors (ln rms): Packan 0.23, Stolk 0.38 (1e17 at 0.428, data 0.433), Cowern 2e13 0.22 (0.293 vs 0.299).
+Held-out Cowern 800 C: 0.20 / 0.21 dec rms (was ~1 dec); 1e17 at 0.438 / 0.440 (data 0.411 / 0.438): the model
+finishes the transient by 15 min where the data still move.  Restart, refinement, conservation pass.
+But Cowern 900 C / 3e14 with these parameters: 1e17 at 0.740 um (data 0.424).  The low Ksurf that the 800 C data
+prefer lets a 900 C high-dose burst run away; this dose / temperature range is ordinary CMOS (wells, LDD), so it
+cannot be declared out of scope.  calibrated_2026.mod unchanged.
+Surfaces in the decks: Packan and Stolk anneal with a bare surface (/gas), Cowern (fit, held-out) is capped with
+300 nm CVD oxide (/oxide), and the fits used one Ksurf for both.
+
+### Separate Ksurf for bare and oxide-capped surfaces (2026-12-01, `fit.py --cln 0 --split-ksurf`)
+
+Full fit set (Packan, Stolk, Cowern 2e13 + 3e14), cl.n 0, free D_I C_I* (scale, activation), Ksurf /gas, Ksurf
+/oxide (`fit_split.json`): scale 1.01, activation shift -0.60 eV (sd 0.07), Ksurf(gas) 5.3e-4, Ksurf(oxide)
+8.5e-2 cm/s (undetermined above ~1e-2: sink-like plateau, ln sd 8.5).  1e17 depths: Stolk 0.423 (0.433), Cowern
+2e13 0.279 (0.299), 3e14 0.435 (0.424); Packan 0.16 ln rms.  Held-out 800 C: 0.413 / 0.416 (0.411 / 0.438),
+0.28 / 0.45 dec rms (shoulder 0.3-0.35 um 1.5-2x high, no tail growth 15 min -> 4 h); restart / refinement pass.
+Caveat found: Packan grew a 30 nm oxide before the implants and does not strip it (C-V profiling); the Packan
+decks anneal a bare surface.  With that oxide kept and the split parameters, Packan goes 0.16 -> 0.37 ln rms
+(900 / 1000 C 30-40 % short; `ted_joint/packan_oxide.py`), i.e. Packan's Si/SiO2 interface is not the sink Cowern's
+needs, unless the Frenkel floor N_F (fitted only to Packan with a bare surface) changes.  Next run:
+`--packan-oxide --fit-nf`.
+
+### Packan with its oxide kept, N_F free (2026-12-01, `fit.py --cln 0 --split-ksurf --packan-oxide --fit-nf`)
+
+`fit_split_pkox.json`: D_I C_I* 0.64x at 1000 C, activation shift -1.18 eV, Ksurf(gas) 7e-5, Ksurf(oxide) 4.6e-2
+(sink-like, undetermined), N_F 1.2e14 (180 keV Si; was 4.6e13 with a bare surface); scale / activation
+correlated -0.96 again.  Fit set: best so far (Packan 0.12 ln rms, Stolk 0.423, Cowern 2e13 0.279, 3e14 0.436).
+Held-out 800 C FAILS again: 0.380 / 0.383 um (0.411 / 0.438), 0.76 / 0.92 dec.  Solver checks pass.
+
+Summary of the variants (1e17 depth, um; held-out rms in dec):
+
+| variant | Stolk 0.433 | Cw 2e13 0.299 | Cw 3e14 0.424 | held-out 15 min 0.411 | 4 h 0.438 | held-out rms |
+|---|---|---|---|---|---|---|
+| joint, cl.n 1.09, one Ksurf | 0.400 | 0.282 | 0.449 | 0.369 | 0.376 | 0.95 / 1.02 |
+| cl.n 0, no 3e14 | 0.428 | 0.293 | 0.740 | 0.438 | 0.440 | 0.20 / 0.21 |
+| cl.n 0, split Ksurf, Packan bare | 0.423 | 0.279 | 0.435 | 0.413 | 0.416 | 0.28 / 0.45 |
+| cl.n 0, split Ksurf, Packan oxide, N_F free | 0.423 | 0.279 | 0.436 | 0.380 | 0.383 | 0.76 / 0.92 |
+
+Reading: the sink-like Si/SiO2 interface is what makes Cowern 900 C / 3e14 work, but at 800 C the same sink takes
+too much from the (capped) held-out implant whenever D_I C_I* has the lower activation that Packan-with-oxide
+prefers.  The temperature dependence of D_I C_I* and the oxide-interface recombination are not separable with
+these data (corr -0.96 / -0.89).  A temperature-activated Ksurf(oxide) would close it, but would be fitted on the
+held-out set.  Independent data needed: Lim, Rafferty & Klemens, APL 67, 2302 (1995) (surface recombination
+length at 800 C from surface-etch experiments) and Michel et al., APL 50, 416 (1987) (B TED 800-1000 C).
+calibrated_2026.mod unchanged.
+
+### Lim, Rafferty & Klemens 1995: the bare surface is a sink (2026-12-01, `ted_lim1995/`)
+
+New independent dataset (PDF from the user): 180 keV Si 2.7e13 damage (the Packan source) above a 200 keV B
+marker; the bare surface (TEOS stripped in HF) is etched back 0-0.26 um toward the damage before 2 h at 800 C in Ar.
+Fig. 2 digitized (`reference.json`; the text's 430 A at 650 A contradicts the figure and is not used).  The paper
+extracts lambda = D_I / k_I ~ 0.1 um: a strong sink.  SUPREM (`suprem_case.py`, Packan-oxide split parameters,
+Ksurf(gas) scanned; Dt in nm2, data 2485 ... 445, +-300):
+
+| Ksurf (bare) | unetched Dt | chi (abs.) | chi (shape, normalized at 0) |
+|---|---|---|---|
+| 1e-5 | 10471 | 24 | 1.92 |
+| 7e-5 (split fit) | 4522 | 4.8 | 0.62 |
+| 1e-4 | 4141 | 3.7 | 0.55 |
+| 1e-3 | 3307 | 1.3 | 0.81 |
+| 1e-2 | 3222 | 1.1 | 0.86 |
+| 1e-1 | stalls at the first step (known stiffness above ~3e-2) | | |
+
+The etch-depth shape alone excludes only Ksurf <~ 1e-5; the absolute TED of the same damage needs Ksurf >~ 1e-3.
+The low bare-surface Ksurf of the split fits is therefore refuted: both surfaces are sinks, as Lim conclude.
+Next: Lim added to the joint fit (`fit.py --with-lim`; residual 0.1 x (model - data) / error), one Ksurf, N_F free,
+Packan with its oxide, cl.n 0.
+
+### Michel et al. 1987: new BLIND set (2026-12-01, `ted_michel1987/`)
+
+PDF from the user.  60 keV B 2e14, bare surface, N2: 800 C furnace 35-180 min, 900 / 950 C RTA 5-120 s, and RTA
+pre-anneals + 800 C 35 min (Fig. 4).  Digitized as depths at 1e17 / 3e16 for 14 anneals (`reference.json`; read
+on gridded crops, +-0.01 um; the two 800 C / 35 min runs differ by 0.020 um).  The as-implanted SIMS has a
+channeling tail (1e17 at 0.456 um) that SUPREM's analytic 60 keV implant lacks (0.375 um): the measured
+peak + tail are used.  Not used in any fit; `suprem_case.py --params <fit file>` is the blind test.
+Saturated 1e17 displacement: 800 C +150 nm, 900 C +70, 950 C +60 (paper: 150-200 / 80 / 50 / 40 nm).
+
+Fit-script bug found and fixed: scipy's `diff_step` is relative to |x|; with x = ln N_F (~31.5) each N_F
+derivative step multiplied N_F by ~4.8 (Lim Dt jumped 3x).  N_F is now fitted as ln(N_F / 4.6e13).  The
+`fit_split_pkox.json` result (N_F 1.2e14) was obtained with the bad step and is suspect.
+
+### Mannino et al. 2000 and the temperature dependence of the surface sink (2026-12-01)
+
+Mannino et al. (PDF from the user): boron-interstitial clusters gain ~1 interstitial per clustered B during TED
+(net sink at S > 1e4, weak source afterwards), i.e. cl.n ~ 1 is physical; and D_I C_I* = 0.014 cm-1 s-1 at 600 C.
+D_I C_I* of the fitted sets (SUPREM D_I with the charge states, intrinsic):
+
+| set | activation | 600 C | 800 C | 1000 C |
+|---|---|---|---|---|
+| SUPREM default | 4.80 eV | 0.0075 | 1.3e3 | 5.1e6 |
+| joint (fit.json) | 3.77 | 0.29 | 3.8e3 | 2.7e6 |
+| cl.n 0 | 4.06 | 0.16 | 4.3e3 | 4.9e6 |
+| split Ksurf | 4.20 | 0.093 | 3.5e3 | 5.2e6 |
+| split, Packan oxide | 3.62 | 0.67 | 6.0e3 | 3.3e6 |
+
+All fits are 7-50x high at 600 C; 800 C ~4e3 -> 600 C 0.014 implies ~5 eV.  Hypothesis: every fit used a
+temperature-independent Ksurf (Ksurf.E = 0).  Lim's T-independent quantity is the recombination length
+lambda = D_I / k_I; with SUPREM's D_I and lambda = 0.1 um, Ksurf is ~8e-5 cm/s at 800 C (what the 800 C-dominated
+fits found) and 1e-3 ... 2e-2 at 900-1000 C (the sink the 900 C / 3e14 case needs).  A constant Ksurf makes the
+surface too weak at high T, which the fits offset by lowering the D_I C_I* activation.  Test: `fit.py --ksurf-act`
+(Ksurf at 800 C and its activation E_K free; lambda constant <=> E_K = D_I's activation 3.22 eV in SUPREM).
+
+### Joint fit with Lim, one constant Ksurf (2026-12-01, `fit.py --cln 0 --fit-nf --packan-oxide --with-lim`)
+
+`fit_lim.json`: D_I C_I* 1.19x SUPREM's at 1000 C, activation 4.34 eV (shift -0.46, sd 0.12), Ksurf 7.6e-3 cm/s
+(sink-like, as Lim), N_F 4.6e13 (unchanged); scale / activation corr -0.92.  Fit set: Lim 0.06, Packan 0.33 (worse
+than the earlier 0.12-0.23), Stolk 0.38 (1e17 at 0.421 vs 0.433), Cowern 2e13 0.280 (0.299), 3e14 0.441 (0.424).
+Held-out Cowern 800 C: 0.420 / 0.423 um (0.411 / 0.438), 0.23 / 0.38 dec.  Restart / refinement / conservation pass.
+BLIND Michel 1987 (`ted_michel1987/result_fit_lim.json`, 13 of 14 anneals): 1e17 and 3e16 depths 17 nm rms,
+mean bias +0.6 nm; saturated depths right at all temperatures (800 C 0.597 vs 0.608-0.620, 900 C 0.521 vs 0.527,
+950 C 0.507 vs 0.518, 1000 C + 800 C 0.507 vs 0.506), but the transient ends too early (900 C / 30 s 0.520 vs
+0.492, 950 C / 5 s 0.505 vs 0.472; data take ~60 s at 900 C, ~15 s at 950 C, > 35 min at 800 C), consistent with
+Mannino's clusters holding and slowly returning interstitials (cl.n 0 here).  950 C 30 s + 800 C 35 min failed at
+the restart (temperature step; retry budget exhausted at t = 30 s): the known high-Ksurf restart weakness.

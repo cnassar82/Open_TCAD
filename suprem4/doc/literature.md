@@ -55,6 +55,19 @@ Each entry gives what it is used for and where; "local" means a copy is in
   (`literature/packan1990.pdf`): low-concentration B motion vs 29Si dose and temperature (Fig. 4).
 - **TED of implanted B, static inactive peak:** N. E. B. Cowern, K. T. F. Janssen, H. F. F. Jos, J. Appl.
   Phys. 68, 6191 (1990) (`literature/cowern1990.pdf`): C_enh ~ n_i (Fig. 6), dose / time series at 800-900 C.
+- **Surface as interstitial sink:** D. R. Lim, C. S. Rafferty, F. P. Klemens, Appl. Phys. Lett. 67, 2302 (1995),
+  doi:10.1063/1.115133 (`literature/lim1995.pdf`): B-marker TED vs surface etch-back over 180 keV Si damage,
+  800 C 2 h; lambda = D_I / k_I ~ 0.1 um (Fig. 2, digitized for `decks/validation/ted_lim1995`).
+- **B TED vs anneal temperature, RTA:** A. E. Michel, W. Rausch, P. A. Ronsheim, R. H. Kastl, Appl. Phys. Lett.
+  50, 416 (1987), doi:10.1063/1.98160 (`literature/michel1987.pdf`): 60 keV B 2e14, 800 C furnace and 900-1000 C
+  RTA time series, RTA pre-anneals (Figs. 1-4, digitized for `decks/validation/ted_michel1987`, blind set).
+- **Boron-interstitial clusters as interstitial buffer:** G. Mannino, N. E. B. Cowern, F. Roozeboom, J. G. M. van
+  Berkum, Appl. Phys. Lett. 76, 855 (2000), doi:10.1063/1.125607 (`literature/mannino2000.pdf`): BICs gain ~1
+  interstitial per clustered B during TED (sink at S > 1e4, weak source later); D_I C_I* = 0.014 cm-1 s-1 at
+  600 C (from Cowern et al., PRL 82, 4460 (1999)).
+- **Implant damage classes (amorphizing implants, EOR loops):** K. S. Jones, S. Prussin, E. R. Weber, Appl. Phys.
+  A 45, 1 (1988) (`literature/jones1988.pdf`): categories I-V (sub-threshold, end-of-range, SPE, clamshell,
+  solubility); for the future S/D-implant (>= 1e15) scope, not used in the {311} calibration.
 - **Transient-enhanced diffusion (TED):**
   - P. A. Stolk et al., J. Appl. Phys. 81, 6031 (1997): TED physics;
   - C. S. Rafferty et al.: the {311} defect model.

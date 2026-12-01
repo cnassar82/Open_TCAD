@@ -14,9 +14,11 @@ sys.path.insert(0, str(HERE))
 import fit as F  # noqa: E402
 import common  # noqa: E402
 
-P = json.loads((HERE / 'fit.json').read_text())
-cards = F.icards(P['DICI_scale_1000C'], -P['DICI_dE_eV'], P['Ksurf_cm_s']); cl_n = P['cl_n']
-OUT = HERE / 'out' / 'accept'; res = {}
+PARAMS = Path(os.environ.get('TED_PARAMS', HERE / 'fit.json'))  # parameter file (diagnosis: TED_PARAMS=fit_no3e14.json)
+P = json.loads(PARAMS.read_text())
+cards = F.pcards(P); cl_n = P['cl_n']
+OUT = HERE / 'out' / ('accept' if PARAMS.name == 'fit.json' else 'accept_' + PARAMS.stem); res = {}
+SUFFIX = '' if PARAMS.name == 'fit.json' else '_' + PARAMS.stem
 
 # 1. held-out Cowern 800 C
 H = F.CW_REF['heldout_800C']; a = H['asimplanted']; d = np.array(a['depth_um']); c = np.array(a['conc'])
@@ -38,7 +40,7 @@ for i, key in enumerate(('15min', '4h')):
     res[f'heldout_{key}'] = dict(rms_dec=round(float(np.sqrt(np.mean(e ** 2))), 3), d17_model=round(d17m, 3), d17_data=round(d17d, 3), rc=r[key][0])
     ax.semilogy(od, oc, 'o', color=f'C{i}', ms=4, label=f'{key} (SIMS)'); ax.semilogy(x, Bt, '-', color=f'C{i}', label=f'{key} SUPREM (prediction)')
 ax.set_xlim(0, 0.6); ax.set_ylim(1e16, 1e20); ax.legend(fontsize=8); ax.set_xlabel('depth (um)')
-ax.set_title('Held out: Cowern 1990 Fig. 1(a), 25 keV B 2e14, 800 C', fontsize=9); fig.tight_layout(); fig.savefig(HERE / 'heldout.png', dpi=100)
+ax.set_title('Held out: Cowern 1990 Fig. 1(a), 25 keV B 2e14, 800 C', fontsize=9); fig.tight_layout(); fig.savefig(HERE / f'heldout{SUFFIX}.png', dpi=100)
 
 # 2-4. Stolk FZ: segmented restart, conservation, refinement
 base = F.with_cards(F.SK.deck(F.SK_REF, OUT / 'stolk_single').replace('cl.fac=1.9', f'cl.fac=1.9 cl.n={cl_n:g}'), cards)
@@ -64,4 +66,4 @@ for k in ('segmented', 'tight'):
         (x, a1), (_, b1) = prof['single'], prof[k]; w = a1 > 1e16
         res[f'stolk_{k}']['vs_single_max_dec'] = round(float(np.max(np.abs(np.log10(b1[w] / a1[w])))), 4)
         res[f'stolk_{k}']['vs_single_rms_dec'] = round(float(np.sqrt(np.mean(np.log10(b1[w] / a1[w]) ** 2))), 4)
-(HERE / 'accept.json').write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1))
+(HERE / f'accept{SUFFIX}.json').write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1))
