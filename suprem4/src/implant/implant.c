@@ -45,7 +45,7 @@ static double implant_total(int sol)
     double t = 0;
     if (sol < 0) return 0;
     for (ie = 0; ie < ne; ie++)
-	for (j = 0; j < 3; j++) t += nd[tri[ie]->nd[j]]->sol[sol] * tri[ie]->earea[j];
+	for (j = 0; j < num_vert(ie); j++) t += nd[tri[ie]->nd[j]]->sol[sol] * tri[ie]->earea[j];   /* 2 in one.dim */
     return t;
 }
 

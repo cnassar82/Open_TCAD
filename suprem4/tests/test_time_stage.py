@@ -20,7 +20,8 @@ class StageTest(unittest.TestCase):
                 '-fno-pie', '-no-pie', '-I', str(ROOT / 'src/include'),
                 str(ROOT / 'tests/time_stage.c'), source,
                 '-Wl,--gc-sections', '-lm', '-o', str(binary)], check=True)
-            env = {**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0',
+            env = {**os.environ, 'SUPREM4_BE_FALLBACK': '0',   # stage logic in isolation; the BE retry is covered by the TED reproducers
+                   'ASAN_OPTIONS': 'detect_leaks=0',
                    'UBSAN_OPTIONS': 'halt_on_error=1'}
             for scenario in range(5):
                 with self.subTest(scenario=scenario):

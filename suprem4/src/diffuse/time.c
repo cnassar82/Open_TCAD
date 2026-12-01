@@ -32,6 +32,7 @@ extern double timed_trbdf();
 static double timed_backward_euler(double delta, float temp);
 extern int soldif_be(double,float,double **,double **,double **,double **,double *,double *);
 extern int time_val();
+extern int Itime_val(), Vtime_val();   /* point-defect time terms (BE branches since 2026-12-01) */
 
 
 /************************************************************************
@@ -274,6 +275,22 @@ failed:
     mesh_trial_discard(trial);
     total = tsave;
     free(oarea); free(marea); free(narea);
+    /* L-stable retry (2026-12-01).  The TR stage (and the TR comparison solve) is A- but not L-stable:
+     * for a mode much faster than the step its amplification tends to -1, so a state far from the new
+     * equilibrium (point defects after a temperature step, with a sink-like surface) is mapped to a
+     * negative concentration independently of dt and halving the step cannot help.  Retry the same
+     * step with backward Euler (L-stable, step-doubling error estimate); only if that fails too does
+     * the caller halve dt.  SUPREM4_BE_FALLBACK=0 disables it. */
+    {
+        static int fb = -1;
+        if (fb < 0) { const char *e = getenv("SUPREM4_BE_FALLBACK"); fb = !(e && !strcmp(e, "0")); }
+        if (fb) {
+            double Kbe = timed_backward_euler(delta, temp);
+            if (getenv("SUPREM4_SOLVE_DIAG"))
+                fprintf(stderr,"[time-diag] BE fallback time=%.17g dt=%.17g -> %s\n",tsave,delta,Kbe>0?"accepted":"rejected");
+            if (Kbe > 0) return Kbe;
+        }
+    }
     return(-1.0);
 }
 
@@ -321,7 +338,8 @@ static double timed_backward_euler(double delta, float temp)
     if (!tm_nsol) return 2.0;
     for (k=0;k<tm_nsol;k++) {
         imp=soltoimp[tm_sol[k]];
-        if (!IS_PSEUDO(imp) && impur[imp].time_val!=time_val)
+        if (!IS_PSEUDO(imp) && impur[imp].time_val!=time_val
+            && impur[imp].time_val!=Itime_val && impur[imp].time_val!=Vtime_val)
             panic("BE requires generic chemical time terms or algebraic pseudo species");
     }
     oarea=salloc(double,(ned>nn)?ned:nn);

@@ -97,6 +97,46 @@ int cont;
      * relaxation. The requested first step is an upper bound, not a reason
      * to discard the inventory-based startup estimate. */
     if(isfinite(err) && err>0 && err<del_df)del_df=err;
+    /* Point-defect initial layer (2026-12-01).  When a segment starts with free interstitials or
+     * vacancies far from equilibrium at the anneal temperature (a temperature step on a continued anneal,
+     * implant damage loaded as I / V profiles), every point-defect mode relaxes with its own time
+     * constant, from ~h^2/D (microseconds at a 2 nm surface mesh with a sink-like surface) to seconds in
+     * the bulk.  A larger first step lands inside that layer: the TR stage maps the fast modes to negative
+     * values and backward Euler's error estimate stays O(1) for any dt in the layer, so halving runs out
+     * of budget.  Start such a segment from a small step and let the controller grow it: each mode has
+     * relaxed by the time dt passes its time constant.  Trigger: max over Si / poly nodes of
+     * max(C / Ceq, Ceq / C) > 2 for I or V, on a fresh anneal or a continue at a different temperature
+     * (a same-temperature continue resumes a consistent state; its rare stiff restarts are handled by the
+     * backward-Euler retry in timed_trbdf).  SUPREM4_TSTEP_RESTART_DT sets the step (s; 0 disables). */
+    {
+        static float last_temp = -1.0;
+        const char *e = getenv("SUPREM4_TSTEP_RESTART_DT");
+        double dt0 = e ? atof(e) : 1.0e-6, worst = 1.0;
+        int k, imps[2] = { I, V };
+        int fresh = !cont || last_temp < 0 || fabs(temp - last_temp) > 0.5;
+        last_temp = temp;
+        if (fresh && dt0 > 0 && dt0 < del_df) {
+            double *eq = salloc(double, nn), *deq = salloc(double, nn);
+            for (k = 0; k < 2; k++) {
+                int sl = imptosol[imps[k]];
+                if (sl < 0 || IS_PSEUDO(imps[k])) continue;
+                get_Cstar(imps[k], nn, temp, noni, eq, deq);
+                for (i = 0; i < nn; i++) {
+                    double c = nd[i]->sol[sl], r;
+                    if ((nd[i]->mater != Si && nd[i]->mater != Poly) || eq[i] <= 0 || c <= 0) continue;
+                    r = c > eq[i] ? c / eq[i] : eq[i] / c;
+                    if (r > worst) worst = r;
+                }
+            }
+            free(eq); free(deq);
+            if (worst > 2.0) {
+                if (getenv("SUPREM4_SOLVE_DIAG"))
+                    fprintf(stderr,"[time-diag] point defects %.3g x off equilibrium at segment start: first step %g s (was %g)\n",
+                            worst, dt0, del_df);
+                del_df = dt0;
+            }
+        }
+    }
     last_ddf = del_df;
 
     /*loop until t = the time at the end of the ride*/

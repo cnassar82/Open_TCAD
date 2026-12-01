@@ -374,3 +374,23 @@ mean bias +0.6 nm; saturated depths right at all temperatures (800 C 0.597 vs 0.
 0.492, 950 C / 5 s 0.505 vs 0.472; data take ~60 s at 900 C, ~15 s at 950 C, > 35 min at 800 C), consistent with
 Mannino's clusters holding and slowly returning interstitials (cl.n 0 here).  950 C 30 s + 800 C 35 min failed at
 the restart (temperature step; retry budget exhausted at t = 30 s): the known high-Ksurf restart weakness.
+
+### Solver: point-defect initial layer and L-stable retry (2026-12-01)
+
+Failures seen in the TED work (Michel 950 C 30 s + 800 C 35 min; the documented seg_nokin restart at Ksurf 3e-2;
+Lim with Ksurf 0.1 stalling at the first step) have one cause: TR-BDF2's first stage (trapezoidal rule) is A- but
+not L-stable.  When the point defects start far from equilibrium at the anneal temperature (a temperature step on
+a continued anneal, loaded Frenkel damage) and a sink-like surface makes some modes much faster than dt, the TR
+stage maps the excess to a negative interstitial value independently of dt (update -4.0e13 on 3.5e13 at
+dt 3.4 s and -3.6e13 on 3.3e13 at 1.7 s), so halving never helps.  (A damped Newton step was tried and removed: the
+TR equations themselves have the negative solution.)  Fix (suprem4/src/diffuse):
+- solve_time.c: a fresh anneal or a continue at a new temperature whose free I or V is > 2x off equilibrium starts
+  from a 1 us step (SUPREM4_TSTEP_RESTART_DT); the controller grows it past the fast modes;
+- time.c: a rejected TR-BDF2 step is retried once with backward Euler (L-stable, step-doubling error estimate)
+  before the step is halved (SUPREM4_BE_FALLBACK=0 disables); Interst.c / Vacancy.c got the BE time terms.
+Verification: the three reproducers run (40 / 52 / 44 steps); result independent of the first step from 1e-7 to
+1e-4 s (identical to 4 decimals); seg_nokin in 10 restarts vs one anneal 0.008 dec rms, 1 nm at 1e17; the TED fit
+set (fit_lim parameters) bit-identical for Stolk / Cowern, Packan 0.3283 -> 0.3284, Lim 0.0635 -> 0.0632 (ln rms).
+Also fixed: implant_total assumed 3-node elements and crashed in mode one.dim (tests/run_diffusion_restart.py
+passes again); the be_time / time_stage unit-test stubs lacked act_dt / act_kinetic (TED work).
+Pre-existing, not touched: run_implant_tables.sh and run_mesh_memory.sh stubs lack the tilt-implant symbols.

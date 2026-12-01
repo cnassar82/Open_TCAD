@@ -337,6 +337,10 @@ struct call_str *cs;
 	cpl = 2.0 / cs->new_del;
 	if ( ts != -1 ) ot = cs->old[ts];
     }
+    else if ( cs->type == BE ) {
+	cpl = 1.0 / cs->new_del;
+	if ( ts != -1 ) ot = cs->old[ts];
+    }
     else if ( cs->type == BDF ) {
 	/* wieghting terms */
 	gam = cs->old_del / ( cs->new_del + cs->old_del );
@@ -416,6 +420,13 @@ struct call_str *cs;
 			  + cs->oco[i] * t3  * cs->olda[is][i];
 
 	}
+	else if ( cs->type == BE ) {
+	    /*backward Euler (L-stable; used to restart after a TR-BDF2 rejection) */
+	    a[is][is][i] += cpl * cs->nco[i] * dtot;
+	    rhs[is][i] = newb[is][i];
+	    rhs[is][i] -= cpl * ( cs->nco[i] * cs->newa[is][i]
+			      -   cs->oco[i] * cs->olda[is][i] );
+	}
 
 	if ( (ts != -1) && ((mat == Poly) || (mat == Si) || (mat == GaAs)) ) {
 	    double oa = cs->oco[i];
@@ -434,7 +445,7 @@ struct call_str *cs;
 	    dnda = (expa * (-cs->new_del*(ot[i] - tmp) + tmp / at) - tmp / at);
 	    dndb = (1.0 - expa) / at;
 
-	    if ( cs->type == TR ) {
+	    if ( cs->type == TR || cs->type == BE ) {
 		/*sum in the contribution of recombination*/
 		jac = cpl * cs->nco[i] * Ttot(mat);
 		a[is][is][i] -= jac * dnda * kt;
@@ -461,10 +472,10 @@ struct call_str *cs;
 	    extern double k311_v;
 	    int c3 = imptosol[I311];
 	    if ( c3 != -1 && ((mat == Si) || (mat == Poly)) ) {
-		double *oc = (cs->type == TR) ? cs->old[c3] : cs->mid[c3];
+		double *oc = (cs->type == TR || cs->type == BE) ? cs->old[c3] : cs->mid[c3];
 		double cn = oc[i] * exp( -k311_v * cs->new_del );
 		cs->new[c3][i] = cn;
-		if ( cs->type == TR )
+		if ( cs->type == TR || cs->type == BE )
 		    rhs[is][i] -= cpl * ( cs->nco[i] * cn - cs->oco[i] * cs->old[c3][i] );
 		else if ( cs->type == BDF )
 		    rhs[is][i] -= cs->nco[i] * cpl * cn - cs->mco[i] * t2 * cs->mid[c3][i]
@@ -479,7 +490,7 @@ struct call_str *cs;
 	    if ( cb != -1 && cl_n > 0.0 && mat == Si ) {
 		/* Jacobian: the clustered amount grows with I (S in D_B); same weight as the new-time term */
 		if ( bcl_dI ) a[is][is][i] += cl_n * cpl * cs->nco[i] * bcl_dI[i];
-		if ( cs->type == TR )
+		if ( cs->type == TR || cs->type == BE )
 		    rhs[is][i] -= cl_n * cpl * ( cs->nco[i] * cs->new[cb][i] - cs->oco[i] * cs->old[cb][i] );
 		else if ( cs->type == BDF )
 		    rhs[is][i] -= cl_n * ( cs->nco[i] * cpl * cs->new[cb][i] - cs->mco[i] * t2 * cs->mid[cb][i]

@@ -289,6 +289,9 @@ struct call_str *cs;
     if ( cs->type == TR ) {
 	cpl = 2.0 / cs->new_del;
     }
+    else if ( cs->type == BE ) {
+	cpl = 1.0 / cs->new_del;
+    }
     else if ( cs->type == BDF ) {
 	/* wieghting terms */
 	gam = cs->old_del / ( cs->new_del + cs->old_del );
@@ -367,6 +370,13 @@ struct call_str *cs;
 			  - cs->mco[i] * t2  * cs->mida[vs][i]
 			  + cs->oco[i] * t3  * cs->olda[vs][i];
 
+	}
+	else if ( cs->type == BE ) {
+	    /*backward Euler (L-stable; used to restart after a TR-BDF2 rejection) */
+	    a[vs][vs][i] += cpl * cs->nco[i] * dtot;
+	    rhs[vs][i] = newb[vs][i];
+	    rhs[vs][i] -= cpl * ( cs->nco[i] * cs->newa[vs][i]
+			      -   cs->oco[i] * cs->olda[vs][i] );
 	}
 
 	/*do it for Arsenic clusters as well*/

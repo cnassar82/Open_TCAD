@@ -15,6 +15,11 @@ static int calls,fail_call;
 static double rate=1;
 void panic(char *s){fprintf(stderr,"%s\n",s);abort();}
 int time_val(){return 0;}
+
+/* symbols time.c references since the TED work (activation kinetics, point-defect BE terms) */
+double act_dt; int act_kinetic;
+int Itime_val(){abort();return 0;}
+int Vtime_val(){abort();return 0;}
 int upd_diff(double dt,double *area,int doit,int min_ok)
 {area[0]=area[1]=1;return 0;}
 int init_rhs(float t,double **o,double **oa,double *area){return 0;}

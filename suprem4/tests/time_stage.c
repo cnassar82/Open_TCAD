@@ -13,6 +13,11 @@
 #include "mesh_trial.h"
 static int scenario,tr_calls,restores;
 int time_val(){abort();return 0;}
+
+/* symbols time.c references since the TED work (activation kinetics, point-defect BE terms) */
+double act_dt; int act_kinetic;
+int Itime_val(){abort();return 0;}
+int Vtime_val(){abort();return 0;}
 int soldif_be(double dt,float temp,double **o,double **n,double **oa,
               double **na,double *a,double *b){abort();return 0;}
 void panic(char *message){fprintf(stderr,"%s\n",message);abort();}
