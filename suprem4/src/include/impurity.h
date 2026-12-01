@@ -57,6 +57,7 @@ typedef double (* PTR_DBLFNC)();
 #define Ba  23		/*Boron active concentration*/
 #define GRN 24		/*Polysilicon grain size*/
 #define Ga 25		/*p-type tracer to help model miyake*/
+#define I311 27		/*interstitials stored in {311} defects (cm-3; TED source, 2026-12-01)*/
 #ifdef DEVICE
 #define CKT 26		/*this is never, ever stored in nodes*/
 #endif

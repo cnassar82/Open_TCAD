@@ -16,6 +16,8 @@ static int conserved_density(int imp,int material)
      * transported point-defect inventories. T is a trap occupancy fraction.
      * Preserve algebraic/fractional fields by interpolation. */
     if(imp==V || imp==I)return !IS_PSEUDO(imp) && (material==Si || material==Poly);
+    /* interstitials stored in {311} defects: an inventory (cm-3) in Si / poly */
+    if(imp==I311)return material==Si || material==Poly;
     return imp==As || imp==P || imp==Sb || imp==B || imp==O2 || imp==H2O ||
            imp==Au || imp==Cs || imp==Ga ||
            (imp>=iBe && imp<=iG && (imp&1));

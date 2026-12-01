@@ -286,6 +286,9 @@ struct bound_str *bval;
  *  Original:	MEL	8/88 (rewrite of two older routines)		*
  *									*
  ************************************************************************/
+/* {311} release rate: Stolk et al. 1997 (Figs. 5-6): 0.024 / s at 815 C, Ea 3.8 eV */
+double k311_0 = 9.6e15, k311_E = 3.8, k311_v = 0.0;
+
 Itime_val( is, rhsnm, cs )
 int is;
 double *rhsnm;
@@ -450,6 +453,25 @@ struct call_str *cs;
 	    }
 	}
 
+	/* interstitials stored in {311} defects (I311): exact first-order release over the stage from the
+	 * stage's start value, dC/dt = -k311 C (k311 independent of I: no Jacobian terms); the store's loss
+	 * enters the interstitial balance with the same area-weighted TR / BDF2 time terms:
+	 * d(I + C)/dt = flux.  Stolk et al., JAP 81, 6031 (1997); Eaglesham et al., APL 65, 2305 (1994). */
+	{
+	    extern double k311_v;
+	    int c3 = imptosol[I311];
+	    if ( c3 != -1 && ((mat == Si) || (mat == Poly)) ) {
+		double *oc = (cs->type == TR) ? cs->old[c3] : cs->mid[c3];
+		double cn = oc[i] * exp( -k311_v * cs->new_del );
+		cs->new[c3][i] = cn;
+		if ( cs->type == TR )
+		    rhs[is][i] -= cpl * ( cs->nco[i] * cn - cs->oco[i] * cs->old[c3][i] );
+		else if ( cs->type == BDF )
+		    rhs[is][i] -= cs->nco[i] * cpl * cn - cs->mco[i] * t2 * cs->mid[c3][i]
+				  + cs->oco[i] * t3 * cs->old[c3][i];
+	    }
+	}
+
 	/*clear out the defect rows - for non silicon and poly*/
 	if ( (mat != Si) && (mat != Poly) && (mat != GaAs) ) {
 	    clear_row( i, is );
@@ -518,6 +540,11 @@ struct par_str *param;
     Fetch( KrE(I,mat), "Kr.E" );
     Fetch( Cstar0(I,mat), "Cstar.0" );
     Fetch( CstarE(I,mat), "Cstar.E" );
+    {   /* {311} release rate (diffuse/Interst.c Itime_val); default: Stolk et al. 1997 (3.8 eV, 0.024/s at 815 C) */
+	extern double k311_0, k311_E;
+	if ( is_specified( param, "k311.0" ) ) k311_0 = get_float( param, "k311.0" );
+	if ( is_specified( param, "k311.E" ) ) k311_E = get_float( param, "k311.E" );
+    }
     Fetch( ktrap0(I,mat), "ktrap.0" );
     Fetch( ktrapE(I,mat), "ktrap.E" );
 
@@ -739,6 +766,7 @@ float temp;
 	Kr(I,mat1) = Kr0(I,mat1) * exp( - KrE(I,mat1) / Vt );
 	Cstar(I,mat1) = Cstar0(I,mat1) * exp( - CstarE(I,mat1) / Vt );
 	ktrap(I,mat1) = ktrap0(I,mat1) * exp( - ktrapE(I,mat1) / Vt );
+	{ extern double k311_0, k311_E, k311_v; k311_v = k311_0 * exp( - k311_E / Vt ); }
 	Tfrac(mat1) = Tfrac0(mat1) * exp( - TfracE(mat1) / Vt );
 	Dfrac[wi][mat1][CN] = Dfrac0[wi][mat1][CN]*exp(-DfracE[wi][mat1][CN]/Vt);
 	Dfrac[wi][mat1][CM] = Dfrac0[wi][mat1][CM]*exp(-DfracE[wi][mat1][CM]/Vt);

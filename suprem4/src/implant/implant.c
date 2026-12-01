@@ -149,8 +149,43 @@ int implant( char * par, struct par_str *param )
 	 * dose x domain width; a mesh whose surface was coded as a reflecting wall took
 	 * none of a 2e16 implant without any message */
 	double before_dose = implant_total(sol);
+	/* '+n' interstitials (plus.n, 2026-12-01): n excess interstitials per implanted ion at the
+	 * implanted profile.  Above i311.thr (default 5e12 cm-2, Stolk et al. 1997: no {311} defects
+	 * below) they are stored in {311} defects (I311, released in diffuse/Interst.c); below it they
+	 * are free interstitials.  Si and poly only. */
+	double plus_n = is_specified( param, "plus.n" ) ? get_float( param, "plus.n" ) : 0.0;
+	double thr311 = is_specified( param, "i311.thr" ) ? get_float( param, "i311.thr" ) : 5e12;
+	int nn0 = nn;
+	double *snap = NULL;
+	if ( plus_n > 0.0 ) {
+	    int k;
+	    snap = salloc( double, nn );
+	    for ( k = 0; k < nn; k++ ) snap[k] = nd[k]->sol[sol];
+	}
 	if (do_implant( ion, ang, dose, energy, damage, sol, isol, vsol ) < 0)
 	    return -1;
+	if ( snap ) {
+	    int k, ts;
+	    if ( nn != nn0 ) {
+		fprintf(stderr, "WARNING: plus.n: the mesh changed during the implant; no '+n' interstitials added\n");
+	    } else {
+		if ( dose >= thr311 ) {
+		    if ( imptosol[I311] == -1 ) add_impurity( I311, 0.0, -1 );
+		    ts = imptosol[I311];
+		} else {
+		    if ( last_temp != 0.0 ) init_pseudo( last_temp ); else init_pseudo( 1173.0 );
+		    get_defaults( NULL );
+		    damage_read = TRUE;
+		    ts = imptosol[I];
+		}
+		for ( k = 0; k < nn; k++ ) {
+		    double d = nd[k]->sol[sol] - snap[k];
+		    if ( d > 0.0 && (nd[k]->mater == Si || nd[k]->mater == Poly) )
+			nd[k]->sol[ts] += plus_n * d;
+		}
+	    }
+	    free( snap );
+	}
 	if (mode == TWOD && dose > 0) {
 	    /* expected: dose x the horizontal extent of the exposed surface that is not
 	     * photoresist (SUPREM keeps no dopant in resist: a masked implant lands only in

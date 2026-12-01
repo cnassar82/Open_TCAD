@@ -65,6 +65,7 @@ int type;
     case XVEL :
     case YVEL :
     case T    :
+    case I311 :
     case Au   :
     case Sxx  :
     case Syy  :
@@ -425,6 +426,11 @@ struct tok_str *tok;
     else if (substring( "oxygen", s)){
 	tok->type = SOLVAL;
 	tok->value.ival = OXY;
+	return(0);
+    }
+    else if (substring( "i311", s)){
+	tok->type = SOLVAL;
+	tok->value.ival = I311;
 	return(0);
     }
     else if (substring( "trap", s)){

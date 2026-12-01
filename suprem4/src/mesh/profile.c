@@ -65,6 +65,7 @@ struct par_str *param;
     if (is_specified(param,"generic")   &&get_bool(param,"generic"))	imp=iG;
     if (is_specified(param,"interstitial")&&get_bool(param,"interstitial")) imp=I;
     if (is_specified(param,"vacancy")&&get_bool(param,"vacancy")) imp=V;
+    if (is_specified(param,"i311")&&get_bool(param,"i311")) imp=I311;
 
     /* create the pointers for the new impurity */
     if ( imp== -1 ) {
@@ -87,6 +88,9 @@ struct par_str *param;
 	get_defaults( NULL );
 	damage_read = TRUE;
     }
+    else if ( imp == I311 ) {
+	if ( imptosol[I311] == -1 ) add_impurity( I311, 0.0, -1 );   /* an empty store */
+    }
     else {
 	add_impurity( imp, 1.0e5, -1);
     }
@@ -97,6 +101,7 @@ struct par_str *param;
     for(i = 0; i < nn; i++) {
 	/*don't add defects to non si materials*/
 	switch(imp) {
+	case I311 :
 	case I :
 	case V :
 	    if ( (mat_nd(i) == Si) || (mat_nd(i) == Poly)

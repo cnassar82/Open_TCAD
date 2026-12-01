@@ -67,6 +67,7 @@ DOPANTS = {
     23: "BoronActive",
     24: "AluminumActive",
     25: "NitrogenActive",
+    27: "I311",
     31: "Beryllium",
     32: "BerylliumActive",
     33: "Magnesium",
