@@ -226,6 +226,15 @@ int compute;	/*flag for computing the comparison*/
 	if ( (IS_STEADY( soltoimp[j] )) && (!IS_LOCKED( soltoimp[j]) )) continue;
 	for(i=0; i<nn; i++) nd[i]->sol[j] = new[j][i];
     }
+    if ( getenv("SUPREM4_INVENTORY_DIAG") ) {   /* conservation check: sum C x control area */
+	int jb = imptosol[B]; double so = 0, sn = 0, sm = 0;
+	if ( jb >= 0 ) {
+	    double *na = (xv != -1) ? narea : oarea;     /* new areas exist only with moving boundaries */
+	    for(i = 0; i < nn; i++) { so += old[jb][i] * oarea[i]; sn += new[jb][i] * na[i]; sm += nd[i]->sol[jb] * na[i]; }
+	    fprintf(stderr, "[inventory] t=%.6g dt=%.6g boron old %.10e new %.10e (%+.3e) saved %.10e\n",
+		    total, delta, so, sn, sn / so - 1.0, sm);
+	}
+    }
 
     /*total the areas up*/
     if ((verbose >= V_CHAT) && (xv != -1)) tot_areas( oarea, narea );

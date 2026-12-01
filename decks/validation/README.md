@@ -147,10 +147,31 @@ the Packan fit; the surface recombination needs a joint calibration (Packan + St
 - Time-step refinement: rel.error 1e-3 -> 1e-4 on boron and interstitials (27 -> 157 steps) changes the
   profile by 0.007 dec rms, the tail by 1e-4 um: converged.  (rel.error is per species: `method boron rel.error=`.)
 - The backward-Euler integrator refuses custom transient terms (interstitials): no BE cross-check possible.
-- Boron conservation (surface closed, SUPREM's own inventory, `select z=boron; print.1d layers`), tight
-  tolerance: no new physics -0.22 %; + I311 -0.12 %; + activation kinetics (act.tau, in calibrated_2026.mod)
-  +3.9 %; + clusters +0.31 %.  The boundary routine is inactive (Trn = 0), so the drift arises inside the
-  activation-kinetics coupling of the Newton solve (suspect: convergence judged on the update norm while the
-  boron residual is not reduced).  OPEN, highest priority: it affects the CMOS161 default set too.
+- Boron conservation: CORRECTED.  The earlier "+3.9 % with the activation kinetics" came from `print.1d layers`,
+  whose integral interpolates along a line and is wrong across the steep surface pile-up.  The solver's own
+  inventory (sum of C x control area after every accepted step, `SUPREM4_INVENTORY_DIAG=1`, diffuse/time.c) is
+  conserved to machine precision: 1e-16-2e-15 per step with I311 + activation kinetics, and with the cluster
+  species (closed surface).  The activation kinetics and the CMOS161 default set are not affected.
 - On a bare surface SUPREM evaporates boron (boron /gas Trn.0 = 27.9, 2.48 eV): 2-3 % of the Stolk dose with
   the surface pile-up; physical model, not a leak.
+
+### Phase 1 complete, Phase 2 calibrated but NOT accepted (2026-12-01)
+
+Phase 1 (solver): conservation exact (above); time-step refinement converged (rel.error 1e-3 vs 1e-4: 0.0016 dec
+rms); cl.n stiffness fixed; restarts ('diffuse ... continue') pass for Ksurf <= 1e-2 cm/s.  Open bug, documented:
+with Ksurf = 3e-2, the {311} store and no activation kinetics, a restart at 3.5 min fails (a surface-node
+interstitial update goes negative independently of dt); reproducer ted_stolk1997_fz/out_suprem/seg_nokin.
+
+Phase 2 (`ted_joint/fit.py`, `fit.json`): Packan + Stolk FZ + Cowern 900 C, datasets weighted equally, free
+D_I C_I* (scale, activation), Ksurf (<= 1e-2), cl.n; fixed k311, a_c, C_enh = 1.9 n_i, Frenkel floor (0 for B).
+Result: D_I C_I* 0.53x SUPREM's at 1000 C with activation 3.78 eV (same as the independent prototype fit),
+Ksurf 5e-3 cm/s, cl.n 1.09 +- 0.51; scale / activation / Ksurf correlated |r| 0.93-0.97 (a combination is
+determined, not each).  Errors (ln rms): Packan 0.20 (alone 0.056), Stolk 0.41, Cowern 0.68; 1e17 depths: Stolk
+0.400 (0.433), Cowern 2e13 0.282 (0.299), 3e14 0.449 (0.424).
+Acceptance (`ted_joint/accept.py`, `accept.json`, `heldout.png`): restart (10 segments) and refinement pass;
+held-out Cowern 800 C (Fig. 1a, 2e14, 15 min / 4 h) FAILS: peak, shoulder and tail to ~5e17 right, but the deep
+tail below ~3e17 too short (1e17 at 0.369 / 0.376 um vs 0.411 / 0.438; ~1 dec rms over the tail points).
+Interpretation: the measured c-Si TED tails are exponential and keep advancing at 800 C; a Fickian pair-diffusion
+model cannot make them.  Missing physics candidates, in order: boron interstitial long-range migration (kick-out,
+non-Fickian tails: Cowern 1990 / 1992), +n / Frenkel source for B implants (set to 0 here), C_enh(T).
+The TED parameters are therefore NOT put into calibrated_2026.mod.
