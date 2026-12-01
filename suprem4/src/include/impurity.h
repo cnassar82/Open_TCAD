@@ -58,6 +58,7 @@ typedef double (* PTR_DBLFNC)();
 #define GRN 24		/*Polysilicon grain size*/
 #define Ga 25		/*p-type tracer to help model miyake*/
 #define BCL 28		/*clustered (immobile, inactive) boron from TED clustering (cm-3)*/
+#define BCLI 29		/*interstitials bound in boron clusters (cm-3; S-dependent buffer, 2026-12-01)*/
 #define I311 27		/*interstitials stored in {311} defects (cm-3; TED source, 2026-12-01)*/
 #ifdef DEVICE
 #define CKT 26		/*this is never, ever stored in nodes*/

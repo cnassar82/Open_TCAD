@@ -498,6 +498,33 @@ struct call_str *cs;
 	    }
 	}
 
+	/* interstitials bound in boron clusters as a state (BCLI, 2026-12-01): content
+	 * Ieq = cl.mmax S / (S + cl.sh) x BCL with S = I / I*, relaxed over the stage from its start value at
+	 * rate cl.kex (0: local equilibrium), d(I + BCLI)/dt = flux.  The clusters soak up interstitials at
+	 * high supersaturation and return them as S falls: a sink during the burst, a slow source later
+	 * (Mannino et al., APL 76, 855 (2000); Pelaz et al., APL 74, 3657 (1999)).  Jacobian: d BCLI / d I
+	 * through S and through BCL (bcl_dI, diffuse/active.c). */
+	{
+	    extern double cl_mmax, cl_sh, cl_kex, *bcl_dI;
+	    int cb = imptosol[BCL], ci = imptosol[BCLI];
+	    if ( cb != -1 && ci != -1 && cl_mmax > 0.0 && mat == Si ) {
+		double S = cs->new[is][i] / equil[is][i], m = cl_mmax * S / (S + cl_sh);
+		double dmdI = cl_mmax * cl_sh / ((S + cl_sh) * (S + cl_sh)) / equil[is][i];
+		double bcl = cs->new[cb][i], ieq = m * bcl;
+		double e = cl_kex > 0.0 ? exp( -cl_kex * cs->new_del ) : 0.0;
+		double *oc = (cs->type == TR || cs->type == BE) ? cs->old[ci] : cs->mid[ci];
+		double cn = ieq + (oc[i] - ieq) * e;
+		double dcdI = (1.0 - e) * (dmdI * bcl + m * (bcl_dI ? bcl_dI[i] : 0.0));
+		cs->new[ci][i] = cn;
+		a[is][is][i] += cpl * cs->nco[i] * dcdI;
+		if ( cs->type == TR || cs->type == BE )
+		    rhs[is][i] -= cpl * ( cs->nco[i] * cn - cs->oco[i] * cs->old[ci][i] );
+		else if ( cs->type == BDF )
+		    rhs[is][i] -= cs->nco[i] * cpl * cn - cs->mco[i] * t2 * cs->mid[ci][i]
+				  + cs->oco[i] * t3 * cs->old[ci][i];
+	    }
+	}
+
 	/*clear out the defect rows - for non silicon and poly*/
 	if ( (mat != Si) && (mat != Poly) && (mat != GaAs) ) {
 	    clear_row( i, is );

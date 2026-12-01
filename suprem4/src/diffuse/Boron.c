@@ -388,6 +388,10 @@ struct par_str *param;
 	if ( is_specified( param, "cl.ac" ) ) cl_ac = get_float( param, "cl.ac" );
 	if ( is_specified( param, "cl.fac" ) ) cl_fac = get_float( param, "cl.fac" );
 	{ extern double cl_n; if ( is_specified( param, "cl.n" ) ) cl_n = get_float( param, "cl.n" ); }
+	{   extern double cl_mmax, cl_sh, cl_kex;   /* S-dependent cluster interstitial content (diffuse/Interst.c) */
+	    if ( is_specified( param, "cl.mmax" ) ) cl_mmax = get_float( param, "cl.mmax" );
+	    if ( is_specified( param, "cl.sh" ) ) cl_sh = get_float( param, "cl.sh" );
+	    if ( is_specified( param, "cl.kex" ) ) cl_kex = get_float( param, "cl.kex" ); }
     }
     /* activation kinetics (diffuse/active.c transient_activation) */
     {

@@ -418,3 +418,28 @@ Status: the reference parameter set is `fit_lim.json` (cl.n 0, one constant Ksur
 bias over 14 anneals (800 C furnace to 1000 C RTA, RTA + furnace sequences; fixed solver), held-out Cowern 800 C
 0.23 / 0.38 dec; known defect: the transient ends too early (900 C / 30 s, 950 C / 5 s 30 nm deep; 800 C saturates
 by 35 min where the data keep moving).
+
+### Interstitials held in boron clusters as a state (BCLI, 2026-12-01)
+
+Model (diffuse/Interst.c, species BCLI = 29; boron card `cl.mmax`, `cl.sh`, `cl.kex`; off by default, verified
+bit-identical when off): content cl.mmax S/(S + cl.sh) x BCL, relaxed at rate cl.kex (0 = local equilibrium),
+d(I + I311 + BCLI)/dt = flux, exact Jacobian through S and BCL.  Sink at high S, slow source as S falls
+(Mannino 2000, Pelaz 1999).  Scan on five Michel anneals (fit_lim parameters, cl.mmax 1; 1e17 depth, um):
+
+| S_h | 800 C 35 min | 800 C 180 min | 900 C 30 s | 900 C 120 s | 950 C 5 s |
+|---|---|---|---|---|---|
+| data | 0.577 | 0.620 | 0.492 | 0.527 | 0.472 |
+| off | 0.596 | 0.598 | 0.520 | 0.521 | 0.505 |
+| 1e3 | 0.594 | 0.596 | 0.519 | 0.521 | 0.505 |
+| 100 | 0.573 | 0.593 | 0.515 | 0.520 | 0.505 |
+| 10 | 0.552 | 0.572 | 0.511 | 0.514 | 0.504 |
+
+At 800 C (clustered B 8e13 cm-2) the buffer delays the transient as needed (S peaks ~100 there, so Mannino's 1e4,
+measured at 600 C, never fills it); at 900-950 C (clustered B ~6e12, C_enh ~ n_i higher) it cannot reach the
+early-time error, which is the largest.  Michel's own transient time constants (~45 min at 800 C, ~60 s at 900 C,
+~15 s at 950 C; activation 4.7 eV in the paper) are 30-60x longer than Stolk's {311} release used for the +1
+store (70 s, 2 s, 0.5 s).  The final TED depth does not depend on the release rate (k311 scan above), and the
+saturated depths are already right: the B-implant interstitial source releases far more slowly than the {311} of
+Si implants, consistent with Mannino (BICs much more stable than silicon interstitial clusters).
+Next: the release rate of the B-implant store fitted on time-resolved data from the FIT side (Cowern 1990 time
+series, Cowern 800 C 15 min / 4 h), keeping Michel blind.

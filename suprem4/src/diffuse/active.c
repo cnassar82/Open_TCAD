@@ -77,6 +77,8 @@ double poly_act_limit[MAXIMP];
 double act_tau0[MAXIMP], act_tauE[MAXIMP], act_thresh[MAXIMP];
 double cl_ac = 0.0, cl_fac = 1.0, cl_n = 0.0;   /* boron TED clustering: capture radius (cm; 0 = off), C_enh / n_i,
 						   interstitials bound per clustered B */
+double cl_mmax = 0.0, cl_sh = 1.0e4, cl_kex = 0.0;   /* interstitials bound per clustered B: cl.mmax S / (S + cl.sh),
+						   exchanged at rate cl.kex (1/s; 0 = local equilibrium) -- Mannino 2000 */
 double act_dt = 0.0;
 int act_kinetic = 0;
 
