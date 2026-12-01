@@ -137,3 +137,20 @@ Stolk FZ in SUPREM (`ted_stolk1997_fz/suprem_case.py`; interstitials from the in
 Open: (1) boron piles up at the surface (1.4e19): the pair flux J ~ grad(B I/I*) with the sink-like surface of
 the Packan fit; the surface recombination needs a joint calibration (Packan + Stolk + Cowern); (2) cl.n > 0
 (interstitials bound in clusters, needed for Cowern's 3e14) is too stiff without its Jacobian terms.
+
+### Phase 1: solver checks (2026-12-01)
+
+- Cluster-interstitial binding (cl.n) was too stiff: fixed with (a) the exact d BCL / d I in the interstitial
+  Jacobian and (b) a formation rate driven by the interstitial excess, D_B Fi (S - 1), continuous at S = 1
+  (D_B(S) jumped at S = 1 and stalled Newton).  cl.n 0 / 0.5 / 1 now take 28-31 steps (4 s); Stolk FZ with
+  cl.n = 1: 1e17 at 0.4305 um (0.433), SIMS 0.174 dec.
+- Time-step refinement: rel.error 1e-3 -> 1e-4 on boron and interstitials (27 -> 157 steps) changes the
+  profile by 0.007 dec rms, the tail by 1e-4 um: converged.  (rel.error is per species: `method boron rel.error=`.)
+- The backward-Euler integrator refuses custom transient terms (interstitials): no BE cross-check possible.
+- Boron conservation (surface closed, SUPREM's own inventory, `select z=boron; print.1d layers`), tight
+  tolerance: no new physics -0.22 %; + I311 -0.12 %; + activation kinetics (act.tau, in calibrated_2026.mod)
+  +3.9 %; + clusters +0.31 %.  The boundary routine is inactive (Trn = 0), so the drift arises inside the
+  activation-kinetics coupling of the Newton solve (suspect: convergence judged on the update norm while the
+  boron residual is not reduced).  OPEN, highest priority: it affects the CMOS161 default set too.
+- On a bare surface SUPREM evaporates boron (boron /gas Trn.0 = 27.9, 2.48 eV): 2-3 % of the Stolk dose with
+  the surface pile-up; physical model, not a leak.

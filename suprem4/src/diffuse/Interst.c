@@ -474,9 +474,11 @@ struct call_str *cs;
 
 	/* interstitials bound in boron clusters (BCL, diffuse/active.c): d(I + cl.n BCL)/dt = flux */
 	{
-	    extern double cl_n;
+	    extern double cl_n, *bcl_dI;
 	    int cb = imptosol[BCL];
 	    if ( cb != -1 && cl_n > 0.0 && mat == Si ) {
+		/* Jacobian: the clustered amount grows with I (S in D_B); same weight as the new-time term */
+		if ( bcl_dI ) a[is][is][i] += cl_n * cpl * cs->nco[i] * bcl_dI[i];
 		if ( cs->type == TR )
 		    rhs[is][i] -= cl_n * cpl * ( cs->nco[i] * cs->new[cb][i] - cs->oco[i] * cs->old[cb][i] );
 		else if ( cs->type == BDF )

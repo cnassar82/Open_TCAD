@@ -131,14 +131,18 @@ static void transient_activation( int imp, int j, int simple, float temp, double
  *  capped at total - BCL, so clusters neither move nor re-activate.	*
  *  Under an interstitial supersaturation S = I/I* > 1 the unclustered	*
  *  boron u above C_enh = cl.fac x n_i clusters (Stolk et al. 1997 eq.	*
- *  6b; Cowern et al. 1990): du/dt = -4 pi a_c D_B(S) (u^2 - C_enh^2),	*
- *  D_B = (Dix + Dip p/ni)((1-Fi) + Fi S), integrated exactly over the	*
+ *  6b; Cowern et al. 1990): du/dt = -4 pi a_c D_B (u^2 - C_enh^2),	*
+ *  D_B = (Dix + Dip p/ni) Fi (S - 1) (interstitial-driven part, zero	*
+ *  at equilibrium), integrated exactly over the			*
  *  time elapsed since the stored state (act_dt, as the activation	*
  *  kinetics); otherwise clusters dissolve with boron's act.tau.	*
  *  Interstitials bound in clusters (cl.n per B) are taken out of the	*
  *  interstitial balance in diffuse/Interst.c.				*
  *									*
  ************************************************************************/
+double *bcl_dI = NULL;      /* d BCL / d I at each node (Jacobian of the interstitial binding, diffuse/Interst.c) */
+static int bcl_dI_n = 0;
+
 static void boron_clusters( int j, int simple, float temp, double **chem, double **active )
 {
     int i, jc = imptosol[BCL], is_I = imptosol[I], k, ks[3];
@@ -150,20 +154,26 @@ static void boron_clusters( int j, int simple, float temp, double **chem, double
     Dix = impur[B].constant[Si][1][IS_IMPLANTED(B)] * exp( -impur[B].constant[Si][2][IS_IMPLANTED(B)] / (kb * temp) );
     Dip = impur[B].constant[Si][3][IS_IMPLANTED(B)] * exp( -impur[B].constant[Si][4][IS_IMPLANTED(B)] / (kb * temp) );
     tau = act_tau0[B] > 0.0 ? act_tau0[B] * exp( act_tauE[B] / (kb * temp) ) : 1e30;
+    if ( bcl_dI_n < nn ) { free( bcl_dI ); bcl_dI = (double *) calloc( nn + 1000, sizeof(double) ); bcl_dI_n = nn + 1000; }
     ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
     for(i = 0; i < nn; i++) {
 	double tot, stored, S, u0, u, cl, fdu = 1.0;
+	bcl_dI[i] = 0.0;
 	if ( mat_nd(i) != Si ) { chem[jc][i] = 0.0; continue; }
 	tot = chem[j][i]; stored = nd[i]->sol[jc]; if ( stored < 0.0 ) stored = 0.0;
 	if ( stored > tot ) stored = tot;
 	S = chem[is_I][i] / equil[is_I][i];
 	u0 = tot - stored;
 	if ( S > 1.0 && u0 > c && act_dt > 0.0 ) {
-	    double DB = (Dix + Dip / noni[i]) * ((1.0 - Fi) + Fi * S);
+	    /* the interstitial-driven part of D_B: continuous, zero at equilibrium (S = 1) */
+	    double DB = (Dix + Dip / noni[i]) * Fi * (S - 1.0);
 	    double E = exp( -2.0 * 4.0 * PI * cl_ac * DB * c * act_dt );
 	    double q = (u0 - c) / (u0 + c) * E;
 	    u = c * (1.0 + q) / (1.0 - q);
 	    fdu = (2.0 * c / ((1.0 - q) * (1.0 - q))) * (2.0 * c * E / ((u0 + c) * (u0 + c)));
+	    /* d BCL / d I through S in D_B (exact derivative of the closed form) */
+	    bcl_dI[i] = (2.0 * c / ((1.0 - q) * (1.0 - q))) * q * (2.0 * c * 4.0 * PI * cl_ac * act_dt)
+			* (Dix + Dip / noni[i]) * Fi / equil[is_I][i];
 	    cl = tot - u;
 	} else {
 	    cl = stored * exp( -act_dt / tau );
