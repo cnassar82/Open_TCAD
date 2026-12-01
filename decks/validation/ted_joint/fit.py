@@ -161,6 +161,8 @@ def main():
     p.add_argument('--drop', default='', help='comma list of Cowern doses to leave out (2e13,3e14); diagnosis only')
     p.add_argument('--out', default='fit.json', help='result file (in this folder)')
     p.add_argument('--cln', type=float, help='fix cl.n at this value (3 free parameters)')
+    p.add_argument('--start', help='result file to start from (in this folder)')
+    p.add_argument('--start-cln', type=float, default=1.0, help='starting cl.n with --start (Mannino 2000: ~1)')
     p.add_argument('--with-lim', action='store_true', help='add Lim et al. 1995 (surface etch-back) to the fit set')
     p.add_argument('--packan-oxide', action='store_true', help='Packan anneals keep the 30 nm oxide (/oxide surface)')
     p.add_argument('--fit-nf', action='store_true', help='also fit the Frenkel floor of the 180 keV Si implants (with --split-ksurf)')
@@ -177,6 +179,9 @@ def main():
         evaluate([np.log(sc), dE, np.log(ks), cn], tag='single', verbose=True); return
     f0 = json.loads((V / 'ted_packan1990' / 'fit_suprem.json').read_text())
     x0 = [np.log(f0['DICI_scale_1000C']), -f0['DICI_dE_eV'], np.log(3e-3), 1.0]
+    if a.start:   # start from a previous result (its D_I C_I* and Ksurf; cl.n from --start-cln)
+        P0 = json.loads((HERE / a.start).read_text())
+        x0 = [np.log(P0['DICI_scale_1000C']), -P0['DICI_dE_eV'], np.log(P0['Ksurf_cm_s']), a.start_cln]
     lo = [np.log(0.02), 0.0, np.log(1e-5), 0.0]; hi = [np.log(10.0), 2.0, np.log(1e-2), 2.0]
     if a.split_ksurf and a.cln is None:
         p.error('--split-ksurf needs --cln')

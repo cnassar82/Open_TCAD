@@ -394,3 +394,27 @@ set (fit_lim parameters) bit-identical for Stolk / Cowern, Packan 0.3283 -> 0.32
 Also fixed: implant_total assumed 3-node elements and crashed in mode one.dim (tests/run_diffusion_restart.py
 passes again); the be_time / time_stage unit-test stubs lacked act_dt / act_kinetic (TED work).
 Pre-existing, not touched: run_implant_tables.sh and run_mesh_memory.sh stubs lack the tilt-implant symbols.
+
+### Thermally activated Ksurf: not supported (2026-12-01, `fit.py --cln 0 --fit-nf --ksurf-act ...`, `fit_lact.json`)
+
+Free Ksurf(800 C) and its activation E_K: E_K = 3.77 +- 4.35 eV (near D_I's 3.22 as lambda = const predicts, but
+undetermined; ln Ksurf sd 3.8), D_I C_I* activation 4.03 eV, N_F 7.7e13.  Fit set: Packan 0.23, Lim 0.12, Stolk
+0.39, Cowern 0.65.  Held-out 0.34 / 0.51 dec; Michel BLIND 24 nm rms, -12 nm bias (constant Ksurf: 17 nm, +0.6).
+The data do not determine a temperature dependence of the surface sink and the blind set gets worse: fit_lim
+(constant Ksurf) stays the reference.  Its remaining defect (transient ends too early at all temperatures) points
+to interstitials held in boron clusters (cl.n, Mannino 2000).  Next: fit_lim with cl.n free (`--start fit_lim.json`).
+
+### cl.n free on the Lim fit: rejected by both independent sets (2026-12-01, `fit_lim_cln.json`)
+
+`fit.py --packan-oxide --with-lim --start fit_lim.json`: cl.n 1.72 +- 0.36, D_I C_I* 0.79x at 1000 C (activation
+4.24 eV), Ksurf 3.4e-3; correlations <= 0.66.  Fit set better (Packan 0.16, Cowern 0.64, Stolk 0.38, Lim 0.15),
+but held-out Cowern 800 C 1.35 / 1.35 dec and Michel BLIND 61 nm rms: 800 C 70-90 nm short, 950-1000 C 40-70 nm
+deep (the temperature trend inverts).  The clusters do release slowly (800 C 1e17 0.507 -> 0.532 um, 35 -> 180 min),
+but a fixed number of interstitials per clustered B takes too much at 800 C / 2e14.  Mannino's BICs are a net sink
+only at S > 1e4 and a weak source afterwards: a supersaturation-dependent binding is the physics to build next.
+
+Status: the reference parameter set is `fit_lim.json` (cl.n 0, one constant Ksurf 7.6e-3 cm/s, D_I C_I* 1.19x at
+1000 C with activation 4.34 eV, N_F 4.6e13, Packan with its oxide, Lim included): Michel BLIND 17.5 nm rms, -1.1 nm
+bias over 14 anneals (800 C furnace to 1000 C RTA, RTA + furnace sequences; fixed solver), held-out Cowern 800 C
+0.23 / 0.38 dec; known defect: the transient ends too early (900 C / 30 s, 950 C / 5 s 30 nm deep; 800 C saturates
+by 35 min where the data keep moving).
