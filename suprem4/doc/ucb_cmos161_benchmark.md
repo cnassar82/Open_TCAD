@@ -219,11 +219,67 @@ reference.  Figures: `suprem4/experiments/m43_ucb161_calibrated_20261130/tr/comp
 - **NMOS body effect exact**: the p-well depletion-region doping is now right (segregation + OED).
 - **NMOS threshold 0.1-0.17 V low.**  The measured Vt is flat in L (Fig. 18a, 0.67-0.70 V over
   0.4-2 um), so the question is whether ours is short-channel roll-off from the ~90 nm too-deep
-  junctions or a long-channel offset; run m45 (L = 1 um) decides.  M45_RESULT
+  junctions or a long-channel offset.  Run m45 (L = 1 um, `CMOS161_GATE_L=1.0`), against Fig. 18a
+  (Table 8 extraction, Vbs = 0 / 1 / 3 V):
+
+  | NMOS | Vt, L = 0.4 | Vt, L = 1.0 | dVt(Vbs 1 / 3 V), L = 1.0 |
+  |---|---|---|---|
+  | measured (Fig. 18a) | 0.678 | 0.685 | 0.254 / 0.481 |
+  | this work | 0.540 | 0.581 | 0.256 / 0.532 |
+
+  Roll-off is only ~40 mV (measured ~7 mV; the deep junction); the rest is a **long-channel offset of
+  ~0.1 V with the body effect right**, so the depletion-region doping is right and the offset is at
+  the surface or in the flat band: the near-surface boron (segregation pile-down within ~20 nm,
+  which the body effect barely sees), the n+ gate work function / poly Fermi level at act.poly
+  1.6e19, or the oxide charge (QF 1e10 is UCB's MEDICI value, not measured).  Next step: the 1D C-V
+  flat band (Fig. 10) separates the gate/charge terms from the surface doping.
 - **Gain still 2x (NMOS) / 1.5x (PMOS)**: mobility, unchanged by the process calibration, as
   expected.
 - PMOS gamma 25 % high: the n-well near-surface shape (the dose is right: sheet resistance).
 
+
+### CMOS180 blind test (m44, 2026-12-01)
+
+The calibrated set (`CMOS180_MODELS=calibrated`, no refitting) on both CMOS180 splits; electricals
+with depleting poly gates.  The PMOS runs failed in the 900 C PSG anneal after silicide (an
+integrator inconsistency of the activation kinetics, fixed in f53cf2d: the anneal now completes);
+their electricals use the silicide checkpoint (the 10 s anneal moves dopants ~1-2 nm).
+
+| CMOS180 | m33 classic | **m44 calibrated** | Table 6 |
+|---|---|---|---|
+| NMOS gamma 1 V / 3 V, STI | 0.285 / 0.191 | **0.202 / 0.142** | 0.18 / 0.15 |
+| NMOS gamma 1 V / 3 V, LOCOS | 0.276 / 0.190 | **0.179 / 0.128** | 0.18 / 0.15 |
+| NMOS SS (mV/dec) | 84 | **80 / 79** | 79 |
+| NMOS Vt (V), STI / LOCOS | 0.50 / 0.50 | 0.41 / 0.39 | 0.54 |
+| NMOS K (uA/V2) | 150 | 153 / 157 | 74 |
+| PMOS Vt (V), STI / LOCOS | -0.68 / -0.69 | **-0.50 / -0.49** | -0.55 |
+| PMOS SS (mV/dec) | 85 / 88 | **85 / 85** | 85 |
+| PMOS gamma 1 V, STI / LOCOS | 0.58 / 0.60 | 0.41 / 0.39 | 0.14 |
+| PMOS K (uA/V2) | 39 / 42 | 49 / 49 | 69 |
+| S/D Rs N+ / P+ (ohm/sq) | 29 / 47 | 36 / 86 | 52 / 64 |
+
+- **Transfers:** NMOS body effect (was 55 % high), PMOS threshold (was 0.13 V high), SS on both.
+- **Does not transfer:** the NMOS Vt offset (-0.14 V; the same systematic offset as CMOS161: a
+  long-channel gate-stack / surface term, not doping), the PMOS body effect (3x Table 6; 25 % high on
+  CMOS161: the n-well near-surface shape), mobility (NMOS K 2x high, PMOS 0.7x: not one scale).
+- **Activation kinetics inconclusive:** CMOS180 has the same S/D implants and RTA as CMOS161, yet the
+  two runs' measured sheet resistances differ by +-25 % (N+ 40 vs 52, P+ 80 vs 64), as large as the
+  effect.  The kinetics stay opt-in outside CMOS161.
+
+### Mesh quality after silicide (open)
+
+The silicide step degrades the gate mesh: in the CMOS161 NMOS gate window the triangles below 10
+degrees go from 3 to 198 (poly), 0 to 120 (Si), 789 in TiSi2, and the mesh grows 36k -> 71k points;
+CMOS180 PMOS similar (Si 1176, TiSi2 1256).  `regrid decades=0.5 hmin=0.005` after the silicide
+restores it (1 / 1 / 1 below 10 degrees, dose conserved to 1e-14).  The proper fix is a quality remesh
+of the consumed front inside the geometry core's silicide step.
+
+### Validation suite (decks/validation, 2026-12-01)
+
+1D literature cases, seconds each: `oxidation_massoud1985` (SUPREM's default dry constants 5-22 %
+too thin; `suprem4/data/models/oxidation_massoud1985.mod` 2.6-3.2 % at 800-950 C; CMOS161 gate oxide
+850 C 30 min: 71.5 A vs measured 80 A, defaults 58-65 A) and `ted_eaglesham1994` (the {311} baseline:
+inert and free-interstitial runs bracket the SIMS).  See decks/validation/README.md.
 
 ## Electrical: Table 8, measurement and MEDICI
 
