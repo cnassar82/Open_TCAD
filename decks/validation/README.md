@@ -8,6 +8,7 @@ the digitized points, the source, and how they were digitized and checked in `re
 |---|---|---|---|
 | `oxidation_massoud1985` | Massoud et al., JECS 132, 1745 (1985), Fig. 2 + Table III | dry O2 rate constants and the thin-oxide regime, 800-1000 C, 15-600 A | SUPREM defaults: 5-22 % rms (all fail, too thin); `oxidation_massoud1985.mod`: 2.6-3.2 % at 800-950 C (pass), 5.2 % at 1000 C (the paper's own Arrhenius fit is 8-12 % below its Table III there) |
 | `ted_stolk1997` | Stolk et al., JAP 81, 6031 (1997), Fig. 12 (+ Fig. 6) | time-averaged I/I* vs depth at 790 C (10, 30 min) and 670 C (15 min, 1 h, 5 h): the interstitial part of TED, independent of B clustering | prototype only (no SUPREM model yet), see below |
+| `ted_stolk1997_fz` | Stolk et al. 1997, Fig. 1: 30 keV B 1.5e14 into FZ Si, 800 C 35 min, SIMS + carriers | TED of an implanted B profile in device-like material: {311} release, free I, B clustering (immobile, inactive peak) | prototype (proto.py), see below |
 | `ted_eaglesham1994` | Eaglesham et al., APL 65, 2305 (1994), Fig. 1 + 4b | transient enhanced diffusion of B marker spikes from a +1 interstitial excess, 815 C | no {311} model yet: inert diffusion under-broadens the deep spikes (peaks 1.4-1.7x), free +1 interstitials wash them out (0.2-0.4x); the {311} model must land in between, with Fig. 4b (5e13, 0.024 / s) for its release rate |
 
     python3 decks/validation/<case>/case.py [--models default|calibrated|FILE] [--out DIR]
@@ -59,3 +60,23 @@ Stolk fits each temperature with a different picture (pure D_eff at 790 C, stati
 consistent model needs the carbon reactions (C_s + I <-> C_i, C_i + C_s -> C_iC_s).  This physics is specific
 to MBE marker material (C ~1e18); CZ / FZ device wafers have far less carbon.  Decision pending: model the
 carbon chemistry, or validate {311} + B clustering on implanted B in FZ Si (Stolk Figs. 1 / 18a) instead.
+
+### Implanted B in FZ Si (ted_stolk1997_fz/proto.py, 2026-12-01)
+
+Literature parameters only: +1 store, K311 (3.8 eV, Stolk / Eaglesham), SUPREM's D_I and I*, B clustering
+4 pi a_c D_B B_s^2 with a_c = 0.5 A (Stolk eq. 6b), free I transport (FZ: no carbon traps).
+
+| Variant | SIMS rms | 1e17 depth (um) | active B at the peak |
+|---|---|---|---|
+| as-implanted / measured | | 0.335 / **0.433** | SRP ~2.7e18 |
+| {311} store, no clustering | 0.37 dec | 0.523 | (all active) |
+| + clustering (Stolk, no reverse) | **0.18 dec** | **0.416** | 2e17 (clusters nearly all B) |
+| + clustering with an equilibrium level B_eq = 2e18 | 0.21 dec | 0.50 | 1.8e18 |
+
+- The model structure reproduces TED of implanted B in FZ Si (tail motion, immobile peak) from literature
+  parameters; the remaining error is the integrated enhancement: with the physical cluster equilibrium (active
+  plateau ~2e18 as measured) the tail moves ~1.7x too far, i.e. ~3x too much time-integrated I/I*.
+- Candidates, not separable with this one dataset: D_I C_I* at 800 C (SUPREM / Bracht high-T value), the
+  number of interstitials (+1 vs the measured B dose), interstitials bound in B clusters (taken from the total
+  budget, incl. the {311} store).  Needs a second FZ dataset (other dose / temperature).
+- The digitized annealed SIMS has two small branch-switching steps (0.27, 0.38 um).
