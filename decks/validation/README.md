@@ -175,3 +175,27 @@ Interpretation: the measured c-Si TED tails are exponential and keep advancing a
 model cannot make them.  Missing physics candidates, in order: boron interstitial long-range migration (kick-out,
 non-Fickian tails: Cowern 1990 / 1992), +n / Frenkel source for B implants (set to 0 here), C_enh(T).
 The TED parameters are therefore NOT put into calibrated_2026.mod.
+
+### Diagnosis of the Phase 2 failure (2026-12-01, fit-set data only; the held-out set stays unused)
+
+Two hypotheses refuted:
+1. Non-Fickian kick-out tails (B_i migration): the held-out tail decays ~1 decade / 0.13 um (57 nm length), but
+   Cowern's migration length is 0.07 nm exp(0.4 eV/kT) ~5 nm at 800 C: an order of magnitude too short.
+2. Interstitial under-saturation after TED: Stolk run, I at 0.4 um 6e12-2e13 at 35-240 min vs I* ~3.5e12
+   (S ~2-5, a mild supersaturation).  (An earlier estimate of 36 nm normal diffusion in 4 h at 800 C was an
+   arithmetic error: sqrt(2 D t) = 11 nm.)
+Sensitivity of the 1e17 depth to the B-implant terms (joint-fit parameters; Stolk 800 C 1.5e14 / Cowern 900 C
+2e13 / 3e14; data 0.433 / 0.299 / 0.424 um):
+
+| change | Stolk | Cowern 2e13 | Cowern 3e14 |
+|---|---|---|---|
+| joint fit | 0.400 | 0.282 | 0.449 |
+| +n 1.4 | 0.425 | 0.284 | 0.498 |
+| Frenkel floor for B 1e13 | 0.405 | 0.285 | 0.454 |
+| cl.n 0 | 0.413 | 0.282 | 0.480 |
+| C_enh = n_i | 0.390 | 0.282 | 0.403 |
+
+No term moves 800 C / 1.5e14 up and 900 C / 3e14 down, as the data require: a mechanism that removes
+interstitials at high dose and higher temperature is missing.  Candidate (Stolk 1997 Sec. III, Fig. 10): above
+~1e14 cm-2 {311} defects unfault into dislocation loops, far more stable interstitial sinks / stores.  The Cowern
+2e13 deficit (-17 nm) responds to nothing and is near the +-10 nm reading uncertainty of that figure.
