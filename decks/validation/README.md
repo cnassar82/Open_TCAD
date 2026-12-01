@@ -10,6 +10,7 @@ the digitized points, the source, and how they were digitized and checked in `re
 | `ted_stolk1997` | Stolk et al., JAP 81, 6031 (1997), Fig. 12 (+ Fig. 6) | time-averaged I/I* vs depth at 790 C (10, 30 min) and 670 C (15 min, 1 h, 5 h): the interstitial part of TED, independent of B clustering | prototype only (no SUPREM model yet), see below |
 | `ted_stolk1997_fz` | Stolk et al. 1997, Fig. 1: 30 keV B 1.5e14 into FZ Si, 800 C 35 min, SIMS + carriers | TED of an implanted B profile in device-like material: {311} release, free I, B clustering (immobile, inactive peak) | prototype (proto.py), see below |
 | `ted_packan1990` | Packan & Plummer, APL 56, 1787 (1990), Fig. 4 | B profile motion vs 29Si dose (1e12-1e14) at 800 / 900 / 1000 C; intrinsic B, FZ: the interstitial budget without clustering | prototype fit, 4.2 % rms (below) |
+| `ted_cowern1990` | Cowern, Janssen & Jos, JAP 68, 6191 (1990), Fig. 4(a) | 25 keV B 2e13 / 3e14, 900 C 15 min: dose dependence of TED at another temperature | prediction (no fit): 2e13 under, 3e14 over (below) |
 | `ted_eaglesham1994` | Eaglesham et al., APL 65, 2305 (1994), Fig. 1 + 4b | transient enhanced diffusion of B marker spikes from a +1 interstitial excess, 815 C | no {311} model yet: inert diffusion under-broadens the deep spikes (peaks 1.4-1.7x), free +1 interstitials wash them out (0.2-0.4x); the {311} model must land in between, with Fig. 4b (5e13, 0.024 / s) for its release rate |
 
     python3 decks/validation/<case>/case.py [--models default|calibrated|FILE] [--out DIR]
@@ -95,3 +96,17 @@ Cowern 1990's C_enh 3.5e18 at 800 C): 1e17 depth 0.441 um (measured 0.433; SUPRE
 peak 2.8e18 (SRP 2.7e18), carriers 0.10 dec, SIMS 0.16 dec (`ted_stolk1997_fz/out/prediction.png`).
 The model to port to SUPREM: {311} store (+1, K311 3.8 eV), Frenkel floor (scaled by ion / energy), D_I C_I*
 (3.8 eV), B clustering 4 pi a_c D_B (B_s^2 - C_enh^2) with C_enh ~ n_i (Cowern 1990 Fig. 6).
+
+### Cowern 1990, 900 C dose series (ted_cowern1990/predict.py): open discrepancy
+
+Prediction with the Packan D_I C_I*, Stolk {311} release and the paper's C_enh = 8e18 (1e17 depth, um):
+
+| | as-implanted | SIMS | model | + Frenkel 1e13 + 1 I per clustered B |
+|---|---|---|---|---|
+| 2e13 | 0.272 | 0.299 | 0.283 | 0.287 |
+| 3e14 | 0.333 | 0.424 | 0.518 | 0.472 |
+
+The measured TED depends weakly on dose (Cowern: saturates near 3e14); the +1 store scales linearly.
+Interstitials bound in B clusters (physical, Stolk Fig. 8) remove half of the 3e14 excess; the rest is likely
+extrinsic physics in the 1e18-5e18 shoulder above n_i (charged interstitials, SUPREM's own charge-state model),
+to be checked in the SUPREM implementation rather than with more prototype parameters.

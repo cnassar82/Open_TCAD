@@ -69,8 +69,9 @@ def run(ref, T_C=800.0, t_end=2100.0, nplus=1.0, a_c=0.5e-8, cluster=True, dose=
             else:
                 Bn = Bs / (1 + k * h * Bs)
             dBc = Bs - Bn; Bc += dBc; Bs = Bn
-            if n_cl:
-                I = np.maximum(I - n_cl * dBc, 0)
+            if n_cl:   # interstitials bound in clusters: from the free pool, then from the {311} store
+                need = n_cl * dBc; take = np.minimum(need, np.maximum(I - Istar, 0)); I = I - take
+                C = np.maximum(C - (need - take), 0)
         A = lap(x, DB, h); A[0, 0] = 1; A[0, 1] = -1; rb = Bs.copy(); rb[0] = 0
         A[-1, :] = 0; A[-1, -1] = 1; rb[-1] = Bs[-1]
         Bs = spsolve(A.tocsc(), rb)

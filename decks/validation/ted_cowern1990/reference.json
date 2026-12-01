@@ -1,0 +1,106 @@
+{
+ "source": "N. E. B. Cowern, K. T. F. Janssen, H. F. F. Jos, J. Appl. Phys. 68, 6191 (1990), Fig. 4(a); literature/cowern1990.pdf (not in git)",
+ "conditions": "25 keV 11B into (111) n-type FZ Si (4-6e13), capped with 300 nm CVD oxide at 400 C; furnace anneal 15 min at 900 C in N2; SIMS. Fig. 6 / Table II: C_enh = 8e18 at 900 C (static inactive peak above it)",
+ "digitization": "600 dpi render, read on a pixel grid (79 px/decade, 73.6 px per 100 nm), +-10 nm / +-0.05 decade; the as-implanted profiles scale with dose (peaks 1.8e18 / 2.8e19), so the 2e13 line is the shape for both",
+ "asimplanted_2e13": {
+  "depth_um": [
+   0.0109,
+   0.0312,
+   0.0584,
+   0.0856,
+   0.1087,
+   0.1332,
+   0.1671,
+   0.1943,
+   0.2215,
+   0.2486,
+   0.269,
+   0.2894,
+   0.303,
+   0.3166
+  ],
+  "conc": [
+   2.072e+17,
+   5.422e+17,
+   1.124e+18,
+   1.69e+18,
+   1.899e+18,
+   1.69e+18,
+   1.263e+18,
+   8.396e+17,
+   4.968e+17,
+   2.617e+17,
+   1.461e+17,
+   7.472e+16,
+   3.935e+16,
+   1.641e+16
+  ]
+ },
+ "annealed": {
+  "2e13": {
+   "depth_um": [
+    0.0408,
+    0.0625,
+    0.0938,
+    0.1128,
+    0.1332,
+    0.1562,
+    0.1807,
+    0.2024,
+    0.2269,
+    0.25,
+    0.2704,
+    0.2921,
+    0.3125,
+    0.3329,
+    0.3614
+   ],
+   "conc": [
+    7.92e+17,
+    9.713e+17,
+    1.3e+18,
+    1.378e+18,
+    1.3e+18,
+    1.03e+18,
+    7.693e+17,
+    5.918e+17,
+    4.171e+17,
+    2.856e+17,
+    1.955e+17,
+    1.226e+17,
+    6.846e+16,
+    3.935e+16,
+    1.594e+16
+   ]
+  },
+  "3e14": {
+   "depth_um": [
+    0.2486,
+    0.2704,
+    0.2935,
+    0.3166,
+    0.337,
+    0.3614,
+    0.3845,
+    0.409,
+    0.4348,
+    0.4592,
+    0.5068
+   ],
+   "conc": [
+    2.013e+18,
+    1.504e+18,
+    1.124e+18,
+    7.92e+17,
+    5.748e+17,
+    3.935e+17,
+    2.468e+17,
+    1.461e+17,
+    7.472e+16,
+    3.401e+16,
+    1.338e+16
+   ]
+  }
+ },
+ "C_enh_900C": 8e+18
+}
