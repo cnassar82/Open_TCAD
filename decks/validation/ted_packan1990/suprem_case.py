@@ -19,23 +19,26 @@ import common  # noqa: E402
 KB = 8.617e-5
 
 
-def packan_cards():
-    """D_I C_I* = SUPREM x 0.42 at 1000 C, activation 3.8 eV (fit.json): C_I* re-activated, D_I kept"""
+def packan_cards(par=None):
+    """D_I C_I* = SUPREM x scale at 1000 C, activation lowered by dE (fit.json, or par): C_I* re-activated,
+    D_I kept; par = dict(scale, dE, N_F, ksurf) overrides"""
     f = json.loads((HERE / 'fit.json').read_text())
     dE = -f['DICI_dE_eV']; scale = f['DICI_scale_1000C']
+    if par:
+        dE = par.get('dE', dE); scale = par.get('scale', scale)
     E = 1.58 - dE
     C0 = scale * 3.11e19 * np.exp(-1.58 / (KB * 1273.15)) / np.exp(-E / (KB * 1273.15))
-    return [f'interst silicon Cstar.0={C0:.4e} Cstar.E={E:.4f}'], f['N_F_cm2']
+    return [f'interst silicon Cstar.0={C0:.4e} Cstar.E={E:.4f}'], (par or {}).get('N_F', f['N_F_cm2'])
 
 
-def deck(T, t_s, dose, models, N_F, workdir, ksurf=None):
+def deck(T, t_s, dose, models, N_F, workdir, ksurf=None, par=None):
     workdir.mkdir(parents=True, exist_ok=True)
     y = np.arange(0, 3.0001, 0.002)
     np.savetxt(workdir / 'boron.dat', np.c_[y, np.maximum(4e16 * np.exp(-0.5 * ((y - 0.45) / 0.10) ** 2), 1.0)], fmt='%.5e')
     prof = np.exp(-0.5 * ((y - 0.25) / 0.08) ** 2); prof /= np.trapezoid(prof, y * 1e-4)
     np.savetxt(workdir / 'plus1.dat', np.c_[y, np.maximum(dose * prof, 1.0)], fmt='%.5e')
     np.savetxt(workdir / 'frenkel.dat', np.c_[y, np.maximum(N_F * prof, 1.0)], fmt='%.5e')
-    cards, _ = packan_cards() if models == 'packan' else ([], 0)
+    cards, _ = packan_cards(par) if models == 'packan' else ([], 0)
     lines = [common.column(init='boron conc=9e14', surface=0.002, depth=20.0, bulk=1.0,
                            extra_lines=['line y loc=1.0 spac=0.005', 'line y loc=3.0 spac=0.05']),
              *cards, *([f'interst silicon /gas Ksurf.0={ksurf:g} Ksurf.E=0 Krat.0=0 Krat.E=0'] if ksurf else []), 'method two.dim',

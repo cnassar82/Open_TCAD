@@ -110,3 +110,15 @@ The measured TED depends weakly on dose (Cowern: saturates near 3e14); the +1 st
 Interstitials bound in B clusters (physical, Stolk Fig. 8) remove half of the 3e14 excess; the rest is likely
 extrinsic physics in the 1e18-5e18 shoulder above n_i (charged interstitials, SUPREM's own charge-state model),
 to be checked in the SUPREM implementation rather than with more prototype parameters.
+
+### SUPREM port, steps 1-2 (2026-12-01)
+
+1. `I311` species ({311} store, release k311 3.8 eV) and `implant ... plus.n=1` (23c1753).  Verified: the store
+   fills with the dose and releases as exp(-k311 t); with a sink-like surface SUPREM is within ~15 % of the
+   1D prototype (the rest: SUPREM's vacancy / charge-state physics).
+2. Interstitial parameters fitted in SUPREM itself (`ted_packan1990/fit_suprem.py`, `fit_suprem.json`), 15
+   points, rms 5.6 %: D_I C_I* 0.26x SUPREM's at 1000 C with activation 3.63 eV (C_I* re-activated, D_I
+   kept); Frenkel floor 4.6e13 cm-2 (180 keV Si); interstitial surface recombination >= 3e-2 cm/s (sink-like,
+   at the fit bound; 1e2 cm/s is too stiff for the time stepper).  SUPREM's default Ksurf (~1e-5 cm/s at
+   800 C) gives 1.5-2x too much TED.
+Next: boron clustering (static, inactive peak; C_enh ~ n_i), then Stolk FZ and Cowern in SUPREM.
