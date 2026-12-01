@@ -33,12 +33,19 @@ Each entry gives what it is used for and where; "local" means a copy is in
 
 - **Oxidation:** H. Z. Massoud, J. D. Plummer, E. A. Irene, J. Electrochem. Soc. 132,
   2685 (1985). The thin-oxide growth regime.
+- **Oxidation rate constants:** H. Z. Massoud, J. D. Plummer, E. A. Irene, J. Electrochem. Soc. 132,
+  1745 (1985) (`literature/massoud1985.pdf`). Dry O2, (100)/(111)/(110), 800-1000 C, Table III and
+  Fig. 2 (thickness vs time down to ~15 A); digitized for `decks/validation/oxidation_massoud1985`.
 - **Oxidation-enhanced diffusion (OED):** M. Uematsu, H. Kageshima, K. Shiraishi,
   J. Appl. Phys. 89, 1948 (2001). The Si emission model and interstitial injection.
 - **Self-diffusion and interstitialcy:**
   - A. Ural et al., Phys. Rev. Lett. 83, 3454 (1999);
   - A. Ural et al., Appl. Phys. Lett. 73, 1706 (1998).
 - **Defect kinetics:** J. S. Jeng and S. T. Dunham, J. Appl. Phys. 72, 2049 (1992).
+- **{311} defects as the TED source:** D. J. Eaglesham, P. A. Stolk, H.-J. Gossmann, J. M. Poate,
+  Appl. Phys. Lett. 65, 2305 (1994) (`literature/eaglesham1994.pdf`). B delta-spike SIMS after a
+  40 keV 5e13 Si implant, 815 C (Fig. 1); {311} interstitial content 5e13 exp(-0.024 t/s) (Fig. 4b);
+  digitized for `decks/validation/ted_eaglesham1994`.
 - **Transient-enhanced diffusion (TED):**
   - P. A. Stolk et al., J. Appl. Phys. 81, 6031 (1997): TED physics;
   - C. S. Rafferty et al.: the {311} defect model.
