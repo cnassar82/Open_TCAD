@@ -26,13 +26,13 @@ def asimplanted():
     return y, prof / np.trapezoid(prof, y * 1e-4) * DOSE
 
 
-def deck(case, cards, cl_n, wd):
+def deck(case, cards, cl_n, wd, bl=''):
     wd.mkdir(parents=True, exist_ok=True)
     y, c = asimplanted()
     np.savetxt(wd / 'boron.dat', np.c_[y, np.maximum(c, 1.0)], fmt='%.5e'); np.savetxt(wd / 'i311.dat', np.c_[y, np.maximum(c, 1.0)], fmt='%.5e')
     lines = [common.column(init='phosphorus conc=5e14', orient=100, surface=0.002, depth=20.0, bulk=1.0,
                            extra_lines=['line y loc=1.0 spac=0.004', 'line y loc=3.0 spac=0.05']),
-             common.model_cards('calibrated'), *cards, f'boron silicon cl.ac=5e-9 cl.fac=1.9 cl.n={cl_n:g}',
+             common.model_cards('calibrated'), *cards, f'boron silicon cl.ac=5e-9 cl.fac=1.9 cl.n={cl_n:g}{bl}',
              'method two.dim', 'profile boron infile=boron.dat', 'profile i311 infile=i311.dat']
     for k, (T, s) in enumerate(case['anneals']):
         lines.append(f'diffuse time={s / 60:.6g} temp={T} nitrogen{" continue" if k else ""}')
@@ -43,7 +43,8 @@ def deck(case, cards, cl_n, wd):
 def run(params, out):
     P = json.loads(Path(params).read_text()); cards = F.pcards(P); cl_n = P['cl_n']
     cases = [c for c in REF['crossings_um']['cases'] if c['anneals']]
-    jobs = {c['name']: (deck(c, cards, cl_n, out / c['name']), out / c['name']) for c in cases}
+    bl = f" cl.mmax={P['cl_mmax']:g} cl.sh={P['cl_sh']:.5g}" if P.get('cl_mmax') else ''   # cluster interstitial buffer
+    jobs = {c['name']: (deck(c, cards, cl_n, out / c['name'], bl), out / c['name']) for c in cases}
     r = common.run_all(jobs, workers=8); rows = []; e17 = []; e3 = []
     for c in cases:
         f = jobs[c['name']][1] / 't1.str'

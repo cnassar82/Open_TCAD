@@ -1,0 +1,36 @@
+{
+ "heldout_15min": {
+  "rms_dec": 0.56,
+  "d17_model": 0.392,
+  "d17_data": 0.411,
+  "rc": 0
+ },
+ "heldout_4h": {
+  "rms_dec": 0.429,
+  "d17_model": 0.418,
+  "d17_data": 0.438,
+  "rc": 0
+ },
+ "stolk_single": {
+  "rc": 0,
+  "completed": true,
+  "steps": 26,
+  "max_step_inventory_change": 0.004571
+ },
+ "stolk_segmented": {
+  "rc": 0,
+  "completed": true,
+  "steps": 42,
+  "max_step_inventory_change": 0.001407,
+  "vs_single_max_dec": 0.0282,
+  "vs_single_rms_dec": 0.007
+ },
+ "stolk_tight": {
+  "rc": 0,
+  "completed": true,
+  "steps": 155,
+  "max_step_inventory_change": 0.0007372,
+  "vs_single_max_dec": 0.0184,
+  "vs_single_rms_dec": 0.0037
+ }
+}

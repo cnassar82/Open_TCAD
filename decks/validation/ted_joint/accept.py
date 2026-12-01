@@ -17,6 +17,7 @@ import common  # noqa: E402
 PARAMS = Path(os.environ.get('TED_PARAMS', HERE / 'fit.json'))  # parameter file (diagnosis: TED_PARAMS=fit_no3e14.json)
 P = json.loads(PARAMS.read_text())
 cards = F.pcards(P); cl_n = P['cl_n']
+BL = f" cl.mmax={P['cl_mmax']:g} cl.sh={P['cl_sh']:.5g}" if P.get('cl_mmax') else ''   # cluster interstitial buffer
 OUT = HERE / 'out' / ('accept' if PARAMS.name == 'fit.json' else 'accept_' + PARAMS.stem); res = {}
 SUFFIX = '' if PARAMS.name == 'fit.json' else '_' + PARAMS.stem
 
@@ -26,7 +27,7 @@ sl = np.polyfit(d[-4:], np.log(c[-4:]), 1); dx = np.arange(d[-1] + 0.005, 0.6, 0
 d = np.r_[0.0, d, dx]; c = np.r_[c[0], c, np.exp(np.polyval(sl, dx))]; c = c / np.trapezoid(c, d * 1e-4) * H['dose']
 jobs = {}
 for key, minutes in (('15min', 15), ('4h', 240)):
-    wd = OUT / f'heldout_{key}'; txt = F.cowern_deck(wd, H['dose'], cards, cl_n, T=800, minutes=minutes)
+    wd = OUT / f'heldout_{key}'; txt = F.cowern_deck(wd, H['dose'], cards, cl_n, T=800, minutes=minutes).replace(f'cl.n={cl_n:g}\n', f'cl.n={cl_n:g}{BL}\n')
     np.savetxt(wd / 'boron.dat', np.c_[d, c], fmt='%.5e'); np.savetxt(wd / 'i311.dat', np.c_[d, np.maximum(c, 1.0)], fmt='%.5e')
     jobs[key] = (txt, wd)
 r = common.run_all(jobs)
@@ -43,7 +44,7 @@ ax.set_xlim(0, 0.6); ax.set_ylim(1e16, 1e20); ax.legend(fontsize=8); ax.set_xlab
 ax.set_title('Held out: Cowern 1990 Fig. 1(a), 25 keV B 2e14, 800 C', fontsize=9); fig.tight_layout(); fig.savefig(HERE / f'heldout{SUFFIX}.png', dpi=100)
 
 # 2-4. Stolk FZ: segmented restart, conservation, refinement
-base = F.with_cards(F.SK.deck(F.SK_REF, OUT / 'stolk_single').replace('cl.fac=1.9', f'cl.fac=1.9 cl.n={cl_n:g}'), cards)
+base = F.with_cards(F.SK.deck(F.SK_REF, OUT / 'stolk_single').replace('cl.fac=1.9', f'cl.fac=1.9 cl.n={cl_n:g}{BL}'), cards)
 seg = base.replace('diffuse time=35 temp=800 nitrogen\n', ''.join(f'diffuse time=3.5 temp=800 nitrogen{" continue" if k else ""}\n' for k in range(10)))
 tight = base.replace('method two.dim', 'method two.dim\nmethod boron rel.error=1e-4\nmethod interst rel.error=1e-4')
 jobs = {'single': (base, OUT / 'stolk_single'), 'segmented': (seg, OUT / 'stolk_seg'), 'tight': (tight, OUT / 'stolk_tight')}

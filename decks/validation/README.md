@@ -443,3 +443,14 @@ saturated depths are already right: the B-implant interstitial source releases f
 Si implants, consistent with Mannino (BICs much more stable than silicon interstitial clusters).
 Next: the release rate of the B-implant store fitted on time-resolved data from the FIT side (Cowern 1990 time
 series, Cowern 800 C 15 min / 4 h), keeping Michel blind.
+
+### Buffer fit: rejected by the blind set (2026-12-01, `fit.py --cln 0 --buffer --with-timing ...`, `fit_buf.json`)
+
+Fit set + Cowern 1990 time series (900 C / 3e14 10 s, 20 s RTA from Fig. 3, digitized: 1e17 at 0.389 / 0.372 um,
+15 min 0.424, as-implanted 0.333 -- TED at 900 C is NOT complete in 10-20 s; 800 C / 2e14 15 min / 4 h, formerly
+held-out: seen in three diagnoses, so moved to the fit side).  Free D_I C_I*, Ksurf, S_h (cl.mmax 1):
+S_h 12 (ln sd 3.2: barely determined), D_I C_I* 1.16x at 1000 C, 4.37 eV, Ksurf 8.8e-3.  Fit set unchanged
+(Packan 0.32, Stolk 0.38, Cowern 0.67, Lim 0.07), timing term 0.155 (0.167 without).  Michel BLIND 24.5 nm rms,
+-12 nm bias (reference fit_lim 17.5 / -1): the buffer makes 800 C too shallow (buffered interstitials reach the
+surface), its 35 -> 180 min growth is half the measured one, 900-950 C barely moves.  A single-S_h buffer is not
+the missing physics.  Reference stays fit_lim.json.

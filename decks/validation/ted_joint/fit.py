@@ -25,9 +25,15 @@ PK_REF = json.loads((V / 'ted_packan1990' / 'reference.json').read_text())['fig4
 SK_REF = json.loads((V / 'ted_stolk1997_fz' / 'reference.json').read_text())
 CW_REF = json.loads((V / 'ted_cowern1990' / 'reference.json').read_text())
 OUT = HERE / 'out'
+_H = CW_REF['heldout_800C']; _d = np.array(_H['asimplanted']['depth_um']); _c = np.array(_H['asimplanted']['conc'])
+_sl = np.polyfit(_d[-4:], np.log(_c[-4:]), 1); _dx = np.arange(_d[-1] + 0.005, 0.6, 0.005)
+D8 = np.r_[0.0, _d, _dx]; C8 = np.r_[_c[0], _c, np.exp(np.polyval(_sl, _dx))]; C8 = C8 / np.trapezoid(C8, D8 * 1e-4) * _H['dose']
 N_F_SI180 = 4.6e13
 PK_OXIDE = False  # --packan-oxide
 WITH_LIM = False  # --with-lim
+WITH_TIMING = False  # --with-timing
+TIMING = [('900C_10s', 900, 3e14, 10 / 60, 0.389), ('900C_20s', 900, 3e14, 20 / 60, 0.372),
+          ('800C_15min', 800, 2e14, 15, 0.411), ('800C_4h', 800, 2e14, 240, 0.438)]   # 1e17 depths (um)
 _l = importlib.util.spec_from_file_location('lim_sc', V / 'ted_lim1995' / 'suprem_case.py'); LIM = importlib.util.module_from_spec(_l); _l.loader.exec_module(LIM)
 LIM_REF = LIM.REF['fig2']
 DROP = set()  # Cowern doses left out of the fit (--drop), diagnosis only
@@ -81,6 +87,8 @@ def evaluate(q, tag='e', verbose=False):
     ks_ox = float(np.exp(q[4])) if len(q) > 4 else None   # q[4]: ln Ksurf at Si/SiO2 (--split-ksurf)
     n_f = N_F_SI180 * float(np.exp(q[5])) if len(q) > 5 else N_F_SI180  # q[5]: ln(N_F / 4.6e13) (--fit-nf; near 0, so scipy's relative finite-difference step stays small)
     ksE = float(q[6]) if len(q) > 6 else 0.0   # q[6]: Ksurf activation (eV), ks then at 800 C (--ksurf-act)
+    sh = float(np.exp(q[7])) if len(q) > 7 else 0.0   # q[7]: ln S_h of the cluster interstitial buffer (--buffer; cl.mmax 1)
+    bl = f' cl.mmax=1 cl.sh={sh:.5g}' if sh > 0 else ''
     cards = icards(scale, dE, ks, ks_ox, ksE); jobs = {}
     for T in ('800', '900', '1000'):
         for dose in PK_REF['dose_cm2']:
@@ -93,12 +101,19 @@ def evaluate(q, tag='e', verbose=False):
         for e in LIM_REF['etch_um']:
             wd = OUT / tag / f'lim_e{e:.3f}'; jobs[('lim', e)] = (LIM.deck(e, cards, n_f, wd), wd)
     wd = OUT / tag / 'stolk'
-    txt = SK.deck(SK_REF, wd).replace('cl.fac=1.9', f'cl.fac=1.9 cl.n={cl_n:g}')
+    txt = SK.deck(SK_REF, wd).replace('cl.fac=1.9', f'cl.fac=1.9 cl.n={cl_n:g}{bl}')
     jobs[('sk',)] = (with_cards(txt, cards), wd)
     for dose, key in ((2e13, '2e13'), (3e14, '3e14')):
         if key in DROP:
             continue
-        wd = OUT / tag / f'cw_{key}'; jobs[('cw', key)] = (cowern_deck(wd, dose, cards, cl_n), wd)
+        wd = OUT / tag / f'cw_{key}'; jobs[('cw', key)] = (cowern_deck(wd, dose, cards, cl_n).replace(f'cl.n={cl_n:g}\n', f'cl.n={cl_n:g}{bl}\n'), wd)
+    if WITH_TIMING:   # Cowern 1990 time series: 900 C / 3e14 10 s, 20 s RTA (Fig. 3) and 800 C / 2e14 15 min, 4 h (Fig. 1a)
+        for name, T, dose, mins, dd in TIMING:
+            wd = OUT / tag / f'tm_{name}'
+            t = cowern_deck(wd, dose, cards, cl_n, T=T, minutes=mins).replace(f'cl.n={cl_n:g}\n', f'cl.n={cl_n:g}{bl}\n')
+            if T == 800:
+                np.savetxt(wd / 'boron.dat', np.c_[D8, C8], fmt='%.5e'); np.savetxt(wd / 'i311.dat', np.c_[D8, np.maximum(C8, 1.0)], fmt='%.5e')
+            jobs[('tm', name)] = (t, wd)
     res = common.run_all(jobs, workers=8)
     r_pk, r_sk, r_cw, info = [], [], [], {}
     for T in ('800', '900', '1000'):
@@ -131,6 +146,17 @@ def evaluate(q, tag='e', verbose=False):
         except Exception:
             r_cw += [5.0] * 10
     rms = lambda r: float(np.sqrt(np.mean(np.square(r))))
+    r_tm = []
+    if WITH_TIMING:   # 1e17 depth: residual (model - data) / 15 nm x 0.1 (one reading error weighs like a 10 % miss)
+        dd17 = {}
+        for name, T, dose, mins, dd in TIMING:
+            try:
+                x, Bt = common.profile(jobs[('tm', name)][1] / 't1.str', 'Boron', depth=0.8)
+                v = float(np.interp(-17, -np.log10(np.maximum(Bt, 1)), x))
+            except Exception:
+                v = dd + 0.3
+            dd17[name] = round(v, 4); r_tm.append(0.1 * (v - dd) / 0.015)
+        info['timing_d17'] = dd17
     r_lim = []
     if WITH_LIM:   # residual (model - data) / error x 0.1: one error bar weighs like a 10 % miss elsewhere
         Dt = []
@@ -145,11 +171,13 @@ def evaluate(q, tag='e', verbose=False):
     info.update(pk=rms(r_pk), sk=rms(r_sk), cw=rms(r_cw), failed=[str(k) for k, (rc, _) in res.items() if rc != 0])
     if WITH_LIM:
         info['lim'] = rms(r_lim)
+    if WITH_TIMING:
+        info['tm'] = rms(r_tm)
     out = np.r_[np.array(r_pk) / np.sqrt(len(r_pk)), np.array(r_sk) / np.sqrt(len(r_sk)), np.array(r_cw) / np.sqrt(len(r_cw)),
-                np.array(r_lim) / np.sqrt(max(1, len(r_lim)))]
+                np.array(r_lim) / np.sqrt(max(1, len(r_lim))), np.array(r_tm) / np.sqrt(max(1, len(r_tm)))]
     with open(LOG, 'a') as lg:
         print(f'scale {scale:.4g} dE {dE:.4f} Ksurf {ks:.4g}{"" if ks_ox is None else f" Ksurf_ox {ks_ox:.4g}"} cl.n {cl_n:.3f} -> Packan {info["pk"]:.3f} Stolk {info["sk"]:.3f} '
-              f'Cowern {info["cw"]:.3f}{f" Lim {info['lim']:.3f}" if WITH_LIM else ""} (ln rms) {json.dumps({k: v for k, v in info.items() if k not in ("pk", "sk", "cw", "lim")})}', file=lg, flush=True)
+              f'Cowern {info["cw"]:.3f}{f" Lim {info['lim']:.3f}" if WITH_LIM else ""}{f" timing {info['tm']:.3f}" if WITH_TIMING else ""}{f" S_h {sh:.4g}" if sh else ""} (ln rms) {json.dumps({k: v for k, v in info.items() if k not in ("pk", "sk", "cw", "lim", "tm")})}', file=lg, flush=True)
     if verbose:
         print(json.dumps(info, indent=1))
     return out, info
@@ -163,14 +191,16 @@ def main():
     p.add_argument('--cln', type=float, help='fix cl.n at this value (3 free parameters)')
     p.add_argument('--start', help='result file to start from (in this folder)')
     p.add_argument('--start-cln', type=float, default=1.0, help='starting cl.n with --start (Mannino 2000: ~1)')
+    p.add_argument('--with-timing', action='store_true', help='add the Cowern 1990 time series (900 C 10/20 s RTA, 800 C 15 min / 4 h)')
+    p.add_argument('--buffer', action='store_true', help='cluster interstitial buffer (cl.mmax 1, S_h free); needs --cln')
     p.add_argument('--with-lim', action='store_true', help='add Lim et al. 1995 (surface etch-back) to the fit set')
     p.add_argument('--packan-oxide', action='store_true', help='Packan anneals keep the 30 nm oxide (/oxide surface)')
     p.add_argument('--fit-nf', action='store_true', help='also fit the Frenkel floor of the 180 keV Si implants (with --split-ksurf)')
     p.add_argument('--ksurf-act', action='store_true', help='Ksurf thermally activated (free E_K; Ksurf fitted at 800 C); needs --cln --fit-nf')
     p.add_argument('--split-ksurf', action='store_true', help='separate Ksurf for bare (/gas) and oxide-capped (/oxide) surfaces; needs --cln')
     a = p.parse_args()
-    global LOG, PK_OXIDE, WITH_LIM
-    PK_OXIDE = a.packan_oxide; WITH_LIM = a.with_lim
+    global LOG, PK_OXIDE, WITH_LIM, WITH_TIMING
+    PK_OXIDE = a.packan_oxide; WITH_LIM = a.with_lim; WITH_TIMING = a.with_timing
     DROP.update(k for k in a.drop.split(',') if k)
     if a.out != 'fit.json':
         LOG = HERE / (Path(a.out).stem + '.log')
@@ -193,6 +223,10 @@ def main():
             if a.fit_nf:
                 x0f, lof, hif = x0f + [0.0], lof + [np.log(3e12 / N_F_SI180)], hif + [np.log(5e14 / N_F_SI180)]
                 ds, xs = ds + [0.05], xs + [1]
+        elif a.buffer:   # q = ln s, dE, ln Ksurf, ln S_h (cl.mmax 1, one Ksurf, N_F fixed)
+            full = lambda q: np.r_[q[:3], a.cln, q[2], 0.0, 0.0, q[3]]
+            x0f, lof, hif = x0[:3] + [np.log(100.0)], lo[:3] + [np.log(1.0)], hi[:3] + [np.log(1e5)]
+            ds, xs = [0.05, 0.02, 0.05, 0.02], [1, 0.3, 1, 1]
         elif a.fit_nf and a.ksurf_act:   # one Ksurf (at 800 C) with activation E_K, N_F free: q = ln s, dE, ln Ks800, ln N_F/N_F0, E_K
             full = lambda q: np.r_[q[:3], a.cln, q[2], q[3], q[4]]
             x0f, lof, hif = x0[:3] + [0.0, 1.5], lo[:3] + [np.log(3e12 / N_F_SI180), 0.0], hi[:3] + [np.log(5e14 / N_F_SI180), 4.0]
@@ -216,7 +250,10 @@ def main():
         fit = least_squares(lambda q: evaluate(q)[0], x0, bounds=(lo, hi), diff_step=[0.05, 0.02, 0.05, 0.05], max_nfev=80, x_scale=[1, 0.3, 1, 0.5])
         J = fit.jac; cov = np.linalg.pinv(J.T @ J) * (2 * fit.cost / max(1, len(fit.fun) - 4))
     _, info = evaluate(fit.x, tag='final' if a.out == 'fit.json' else Path(a.out).stem)
-    extra = dict(with_lim=a.with_lim, packan_oxide=a.packan_oxide)
+    extra = dict(with_lim=a.with_lim, packan_oxide=a.packan_oxide, with_timing=a.with_timing)
+    if a.buffer:
+        extra.update(cl_mmax=1.0, cl_sh=float(np.exp(xf[3])), sd_ln_cl_sh=float(np.sqrt(cn[3, 3])),
+                     corr_free=np.round(cn / np.sqrt(np.outer(np.diag(cn), np.diag(cn))), 2).tolist())
     if a.ksurf_act:
         extra.update(Ksurf_E_eV=float(xf[4]), sd_Ksurf_E=float(np.sqrt(cn[4, 4])), Ksurf_note='Ksurf_cm_s is the value at 800 C')
     if a.fit_nf and not a.split_ksurf:
