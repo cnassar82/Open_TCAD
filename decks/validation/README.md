@@ -7,6 +7,7 @@ the digitized points, the source, and how they were digitized and checked in `re
 | Case | Data | Tests | Status (2026-12-01) |
 |---|---|---|---|
 | `oxidation_massoud1985` | Massoud et al., JECS 132, 1745 (1985), Fig. 2 + Table III | dry O2 rate constants and the thin-oxide regime, 800-1000 C, 15-600 A | SUPREM defaults: 5-22 % rms (all fail, too thin); `oxidation_massoud1985.mod`: 2.6-3.2 % at 800-950 C (pass), 5.2 % at 1000 C (the paper's own Arrhenius fit is 8-12 % below its Table III there) |
+| `ted_stolk1997` | Stolk et al., JAP 81, 6031 (1997), Fig. 12 (+ Fig. 6) | time-averaged I/I* vs depth at 790 C (10, 30 min) and 670 C (15 min, 1 h, 5 h): the interstitial part of TED, independent of B clustering | prototype only (no SUPREM model yet), see below |
 | `ted_eaglesham1994` | Eaglesham et al., APL 65, 2305 (1994), Fig. 1 + 4b | transient enhanced diffusion of B marker spikes from a +1 interstitial excess, 815 C | no {311} model yet: inert diffusion under-broadens the deep spikes (peaks 1.4-1.7x), free +1 interstitials wash them out (0.2-0.4x); the {311} model must land in between, with Fig. 4b (5e13, 0.024 / s) for its release rate |
 
     python3 decks/validation/<case>/case.py [--models default|calibrated|FILE] [--out DIR]
@@ -45,3 +46,16 @@ fitting, I/I* ~110-310 near the damage at 10 min and 27-63 at 30 min (Stolk Fig.
 Spike peaks / SIMS at 10 min: 0.59 0.49 1.41 1.22 1.34 1.25 (clustering freezes the deep 1.7e19 peaks,
 which Stolk finds mobile); next: the clustering kinetics and Stolk's 1e18 superlattice (Fig. 14a, no
 clustering) and multi-temperature data (Figs. 5, 12, 15).
+
+### Interstitial transport in MBE markers (ted_stolk1997, 2026-12-01)
+
+Fig. 12 against proto311b (release K311 3.8 eV, +1 store) with interstitial traps:
+- reversible traps tuned to Stolk's D_eff (1.3e-12 cm2/s at 790 C): right near the damage at short times, but
+  a buffered profile keeps spreading at 670 C (data: stationary, L = 480 A, up to 1 h); rms ~1.3 decades;
+- an irreversible saturable sink for the excess (capacity T, radius a_T; best T ~3e18, a_T 0.35 A, i.e.
+  4 pi a_T T as Stolk's estimate): 790 C within 0.2-0.4 dec, 670 C too strongly captured early and saturated
+  late; rms ~1.0 decade.  No (T, a_T, K) fits both temperatures.
+Stolk fits each temperature with a different picture (pure D_eff at 790 C, stationary sink at 670 C); a
+consistent model needs the carbon reactions (C_s + I <-> C_i, C_i + C_s -> C_iC_s).  This physics is specific
+to MBE marker material (C ~1e18); CZ / FZ device wafers have far less carbon.  Decision pending: model the
+carbon chemistry, or validate {311} + B clustering on implanted B in FZ Si (Stolk Figs. 1 / 18a) instead.
