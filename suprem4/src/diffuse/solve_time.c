@@ -482,8 +482,12 @@ int cont;
 	case iGa  : cimp = iG ; break;
 	default: cimp = -1; break;
 	}
-	if (cimp > 0)
+	if (cimp > 0) {
+	    extern double act_tau0[];
+	    /* activation kinetics: the stored active field is the memory of the previous step */
+	    if ( act_tau0[cimp] > 0.0 ) continue;
 	    for( i = 0; i < nn; i++) nd[i]->sol[j] = olda[imptosol[cimp]][i];
+	}
     }
 
     /*this gets the potential initialized..*/

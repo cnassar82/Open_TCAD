@@ -14,10 +14,14 @@ import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 def mdrange(d, dose):
     """range.out of a run folder, or the sum over its seed sub-folders (identical bins)"""
     files = sorted(Path(d).glob('s*/range.out')) or [Path(d) / 'range.out']
-    tabs = [np.loadtxt(f) for f in files]
-    n = min(len(t) for t in tabs)
-    z = tabs[0][:n, 0] * 1e-4                  # um
-    c = sum(t[:n, 1] for t in tabs)            # counts
+    tabs = [np.atleast_2d(np.loadtxt(f)) for f in files]
+    w = tabs[0][1, 0] - tabs[0][0, 0]          # bin width (A), same for all seeds
+    n = int(round(max(t[:, 0].max() for t in tabs) / w)) + 1
+    c = np.zeros(n)                            # counts on the union of the bins (seeds end at
+    for t in tabs:                             # different depths: no truncation to the shortest)
+        for z0, c0 in t:
+            c[int(round(z0 / w))] += c0
+    z = np.arange(n) * w * 1e-4                # um
     w = np.gradient(z)
     conc = c / (c.sum() * w * 1e-4) * dose     # cm-3
     return z, conc

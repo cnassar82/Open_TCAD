@@ -52,6 +52,7 @@ double delta;
 float temp;
 int compute;	/*flag for computing the comparison*/
 {
+    extern double act_dt;
     double del_t, old_t;	/*temp holder of the timestep*/
     double Kt;		/*the constant in the error term*/
     int xv= imptosol[XVEL], yv = imptosol[YVEL];
@@ -67,6 +68,7 @@ int compute;	/*flag for computing the comparison*/
     struct mesh_trial *trial = NULL;
     const char *stage = "initial";
 
+    act_dt = delta;   /* activation kinetics over this step (diffuse/active.c) */
     {
         const char *scheme=getenv("SUPREM4_TIME_INTEGRATOR");
         if (scheme && !strcmp(scheme,"be"))

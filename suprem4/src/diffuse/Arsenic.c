@@ -447,6 +447,13 @@ struct par_str *param;
     CLEAR_FLAGS(As, ALL_FLAGS);
     SET_FLAGS(As, tmpfl);
 
+    /* activation kinetics (diffuse/active.c transient_activation) */
+    {
+	extern double act_tau0[], act_tauE[], act_thresh[];
+	if ( is_specified( param, "act.tau.0" ) ) act_tau0[As] = get_float( param, "act.tau.0" );
+	if ( is_specified( param, "act.tau.E" ) ) act_tauE[As] = get_float( param, "act.tau.E" );
+	if ( is_specified( param, "act.thresh" ) ) act_thresh[As] = get_float( param, "act.thresh" );
+    }
     /* electrically active limit in poly (diffuse/active.c poly_activation) */
     if ( is_specified( param, "act.poly" ) ) {
 	extern double poly_act_limit[];

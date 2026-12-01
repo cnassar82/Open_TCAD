@@ -51,6 +51,66 @@
  ************************************************************************/
 double poly_act_limit[MAXIMP];
 
+/************************************************************************
+ *									*
+ *	transient_activation() - activation kinetics (2026-11-30).	*
+ *									*
+ *  With <impurity> act.tau.0 > 0, the active concentration does not	*
+ *  jump to its solid-solubility value: above act.thresh (cm-3; below	*
+ *  it dopant becomes substitutional at once) it relaxes from the	*
+ *  stored active field of the previous time step with		*
+ *  tau = act.tau.0 exp(act.tau.E / kT):				*
+ *	a = a_prev + (a_eq - a_prev) (1 - exp(-dt / tau)).		*
+ *  Freshly implanted dopant is inactive (the implant does not raise	*
+ *  the stored active field), so short anneals of high-dose implants	*
+ *  activate partially, as the CMOS161 / CMOS180 S/D sheet		*
+ *  resistances after the 5 s RTA show.  Deactivation follows the	*
+ *  same kinetics (no instant deactivation in short low-T steps).	*
+ *  act_dt = 0 (outside time stepping) leaves the equilibrium value.	*
+ *  Off by default (act.tau.0 = 0).					*
+ *									*
+ ************************************************************************/
+double act_tau0[MAXIMP], act_tauE[MAXIMP], act_thresh[MAXIMP];
+double act_dt = 0.0;
+
+int active_sol_of( int imp )
+{
+    switch ( imp ) {
+    case As: return imptosol[Asa];
+    case P:  return imptosol[Pa];
+    case B:  return imptosol[Ba];
+    case Sb: return imptosol[Sba];
+    default: return -1;
+    }
+}
+
+static void transient_activation( int imp, int j, int simple, float temp, double **chem, double **active )
+{
+    double tau, g, th, a_eq, prev, slow_eq, slow_prev, a;
+    int i, ja = active_sol_of( imp ), ks[3], k;
+
+    if ( act_tau0[imp] <= 0.0 || act_dt <= 0.0 || ja < 0 ) return;
+    tau = act_tau0[imp] * exp( act_tauE[imp] / (kb * temp) );
+    g = 1.0 - exp( -act_dt / tau );
+    th = act_thresh[imp];
+    ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
+    for(i = 0; i < nn; i++) {
+	if ( mat_nd(i) != Si ) continue;   /* poly: act.poly (poly_activation) */
+	a_eq = active[j][i];
+	if ( a_eq <= th ) continue;                       /* fast part only */
+	prev = nd[i]->sol[ja];
+	slow_eq = a_eq - th;
+	slow_prev = prev > th ? prev - th : 0.0;
+	a = th + slow_prev + (slow_eq - slow_prev) * g;
+	if ( a > chem[j][i] ) a = chem[j][i];
+	active[j][i] = a;
+	if ( !simple )
+	    for(k = 0; k < 3; k++)
+		if ( ks[k] >= 0 && dact[j][ks[k]] != NULL && (k == 0 || ks[k] != j) )
+		    dact[j][ks[k]][i] *= g;
+    }
+}
+
 static void poly_activation( int imp, int j, int simple, double **active )
 {
     const double b = 0.90, L = poly_act_limit[imp];
@@ -132,6 +192,7 @@ double **dequ;		/*the equilibrium concentration*/
 	if ( impur[imp].active != NULL )  {
 	    impur[imp].active( simple, nn, temp, chem, active, equil, noni );
 	    poly_activation( imp, j, simple, active );
+	    transient_activation( imp, j, simple, temp, chem, active );
 
 	    if ( !simple ) {
 		if ( imp == As ) {

@@ -54,9 +54,25 @@ GATE_OX_MIN = 42.5
 # Electrically active limit of dopants in poly (SUPREM act.poly, diffuse/active.c; cm-3).  Phosphorus
 # 1.6e19: calibrated on the Fig. 10 gate C-V (m36, 2026-11-30; rms 0.043 fF/um2 over 1.5-4 V, no
 # bias; 1.5e19 / 2e19 / 1.2e19: rms 0.046 / 0.087 / 0.109) - ~2.4e19 active of 1.1e20 in the n+ gate.
-# Boron (p+ gate) and arsenic: no C-V data, left as silicon.  Environment override for experiments:
-# CMOS161_POLY_ACT="phosphorus=2e19,boron=1e19" (the empty string keeps the default).
-POLY_ACT = {'phosphorus': 1.6e19}
+# Boron 4e19 (m42, 2026-11-30): with the poly mobility factor that the n+ gate needs for its measured
+# 200 ohm/sq (0.52 of bulk at act.poly 1.6e19), the p+ gate reaches its measured 200 ohm/sq at ~4e19
+# (3e19 / 5e19: 138 / 85 ohm/sq with bulk mobility, target ~105).  Arsenic: no data, left as silicon.
+# Environment override for experiments: CMOS161_POLY_ACT="phosphorus=2e19,boron=1e19".
+POLY_ACT = {'phosphorus': 1.6e19, 'boron': 4e19}
+
+# Calibrated model set (2026-11-30, suprem4/doc/ucb_cmos161_benchmark.md), all from literature or
+# independent measurements, none fitted to the transistor curves:
+# - point defects: method two.dim with SUPREM's default interstitial injection (OED; Carroll & Sturm);
+#   n-well sheet resistance 784 vs measured 770 ohm/sq (fermi: 916);
+# - boron segregation Si / SiO2 m(1100 C) ~0.40 (Fair & Tsai, 0.91 eV): Seg.0 = 875;
+# - activation kinetics (diffuse/active.c transient_activation): tau = 4e-15 s exp(4.0 eV / kT)
+#   (5 s at 1050 C), immediate up to 1e20 P / 1e19 B; S/D after the 5 s RTA 36 / 85 vs measured
+#   40 / 80 ohm/sq (instant activation: 29 / 47).
+METHOD = 'two.dim'
+MODEL_CARDS = ['boron silicon /oxide Seg.0=875 Seg.E=0.91',
+               'boron poly /oxide Seg.0=875 Seg.E=0.91',
+               'phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20',
+               'boron silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e19']
 SPLIT = {'nwell_p': 1e13, 'nmos_vt_bf2': 4e12, 'pmos_vt_p': 2e12}   # Table 4, wafers 1-3
 
 
@@ -82,8 +98,8 @@ class Deck(c180.Deck):
         if self.notes:
             self.note(self.notes['title'])
         import os
-        # diffusion model: fermi (no point defects); CMOS161_METHOD=two.dim / steady / full.cpl for experiments
-        dm = os.environ.get('CMOS161_METHOD', 'fermi')
+        # diffusion model: two.dim (calibrated); CMOS161_METHOD=fermi / full.cpl for experiments
+        dm = os.environ.get('CMOS161_METHOD', METHOD)
         self.add('option quiet',
                  f'method {dm} viscous oxide.rel=1e-2 grid.oxide=0.02',
                  'phosphorus oxide Dix.0=7.23 Dix.E=4.44')
@@ -92,7 +108,10 @@ class Deck(c180.Deck):
         for item in filter(None, os.environ.get('CMOS161_POLY_ACT', '').split(',')):
             k, v = item.split('=')
             act[k.strip()] = float(v)
-        # extra model cards for experiments: CMOS161_EXTRA="boron silicon /oxide Seg.0=546;..."
+        # calibrated model cards (MODEL_CARDS; CMOS161_MODELS=none for SUPREM's defaults), then extra cards
+        # for experiments: CMOS161_EXTRA="boron silicon /oxide Seg.0=546;..." (later cards win)
+        if os.environ.get('CMOS161_MODELS', '') != 'none':
+            self.add('# calibrated model set (build_decks.py MODEL_CARDS)', *MODEL_CARDS)
         for line in filter(None, (x.strip() for x in os.environ.get('CMOS161_EXTRA', '').split(';'))):
             self.add(f'# experiment: {line}', line)
         for imp, limit in act.items():
