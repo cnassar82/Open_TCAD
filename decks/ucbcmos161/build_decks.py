@@ -16,10 +16,11 @@ The cut (um), their NMOS half (x > 0) shifted by -0.55 um; the PMOS cut is its m
 Each device lies in its own well (twin well).  The CMOS180 deck generator (decks/ucbcmos180)
 supplies the step helpers (furnaces, HF dips, implants).
 """
+import os as _os
 import sys as _sys
 from pathlib import Path as _Path
 _HERE = _Path(__file__).resolve().parent
-_sys.path[:0] = [str(_HERE), str(_HERE.parent), str(_HERE.parent / 'ucbcmos180')]
+_sys.path[:0] = [str(_HERE), str(_HERE.parent), str(_HERE.parent / 'ucbcmos180'), str(_HERE.parent / 'common')]
 import argparse  # noqa: E402
 import json  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -45,34 +46,22 @@ SUBSTRATE_BORON = 3e14
 W = 8.55
 FIELD = [(0.0, 1.5), (7.05, 8.55)]        # their active 2.05-7.6, shifted
 GATE = (4.05, 4.45)                        # 0.4 um drawn (their 4.6-5.0)
+# CMOS161_GATE_L (um, experiments: Vt vs L, Fig. 18): the gate centred on the same point; up to ~1.3 um the
+# spacers stay clear of the contact holes
+if _os.environ.get('CMOS161_GATE_L'):
+    _L = float(_os.environ['CMOS161_GATE_L']); GATE = (round(4.25 - _L / 2, 4), round(4.25 + _L / 2, 4))
 CONTACTS = [(2.15, 3.35), (5.15, 6.35)]    # 1.2 um holes (their 2.7-3.9, 5.7-6.9; rule E.1): not etched,
                                            # the flow stops at the silicide (MEDICI electrode positions)
 # Gate oxide: the run sheet's 850 C 30 min dry grows ~65 A here (their TSUPREM4: 67 A, measured
 # 80 A, so they deposited 14 A).  Measured Tox 8 nm (Table 8): 42.5 min at 850 C grows ~80 A
 # (CMOS180 calibration: 30 min 65 A, 40 min 77 A, 50 min 89 A).
 GATE_OX_MIN = 42.5
-# Electrically active limit of dopants in poly (SUPREM act.poly, diffuse/active.c; cm-3).  Phosphorus
-# 1.6e19: calibrated on the Fig. 10 gate C-V (m36, 2026-11-30; rms 0.043 fF/um2 over 1.5-4 V, no
-# bias; 1.5e19 / 2e19 / 1.2e19: rms 0.046 / 0.087 / 0.109) - ~2.4e19 active of 1.1e20 in the n+ gate.
-# Boron 4e19 (m42, 2026-11-30): with the poly mobility factor that the n+ gate needs for its measured
-# 200 ohm/sq (0.52 of bulk at act.poly 1.6e19), the p+ gate reaches its measured 200 ohm/sq at ~4e19
-# (3e19 / 5e19: 138 / 85 ohm/sq with bulk mobility, target ~105).  Arsenic: no data, left as silicon.
-# Environment override for experiments: CMOS161_POLY_ACT="phosphorus=2e19,boron=1e19".
-POLY_ACT = {'phosphorus': 1.6e19, 'boron': 4e19}
-
-# Calibrated model set (2026-11-30, suprem4/doc/ucb_cmos161_benchmark.md), all from literature or
-# independent measurements, none fitted to the transistor curves:
-# - point defects: method two.dim with SUPREM's default interstitial injection (OED; Carroll & Sturm);
-#   n-well sheet resistance 784 vs measured 770 ohm/sq (fermi: 916);
-# - boron segregation Si / SiO2 m(1100 C) ~0.40 (Fair & Tsai, 0.91 eV): Seg.0 = 875;
-# - activation kinetics (diffuse/active.c transient_activation): tau = 4e-15 s exp(4.0 eV / kT)
-#   (5 s at 1050 C), immediate up to 1e20 P / 1e19 B; S/D after the 5 s RTA 36 / 85 vs measured
-#   40 / 80 ohm/sq (instant activation: 29 / 47).
-METHOD = 'two.dim'
-MODEL_CARDS = ['boron silicon /oxide Seg.0=875 Seg.E=0.91',
-               'boron poly /oxide Seg.0=875 Seg.E=0.91',
-               'phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20',
-               'boron silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e19']
+# Calibrated model set: decks/common/models.py (method, segregation, activation kinetics, act.poly).
+# CMOS161 is its calibration process (2026-11-30, suprem4/doc/ucb_cmos161_benchmark.md).
+# Environment overrides for experiments: CMOS161_METHOD=fermi, CMOS161_MODELS=none,
+# CMOS161_POLY_ACT="phosphorus=2e19,boron=1e19", CMOS161_EXTRA="card;card".
+import models as _models  # noqa: E402
+METHOD = _models.METHOD
 SPLIT = {'nwell_p': 1e13, 'nmos_vt_bf2': 4e12, 'pmos_vt_p': 2e12}   # Table 4, wafers 1-3
 
 
@@ -104,19 +93,15 @@ class Deck(c180.Deck):
                  f'method {dm} viscous oxide.rel=1e-2 grid.oxide=0.02',
                  'phosphorus oxide Dix.0=7.23 Dix.E=4.44')
         import os
-        act = dict(POLY_ACT)
+        act = {}
         for item in filter(None, os.environ.get('CMOS161_POLY_ACT', '').split(',')):
             k, v = item.split('=')
             act[k.strip()] = float(v)
-        # calibrated model cards (MODEL_CARDS; CMOS161_MODELS=none for SUPREM's defaults), then extra cards
-        # for experiments: CMOS161_EXTRA="boron silicon /oxide Seg.0=546;..." (later cards win)
         if os.environ.get('CMOS161_MODELS', '') != 'none':
-            self.add('# calibrated model set (build_decks.py MODEL_CARDS)', *MODEL_CARDS)
+            self.add(*_models.model_cards(act))
+        # extra model cards for experiments: CMOS161_EXTRA="boron silicon /oxide Seg.0=546;..." (later cards win)
         for line in filter(None, (x.strip() for x in os.environ.get('CMOS161_EXTRA', '').split(';'))):
             self.add(f'# experiment: {line}', line)
-        for imp, limit in act.items():
-            self.add(f'# poly gate activation: at most {limit:g} cm-3 {imp} active in poly (grain boundaries)',
-                     f'{imp} poly act.poly={limit:g}')
 
     def note(self, text):
         if self.device == 'nmos':

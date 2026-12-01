@@ -4,7 +4,7 @@
 option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# calibrated model set (build_decks.py MODEL_CARDS)
+# calibrated model set (calibrated_2026.mod)
 boron silicon /oxide Seg.0=875 Seg.E=0.91
 boron poly /oxide Seg.0=875 Seg.E=0.91
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20

@@ -81,10 +81,21 @@ class Deck:
                       '# 0.3 um drawn gate (Table 6 devices W/L = 2.5/0.3); assumed 2D masks.']
         from report_notes import NOTES
         self.note(NOTES['title'].format(split=split.upper(), **SPLIT_TEXT[split]))
+        # model set: classic (fermi, SUPREM defaults; m33) or calibrated (decks/common/models.py,
+        # calibrated on CMOS161; the CMOS180 blind test): CMOS180_MODELS=calibrated
+        import os, sys
+        calibrated = os.environ.get('CMOS180_MODELS', 'classic') == 'calibrated'
+        method = 'fermi'
+        if calibrated:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+            import models
+            method = models.METHOD
         self.add('option quiet',
                       # trench liner / LOCOS: 2D viscous oxidation
-                      'method fermi viscous oxide.rel=1e-2 grid.oxide=0.02',
+                      f'method {method} viscous oxide.rel=1e-2 grid.oxide=0.02',
                       'phosphorus oxide Dix.0=7.23 Dix.E=4.44')
+        if calibrated:
+            self.add(*models.model_cards())
 
     def add(self, *lines): self.lines.extend(lines)
 

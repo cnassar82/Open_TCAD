@@ -18,6 +18,12 @@ def number(label, value, positive=False):
     return parsed
 
 
+# Model sets for a new deck: SUPREM-IV's own defaults, or the calibrated set
+# (suprem4/data/models/calibrated_2026.mod, suprem4/doc/ucb_cmos161_benchmark.md)
+MODEL_FILE = Path(__file__).resolve().parents[1] / "suprem4" / "data" / "models" / "calibrated_2026.mod"
+MODEL_SETS = ("SUPREM-IV defaults", "Calibrated 2026 (CMOS161)")
+
+
 def structure_cards(values):
     def get(key, label, positive=False):
         return number(label, values[key], positive)
@@ -49,6 +55,9 @@ def structure_cards(values):
         concentration = get("conc", "Background concentration", True)
         initialize += f" {dopant} conc={fmt(concentration)}"
     commands.append(initialize)
+    if values.get("models", MODEL_SETS[0]) != MODEL_SETS[0]:
+        # the calibrated set, written into the deck (self-contained; same cards as 'source <file>')
+        commands += ["", *MODEL_FILE.read_text().strip().splitlines()]
     return "\n".join(commands)
 
 
@@ -117,6 +126,8 @@ class StructureWizard(SetupDialog):
         self.form.field("conc", "Concentration (cm⁻³)", default="1e15")
         self.form.field("surface_bc", "Top boundary", choices=("", *boundary), default="exposed")
         self.form.field("back_bc", "Bottom boundary", choices=("", *boundary), default="backside")
+        self.form.field("models", "Model set", "Calibrated: OED, boron segregation, activation kinetics, "
+                        "poly activation limits (calibrated_2026.mod).", choices=MODEL_SETS, default=MODEL_SETS[0])
         self.preview_box()
         self.footer("Start new deck", self.start_deck)
         self.refresh()

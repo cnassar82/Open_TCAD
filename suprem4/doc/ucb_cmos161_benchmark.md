@@ -111,6 +111,120 @@ current: it is not the cause of the 2x NMOS gain.  At |Vd| = 50 mV the measured 
 electron mobility: K = muCox gives ~300 cm2/Vs here against ~165 measured (Table 8 mu_eff 205 after
 UCB's 1.23 depletion correction).  ΔL = 0.048 um would raise, not lower, the measured K.
 
+## Calibration, 2026-11-30 (runs m36-m43)
+
+The goal was a calibration that is physical: every model parameter from literature or from a
+measurement *other than* the transistor curves it is then checked against.
+
+### Locked model set (deck default since 4f460fd, `decks/ucbcmos161/build_decks.py`)
+
+The set is one SUPREM model file, `suprem4/data/models/calibrated_2026.mod`: hand-written decks
+`source` it after `initialize`, the workbench's *Set up starting structure* wizard writes it into a
+new deck (Model set: *Calibrated 2026*), and the Python deck builders read it
+(`decks/common/models.py`).  SUPREM's built-in defaults are unchanged.  It is the CMOS161 default;
+for other processes it stays opt-in until the CMOS180 blind test (run m44, `CMOS180_MODELS=calibrated`).
+
+| Model | Setting | Source | Independent check |
+|---|---|---|---|
+| Point defects | `method two.dim`, SUPREM's default interstitial injection (OED) | Carroll & Sturm OED data, extrapolated to 1100 C (supersaturation ~3) | n-well sheet resistance 784 vs measured 770 ohm/sq (fermi: 916) |
+| Boron segregation Si/SiO2 | Seg.0 = 875, Seg.E = 0.91 eV: m(1100 C) ~0.40 | Fair & Tsai (near-dry 0.58 at 1200 C, 0.64 eV) | body effect (gamma) within 0-10 %, C-V minimum 1.15 vs 1.17 fF/um2 |
+| Poly activation, phosphorus | act.poly 1.6e19 | Fig. 10 C-V (inversion depth and slope) | n+ poly 200 ohm/sq with poly mobility 0.52 x bulk (plausible; full activation would need 0.15 x) |
+| Poly activation, boron | act.poly 4e19 | p+ poly 200 ohm/sq with the same poly mobility factor | (PMOS Vt / K in m43) |
+| Activation kinetics (new) | tau = 4e-15 s exp(4.0 eV/kT), immediate below 1e20 P / 1e19 B | S/D sheet resistance after the 5 s RTA | CMOS180 S/D (52 / 64 ohm/sq, different RTA): blind test pending |
+
+Boron diffusivity at 1100 C agrees across codes (SUPREM 1.59e-13, FLOOXS 1.46e-13, Fair 1.52e-13
+cm2/s), so the well calibration is segregation + OED, not diffusivity.  Ruled out for the well
+excess: the Vt-implant tail, the drive-in ramp-down.
+
+### Sheet resistance (new target set, `decks/ucbcmos161/tools/sheet_res.py`)
+
+Rs = 1 / (q int (n mu_n + p mu_p) dy) of the active doping on a 1D cut, Caughey-Thomas bulk
+mobility (for poly a lower bound: no grain-boundary scattering).  Each layer at the step where UCB
+measured it (Table 8).
+
+| Ohm/sq | instant activation, fermi | calibrated set | measured |
+|---|---|---|---|
+| N+ S/D (after RTA) | 29 | **36** | 40 |
+| P+ S/D (after RTA) | 47 | **85** | 80 |
+| N+ poly (bulk mu) | 29 (all active) | 105 (act.poly 1.6e19) | 200 |
+| P+ poly (bulk mu) | 42 (all active) | 105 (act.poly 4e19) | 200 |
+| n-well | 916 | **784** | 770 |
+| p-well | (well alone 4300-5100) | | 710 |
+
+The p-well is not a test: it sits on p-substrate, and the wafer (36-63 ohm-cm, 635 um: 570-990
+ohm/sq) carries most of the probe current.
+
+### Activation kinetics (`suprem4/src/diffuse/active.c`, `transient_activation`)
+
+SUPREM-IV activates instantly to the solid solubility.  After the 5 s 1050 C RTA that makes the
+S/D 1.4-1.7x too conductive.  The new model (cards `act.tau.0`, `act.tau.E`, `act.thresh` on
+phosphorus / arsenic / boron / antimony; off by default) relaxes the active concentration in
+silicon above act.thresh from the stored active field of the previous step:
+a = a_prev + (a_eq - a_prev)(1 - exp(-dt/tau)).  Fresh implant dopant is inactive (the implant does
+not raise the stored active field).  tau is 5 s at 1050 C, 1.4 s at 1100 C, 7 min at 900 C, so the
+long furnace steps are at equilibrium.  It is a one-relaxation stand-in for cluster kinetics
+(FLOOXS and Sentaurus Process: boron-interstitial clusters + {311} defects), which would also give
+TED; that is a separate roadmap item.  Limits: same time constant for both dopants (two
+measurements, three parameters: the CMOS180 S/D is the check), the TR-BDF2 intermediate stage uses
+the full step.  Scan (m42): tau.0 = 1e-15 / 2e-15 / 3e-15 / 4e-15 / 5e-15 gives N+ 30 / 31 / 34 / 36 / 38
+and P+ 52 / 58 / 71 / 85 / 97 ohm/sq.
+
+### Mobility (m36): not solved
+
+With depleting poly gates and the measured contact resistance (Table 8: 79 / 16 ohm per contact
+on W = 2.5 um, i.e. 198 / 40 ohm um; a few % effect) the NMOS K stays 1.4-1.9x the measurement for
+Lucent, HP (UCB's MEDICI model) and Lombardi.  Lombardi's surface roughness (DN.LSM) can match K
+but breaks the gm fall-off with gate field: the missing reduction is near field-independent.  The
+candidate is Coulomb scattering by interface charge / traps, which the C-V stretch-out also
+indicates.
+
+### Junctions and Monte Carlo implant (m41, MDRANGE)
+
+The S/D junctions are set by the implant channelling tails; the RTA barely moves them.  As
+implanted, from the silicon surface: single Pearson 0.208 (N) / 0.237 (P) um, dual Pearson (our
+tables) 0.322 / 0.370, SRP 0.251 / 0.265.  The 900 C TEOS anneal sits between LDD and S/D
+implants, so LDD damage cannot dechannel the S/D implant; the 3e15 implant's own damage can.
+
+MDRANGE (GPL, built at ~/third_party/MDRANGE, not in this repository; its REED method is not used,
+US patent) with PENR 3D charge density and a 519 K Debye temperature reproduces the low-dose table
+without fitting (P 40 keV, depth at 1e-2 / 1e-3 of peak: 0.236 / 0.348 vs 0.245 / 0.352 um; B 20 keV
+within ~5 %).  With damage build-up at 3e15 (60,000 ions): the phosphorus junction is **0.263 um**
+against 0.313 um from our table (SRP 0.251): damage dechannelling explains most of the NMOS excess.
+For boron MDRANGE dechannels *more* than Tasch's measured high-dose SIMS, so the boron table stays
+and the PMOS junction excess remains unexplained.
+
+### Results with the locked set (m43, overnight)
+
+Same extraction as below (`compare.py`), Genius with depleting poly gates on both devices and the
+measured contact resistance.  First version (m35: fermi, all poly active, ideal-metal gates) for
+reference.  Figures: `suprem4/experiments/m43_ucb161_calibrated_20261130/tr/compare/`.
+
+| | m35 | **m43** | measured |
+|---|---|---|---|
+| NMOS Vt, linear extrapolation (V) | 0.68 | 0.54 | 0.64 |
+| NMOS Vt, constant current (V) | 0.67 | 0.54 | 0.71 |
+| NMOS gamma 1 V / 3 V | 0.61 / 0.41 | **0.456 / 0.309** | 0.46 / 0.31 |
+| NMOS K (uA/V2) | 134 | 137 | 70 |
+| NMOS SS (mV/dec) | 89 | 83 | 91 |
+| PMOS \|Vt\|, linear extrapolation (V) | 0.73 | **0.55** | 0.55 |
+| PMOS \|Vt\|, constant current (V) | 0.79 | **0.61** | 0.63 |
+| PMOS gamma 1 V / 3 V | 0.68 / 0.61 | 0.51 / 0.43 | 0.40 / 0.34 |
+| PMOS K (uA/V2) | 37 | 44 | 30 |
+| PMOS SS (mV/dec) | 93 | 87 | 90 |
+| NMOS C-V: C(min) (fF/um2) | | 1.21 | ~1.17 |
+| S/D junction N / P (um, from Si surface) | | 0.343 / 0.381 | 0.251 / 0.265 (SRP) |
+
+- **PMOS threshold fixed** (0.18 V too high before): the n-well calibration (OED) and the p+ gate
+  depletion (boron act.poly) together.
+- **NMOS body effect exact**: the p-well depletion-region doping is now right (segregation + OED).
+- **NMOS threshold 0.1-0.17 V low.**  The measured Vt is flat in L (Fig. 18a, 0.67-0.70 V over
+  0.4-2 um), so the question is whether ours is short-channel roll-off from the ~90 nm too-deep
+  junctions or a long-channel offset; run m45 (L = 1 um) decides.  M45_RESULT
+- **Gain still 2x (NMOS) / 1.5x (PMOS)**: mobility, unchanged by the process calibration, as
+  expected.
+- PMOS gamma 25 % high: the n-well near-surface shape (the dose is right: sheet resistance).
+
+
 ## Electrical: Table 8, measurement and MEDICI
 
 Genius drift-diffusion on the final structures: silicide source/drain electrodes, poly + TiSi2 gate as
@@ -184,11 +298,14 @@ there, for measured, MEDICI and this work alike.
 
 ## Next steps
 
-See the end of the report; summarized:
-1. Poly activation model in SUPREM (grain-boundary segregation / poly solid solubility), calibrated
-   to the CMOS161 C-V and poly sheet resistance; use semiconductor poly gates in the transistor
-   electricals.
-2. Boron S/D diffusion (and phosphorus TED) calibration against the SRP junctions.
-3. Dose-conserving implant onto coarse meshes.
-4. Sheet-resistance extraction (S/D, poly, well) as targets.
-5. Vt vs L (Fig. 18) with gate-length variants; then apply the calibrated set to CMOS180.
+Done since the first version: poly activation (1), sheet-resistance targets (4), activation
+kinetics, calibrated model set as the deck default.  Remaining, in order:
+1. **CMOS180 blind test**: the CMOS161 set on CMOS180 without refitting (Table 6 Vt, gamma, S/D
+   52 / 64 and poly 129 / 211 ohm/sq, Xj).  Decides whether the calibration transfers.
+2. **NMOS mobility via interface traps**: fit a Dit to the C-V stretch-out in 1D, add the matching
+   Coulomb scattering in Genius, check gm, SS and Vt.
+3. **Damage-aware phosphorus implant tail** from MDRANGE (dose-dependent table): ~50 nm of the NMOS
+   junction.
+4. Cluster kinetics (boron-interstitial clusters + {311}, TED) as a roadmap project; it replaces the
+   one-relaxation activation model and is needed below ~0.25 um.
+5. Vt vs L (Fig. 18) with gate-length variants; dose-conserving implant onto coarse poly meshes.

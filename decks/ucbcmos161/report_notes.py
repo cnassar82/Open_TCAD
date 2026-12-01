@@ -23,6 +23,11 @@ NOTES = {
         - Masks: from the TSUPREM4 deck (0.4 um gate, 1.2 um contacts 0.7 um from the gate).
         - Reference curves: extracted exactly from the report's vector charts
           (decks/ucbcmos161/reference/cmos161_figures.json).
+        - Models (calibrated from literature and independent measurements, not the transistor
+          curves; suprem4/doc/ucb_cmos161_benchmark.md): point-defect diffusion (method two.dim,
+          oxidation-enhanced), boron segregation m(1100 C) ~0.40 (Fair & Tsai), activation
+          kinetics after the short RTA (act.tau), poly activation limits 1.6e19 P / 4e19 B
+          (act.poly).  Checks: n-well 784 vs 770 ohm/sq, S/D 36 / 85 vs 40 / 80 ohm/sq.
         """,
 
     'initial': """
@@ -143,9 +148,10 @@ NOTES = {
 
         # Electrical characteristics vs measurement and MEDICI
 
-        Genius drift-diffusion on the final structures (the CMOS180 export): Al + TiSi2 source and
-        drain, poly + TiSi2 gate with n+ / p+ work functions, QF = 1e10 cm-2 (as UCB's MEDICI),
-        Lucent mobility, Boltzmann statistics.  UCB's MEDICI used concentration + HP field
+        Genius drift-diffusion on the final structures (the CMOS180 export): TiSi2 source and
+        drain electrodes with the measured contact resistance (Table 8: 198 / 40 ohm um), the poly
+        a doped semiconductor contacted by its TiSi2 (gate depletion), QF = 1e10 cm-2 (as UCB's
+        MEDICI), Lucent mobility, Boltzmann statistics.  UCB's MEDICI used concentration + HP field
         mobility, SRH, Auger and band-to-band tunnelling.  Currents are scaled to the drawn
         W = 2.5 um.  Measured and MEDICI curves are put through the same Table 8 extraction as
         this work (compare.py).
@@ -167,8 +173,8 @@ NOTES = {
         - With the active poly doping capped at 2e19, inversion follows the measured 3.5-3.6 and
           its slope: the same effective gate doping as UCB's quantum-mechanical fit, and consistent
           with the measured poly sheet resistance (200 ohm/sq, ~3x that of fully active poly).
-          SUPREM-IV activates all poly dopant; real poly keeps much of it inactive at grain
-          boundaries.  This is the one missing model found by the benchmark.
+          SUPREM-IV activated all poly dopant; real poly keeps much of it inactive at grain
+          boundaries.  The act.poly model (1.6e19 phosphorus) now does this in SUPREM.
 
         @image report/cv.png title="Fig. 10: measured C-V, UCB's QMCV fit, and this work with three active poly levels"
 
