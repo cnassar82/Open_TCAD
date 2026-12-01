@@ -51,6 +51,10 @@ Each entry gives what it is used for and where; "local" means a copy is in
   MBE Si, B clustering, C suppression; superlattice SIMS at 550-790 C.
 - **Point-defect / B reactions:** N. E. B. Cowern et al., Phys. Rev. Lett. 69, 116 (1992)
   (`literature/cowern1992.pdf`): diffusion-limited I+B, B_i+V, I+V; vacancy-like traps ~2e16 in MBE Si.
+- **TED interstitial budget:** P. A. Packan, J. D. Plummer, Appl. Phys. Lett. 56, 1787 (1990)
+  (`literature/packan1990.pdf`): low-concentration B motion vs 29Si dose and temperature (Fig. 4).
+- **TED of implanted B, static inactive peak:** N. E. B. Cowern, K. T. F. Janssen, H. F. F. Jos, J. Appl.
+  Phys. 68, 6191 (1990) (`literature/cowern1990.pdf`): C_enh ~ n_i (Fig. 6), dose / time series at 800-900 C.
 - **Transient-enhanced diffusion (TED):**
   - P. A. Stolk et al., J. Appl. Phys. 81, 6031 (1997): TED physics;
   - C. S. Rafferty et al.: the {311} defect model.

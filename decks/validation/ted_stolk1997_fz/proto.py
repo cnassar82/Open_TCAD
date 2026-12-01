@@ -37,19 +37,19 @@ def lap(x, D, dt):
     return diags([lo[1:], dg, up[:-1]], [-1, 0, 1], format='lil')
 
 
-def run(ref, T_C=800.0, t_end=2100.0, nplus=1.0, a_c=0.5e-8, cluster=True, dose=1.5e14, n_cl=0.0, k311_scale=1.0, B_eq=0.0):
+def run(ref, T_C=800.0, t_end=2100.0, nplus=1.0, a_c=0.5e-8, cluster=True, dose=1.5e14, n_cl=0.0, k311_scale=1.0, B_eq=0.0, dici_scale=1.0, dici_dE=0.0, N_F=0.0):
     kT = KB * (T_C + 273.15)
-    DI = 1.03e6 * np.exp(-3.22 / kT); Istar = 3.11e19 * np.exp(-1.58 / kT)
+    DI = dici_scale * np.exp(-dici_dE / kT + dici_dE / (KB * 1273.15)) * 1.03e6 * np.exp(-3.22 / kT)
+    Istar = 3.11e19 * np.exp(-1.58 / kT)
     K311 = k311_scale * 0.024 * np.exp(-3.8 / KB * (1 / (T_C + 273.15) - 1 / 1088.15))
     Dix = 0.037 * np.exp(-3.46 / kT); Dip = 0.76 * np.exp(-3.46 / kT); Fi = 0.94
-    Eg = 1.17 - 4.73e-4 * (T_C + 273.15) ** 2 / (T_C + 273.15 + 636)
-    ni = 3.87e16 * (T_C + 273.15) ** 1.5 * np.exp(-Eg / (2 * kT))
+    ni = 3.87e16 * (T_C + 273.15) ** 1.5 * np.exp(-0.605 / kT)            # SUPREM-IV n_i
     x = grid(); xum = x * 1e4
     d = np.array(ref['depth_um']); b0 = np.array(ref['asimplanted'])
     B0 = np.interp(xum, np.r_[0, d], np.r_[b0[0], b0], right=0) + 1e15
     shape = np.maximum(B0 - 1e15, 0); shape /= np.trapezoid(shape, x)
     C = nplus * dose * shape
-    Bs = B0.copy(); Bc = 0 * B0; I = np.full_like(x, Istar)
+    Bs = B0.copy(); Bc = 0 * B0; I = np.full_like(x, Istar) + N_F * shape
     t, dt, Sint = 0.0, 1e-3, np.zeros_like(x)
     while t < t_end - 1e-9:
         h = min(dt, t_end - t)

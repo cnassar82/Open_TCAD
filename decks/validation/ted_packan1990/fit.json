@@ -1,0 +1,7 @@
+{
+ "source": "fit of the 1D prototype (ted_packan1990/proto.py) to Packan & Plummer Fig. 4, 15 points, rms 4.2 %",
+ "N_F_cm2": 37867145457997.21,
+ "DICI_scale_1000C": 0.424003017748329,
+ "DICI_dE_eV": -1.0165534625791168,
+ "meaning": "D_I C_I* = SUPREM-IV default x scale x exp(-dE/kT + dE/k/1273 K): activation 4.8 -> 3.8 eV; N_F: free Frenkel-pair interstitials for 180 keV Si (saturated)"
+}
