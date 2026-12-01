@@ -288,6 +288,9 @@ struct bound_str *bval;
  ************************************************************************/
 /* {311} release rate: Stolk et al. 1997 (Figs. 5-6): 0.024 / s at 815 C, Ea 3.8 eV */
 double k311_0 = 9.6e15, k311_E = 3.8, k311_v = 0.0;
+/* reversible {311} clusters (Stolk et al. 1997 Sec. VII B, Eqs. 15-17; Rafferty's PROPHET model), on when s311.0 > 0:
+ * d[Icl]/dt = 4 pi rc D_I [Icl] ([I] - S_e(T) [I*]),  S_e = s311.0 exp(s311.E / kT) (E_311 = 1.38 eV, Stolk) */
+double s311_0 = 0.0, s311_E = 1.38, s311_rc = 5.0e-8, s311_v = 0.0;
 
 Itime_val( is, rhsnm, cs )
 int is;
@@ -473,7 +476,17 @@ struct call_str *cs;
 	    int c3 = imptosol[I311];
 	    if ( c3 != -1 && ((mat == Si) || (mat == Poly)) ) {
 		double *oc = (cs->type == TR || cs->type == BE) ? cs->old[c3] : cs->mid[c3];
-		double cn = oc[i] * exp( -k311_v * cs->new_del );
+		double cn;
+		if ( s311_v > 0.0 && mat == Si ) {
+		    /* reversible clusters: implicit over the stage, interstitial level pinned near S_e I* by the store */
+		    double kap = 4.0 * PI * s311_rc * Di(I,mat) * cs->new_del;
+		    double x = kap * ( cs->new[is][i] - s311_v * equil[is][i] ), dcdI;
+		    if ( x <= 0.0 ) { cn = oc[i] / (1.0 - x); dcdI = oc[i] * kap / ((1.0 - x) * (1.0 - x)); }
+		    else            { cn = oc[i] * (1.0 + x); dcdI = oc[i] * kap; }
+		    a[is][is][i] += cpl * cs->nco[i] * dcdI;
+		}
+		else
+		    cn = oc[i] * exp( -k311_v * cs->new_del );
 		cs->new[c3][i] = cn;
 		if ( cs->type == TR || cs->type == BE )
 		    rhs[is][i] -= cpl * ( cs->nco[i] * cn - cs->oco[i] * cs->old[c3][i] );
@@ -597,6 +610,10 @@ struct par_str *param;
 	extern double k311_0, k311_E;
 	if ( is_specified( param, "k311.0" ) ) k311_0 = get_float( param, "k311.0" );
 	if ( is_specified( param, "k311.E" ) ) k311_E = get_float( param, "k311.E" );
+	{   extern double s311_0, s311_E, s311_rc;   /* reversible {311} clusters (Stolk 1997 Eq. 15) */
+	    if ( is_specified( param, "s311.0" ) ) s311_0 = get_float( param, "s311.0" );
+	    if ( is_specified( param, "s311.E" ) ) s311_E = get_float( param, "s311.E" );
+	    if ( is_specified( param, "s311.rc" ) ) s311_rc = get_float( param, "s311.rc" ); }
     }
     Fetch( ktrap0(I,mat), "ktrap.0" );
     Fetch( ktrapE(I,mat), "ktrap.E" );
@@ -820,6 +837,7 @@ float temp;
 	Cstar(I,mat1) = Cstar0(I,mat1) * exp( - CstarE(I,mat1) / Vt );
 	ktrap(I,mat1) = ktrap0(I,mat1) * exp( - ktrapE(I,mat1) / Vt );
 	{ extern double k311_0, k311_E, k311_v; k311_v = k311_0 * exp( - k311_E / Vt ); }
+	s311_v = s311_0 > 0.0 ? s311_0 * exp( s311_E / Vt ) : 0.0;
 	Tfrac(mat1) = Tfrac0(mat1) * exp( - TfracE(mat1) / Vt );
 	Dfrac[wi][mat1][CN] = Dfrac0[wi][mat1][CN]*exp(-DfracE[wi][mat1][CN]/Vt);
 	Dfrac[wi][mat1][CM] = Dfrac0[wi][mat1][CM]*exp(-DfracE[wi][mat1][CM]/Vt);

@@ -32,6 +32,8 @@ N_F_SI180 = 4.6e13
 PK_OXIDE = False  # --packan-oxide
 WITH_LIM = False  # --with-lim
 WITH_TIMING = False  # --with-timing
+_t = importlib.util.spec_from_file_location('tem_cal', V / 'ted_eaglesham1994' / 's311_calib.py'); TEM = importlib.util.module_from_spec(_t); _t.loader.exec_module(TEM)
+TEM_SETS = [(815, [10, 30, 60, 120]), (737, [140, 420, 840, 1680])]   # s; TEM decay points used (store > ~1e12)
 TIMING = [('900C_10s', 900, 3e14, 10 / 60, 0.389), ('900C_20s', 900, 3e14, 20 / 60, 0.372),
           ('800C_15min', 800, 2e14, 15, 0.411), ('800C_4h', 800, 2e14, 240, 0.438)]   # 1e17 depths (um)
 _l = importlib.util.spec_from_file_location('lim_sc', V / 'ted_lim1995' / 'suprem_case.py'); LIM = importlib.util.module_from_spec(_l); _l.loader.exec_module(LIM)
@@ -55,7 +57,10 @@ def icards(scale, dE, ks, ks_ox=None, ksE=0.0):
 
 def pcards(P):
     """cards from a result file (fit.json format; Ksurf_oxide_cm_s optional)"""
-    return icards(P['DICI_scale_1000C'], -P['DICI_dE_eV'], P['Ksurf_cm_s'], P.get('Ksurf_oxide_cm_s'), P.get('Ksurf_E_eV', 0.0))
+    c = icards(P['DICI_scale_1000C'], -P['DICI_dE_eV'], P['Ksurf_cm_s'], P.get('Ksurf_oxide_cm_s'), P.get('Ksurf_E_eV', 0.0))
+    if P.get('s311_0'):   # reversible {311} clusters (Stolk 1997 Eq. 15)
+        c.append(f"interst silicon s311.0={P['s311_0']:.5g}")
+    return c
 
 
 def with_cards(txt, cards, extra_boron=''):
@@ -89,7 +94,12 @@ def evaluate(q, tag='e', verbose=False):
     ksE = float(q[6]) if len(q) > 6 else 0.0   # q[6]: Ksurf activation (eV), ks then at 800 C (--ksurf-act)
     sh = float(np.exp(q[7])) if len(q) > 7 else 0.0   # q[7]: ln S_h of the cluster interstitial buffer (--buffer; cl.mmax 1)
     bl = f' cl.mmax=1 cl.sh={sh:.5g}' if sh > 0 else ''
+    s0 = float(np.exp(q[8])) if len(q) > 8 else 0.0   # q[8]: ln s311.0, reversible {311} clusters (--s311)
     cards = icards(scale, dE, ks, ks_ox, ksE); jobs = {}
+    if s0 > 0:
+        cards = cards + [f'interst silicon s311.0={s0:.5g}']
+        for T, ts in TEM_SETS:   # TEM {311} decay (Stolk 1997 Figs. 5-6): 40 keV Si 5e13, store vs time
+            wd = OUT / tag / f'tem_{T}'; jobs[('tem', T)] = (TEM.deck(wd, cards, 0.0, T, ts), wd)
     for T in ('800', '900', '1000'):
         for dose in PK_REF['dose_cm2']:
             wd = OUT / tag / f'pk_T{T}_{dose:.0e}'
@@ -157,6 +167,18 @@ def evaluate(q, tag='e', verbose=False):
                 v = dd + 0.3
             dd17[name] = round(v, 4); r_tm.append(0.1 * (v - dd) / 0.015)
         info['timing_d17'] = dd17
+    r_tem = []
+    if s0 > 0:   # ln(store / TEM fit 5e13 exp(-k t)), k = 0.024 / s at 815 C with Stolk's 3.8 eV; model floor 1e10
+        for T, ts in TEM_SETS:
+            k = 0.024 * np.exp(-3.8 / KB * (1 / (T + 273.15) - 1 / 1088.15)); vals = []
+            for t in ts:
+                try:
+                    x, c = common.profile(jobs[('tem', T)][1] / f's{t}.str', 'I311', depth=1.0); v = np.trapezoid(c, x * 1e-4)
+                except Exception:
+                    v = 1e10
+                vals.append(float(f'{v:.3g}')); r_tem.append(np.log(max(v, 1e10) / (5e13 * np.exp(-k * t))))
+            info[f'tem_{T}'] = vals
+        info['tem'] = rms(r_tem)
     r_lim = []
     if WITH_LIM:   # residual (model - data) / error x 0.1: one error bar weighs like a 10 % miss elsewhere
         Dt = []
@@ -174,10 +196,11 @@ def evaluate(q, tag='e', verbose=False):
     if WITH_TIMING:
         info['tm'] = rms(r_tm)
     out = np.r_[np.array(r_pk) / np.sqrt(len(r_pk)), np.array(r_sk) / np.sqrt(len(r_sk)), np.array(r_cw) / np.sqrt(len(r_cw)),
-                np.array(r_lim) / np.sqrt(max(1, len(r_lim))), np.array(r_tm) / np.sqrt(max(1, len(r_tm)))]
+                np.array(r_lim) / np.sqrt(max(1, len(r_lim))), np.array(r_tm) / np.sqrt(max(1, len(r_tm))),
+                np.array(r_tem) / np.sqrt(max(1, len(r_tem)))]
     with open(LOG, 'a') as lg:
         print(f'scale {scale:.4g} dE {dE:.4f} Ksurf {ks:.4g}{"" if ks_ox is None else f" Ksurf_ox {ks_ox:.4g}"} cl.n {cl_n:.3f} -> Packan {info["pk"]:.3f} Stolk {info["sk"]:.3f} '
-              f'Cowern {info["cw"]:.3f}{f" Lim {info['lim']:.3f}" if WITH_LIM else ""}{f" timing {info['tm']:.3f}" if WITH_TIMING else ""}{f" S_h {sh:.4g}" if sh else ""} (ln rms) {json.dumps({k: v for k, v in info.items() if k not in ("pk", "sk", "cw", "lim", "tm")})}', file=lg, flush=True)
+              f'Cowern {info["cw"]:.3f}{f" Lim {info['lim']:.3f}" if WITH_LIM else ""}{f" timing {info['tm']:.3f}" if WITH_TIMING else ""}{f" S_h {sh:.4g}" if sh else ""}{f" TEM {info['tem']:.3f} s311.0 {s0:.4g}" if s0 else ""} (ln rms) {json.dumps({k: v for k, v in info.items() if k not in ("pk", "sk", "cw", "lim", "tm", "tem")})}', file=lg, flush=True)
     if verbose:
         print(json.dumps(info, indent=1))
     return out, info
@@ -192,6 +215,7 @@ def main():
     p.add_argument('--start', help='result file to start from (in this folder)')
     p.add_argument('--start-cln', type=float, default=1.0, help='starting cl.n with --start (Mannino 2000: ~1)')
     p.add_argument('--with-timing', action='store_true', help='add the Cowern 1990 time series (900 C 10/20 s RTA, 800 C 15 min / 4 h)')
+    p.add_argument('--s311', action='store_true', help='reversible {311} clusters (s311.0 free, TEM decay added); needs --cln')
     p.add_argument('--buffer', action='store_true', help='cluster interstitial buffer (cl.mmax 1, S_h free); needs --cln')
     p.add_argument('--with-lim', action='store_true', help='add Lim et al. 1995 (surface etch-back) to the fit set')
     p.add_argument('--packan-oxide', action='store_true', help='Packan anneals keep the 30 nm oxide (/oxide surface)')
@@ -223,6 +247,11 @@ def main():
             if a.fit_nf:
                 x0f, lof, hif = x0f + [0.0], lof + [np.log(3e12 / N_F_SI180)], hif + [np.log(5e14 / N_F_SI180)]
                 ds, xs = ds + [0.05], xs + [1]
+        elif a.s311:   # q = ln s, dE, ln Ksurf, ln s311.0 (one Ksurf, N_F fixed, no buffer)
+            full = lambda q: np.r_[q[:3], a.cln, q[2], 0.0, 0.0, -np.inf, q[3]]
+            x0f, lof, hif = x0[:3] + [np.log(2.2e-4)], lo[:3] + [np.log(1e-6)], hi[:3] + [np.log(1e-1)]
+            lof[1] = -1.0   # D_I C_I* activation up to 5.8 eV (TEM decay + E_311 imply ~5.2)
+            ds, xs = [0.05, 0.02, 0.05, 0.005], [1, 0.3, 1, 1]   # ln s311.0 ~ -8.4: 0.005 relative = 0.04 absolute
         elif a.buffer:   # q = ln s, dE, ln Ksurf, ln S_h (cl.mmax 1, one Ksurf, N_F fixed)
             full = lambda q: np.r_[q[:3], a.cln, q[2], 0.0, 0.0, q[3]]
             x0f, lof, hif = x0[:3] + [np.log(100.0)], lo[:3] + [np.log(1.0)], hi[:3] + [np.log(1e5)]
@@ -251,6 +280,9 @@ def main():
         J = fit.jac; cov = np.linalg.pinv(J.T @ J) * (2 * fit.cost / max(1, len(fit.fun) - 4))
     _, info = evaluate(fit.x, tag='final' if a.out == 'fit.json' else Path(a.out).stem)
     extra = dict(with_lim=a.with_lim, packan_oxide=a.packan_oxide, with_timing=a.with_timing)
+    if a.s311:
+        extra.update(s311_0=float(np.exp(xf[3])), sd_ln_s311_0=float(np.sqrt(cn[3, 3])),
+                     corr_free=np.round(cn / np.sqrt(np.outer(np.diag(cn), np.diag(cn))), 2).tolist())
     if a.buffer:
         extra.update(cl_mmax=1.0, cl_sh=float(np.exp(xf[3])), sd_ln_cl_sh=float(np.sqrt(cn[3, 3])),
                      corr_free=np.round(cn / np.sqrt(np.outer(np.diag(cn), np.diag(cn))), 2).tolist())
