@@ -62,7 +62,15 @@ int diffuse( char *par, struct par_str *param )
 
     {   /* activation kinetics: equilibrium until a time step sets the step size */
 	extern double act_dt; extern int act_kinetic;
+	extern double act_tau0[];
 	act_dt = 0.0; act_kinetic = 0;
+	/* the activation kinetics keep their state in the active fields: make sure they exist (a
+	 * profile-loaded dopant has none; a new field starts at 1, i.e. inactive above act.thresh) */
+	if ( act_tau0[B] > 0 || act_tau0[P] > 0 || act_tau0[As] > 0 || act_tau0[Sb] > 0 ) check_active();
+	{   /* TED clustering of boron: the cluster inventory (diffuse/active.c boron_clusters) */
+	    extern double cl_ac;
+	    if ( cl_ac > 0.0 && imptosol[B] != -1 && imptosol[BCL] == -1 ) add_impurity( BCL, 0.0, -1 );
+	}
     }
     time = get_float( param, "time" ) * 60;		/*convert to seconds*/
     last_temp = temp = get_float( param, "temp" ) + 273; 	/*convert to Kelvin*/

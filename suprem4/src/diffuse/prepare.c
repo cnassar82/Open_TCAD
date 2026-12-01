@@ -403,6 +403,7 @@ diff_blocks()
 		    break;
 
 	case I311 :
+	case BCL :
 	case T  :   for(j = 0; j < n_imp; j++) {
 			imp2 = soltoimp[j];
 			switch( imp2 ) {

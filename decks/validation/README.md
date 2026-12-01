@@ -122,3 +122,18 @@ to be checked in the SUPREM implementation rather than with more prototype param
    at the fit bound; 1e2 cm/s is too stiff for the time stepper).  SUPREM's default Ksurf (~1e-5 cm/s at
    800 C) gives 1.5-2x too much TED.
 Next: boron clustering (static, inactive peak; C_enh ~ n_i), then Stolk FZ and Cowern in SUPREM.
+
+### SUPREM port, step 3: boron clusters as a species (2026-12-01)
+
+Clustered boron is the immobile pseudo species BCL (index 28, `diffuse/active.c boron_clusters`): the boron
+solution stays the total, active (flux-carrying) boron is capped at total - BCL, clusters form under I/I* > 1 at
+Stolk's rate 4 pi a_c D_B(S) (u^2 - C_enh^2) above C_enh = cl.fac x n_i, and dissolve with boron's act.tau
+otherwise.  Cards: `boron silicon cl.ac=5e-9 cl.fac=1.9 [cl.n=...]` (off by default).  A first attempt that
+clustered through the active field alone leaked (fresh and clustered boron indistinguishable) and was replaced.
+Also fixed: profile-loaded dopants had no activation kinetics (no active field during the diffusion).
+
+Stolk FZ in SUPREM (`ted_stolk1997_fz/suprem_case.py`; interstitials from the in-SUPREM Packan fit, cl.n 0):
+1e17 at 0.446 um (0.433), peak total 5.9e18 (8.7e18), clustered 3.4e13 cm-2, SIMS 0.20 dec, carriers 0.08 dec.
+Open: (1) boron piles up at the surface (1.4e19): the pair flux J ~ grad(B I/I*) with the sink-like surface of
+the Packan fit; the surface recombination needs a joint calibration (Packan + Stolk + Cowern); (2) cl.n > 0
+(interstitials bound in clusters, needed for Cowern's 3e14) is too stiff without its Jacobian terms.

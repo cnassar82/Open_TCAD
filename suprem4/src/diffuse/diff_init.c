@@ -99,7 +99,7 @@ diffuse_init()
 	case Sxx: case Syy: case Sxy: case GRN:
 	case iBea: case iMga: case iSea: case iSia: case iSna:
 	case iGea: case iZna: case iCa: case iGa:
-	case V: case I: case O2: case H2O: case T: case I311: case Psi:
+	case V: case I: case O2: case H2O: case T: case I311: case BCL: case Psi:
 		break;
 
 	/*the rest are mobile diffusers*/
@@ -329,6 +329,16 @@ diffuse_init()
     impur[I311].algebc = NULL;
     impur[I311].time_val = NULL;
     impur[I311].block_set = IVblock_set;
+
+    /*clustered boron (TED): pseudo variable, updated in get_active (diffuse/active.c boron_clusters)*/
+    impur[BCL].diff_coeff = NULL;
+    impur[BCL].boundary = NULL;
+    impur[BCL].coupling = NULL;
+    impur[BCL].active = NULL;
+    SET_FLAGS(BCL, PSEUDO);
+    impur[BCL].algebc = NULL;
+    impur[BCL].time_val = NULL;
+    impur[BCL].block_set = IVblock_set;
 
     /*Gold*/
     impur[Au].diff_coeff = Audiff_coeff;

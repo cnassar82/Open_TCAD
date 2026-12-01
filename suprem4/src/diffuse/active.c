@@ -75,6 +75,8 @@ double poly_act_limit[MAXIMP];
  *									*
  ************************************************************************/
 double act_tau0[MAXIMP], act_tauE[MAXIMP], act_thresh[MAXIMP];
+double cl_ac = 0.0, cl_fac = 1.0, cl_n = 0.0;   /* boron TED clustering: capture radius (cm; 0 = off), C_enh / n_i,
+						   interstitials bound per clustered B */
 double act_dt = 0.0;
 int act_kinetic = 0;
 
@@ -100,19 +102,81 @@ static void transient_activation( int imp, int j, int simple, float temp, double
     th = act_thresh[imp];
     ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
     for(i = 0; i < nn; i++) {
+	double f = 1.0;
 	if ( mat_nd(i) != Si ) continue;   /* poly: act.poly (poly_activation) */
 	a_eq = active[j][i];
-	if ( a_eq <= th ) continue;                       /* fast part only */
-	prev = nd[i]->sol[ja];
-	slow_eq = a_eq - th;
-	slow_prev = prev > th ? prev - th : 0.0;
-	a = th + slow_prev + (slow_eq - slow_prev) * g;
-	if ( a > chem[j][i] ) a = chem[j][i];
+	if ( a_eq > th ) {                                /* slow part above act.thresh */
+	    prev = nd[i]->sol[ja];
+	    slow_eq = a_eq - th;
+	    slow_prev = prev > th ? prev - th : 0.0;
+	    a = th + slow_prev + (slow_eq - slow_prev) * g;
+	    if ( a > chem[j][i] ) a = chem[j][i];
+	    f = g;
+	} else
+	    a = a_eq;
 	active[j][i] = a;
-	if ( !simple )
+	if ( !simple && f != 1.0 )
 	    for(k = 0; k < 3; k++)
 		if ( ks[k] >= 0 && dact[j][ks[k]] != NULL && (k == 0 || ks[k] != j) )
-		    dact[j][ks[k]][i] *= g;
+		    dact[j][ks[k]][i] *= f;
+    }
+}
+
+/************************************************************************
+ *									*
+ *	boron_clusters() - TED clustering of boron (2026-12-01).	*
+ *									*
+ *  Clustered boron is its own immobile pseudo species BCL; the boron	*
+ *  solution stays the total, and the active (flux-carrying) boron is	*
+ *  capped at total - BCL, so clusters neither move nor re-activate.	*
+ *  Under an interstitial supersaturation S = I/I* > 1 the unclustered	*
+ *  boron u above C_enh = cl.fac x n_i clusters (Stolk et al. 1997 eq.	*
+ *  6b; Cowern et al. 1990): du/dt = -4 pi a_c D_B(S) (u^2 - C_enh^2),	*
+ *  D_B = (Dix + Dip p/ni)((1-Fi) + Fi S), integrated exactly over the	*
+ *  time elapsed since the stored state (act_dt, as the activation	*
+ *  kinetics); otherwise clusters dissolve with boron's act.tau.	*
+ *  Interstitials bound in clusters (cl.n per B) are taken out of the	*
+ *  interstitial balance in diffuse/Interst.c.				*
+ *									*
+ ************************************************************************/
+static void boron_clusters( int j, int simple, float temp, double **chem, double **active )
+{
+    int i, jc = imptosol[BCL], is_I = imptosol[I], k, ks[3];
+    double c, Fi, Dix, Dip, tau;
+
+    if ( cl_ac <= 0.0 || jc < 0 || is_I < 0 || !act_kinetic ) return;
+    c = cl_fac * Ni(Si);
+    Fi = impur[B].constant[Si][5][IS_IMPLANTED(B)];
+    Dix = impur[B].constant[Si][1][IS_IMPLANTED(B)] * exp( -impur[B].constant[Si][2][IS_IMPLANTED(B)] / (kb * temp) );
+    Dip = impur[B].constant[Si][3][IS_IMPLANTED(B)] * exp( -impur[B].constant[Si][4][IS_IMPLANTED(B)] / (kb * temp) );
+    tau = act_tau0[B] > 0.0 ? act_tau0[B] * exp( act_tauE[B] / (kb * temp) ) : 1e30;
+    ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
+    for(i = 0; i < nn; i++) {
+	double tot, stored, S, u0, u, cl, fdu = 1.0;
+	if ( mat_nd(i) != Si ) { chem[jc][i] = 0.0; continue; }
+	tot = chem[j][i]; stored = nd[i]->sol[jc]; if ( stored < 0.0 ) stored = 0.0;
+	if ( stored > tot ) stored = tot;
+	S = chem[is_I][i] / equil[is_I][i];
+	u0 = tot - stored;
+	if ( S > 1.0 && u0 > c && act_dt > 0.0 ) {
+	    double DB = (Dix + Dip / noni[i]) * ((1.0 - Fi) + Fi * S);
+	    double E = exp( -2.0 * 4.0 * PI * cl_ac * DB * c * act_dt );
+	    double q = (u0 - c) / (u0 + c) * E;
+	    u = c * (1.0 + q) / (1.0 - q);
+	    fdu = (2.0 * c / ((1.0 - q) * (1.0 - q))) * (2.0 * c * E / ((u0 + c) * (u0 + c)));
+	    cl = tot - u;
+	} else {
+	    cl = stored * exp( -act_dt / tau );
+	    u = tot - cl;
+	}
+	chem[jc][i] = cl;
+	if ( active[j][i] > u ) {
+	    active[j][i] = u;
+	    if ( !simple )
+		for(k = 0; k < 3; k++)
+		    if ( ks[k] >= 0 && dact[j][ks[k]] != NULL )
+			dact[j][ks[k]][i] = (k == 0) ? fdu : 0.0;
+	}
     }
 }
 
@@ -198,6 +262,7 @@ double **dequ;		/*the equilibrium concentration*/
 	    impur[imp].active( simple, nn, temp, chem, active, equil, noni );
 	    poly_activation( imp, j, simple, active );
 	    transient_activation( imp, j, simple, temp, chem, active );
+	    if ( imp == B ) boron_clusters( j, simple, temp, chem, active );
 
 	    if ( !simple ) {
 		if ( imp == As ) {

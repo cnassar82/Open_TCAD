@@ -382,6 +382,13 @@ struct par_str *param;
     CLEAR_FLAGS(B, ALL_FLAGS);
     SET_FLAGS(B, tmpfl);
 
+    /* TED clustering of boron (diffuse/active.c transient_activation): capture radius (cm), C_enh / n_i */
+    {
+	extern double cl_ac, cl_fac;
+	if ( is_specified( param, "cl.ac" ) ) cl_ac = get_float( param, "cl.ac" );
+	if ( is_specified( param, "cl.fac" ) ) cl_fac = get_float( param, "cl.fac" );
+	{ extern double cl_n; if ( is_specified( param, "cl.n" ) ) cl_n = get_float( param, "cl.n" ); }
+    }
     /* activation kinetics (diffuse/active.c transient_activation) */
     {
 	extern double act_tau0[], act_tauE[], act_thresh[];

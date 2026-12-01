@@ -472,6 +472,19 @@ struct call_str *cs;
 	    }
 	}
 
+	/* interstitials bound in boron clusters (BCL, diffuse/active.c): d(I + cl.n BCL)/dt = flux */
+	{
+	    extern double cl_n;
+	    int cb = imptosol[BCL];
+	    if ( cb != -1 && cl_n > 0.0 && mat == Si ) {
+		if ( cs->type == TR )
+		    rhs[is][i] -= cl_n * cpl * ( cs->nco[i] * cs->new[cb][i] - cs->oco[i] * cs->old[cb][i] );
+		else if ( cs->type == BDF )
+		    rhs[is][i] -= cl_n * ( cs->nco[i] * cpl * cs->new[cb][i] - cs->mco[i] * t2 * cs->mid[cb][i]
+					  + cs->oco[i] * t3 * cs->old[cb][i] );
+	    }
+	}
+
 	/*clear out the defect rows - for non silicon and poly*/
 	if ( (mat != Si) && (mat != Poly) && (mat != GaAs) ) {
 	    clear_row( i, is );
