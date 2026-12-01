@@ -1,0 +1,74 @@
+{
+ "nmos": {
+  "measured": {
+   "Vt_cc_V": 0.71,
+   "SS_mV_dec": 90.7,
+   "leak_A_per_um": 1.33e-11,
+   "Ion_A_per_um": 0.000298,
+   "Vt_V": 0.637,
+   "K_uA_V2": 70.2,
+   "gamma1": 0.46,
+   "gamma2": 0.31
+  },
+  "medici": {
+   "Vt_cc_V": 0.421,
+   "SS_mV_dec": 85.5,
+   "leak_A_per_um": 1.15e-10,
+   "Ion_A_per_um": 0.000612
+  },
+  "ours": {
+   "Vt_V": 0.574,
+   "K_uA_V2": 138.5,
+   "gamma1": 0.471,
+   "gamma2": 0.3,
+   "Vt_cc_V": 0.567,
+   "SS_mV_dec": 84.5,
+   "leak_A_per_um": 1.78e-13,
+   "Ion_A_per_um": 0.00047
+  },
+  "table8": {
+   "Vt_V": 0.67,
+   "K_uA_V2": 68,
+   "SS_mV_dec": 85,
+   "gamma1": 0.37,
+   "gamma2": 0.27,
+   "leak_A_per_um": 1.2e-11
+  }
+ },
+ "pmos": {
+  "measured": {
+   "Vt_cc_V": 0.628,
+   "SS_mV_dec": 90.3,
+   "leak_A_per_um": 1.03e-11,
+   "Ion_A_per_um": 0.000186,
+   "Vt_V": 0.553,
+   "K_uA_V2": 29.7,
+   "gamma1": 0.402,
+   "gamma2": 0.342
+  },
+  "medici": {
+   "Vt_cc_V": 0.667,
+   "SS_mV_dec": 88.8,
+   "leak_A_per_um": 1.42e-13,
+   "Ion_A_per_um": 0.000338
+  },
+  "ours": {
+   "Vt_V": 0.623,
+   "K_uA_V2": 41.2,
+   "gamma1": 0.589,
+   "gamma2": 0.512,
+   "Vt_cc_V": 0.682,
+   "SS_mV_dec": 89.4,
+   "leak_A_per_um": 5.3e-14,
+   "Ion_A_per_um": 0.000198
+  },
+  "table8": {
+   "Vt_V": 0.57,
+   "K_uA_V2": 28,
+   "SS_mV_dec": 90,
+   "gamma1": 0.33,
+   "gamma2": 0.31,
+   "leak_A_per_um": 7.6e-12
+  }
+ }
+}

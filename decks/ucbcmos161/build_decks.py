@@ -68,13 +68,14 @@ CV_W = 1.0
 
 class Deck(c180.Deck):
     def __init__(self, device, layout='transistor'):
-        assert layout in ('transistor', 'cv')
+        assert layout in ('transistor', 'cv', 'sd')
         self.device = device   # set before the base constructor: note() is overridden
         self.layout = layout
         self.notes = {}
         super().__init__(device, 'locos')
         self.lines = [f'# UCB 0.35 um CMOS baseline run CMOS161 (UCB/ERL M05/15): {device.upper()} '
-                      + ('cut.' if layout == 'transistor' else 'C-V column (middle of a 100 x 100 um gate).'),
+                      + {'transistor': 'cut.', 'cv': 'C-V column (middle of a 100 x 100 um gate).',
+                         'sd': 'source/drain column (no gate: LDD + S/D + RTA + silicide).'}[layout],
                       '# Source: process_flows/UCB/baselinerptIV.pdf, App. B run sheet; masks from the App. C TSUPREM4 deck.',
                       '# 0.4 um drawn gate (Table 8 devices W/L = 2.5/0.4); split group wafers 1-3.']
         self.notes = _notes.NOTES if layout == 'transistor' else {}
@@ -109,7 +110,7 @@ class Deck(c180.Deck):
 
     def build(self):
         nmos = self.device == 'nmos'
-        cv = self.layout == 'cv'
+        cv = self.layout in ('cv', 'sd')   # one-dimensional columns
         xlines = [(0, .25, 'left'), (CV_W, .25, 'right')] if cv else \
             [(0, .1, 'left'), (FIELD[0][1], .05, ''), (GATE[0], .02, ''), (GATE[1], .02, ''), (FIELD[1][0], .05, ''), (W, .1, 'right')]
         for x, s, tag in xlines:
@@ -179,7 +180,15 @@ class Deck(c180.Deck):
         self.hf('App. B 20: pad oxide, 5:1 BHF until dewet', 0.03)
         self.checkpoint('nitride_strip')
         self.back_end()
-        return '\n'.join(self.lines) + '\n'
+        text = '\n'.join(self.lines) + '\n'
+        # text substitutions for experiments: CMOS161_REPLACE="old=>new;old2=>new2"
+        import os
+        rules = [r.split('=>') for r in filter(None, os.environ.get('CMOS161_REPLACE', '').split(';'))]
+        if rules:   # rules for other devices / layouts may not apply; at least one must
+            assert any(o in text for o, _ in rules), f'CMOS161_REPLACE: no rule applies to this deck'
+            for old_s, new_s in rules:
+                text = text.replace(old_s, new_s)
+        return text
 
     def back_end(self):
         """App. B 21-49"""
@@ -201,7 +210,9 @@ class Deck(c180.Deck):
                      [(GATE_OX_MIN, 850, 'dryo2'), (30, 900, 'nitrogen')])
         self.checkpoint('gate_oxide')
         self.add('# App. B 27.4: 250 nm undoped poly (610 C)', 'deposit poly thick=0.25 divisions=6')
-        if self.layout == 'cv':
+        if self.layout == 'sd':
+            self.add('# App. B 28-29: POLY photo: the source/drain column has no gate', 'etch poly all')
+        elif self.layout == 'cv':
             self.add('# App. B 28-29: POLY photo: the C-V column is all gate')
         else:
             self.add('# App. B 28-29: POLY photo, poly etch (0.4 um gate)')
@@ -254,11 +265,12 @@ def main():
     for dev in ('nmos', 'pmos'):
         (a.output / f'{dev}.in').write_text(Deck(dev).build())
         (a.output / f'{dev}_cv.in').write_text(Deck(dev, 'cv').build())
+        (a.output / f'{dev}_sd.in').write_text(Deck(dev, 'sd').build())
     meta = {'source': 'process_flows/UCB/baselinerptIV.pdf (CMOS161, App. B; masks from App. C)',
             'gate_length_um': round(GATE[1] - GATE[0], 3), 'width_um': W, 'field': FIELD, 'contacts': CONTACTS,
             'split': SPLIT, 'checkpoints': CHECKPOINTS}
     (a.output / 'process.json').write_text(json.dumps(meta, indent=1) + '\n')
-    print('wrote', *(a.output / f'{d}.in' for d in ('nmos', 'pmos', 'nmos_cv', 'pmos_cv')))
+    print('wrote', *(a.output / f'{d}.in' for d in ('nmos', 'pmos', 'nmos_cv', 'pmos_cv', 'nmos_sd', 'pmos_sd')))
 
 
 if __name__ == '__main__':

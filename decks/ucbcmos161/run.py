@@ -28,8 +28,8 @@ def main():
                    help='SUPREM build (default: suprem4/build/latest, from tools/build_native64.py)')
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--devices', nargs='+', choices=['nmos', 'pmos'], default=['nmos', 'pmos'])
-    p.add_argument('--layout', choices=['transistor', 'cv'], default='transistor',
-                   help='cv: the C-V column (Fig. 10); device folders <device>_cv')
+    p.add_argument('--layout', choices=['transistor', 'cv', 'sd'], default='transistor',
+                   help='cv: the C-V column (Fig. 10), sd: a source/drain column; device folders <device>_<layout>')
     p.add_argument('--through', choices=CHECKPOINTS, default='silicide')
     p.add_argument('--timeout', type=float, default=60000)
     p.add_argument('--resume', type=Path, help='previous run folder (device subfolders) to continue from')
@@ -41,7 +41,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     def run(device):
-        case = device + ('_cv' if a.layout == 'cv' else '')
+        case = device + ('' if a.layout == 'transistor' else f'_{a.layout}')
         d = out / case
         d.mkdir(exist_ok=True)
         text = Deck(device, a.layout).build()
