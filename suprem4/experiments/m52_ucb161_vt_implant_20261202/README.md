@@ -37,3 +37,20 @@ The 2D deck grows 142 A of screen oxide (900 C 40 min dry + 15 min N2).  UCB's o
   (not in the classical Genius model; UCB's own C-V fit used a QM C-V simulator).
 - The NMOS C-V (m36, act.poly 1.6e19) vs Fig. 10: the measured depletion edge is 0.15-0.2 V more negative and the
   minimum lower (1.21 vs 1.40), inversion later; doping, charge and QM are mixed, so it does not fix Vfb alone.
+
+## Quantum confinement (van Dort), `vandort.py`
+
+Genius QDDM (density gradient, `METHOD Type=QDDM`, `DG.Hole=true`) diverges on this device (m54: cold start and
+seeded from the classical equilibrium, both DIVERGED_FUNCTION_DOMAIN); this Genius build has no van Dort option.
+Analytic van Dort (Solid-State Electron. 37, 411 (1994); electron-fitted, holes similar or smaller):
+
+| PMOS variant | Es at Vt (V/cm) | dVt_QM (V) | Vt classical -> with QM (analytic; Genius ~0.02 V less negative) |
+|---|---|---|---|
+| base | 2.45e5 | 0.127 | -0.544 -> -0.671 |
+| trap | 1.82e5 | 0.097 | -0.390 -> -0.488 |
+| trap + 200 A screen | 1.85e5 | 0.097 | -0.399 -> -0.496 |
+| trap + 200 A screen, no channeling tail | 2.09e5 | 0.104 | -0.456 -> -0.560 |
+
+QM is about the size of both devices' |Vt| shortfall (PMOS trap ~0.18, NMOS m43 0.13 V) and raises |Vt| on both,
+as needed; the body effect barely changes.  Published trap + measured screen + QM + (some) channeling suppression
+by the screen gives Vt -0.47 to -0.54 with gamma 0.32-0.34: the remaining physics is all literature, nothing fitted.

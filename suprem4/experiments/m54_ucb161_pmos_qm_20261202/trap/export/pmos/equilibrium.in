@@ -1,0 +1,18 @@
+GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0
+IMPORT TIFFile=device.tif
+CONTACT Type=OhmicContact ID=Source Res=40 Cap=0 Ind=0
+CONTACT Type=OhmicContact ID=Drain Res=40 Cap=0 Ind=0
+CONTACT Type=OhmicContact ID=Gate Res=0 Cap=0 Ind=0
+BOUNDARY Type=OhmicContact ID=Body Res=0 Cap=0 Ind=0
+BOUNDARY Type=InsulatorInterface ID=region_0_to_region_1 QF=1e+10
+BOUNDARY Type=InsulatorInterface ID=region_1_to_region_3 QF=1e+10
+BOUNDARY Type=InsulatorInterface ID=region_1_to_region_4 QF=1e+10
+PMI Region=region_1 Type=Mobility Model=Lucent
+MODEL Region=region_1 Fermi=false DG.Hole=true
+MODEL Region=region_2 Fermi=false
+METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential
+SOLVE Type=EQUILIBRIUM
+METHOD Type=QDDM NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential
+SOLVE Type=EQUILIBRIUM
+EXPORT CGNSFile=equilibrium.cgns VTKFile=equilibrium.vtu
+END
