@@ -65,6 +65,11 @@ Each entry gives what it is used for and where; "local" means a copy is in
   Berkum, Appl. Phys. Lett. 76, 855 (2000), doi:10.1063/1.125607 (`literature/mannino2000.pdf`): BICs gain ~1
   interstitial per clustered B during TED (sink at S > 1e4, weak source later); D_I C_I* = 0.014 cm-1 s-1 at
   600 C (from Cowern et al., PRL 82, 4460 (1999)).
+- **Phosphorus trapping at Si/SiO2 (three-phase segregation):** F. Lau, L. Mader, C. Mazure, Ch. Werner,
+  M. Orlowski, Appl. Phys. A 49, 671 (1989) (`literature/lau1989.pdf`): T_d = T X/(X + beta), T 7e14 cm-2,
+  alpha 1/10, beta 2.1e19 cm-3; Y.-S. Oh, D. E. Ward, IEDM 1998, 509 (`literature/ohward1998.pdf`): kinetic flux,
+  Table 1 (P: h 0.715 exp(-1.75/kT) cm/s, e/a 4e-3 exp(0.37/kT), 6.8e14 cm-2).  Used by the phosphorus trap model
+  (suprem4/src/diffuse/Phosphorus.c P_trap_time; experiments/m50).
 - **Implant damage classes (amorphizing implants, EOR loops):** K. S. Jones, S. Prussin, E. R. Weber, Appl. Phys.
   A 45, 1 (1988) (`literature/jones1988.pdf`): categories I-V (sub-threshold, end-of-range, SPE, clamshell,
   solubility); for the future S/D-implant (>= 1e15) scope, not used in the {311} calibration.

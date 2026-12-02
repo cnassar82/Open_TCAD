@@ -101,3 +101,12 @@ profile, so compare to the SRP value); |net| 0.05 / 0.1 / 0.2 um 1.5e17 / 1.3e17
 7.5e16).  The published trap fixes the well and removes about half of the Vt excess.  Not yet implemented from the
 paper: trapped dopant following the oxidizing interface, the oxide-side flux (P in the screen oxide), a measured
 Cmax; next also the Genius device check (gamma, |Vt| with Qox), NMOS P S/D Rs, CMOS180 blind.
+
+## Lau et al. 1989 cross-check (literature/lau1989.pdf, git-excluded)
+
+Equilibrium pile-up dose (Eq. 14): T_d = T X / (X + beta), X = alpha C_Si + C_ox, T = 7e14 cm-2, alpha = 1/10,
+beta = 2.1e19 cm-3, temperature- and ambient-independent (900-1100 C, SIMS and Auger pile-up doses).  Si side only:
+T_d = 7e14 C / (C + 2.1e20).  Oh & Ward's equilibrium half-filling (e/a) Cmax / (1 - e/a) ~ 7e19 at 850 C and their
+6.8e14 sites agree within ~3x.  The earlier "1.5 eV" guess (C_h 1e18 at 850 C) was ~100x too strong: its better
+gamma is not physical.  Published physics: n-well Rs right, about half of the PMOS Vt excess removed; the rest is
+still open (trapped dose following the oxidizing interface, the SRP / electrical extraction, or the Vt implant).
