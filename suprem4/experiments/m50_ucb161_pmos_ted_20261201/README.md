@@ -86,3 +86,18 @@ A trap that binds strongly at 850-900 C and weakly at the 1000-1100 C well drive
 effect and the well sheet resistance; a constant sink drains the well, a small capacity cannot take the Vt dose.
 The 1.5 eV and C_h(850 C) are guesses, not fits: to be replaced by Lau 1989 / Oh & Ward 1998, then checked on the
 NMOS (P S/D sheet resistance), CMOS180 (blind) and the transistor electricals (PMOS Vt with the measured Qox).
+
+## Oh & Ward 1998 parameters, no tuning (2026-12-01)
+
+Model: Eq. 2 of Oh & Ward (IEDM 1998, 509; literature/ohward1998.pdf, git-excluded), Si side, one species:
+d sigma/dt = h [C (1 - (1 - e/a) sigma/smax) - (e/a)(Cmax/smax) sigma], integrated exactly over each stage at the new
+C, with its Jacobian.  Table 1, phosphorus: h = 0.715 exp(-1.75/kT) cm/s, e/a = 4e-3 exp(0.37/kT), smax = 6.8e14
+cm-2; Cmax = P solid solubility, here an Arrhenius fit 4.8e23 exp(-0.73/kT) (~3.5e20 at 900 C, 1e21 at 1100 C).
+Cards: `phosphorus silicon trap.max=6.8e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37`.
+1D dose balance: 8.0e10 cm-2 trapped vs 6.8e10 lost from the profile integral.
+Full PMOS C-V column from the start: n-well Rs 775 ohm/sq (measured 770; no trap 716); analytic gamma 0.50 / 0.48
+(no trap 0.64 / 0.60; SRP profile 0.35 / 0.36; note the analytic gamma reads ~0.13 high vs Genius for the same
+profile, so compare to the SRP value); |net| 0.05 / 0.1 / 0.2 um 1.5e17 / 1.3e17 / 8.3e16 (SRP 5.7e16 / 6.8e16 /
+7.5e16).  The published trap fixes the well and removes about half of the Vt excess.  Not yet implemented from the
+paper: trapped dopant following the oxidizing interface, the oxide-side flux (P in the screen oxide), a measured
+Cmax; next also the Genius device check (gamma, |Vt| with Qox), NMOS P S/D Rs, CMOS180 blind.

@@ -148,6 +148,11 @@ double *vprt;		/*the partial of the vacancy diffusivity*/
  *									*
  ************************************************************************/
 double p_trap_max = 0.0, p_trap_ch0 = 1.0e17, p_trap_chE = 0.0, p_trap_k = 0.0;
+/* Oh & Ward, IEDM 1998, 509 (enhanced Lau model), on when trap.h.0 > 0 (Si side, one species):
+ *   d sigma/dt = F = h [ C (1 - (1 - r) sigma/smax) - r (Cmax/smax) sigma ],  h = trap.h.0 exp(-trap.h.E/kT),
+ *   r = e/a = trap.r.0 exp(+trap.r.E/kT), Cmax = trap.cmax.0 exp(-trap.cmax.E/kT) (solid solubility).
+ * Table 1, phosphorus: h 0.715 exp(-1.75/kT) cm/s, e/a 4e-3 exp(0.37/kT), smax 6.8e14 cm-2. */
+double p_trap_h0 = 0.0, p_trap_hE = 1.75, p_trap_r0 = 4.0e-3, p_trap_rE = 0.37, p_trap_cmax0 = 4.8e23, p_trap_cmaxE = 0.73;
 
 void P_trap_time( sol, rhsnm, cs )
 int sol;
@@ -173,15 +178,30 @@ struct call_str *cs;
 	c2 = (1.0 / gam) / cs->new_del;
 	c3 = ((1.0 - gam) * (1.0 - gam) / gam) / cs->new_del;
     }
+    {   /* Oh & Ward rate constants at this temperature */ }
     for ( i = 0; i < nn; i++ ) {
 	double C, seq, dseq, s0, sn, ds;
 	if ( L[i] <= 0.0 || nd[i]->mater != Si ) { cs->new[pt][i] = 0.0; continue; }
 	C = cs->new[sol][i] > 0.0 ? cs->new[sol][i] : 0.0;
-	seq = p_trap_max * C / (C + ch);
-	dseq = p_trap_max * ch / ((C + ch) * (C + ch));
 	s0 = (cs->type == BDF) ? cs->mid[pt][i] : cs->old[pt][i];
-	sn = seq + (s0 - seq) * e;
-	ds = (1.0 - e) * dseq;
+	if ( p_trap_h0 > 0.0 ) {
+	    /* d sigma/dt = A - B sigma, A = h C, B = h ((1 - r) C + r Cmax) / smax: exact over the stage at the new C */
+	    double kT = kb * cs->temp, h = p_trap_h0 * exp( -p_trap_hE / kT ), r = p_trap_r0 * exp( p_trap_rE / kT );
+	    double cmax = p_trap_cmax0 * exp( -p_trap_cmaxE / kT ), den, Bk, eb, dt = cs->new_del;
+	    if ( r > 1.0 ) r = 1.0;
+	    den = (1.0 - r) * C + r * cmax;
+	    Bk = h * den / p_trap_max; eb = exp( -Bk * dt );
+	    seq = p_trap_max * C / den;
+	    dseq = p_trap_max * r * cmax / (den * den);
+	    sn = seq + (s0 - seq) * eb;
+	    ds = (1.0 - eb) * dseq + (s0 - seq) * (-dt * eb) * h * (1.0 - r) / p_trap_max;
+	}
+	else {
+	    seq = p_trap_max * C / (C + ch);
+	    dseq = p_trap_max * ch / ((C + ch) * (C + ch));
+	    sn = seq + (s0 - seq) * e;
+	    ds = (1.0 - e) * dseq;
+	}
 	cs->new[pt][i] = sn;
 	a[sol][sol][i] += c1 * L[i] * ds;
 	if ( cs->type == BDF )
@@ -455,6 +475,12 @@ struct par_str *param;
 	if ( is_specified( param, "trap.ch.0" ) ) p_trap_ch0 = get_float( param, "trap.ch.0" );
 	if ( is_specified( param, "trap.ch.E" ) ) p_trap_chE = get_float( param, "trap.ch.E" );
 	if ( is_specified( param, "trap.k" ) ) p_trap_k = get_float( param, "trap.k" );
+	if ( is_specified( param, "trap.h.0" ) ) p_trap_h0 = get_float( param, "trap.h.0" );
+	if ( is_specified( param, "trap.h.E" ) ) p_trap_hE = get_float( param, "trap.h.E" );
+	if ( is_specified( param, "trap.r.0" ) ) p_trap_r0 = get_float( param, "trap.r.0" );
+	if ( is_specified( param, "trap.r.E" ) ) p_trap_rE = get_float( param, "trap.r.E" );
+	if ( is_specified( param, "trap.cmax.0" ) ) p_trap_cmax0 = get_float( param, "trap.cmax.0" );
+	if ( is_specified( param, "trap.cmax.E" ) ) p_trap_cmaxE = get_float( param, "trap.cmax.E" );
     }
     /* electrically active limit in poly (diffuse/active.c poly_activation) */
     if ( is_specified( param, "act.poly" ) ) {
