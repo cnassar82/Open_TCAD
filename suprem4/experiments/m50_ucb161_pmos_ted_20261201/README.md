@@ -65,3 +65,24 @@ enters the phosphorus balance with the stage's time weights (TR / BDF2 / BE) and
   (784 vs 770 ohm/sq) must stay right with the trap on from the start: that bounds trap.max (a sink this strong
   during the 150 min 1100 C drive would take a large part of the 1e13 n-well dose); (4) the trapped-density
   readout in trap_scan.py takes oxide-side nodes.
+
+## Trap from the start of the flow: temperature dependence is required (2026-12-01)
+
+The first full run failed at the n-well oxidation: a mesh sliver (the oxidizing interface 0.1 nm from a silicon
+node at the column edge, motion rejected for every dt; SUPREM4_MOTION_TRACE) -- a geometry-core robustness
+issue exposed by a solution-dependent regrid, not the trap: C_h 1e18 passes the same steps.  Reproducer:
+scratchpad trapox/t.in (trap.max 1e14, trap.ch.0 1e17, trap.k 0.1, PMOS C-V column through the wells).
+
+Full PMOS C-V column (decks/ucbcmos161/run.py --layout cv, CMOS161_EXTRA), gamma and n-well sheet resistance
+(tools/sheet_res.py at the column centre):
+| trap | gamma 1 V / 3 V | n-well Rs | |net| 0.1 / 0.2 / 0.3 um |
+|---|---|---|---|
+| none | 0.64 / 0.60 | 716 | 1.7e17 / 8.8e16 / 7.5e16 |
+| trap.max 1e14, C_h 1e18, no T dependence | 0.42 / 0.39 | 1163 (fails) | 9.8e16 / 5.6e16 / 4.3e16 |
+| trap.max 3e12 (capacity-limited) | 0.59 / 0.55 (fails) | 737 | 1.5e17 / 8.9e16 / 7.4e16 |
+| trap.max 1e14, trap.ch.0 5.4e24, trap.ch.E 1.5 eV (C_h 1e18 at 850 C, 1.7e19 at 1100 C) | 0.43 / 0.41 | 795 | 1.0e17 / 7.2e16 / 6.5e16 |
+| measured / SRP | 0.33-0.40 / 0.31-0.34 | 770 | 6.8e16 / 7.5e16 / 5.2e16 |
+A trap that binds strongly at 850-900 C and weakly at the 1000-1100 C well drives satisfies both the PMOS body
+effect and the well sheet resistance; a constant sink drains the well, a small capacity cannot take the Vt dose.
+The 1.5 eV and C_h(850 C) are guesses, not fits: to be replaced by Lau 1989 / Oh & Ward 1998, then checked on the
+NMOS (P S/D sheet resistance), CMOS180 (blind) and the transistor electricals (PMOS Vt with the measured Qox).
