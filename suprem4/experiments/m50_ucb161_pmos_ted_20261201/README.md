@@ -110,3 +110,12 @@ T_d = 7e14 C / (C + 2.1e20).  Oh & Ward's equilibrium half-filling (e/a) Cmax / 
 6.8e14 sites agree within ~3x.  The earlier "1.5 eV" guess (C_h 1e18 at 850 C) was ~100x too strong: its better
 gamma is not physical.  Published physics: n-well Rs right, about half of the PMOS Vt excess removed; the rest is
 still open (trapped dose following the oxidizing interface, the SRP / electrical extraction, or the Vt implant).
+
+## Trapped dose and the oxidizing interface (checked, no code change)
+
+1D, P 1e17 under 5 nm oxide, Oh & Ward parameters, 30 min N2 + 60 min dry O2 at 1000 C (scratchpad trapox1d):
+the trapped dose grows smoothly through the oxidation and across five geometry-core mesh replacements and node
+removals (3.73e6 -> 3.85e6 per cm across the largest remesh): SUPREM moves the interface node pairs with the
+oxide, so the trapped dopant follows the interface as Oh & Ward assume.  Model choice, documented: when an oxide
+is stripped (Si node no longer faces SiO2) the trapped dose of that node is set to zero, i.e. counted as lost
+with the stripped interface layer.
