@@ -20,3 +20,16 @@ PMOS S/D vertical xj 0.30-0.315 um (Table 8 0.26). Table 8 Delta L is a BSIM lin
 (App. PMOS lint +41 nm/side with toxm 15 nm, NMOS lint -49 nm): weak data, use Vt roll-off.
 Suspect: BF2 P-LDD boron fully mobile (deck uses boron act.tau.0=0 to avoid the activation-kinetics
 Newton stall; no clustering/fluorine), so the LDD spreads too far laterally.
+
+## Cause search: P-LDD lateral spread in the 900 C 30 min TEOS anneal (m56 teos_test/ldd.str, edge.py, B = 2e17 edge)
+| case | edge under gate after TEOS anneal |
+|---|---|
+| as implanted (ldd.str) | 17-19 nm |
+| two.dim, B kinetics off (act.tau.0=0) | 47 nm |
+| two.dim, B kinetics on (new frozen-cap active.c) | 46 nm |
+| fermi, kinetics on | 46 nm (identical: inert anneal, no defect enhancement) |
+| two.dim + Fair boron Dip.0 = 0.41 (SUPREM default 0.76) | 38 nm |
+Not kinetics, not point defects: plain Fermi-enhanced boron diffusion. LDD dose split is right
+(~1/3 of the 1e14 BF2 in the 8 nm gate oxide). UCB's own TSUPREM4 deck (App. C) has the same
+LDD + 900 C 30 min anneal. Activation-kinetics Newton stall fixed (active.c, operator split):
+4 min TEOS repro 92 s / 16 rejects (was 75 rejects, unfinished; kinetics off 165 s / 13).
