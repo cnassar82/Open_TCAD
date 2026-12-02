@@ -454,3 +454,23 @@ S_h 12 (ln sd 3.2: barely determined), D_I C_I* 1.16x at 1000 C, 4.37 eV, Ksurf 
 -12 nm bias (reference fit_lim 17.5 / -1): the buffer makes 800 C too shallow (buffered interstitials reach the
 surface), its 35 -> 180 min growth is half the measured one, 900-950 C barely moves.  A single-S_h buffer is not
 the missing physics.  Reference stays fit_lim.json.
+
+### Reversible {311} clusters (single population): physics right at 800 C, blind set worse (2026-12-01)
+
+Model (Stolk 1997 Eq. 15, `interst ... s311.0`, E_311 1.38 eV), fit `fit.py --cln 0 --s311 --with-lim --with-timing`
+with the TEM {311} decay (Eaglesham / Stolk, 40 keV Si 5e13, 815 and 737 C) as a dataset: `fit_s311.json`.
+- D_I C_I* activation 4.84 eV (Bracht / Gencer-Dunham 4.95 eV; all fixed-rate fits 3.6-4.3), 1.97x at 1000 C;
+  s311.0 2.07e-4 (+-9 %); Ksurf 6.9e-3.  TEM decay 0.20 ln rms.  The scaling from Stolk's TEM temperature
+  dependence (3.8 eV) + E_311 1.38 eV predicted ~5.2 eV before the fit.
+- Fit set: Stolk 0.437 (0.433), Cowern 3e14 0.430 (0.424), 2e13 0.279 (0.299); Packan 0.40, Lim 0.12 (worse).
+  Cowern 800 C 15 min / 4 h 0.412 / 0.442 (0.411 / 0.438): the long 800 C tail is reproduced for the first time;
+  Cowern 900 C 10 / 20 s 0.345 / 0.354 (0.389 / 0.372): the early release is now too slow.
+- Restart: 10 segments vs one anneal 0.012 dec rms, max 0.098 dec (0.026 before): looser, to check.
+- Michel BLIND 26.9 nm rms, -6.7 nm bias (reference 17.5): 800 C 65-180 min within 12 nm and growing with time;
+  900-950 C RTA 15-40 nm shallow; 1000 C 5 s + 800 C 35 min +58 nm (the store survives the RTA).
+Reading: the single cluster population cannot be fast early (many small unstable clusters) and slow late
+(ripened stable ones).  That is the Ostwald-ripening behaviour of Gencer & Dunham, JAP 81, 631 (1997)
+(literature/AHGencer97.pdf): DG_exc(n) = a0 n^0.5 + a1 n^-0.5 (a0 1.76, a1 1.39 eV), C*_n = C_ss exp((DG(n+1)-DG(n))/kT),
+C_ss 7.7e22 exp(-2.22 eV/kT), geometric capture rate, Bracht D_I / C_I*; they also replace the constant surface
+recombination by Agarwal-Dunham oxide segregation (a sink weakening with time) and note that constant-Ksurf,
+no-ripening models give near-linear instead of exponential {311} decay.
