@@ -56,6 +56,10 @@ CONTACTS = [(2.15, 3.35), (5.15, 6.35)]    # 1.2 um holes (their 2.7-3.9, 5.7-6.
 # 80 A, so they deposited 14 A).  Measured Tox 8 nm (Table 8): 42.5 min at 850 C grows ~80 A
 # (CMOS180 calibration: 30 min 65 A, 40 min 77 A, 50 min 89 A).
 GATE_OX_MIN = 42.5
+# experiments: CMOS161_GATE_OX_MIN overrides it; CMOS161_OXIDATION=massoud adds the Massoud dry-oxidation
+# model (suprem4/data/models/oxidation_massoud1985.mod) with its 15 A chemical start oxide
+if _os.environ.get('CMOS161_GATE_OX_MIN'):
+    GATE_OX_MIN = float(_os.environ['CMOS161_GATE_OX_MIN'])
 # Calibrated model set: decks/common/models.py (method, segregation, activation kinetics, act.poly).
 # CMOS161 is its calibration process (2026-11-30, suprem4/doc/ucb_cmos161_benchmark.md).
 # Environment overrides for experiments: CMOS161_METHOD=fermi, CMOS161_MODELS=none,
@@ -99,6 +103,11 @@ class Deck(c180.Deck):
             act[k.strip()] = float(v)
         if os.environ.get('CMOS161_MODELS', '') != 'none':
             self.add(*_models.model_cards(act))
+        if os.environ.get('CMOS161_OXIDATION', '') == 'massoud':
+            mod = _HERE.parents[1] / 'suprem4/data/models/oxidation_massoud1985.mod'
+            self.add('# dry oxidation: Massoud et al. 1985 (oxidation_massoud1985.mod)',
+                     *[l for l in mod.read_text().splitlines() if l.strip() and not l.startswith('#')])
+            self.dry_start_oxide = True
         # extra model cards for experiments: CMOS161_EXTRA="boron silicon /oxide Seg.0=546;..." (later cards win)
         for line in filter(None, (x.strip() for x in os.environ.get('CMOS161_EXTRA', '').split(';'))):
             self.add(f'# experiment: {line}', line)
@@ -201,6 +210,13 @@ class Deck(c180.Deck):
         self.hf('App. B 22.2: 25:1 HF until dewet (sacrificial oxide)', 0.03)
         self.furnace('App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2)',
                      [(40, 900, 'dryo2'), (15, 900, 'nitrogen')])
+        # The run sheet's 900 C 40 min grows ~142 A here; UCB's TSUPREM4 deck (App. C): "simulated 130A
+        # measured 200A", so they deposited 60 A.  Experiment: CMOS161_SCREEN_MAKEUP=<um> deposits the
+        # make-up (0.0058 reaches the measured 200 A); off by default until validated (m52).
+        makeup = float(_os.environ.get('CMOS161_SCREEN_MAKEUP', '0') or 0)
+        if makeup > 0:
+            self.add(f'# screen oxide make-up to the measured 200 A (UCB App. C deposits 60 A)',
+                     f'deposit oxide thick={makeup:g} divisions=2')
         self.checkpoint('screen_oxide')
         if nmos:
             self.implant('bf2', SPLIT['nmos_vt_bf2'], 50, 'App. B 24: NMOS Vt implant (BF2 50 keV, 4e12 for wafers 1-3)')

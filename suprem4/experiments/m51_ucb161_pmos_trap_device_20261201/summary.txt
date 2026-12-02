@@ -1,0 +1,10 @@
+start 21:23
+base process start 21:23
+trap process start 21:23
+base process done 01:29: pmos: PASS 16 checkpoints, 14754 s 
+base sweeps started 01:30
+base done 02:00
+trap process done 03:17: pmos: PASS 16 checkpoints, 21234 s 
+trap sweeps started 03:17
+trap done 03:38
+all done 03:38
