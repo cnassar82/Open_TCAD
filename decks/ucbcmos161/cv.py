@@ -81,8 +81,19 @@ def export(src, out, device, a):
             'CONTACT Type=OhmicContact ID=Gate Res=0 Cap=0 Ind=0',
             'BOUNDARY Type=OhmicContact ID=Body Res=0 Cap=0 Ind=0']
     deck += [f'BOUNDARY Type=InsulatorInterface ID={x}_to_{y} QF={a.qf:g}' for x, y in sorted(pairs)]
+    traps = []   # interface traps: a uniform Dit (cm-2 eV-1) as discrete levels 0.1 eV apart
+    specs = [('Acceptor', *a.dit_acceptor)] if a.dit_acceptor else []
+    specs += [('Donor', *a.dit_donor)] if a.dit_donor else []
+    for kind, dit, lo, hi in specs:
+        n = max(1, round((hi - lo) / 0.1))
+        for k in range(n):
+            e = lo + (k + 0.5) * (hi - lo) / n
+            traps += [f'PMI region={r} type=Trap string<Type>=Interface string<interface>={x}_to_{y} '
+                      f'string<chargetype>={kind} double<IF.Density>={dit * (hi - lo) / n:.4g} double<energy>={e:.3f}'
+                      for x, y in sorted(pairs) for r in (x, y) if r in si]
+    deck += traps
     for r in si + pl:
-        deck.append(f'MODEL Region={r} Fermi={"true" if a.fermi else "false"}')
+        deck.append(f'MODEL Region={r} Fermi={"true" if a.fermi else "false"}' + (' Trap=true' if traps and r in si else ''))
     deck += ['METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential', 'SOLVE Type=EQUILIBRIUM',
              'HOOK Load=vtk']
     # two sweeps from 0 V (separate Genius jobs); every bias point is written as VTK
@@ -203,6 +214,9 @@ def main():
     p.add_argument('--fermi', action='store_true')
     p.add_argument('--poly-active-max', type=float, default=0, help='cap the total active poly doping (cm-3)')
     p.add_argument('--tag', default='', help='output folder suffix')
+    p.add_argument('--dit-acceptor', nargs=3, type=float, metavar=('DIT', 'E_LO', 'E_HI'),
+                   help='acceptor interface traps: DIT cm-2 eV-1 uniform from E_LO to E_HI eV (Genius energy, from Ei)')
+    p.add_argument('--dit-donor', nargs=3, type=float, metavar=('DIT', 'E_LO', 'E_HI'), help='donor interface traps')
     p.add_argument('--export-only', action='store_true')
     p.add_argument('--collect-only', action='store_true', help='recompute C-V from an earlier run')
     p.add_argument('--summary', action='store_true', help='only plot all cv_nmos* results of the run together')

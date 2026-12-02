@@ -257,6 +257,149 @@ PetscReal DDMSolverBase::common_model_voltage() const
 #if PETSC_VERSION_LE(3,1,0)
 #define SNES_DIVERGED_LINE_SEARCH SNES_DIVERGED_LS_FAILURE
 #endif
+
+/* ----------------------------------------------------------------------------
+ * van Dort quantum-confinement band-gap widening (Solid-State Electron. 37, 411 (1994)), Open_TCAD addition.
+ *   dEg = 13/9 beta (eps_si/(4 q kT))^(1/3) |Es|^(2/3) G(d),  G(d) = 2 exp(-a^2)/(1+exp(-2 a^2)),  a = d/lambda
+ * Es: silicon-side field magnitude at the nearest semiconductor/insulator interface node, d: distance to it.
+ * Ec is raised and Ev lowered by dEg (each carrier sees the confinement where it is the surface carrier), through the
+ * per-node band offsets dEcStrain/dEvStrain that the drift-diffusion fluxes already use.  The shift is updated
+ * self-consistently in an outer loop around each converged Newton solve (it changes slowly with the field).
+ * Enabled with GENIUS_VANDORT=1; GENIUS_VANDORT_BETA (eV cm, 4.1e-8), GENIUS_VANDORT_LAMBDA (cm, 2.5e-7),
+ * GENIUS_VANDORT_TOL (eV, 1e-3), GENIUS_VANDORT_MAXIT (8), GENIUS_VANDORT_MATERIALS (comma list, default "Si").
+ * After the first update at a bias point the update is under-relaxed by 0.5: nodes next to heavily doped corners
+ * otherwise wander at the ~1 meV level of Newton's relative convergence.
+ */
+#include <set>
+#include <cstdlib>
+#include "simulation_region.h"
+namespace
+{
+  struct VanDortNode { FVM_Node * node; FVM_Node * surf; double G; double base_c; double base_v; double shift; };
+  struct VanDortState
+  {
+    bool init; bool on; double beta, lambda, tol; int maxit; double where_x, where_y;
+    std::vector<VanDortNode> nodes;
+    std::vector<FVM_Node *> surf;
+    VanDortState(): init(false), on(false), beta(4.1e-8), lambda(2.5e-7), tol(1e-3), maxit(8), where_x(0), where_y(0) {}
+  };
+  VanDortState & vandort_state() { static VanDortState s; return s; }
+
+  double env_or(const char * k, double d) { const char * v = getenv(k); return v ? atof(v) : d; }
+
+  void vandort_init(SimulationSystem & system)
+  {
+    VanDortState & s = vandort_state();
+    if(s.init) return;
+    s.init = true;
+    const char * on = getenv("GENIUS_VANDORT");
+    s.on = on && atoi(on) != 0;
+    if(!s.on) return;
+    s.beta = env_or("GENIUS_VANDORT_BETA", 4.1e-8);
+    s.lambda = env_or("GENIUS_VANDORT_LAMBDA", 2.5e-7);
+    s.tol = env_or("GENIUS_VANDORT_TOL", 1e-3);
+    s.maxit = (int)env_or("GENIUS_VANDORT_MAXIT", 8);
+    std::string mats = getenv("GENIUS_VANDORT_MATERIALS") ? getenv("GENIUS_VANDORT_MATERIALS") : "Si";
+    std::set<std::string> matset;
+    for(std::string::size_type a = 0, b; a <= mats.size(); a = b + 1)
+    { b = mats.find(',', a); if(b == std::string::npos) b = mats.size(); if(b > a) matset.insert(mats.substr(a, b - a)); }
+
+    std::set<const Node *> ins;
+    for(unsigned int r = 0; r < system.n_regions(); ++r)
+    {
+      SimulationRegion * region = system.region(r);
+      if(region->type() != InsulatorRegion) continue;
+      for(SimulationRegion::local_node_iterator it = region->on_local_nodes_begin(); it != region->on_local_nodes_end(); ++it)
+        ins.insert((*it)->root_node());
+    }
+    const double cm = PhysicalUnit::cm, eV = PhysicalUnit::eV;
+    const double dmax = 5.0 * s.lambda * cm;
+    unsigned int nreg = 0;
+    for(unsigned int r = 0; r < system.n_regions(); ++r)
+    {
+      SimulationRegion * region = system.region(r);
+      if(region->type() != SemiconductorRegion || !matset.count(region->material())) continue;
+      ++nreg;
+      std::vector<FVM_Node *> surf;
+      for(SimulationRegion::local_node_iterator it = region->on_local_nodes_begin(); it != region->on_local_nodes_end(); ++it)
+        if(ins.count((*it)->root_node())) surf.push_back(*it);
+      s.surf.insert(s.surf.end(), surf.begin(), surf.end());
+      for(SimulationRegion::local_node_iterator it = region->on_local_nodes_begin(); it != region->on_local_nodes_end(); ++it)
+      {
+        const Node & p = *(*it)->root_node();
+        FVM_Node * best = 0; double bd = dmax;
+        for(unsigned int k = 0; k < surf.size(); ++k)
+        {
+          const Node & q = *surf[k]->root_node();
+          double d = std::sqrt((p(0)-q(0))*(p(0)-q(0)) + (p(1)-q(1))*(p(1)-q(1)) + (p(2)-q(2))*(p(2)-q(2)));
+          if(d < bd) { bd = d; best = surf[k]; }
+        }
+        if(!best) continue;
+        double a2 = (bd / (s.lambda * cm)) * (bd / (s.lambda * cm));
+        VanDortNode v;
+        v.node = *it; v.surf = best; v.G = 2.0 * std::exp(-a2) / (1.0 + std::exp(-2.0 * a2));
+        v.base_c = (*it)->node_data()->dEcStrain(); v.base_v = (*it)->node_data()->dEvStrain(); v.shift = 0.0;
+        s.nodes.push_back(v);
+      }
+    }
+    (void)eV;
+    MESSAGE << "van Dort QM: " << nreg << " region(s), " << s.surf.size() << " interface nodes, " << s.nodes.size()
+            << " nodes within " << 5.0 * s.lambda * 1e7 << " nm, beta " << s.beta << " eV cm, lambda " << s.lambda * 1e7 << " nm\n";
+    RECORD();
+  }
+
+  // update the shifts from the solution in x; returns the largest change (eV)
+  double vandort_update(Vec x, Vec lx, VecScatter scatter, double relax)
+  {
+    VanDortState & s = vandort_state();
+    VecScatterBegin(scatter, x, lx, INSERT_VALUES, SCATTER_FORWARD);
+    VecScatterEnd  (scatter, x, lx, INSERT_VALUES, SCATTER_FORWARD);
+    PetscScalar * lxx;
+    VecGetArray(lx, &lxx);
+    // the field needs the current potential on the surface nodes and their silicon neighbours
+    std::map<FVM_Node *, double> saved;
+    std::map<FVM_Node *, double> field;
+    for(unsigned int k = 0; k < s.surf.size(); ++k)
+    {
+      FVM_Node * n = s.surf[k];
+      if(!saved.count(n)) { saved[n] = n->node_data()->psi(); n->node_data()->psi() = lxx[n->local_offset()]; }
+      for(FVM_Node::fvm_neighbor_node_iterator it = n->neighbor_node_begin(); it != n->neighbor_node_end(); ++it)
+      {
+        FVM_Node * m = it->first;
+        if(!saved.count(m)) { saved[m] = m->node_data()->psi(); m->node_data()->psi() = lxx[m->local_offset()]; }
+      }
+    }
+    const double Vcm = PhysicalUnit::V / PhysicalUnit::cm;
+    for(unsigned int k = 0; k < s.surf.size(); ++k)
+    {
+      VectorValue<PetscScalar> g = s.surf[k]->gradient(POTENTIAL, false);
+      field[s.surf[k]] = g.size() / Vcm;     // V/cm
+    }
+    for(std::map<FVM_Node *, double>::iterator it = saved.begin(); it != saved.end(); ++it)
+      it->first->node_data()->psi() = it->second;
+    VecRestoreArray(lx, &lxx);
+
+    const double eps_si = 11.7 * 8.854187817e-14, q = 1.602176634e-19, kT = 0.025852;   // F/cm, C, eV
+    const double K = 13.0 / 9.0 * s.beta * std::pow(eps_si / (q * 4.0 * kT), 1.0 / 3.0);      // eV (V/cm)^(-2/3)
+    double dmax = 0;
+    for(unsigned int k = 0; k < s.nodes.size(); ++k)
+    {
+      VanDortNode & v = s.nodes[k];
+      double shift = K * std::pow(field[v.surf], 2.0 / 3.0) * v.G;    // eV
+      shift = v.shift + relax * (shift - v.shift);
+      if(std::fabs(shift - v.shift) > dmax)
+      {
+        dmax = std::fabs(shift - v.shift);
+        s.where_x = (*v.node->root_node())(0) / PhysicalUnit::um; s.where_y = (*v.node->root_node())(1) / PhysicalUnit::um;
+      }
+      v.shift = shift;
+      v.node->node_data()->dEcStrain() = v.base_c + shift * PhysicalUnit::eV;
+      v.node->node_data()->dEvStrain() = v.base_v - shift * PhysicalUnit::eV;
+    }
+    return dmax;
+  }
+}
+
 void DDMSolverBase::snes_solve()
 {
   START_LOG("snes_solve()", "DDMSolverBase");
@@ -283,6 +426,23 @@ void DDMSolverBase::snes_solve()
 #endif
     this->diverged_recovery();
     SNESSolve ( snes, PETSC_NULL, x );
+  }
+
+  // van Dort: re-solve until the confinement shift is consistent with the field (outer fixed point)
+  vandort_init(_system);
+  if(vandort_state().on)
+  {
+    SNESGetConvergedReason ( snes,&reason );
+    for(int it = 0; it < vandort_state().maxit && reason > 0; ++it)
+    {
+      double d = vandort_update(x, lx, scatter, it == 0 ? 1.0 : 0.5);
+      MESSAGE << "------> van Dort update " << it << ": max shift change " << d * 1e3 << " meV at ("
+              << vandort_state().where_x << ", " << vandort_state().where_y << ") um\n";
+      RECORD();
+      if(d < vandort_state().tol) break;
+      SNESSolve ( snes, PETSC_NULL, x );
+      SNESGetConvergedReason ( snes,&reason );
+    }
   }
 
 #if defined(HAVE_FENV_H)

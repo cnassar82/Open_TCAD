@@ -75,6 +75,9 @@ if _os.environ.get('CMOS161_GATE_OX_MIN'):
 import models as _models  # noqa: E402
 METHOD = _models.METHOD
 SPLIT = {'nwell_p': 1e13, 'nmos_vt_bf2': 4e12, 'pmos_vt_p': 2e12}   # Table 4, wafers 1-3
+import os as _os
+# CMOS161_NWELL_DOSE: n-well P dose override (e.g. calibrated to the measured well sheet resistance, Table 8)
+SPLIT['nwell_p'] = float(_os.environ.get('CMOS161_NWELL_DOSE', SPLIT['nwell_p']))
 
 
 # C-V layout (Fig. 10, W/L = 100/100 um): the middle of a large gate is one-dimensional, so the cut is

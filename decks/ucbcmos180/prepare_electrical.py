@@ -37,6 +37,10 @@ p.add_argument('--contact-res', nargs='*', default=[], help='device=ohm_um pairs
 # roughness: --mobility-params DN.LSM=4e13
 p.add_argument('--mobility-params', nargs='*', default=[], help='NAME=value pairs')
 p.add_argument('--devices', nargs='+', default=['nmos', 'pmos'])
+# interface traps on every Si/SiO2 interface: a uniform Dit (cm-2 eV-1) from E_LO to E_HI (eV from Ei, Genius
+# convention) as discrete levels 0.1 eV apart, e.g. --dit-acceptor 5e11 0 0.5 (acceptors in the upper half)
+p.add_argument('--dit-acceptor', nargs=3, type=float, metavar=('DIT', 'E_LO', 'E_HI'))
+p.add_argument('--dit-donor', nargs=3, type=float, metavar=('DIT', 'E_LO', 'E_HI'))
 # Boltzmann by default (2026-11-29): with Fermi-Dirac the LOCOS NMOS equilibrium stalls (electron
 # residual ~1e-3; Boltzmann converges in ~25 iterations, Fermi from the Boltzmann solution stalls
 # again); the Table 6 quantities come from non-degenerate channel / depletion regions
@@ -98,8 +102,15 @@ for device in a.devices:
     pairs = {tuple(sorted(o)) for o in own2.values() if len(o) == 2 and {regions[r].mat_id for r in o} == {1, 3}}
     for pr in sorted(pairs):
         deck += f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted(regions[r].name for r in pr))} QF={a.qf:g}\n"
+    specs = ([('Acceptor', *a.dit_acceptor)] if a.dit_acceptor else []) + ([('Donor', *a.dit_donor)] if a.dit_donor else [])
+    for kind, dit, lo, hi in specs:
+        n = max(1, round((hi - lo) / 0.1))
+        for k in range(n):
+            for pr in sorted(pairs):
+                deck += (f"PMI Region={silicon[0]} Type=Trap string<Type>=Interface string<interface>={'_to_'.join(sorted(regions[r].name for r in pr))} "
+                         f"string<chargetype>={kind} double<IF.Density>={dit * (hi - lo) / n:.4g} double<energy>={lo + (k + 0.5) * (hi - lo) / n:.3f}\n")
     mp = ''.join(f' real<{k}>={v}' for k, v in (x.split('=') for x in a.mobility_params))
-    deck += f'PMI Region={silicon[0]} Type=Mobility Model={a.mobility}{mp}\nMODEL Region={silicon[0]} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
+    deck += f'PMI Region={silicon[0]} Type=Mobility Model={a.mobility}{mp}\nMODEL Region={silicon[0]} Fermi={"true" if a.statistics == "fermi" else "false"}' + (' Trap=true' if specs else '') + '\n'
     for r in regions.values():
         if semi and r.mat_id == POLY:
             deck += f'MODEL Region={r.name} Fermi={"true" if a.statistics == "fermi" else "false"}\n'
@@ -108,6 +119,6 @@ for device in a.devices:
     manifest[device] = {'input_structure': str(original.resolve()), 'input_sha256': hashlib.sha256(original.read_bytes()).hexdigest(),
                         'counts': counts, 'gate_work_function_eV': wf, 'contact_res_ohm_um': RC.get(device, 0.0), 'qf_cm2': a.qf, 'merged_silicide': {str(k): v for k, v in merged.items()},
                         'width_um': 1.0, 'assumptions': ['silicide and Al ideal conductors', ('poly gate semiconductor (PolySi, gate depletion)' if semi else 'dual poly, degenerate, no depletion'),
-                                                         f'QF={a.qf:g} cm^-2 (2005 MEDICI decks)', f'{a.mobility} mobility' + (f' ({" ".join(a.mobility_params)})' if a.mobility_params else ''), f'{a.statistics} statistics']}
+                                                         f'QF={a.qf:g} cm^-2 (2005 MEDICI decks)', f'{a.mobility} mobility' + (f' ({" ".join(a.mobility_params)})' if a.mobility_params else ''), f'{a.statistics} statistics'] + [f'{s[0]} Dit {s[1]:g} cm-2 eV-1 from {s[2]:g} to {s[3]:g} eV' for s in specs]}
 (a.output / 'export_manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 print(a.output.resolve())
