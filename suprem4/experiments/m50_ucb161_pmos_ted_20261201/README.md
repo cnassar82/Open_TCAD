@@ -19,3 +19,28 @@ deck's 7 / 30 deg is the table's condition, an assumption); step 35 spacer etch 
 and piranha: implant into ~bare Si.  No process fact explains a shallower S/D tail; suspect the high-dose
 channelling tail of the boron table (MDRANGE with damage dechannels more than Tasch, see
 suprem4/doc/ucb_cmos161_benchmark.md m41).
+
+## What it is instead: the PMOS Vt phosphorus is electrically missing (2026-12-01)
+
+Analytic body effect from 1D channel profiles (gamma = dVt / d sqrt(2phi + Vsb), Tox 8.1 nm):
+ours 0.64 / 0.60, UCB TSUPREM4 0.51 / 0.58, SRP profile 0.35 / 0.36; measured 0.33 / 0.31 (Table 8; 0.40 / 0.34 from
+the transfer curves).  The measured gamma agrees with the SRP profile, not with either simulator.
+
+C-V column variants (|net| at 0.02 / 0.05 / 0.1 / 0.2 / 0.3 um; gamma 1 V / 3 V):
+| variant | profile | gamma |
+|---|---|---|
+| baseline (n-well + P Vt 2e12 30 keV) | 2.8e17 2.4e17 1.7e17 8.8e16 7.5e16 | 0.64 / 0.60 |
+| screen oxide 200 A (UCB measured; ours 144 A) | 2.7e17 2.3e17 1.6e17 8.6e16 7.4e16 | 0.62 / 0.58 |
+| Vt dose x 0.5 | 1.8e17 1.6e17 1.2e17 8.3e16 7.4e16 | 0.51 / 0.48 |
+| Vt dose x 0.25 | 1.3e17 1.2e17 1.0e17 7.9e16 7.3e16 | 0.44 / 0.43 |
+| no Vt implant (n-well only) | 8.4e16 8.3e16 8.0e16 7.6e16 7.2e16 | 0.38 / 0.38 |
+| SRP | 3.6e16 5.7e16 6.8e16 7.5e16 5.2e16 | 0.35 / 0.36 |
+
+The n-well alone matches the SRP from 0.1 to 0.8 um (and the measured well sheet resistance, 784 vs 770 ohm/sq).
+The entire excess is the PMOS Vt phosphorus: >= 75 % of the 2e12 dose is electrically absent in the device;
+the screen oxide accounts for 3 %.  Both simulators keep all of it.  The NMOS (boron channel) gamma matches
+(0.456 / 0.309 vs 0.46 / 0.31): a phosphorus-specific loss.  Missing physics: dopant trapping at the Si/SiO2
+interface (three-phase segregation; Lau et al., Appl. Phys. A 49, 671 (1989); Oh & Ward, IEDM 1998, 509;
+Sentaurus Process 'ThreePhaseSegregation').  SUPREM-IV has only two-phase segregation (Seg, Trn) for P at
+Si/SiO2.  Note: our PMOS |Vt| matches (0.55 V) with the full Vt dose, so its agreement is likely two errors
+cancelling (UCB measured Qox / Dit at step 27.5).
