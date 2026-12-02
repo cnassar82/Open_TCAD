@@ -20,6 +20,8 @@ HERE = Path(__file__).resolve().parent
 import sys
 sys.path.insert(0, str(HERE))
 from build_decks import CHECKPOINTS, Deck
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
+import run_watchdog  # noqa: E402
 
 
 def main():
@@ -75,10 +77,14 @@ def main():
              'input_sha256': hashlib.sha256(text.encode()).hexdigest()}
         try:
             with open(d / 'suprem4.log', 'w') as log:
-                rc = subprocess.run([str(binary), f'{case}.in'], cwd=d, env=env, stdout=log,
-                                    stderr=subprocess.STDOUT, timeout=a.timeout).returncode
+                proc = subprocess.Popen([str(binary), f'{case}.in'], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT)
+                # watchdog (decks/common/run_watchdog.py): stops a mesh blow-up, a hang or a crawl early
+                dog = run_watchdog.start(proc, d / 'suprem4.log') if os.environ.get('SUPREM4_WATCH', '1') != '0' else None
+                rc = proc.wait(timeout=a.timeout)
             r['returncode'], r['timed_out'] = rc, False
+            r['watchdog'] = dog.reason if dog else None
         except subprocess.TimeoutExpired:
+            proc.kill(); proc.wait()
             r['returncode'], r['timed_out'] = None, True
         r['elapsed_seconds'] = time.time() - t0
         expected = CHECKPOINTS[:CHECKPOINTS.index(a.through) + 1]
@@ -87,6 +93,8 @@ def main():
         log_text = (d / 'suprem4.log').read_text(errors='replace')
         r['errors'] = [l for l in log_text.splitlines()
                        if l.startswith(('ERROR', '*** Panic', 'panic')) or 'suprem4 panic:' in l][:20]
+        if r.get('watchdog'):
+            r['errors'].insert(0, 'WATCHDOG: ' + r['watchdog'])
         r['passed'] = r['returncode'] == 0 and not r['missing'] and not r['errors']
         return r
 

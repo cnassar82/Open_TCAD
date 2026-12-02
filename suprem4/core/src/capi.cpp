@@ -677,6 +677,13 @@ extern "C" int suprem_core_geometry_check(const char *in_path, const char *out_p
 // where the profiles are flat.  Fields are transferred with the inventory
 // restoration of every core call.  Returns 1 (mesh written to out_path) or
 // -1 (msg says why; SUPREM keeps its mesh).
+// Material-aware sizing is for the deck's `regrid` command only (geometry_core.c sets it around
+// user_regrid); the automatic regrids (after initialize, after long diffusions) keep the
+// size field taken from the current mesh: the material-aware field there broke the first
+// oxidation (native oxide re-spaced) and coarsened surfaces before implants (2026-12-02, m55).
+static bool g_regrid_material_aware = false;
+extern "C" void suprem_core_regrid_set_material_aware(int on) { g_regrid_material_aware = on != 0; }
+
 extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, double hmax, double scale, double decades,
                                   double coarsen, double hgrad, double hmin, char *msg, int msglen)
 {
@@ -688,10 +695,21 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         if (scale > 0) o.scale = scale;
         if (decades >= 0) o.solution_decades = decades;
         o.coarsen_factor = coarsen;
-        // silicon is regenerated; boundaries, interfaces and thin films keep
-        // their discretization (no film layering, chain vertices unchanged)
+        // material-aware (default, 2026-12-02): silicon sized by its dopant gradients, oxide /
+        // nitride / poly by their local thickness (film_across elements across), chains re-spaced
+        // (curved interfaces may move by 1 % of the local size; inventories are restored).
+        // SUPREM4_REGRID_MATERIAL_AWARE=0: the old regrid (sizes from the current mesh, silicon
+        // regenerated, boundaries / interfaces / films keep their discretization).
+        const char *ma = std::getenv("SUPREM4_REGRID_MATERIAL_AWARE");
+        o.material_aware = g_regrid_material_aware && !(ma && std::string(ma) == "0");
         o.size_mode = "area_si";
-        o.keep_chains = true;
+        o.keep_chains = !o.material_aware;
+        o.coarsen_rel = o.material_aware ? env("SUPREM4_REGRID_CHAIN_REL", 0.01) : 0;
+        o.film_across = env("SUPREM4_REGRID_FILM_ACROSS", o.film_across);
+        o.film_floor = env("SUPREM4_REGRID_FILM_FLOOR", o.film_floor);
+        o.film_thin = env("SUPREM4_REGRID_FILM_THIN", o.film_thin);
+        o.si_surface = env("SUPREM4_REGRID_SI_SURFACE", o.si_surface);
+        o.si_floor = env("SUPREM4_REGRID_SI_FLOOR", o.si_floor);
         o.film_threshold = 0;
         if (hgrad > 1) o.hgrad = hgrad;
         if (hmin > 0) o.solution_floor = hmin;
@@ -708,9 +726,9 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         const Quality qi = measure_quality(in), qo = measure_quality(out);
         write_str(to_str(out), out_path);
         char buf[600];
-        std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s; inventory error %.2g",
+        std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s; inventory error %.2g%s",
                       in.point.size(), out.point.size(), in.triangle.size(), out.triangle.size(),
-                      format_quality(qo).c_str(), tr.max_rel_final);
+                      format_quality(qo).c_str(), tr.max_rel_final, o.material_aware ? "; material-aware" : "");
         (void)qi;
         say(buf);
         return 1;

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 
 namespace suprem_core {
 
@@ -230,6 +231,163 @@ void SizeField::coarsen_to_solution(double decades, double factor)
     }
     for (size_t p = 0; p < size_.size(); ++p)
         if (seen[p] && ok[p] && want[p] > size_[p]) size_[p] = std::min({want[p], factor * size_[p], hmax_});
+}
+
+int SizeField::rebuild_material_aware(double decades, double si_floor, double across, double film_floor, double film_thin,
+                                      double si_surface)
+{
+    const Mesh &m = m_;
+    const int Si = 3;                                   // SUPREM material code of silicon
+    const size_t np = m.point.size();
+    std::vector<double> sz(np, hmax_);
+
+    // silicon: dopant gradients (peaks taken over silicon only)
+    std::vector<double> peak(m.species.size(), 0);
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        if (m.material_of(t) != Si) continue;
+        for (int v : m.triangle[t].v) {
+            const int n = m.node_at(v, Si);
+            if (n < 0) continue;
+            for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], m.node[n].value[s]);
+        }
+    }
+    if (decades > 0)
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            if (m.material_of(t) != Si) continue;
+            const Triangle &tr = m.triangle[t];
+            double var = 0;
+            for (size_t s = 0; s < m.species.size(); ++s) {
+                if (!conserved_species(m.species[s]) || peak[s] <= 0) continue;
+                double floor = 1e-5 * peak[s], lo = 1e300, hi = -1e300;
+                for (int v : tr.v) {
+                    const int n = m.node_at(v, Si);
+                    if (n < 0) continue;
+                    const double l = std::log10(std::max(m.node[n].value[s], floor));
+                    lo = std::min(lo, l); hi = std::max(hi, l);
+                }
+                var = std::max(var, hi - lo);
+            }
+            if (var <= 0) continue;
+            const double area = 0.5 * std::fabs(orient2(m, t));
+            const double h = std::sqrt(4 * area / std::sqrt(3.0)) * decades / var;   // gradient-based target
+            for (int v : tr.v) sz[v] = std::min(sz[v], std::max(si_floor, h));
+        }
+
+    // silicon surface: points on an interface with another material or on the exposed surface keep at
+    // most si_surface, so implants always land on a resolved surface (2026-12-02: without it a regrid
+    // after a long drive-in left ~100 nm surface elements and the next implants lost a third of the dose)
+    if (si_surface > 0)
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            if (m.material_of(t) != Si) continue;
+            const Triangle &tr = m.triangle[t];
+            for (int k = 0; k < 3; ++k) {
+                const int nb = tr.nb[k];
+                const bool surface = nb == EXPOSED || (nb >= 0 && m.material_of(nb) != Si);
+                if (!surface) continue;
+                for (int v : {tr.v[(k + 1) % 3], tr.v[(k + 2) % 3]}) sz[v] = std::min(sz[v], si_surface);
+            }
+        }
+
+    // other materials: local thickness.  Boundary edges of each region with their inward normals.
+    struct Edge { int a, b; double nx, ny; };
+    std::map<int, std::vector<Edge>> edges;             // region -> boundary edges
+    std::vector<char> nonsi(np, 0);
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        if (m.material_of(t) == Si) continue;
+        const Triangle &tr = m.triangle[t];
+        for (int v : tr.v) nonsi[v] = 1;
+        for (int k = 0; k < 3; ++k) {
+            const int nb = tr.nb[k];
+            if (nb >= 0 && m.triangle[nb].region == tr.region) continue;
+            const int a = tr.v[(k + 1) % 3], b = tr.v[(k + 2) % 3], c = tr.v[k];
+            const Point &A = m.point[a], &B = m.point[b], &C = m.point[c];
+            double nx = -(B.y - A.y), ny = B.x - A.x, l = std::hypot(nx, ny);
+            if (l <= 0) continue;
+            nx /= l; ny /= l;
+            if (nx * (C.x - A.x) + ny * (C.y - A.y) < 0) { nx = -nx; ny = -ny; }
+            edges[tr.region].push_back({a, b, nx, ny});
+        }
+    }
+    std::vector<double> thick(np, 1e300);
+    int sized = 0;
+    for (auto &kv : edges) {
+        const std::vector<Edge> &E = kv.second;
+        // vertex normals (sum of the incident edges' inward normals)
+        std::map<int, std::pair<double, double>> vn;
+        for (const Edge &e : E)
+            for (int v : {e.a, e.b}) { auto &q = vn[v]; q.first += e.nx; q.second += e.ny; }
+        // bucket grid over the region's boundary edges for the ray casts
+        double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+        for (const Edge &e : E)
+            for (int v : {e.a, e.b}) {
+                x0 = std::min(x0, m.point[v].x); y0 = std::min(y0, m.point[v].y);
+                x1 = std::max(x1, m.point[v].x); y1 = std::max(y1, m.point[v].y);
+            }
+        const double span = std::max(x1 - x0, y1 - y0) + 1e-12;
+        std::map<int, double> tv;                       // boundary vertex -> thickness
+        for (auto &q : vn) {
+            const int v = q.first;
+            double nx = q.second.first, ny = q.second.second, l = std::hypot(nx, ny);
+            if (l <= 1e-12) continue;
+            nx /= l; ny /= l;
+            const Point &P = m.point[v];
+            double best = 1e300;
+            for (const Edge &e : E) {
+                if (e.a == v || e.b == v) continue;
+                if (e.nx * nx + e.ny * ny > 0) continue;    // only boundaries facing back at the ray
+                const Point &A = m.point[e.a], &B = m.point[e.b];
+                const double dx = B.x - A.x, dy = B.y - A.y;
+                const double den = nx * dy - ny * dx;
+                if (std::fabs(den) < 1e-300) continue;
+                const double s = ((A.x - P.x) * dy - (A.y - P.y) * dx) / den;   // along the ray
+                const double u = ((A.x - P.x) * ny - (A.y - P.y) * nx) / den;   // along the edge
+                if (s > 1e-9 * span && u >= -1e-9 && u <= 1 + 1e-9) best = std::min(best, s);
+            }
+            if (best < 1e300) tv[v] = best;
+        }
+        // every point of the region: the thickness of its nearest boundary vertex
+        std::vector<int> pts;
+        for (int t = 0; t < (int)m.triangle.size(); ++t)
+            if (m.triangle[t].region == kv.first) for (int v : m.triangle[t].v) pts.push_back(v);
+        std::sort(pts.begin(), pts.end()); pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
+        std::vector<std::pair<Point, double>> bv;
+        for (auto &q : tv) bv.push_back({m.point[q.first], q.second});
+        if (bv.empty()) continue;
+        const double cell = std::max(span / 256, 1e-6);
+        std::map<std::pair<int, int>, std::vector<int>> grid;
+        for (int i = 0; i < (int)bv.size(); ++i)
+            grid[{(int)std::floor((bv[i].first.x - x0) / cell), (int)std::floor((bv[i].first.y - y0) / cell)}].push_back(i);
+        for (int p : pts) {
+            const Point &P = m.point[p];
+            const int ci = (int)std::floor((P.x - x0) / cell), cj = (int)std::floor((P.y - y0) / cell);
+            double bd = 1e300, bt = 1e300;
+            for (int r = 0; r <= 300; ++r) {
+                for (int i = ci - r; i <= ci + r; ++i)
+                    for (int j = cj - r; j <= cj + r; ++j) {
+                        if (std::max(std::abs(i - ci), std::abs(j - cj)) != r) continue;
+                        auto it = grid.find({i, j});
+                        if (it == grid.end()) continue;
+                        for (int k : it->second) {
+                            const double d = std::hypot(bv[k].first.x - P.x, bv[k].first.y - P.y);
+                            if (d < bd) { bd = d; bt = bv[k].second; }
+                        }
+                    }
+                if (bd < 1e300 && bd <= r * cell) break;
+            }
+            if (bt < 1e300) thick[p] = std::min(thick[p], bt);
+        }
+    }
+    for (size_t p = 0; p < np; ++p) {
+        if (!nonsi[p] || thick[p] >= 1e300) continue;
+        // thick layers: `across` elements; thin films (below film_thin) one element across, which still
+        // keeps the angle opposite an interface edge below 90 deg (spacing <= 2 x thickness)
+        const double want = std::max(thick[p] / across, std::min(thick[p], film_thin));
+        sz[p] = std::min(sz[p], std::clamp(want, film_floor, hmax_));
+        ++sized;
+    }
+    size_ = sz;
+    finest_ = sz;
+    return sized;
 }
 
 double SizeField::operator()(const Point &p) const

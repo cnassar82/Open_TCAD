@@ -375,9 +375,20 @@ PTR_FNC do_setup;
 	}
 
     }
-    if(negat && getenv("SUPREM4_SOLVE_DIAG"))
+    if(negat && getenv("SUPREM4_SOLVE_DIAG")) {
         fprintf(stderr,"[solve-diag] rejected stage=%s iterations=%d rhs=%.17g previous_rhs=%.17g dt=%.17g\n",
                 label,count,rhs2,lstnm,cs.new_del);
+        /* which species carries the residual, and where (2026-12-02) */
+        for(i = 0; i < cs.nsol; i++) {
+            int jm = -1; double rm = 0;
+            si = cs.sol[i];
+            for(j = 0; j < nn; j++) if (fabs(rhs[si][j]) > rm) { rm = fabs(rhs[si][j]); jm = j; }
+            if (jm >= 0 && rhsnm[si] > 1e-6 * rhs2 * rhs2)
+                fprintf(stderr,"[solve-diag]   imp=%d rhs2=%.4g max|rhs|=%.4g node=%d mat=%d x=%.6f y=%.6f value=%.4g\n",
+                        soltoimp[si], rhsnm[si], rm, jm, mat_nd(jm), cordinate(pt_nd(jm),0)*1e4,
+                        cordinate(pt_nd(jm),1)*1e4, cs.new[si][jm]);
+        }
+    }
     return( negat );
 }
 

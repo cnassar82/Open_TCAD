@@ -335,9 +335,9 @@ int restore_invalid_chains(Geo &g, std::vector<std::vector<int>> original, Remes
 // longer than the target size.  Chain end points and vertices shared with
 // other chains stay.  Chains whose simplification creates an intersection
 // are restored.  Returns the number of removed vertices.
-int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep)
+int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep, double rel)
 {
-    if (tol <= 0) return 0;
+    if (tol <= 0 && rel <= 0) return 0;
     std::unordered_map<int, int> uses;
     for (const Canon &c : g.C)
         for (size_t i = 0; i + 1 < c.pt.size() || i < c.pt.size(); ++i) uses[c.pt[i]]++;
@@ -356,7 +356,8 @@ int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep)
                 Point mid{0.5 * (a.x + b.x), 0.5 * (a.y + b.y)};
                 if (dist(a, b) > std::min({h(a), h(mid), h(b)})) break;
                 bool ok = true;
-                for (size_t k = i + 1; k <= j && ok; ++k) ok = seg_dist(g.P[v[k]], a, b) <= tol;
+                const double tl = std::max(tol, rel * std::min({h(a), h(mid), h(b)}));
+                for (size_t k = i + 1; k <= j && ok; ++k) ok = seg_dist(g.P[v[k]], a, b) <= tl;
                 if (!ok) break;
                 ++j;
             }
@@ -1094,15 +1095,22 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
     if (!size) {
         own = std::make_unique<SizeField>(m, o.size_mode == "min" ? SizeField::FINEST : o.size_mode == "area_si" ? SizeField::AREA_SI : SizeField::AREA, o.scale,
                                           o.hmin, o.hmax);
-        if (o.coarsen_factor > 1 && o.solution_decades > 0) own->coarsen_to_solution(o.solution_decades, o.coarsen_factor);
-        own->adapt_to_solution(o.solution_decades, o.solution_floor);
+        if (o.material_aware) {
+            const double floor = o.solution_floor > 0 ? o.solution_floor : o.si_floor;
+            const int n = own->rebuild_material_aware(o.solution_decades, std::max(floor, o.hmin), o.film_across,
+                                                      o.film_floor, o.film_thin, o.si_surface);
+            rep.notes.push_back("material-aware size field (" + std::to_string(n) + " non-silicon points by thickness)");
+        } else {
+            if (o.coarsen_factor > 1 && o.solution_decades > 0) own->coarsen_to_solution(o.solution_decades, o.coarsen_factor);
+            own->adapt_to_solution(o.solution_decades, o.solution_floor);
+        }
         own->adapt_to_potential(o.device_dpsi);
         size = own.get();
     }
     const SizeField &h = *size;
     Geo g = build_geo(m, b);
     if (!o.keep_chains) {
-        rep.coarsened = coarsen_chains(g, h, o.coarsen_tol, rep);
+        rep.coarsened = coarsen_chains(g, h, o.coarsen_tol, rep, o.coarsen_rel);
         refine_chains(g, h);
     }
     std::vector<int> layer;

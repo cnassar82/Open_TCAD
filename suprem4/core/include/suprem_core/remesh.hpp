@@ -48,6 +48,13 @@ struct RemeshOptions {
     bool keep_chains = false;         // boundary / interface vertices unchanged (regrid: films keep their discretization)
     double coarsen_factor = 0;        // > 1: silicon interiors may coarsen by up to this per remesh (SizeField::coarsen_to_solution)
     double coarsen_tol = 1e-5;        // um; chain vertices may be dropped within this (0: keep all)
+    double coarsen_rel = 0;           // > 0: ... or within this fraction of the local size (regrid, material-aware)
+    bool material_aware = false;      // regrid size field: silicon by dopant gradient, other materials by thickness
+    double film_across = 2.5;         // material-aware: elements across a non-silicon layer
+    double film_floor = 0.002;        // material-aware: smallest non-silicon size (um)
+    double film_thin = 0.02;          // material-aware: layers thinner than this (um) get one element across
+    double si_surface = 0.005;        // material-aware: largest silicon size on interfaces / the exposed surface (um)
+    double si_floor = 0.002;          // material-aware: smallest silicon size when no solution_floor is given (um)
     double film_threshold = 0.04;     // um
     int film_layers = 2;              // layers across a film ...
     double film_min_layer = 0.002;    // ... each at least this thick (um)

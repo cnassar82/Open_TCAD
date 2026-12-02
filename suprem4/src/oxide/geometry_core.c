@@ -322,6 +322,7 @@ int geometry_core_after_geometry(const char *what)
  * like "structure infile=". */
 extern int suprem_core_regrid(const char *in_path, const char *out_path, double hmax, double scale, double decades,
 			      double coarsen, double hgrad, double hmin, char *msg, int msglen) __attribute__((weak));
+extern void suprem_core_regrid_set_material_aware(int on) __attribute__((weak));
 #include "check.h"
 static int regrid_now(double coarsen, const char *why);
 /* the deck's regrid parameters (the automatic regrids use the defaults) */
@@ -342,7 +343,9 @@ int user_regrid(char *par, struct par_str *param)
     rg_hmax = get_float(param, "hmax"); rg_scale = get_float(param, "scale");
     rg_decades = get_float(param, "decades"); rg_hgrad = get_float(param, "hgrad");
     rg_hmin = get_float(param, "hmin");
+    if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(1);
     rc = regrid_now(get_float(param, "coarsen"), "regrid");
+    if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);
     rg_hmax = 0.5; rg_scale = 1.0; rg_decades = 0.25; rg_hgrad = 1.3; rg_hmin = 0.0;
     return rc < 0 ? -1 : 0;
 }

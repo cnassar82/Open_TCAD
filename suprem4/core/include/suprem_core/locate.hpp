@@ -55,6 +55,18 @@ class SizeField {
     // hmax).  Points on boundaries, interfaces and other materials keep
     // their size: geometry resolution is unchanged.
     void coarsen_to_solution(double decades, double factor);
+    // Material-aware regrid size field (2026-12-02), replacing the sizes taken from the old mesh:
+    //  - silicon: hmax, refined where a conserved dopant's gradient asks for it (`decades` per
+    //    element, from the old triangles' variation per unit length), never below si_floor;
+    //  - every other material (oxide, nitride, poly, ...): local thickness / across, at least
+    //    film_floor (one element across films thinner than film_thin); the thickness at a region-boundary vertex is the distance along its inward
+    //    normal to the facing boundary of the same region, inside the region the value of the
+    //    nearest boundary vertex.  Dopant gradients in these materials do not refine them;
+    //  - silicon points on an interface or the exposed surface: at most si_surface;
+    //  - a point shared by several materials takes the smallest of their sizes.
+    // Grading is left to the mesher (hgrad).  Returns the number of non-silicon points sized.
+    int rebuild_material_aware(double decades, double si_floor, double across, double film_floor, double film_thin = 0.02,
+                               double si_surface = 0.005);
     double hmin() const { return hmin_; }
     double hmax() const { return hmax_; }
 

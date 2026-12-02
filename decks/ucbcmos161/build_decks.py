@@ -52,6 +52,14 @@ if _os.environ.get('CMOS161_GATE_L'):
     _L = float(_os.environ['CMOS161_GATE_L']); GATE = (round(4.25 - _L / 2, 4), round(4.25 + _L / 2, 4))
 CONTACTS = [(2.15, 3.35), (5.15, 6.35)]    # 1.2 um holes (their 2.7-3.9, 5.7-6.9; rule E.1): not etched,
                                            # the flow stops at the silicide (MEDICI electrode positions)
+# Long gates (L > 1.3 um, Fig. 18 goes to 2 um, 2026-12-02): the left side stays as at L = 1.3 (gate from 3.6),
+# the drain contact, the right field and the domain move right by L - 1.3, so the spacers keep their clearance
+if _os.environ.get('CMOS161_GATE_L') and float(_os.environ['CMOS161_GATE_L']) > 1.3:
+    _ext = round(float(_os.environ['CMOS161_GATE_L']) - 1.3, 4)
+    GATE = (3.6, round(3.6 + float(_os.environ['CMOS161_GATE_L']), 4))
+    CONTACTS = [CONTACTS[0], (round(CONTACTS[1][0] + _ext, 4), round(CONTACTS[1][1] + _ext, 4))]
+    FIELD = [FIELD[0], (round(FIELD[1][0] + _ext, 4), round(FIELD[1][1] + _ext, 4))]
+    W = round(W + _ext, 4)
 # Gate oxide: the run sheet's 850 C 30 min dry grows ~65 A here (their TSUPREM4: 67 A, measured
 # 80 A, so they deposited 14 A).  Measured Tox 8 nm (Table 8): 42.5 min at 850 C grows ~80 A
 # (CMOS180 calibration: 30 min 65 A, 40 min 77 A, 50 min 89 A).
@@ -115,6 +123,14 @@ class Deck(c180.Deck):
     def note(self, text):
         if self.device == 'nmos':
             self.add(*[f'#| {line}' if line else '#|' for line in dedent(text).strip('\n').splitlines()])
+
+    def implant(self, ion, dose, energy, src, **kw):
+        # CMOS161_SAVE_PRE_IMPLANT=1: the structure right before every implant (pre_implant_<n>_<ion>.str),
+        # to check the screening layers against the run sheet (2026-12-02); off by default
+        if _os.environ.get('CMOS161_SAVE_PRE_IMPLANT'):
+            self._n_impl = getattr(self, '_n_impl', 0) + 1
+            self.add(f'structure outfile=pre_implant_{self._n_impl}_{ion}.str')
+        super().implant(ion, dose, energy, src, **kw)
 
     def checkpoint(self, name):
         self.add(f'structure outfile={name}.str')
@@ -208,11 +224,16 @@ class Deck(c180.Deck):
         nmos = self.device == 'nmos'
         self.furnace('App. B 21.3: sacrificial oxide 250 A (900 C 40 min dry, no N2)', [(40, 900, 'dryo2')])
         self.hf('App. B 22.2: 25:1 HF until dewet (sacrificial oxide)', 0.03)
-        self.furnace('App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2)',
-                     [(40, 900, 'dryo2'), (15, 900, 'nitrogen')])
+        # CMOS161_SCREEN_OX_MIN (experiment): 72 min grows the measured 200 A here (1D: 40 / 60 / 70 / 80 min ->
+        # 140 / 179 / 196 / 213 A; m53); off (40) by default until validated
+        scr = float(_os.environ.get('CMOS161_SCREEN_OX_MIN', '40') or 40)
+        self.furnace(f'App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2; {scr:g} min here)',
+                     [(scr, 900, 'dryo2'), (15, 900, 'nitrogen')])
         # The run sheet's 900 C 40 min grows ~142 A here; UCB's TSUPREM4 deck (App. C): "simulated 130A
         # measured 200A", so they deposited 60 A.  Experiment: CMOS161_SCREEN_MAKEUP=<um> deposits the
-        # make-up (0.0058 reaches the measured 200 A); off by default until validated (m52).
+        # make-up (0.0058 reaches the measured 200 A); off by default until validated (m52).  The deposited
+        # layer on the grown oxide broke the geometry core's isotropic HF etch on the PMOS (m53 etch_repro):
+        # prefer CMOS161_SCREEN_OX_MIN.
         makeup = float(_os.environ.get('CMOS161_SCREEN_MAKEUP', '0') or 0)
         if makeup > 0:
             self.add(f'# screen oxide make-up to the measured 200 A (UCB App. C deposits 60 A)',
