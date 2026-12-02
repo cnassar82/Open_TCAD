@@ -81,6 +81,8 @@ double cl_mmax = 0.0, cl_sh = 1.0e4, cl_kex = 0.0;   /* interstitials bound per 
 						   exchanged at rate cl.kex (1/s; 0 = local equilibrium) -- Mannino 2000 */
 double act_dt = 0.0;
 int act_kinetic = 0;
+static double *aeq_old[MAXIMP];     /* equilibrium active at the stored state of the current step */
+static int aeq_n[MAXIMP], aeq_nn[MAXIMP];
 
 int active_sol_of( int imp )
 {
@@ -95,7 +97,7 @@ int active_sol_of( int imp )
 
 static void transient_activation( int imp, int j, int simple, float temp, double **chem, double **active )
 {
-    double tau, g, th, a_eq, prev, slow_eq, slow_prev, a;
+    double tau, g, th, a_eq, prev, a;
     int i, ja = active_sol_of( imp ), ks[3], k;
 
     if ( act_tau0[imp] <= 0.0 || !act_kinetic || ja < 0 ) return;
@@ -103,19 +105,48 @@ static void transient_activation( int imp, int j, int simple, float temp, double
     g = act_dt > 0.0 ? 1.0 - exp( -act_dt / tau ) : 0.0;
     th = act_thresh[imp];
     ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
+    /* (2026-12-02, operator split) The relaxation is done once per time step, not inside Newton.  The
+     * old-state evaluation of each step (act_dt = 0, time.c) stores the equilibrium active value a_old;
+     * every later evaluation of that step uses the cap frozen from the stored state,
+     *     cap = th + s_prev + (s_old - s_prev) g,   s = max(active - th, 0),
+     * which no longer depends on the Newton iterate.  Activating nodes (s_prev <= s_old) take
+     * a = smooth-min(a_eq(C), cap) (softplus, width 1 % of cap): smooth, slope 1 below the cap.
+     * Deactivating nodes (s_prev > s_old) keep their inactive fraction: a = cap C / C_old.
+     * The earlier in-Newton forms (sharp, then softplus split with a moving cap) stalled Newton in the
+     * CMOS161 PMOS TEOS anneal (BF2 LDD boron ~1e19-5e19, m56 teos_test: 75 rejected steps / 4 min). */
+    if ( act_dt == 0.0 ) {
+	if ( aeq_n[imp] < nn ) { free( aeq_old[imp] ); aeq_n[imp] = nn + 1000; aeq_old[imp] = (double *) calloc( aeq_n[imp], sizeof(double) ); }
+	for(i = 0; i < nn; i++) aeq_old[imp][i] = active[j][i];
+	aeq_nn[imp] = nn;
+    }
     for(i = 0; i < nn; i++) {
-	double f = 1.0;
+	double f, w, u, sp, cap, cold, s_prev, s_old, aold;
 	if ( mat_nd(i) != Si ) continue;   /* poly: act.poly (poly_activation) */
 	a_eq = active[j][i];
-	if ( a_eq > th ) {                                /* slow part above act.thresh */
-	    prev = nd[i]->sol[ja];
-	    slow_eq = a_eq - th;
-	    slow_prev = prev > th ? prev - th : 0.0;
-	    a = th + slow_prev + (slow_eq - slow_prev) * g;
-	    if ( a > chem[j][i] ) a = chem[j][i];
-	    f = g;
-	} else
-	    a = a_eq;
+	prev = nd[i]->sol[ja];
+	aold = (aeq_nn[imp] == nn && aeq_old[imp] != NULL) ? aeq_old[imp][i] : a_eq;
+	s_prev = prev > th ? prev - th : 0.0;
+	s_old = aold > th ? aold - th : 0.0;
+	cap = th + s_prev + (s_old - s_prev) * g;
+	if ( s_prev > s_old ) {                              /* deactivating: frozen inactive fraction */
+	    cold = nd[i]->sol[j];
+	    f = cold > 0.0 ? cap / cold : 0.0;
+	    if ( f > 1.0 ) f = 1.0;
+	    a = f * chem[j][i];
+	    active[j][i] = a;
+	    if ( !simple )
+		for(k = 0; k < 3; k++)
+		    if ( ks[k] >= 0 && dact[j][ks[k]] != NULL && (k == 0 || ks[k] != j) )
+			dact[j][ks[k]][i] = (k == 0) ? f : 0.0;
+	    continue;
+	}
+	w = 0.01 * cap;
+	u = (cap - a_eq) / w;
+	sp = u > 40.0 ? cap - a_eq : (u < -40.0 ? 0.0 : w * log1p( exp(u) ));
+	a = cap - sp;                                        /* smooth min(a_eq, cap) */
+	f = u > 40.0 ? 1.0 : (u < -40.0 ? 0.0 : 1.0 / (1.0 + exp(-u)));
+	if ( a > chem[j][i] ) a = chem[j][i];
+	if ( a < 0.0 ) a = 0.0;
 	active[j][i] = a;
 	if ( !simple && f != 1.0 )
 	    for(k = 0; k < 3; k++)
