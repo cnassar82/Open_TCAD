@@ -70,6 +70,7 @@ DOPANTS = {
     27: "I311",
     28: "BoronClustered",
     29: "BoronClusterInterstitials",
+    30: "PhosphorusTrapped",
     31: "Beryllium",
     32: "BerylliumActive",
     33: "Magnesium",

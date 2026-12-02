@@ -219,6 +219,20 @@ int sol;
 double *rhsnm;
 struct call_str *cs;
 {
+    extern double p_trap_max; extern void P_trap_time();
+    if ( p_trap_max > 0.0 && soltoimp[sol] == P && imptosol[PTRP] != -1 ) {
+	time_val_core( sol, rhsnm, cs );
+	P_trap_time( sol, rhsnm, cs );   /* phosphorus trapped at Si/SiO2 (diffuse/Phosphorus.c) */
+	return;
+    }
+    time_val_core( sol, rhsnm, cs );
+}
+
+time_val_core( sol, rhsnm, cs )
+int sol;
+double *rhsnm;
+struct call_str *cs;
+{
     register int i;
     double cpl;
     double gam, igam;

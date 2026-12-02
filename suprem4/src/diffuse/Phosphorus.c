@@ -12,6 +12,7 @@
 
 #include <stdio.h>
 #include <math.h>
+#include <stdlib.h>
 #include "global.h"
 #include "constant.h"
 #include "geom.h"
@@ -129,6 +130,74 @@ double *vprt;		/*the partial of the vacancy diffusivity*/
 
 
 
+
+
+/************************************************************************
+ *									*
+ *	P_trap_time() - phosphorus trapped at the Si/SiO2 interface	*
+ *  (2026-12-01).  Three-phase segregation (Lau et al., Appl. Phys. A	*
+ *  49, 671 (1989); Oh & Ward, IEDM 1998, 509; Sentaurus Process	*
+ *  'ThreePhaseSegregation') in its local-equilibrium (Langmuir) limit:	*
+ *  an electrically inactive interface layer of trap.max sites/cm2 on	*
+ *  the silicon side, sigma_eq = trap.max C / (C + C_h), C_h = trap.ch.0	*
+ *  exp(-trap.ch.E / kT), relaxed at rate trap.k (1/s; 0 = equilibrium)	*
+ *  from the stage's start value.  The interface length of each silicon	*
+ *  node comes from the boundary list; the stored dose L sigma enters	*
+ *  the phosphorus balance with the stage's time weights:		*
+ *  d(C A + L sigma)/dt = transport.  Off by default (trap.max = 0).	*
+ *									*
+ ************************************************************************/
+double p_trap_max = 0.0, p_trap_ch0 = 1.0e17, p_trap_chE = 0.0, p_trap_k = 0.0;
+
+void P_trap_time( sol, rhsnm, cs )
+int sol;
+double *rhsnm;
+struct call_str *cs;
+{
+    int i, k, pt = imptosol[PTRP];
+    double *L, ch, e, c1, c2 = 0.0, c3 = 0.0, gam;
+    if ( pt < 0 ) return;
+    L = (double *) calloc( nn, sizeof(double) );
+    for ( k = 0; k < bcnum; k++ ) {   /* silicon-side interface length of every Si/SiO2 node pair */
+	int m0 = bval[k].mat[0], m1 = bval[k].mat[1];
+	if ( m0 == Si && m1 == SiO2 ) L[bval[k].nx[0]] += bval[k].cpl;
+	else if ( m1 == Si && m0 == SiO2 ) L[bval[k].nx[1]] += bval[k].cpl;
+    }
+    ch = p_trap_ch0 * exp( -p_trap_chE / (kb * cs->temp) );
+    e = p_trap_k > 0.0 ? exp( -p_trap_k * cs->new_del ) : 0.0;
+    if ( cs->type == TR ) c1 = 2.0 / cs->new_del;
+    else if ( cs->type == BE ) c1 = 1.0 / cs->new_del;
+    else {   /* BDF2: same weights as the generic time term */
+	gam = cs->old_del / ( cs->new_del + cs->old_del );
+	c1 = (2.0 - gam) / cs->new_del;
+	c2 = (1.0 / gam) / cs->new_del;
+	c3 = ((1.0 - gam) * (1.0 - gam) / gam) / cs->new_del;
+    }
+    for ( i = 0; i < nn; i++ ) {
+	double C, seq, dseq, s0, sn, ds;
+	if ( L[i] <= 0.0 || nd[i]->mater != Si ) { cs->new[pt][i] = 0.0; continue; }
+	C = cs->new[sol][i] > 0.0 ? cs->new[sol][i] : 0.0;
+	seq = p_trap_max * C / (C + ch);
+	dseq = p_trap_max * ch / ((C + ch) * (C + ch));
+	s0 = (cs->type == BDF) ? cs->mid[pt][i] : cs->old[pt][i];
+	sn = seq + (s0 - seq) * e;
+	ds = (1.0 - e) * dseq;
+	cs->new[pt][i] = sn;
+	a[sol][sol][i] += c1 * L[i] * ds;
+	if ( cs->type == BDF )
+	    rhs[sol][i] -= c1 * L[i] * sn - c2 * L[i] * cs->mid[pt][i] + c3 * L[i] * cs->old[pt][i];
+	else
+	    rhs[sol][i] -= c1 * L[i] * ( sn - cs->old[pt][i] );
+    }
+    for ( rhsnm[sol] = 0.0, i = 0; i < nn; i++ ) rhsnm[sol] += rhs[sol][i] * rhs[sol][i];
+    if ( getenv("SUPREM4_TRAP_DIAG") ) {
+	int nl = 0; double sl = 0, dose = 0, smax = 0;
+	for ( i = 0; i < nn; i++ ) if ( L[i] > 0 && nd[i]->mater == Si ) { nl++; sl += L[i]; dose += L[i] * cs->new[pt][i]; if ( cs->new[pt][i] > smax ) smax = cs->new[pt][i]; }
+	fprintf( stderr, "[trap] type %d dt %.3g T %.1f bcnum %d Si/SiO2 nodes %d length %.4g cm trapped %.4g per cm (max sigma %.3g) C_h %.3g\n",
+		 cs->type, cs->new_del, cs->temp - 273.15, bcnum, nl, sl, dose, smax, ch );
+    }
+    free( L );
+}
 
 
 /************************************************************************
@@ -381,6 +450,11 @@ struct par_str *param;
 	if ( is_specified( param, "act.tau.0" ) ) act_tau0[P] = get_float( param, "act.tau.0" );
 	if ( is_specified( param, "act.tau.E" ) ) act_tauE[P] = get_float( param, "act.tau.E" );
 	if ( is_specified( param, "act.thresh" ) ) act_thresh[P] = get_float( param, "act.thresh" );
+	/* phosphorus trapped at the Si/SiO2 interface (P_trap_time) */
+	if ( is_specified( param, "trap.max" ) ) p_trap_max = get_float( param, "trap.max" );
+	if ( is_specified( param, "trap.ch.0" ) ) p_trap_ch0 = get_float( param, "trap.ch.0" );
+	if ( is_specified( param, "trap.ch.E" ) ) p_trap_chE = get_float( param, "trap.ch.E" );
+	if ( is_specified( param, "trap.k" ) ) p_trap_k = get_float( param, "trap.k" );
     }
     /* electrically active limit in poly (diffuse/active.c poly_activation) */
     if ( is_specified( param, "act.poly" ) ) {

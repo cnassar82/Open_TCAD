@@ -44,3 +44,24 @@ interface (three-phase segregation; Lau et al., Appl. Phys. A 49, 671 (1989); Oh
 Sentaurus Process 'ThreePhaseSegregation').  SUPREM-IV has only two-phase segregation (Seg, Trn) for P at
 Si/SiO2.  Note: our PMOS |Vt| matches (0.55 V) with the full Vt dose, so its agreement is likely two errors
 cancelling (UCB measured Qox / Dit at step 27.5).
+
+## Phosphorus interface trapping model, first version (2026-12-01)
+
+Model (suprem4/src/diffuse/Phosphorus.c P_trap_time, species PTRP = 30, cards `phosphorus silicon trap.max
+trap.ch.0 trap.ch.E trap.k`, off by default; identical results when off): trapped areal density sigma on the
+Si interface nodes, Langmuir equilibrium trap.max C/(C + C_h), relaxed at rate trap.k; the stored dose L sigma
+enters the phosphorus balance with the stage's time weights (TR / BDF2 / BE) and its Jacobian.
+- The equilibrium form (trap.k = 0) is too stiff: the interface node holds ~1e-3 of the trap's demand, Newton
+  overshoots negative and the trap barely fills.  Use the kinetic form.
+- 1D check (P 1e17 under oxide, 900 C 10 min, trap.k 1e-3 ... 1e-1): the trap acts as a perfect sink limited
+  by phosphorus diffusion: 8.8e10 cm-2 trapped vs 2 C sqrt(D t / pi) = 8.7e10; inventory balances.
+- CMOS161 PMOS C-V column, trap from the screen oxide on (trap.max 1e14, C_h 1e17, trap.k 0.1; restart from the
+  screen_oxide checkpoint): |net| 2.9e16 / 5.5e16 / 1.1e17 / 1.2e17 at 10 / 20 / 50 / 100 nm (SRP 2.8e16 /
+  3.6e16 / 5.7e16 / 6.8e16), gamma 0.64 -> 0.46 (measured 0.33-0.40).  With the Vt implant's own TED (plus.n)
+  added: worse (0.55), the store pushes the phosphorus away from the sink.
+- Open: (1) the trap from the start of the flow fails at the first n-well oxidation (retry budget at t = 105 s):
+  the moving, oxidizing interface (consumed interface nodes, their trapped dose, new interface nodes) is not
+  handled; (2) parameters are placeholders until Lau 1989 / Oh & Ward 1998; (3) the n-well sheet resistance
+  (784 vs 770 ohm/sq) must stay right with the trap on from the start: that bounds trap.max (a sink this strong
+  during the 150 min 1100 C drive would take a large part of the 1e13 n-well dose); (4) the trapped-density
+  readout in trap_scan.py takes oxide-side nodes.

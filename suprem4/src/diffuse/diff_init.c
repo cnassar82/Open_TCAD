@@ -99,7 +99,7 @@ diffuse_init()
 	case Sxx: case Syy: case Sxy: case GRN:
 	case iBea: case iMga: case iSea: case iSia: case iSna:
 	case iGea: case iZna: case iCa: case iGa:
-	case V: case I: case O2: case H2O: case T: case I311: case BCL: case BCLI: case Psi:
+	case V: case I: case O2: case H2O: case T: case I311: case BCL: case BCLI: case PTRP: case Psi:
 		break;
 
 	/*the rest are mobile diffusers*/
@@ -348,6 +348,15 @@ diffuse_init()
     impur[BCLI].algebc = NULL;
     impur[BCLI].time_val = NULL;
     impur[BCLI].block_set = IVblock_set;
+    /*phosphorus trapped at the Si/SiO2 interface: pseudo variable, updated in diffuse/Phosphorus.c P_trap_time*/
+    impur[PTRP].diff_coeff = NULL;
+    impur[PTRP].boundary = NULL;
+    impur[PTRP].coupling = NULL;
+    impur[PTRP].active = NULL;
+    SET_FLAGS(PTRP, PSEUDO);
+    impur[PTRP].algebc = NULL;
+    impur[PTRP].time_val = NULL;
+    impur[PTRP].block_set = IVblock_set;
 
     /*Gold*/
     impur[Au].diff_coeff = Audiff_coeff;
