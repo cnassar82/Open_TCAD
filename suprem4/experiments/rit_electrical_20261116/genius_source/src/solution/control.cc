@@ -224,7 +224,15 @@ int SolverControl::mainloop()
       this->do_hook( c );
 
     if(c.key() == "SOLVE")
-      this->do_solve( c );
+    {
+      // (2026-12-02) a failed solve stops the deck: later SOLVE/EXPORT cards would run on, and
+      // export, a diverged state, and the process exited 0
+      if ( this->do_solve( c ) != 0 )
+      {
+        MESSAGE<<"ERROR: SOLVE failed; the remaining cards are skipped.\n"; RECORD();
+        return 1;
+      }
+    }
 
     if(c.key() == "EXPORT")
       this->do_export( c );
@@ -1269,7 +1277,7 @@ int SolverControl::do_solve( const Parser::Card & c )
     }
 
     solver->create_solver();
-    solver->solve();
+    int ierr = solver->solve();
     solver->destroy_solver(); // hooks are deleted here
 
     {
@@ -1282,6 +1290,7 @@ int SolverControl::do_solve( const Parser::Card & c )
 
     delete solver;
 
+    if (ierr) return ierr;
   }
 
   return 0;

@@ -26,7 +26,8 @@ FACTOR = re.compile(r"\{\{(" + NAME + r")=(" + NUMBER + r")\}\}")
 FAILURE = re.compile(
     r"errors detected on command input|suprem4 panic:|No mesh defined|"
     r"not a valid command|\bERROR:|bad initial grid|Newton convergence failed|"
-    r"runtime error:|AddressSanitizer:|Giving up|Failed in the first step|:\s*command not found\s*$", re.I
+    r"runtime error:|AddressSanitizer:|Giving up|Failed in the first step|:\s*command not found\s*$|"
+    r"SNES_DIVERGED_|\bDIVERGED_[A-Z_]+|give up tring|SOLVE failed", re.I
 )
 MPI_WARNING = re.compile(r"\bUCX\s+WARN\b")
 ARTIFACTS = {".str", ".vtu", ".csv", ".dat", ".tsv", ".cgns", ".log", ".sol", ".json", ".txt",

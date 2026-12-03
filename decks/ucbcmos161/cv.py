@@ -233,7 +233,12 @@ def main():
                 print(dev, 'genius rc', run(out))
             vg, q = collect(out, 0.5)
             c = plot(out, dev, vg, q)
-            print(dev, 'C(-4 V) %.3f  C(min) %.3f at %.2f V  C(+4 V) %.3f fF/um2' % (c[0], c.min(), vg[np.argmin(c)], c[-1]))
+            # (2026-12-02) label the ends +-vmax only if the sweep reached them (a diverged sweep ends early)
+            lo, hi = float(np.min(vg)), float(np.max(vg))
+            lab = lambda v, ok: f'C({v:+g} V)' if ok else f'C({v:+.2f} V, sweep incomplete)'
+            print(dev, '%s %.3f  C(min) %.3f at %.2f V  %s %.3f fF/um2' % (
+                lab(lo if lo > -a.vmax + 1e-6 else -a.vmax, lo <= -a.vmax + 1e-6), c[0], c.min(), vg[np.argmin(c)],
+                lab(hi if hi < a.vmax - 1e-6 else a.vmax, hi >= a.vmax - 1e-6), c[-1]))
 
 
 if __name__ == '__main__':
