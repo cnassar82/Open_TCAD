@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from deck_report import checkpoint_figure
-from ui_theme import code_widget, fit_window, px, style_table
+from ui_theme import code_widget, figure_canvas, fit_window, px, style_table
 
 
 OUTPUT = re.compile(r"""\boutfile\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", re.I)
@@ -208,11 +208,10 @@ class ProcessInspector:
                       padding=px(20)).pack(anchor="nw")
             return
         try:
-            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
             from doping import load_structure
 
             figure = checkpoint_figure([load_structure(path) for path in paths])
-            self.canvas = FigureCanvasTkAgg(figure, master=self.preview)
+            self.canvas = figure_canvas(figure, self.preview)
             self.canvas.draw()
             self.canvas.get_tk_widget().pack(fill="both", expand=True)
         except (ImportError, OSError, ValueError, RuntimeError) as error:

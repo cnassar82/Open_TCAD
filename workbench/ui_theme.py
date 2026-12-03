@@ -173,6 +173,20 @@ def apply_theme(root):
     theme.configure("TSeparator", background=EDGE)
 
 
+def figure_canvas(figure, master):
+    """FigureCanvasTkAgg with its HiDPI pixel ratio set before the widget maps.
+
+    Matplotlib applies the ratio on <Map>, after the first resize, which leaves
+    the figure larger than the widget when the window size is fixed."""
+    import sys
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+    canvas = FigureCanvasTkAgg(figure, master=master)
+    if sys.platform.startswith("linux") and hasattr(canvas, "_set_device_pixel_ratio"):
+        canvas._set_device_pixel_ratio(canvas.get_tk_widget().winfo_fpixels("1i") / 96)
+    return canvas
+
+
 def menu_widget(parent):
     return tk.Menu(parent, tearoff=False, background=PANEL, foreground=FG,
                    activebackground=SELECTION, activeforeground=FG,

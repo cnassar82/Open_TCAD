@@ -36,7 +36,7 @@ from setup_wizard import MaskWizard, StructureWizard
 from ui_theme import (
     BG, CODE_GUTTER, CODE_MUTED, CURVES, EDGE, ERROR, FG, MUTED, PANEL,
     SELECTION, SUCCESS, SYNTAX, TINT, WARNING, apply_theme, code_widget, menu_widget,
-    style_table, fit_window, has_scalable_fonts, px,
+    style_table, figure_canvas, fit_window, has_scalable_fonts, px,
 )
 
 DECKS = ROOT / "decks"
@@ -273,6 +273,7 @@ class Workbench:
         cases.pack(side="right", padx=px(6))
         case_menu = menu_widget(cases)
         case_menu.add_command(label="Open response table", command=self.view_flow_results)
+        case_menu.add_command(label="Analyze responses", command=self.analyze_flow)
         case_menu.add_command(label="Export response CSV", command=self.export_study)
         case_menu.add_command(label="Plot VT versus dose (implant study)", command=self.plot_study)
         case_menu.add_command(label="Rerun failed or canceled cases", command=self.retry_flow)
@@ -1259,6 +1260,21 @@ class Workbench:
         ttk.Label(window, padding=px(12, 0, 12, 8), text="Double-click a case to inspect its artifacts.",
                   style="Muted.TLabel").pack(anchor="w")
 
+    def analyze_flow(self):
+        key, _ = self.selected_case()
+        if key is None or not self.batches[key].get("flow"):
+            self.status.set("Select a process-to-device DOE run to analyze.")
+            return
+        source = RUNS / key / FLOW_RESULTS
+        if not source.is_file():
+            self.status.set("The DOE will publish its table after the first case advances.")
+            return
+        try:
+            from doe_analysis import AnalysisWindow
+            AnalysisWindow(self, source, self.batches[key].get("title", key))
+        except (ImportError, OSError, ValueError) as error:
+            self.error(error)
+
     def export_study(self):
         key, _ = self.selected_case()
         if key is None or not self.batches[key].get("study"):
@@ -1282,7 +1298,7 @@ class Workbench:
     def plot_curves(self, title, sources, axes=None, measurement=None, *,
                     tables=None, extraction=True, pick_point=None):
         try:
-            from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+            from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
             from matplotlib.figure import Figure
 
             if tables is None:
@@ -1323,15 +1339,15 @@ class Workbench:
 
         fig = Figure(facecolor=BG, layout="constrained")
         ax = fig.add_subplot()
-        plot = FigureCanvasTkAgg(fig, master=window)
-        plot.get_tk_widget().pack(side="top", fill="both", expand=True)
+        plot = figure_canvas(fig, window)
         toolbar = NavigationToolbar2Tk(plot, window, pack_toolbar=False)
         toolbar.configure(background=TINT)
         for child in toolbar.winfo_children():
             child.configure(background=TINT)
             if isinstance(child, (tk.Button, tk.Checkbutton)):
                 child.configure(activebackground=SELECTION)
-        toolbar.pack(fill="x")
+        toolbar.pack(side="bottom", fill="x")
+        plot.get_tk_widget().pack(side="top", fill="both", expand=True)
         scale = tk.BooleanVar(window, value=False)
         if pick_point is not None:
             def select_point(event):

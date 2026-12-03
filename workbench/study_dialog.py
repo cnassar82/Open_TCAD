@@ -9,9 +9,10 @@ from types import SimpleNamespace
 
 from electrical import MEASUREMENTS
 from electrical_wizard import ElectricalWizard
-from implant_study import MARKER, OUTPUT, factor_source, flow_cases, test_entries, validate_project
+from device_layouts import DeviceDialog
+from implant_study import METAL, MARKER, OUTPUT, factor_source, flow_cases, test_entries, validate_project
 from measurements import response_recipe
-from runner import factors
+from runner import factors, maskdeck, uses_masks
 from ui_theme import code_widget, fit_window, px, style_table
 
 LOAD_CARD = re.compile(r"""^[ \t]*structure[ \t]+infile[ \t]*=[ \t]*(?:"([^"]+)"|'([^']+)'|([^\s#]+))[ \t]*(?:#.*)?$""",
@@ -40,6 +41,8 @@ class StudyDialog:
             source = MARKER + "\n# Add process steps through the contact-ready structure.\n"
         source = re.sub(r"^[ \t]*(?:quit|exit)[ \t]*(?:#.*)?$", "", source, flags=re.I | re.M)
         self.contact_map = project.get("contact_map", {})
+        self.layout = project.get("layout") or (str(app.layout) if app.layout and uses_masks(source) else "")
+        self.devices = project.get("devices") or (list(app.devices) if app.layout and uses_masks(source) else [])
         self.tests = test_entries(project) if project else []
         self.measurements = project.get("measurements", [])
         levels = project.get("levels", {})
@@ -60,24 +63,30 @@ class StudyDialog:
         tabs.add(setup, text="1  Process inputs")
         self.checkpoint = tk.StringVar(win, value=project.get("checkpoint", checkpoint))
         self.contact_label = tk.StringVar(win)
+        self.device_label = tk.StringVar(win)
         self.update_contacts()
+        self.update_devices()
         for i, (label, var, action) in enumerate((
             ("Starting .str (optional)", self.checkpoint, self.choose_checkpoint),
             ("Contact map", self.contact_label, self.choose_contacts),
+            ("Devices (mask decks)", self.device_label, self.choose_devices),
         )):
             ttk.Label(setup, text=label).grid(row=i, column=0, sticky="w", pady=px(6))
             ttk.Entry(setup, textvariable=var, state="readonly").grid(row=i, column=1, sticky="ew", padx=px(8))
             ttk.Button(setup, text="Choose", command=action).grid(row=i, column=2)
         setup.columnconfigure(1, weight=1)
-        ttk.Button(setup, text="Clear checkpoint", command=lambda: self.checkpoint.set("")).grid(
-            row=2, column=2, pady=px(4)
-        )
+        extra = ttk.Frame(setup)
+        extra.grid(row=3, column=1, columnspan=2, sticky="e", pady=px(4))
+        ttk.Button(extra, text="Clear checkpoint", command=lambda: self.checkpoint.set("")).pack(side="right")
+        ttk.Button(extra, text="Contacts from GDS labels", command=self.label_contacts).pack(side="right", padx=px(6))
         ttk.Label(setup, text="Load a checkpoint with @checkpoint@, or run a full process deck with initialize. "
-                  "Save the contact map from a contact-ready structure using Assign contacts. "
-                  "The same map is applied to each final mesh.", wraplength=640,
-                  style="Muted.TLabel").grid(row=3, column=0, columnspan=3, sticky="w", pady=px(10))
+                  "Save the contact map from a contact-ready structure using Assign contacts; the same map is "
+                  "applied to each final mesh. For a mask deck, choose the devices: every factor combination "
+                  "runs for each device, and contacts can come from the GDS text labels so they follow each "
+                  "device's layout.", wraplength=px(640),
+                  style="Muted.TLabel").grid(row=4, column=0, columnspan=3, sticky="w", pady=px(10))
         ttk.Label(setup, text=f"{len(self.inputs)} staged input file(s) carried into this project.",
-                  style="Muted.TLabel").grid(row=4, column=0, columnspan=3, sticky="w")
+                  style="Muted.TLabel").grid(row=5, column=0, columnspan=3, sticky="w")
         self.process = self.text_tab(tabs, "2  Process deck",
                                      "Mark numeric values with {{name=default}}. The runner writes the final "
                                      "structure and appends quit.",
@@ -145,9 +154,9 @@ class StudyDialog:
         self.measurement_table.pack(fill="both", expand=True)
         self.refresh_measurements()
         footer = ttk.Frame(body)
-        footer.pack(fill="x")
+        footer.pack(side="bottom", fill="x", before=tabs)
         self.status = tk.StringVar(win, value=str(path) if path else "")
-        ttk.Label(footer, textvariable=self.status, style="Muted.TLabel", wraplength=490).pack(side="left")
+        ttk.Label(footer, textvariable=self.status, style="Muted.TLabel", wraplength=px(560)).pack(side="left")
         ttk.Button(footer, text="Run DOE", style="Primary.TButton", command=self.run).pack(side="right")
         ttk.Button(footer, text="Save project", command=self.save).pack(side="right", padx=px(6))
         win.bind("<Escape>", lambda _: win.destroy())
@@ -186,7 +195,55 @@ class StudyDialog:
             self.app.error(error, self.window)
 
     def update_contacts(self):
-        self.contact_label.set(", ".join(item["name"] for item in self.contact_map.get("contacts", [])))
+        self.contact_label.set(", ".join(item["name"] + (" (label)" if "label" in item else "")
+                                         for item in self.contact_map.get("contacts", [])))
+
+    def update_devices(self):
+        self.device_label.set(f"{', '.join(self.devices)}  ·  {Path(self.layout).name}" if self.devices else "")
+
+    def choose_devices(self):
+        deck = self.process.get("1.0", "end-1c") if hasattr(self, "process") else ""
+        if not uses_masks(deck):
+            self.app.error("The process deck has no mask cards (mask name=... gds=...).", self.window)
+            return
+
+        def chosen(path, names):
+            self.layout, self.devices = str(path), names
+            self.update_devices()
+
+        dialog = DeviceDialog(self.app, deck=deck, layout=self.layout, devices=self.devices,
+                              parent=self.window, on_apply=chosen)
+        dialog.window.bind("<Destroy>", lambda event: event.widget is dialog.window and self.window.winfo_exists()
+                           and self.window.after_idle(self.window.grab_set), add="+")
+
+    def label_contacts(self):
+        """Build a contact map whose contacts are found by GDS label on every device."""
+        deck = self.process.get("1.0", "end-1c")
+        if not (uses_masks(deck) and self.layout and self.devices):
+            self.app.error("Choose the devices of a mask deck first.", self.window)
+            return
+        try:
+            layers = {name: layer.gds for name, layer in maskdeck.parse_layers(deck).items()}
+            labels = maskdeck.load_layout(self.layout, self.devices[0], layers).labels
+        except (ImportError, OSError, ValueError) as error:
+            self.app.error(error, self.window)
+            return
+        if not labels:
+            self.app.error(f"Device {self.devices[0]} has no text labels on the deck's mask layers.", self.window)
+            return
+        gate = [name for name in labels if name.casefold() == "gate"]
+        work_function = simpledialog.askfloat(
+            "Contacts from GDS labels",
+            f"Labels: {', '.join(sorted(labels))}.\nEach becomes a contact on the aluminum over its label.\n\n"
+            "Gate work function (eV), e.g. 4.17 for n+ poly, 5.29 for p+ poly:",
+            parent=self.window, initialvalue=4.17) if gate else 4.17
+        if work_function is None:
+            return
+        self.contact_map = {"version": 1, "contacts": [
+            {"name": name, "kind": "gate" if name in gate else "ohmic", "target": "region",
+             "label": name, "material": METAL, "work_function": work_function}
+            for name in sorted(labels)]}
+        self.update_contacts()
 
     def refresh_tests(self):
         self.test_table.delete(*self.test_table.get_children())
@@ -279,6 +336,7 @@ class StudyDialog:
             "version": 2, "checkpoint": self.checkpoint.get(), "levels": levels,
             "process": self.process.get("1.0", "end-1c"), "device_cards": self.device.get("1.0", "end-1c"),
             "contact_map": self.contact_map, "inputs": self.inputs, "tests": self.tests,
+            "layout": self.layout, "devices": self.devices,
             "measurements": self.measurements,
             "design": self.mode.get(), "samples": self.samples.get(), "seed": self.seed.get(),
         }
@@ -296,8 +354,12 @@ class StudyDialog:
 
     def preview(self):
         try:
-            cases = flow_cases(self.project())
-            self.status.set(f"{len(cases)} DOE case(s) · {len(self.tests)} test(s) per case")
+            project = self.project()
+            cases = flow_cases(project)
+            devices = len(project["devices"]) if uses_masks(project["process"]) else 1
+            self.status.set(f"{len(cases) * devices} DOE case(s)"
+                            + (f" ({len(cases)} per device × {devices} devices)" if devices > 1 else "")
+                            + f" · {len(self.tests)} test(s) per case")
         except ValueError as error:
             self.app.error(error, self.window)
 

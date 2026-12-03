@@ -34,15 +34,20 @@ def first_device(path: Path) -> list[str]:
 class DeviceDialog:
     """Edit a devices file and pick the devices a run uses."""
 
-    def __init__(self, app):
-        self.app = app
-        self.layers = maskdeck.parse_layers(app.deck_text())
-        self.path = app.layout
+    def __init__(self, app, *, deck=None, layout=None, devices=None, parent=None, on_apply=None):
+        """Edit the workbench's device selection, or with on_apply(path, names)
+        another owner's (deck, layout and devices then describe that owner)."""
+        self.app, self.on_apply = app, on_apply
+        self.layers = maskdeck.parse_layers(app.deck_text() if deck is None else deck)
+        self.path = app.layout if on_apply is None else (Path(layout) if layout else None)
+        selection = app.devices if on_apply is None else (devices or [])
         self.data = {"devices": {}}
         self.library = None
-        self.window = window = tk.Toplevel(app.root)
+        self.window = window = tk.Toplevel(parent or app.root)
         window.title("Device layouts")
-        window.transient(app.root)
+        window.transient(parent or app.root)
+        if parent is not None:
+            window.grab_set()
         fit_window(window, 940, 600, 700, 420)
         body = ttk.Frame(window, padding=px(16))
         body.pack(fill="both", expand=True)
@@ -90,7 +95,7 @@ class DeviceDialog:
                    command=self.apply).pack(side="right")
         ttk.Button(footer, text="Save devices file", command=self.save).pack(side="right", padx=px(6))
         if self.path:
-            self.load(self.path, select=app.devices)
+            self.load(self.path, select=selection)
         else:
             self.refresh()
 
@@ -295,6 +300,9 @@ class DeviceDialog:
             if not messagebox.askyesno("Device layouts", "Save the devices file before using it?",
                                        parent=self.window) or not self.save():
                 return
-        self.app.layout, self.app.devices = self.path, names
-        self.app.refresh_editor()
+        if self.on_apply is not None:
+            self.on_apply(self.path, names)
+        else:
+            self.app.layout, self.app.devices = self.path, names
+            self.app.refresh_editor()
         self.window.destroy()

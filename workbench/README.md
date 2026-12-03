@@ -109,9 +109,26 @@ The workbench stores histories, rendered decks, logs, and outputs under `tmp/wor
 3. Mark numeric factors as `{{name=default}}` in process cards, Genius options, or numerical electrical test settings. A factor name used in several places shares one setting and must have the same default everywhere.
 4. Add electrical tests for an ID–VDS family, ID–VGS transfer with optional constant-current VT, or BVDSS. Each test uses a distinct output prefix and runs in a separate Genius job using the case's exported mesh. Use **Measurements → Add saved recipe** to include an optional scalar response from any matching case-relative artifact.
 5. In **DOE design**, use **Find factors** to populate the level list. Full factorial runs every combination of levels. Latin hypercube uses one fixed value or two range endpoints per factor and a reproducible seed. Check the case count, save the project, and run it.
-6. Open **Run results → DOE results → Open response table** to compare factors, test status, VT, BVDSS, and optional measurement responses. Double-click a case to inspect its artifacts. **Export response CSV** saves the table. **Rerun failed or canceled cases** starts a separate batch using the old run's staged inputs and preserves prior results.
+6. Open **Run results → DOE results → Open response table** to compare factors, test status, VT, BVDSS, and optional measurement responses. **Analyze responses** plots and models them (see below). Double-click a case to inspect its artifacts. **Export response CSV** saves the table. **Rerun failed or canceled cases** starts a separate batch using the old run's staged inputs and preserves prior results.
 
 Batches run locally and sequentially, with up to 128 cases. Identical rendered process decks in a batch reuse the first successful process output. Retries can also reuse a previously completed process stage. Each response shows its status. A missing criterion crossing leaves the voltage blank, and a recipe that returns several values records the individual rows in the case's `doe-measurements.json`. Existing implant-dose projects can be reopened in the new editor, and old results retain their dose plot and CSV.
+
+### DOE on a mask deck
+
+A process-to-device DOE accepts a mask deck (see *Run one process deck for several devices*). Open the mask deck and choose its devices before **New DOE project**, or use **Choose** next to *Devices (mask decks)* in the project. Every factor combination runs for every device, and the response table gains a `factor.device` column.
+
+A single contact map can't fit devices whose contacts sit at different positions. Instead, put text labels such as `source`, `drain`, `gate` and `body` on the contact layer of your GDS, then click **Contacts from GDS labels**. Each label becomes a contact on the aluminum region over its label, located separately on every device's final mesh. A contact named `gate` is the gate electrode; enter its work function (for example, 4.17 eV for n+ poly, 5.29 eV for p+ poly). The project checks that every device has every label before it runs. When NMOS and PMOS need different gate work functions, run them as separate projects.
+
+## Analyze a DOE
+
+Select a process-to-device DOE in **Run results** and choose **DOE results → Analyze responses**. Pick a response (VT, BVDSS, or a measurement recipe) and, for a mask deck, a device. Failed cases and factors that did not vary are left out. A factor whose positive values span a decade or more, such as an implant dose, is analyzed on a log scale; clear **Log scale for factors spanning a decade** to use linear values.
+
+- **Main effects:** the response against each factor, with the mean at each level.
+- **Interactions:** the response against one factor, with one line per level of another. Lines that are not parallel show an interaction.
+- **Sensitivity:** each factor's linear effect: the change in the response from the low to the high end of its range, with the other factors at their centers. The largest effect is listed first.
+- **Response surface:** a least-squares quadratic model with linear, two-factor interaction, and squared terms, using squares only for factors with three or more levels. When there are too few cases, the squares and then the interactions are dropped. The panel shows R², adjusted R², RMSE, and the coefficients in coded units (−1 to +1 over each factor's range). The contour plot varies two factors with the others at the center of their range. **Predict at** evaluates the model at any factor values and flags extrapolation.
+
+**Save figure** writes the current plot (PNG, PDF, or SVG). **Export model CSV** writes the fit statistics, the factor effects, and the model coefficients.
 
 ## Save and reuse a measurement
 

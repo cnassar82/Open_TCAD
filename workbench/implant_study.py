@@ -16,8 +16,8 @@ from contact_export import build_edges, contact_mesh, export_device
 from electrical import MEASUREMENTS, PREFIX, measurement_cards
 from make_genius_contacts import ContactSpec, parse_suprem
 from measurements import evaluate_response, response_recipe
-from runner import (MAX_CASES, Job, artifact_paths, design, factors, prepare_batch, render_deck,
-                    save_batch, simulator)
+from runner import (MAX_CASES, Job, artifact_paths, design, device_cases, factors, maskdeck, prepare_batch,
+                    render_deck, save_batch, simulator, uses_masks)
 
 MARKER = "@checkpoint@"
 INPUT = "study-start.str"
@@ -25,6 +25,8 @@ OUTPUT = "study-device.str"
 RESULTS = "vt-versus-dose.csv"
 FLOW_RESULTS = "doe-responses.csv"
 SMALL = 1e-7
+MASKS = "process.masks.json"   # written by prepare_batch for the staged process.in
+METAL = 6                      # SUPREM aluminum: default material of a label contact
 
 
 def point_in_triangle(nodes, tri, x, y):
@@ -75,13 +77,30 @@ def segment_distance(x, y, a, b):
     return hypot(x-a[0]-t*dx, y-a[1]-t*dy)
 
 
-def resolve_contacts(nodes, triangles, regions, recipe):
+def label_region(nodes, triangles, regions, item, labels):
+    """The one region of the contact's material that spans the center of its GDS label."""
+    if labels is None or item["label"] not in labels:
+        raise ValueError(f"Contact {item['name']}: label {item['label']!r} is not in this device's layout.")
+    lo, hi = labels[item["label"]]["x_um"]
+    x = (lo + hi) / 2
+    material = int(item.get("material", METAL))
+    hits = {t.region for t in triangles if regions[t.region].mat_id == material
+            and min(nodes[n].x for n in t.nodes) <= x <= max(nodes[n].x for n in t.nodes)}
+    if len(hits) != 1:
+        raise ValueError(f"Contact {item['name']} (label {item['label']!r}, x = {x:g} um) "
+                         f"matched {len(hits)} regions of material {material}.")
+    return hits.pop()
+
+
+def resolve_contacts(nodes, triangles, regions, recipe, labels=None):
     ids = recipe["contacts"]
     edges, numbers, owners = build_edges(triangles)
     result = []
     for item in ids:
         spec = ContactSpec(item["name"], item["kind"], item["target"], work_function=float(item["work_function"]))
-        if spec.target == "region":
+        if "label" in item:
+            spec.region = label_region(nodes, triangles, regions, item, labels)
+        elif spec.target == "region":
             candidates = [t for t in triangles if regions[t.region].mat_id == item["material"]]
             hits = {t.region for x, y in item["anchors"] for t in candidates
                     if point_in_triangle(nodes, t, x, y)}
@@ -211,6 +230,16 @@ def validate_project(project, *, cases=None):
                 raise ValueError("Enter at least two distinct, positive doses.")
         else:
             cases = flow_cases(project)
+            if uses_masks(cards):
+                cases = device_cases(cases, project.get("devices") or [])
+    labelled = [item for item in project["contact_map"].get("contacts", []) if "label" in item]
+    if uses_masks(cards):
+        layout = Path(project.get("layout") or "")
+        if not layout.is_file() or not project.get("devices"):
+            raise ValueError("This process deck has mask steps. Choose a devices file and the devices to run.")
+        check_labels(project, labelled)
+    elif labelled:
+        raise ValueError("Contacts placed by layout label need a mask deck with a devices file.")
     contacts = project["contact_map"]
     if contacts.get("version") != 1 or not contacts.get("contacts"):
         raise ValueError("Choose a saved contact map.")
@@ -221,6 +250,22 @@ def validate_project(project, *, cases=None):
     if len(set(responses)) != len(responses):
         raise ValueError("Use distinct names for DOE measurement recipes.")
     return cases
+
+
+def check_labels(project, labelled):
+    """Every label contact must name a label in every device's cut."""
+    if not labelled:
+        return
+    layers = {name: layer.gds for name, layer in maskdeck.parse_layers(project["process"]).items()}
+    for device in project["devices"]:
+        try:
+            labels = maskdeck.load_layout(project["layout"], device, layers).labels
+        except ImportError:
+            raise ValueError("Reading GDS layouts needs the gdstk package (see workbench/README.md).")
+        missing = [item["label"] for item in labelled if item["label"] not in labels]
+        if missing:
+            raise ValueError(f"Device {device} has no layout label {', '.join(map(repr, missing))} "
+                             f"on a mask layer of the deck.")
 
 
 def start_study(project, project_path, runs, *, retry=None):
@@ -250,8 +295,9 @@ def start_study(project, project_path, runs, *, retry=None):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(entry["source"], dest)
             inputs.append(dest)
+        layout = Path(project["layout"]) if uses_masks(cards) else None
         folder, batch = prepare_batch(staging / "process.in", cards, "SUPREM4", cases, inputs,
-                                      destination=target)
+                                      destination=target, layout=layout)
     try:
         (folder / "study-project.json").write_text(json.dumps(project, indent=2) + "\n", encoding="utf-8")
         flow = project["version"] == 2
@@ -317,7 +363,9 @@ class StudyJob:
         current = self.folder / case["name"]
         checkpoint = current / OUTPUT
         mesh = parse_suprem(checkpoint, auto_name_electrodes=False)
-        contacts = resolve_contacts(*mesh[:3], self.project["contact_map"])
+        labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
+                  if (current / MASKS).is_file() else None)
+        contacts = resolve_contacts(*mesh[:3], self.project["contact_map"], labels)
         deck, tif = export_device(current, checkpoint, *mesh, contacts)
         template = deck.read_text(encoding="utf-8")
         head, separator, tail = template.partition("SOLVE Type=EQUILIBRIUM")
@@ -412,6 +460,8 @@ class StudyJob:
         columns = [(entry["values"]["prefix"], metrics[entry["kind"]]) for entry in entries]
         measurements = [entry["name"] for entry in self.project.get("measurements", [])]
         names = list(factors(factor_source(self.project))) if flow else ["dose"]
+        if flow and any("device" in case["values"] for case in self.batch["cases"]):
+            names = ["device", *names]
         with temporary.open("w", newline="", encoding="utf-8") as output:
             table = csv.writer(output)
             if flow:
