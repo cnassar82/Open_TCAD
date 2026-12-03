@@ -259,8 +259,6 @@ int initial;
     double alpha, beta[MAXBACK];
     double rap[MAXBACK], normap[MAXBACK];
     double numer[MAXBACK];
-    int filled[MAXBACK];	/* (2026-12-02, audit S10) ring slots holding a direction */
-    int nback = methdata.back;
 
     if ( initial ) {
 	/*compute an initial guess for the simulation*/
@@ -319,18 +317,12 @@ int initial;
     /*compute ap*/
     bigmxv( nsol, sol, nv, p[0], ap[0] );
 
-    /* (2026-12-02, audit S10) the ring holds at most MAXBACK directions */
-    if ( nback < 1 ) nback = 1;
-    if ( nback > MAXBACK ) nback = MAXBACK;
-    for(b = 0; b < MAXBACK; b++) filled[b] = (b == 0);
-
-    maxnorm = 0.0;
     count=str=curr=0;
     while ( count < methdata.blkitlim ) {
 
 	/*figure out which backing vector we are calculating*/
 	str = curr + 1;
-	if ( str >= nback ) str = 0;
+	if ( str == methdata.back ) str = 0;
 
 	/*compute an alpha factor*/
 	for(normap[curr] = rap[curr] = 0.0, i = 0; i < nsol; i++) {
@@ -340,7 +332,7 @@ int initial;
 	    rap[curr] += s;
 	}
 
-	if ( !(normap[curr] > 0.0) ) return(0);	/* (2026-12-02, audit S10) A p = 0 (or NaN) */
+	if ( normap[curr] == 0.0 ) return;
 	alpha = rap[curr] / normap[curr];
 
 	/*calculate new answer value and residuals*/
@@ -361,22 +353,13 @@ int initial;
 	if ( verbose >= V_BARF)
 	    printf("iteration %d error %e\n", count, maxnorm);
 
-	/* (2026-12-02, audit S10) relative exit only: the absolute 1e-4 was in the
-	 * units of whatever block was solved (1e20 cm-3 dopants vs 0.1 V Psi) */
-	if ( maxnorm <= nm2*1.0e-8 ) return(0);
+	if ( (maxnorm < (nm2*1.0e-8)) || (maxnorm < 1.0e-4)) return;
 
 	/*compute qinvr*/
 	app_inv( nv, nsol, sol, il, loff, l, qinvr, aqinvr );
 
-	/* (2026-12-02, audit S10) Orthomin ring buffer: orthogonalize against
-	 * every stored direction except the slot str being overwritten.  The
-	 * former loops (b <= curr, then b < curr after upd_p) read p[0] after
-	 * upd_p had overwritten it when str wrapped to 0 (destroying the
-	 * A-orthogonality), and ignored the older directions after a wrap. */
-	for(b = 0; b < nback; b++ ) {
-	    beta[b] = 0.0;
-	    if ( !filled[b] || (b == str && b != curr) ) continue;
-	    if ( !(normap[b] > 0.0) ) continue;	/* guarded: no direction there */
+	/*now calculate beta*/
+	for(b = 0; b <= curr; b++ ) {
 	    numer[b] = 0.0;
 	    for(i = 0; i < nsol; i++) {
 		si = sol[i];
@@ -393,23 +376,15 @@ int initial;
 		       ap[str][si], ap[curr][si], aqinvr[si],  beta[curr] );
 	}
 
-	for(b = 0; b < nback; b++) {
-	    if ( !filled[b] || b == str || b == curr || beta[b] == 0.0 ) continue;
+	for(b = 0; b < curr; b++) {
 	    for( i = 0; i < nsol; i++ ) {
 		si = sol[i];
 		hist_upd( nv, p[str][si], p[b][si], ap[str][si], ap[b][si], beta[b] );
 	    }
 	}
-	filled[str] = 1;
 	count++;
 	curr = str;
     }
-    /* (2026-12-02, audit S10) not converged within blk.itl: reported (and
-     * returned); the Newton iteration judges the inexact update by its residual */
-    if ( getenv("SUPREM4_SOLVE_DIAG") )
-	fprintf(stderr,"[solve-diag] cg_block: %d iterations, residual %g > %g (not converged)\n",
-		count, maxnorm, nm2*1.0e-8);
-    return(1);
 }
 
 

@@ -480,15 +480,6 @@ diff_blocks()
     }
 
 
-    /* (2026-12-02, audit S4) boron clusters (BCL/BCLI) bind interstitials: Itime_val writes d/dB into the
-     * interstitial row and active.c chains d active_B/dI, so the I-B block must exist outside FULLCPL
-     * too (local terms: diagonal), in both directions (blocks are symmetric in structure) */
-    if ( imptosol[I] >= 0 && imptosol[B] >= 0 && (imptosol[BCL] >= 0 || imptosol[BCLI] >= 0) ) {
-	int ii = imptosol[I], ib = imptosol[B];
-	if ( blktype[ii][ib] == B_NONE ) blktype[ii][ib] = B_DIAG;
-	if ( blktype[ib][ii] == B_NONE ) blktype[ib][ii] = B_DIAG;
-    }
-
     /*compute the steady state variables*/
     for(ss_nsol = i = 0; i < n_imp; i++) {
 	j = soltoimp[i];
