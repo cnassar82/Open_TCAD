@@ -212,8 +212,14 @@ int diffuse( char *par, struct par_str *param )
 	 * conforming bisection leaves every piecewise-linear field unchanged. */
 	{
 	    const char *layers=suprem_option("SUPREM4_THIN_FILM_LAYERS");
-	    if(layers && atoi(layers)>1 && thin_film_conform(atoi(layers)))
+	    int tf_splits = (layers && atoi(layers)>1) ? thin_film_conform(atoi(layers)) : 0;
+	    if(tf_splits) {
 		geom("after thin film conformity");
+		if (tf_splits > 50) {
+		    extern void geometry_core_thin_film_regrid(void);
+		    geometry_core_thin_film_regrid();
+		}
+	    }
 	}
     }
 

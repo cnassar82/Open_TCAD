@@ -355,23 +355,30 @@ back_pedal( dt )
 	
 	    /* Check first if its linear */
 	    minRoot = 1;
-	    if( abs(pA) == 0.0 ) {
+	    if( fabs(pA) == 0.0 ) {
 	    
 		/* If the area is going down, see how fast */
-		if (pB < 0)
-		    minRoot = - pC/pB;
+		if (pB < 0) {
+		    root1 = - pC/pB;
+		    if (root1 > 0 && root1 < minRoot) minRoot = root1;
+		}
 	    }
 
-	    /* Nope, it's quadratic. Examine the roots */
+	    /* Nope, it's quadratic. Examine the roots with the cancellation-free
+	     * Citardauq form so tiny |pA| << pB^2/pC never cancels the physical
+	     * root -pC/pB to 0. */
 	    else {
 
 		discrim = (pB*pB - 4*pA*pC);
-		if (discrim > 0) {
-		    discrim = sqrt(discrim);
-		    root1 = (-pB+discrim)/(2*pA);
-		    if (root1 > 0 && root1 < minRoot) minRoot = root1;
-		    root2 = (-pB-discrim)/(2*pA);
-		    if (root2 > 0 && root2 < minRoot) minRoot = root2;
+		if (discrim >= 0) {
+		    double sd = sqrt(discrim);
+		    double q = -0.5 * (pB + (pB >= 0.0 ? sd : -sd));
+		    if (q != 0.0) {
+			root1 = pC / q;
+			if (root1 > 0 && root1 < minRoot) minRoot = root1;
+			root2 = q / pA;
+			if (root2 > 0 && root2 < minRoot) minRoot = root2;
+		    }
 		}
 	    }
 

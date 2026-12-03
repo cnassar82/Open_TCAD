@@ -124,14 +124,20 @@ oxgrow (temp, ornt, oxhow, dt )
 	      a = (u1-u0)*(v2-v0) - (v1-v0)*(u2-u0);
 	      if (A0 == 0) continue;
 	      s = (A0 > 0) ? 1 : -1;	/* SUPREM's orientation convention */
-	      /* smallest t > 0 with s*A(t) = 0.5*s*A0:  a t^2 + b t + 0.5 A0 = 0 */
+	      /* smallest t > 0 with s*A(t) = 0.5*s*A0:  a t^2 + b t + 0.5 A0 = 0
+	       * Use the cancellation-free Citardauq form: when |a| << b^2/|c|
+	       * (e.g. near-1D motion with 1e-31 numerical x-velocity noise),
+	       * (-b - sqrt(disc))/(2a) cancels to 0/a and drops the real root -c/b. */
 	      c = 0.5 * A0;
 	      t = HUGE_VAL;
 	      if (a == 0) { if (b != 0 && -c / b > 0) t = -c / b; }
 	      else {
 		  disc = b*b - 4*a*c;
 		  if (disc >= 0) {
-		      double r1 = (-b - sqrt(disc)) / (2*a), r2 = (-b + sqrt(disc)) / (2*a);
+		      double sd = sqrt(disc);
+		      double q = -0.5 * (b + (b >= 0 ? sd : -sd));
+		      double r1 = (q != 0) ? (c / q) : 0.0;
+		      double r2 = (q != 0) ? (q / a) : 0.0;
 		      if (r1 > 0) t = r1;
 		      if (r2 > 0 && r2 < t) t = r2;
 		  }

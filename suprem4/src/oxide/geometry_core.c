@@ -424,6 +424,18 @@ void geometry_core_auto_regrid(const char *why, double coarsen)
     if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     regrid_now(coarsen, why);
 }
+/* Material-aware regrid after thin-film barrier layering: replaces the legacy
+ * sp_gredg() interface splits (which create high-aspect-ratio shark-tooth
+ * slivers into bulk silicon) with structured right-angled barrier layers and
+ * smoothly graded silicon triangles. */
+void geometry_core_thin_film_regrid(void)
+{
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
+    if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(1);
+    (void)regrid_now(0.0, "auto regrid (thin film)");
+    if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);
+}
 int user_regrid(char *par, struct par_str *param)
 {
     int rc;

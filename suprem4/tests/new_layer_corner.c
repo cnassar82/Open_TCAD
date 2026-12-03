@@ -12,7 +12,8 @@ static int splits;
 int sp_edge(int edge, float *coordinate, int *point, int flag)
 {
     assert(edge==0 && flag==FALSE);
-    assert(fabs(coordinate[0]-5e-8)<1e-13);
+    /* Split sits at NEW_LAYER_SPLIT = 1e-7 cm = 2 * MIN_GRID_SPACE (audit M7). */
+    assert(fabs(coordinate[0]-1e-7)<1e-13);
     assert(coordinate[1]==0);
     splits++;
     *point=0;

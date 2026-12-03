@@ -853,8 +853,54 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             }
         out.point = pts;
     }
-    if (relabel) merge_same_material_regions(out);
+    // Always merge touching same-material regions (e.g. deposited oxide on gate/LOCOS
+    // oxide) before splitting disconnected components; otherwise a grazing dry etch along
+    // an internal same-material seam splits seam slivers into > MAXREG tiny regions.
+    merge_same_material_regions(out);
     res.split_regions += split_region_components(out);
+    // Drop disconnected sub-resolution etched-material dust crumbs left by a grazing cut.
+    {
+        const int nr = (int)out.region_material.size();
+        std::vector<double> rarea(nr, 0.0);
+        for (const Triangle &t : out.triangle) {
+            const Point &a = out.point[t.v[0]], &b = out.point[t.v[1]], &c = out.point[t.v[2]];
+            rarea[t.region] += 0.5 * std::fabs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+        }
+        std::vector<char> drop_reg(nr, 0);
+        int dropped_regs = 0;
+        for (int r = 0; r < nr; ++r) {
+            const int k = out.region_material[r];
+            if (k != GAS && (material < 0 || k == material) && rarea[r] < min_area) {
+                drop_reg[r] = 1;
+                ++dropped_regs;
+            }
+        }
+        if (dropped_regs > 0) {
+            std::vector<int> rmap(nr, -1);
+            std::vector<int> new_rmat;
+            for (int r = 0; r < nr; ++r)
+                if (!drop_reg[r]) { rmap[r] = (int)new_rmat.size(); new_rmat.push_back(out.region_material[r]); }
+            std::vector<Triangle> keep_t;
+            keep_t.reserve(out.triangle.size());
+            for (Triangle t : out.triangle) {
+                if (drop_reg[t.region]) continue;
+                t.region = rmap[t.region];
+                keep_t.push_back(t);
+            }
+            out.triangle = std::move(keep_t);
+            out.region_material = std::move(new_rmat);
+            std::vector<int> used(out.point.size(), -1);
+            std::vector<Point> pts;
+            for (Triangle &t : out.triangle)
+                for (int &v : t.v) {
+                    if (used[v] < 0) { used[v] = (int)pts.size(); pts.push_back(out.point[v]); }
+                    v = used[v];
+                }
+            out.point = std::move(pts);
+            link();
+            res.crumbs += dropped_regs;
+        }
+    }
     // nodes: one per (point, material) of the incident triangles, values by transfer
     {
         std::set<std::pair<int, int>> pm;

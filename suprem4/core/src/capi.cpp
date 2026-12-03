@@ -249,6 +249,7 @@ struct State {
     bool have_written = false;         // lazy update: quality of the last mesh written
     Quality written;
     int lazy_skips = 0;
+    size_t budget_regen_failed_pts = 0; // avoid repeating failed budget regens every step
 };
 State &state()
 {
@@ -295,6 +296,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         std::rename(budget_backup.c_str(), out_path);
         // (2026-12-02, audit C2) the kept update is the mesh SUPREM reloads: it becomes the
         // lazy-update reference (st.written stayed at the previous call's mesh)
+        state().budget_regen_failed_pts = budget_points;
 
         std::fprintf(stderr, "[point-budget] %s; the update (%zu points) is kept\n", why_regen.c_str(), budget_points);
         say("update over the point budget kept (" + why_regen + "), " + std::to_string(budget_points) + " points");
@@ -349,6 +351,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         if (!st.have_reference || geometry) {
             st.reference = m;
             st.have_reference = true;
+            st.budget_regen_failed_pts = 0;
         }
         if (depth == 0) ++st.calls;
         bool valid;
@@ -518,7 +521,11 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);   // 0: off
                 double budget = factor > 0 ? factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0) : 1e300;
                 if (max_pts > 0) budget = std::min(budget, max_pts);
-                const bool over = (factor > 0 || max_pts > 0) && depth == 0 && (double)fresh.point.size() > budget;
+                if ((double)fresh.point.size() <= budget) st.budget_regen_failed_pts = 0;
+                const bool budget_suppressed = !geometry && st.budget_regen_failed_pts > 0 &&
+                                               fresh.point.size() < st.budget_regen_failed_pts + 500;
+                const bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed &&
+                                  (double)fresh.point.size() > budget;
                 update_failure = finish(fresh, flips);
                 if (update_failure.empty() && over) {
                     budget_backup = std::string(out_path) + ".update";
@@ -608,8 +615,20 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         o.float_cm_grid = true;
         // features below the event size are unresolved by definition: boundary
         // simplification at delta/10 removes the sub-angstrom debris of the
-        // morphology operations (geometry kept to 1 A for delta = 1 nm)
+        // morphology operations (geometry kept to 1 A for delta = 1 nm).
+        // For geometry/budget regenerations, also allow relative chain coarsening
+        // (1% of local h) and material-aware sizing so micro-jags from etch/weld
+        // passes on thick dielectrics (e.g. LOCOS top surface) collapse cleanly
+        // instead of locking dense surface scabs into MMG2D.
         o.coarsen_tol = env("SUPREM4_CORE_COARSEN_TOL", delta_um / 10);
+        const char *ma_env = std::getenv("SUPREM4_REGRID_MATERIAL_AWARE");
+        const bool ma_disabled = ma_env && (std::string(ma_env) == "0" || std::string(ma_env) == "off" || std::string(ma_env) == "false");
+        const bool use_ma_regen = !ma_disabled && (geometry || !budget_backup.empty());
+        o.coarsen_rel = env("SUPREM4_CORE_COARSEN_REL", use_ma_regen ? 0.01 : 0.0);
+        if (use_ma_regen) {
+            o.material_aware = true;
+            o.film_barriers_only = true;
+        }
         RemeshReport rr;
         std::vector<std::string> notes;
         int cleaned = clean_shapes(shapes, ro);
@@ -624,15 +643,28 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             double budget = factor > 0 ? factor * (double)m.point.size() + 2000 : 1e300;
             if (max_pts > 0) budget = std::min(budget, max_pts);
             double scale = o.scale;
+            double budget_target = 0.90 * budget;
             for (int attempt = 0; attempt < 3; ++attempt) {
-                SizeField h(st.reference, SizeField::AREA, scale, o.hmin, o.hmax);
-                // (2026-12-02, audit C2) sizes from the reference grid, solution adaptation to the
-                // current profiles (the reference's dopants are those of the start of the
-                // oxidation or of the last etch / deposit: implants since then were not seen)
-                h.adapt_to_solution_of(m, env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
-                if (budget < 1e299) h.enforce_point_budget(0.90 * budget);
+                const bool ma_now = use_ma_regen || (!ma_disabled && attempt > 0);
+                SizeField h(ma_now ? m : st.reference, SizeField::AREA, scale, o.hmin, o.hmax);
+                if (ma_now) {
+                    const double dec = env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades);
+                    h.rebuild_material_aware(dec, std::max(o.si_floor, o.hmin), o.film_across,
+                                             o.film_floor, o.film_thin, o.si_surface);
+                } else {
+                    // (2026-12-02, audit C2) sizes from the reference grid, solution adaptation to the
+                    // current profiles (the reference's dopants are those of the start of the
+                    // oxidation or of the last etch / deposit: implants since then were not seen)
+                    h.adapt_to_solution_of(m, env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
+                }
+                if (budget < 1e299) h.enforce_point_budget(budget_target);
                 RemeshOptions oa = o;
                 oa.scale = scale;
+                if (ma_now) {
+                    oa.material_aware = true;
+                    oa.film_barriers_only = true;
+                    if (oa.coarsen_rel <= 0) oa.coarsen_rel = env("SUPREM4_CORE_COARSEN_REL", 0.01);
+                }
                 rr = RemeshReport();
                 notes.clear();
                 fresh = mesh_from_shapes(shapes, m, boundary_codes_of(m), &h, oa, rr, &notes);
@@ -641,6 +673,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 std::fprintf(stderr, "[point-budget] regeneration %zu -> %zu points (budget %.0f): size field x%.2f\n", m.point.size(),
                              fresh.point.size(), budget, std::sqrt(ratio) * 1.05);
                 scale *= std::sqrt(ratio) * 1.05;
+                budget_target = std::max(0.20 * budget, budget_target / (ratio * 1.10));
             }
         }
         TransferReport tr;
@@ -657,7 +690,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             std::remove(budget_backup.c_str());
             std::fprintf(stderr, "[point-budget] regeneration %zu points instead of %zu\n", fresh.point.size(), budget_points);
         }
-        if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
+        if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; st.budget_regen_failed_pts = 0; }
         if ((double)fresh.point.size() > 1.5 * (double)m.point.size() + 2000)
             std::fprintf(stderr, "[point-budget] core regeneration %zu -> %zu points (over 1.5x; kept: the size field bounds it)\n",
                          m.point.size(), fresh.point.size());
@@ -788,14 +821,16 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         o.float_cm_grid = true;
         RemeshReport rep;
         Mesh out;
+        const double max_limit = o.max_points;
         for (int attempt = 0; attempt < 2; ++attempt) {
             rep = RemeshReport();
             out = remesh(in, o, rep);
-            if (o.max_points <= 0 || (double)out.point.size() <= 1.15 * o.max_points || attempt == 1) break;
-            const double ratio = (double)out.point.size() / o.max_points;
+            if (max_limit <= 0 || (double)out.point.size() <= 1.02 * max_limit || attempt == 1) break;
+            const double ratio = (double)out.point.size() / max_limit;
             std::fprintf(stderr, "[point-budget] regrid %zu -> %zu points (budget %.0f): coarsening x%.2f\n",
-                         in.point.size(), out.point.size(), o.max_points, std::sqrt(ratio) * 1.08);
+                         in.point.size(), out.point.size(), max_limit, std::sqrt(ratio) * 1.08);
             o.scale *= std::sqrt(ratio) * 1.08;
+            o.max_points = std::max(0.25 * max_limit, o.max_points / (ratio * 1.10));
         }
         const Quality qi = measure_quality(in);
         if (auto_diff_coarsen && out.point.size() > in.point.size() && qi.significant_negative == 0) {
@@ -824,6 +859,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
             State &st = state();
             st.reference = out; st.have_reference = true;
             st.written = qo; st.have_written = true; st.lazy_skips = 0;
+            st.budget_regen_failed_pts = 0;
         }
         char buf[600];
         std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s; inventory error %.2g%s",

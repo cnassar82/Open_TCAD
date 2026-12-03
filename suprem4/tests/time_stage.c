@@ -41,7 +41,7 @@ struct mesh_trial *mesh_trial_save(void){abort();return NULL;}
 void mesh_trial_restore(const struct mesh_trial *trial)
 {assert(!trial);restores++;}
 void mesh_trial_discard(struct mesh_trial *trial){assert(!trial);}
-int moving_bound(double dt,double gam){abort();return 0;}
+int moving_bound(double dt,double gam,double tfrac){abort();return 0;}
 int tot_areas(double *a,double *b){abort();return 0;}
 extern double timed_trbdf(double,float,int);
 int main(int argc,char **argv)

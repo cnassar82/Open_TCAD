@@ -583,20 +583,32 @@ int cont;
 	for(i = 0; i < nn; i++) nd[i]->sol[is] = Tfrac(nd[i]->mater);
 
     /*if oxidizing compute some quicky oxide velocities*/
-    if (oxidizing) {
-	/* Don't use a fancy model if we're just looking for rough calc */
-	int save_om = oxide_model;
-	if (oxide_model == O_ELASTIC ||
-	    oxide_model == O_VISCOUS ||
-	    oxide_model == O_VISCOEL)
-	    oxide_model = O_VERTICAL;
-	oxide_vel( temp, sub_ornt, (gas_type == GAS_WETO2), 1e-32);
-	oxide_model = save_om;
-    }
+    {
+	int faked_vertical = 0;
+	if (oxidizing) {
+	    /* Don't use a fancy model if we're just looking for rough calc */
+	    int save_om = oxide_model;
+	    if (oxide_model == O_ELASTIC ||
+		oxide_model == O_VISCOUS ||
+		oxide_model == O_VISCOEL) {
+		oxide_model = O_VERTICAL;
+		faked_vertical = 1;
+	    }
+	    oxide_vel( temp, sub_ornt, (gas_type == GAS_WETO2), 1e-32);
+	    oxide_model = save_om;
+	}
 
-    /* Initialization above changes potentials and defect fields. Estimate
-     * from the resulting state, not the stale pre-initialization RHS. */
-    del=state_loss_step(temp,oarea);
+	/* Initialization above changes potentials and defect fields. Estimate
+	 * from the resulting state, not the stale pre-initialization RHS. */
+	del=state_loss_step(temp,oarea);
+
+	/* Wipe throwaway O_VERTICAL startup velocities so visco_growth() never
+	 * mistakes them for a converged viscous warm start or recovery field. */
+	if (faked_vertical) {
+	    WipeVel();
+	    point_vel();
+	}
+    }
     free(oarea);
     return del;
 }

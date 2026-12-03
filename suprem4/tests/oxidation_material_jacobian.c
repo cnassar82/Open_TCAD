@@ -7,6 +7,7 @@
 #include "material.h"
 #include "impurity.h"
 #include <assert.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -34,15 +35,21 @@ int main(void)
   for(k=0;k<3;k++)trial[k]=e[k]-h*direction[k];
   memset(mm,0,sizeof(mm));FE_oxbulk(mm,SiO2,trial,sm);
   for(j=0;j<4;j++) {
+   double fscale,tol;
    analytic=0;
    for(k=0;k<3;k++)analytic+=(j<3?m[10+3*j+k]:m[21+k])*direction[k];
    numeric=j<3?(sp[j]-sm[j])/(2*h):(mp[20]-mm[20])/(2*h);
+   fscale=j<3?fmax(fabs(sp[j]),fabs(sm[j])):fmax(fabs(mp[20]),fabs(mm[20]));
    denominator=fmax(fabs(analytic)+fabs(numeric),1e-20);
-   if(fabs(analytic-numeric)/denominator>error)error=fabs(analytic-numeric)/denominator;
+   /* Central difference roundoff floor: O(eps * |f| / (2*h)), which dominates
+    * near the C1 cap plateau where f ~ 1 and |df| ~ 1e-8. */
+   tol=2e-6*denominator + 16*DBL_EPSILON*fscale/(2*h);
+   if(fabs(analytic-numeric)/denominator>error && 16*DBL_EPSILON*fscale/(2*h)<2e-6*denominator)
+    error=fabs(analytic-numeric)/denominator;
    assert(isfinite(analytic) && isfinite(numeric));
-   if(fabs(analytic-numeric)>=2e-6*denominator)
-    fprintf(stderr,"material tangent: T=%g path=%d lambda=%g scale=%g trace=%d nearly_isochoric=%d component=%d analytic=%.17g finite_difference=%.17g relative=%g\n",proc_temp,path,lambda,scale,trace,nearly_isochoric,j,analytic,numeric,fabs(analytic-numeric)/denominator);
-   assert(fabs(analytic-numeric)<2e-6*denominator);
+   if(fabs(analytic-numeric)>=tol)
+    fprintf(stderr,"material tangent: T=%g path=%d lambda=%g scale=%g trace=%d nearly_isochoric=%d component=%d analytic=%.17g finite_difference=%.17g relative=%g tol=%g\n",proc_temp,path,lambda,scale,trace,nearly_isochoric,j,analytic,numeric,fabs(analytic-numeric)/denominator,tol);
+   assert(fabs(analytic-numeric)<tol);
   }
   memset(mp,0,sizeof(mp));FE_oxbulk(mp,SiO2,e,sp);
   for(j=0;j<3;j++)assert(s[j]==sp[j]);

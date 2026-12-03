@@ -9,6 +9,6 @@ trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
     "$root/src/dbase/mesh_trial.c" "${MESH_TRIAL_FLIP_SOURCE:-$root/src/dbase/flip.c}" \
     "$root/src/dbase/list.c" "$root/src/dbase/locate.c" \
     "$root/src/dbase/clktri.c" "$root/src/dbase/geometry.c" \
-    "$root/src/geom/misc.c" \
+    "$root/src/dbase/geom.c" "$root/src/geom/misc.c" \
     -Wl,--gc-sections -lm -o "$test_dir/mesh_trial"
 "$test_dir/mesh_trial"

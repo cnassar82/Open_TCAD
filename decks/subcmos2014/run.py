@@ -64,6 +64,7 @@ def main():
                              'SUPREM4_FE_LINEAR_TRACE','SUPREM4_FE_TRUST_REGION',
                              'SUPREM4_CHARGED_FLUX','SUPREM4_NORMAL_LAYERS')}
     runtime_options.update({key:value for key,value in os.environ.items() if key.startswith("SUPREM4_")})
+    runtime_options.setdefault('SUPREM4_GEOMETRY_CORE', '1')
     provenance={
         'runtime_options':runtime_options,
         'auditor_sha256':{str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest()
@@ -108,6 +109,7 @@ def main():
             text='\n'.join(settings)+f'\nstructure infile={args.after}.str\n'+remaining.lstrip()
         deck=d/(device+'.in');deck.write_text(text)
         env=os.environ.copy()
+        env.setdefault('SUPREM4_GEOMETRY_CORE', '1')
         for key,name in [('SUP4KEYFILE','suprem.uk'),('KEYFILE','suprem.uk'),
                          ('SUP4MODELRC','modelrc'),('SUP4IMPDATA','sup4gs.imp'),
                          ('IMPFILE','sup4gs.imp')]:env[key]=str(data/name)

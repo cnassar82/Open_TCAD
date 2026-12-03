@@ -64,7 +64,7 @@ int main(void)
         for(i=0;i<2;i++)expected[k][i]=.5*(stages[k][0][2*i]*(ty-hy)+stages[k][1][2*i]*(hx-tx));
     }
     for(repeat=0;repeat<100;repeat++) {
-        moving_bound(dt,scale);
+        moving_bound(dt,scale,1.0);
         for(i=0;i<4;i++)assert(memcmp(saved[i],pt[i]->cord,sizeof saved[i])==0);
         for(k=0;k<3;k++) {
             for(i=0;i<2;i++)assert(fabs(stages[k][2][2*i]-expected[k][i])<1e-10*fabs(expected[k][i]));
@@ -74,12 +74,40 @@ int main(void)
             }
         }
     }
+    /* Verify tfrac=0 and tfrac=scale project to the same stage positions when
+     * pt->cord is shifted to those stage times (audit S3). Compare against
+     * exact projection from the float-stored shifted coordinates. */
+    {
+        double fracs[2] = {0.0, scale};
+        int f;
+        for(f=0;f<2;f++) {
+            double shift = (fracs[f] - 1.0) * dt;
+            pt[0]->cord[0] = (float)((double)saved[0][0] + shift * nv[0][0]);
+            pt[0]->cord[1] = (float)((double)saved[0][1] + shift * nv[1][0]);
+            pt[1]->cord[0] = (float)((double)saved[1][0] + shift * nv[0][2]);
+            pt[1]->cord[1] = (float)((double)saved[1][1] + shift * nv[1][2]);
+            moving_bound(dt,scale,fracs[f]);
+            for(k=0;k<3;k++) {
+                double tk = k==0 ? 0.0 : (k==1 ? scale : 1.0);
+                double df = tk - fracs[f];
+                double hx = (double)pt[0]->cord[0] + df * dt * nv[0][0];
+                double hy = (double)pt[0]->cord[1] + df * dt * nv[1][0];
+                double tx = (double)pt[1]->cord[0] + df * dt * nv[0][2];
+                double ty = (double)pt[1]->cord[1] + df * dt * nv[1][2];
+                for(i=0;i<2;i++) {
+                    double exp_k = 0.5*(stages[k][0][2*i]*(ty-hy)+stages[k][1][2*i]*(hx-tx));
+                    assert(fabs(stages[k][2][2*i]-exp_k)<1e-10*fabs(exp_k));
+                }
+            }
+        }
+        for(i=0;i<4;i++)memcpy(pt[i]->cord,saved[i],sizeof saved[i]);
+    }
     /* A separate interface across the opposite face cannot sweep volume
      * at a node which is not on that face. Give that node a coincident
      * oxide node so the production pair traversal actually exercises it. */
     pt[2]->nn=2;pt[2]->nd[1]=5;nd[5]->pt=2;
     nd[4]->ltri.num=1;nd[4]->ltri.list=&incident;
-    moving_bound(dt,scale);
+    moving_bound(dt,scale,1.0);
     for(k=0;k<3;k++)assert(stages[k][2][4]==0.0);
     puts("PASS: analytic moving-interface flux, repeatable values, bitwise unchanged coordinates");
     return 0;

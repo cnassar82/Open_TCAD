@@ -460,7 +460,7 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
     double *old=salloc(double,neq),*step=salloc(double,neq),*scales=salloc(double,neq);
     double *weight=salloc(double,neq);
     double before,after,update,alpha,current=HUGE_VAL;
-    int i,j,k,iteration,search,status,changed,success=0,accepted,stalled=0;
+    int i,j,k,iteration,search,status,changed,success=0,accepted,stalled=0,watchdog_used=0;
     /* (2026-12-02, audit S9) a linear problem (FEnonloop == 1) gets up to two
      * iterative-refinement passes (residual re-evaluated, same factor) when the
      * single solve leaves the residual above tolerance (nu -> 0.5 roundoff). */
@@ -556,6 +556,76 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
             break;
         }
         if(success)break;
+        /* Watchdog / active-set crossing (Chamberlain et al. 1982):
+         * Stress-capped constitutive laws (cap_exp at arg = 0) have zero slope
+         * on the plateau and active slope below it; strict monotone Armijo can
+         * Zeno-pin Newton on the plateau side (alpha -> 0) because crossing
+         * briefly raises ||F|| before the active-set Jacobian resolves it.
+         * When monotone Armijo stalls at alpha <= 1/32 with update > FErel,
+         * probe a full crossing step + one Newton correction and keep it only
+         * if the 2-step residual beats before (or converges). */
+        if(!linear && !watchdog_used && alpha<=1.0/32 && update>FErel) {
+            double *mono=salloc(double,neq), *step2=salloc(double,neq);
+            double best_after=before, best_cur=current, best_upd=update;
+            int w_ok=0, w_conv=0, ws;
+            watchdog_used=1;
+            VECTOR2 mono[k]=FEnd[i]->sol[j];
+            /* Take a full active-set crossing step (alpha=1) followed by up to
+             * 5 Newton steps (Chamberlain et al. 1982 watchdog). Accept steps
+             * that reduce either the frozen merit norm or the current-Jacobian
+             * norm so multiple mask-edge nodes can cross arg = 0 cleanly. */
+            VECTOR2 if(FEnd[i]->fixity[j]!=1) FEnd[i]->sol[j]=old[k]+step[k];
+            for(ws=0; ws<5 && !w_ok; ws++) {
+                double a2, af_prev, cu_prev, af2=HUGE_VAL, cu2=HUGE_VAL, upd2;
+                double *wprev=salloc(double,neq);
+                noderiv=0; FEassmb(ia,aoff,a,rhs);
+                af_prev=FEweightednorm(neq,weight,rhs);
+                if(suprem_pivoted_factor(&solver,neq,ia,aoff,a,scales)!=UMFPACK_OK) { free(wprev); break; }
+                cu_prev=FEweightednorm(neq,solver.row_scale,rhs);
+                if(suprem_pivoted_solve(&solver,rhs)!=UMFPACK_OK) { free(wprev); break; }
+                VECTOR2 { wprev[k]=FEnd[i]->sol[j]; step2[k]=rhs[k]; }
+                upd2=FEupdnorm(step2);
+                if(!isfinite(upd2) || (ws>0 && upd2>4.0*update)) { free(wprev); break; }
+                /* Check convergence/progress at the freshly factored state
+                 * (using its own active-set row_scale, not the stale prior step). */
+                if(ws>0 && isfinite(cu_prev) && cu_prev<=FErel && (upd2<=FErel || upd2<0.5*update)) {
+                    w_ok=1; w_conv=(upd2<=FErel); best_cur=cu_prev; best_upd=upd2;
+                    if(getenv("SUPREM4_FE_DIAG"))
+                        fprintf(stderr,"[FE-wd] lam=%g step %d: accepted at fresh factor cu=%g upd=%g%s\n",
+                                lambda,ws,cu_prev,upd2,w_conv?" CONV":" BEAT");
+                    free(wprev); break;
+                }
+                int stepped=0;
+                for(a2=1.0; a2>=0.0625; a2*=0.5) {
+                    VECTOR2 if(FEnd[i]->fixity[j]!=1) FEnd[i]->sol[j]=wprev[k]+a2*step2[k];
+                    noderiv=1; FEassmb(ia,aoff,a,rhs);
+                    af2=FEweightednorm(neq,weight,rhs);
+                    cu2=FEweightednorm(neq,solver.row_scale,rhs);
+                    if(isfinite(cu2) && cu2<=FErel && upd2<=FErel) {
+                        w_ok=w_conv=stepped=1; best_after=af2; best_cur=cu2; best_upd=upd2; break;
+                    }
+                    if(isfinite(cu2) && (af2<0.9*before || (cu2<=FErel && upd2<0.5*update))) {
+                        w_ok=stepped=1; best_after=af2; best_cur=cu2; best_upd=upd2; break;
+                    }
+                    if((isfinite(af2) && af2<af_prev) || (isfinite(cu2) && cu2<cu_prev)) {
+                        stepped=1; break;
+                    }
+                }
+                if(getenv("SUPREM4_FE_DIAG"))
+                    fprintf(stderr,"[FE-wd] lam=%g step %d: af %g->%g cu %g->%g a2=%g upd=%g%s\n",
+                            lambda,ws,af_prev,af2,cu_prev,cu2,a2,upd2,w_conv?" CONV":(w_ok?" BEAT":(stepped?"":" FAIL")));
+                if(!stepped) { free(wprev); break; }
+                free(wprev);
+            }
+            if(w_ok) {
+                for(k=0;k<neq;k++) weight[k]=solver.row_scale[k];
+                after=best_cur; current=best_cur; update=best_upd; alpha=1.0; stalled=0;
+                if(w_conv) { free(mono); free(step2); success=1; break; }
+            } else {
+                VECTOR2 FEnd[i]->sol[j]=mono[k];
+            }
+            free(mono); free(step2);
+        }
         /* 2026-11-28: residual within tolerance and the line search held to
          * 1/16 of the Newton step or less: the equations are solved; only the
          * inexact Jacobian at a singular corner (stress-dependent viscosity

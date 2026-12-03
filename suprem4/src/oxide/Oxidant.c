@@ -804,7 +804,7 @@ synch2( arg, val, deriv)
 static void cap_exp( double arg, double cap, double *f, double *dfda)
 {
     const double d = 0.05;
-    double L, a0, p0, t, h00, h10, h01;
+    double L, a0, p0, u, diff;
     if (!(cap > 0)) return;
     L = log(cap);
     a0 = L - d;
@@ -813,13 +813,13 @@ static void cap_exp( double arg, double cap, double *f, double *dfda)
 	if (*f > cap) { *f = cap; *dfda = 0; }
 	return;
     }
+    /* Express the cubic Hermite blend in u = (L - arg)/d = 1 - t so f and dfda
+     * suffer no catastrophic cancellation as arg approaches the cap L. */
     p0 = exp(a0);                          /* value and slope of exp at the blend start */
-    t = (arg - a0) / d;
-    h00 = 2*t*t*t - 3*t*t + 1;
-    h10 = t*t*t - 2*t*t + t;
-    h01 = -2*t*t*t + 3*t*t;
-    *f = h00*p0 + h10*d*p0 + h01*cap;
-    *dfda = ((6*t*t - 6*t)*p0 + (3*t*t - 4*t + 1)*d*p0 + (-6*t*t + 6*t)*cap) / d;
+    u = (L - arg) / d;
+    diff = cap - p0;
+    *f = cap - u*u * ((3.0 - 2.0*u)*diff - (1.0 - u)*d*p0);
+    *dfda = u * (6.0*(1.0 - u)*diff - (2.0 - 3.0*u)*d*p0) / d;
 }
 
 /* expl is reserved word in C Standard ISO90 and conflicts with mathcalls */
