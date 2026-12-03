@@ -29,7 +29,10 @@
  * distinct interfaces therefore crosses at least L edges. Points are added by
  * conforming bisection (sp_gredg), which gives each new node the linear
  * interpolant of every field: the piecewise-linear representation of every
- * dopant is unchanged exactly. Refinement is anisotropic: edges along a film
+ * dopant is unchanged exactly (but not the film's barrier profile, which the
+ * unrefined film does not represent: hence refine once, to the fixed point,
+ * before dopant reaches the film; see thin_film_conform, 2026-12-02, barrier
+ * layering). Refinement is anisotropic: edges along a film
  * have ds ~ 0 and are never split. A split is made only if every child
  * triangle stays positively oriented (exact predicate).
  *************************************************************************/
@@ -286,10 +289,18 @@ static int thin_film_round(int layers)
  * oxide interface, 98-121 deg).  Such an edge is bisected (sp_gredg: in
  * every material, every field interpolated linearly); the Delaunay pass
  * reconnects the half edges to the nearer layer points.  Bounded rounds. */
+/* (2026-12-02, audit M2.4) The pass stopped after 6 rounds: an edge of
+ * 500 nm is then still 7.8 nm long, obtuse against a 1-2 nm first layer,
+ * and the next sweep only reruns this pass if the level rounds inserted
+ * points. Run to the fixed point instead; termination is guaranteed by the
+ * 1 nm minimum edge (halves stay above 5 A), which any edge up to 1 mm
+ * reaches within 20 rounds. Interior film chords are not bisected here on
+ * purpose: they are flippable, and geom()'s Delaunay flip handles them. */
+#define TF_ENCROACH_ROUNDS 40
 static int thin_film_encroached(void)
 {
     int round,total=0;
-    for(round=0;round<6;round++) {
+    for(round=0;round<TF_ENCROACH_ROUNDS;round++) {
         int t,f,k,splits=0,ne0=ne,ned0=ned;
         int *mark=calloc((size_t)(ned>0?ned:1),sizeof(int));
         if(!mark)panic("thin film conformity: out of memory");
@@ -332,15 +343,44 @@ static int thin_film_encroached(void)
 
 /* Delaunay flips after insertion can reconnect two levels directly. Recompute
  * the coordinates on the refined mesh and repeat; each round inserts at most
- * K-1 points per offending edge, and rounds are capped. */
+ * K-1 points per offending edge, and rounds are capped.
+ *
+ * (2026-12-02, barrier layering) The construction must reach its fixed point
+ * in ONE call.  It used to stop after 3 level rounds and one encroachment
+ * pass; the interface points that pass inserted made new chords across the
+ * levels, so the next diffuse statement refined again (barrier test, one-layer
+ * oxide: 395 points at the first anneal, 1692 at the second, 2166 at the
+ * third, 2170 from the fourth on; grown oxide 580 -> 2078 -> 2302).  Every
+ * point gets the linear interpolant of its edge, and across a film that is
+ * not yet resolved that interpolant is not the barrier profile: P enters a
+ * gate oxide from the poly side with an exponential-like decay, the chord
+ * interpolant carries the poly-side value linearly to the channel side, i.e.
+ * moves dopant across a large part of the film in one step.  Refining after
+ * the first anneal (P already at the oxide) did that twice, and the slow oxide
+ * kept the excess: final P 3-4e18 at a third of the film from the channel
+ * instead of ~8e17, varying laterally with the refinement history, and
+ * 13-31x the exact P dose in Si.  Columns layered at the first anneal (no P in
+ * the oxide yet) match the exact reference.  Sweeps (level rounds, then the
+ * interface pass) now repeat until a sweep's level rounds insert nothing:
+ * the state every later call would find, so the film is refined once, at the
+ * first non-oxidizing anneal after it became a barrier between two
+ * reservoirs, and later calls change nothing (idempotent). */
+#define TF_SWEEPS 12
 int thin_film_conform(int layers)
 {
-    int round,splits,total=0;
-    for(round=0;round<3;round++) {
-        splits=thin_film_round(layers);
-        total+=splits;
-        if(!splits)break;
+    int sweep,round,splits,total=0,settled=0;
+    for(sweep=0;sweep<TF_SWEEPS;sweep++) {
+        int inserted=0;
+        for(round=0;round<3;round++) {
+            splits=thin_film_round(layers);
+            inserted+=splits;
+            if(!splits)break;
+        }
+        if(!inserted){settled=1;break;}
+        total+=inserted+thin_film_encroached();
     }
-    if(total)total+=thin_film_encroached();
+    if(!settled)
+        fprintf(stderr,"[thin-film] layering not settled after %d sweeps (%d points): the next anneal refines "
+                "again and interpolates the film's current profile\n",TF_SWEEPS,total);
     return total;
 }

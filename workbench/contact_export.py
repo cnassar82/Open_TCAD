@@ -15,7 +15,7 @@ if VIEWER_DIR not in sys.path:
     sys.path.insert(0, VIEWER_DIR)
 
 from make_genius_contacts import (  # noqa: E402
-    SUPREM_MATERIAL_TO_TIF, build_edges, write_deck, write_tif,
+    SUPREM_MATERIAL_TO_TIF, build_edges, insulator_interfaces, write_deck, write_tif,
 )
 
 TERMINALS = {
@@ -35,7 +35,9 @@ class DeviceModels:
     """Genius physics written into the equilibrium deck.  The defaults keep the plain export; the
     UCB CMOS180 Table 6 runs (decks/ucbcmos180/prepare_electrical.py) used CMOS180."""
     mobility: str = "Genius default"
-    qf: float = 0.0              # fixed charge on every Si/SiO2 interface (cm^-2)
+    # fixed charge on every semiconductor/insulator interface (Si, PolySi with Ox, Nit; cm^-2).  Written
+    # for every such interface, also when 0: Genius' own default is +1e10 (2026-12-02, audit G5)
+    qf: float = 0.0
     fermi: bool = False          # Fermi-Dirac statistics (Boltzmann when False)
     damping: bool = True         # potential damping, 80 Newton iterations (robust start)
     # Gate depletion (2026-11-30): keep the poly a doped semiconductor (Genius PolySi) contacted by
@@ -158,9 +160,9 @@ def write_model_deck(deck, tif, triangles, contacts, models):
     names = tif_region_names(tif)
     silicon = [name for material, name in names.values() if material == "Si"]
     poly = [name for material, name in names.values() if material == "PolySi"]
-    _, _, owners = build_edges(triangles)
-    pairs = sorted({tuple(sorted(names[r][1] for r in shared)) for shared in owners.values()
-                    if len(shared) == 2 and {names[r][0] for r in shared} == {"Si", "Ox"}})
+    # every Si/PolySi - Ox/Nit interface (2026-12-02, audit G5); contact_mesh gives dense region ids,
+    # so the TIF indices are the triangle region ids
+    interfaces = insulator_interfaces(triangles, names)
     lines = ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
     for contact in contacts:
         if contact.target == "region":
@@ -174,8 +176,8 @@ def write_model_deck(deck, tif, triangles, contacts, models):
     for contact in contacts:
         if contact.target == "boundary":
             lines.append(f"BOUNDARY Type={contact.genius_type} ID={contact.name} Res=0 Cap=0 Ind=0")
-    if models.qf:
-        lines += [f"BOUNDARY Type=InsulatorInterface ID={a}_to_{b} QF={models.qf:g}" for a, b in pairs]
+    # unconditional, QF=0 included (Genius would otherwise apply +1e10) (2026-12-02, audit G5)
+    lines += [f"BOUNDARY Type=InsulatorInterface ID={name} QF={models.qf:g}" for name in interfaces]
     for region in silicon:
         if models.mobility != "Genius default":
             lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
@@ -188,22 +190,6 @@ def write_model_deck(deck, tif, triangles, contacts, models):
     Path(deck).write_text("\n".join(lines) + "\n")
 
 
-def poly_rows(codes, rows, limit):
-    """copies of the doping rows with the total active poly doping capped at limit (cm^-3)"""
-    from make_genius_contacts import solution_name_to_index
-    active = [i for name, i in solution_name_to_index(codes).items() if name.endswith("Active")]
-    out = []
-    for row in rows:
-        total = sum(row.values[i] for i in active) if row.material_id == 4 and limit else 0
-        if total > limit:   # scale every active species: the total stays at the limit
-            values = list(row.values)
-            for i in active:
-                values[i] *= limit / total
-            row = replace(row, values=values)
-        out.append(row)
-    return out
-
-
 def export_device(destination, source, nodes, triangles, regions, codes, rows, contacts, models=None):
     depletion = models is not None and models.poly_depletion
     triangles, regions, contacts = contact_mesh(triangles, regions, contacts,
@@ -213,12 +199,12 @@ def export_device(destination, source, nodes, triangles, regions, codes, rows, c
     deck = folder / "device.inp"
     try:
         if depletion:   # poly as the PolySi semiconductor, in the regions and the doping rows
-            SUPREM_MATERIAL_TO_TIF[4] = "PolySi"
-            try:
-                write_tif(tif, nodes, triangles, regions, codes, poly_rows(codes, rows, models.poly_active_max),
-                          body_tol=1e-6, contacts=contacts)
-            finally:
-                SUPREM_MATERIAL_TO_TIF[4] = "Elec"
+            # a local material map instead of changing the module's (2026-12-02, audit G5); the poly cap
+            # acts on the exported Accept + Donor, so it also works for structures without *Active
+            # columns (write_tif warns then) - the old *Active-column scaling was a silent no-op there
+            write_tif(tif, nodes, triangles, regions, codes, rows, body_tol=1e-6, contacts=contacts,
+                      material_map={**SUPREM_MATERIAL_TO_TIF, 4: "PolySi"},
+                      doping_cap={4: models.poly_active_max} if models.poly_active_max else None)
         else:
             write_tif(tif, nodes, triangles, regions, codes, rows, body_tol=1e-6, contacts=contacts)
         if models is None:

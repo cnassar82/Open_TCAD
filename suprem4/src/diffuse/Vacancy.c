@@ -199,7 +199,7 @@ struct bound_str *bval;
     /*do the surface recombination terms*/
     if ( model(V,mat0, mat1) & RECOM ) {
 	/*get the velocity power*/
-	if ( vloc != 0.0 )
+	if ( vloc != 0.0 && vmax > 0.0 )   /* (2026-12-02, audit S4) no oxidant: vmax = 0 */
 	    vpow = pow( vloc / vmax, Kpow(V,mat0,mat1) );
 	else
 	    vpow = 0.0;
@@ -221,7 +221,7 @@ struct bound_str *bval;
     /*growth model for injection*/
     if ( model(V,mat0, mat1) & GROWTH ) {
 	/*get the velocity power*/
-	if ( vloc != 0.0 )
+	if ( vloc != 0.0 && vmax > 0.0 )   /* (2026-12-02, audit S4) */
 	    vpow = pow( vloc / vmax, Gpow(V,mat0,mat1) );
 	else
 	    vpow = 0.0;
@@ -344,6 +344,23 @@ struct call_str *cs;
 		/*derivitive w/r to the substitutional value*/
 		a[vs][s][i]  += cpl * cs->nco[i] * tmp * cs->new[vs][i] * dact[s][s][i];
 		dtot += tmp * cs->newa[s][i];
+		/* (2026-12-02, audit S4) active(V) (As) and d(tmp active)/dPsi:
+		 * d gprt_c / dPsi = gprt_c (z_c - zbar) / kT, z = charge power of n/ni */
+		if ( dact[s][vs] != NULL ) dtot += tmp * cs->new[vs][i] * dact[s][vs][i];
+		if ( ps >= 0 && blktype[vs][ps] != B_NONE ) {
+		    double zbar, dtmp;
+		    zbar = gprt[CM] + 2.0 * gprt[CDM] + 3.0 * gprt[CTM]
+			 - gprt[CP] - 2.0 * gprt[CDP] - 3.0 * gprt[CTP];
+		    dtmp = ( gprt[CN]  * Kcpl(V,mat,si,CN)  * (0.0 - zbar)
+			   + gprt[CM]  * Kcpl(V,mat,si,CM)  * (1.0 - zbar)
+			   + gprt[CDM] * Kcpl(V,mat,si,CDM) * (2.0 - zbar)
+			   + gprt[CTM] * Kcpl(V,mat,si,CTM) * (3.0 - zbar)
+			   + gprt[CP]  * Kcpl(V,mat,si,CP)  * (-1.0 - zbar)
+			   + gprt[CDP] * Kcpl(V,mat,si,CDP) * (-2.0 - zbar)
+			   + gprt[CTP] * Kcpl(V,mat,si,CTP) * (-3.0 - zbar) ) / (kb * cs->temp);
+		    a[vs][ps][i] += cpl * cs->nco[i] * cs->new[vs][i]
+				    * ( dtmp * cs->newa[s][i] + tmp * (dact[s][ps] != NULL ? dact[s][ps][i] : 0.0) );
+		}
 		cs->newa[vs][i] += tmp * cs->new[vs][i] * cs->newa[s][i];
 	    }
 	}

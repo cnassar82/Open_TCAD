@@ -59,6 +59,15 @@ static double env_double(const char *name, double dflt)
     return (v && *v) ? atof(v) : dflt;
 }
 
+/* (2026-12-02, audit C2) the core's state between calls (size reference, lazy-update quality,
+ * parameters) belongs to one structure: a new structure (initialize, structure infile=) starts
+ * from a clean state.  No-op without the core. */
+extern void suprem_core_reset(void) __attribute__((weak));
+void geometry_core_reset(void)
+{
+    if (suprem_core_reset) suprem_core_reset();
+}
+
 static int requested = 0;
 /* Ask for a regeneration at the next step (elements about to be squeezed). */
 void geometry_core_request(void) { requested = 1; }
@@ -215,18 +224,39 @@ int geometry_core_step(void)
  * d0 = dist(p, ab) may shrink by at most half within the step under the
  * current point velocities.  Approaching surfaces therefore never touch: they
  * converge until the clearance is below delta, where the core's gap event
- * merges them.  Pairs already closer than delta/2 are left to the core
- * (a regeneration is requested).  Returns the limited step. */
+ * merges them; for pairs already closer than delta/2 a regeneration is
+ * requested as well.  Returns the limited step.
+ * (2026-12-02, audit C5) pairs closer than delta/2 were skipped entirely, so a closing pair
+ * could cross within the current step before the core saw it; they are now limited by the
+ * same half-clearance rule (and the core is still asked to merge them at the next call).
+ * Internal interfaces are not checked here on purpose: the material between them is meshed,
+ * and SUPREM's own trial-motion checks reject a step that inverts its triangles.  The search
+ * uses a bucket grid of the exposed points and a sorted edge list for the corner test
+ * (it was a triple loop over the exposed edges). */
+static int coll_edge_cmp(const void *x, const void *y)
+{
+    const int *a = (const int *)x, *b = (const int *)y;
+    return a[0] != b[0] ? (a[0] < b[0] ? -1 : 1) : a[1] != b[1] ? (a[1] < b[1] ? -1 : 1) : 0;
+}
+static int coll_joined(int (*sorted)[2], int n, int p, int q)
+{
+    int key[2];
+    key[0] = p < q ? p : q; key[1] = p < q ? q : p;
+    return bsearch(key, sorted, (size_t)n, sizeof(*sorted), coll_edge_cmp) != NULL;
+}
 double geometry_core_collision_dt(double dt)
 {
     const char *e = getenv("SUPREM4_CORE_DELTA");
     double delta = 1e-4 * ((e && *e) ? atof(e) : 1e-3);   /* cm */
-    int t, j, ne_x = 0, i, k, close = 0;
-    int (*edge)[2];
-    double lim = dt, vmax = 0, reach;
+    int t, j, ne_x = 0, i, k, close = 0, np_x = 0, gx, gy, cx, cy;
+    int (*edge)[2], (*sorted)[2], *pts, *head, *next, *mark;
+    double lim = dt, vmax = 0, reach, gx0 = 1e300, gy0 = 1e300, gx1 = -1e300, gy1 = -1e300, cell;
     if (!geometry_core_enabled() || dt <= 0) return dt;
     edge = malloc(sizeof(*edge) * (size_t)(3 * ne + 1));
-    if (!edge) return dt;
+    sorted = malloc(sizeof(*sorted) * (size_t)(3 * ne + 1));
+    pts = malloc(sizeof(int) * (size_t)(6 * ne + 1));
+    mark = calloc((size_t)(np > 0 ? np : 1), sizeof(int));
+    if (!edge || !sorted || !pts || !mark) { free(edge); free(sorted); free(pts); free(mark); return dt; }
     for (t = 0; t < ne; t++) {
 	if (dead_tri(t)) continue;
 	for (j = 0; j < 3; j++)
@@ -236,49 +266,86 @@ double geometry_core_collision_dt(double dt)
 		ne_x++;
 	    }
     }
+    for (i = 0; i < ne_x; i++) {
+	sorted[i][0] = edge[i][0] < edge[i][1] ? edge[i][0] : edge[i][1];
+	sorted[i][1] = edge[i][0] < edge[i][1] ? edge[i][1] : edge[i][0];
+    }
+    qsort(sorted, (size_t)ne_x, sizeof(*sorted), coll_edge_cmp);
     for (i = 0; i < ne_x; i++)
 	for (k = 0; k < 2; k++) {
 	    int p = edge[i][k];
 	    double v = hypot(pt[p]->vel[0], pt[p]->vel[1]);
 	    if (v > vmax) vmax = v;
+	    if (p >= 0 && p < np && !mark[p]) {
+		mark[p] = 1;
+		pts[np_x++] = p;
+		if (xcord(p) < gx0) gx0 = xcord(p);
+		if (xcord(p) > gx1) gx1 = xcord(p);
+		if (ycord(p) < gy0) gy0 = ycord(p);
+		if (ycord(p) > gy1) gy1 = ycord(p);
+	    }
 	}
     reach = 2 * vmax * dt + 4 * delta;   /* pairs farther apart cannot matter */
+    /* bucket grid over the exposed points: cells of at least reach (a query touches few
+     * cells), at most 1024 x 1024 */
+    cell = sqrt(((gx1 - gx0) * (gy1 - gy0) + 1e-300) / (np_x > 0 ? np_x : 1));
+    if (cell < reach) cell = reach;
+    if (cell <= 0) cell = 1e-8;
+    gx = (int)((gx1 - gx0) / cell) + 1; gy = (int)((gy1 - gy0) / cell) + 1;
+    if (gx > 1024) { gx = 1024; cell = fmax(cell, (gx1 - gx0) / 1023.0); }
+    if (gy > 1024) { gy = 1024; cell = fmax(cell, (gy1 - gy0) / 1023.0); }
+    gx = (int)((gx1 - gx0) / cell) + 1; gy = (int)((gy1 - gy0) / cell) + 1;
+    head = malloc(sizeof(int) * (size_t)gx * (size_t)gy);
+    next = malloc(sizeof(int) * (size_t)(np_x + 1));
+    if (!head || !next) { free(edge); free(sorted); free(pts); free(mark); free(head); free(next); return dt; }
+    for (i = 0; i < gx * gy; i++) head[i] = -1;
+    for (i = 0; i < np_x; i++) {
+	cx = (int)((xcord(pts[i]) - gx0) / cell); cy = (int)((ycord(pts[i]) - gy0) / cell);
+	if (cx >= gx) cx = gx - 1;
+	if (cy >= gy) cy = gy - 1;
+	next[i] = head[cy * gx + cx];
+	head[cy * gx + cx] = i;
+    }
     for (i = 0; i < ne_x; i++) {
-	int a = edge[i][0], b = edge[i][1];
+	int a = edge[i][0], b = edge[i][1], i0, i1, j0, j1, ci, cj, n;
 	double ax = xcord(a), ay = ycord(a), bx = xcord(b), by = ycord(b);
 	double ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey;
 	double x0 = fmin(ax, bx) - reach, x1 = fmax(ax, bx) + reach, y0 = fmin(ay, by) - reach, y1 = fmax(ay, by) + reach;
 	if (l2 <= 0) continue;
-	for (j = 0; j < ne_x; j++)
-	    for (k = 0; k < 2; k++) {
-		int p = edge[j][k];
-		double px, py, u, qx, qy, d0, nx, ny, vqx, vqy, closing, tp;
-		if (p == a || p == b) continue;
-		px = xcord(p); py = ycord(p);
-		if (px < x0 || px > x1 || py < y0 || py > y1) continue;
-		u = ((px - ax) * ex + (py - ay) * ey) / l2;
-		/* the nearest point is an endpoint joined to p by an edge: a corner, not an approach */
-		if (u <= 0 || u >= 1) {
-		    int q = (u <= 0) ? a : b, m, joined = 0;
-		    for (m = 0; m < ne_x && !joined; m++)
-			joined = (edge[m][0] == p && edge[m][1] == q) || (edge[m][0] == q && edge[m][1] == p);
-		    if (joined) continue;
-		    u = (u <= 0) ? 0 : 1;
+	i0 = (int)floor((x0 - gx0) / cell); i1 = (int)floor((x1 - gx0) / cell);
+	j0 = (int)floor((y0 - gy0) / cell); j1 = (int)floor((y1 - gy0) / cell);
+	if (i0 < 0) i0 = 0;
+	if (j0 < 0) j0 = 0;
+	if (i1 > gx - 1) i1 = gx - 1;
+	if (j1 > gy - 1) j1 = gy - 1;
+	for (cj = j0; cj <= j1; cj++)
+	    for (ci = i0; ci <= i1; ci++)
+		for (n = head[cj * gx + ci]; n >= 0; n = next[n]) {
+		    int p = pts[n];
+		    double px, py, u, qx, qy, d0, nx, ny, vqx, vqy, closing, tp;
+		    if (p == a || p == b) continue;
+		    px = xcord(p); py = ycord(p);
+		    if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+		    u = ((px - ax) * ex + (py - ay) * ey) / l2;
+		    /* the nearest point is an endpoint joined to p by an edge: a corner, not an approach */
+		    if (u <= 0 || u >= 1) {
+			if (coll_joined(sorted, ne_x, p, (u <= 0) ? a : b)) continue;
+			u = (u <= 0) ? 0 : 1;
+		    }
+		    qx = ax + u * ex; qy = ay + u * ey;
+		    d0 = hypot(px - qx, py - qy);
+		    if (d0 <= 0 || d0 > reach) continue;
+		    if (d0 < 0.5 * delta) close++;
+		    nx = (px - qx) / d0; ny = (py - qy) / d0;
+		    vqx = (1 - u) * pt[a]->vel[0] + u * pt[b]->vel[0];
+		    vqy = (1 - u) * pt[a]->vel[1] + u * pt[b]->vel[1];
+		    closing = -((pt[p]->vel[0] - vqx) * nx + (pt[p]->vel[1] - vqy) * ny);
+		    if (closing <= 0) continue;
+		    tp = 0.5 * d0 / closing;
+		    if (tp < lim) lim = tp;
 		}
-		qx = ax + u * ex; qy = ay + u * ey;
-		d0 = hypot(px - qx, py - qy);
-		if (d0 <= 0 || d0 > reach) continue;
-		if (d0 < 0.5 * delta) { close++; continue; }
-		nx = (px - qx) / d0; ny = (py - qy) / d0;
-		vqx = (1 - u) * pt[a]->vel[0] + u * pt[b]->vel[0];
-		vqy = (1 - u) * pt[a]->vel[1] + u * pt[b]->vel[1];
-		closing = -((pt[p]->vel[0] - vqx) * nx + (pt[p]->vel[1] - vqy) * ny);
-		if (closing <= 0) continue;
-		tp = 0.5 * d0 / closing;
-		if (tp < lim) lim = tp;
-	    }
     }
-    free(edge);
+    free(edge); free(sorted); free(pts); free(mark); free(head); free(next);
     if (lim < 0.2 * dt || close) geometry_core_request();
     if (getenv("SUPREM4_CORE_SPEED_DIAG"))
 	fprintf(stderr, "[core-collision] dt %.3e -> %.3e, %d pairs closer than delta/2\n", dt, lim, close);
@@ -299,8 +366,12 @@ int geometry_core_after_geometry(const char *what)
     int rc;
 
     if (!(e && *e && strcmp(e, "0") != 0)) return 0;
-    if (env_double("SUPREM4_CORE_ETCH_DEPOSIT", 1) == 0) return 0;
-    if (!suprem_core_geometry_check || nn == 0 || ne == 0) return 0;
+    /* (2026-12-02, audit C2) deposit.c sets the film's metadata for this call; when the call is
+     * skipped it must not reach a later, unrelated geometry call */
+    if (env_double("SUPREM4_CORE_ETCH_DEPOSIT", 1) == 0 || !suprem_core_geometry_check || nn == 0 || ne == 0) {
+	if (suprem_core_set_param) suprem_core_set_param("deposit_region", -1.0);
+	return 0;
+    }
     dir = getenv("SUPREM4_CORE_TMP");
     if (!dir || !*dir) dir = ".";
     snprintf(in, sizeof in, "%s/.geometry_core_gin_%d.str", dir, (int)getpid());

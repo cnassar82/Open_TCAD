@@ -23,9 +23,12 @@ namespace suprem_core {
 namespace {
 
 using namespace Clipper2Lib;
-// Integer grid: 1e-6 um.  Coarser than SUPREM's float coordinates (~7e-8 um
-// at device scale), so converting a result to SUPREM's floats can never move a
-// vertex across an edge.
+// Integer grid: 1e-6 um.  Coarser than SUPREM's float cm coordinates up to |x|, |y| of
+// about 8 um (one float ulp: 7e-8 um at 1 um, 2.3e-6 um at 20 um); beyond that the
+// float grid is the coarser one, so converting a result to SUPREM's floats CAN move a
+// vertex across a nearby edge (2026-12-02, audit C4: the old comment said never).  The
+// written meshes are therefore validated on the floats (float_repair, check_suprem), and the
+// triangulations below keep their own orientation instead of re-orienting snapped triangles.
 constexpr double S = 1e6;   // grid units per um
 
 Point64 to64(const Point &p) { return Point64((int64_t)std::llround(p.x * S), (int64_t)std::llround(p.y * S)); }
@@ -137,21 +140,23 @@ static bool outline_union(const Mesh &m, std::map<int, Paths64> &mat)
     std::vector<std::string> pr;
     Brep b = extract_brep(m, pr);
     if (!pr.empty() || !check_brep(m, b, 1).empty()) return false;
-    std::map<int, std::vector<Path64>> by_region;
+    // (2026-12-02, audit C8) each loop keeps the orientation the B-rep gives it: outer loops
+    // run with the region's triangles (the sign of its largest loop), holes against them.
+    // Before, the largest loop of a region was taken as its only outer loop and every other
+    // loop turned into a hole: a second component of the region survived the NonZero union
+    // (winding -1), but a hole inside that component became winding -2 and was filled.
+    std::map<int, double> largest;   // region -> signed area of its largest loop
+    for (const Loop &L : b.loop) {
+        auto it = largest.find(L.region);
+        if (it == largest.end() || std::fabs(L.area) > std::fabs(it->second)) largest[L.region] = L.area;
+    }
     for (const Loop &L : b.loop) {
         Path64 p;
         for (int q : L.point) p.push_back(to64(m.point[q]));
-        if (p.size() >= 3 && Area(p) != 0) by_region[L.region].push_back(p);
-    }
-    for (auto &[r, loops] : by_region) {
-        size_t outer = 0;
-        for (size_t i = 1; i < loops.size(); ++i)
-            if (std::fabs(Area(loops[i])) > std::fabs(Area(loops[outer]))) outer = i;
-        for (size_t i = 0; i < loops.size(); ++i) {
-            const bool positive = Area(loops[i]) > 0;
-            if ((i == outer) != positive) std::reverse(loops[i].begin(), loops[i].end());
-            mat[m.region_material[r]].push_back(loops[i]);
-        }
+        if (p.size() < 3 || Area(p) == 0 || L.area == 0) continue;
+        const bool outer = (L.area > 0) == (largest[L.region] > 0);
+        if ((Area(p) > 0) != outer) std::reverse(p.begin(), p.end());
+        mat[m.region_material[L.region]].push_back(p);
     }
     return true;
 }
@@ -488,6 +493,16 @@ std::vector<Shape> simple_shapes(const std::vector<Shape> &in)
                     continue;
                 }
                 Rect64 hb = GetBounds(piece[1]);
+                if (hb.bottom - hb.top < 2) {
+                    // (2026-12-02, audit C8) a hole one grid unit (1e-6 um) high cannot be cut
+                    // strictly inside: the cut at its edge returned the same piece until the guard
+                    // ran out and the shapes still queued were dropped.  Below the grid it is no
+                    // feature: it is filled.
+                    Paths64 filled(piece.begin(), piece.end());
+                    filled.erase(filled.begin() + 1);
+                    work.push_back(filled);
+                    continue;
+                }
                 std::vector<int64_t> ys{hb.top, hb.bottom};
                 for (const Path64 &pp : piece)
                     for (const Point64 &q : pp)
@@ -496,12 +511,18 @@ std::vector<Shape> simple_shapes(const std::vector<Shape> &in)
                 int64_t gap = -1, yc = (hb.top + hb.bottom) / 2;
                 for (size_t g = 1; g < ys.size(); ++g)
                     if (ys[g] - ys[g - 1] > gap) { gap = ys[g] - ys[g - 1]; yc = (ys[g] + ys[g - 1]) / 2; }
+                // (2026-12-02, audit C8) the cut must pass strictly through the hole (floor division
+                // put it on the hole's edge for a band one unit high, or for negative y)
+                if (yc <= hb.top || yc >= hb.bottom) yc = hb.top + (hb.bottom - hb.top) / 2;
                 Paths64 upper{Path64{Point64(-big, -big), Point64(big, -big), Point64(big, yc), Point64(-big, yc)}};
                 Paths64 lower{Path64{Point64(-big, yc), Point64(big, yc), Point64(big, big), Point64(-big, big)}};
                 work.push_back(Intersect(piece, upper, FillRule::NonZero));
                 work.push_back(Intersect(piece, lower, FillRule::NonZero));
             }
         }
+        if (!work.empty())   // (2026-12-02, audit C8) never silently
+            std::fprintf(stderr, "[geometry-core] simple_shapes: %zu pieces of material %d left uncut after %d rounds (dropped)\n",
+                         work.size(), sh.material, guard);
     }
     return out;
 }
@@ -590,14 +611,22 @@ Mesh mesh_from_shapes(const std::vector<Shape> &shapes_in, const Mesh &reference
         std::map<std::pair<double, double>, int> at;
         for (size_t i = 0; i < P.size(); ++i) canon[i] = at.emplace(std::make_pair(P[i].x, P[i].y), (int)i).first->second;
     }
+    // (2026-12-02, audit C4) CDT's triangles are counter-clockwise in its own (unsnapped)
+    // coordinates and keep that orientation.  A triangle that snapping flattened or inverted
+    // was dropped (a hole: its neighbours lost their adjacency) or swapped (a fold over its
+    // neighbour, with directed-edge clashes); it now stays, topologically consistent, for
+    // the float repair and contract checks downstream.  Only triangles whose vertices merged
+    // on the grid (collapsed by construction) go.  Labels use the unsnapped centroid, which
+    // lies strictly inside the triangle.
     std::vector<std::array<int, 3>> T;
+    std::vector<Point> cen;
     for (const auto &t : cdt.triangles) {
         std::array<int, 3> v{canon[t.vertices[0]], canon[t.vertices[1]], canon[t.vertices[2]]};
         if (v[0] == v[1] || v[1] == v[2] || v[0] == v[2]) continue;
-        const Point &a = P[v[0]], &b = P[v[1]], &c = P[v[2]];
-        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) == 0) continue;
-        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) std::swap(v[1], v[2]);
+        const auto &a = cdt.vertices[t.vertices[0]], &b = cdt.vertices[t.vertices[1]], &c = cdt.vertices[t.vertices[2]];
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) std::swap(v[1], v[2]);   // (CDT: never)
         T.push_back(v);
+        cen.push_back({(a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3});
     }
     // 3. labels: material of the shape containing the centroid (priority = shape order of materials)
     std::vector<int> label(T.size(), -1);
@@ -610,7 +639,7 @@ Mesh mesh_from_shapes(const std::vector<Shape> &shapes_in, const Mesh &reference
         sb.push_back(b);
     }
     for (size_t t = 0; t < T.size(); ++t) {
-        Point c{(P[T[t][0]].x + P[T[t][1]].x + P[T[t][2]].x) / 3, (P[T[t][0]].y + P[T[t][1]].y + P[T[t][2]].y) / 3};
+        const Point c = cen[t];
         for (size_t k = 0; k < shapes.size() && label[t] < 0; ++k) {
             if (c.x < sb[k].x0 || c.x > sb[k].x1 || c.y < sb[k].y0 || c.y > sb[k].y1) continue;
             int w = 0;

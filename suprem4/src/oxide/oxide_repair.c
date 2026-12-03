@@ -38,8 +38,9 @@
 #include "constant.h"
 #include "geom.h"
 #include "dbaccess.h"
-#include "material.h"
-#include "impurity.h"
+/* (2026-12-02, audit M6) material.h and impurity.h come from
+ * conservative_transfer.h (impurity.h has no include guard). */
+#include "conservative_transfer.h"
 #include "skel.h"
 #include "matrix.h"
 
@@ -202,10 +203,12 @@ static void snap_eval(struct snap *S, int mat, double x, double y, double *out)
     for (i = 0; i < S->ns; i++) out[i] = best >= 0 ? S->val[(3*best+bj)*S->ns+i] : 0;
 }
 
-static int conserved(int imp)
+/* (2026-12-02, audit M6) Inventory classification comes from the shared
+ * conservative_transfer.h table (material dependent: I311/BCL/BCLI/PTRP and
+ * V/I in poly were missing from the private copy here). */
+static int conserved(int imp, int m)
 {
-    return imp == As || imp == P || imp == Sb || imp == B || imp == Ga ||
-	   (imp >= iBe && imp <= iG && (imp & 1));
+    return conserved_density(imp, m);
 }
 /* P1 integral of solution slot s over triangles of material m. */
 static double inventory_mesh(int m, int s)
@@ -227,13 +230,21 @@ static double inventory_mesh(int m, int s)
  * Point lookup by coordinates and T-junction resolution.
  *----------------------------------------------------------------------*/
 /* Exact match on the 1e-11 cm Boolean grid (vertices carried through the
- * Booleans keep their integer coordinates; nothing is snapped). */
+ * Booleans keep their integer coordinates; nothing is snapped).
+ * (2026-12-02, audit M6) Or exact match after rounding to the float storage
+ * type: a point created here by mk_pt() stores (float)x, which can sit up
+ * to half a float ULP (~6e-11 cm at 10 um) away from x, i.e. on another
+ * 1e-11 cm key. A later lookup of the same Boolean vertex (next loop, T-
+ * junction list) then missed it and created a coincident duplicate point. */
 static int find_point(double x, double y)
 {
     int p;
     long long X = llround(x * 1e11), Y = llround(y * 1e11);
+    float fx = (float)x, fy = (float)y;
     for (p = 0; p < np; p++)
-	if (!dead_pt(p) && llround((double)xcord(p) * 1e11) == X && llround((double)ycord(p) * 1e11) == Y) return p;
+	if (!dead_pt(p) &&
+	    ((llround((double)xcord(p) * 1e11) == X && llround((double)ycord(p) * 1e11) == Y) ||
+	     (xcord(p) == fx && ycord(p) == fy))) return p;
     return -1;
 }
 /* Vertex strictly inside segment a-b (within SNAP), parameter in (0,1). */
@@ -363,8 +374,8 @@ int oxide_repair(int force)
     for (i = 0; i < nl; i++) for (j = 0; j < llen[i]; j++) {
 	vx[nv] = oxy[2*(lstart[i]+j)]; vy[nv] = oxy[2*(lstart[i]+j)+1]; nv++; }
     for (s = 0; s < n_imp; s++) {
-	inv_old[s][0] = conserved(soltoimp[s]) ? inventory_mesh(SiO2, s) : 0;
-	inv_old[s][1] = conserved(soltoimp[s]) ? inventory_mesh(Poly, s) : 0;
+	inv_old[s][0] = conserved(soltoimp[s], SiO2) ? inventory_mesh(SiO2, s) : 0;
+	inv_old[s][1] = conserved(soltoimp[s], Poly) ? inventory_mesh(Poly, s) : 0;
     }
 
     /* Ambient values carried by gas nodes (uniform); surface points of the
@@ -540,8 +551,12 @@ int oxide_repair(int force)
 	    if (dead_tri(t) || !ACTIVE_MAT(mat_reg(reg_tri(t)))) continue;
 	    for (j = 0; j < 3; j++) {
 		int a = pt_nd(vert_tri(t,(j+1)%3)), b = pt_nd(vert_tri(t,(j+2)%3));
+		/* (2026-12-02, audit M6) a face between two backside points is
+		 * the wafer back (BC_OFFSET), not ambient: marking it EXPOSED
+		 * made its points SURFACE while they keep BACKSID. */
 		int side = (fabs(xcord(a)-xmin) < SNAP && fabs(xcord(b)-xmin) < SNAP) ||
-			   (fabs(xcord(a)-xmax) < SNAP && fabs(xcord(b)-xmax) < SNAP);
+			   (fabs(xcord(a)-xmax) < SNAP && fabs(xcord(b)-xmax) < SNAP) ||
+			   ((is_back(a)) && (is_back(b)));
 		if (neigh_fc(t,j) >= 0 || side) { if (neigh_fc(t,j) < 0) tri[t]->nb[j] = BC_OFFSET; continue; }
 		tri[t]->nb[j] = EXPOSED;
 		exp[a] = exp[b] = 1;
@@ -583,14 +598,22 @@ int oxide_repair(int force)
 	}
 	free(val);
 	for (s = 0; s < n_imp; s++) {
-	    int mi;
-	    if (!conserved(soltoimp[s])) continue;
+	    int mi, a;
 	    for (mi = 0; mi < 2; mi++) {
 		int m = mi ? Poly : SiO2;
-		double now = inventory_mesh(m, s), f;
+		double now, f;
+		if (!conserved(soltoimp[s], m)) continue;
+		now = inventory_mesh(m, s);
 		if (now <= 0 || inv_old[s][mi] <= 0) continue;
 		f = inv_old[s][mi] / now;
 		for (n = 0; n < nn; n++) if (!dead_nd(n) && mat_nd(n) == m) nd[n]->sol[s] *= f;
+		/* (2026-12-02, audit M6) the active part of a rescaled total
+		 * keeps its active fraction (it could exceed the total). */
+		for (a = 0; a < n_imp; a++) {
+		    int parent = conserved_parent(soltoimp[a]);
+		    if (parent < 0 || imptosol[parent] != s) continue;
+		    for (n = 0; n < nn; n++) if (!dead_nd(n) && mat_nd(n) == m) nd[n]->sol[a] *= f;
+		}
 	    }
 	}
     }

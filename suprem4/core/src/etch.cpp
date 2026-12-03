@@ -863,20 +863,33 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
         out.rebuild_index();
     }
     TransferReport tr;
-    // no inventory restoration: the etched material takes its dopant with it (restoring
-    // to the pre-etch inventory put the removed oxide's phosphorus back into the rest)
-    transfer_fields(m, out, tr, false, true, Restore::WEIGHTED);
+    // no inventory restoration of the etched material: it takes its dopant with it (restoring
+    // to the pre-etch inventory put the removed oxide's phosphorus back into the rest).
+    // (2026-12-02, audit C7) the unetched materials keep their area exactly (finish_etch checks
+    // it) but their band triangles were re-triangulated: their inventories are restored
+    // (they were left with the interpolation error).  A relabel's target material grows: not
+    // restored either; an etch of every material (material < 0) restores nothing.
+    std::vector<int> no_restore{GAS, material};
+    if (relabel) no_restore.push_back(opt.relabel_to);
+    transfer_fields(m, out, tr, material >= 0, true, Restore::WEIGHTED, &no_restore);
     res.inventory_error = tr.max_rel_final;
     if (relabel) {
         // the converted material's dopant goes with it: a node of the new material inside
         // an old triangle of the converted material takes the old field there
         std::set<int> from;
         for (int t = 0; t < nt; ++t) if (state[t] != 0) { const int k = m.material_of(t); if (k != GAS && (material < 0 || k == material)) from.insert(k); }
+        // (2026-12-02, audit C7) only nodes the conversion created: a node of the new material at a
+        // point that already carried that material (the old TiSi2 / Si interface, which lies on old
+        // silicon triangles) keeps its own value instead of being overwritten with silicon's
+        std::set<std::pair<double, double>> had_to;
+        for (const Node &on : m.node)
+            if (on.material == opt.relabel_to) had_to.insert({m.point[on.point].x, m.point[on.point].y});
         for (int k : from) {
             TriangleLocator lk(m, k);
             for (Node &n : out.node) {
                 if (n.material != opt.relabel_to) continue;
                 const Point &p = out.point[n.point];
+                if (had_to.count({p.x, p.y})) continue;
                 double bary[3];
                 const int ot = lk.locate(p, bary);
                 if (ot < 0 || m.material_of(ot) != k) continue;
@@ -944,8 +957,46 @@ EtchResult isotropic_etch(const Mesh &m, int material, double thick_um, const Et
     }
     if (segs.empty()) { res.ok = true; res.changed = false; res.message = "no exposed surface of the material"; return res; }
     // round joins and ends at a quarter of the resolution
-    const Paths64 cut = InflatePaths(segs, thick_um * S, JoinType::Round, EndType::Round, 2.0, 0.25 * opt.resolution_um * S);
+    Paths64 cut = InflatePaths(segs, thick_um * S, JoinType::Round, EndType::Round, 2.0, 0.25 * opt.resolution_um * S);
     if (cut.empty()) { res.ok = true; res.changed = false; res.message = "empty etch region"; return res; }
+    if (material >= 0) {
+        // (2026-12-02, audit C8) the etch reaches the material only from its exposed surface: a
+        // piece of (cut and material) not connected to an exposed edge lies behind another
+        // material (a thin etch-stop mask the Euclidean disc reached through) and is not etched.
+        // (Within a connected piece the distance is still Euclidean, not geodesic.)
+        Paths64 mat;
+        for (const Shape &sh : mesh_shapes_union(m))
+            if (sh.material == material)
+                for (const auto &l : sh.loops) {
+                    Path64 q;
+                    for (const Point &p : l) q.push_back(g64(p));
+                    mat.push_back(q);
+                }
+        PolyTree64 tree;
+        Clipper64 cl;
+        cl.AddSubject(cut);
+        cl.AddClip(mat);
+        cl.Execute(ClipType::Intersection, FillRule::NonZero, tree);
+        const double eps = std::max(4.0, 0.1 * opt.resolution_um * S);
+        const Paths64 touch = InflatePaths(segs, eps, JoinType::Round, EndType::Round);
+        Paths64 drop;
+        std::vector<const PolyPath64 *> stack;
+        for (size_t i = 0; i < tree.Count(); ++i) stack.push_back(tree.Child(i));
+        while (!stack.empty()) {
+            const PolyPath64 *o = stack.back(); stack.pop_back();
+            Paths64 piece{o->Polygon()};
+            for (size_t j = 0; j < o->Count(); ++j) {
+                const PolyPath64 *h = o->Child(j);
+                piece.push_back(h->Polygon());
+                for (size_t c = 0; c < h->Count(); ++c) stack.push_back(h->Child(c));
+            }
+            if (Intersect(piece, touch, FillRule::NonZero).empty()) drop.insert(drop.end(), piece.begin(), piece.end());
+        }
+        if (!drop.empty()) {
+            cut = Difference(cut, InflatePaths(drop, eps, JoinType::Round, EndType::Polygon), FillRule::NonZero);
+            if (cut.empty()) { res.ok = true; res.changed = false; res.message = "no etch region reachable from the surface"; return res; }
+        }
+    }
     return polygon_etch_paths(m, cut, material, opt);
 }
 

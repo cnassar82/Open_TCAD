@@ -456,6 +456,8 @@ restart_native_scan:
  * Diagnostics:  abort on error
  *
  *----------------------------------------------------------------------*/
+/* (2026-12-02, audit M7) 2 x MIN_GRID_SPACE of sp_edge.c (5e-8 cm). */
+#define NEW_LAYER_SPLIT 1.0e-7
 new_layer(Msil, Mox, oxide_grid, dt )
     int Msil, Mox;		/* Layer below, above interface */
     double oxide_grid;
@@ -520,10 +522,16 @@ new_layer(Msil, Mox, oxide_grid, dt )
 	    noth = nd_edg(eperp,ei);
 	    evec[0] = xcord(pt_nd(noth)) - xcord(p);
 	    evec[1] = ycord(pt_nd(noth)) - ycord(p);
-	    c[0] = 5.0e-8 * evec[0] / len_edg(eperp) + xcord(p);
-	    c[1] = 5.0e-8 * evec[1] / len_edg(eperp) + ycord(p);
-	    sp_edge(eperp, c, &p, FALSE);
-	    did_something=TRUE;
+	    /* (2026-12-02, audit M7) The split used to sit at exactly 5 A,
+	     * which equals sp_edge()'s MIN_GRID_SPACE snap distance: after
+	     * float rounding about half of the requests snapped to the end
+	     * point (no split), yet did_something was set regardless, forcing
+	     * a bd_connect and a symbolic refactorization. Place the split at
+	     * twice the snap distance and report only real splits. */
+	    c[0] = NEW_LAYER_SPLIT * evec[0] / len_edg(eperp) + xcord(p);
+	    c[1] = NEW_LAYER_SPLIT * evec[1] / len_edg(eperp) + ycord(p);
+	    if (sp_edge(eperp, c, &p, FALSE) >= 0)
+		did_something=TRUE;
 	}
     }
     return(did_something);

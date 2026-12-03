@@ -260,7 +260,9 @@ bool FVM_Node::posotive_cv_surface_area_to_each_neighbor(bool fix)
       const Node * node = _fvm_node_neighbor[n].first->root_node();
       if( cv_surface_area_map[node] < 0.0 )
       {
-        Real cv     = std::abs(_fvm_node_neighbor[n].second.first);
+        // (2026-12-02, audit G4) clamp a negative Voronoi coupling to zero; abs() turned the negative
+        // circumcentre distance of a near-180 deg (non-Delaunay / boundary obtuse) edge into a large conductance
+        Real cv     = 0.0;
         Real cv_abs = _fvm_node_neighbor[n].second.second;
         // force to positive
         _fvm_node_neighbor[n].second.first  = cv;
@@ -282,7 +284,8 @@ bool FVM_Node::posotive_cv_surface_area_to_each_neighbor(bool fix)
           const Node * node = ghost_fvm_node->_fvm_node_neighbor[n].first->root_node();
           if( cv_surface_area_map[node] < 0.0 )
           {
-            Real cv     = std::abs(ghost_fvm_node->_fvm_node_neighbor[n].second.first);
+            // (2026-12-02, audit G4) zero clamp instead of abs()
+            Real cv     = 0.0;
             Real cv_abs = ghost_fvm_node->_fvm_node_neighbor[n].second.second;
             // force to positive
             ghost_fvm_node->_fvm_node_neighbor[n].second.first  = cv;
@@ -306,7 +309,8 @@ void FVM_Node::truncate_cv_surface_area()
   {
     if(_fvm_node_neighbor[n].second.first < 0.0)
     {
-      Real cv     = std::abs(_fvm_node_neighbor[n].second.first);
+      // (2026-12-02, audit G4) zero clamp instead of abs() (see posotive_cv_surface_area_to_each_neighbor)
+      Real cv     = 0.0;
       Real cv_abs = _fvm_node_neighbor[n].second.second;
       // force to positive
       _fvm_node_neighbor[n].second.first  = cv;

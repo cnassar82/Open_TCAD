@@ -53,18 +53,21 @@ struct TransferReport {
 };
 
 enum class Restore {
-    WEIGHTED,   // minimum change weighted by the local interpolation spread (default)
+    WEIGHTED,   // minimum change weighted by the node's value x its relative interpolation spread (default; 2026-12-02, audit C7)
     SCALE       // uniform factor per material
 };
+// no_restore: materials whose inventory is not restored even when restore is set (an etch's
+// etched material: its dopant leaves with it; 2026-12-02, audit C7)
 void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool restore = true, bool p1_lumping = true,
-                     Restore mode = Restore::WEIGHTED);
+                     Restore mode = Restore::WEIGHTED, const std::vector<int> *no_restore = nullptr);
 
 // WP6b: fields after a Lagrangian update (update_mesh).  Nodes at kept points
 // copy their old values exactly; inserted nodes are interpolated as in
 // transfer_fields.  The conserved inventories (P1, per material) are then
-// restored by one factor per material and species applied only to the nodes
-// at changed points (inserted points and vertices of new triangles), so all
-// other nodes keep their old values bit for bit.
+// restored only on the nodes at changed points (inserted points and vertices
+// of new triangles), so all other nodes keep their old values bit for bit:
+// per connected patch of changed nodes against the old nodes of that patch,
+// with bounded factors (2026-12-02, audit C7; see transfer.cpp).
 // box: restore the box-volume (mixed Voronoi, SUPREM's own) inventory
 // instead of the P1 lumped one; max_rel_final is then in that measure.
 void update_fields(const Mesh &old, Mesh &neu, const std::vector<char> &changed_point, TransferReport &rep,

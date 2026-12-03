@@ -119,6 +119,12 @@ struct par_str *param;
 
     /*how many back vectors for cg methods*/
     if ( is_specified( param, "back" ) )methdata.back = get_int( param, "back" );
+    /* (2026-12-02, audit S10) p[]/ap[] hold MAXBACK directions */
+    if ( methdata.back > MAXBACK ) {
+	fprintf(stderr,"method back=%d exceeds %d; using %d\n", methdata.back, MAXBACK, MAXBACK);
+	methdata.back = MAXBACK;
+    }
+    if ( methdata.back < 1 ) methdata.back = 1;
 
     /*the size of the initial time step*/
     if ( is_specified( param, "init.time" ) )

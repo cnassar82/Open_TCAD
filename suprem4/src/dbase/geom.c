@@ -151,9 +151,13 @@ float *p,*dp,*q,*dq,*alph;
 {
     double dx,dy,det;
 
-    dx  = p[0] - q[0];
-    dy  = p[1] - q[1];
-    det = dp[1]*dq[0] - dp[0]*dq[1];
+    /* (2026-12-02, audit M7) promote before multiplying/subtracting: the
+     * float products and differences were rounded to single precision
+     * (near-parallel lines lost det, or read as exactly parallel). A product
+     * of two floats is exact in double. */
+    dx  = (double)p[0] - q[0];
+    dy  = (double)p[1] - q[1];
+    det = (double)dp[1]*dq[0] - (double)dp[0]*dq[1];
     if (det == 0) {
 	alph[0] = 0;
 	alph[1] = 0;

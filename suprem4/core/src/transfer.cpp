@@ -6,11 +6,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <unordered_map>
 
 #include "suprem_core/locate.hpp"
+#include "suprem_core/remesh.hpp"
 
 namespace suprem_core {
 namespace {
@@ -34,7 +36,9 @@ PtKey key(const Point &p)
 
 bool conserved_species(int imp)
 {
-    return (imp >= 2 && imp <= 5) || imp == 13 || imp == 18 || imp == 25 || (imp >= 31 && imp <= 47 && imp % 2 == 1);
+    // 28 = BCL, boron held in clusters (2026-12-02, audit C7): an immobile boron inventory, conserved
+    // like SUPREM's own transfer table does (conservative_transfer.h); it was interpolated only
+    return (imp >= 2 && imp <= 5) || imp == 13 || imp == 18 || imp == 25 || imp == 28 || (imp >= 31 && imp <= 47 && imp % 2 == 1);
 }
 
 int total_of_active(int imp)
@@ -85,7 +89,8 @@ std::vector<double> inventory(const Mesh &m, const std::vector<double> &vol, int
     return inv;
 }
 
-void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool restore, bool p1, Restore mode)
+void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool restore, bool p1, Restore mode,
+                     const std::vector<int> *no_restore)
 {
     const size_t ns = old.species.size();
     neu.species = old.species;
@@ -95,8 +100,11 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
     std::vector<int> old_gas;
     for (int n = 0; n < (int)old.node.size(); ++n)
         if (old.node[n].material == GAS) old_gas.push_back(n);
-    // per new node and species: spread of the old values it was interpolated
-    // from (zero for exact copies) = weight of the inventory correction
+    // per new node and species: relative spread of the old values it was interpolated from
+    // ((hi - lo) / hi, zero for exact copies) = weight of the inventory correction, applied to the
+    // node's own value (2026-12-02, audit C7: the weight was the absolute spread, so a 1e13 tail
+    // node interpolated next to a 1e18 node took a share of the correction scaled by 1e18 and
+    // jumped by orders of magnitude; now every node changes by at most its relative uncertainty)
     std::vector<std::vector<double>> spread(neu.node.size(), std::vector<double>(ns, 0.0));
     for (size_t ni = 0; ni < neu.node.size(); ++ni) {
         Node &nd = neu.node[ni];
@@ -147,7 +155,7 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
                 lo[s] = std::min(lo[s], v); hi[s] = std::max(hi[s], v);
             }
         }
-        for (size_t s = 0; s < ns; ++s) spread[ni][s] = hi[s] > lo[s] ? hi[s] - lo[s] : 0.0;
+        for (size_t s = 0; s < ns; ++s) spread[ni][s] = hi[s] > lo[s] && hi[s] > 0 ? std::min(1.0, (hi[s] - lo[s]) / hi[s]) : 0.0;
         rep.interpolated++;
     }
     std::vector<double> v0 = node_volumes(old, p1), v1 = node_volumes(neu, p1);
@@ -166,9 +174,10 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
             for (size_t n = 0; n < neu.node.size(); ++n)
                 if (neu.node[n].material == mat) { idx.push_back(n); before.push_back(neu.node[n].value[s]); }
             double cur = i1[mat];
+            const bool restore_mat = restore && !(no_restore && std::find(no_restore->begin(), no_restore->end(), mat) != no_restore->end());
             // nothing to restore when the interpolated inventory already agrees
             // to rounding (sums of ~1e5 terms: 1e-12 relative)
-            if (restore && i0[mat] > 0 && cur > 0 && std::fabs(cur - i0[mat]) > 1e-12 * i0[mat]) {
+            if (restore_mat && i0[mat] > 0 && cur > 0 && std::fabs(cur - i0[mat]) > 1e-12 * i0[mat]) {
                 if (mode == Restore::SCALE) {
                     for (size_t n : idx) neu.node[n].value[s] *= i0[mat] / cur;
                 } else {
@@ -176,11 +185,13 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
                     // the old values the node was interpolated from; nodes that
                     // would go negative are pinned at zero and the rest re-solved
                     std::vector<char> pinned(idx.size(), 0);
+                    std::vector<double> wt(idx.size());   // relative spread x interpolated value
+                    for (size_t k = 0; k < idx.size(); ++k) wt[k] = spread[idx[k]][s] * std::max(0.0, before[k]);
                     for (int it = 0; it < 50; ++it) {
                         double sum = 0, sw = 0;
                         for (size_t k = 0; k < idx.size(); ++k) {
                             sum += neu.node[idx[k]].value[s] * v1[idx[k]];
-                            if (!pinned[k]) sw += spread[idx[k]][s] * v1[idx[k]];
+                            if (!pinned[k]) sw += wt[k] * v1[idx[k]];
                         }
                         double resid = i0[mat] - sum;
                         if (std::fabs(resid) <= 1e-12 * i0[mat]) break;
@@ -195,7 +206,7 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
                         for (size_t k = 0; k < idx.size(); ++k) {
                             if (pinned[k]) continue;
                             double &c = neu.node[idx[k]].value[s];
-                            c += lam * spread[idx[k]][s];
+                            c += lam * wt[k];
                             if (c < 0) { c = 0; pinned[k] = 1; clipped = true; }
                         }
                         if (!clipped) break;
@@ -223,12 +234,93 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
 
 void update_fields(const Mesh &old, Mesh &neu, const std::vector<char> &changed, TransferReport &rep, bool box)
 {
+    // (2026-12-02, audit C7) The inventory is restored per connected patch of changed nodes, from
+    // the old nodes of that patch, with a bounded factor.  Before, one factor per material and
+    // species scaled every changed node of the material against the whole old inventory: mass
+    // of geometry a local event repair removed or relabelled, and the residual of one patch,
+    // landed on changed nodes anywhere in the material (S/D dopant into the channel), and a
+    // small changed inventory gave unbounded factors.
+    //  - old node at a point kept with its material: on a changed point it belongs to that
+    //    point's patch; on an unchanged point it equals its copy (nothing to restore);
+    //  - old node at a removed point: the patch of a changed vertex of the new triangle of its
+    //    material containing it (or within 2 x the resolution of it);
+    //  - old node whose material left its point, or farther than that from the new material:
+    //    event geometry (removed / relabelled); its content is not restored elsewhere (noted);
+    //  - per patch the factor old / new is bounded to [1/kMaxFactor, kMaxFactor]; what a bound
+    //    leaves (and old nodes that found no patch) is restored over all changed nodes of the
+    //    material, bounded likewise; anything left is noted.
+    const double kMaxFactor = 2.0;
     transfer_fields(old, neu, rep, false, true);
     rep.rows.clear();
     rep.max_rel_final = rep.max_rel_box = 0;
     const size_t ns = old.species.size();
     std::vector<double> v0 = node_volumes(old, !box), v1 = node_volumes(neu, !box);
     std::vector<double> box0 = node_volumes(old, false), box1 = node_volumes(neu, false);
+    std::unordered_map<PtKey, int, PtHash> new_at;
+    for (int p = 0; p < (int)neu.point.size(); ++p) new_at[key(neu.point[p])] = p;
+    // patches: per material, components of changed nodes joined by edges of that material
+    std::map<int, std::vector<int>> patch_of;   // material -> per new node: patch (-1: unchanged / other material)
+    std::map<int, int> npatch;
+    auto patches = [&](int mat) -> const std::vector<int> & {
+        auto it = patch_of.find(mat);
+        if (it != patch_of.end()) return it->second;
+        std::vector<int> par(neu.node.size());
+        for (size_t n = 0; n < par.size(); ++n) par[n] = (int)n;
+        std::function<int(int)> find = [&](int x) { while (par[x] != x) x = par[x] = par[par[x]]; return x; };
+        auto is_changed = [&](int n) { return n >= 0 && changed[neu.node[n].point]; };
+        for (int t = 0; t < (int)neu.triangle.size(); ++t) {
+            if (neu.material_of(t) != mat) continue;
+            int nd[3];
+            for (int k = 0; k < 3; ++k) nd[k] = neu.node_at(neu.triangle[t].v[k], mat);
+            for (int k = 0; k < 3; ++k)
+                if (is_changed(nd[k]) && is_changed(nd[(k + 1) % 3])) par[find(nd[k])] = find(nd[(k + 1) % 3]);
+        }
+        std::vector<int> id(neu.node.size(), -1);
+        std::unordered_map<int, int> root_id;
+        for (int n = 0; n < (int)neu.node.size(); ++n)
+            if (neu.node[n].material == mat && changed[neu.node[n].point]) {
+                auto r = root_id.emplace(find(n), (int)root_id.size());
+                id[n] = r.first->second;
+            }
+        npatch[mat] = (int)root_id.size();
+        return patch_of[mat] = id;
+    };
+    // where each old node's content belongs: >= 0 patch, -1 unchanged, -2 event geometry, -3 no patch
+    std::map<int, std::vector<int>> home_of;
+    auto homes = [&](int mat) -> const std::vector<int> & {
+        auto it = home_of.find(mat);
+        if (it != home_of.end()) return it->second;
+        const std::vector<int> &pid = patches(mat);
+        std::vector<int> h(old.node.size(), -1);
+        std::unique_ptr<TriangleLocator> loc;
+        for (int n = 0; n < (int)old.node.size(); ++n) {
+            if (old.node[n].material != mat) continue;
+            const Point &q = old.point[old.node[n].point];
+            auto e = new_at.find(key(q));
+            if (e != new_at.end()) {
+                const int nn = neu.node_at(e->second, mat);
+                h[n] = nn < 0 ? -2 : changed[e->second] ? pid[nn] : -1;
+                continue;
+            }
+            if (!loc) loc = std::make_unique<TriangleLocator>(neu, mat);
+            double b[3];
+            const int t = loc->locate(q, b);
+            if (t < 0) { h[n] = -2; continue; }
+            double d = 0;   // distance from the located (closest) point
+            {
+                Point c{0, 0};
+                for (int k = 0; k < 3; ++k) { c.x += b[k] * neu.point[neu.triangle[t].v[k]].x; c.y += b[k] * neu.point[neu.triangle[t].v[k]].y; }
+                d = std::hypot(c.x - q.x, c.y - q.y);
+            }
+            if (d > 2 * kResolutionUm) { h[n] = -2; continue; }
+            h[n] = -3;
+            for (int k = 0; k < 3 && h[n] == -3; ++k) {
+                const int nn = neu.node_at(neu.triangle[t].v[k], mat);
+                if (nn >= 0 && pid[nn] >= 0) h[n] = pid[nn];
+            }
+        }
+        return home_of[mat] = h;
+    };
     for (size_t s = 0; s < ns; ++s) {
         if (!conserved_species(old.species[s])) continue;
         int active = -1;
@@ -237,20 +329,60 @@ void update_fields(const Mesh &old, Mesh &neu, const std::vector<char> &changed,
         auto i0 = inventory(old, v0, (int)s), i1 = inventory(neu, v1, (int)s);
         for (int mat = 0; mat < (int)i0.size(); ++mat) {
             if (i0[mat] == 0 && i1[mat] == 0) continue;
-            double resid = i0[mat] - i1[mat], local = 0;
-            for (size_t n = 0; n < neu.node.size(); ++n)
-                if (neu.node[n].material == mat && changed[neu.node[n].point]) local += neu.node[n].value[s] * v1[n];
+            const double resid = i0[mat] - i1[mat];
             if (std::fabs(resid) > 1e-12 * std::fabs(i0[mat])) {
-                if (local > 0 && local + resid > 0) {
-                    double f = (local + resid) / local;
-                    for (size_t n = 0; n < neu.node.size(); ++n)
-                        if (neu.node[n].material == mat && changed[neu.node[n].point]) {
-                            neu.node[n].value[s] *= f;
-                            if (active >= 0) neu.node[n].value[active] *= f;
-                        }
-                } else {
+                const std::vector<int> &pid = patches(mat);
+                const std::vector<int> &home = homes(mat);
+                const int np_ = npatch[mat];
+                std::vector<double> oldc(np_, 0.0), newc(np_, 0.0);
+                double event = 0, pool = 0;
+                for (size_t n = 0; n < old.node.size(); ++n) {
+                    if (old.node[n].material != mat) continue;
+                    const double c = old.node[n].value[s] * v0[n];
+                    if (home[n] >= 0) oldc[home[n]] += c;
+                    else if (home[n] == -2) event += c;
+                    else if (home[n] == -3) pool += c;
+                }
+                for (size_t n = 0; n < neu.node.size(); ++n)
+                    if (pid[n] >= 0 && neu.node[n].material == mat) newc[pid[n]] += neu.node[n].value[s] * v1[n];
+                std::vector<double> f(np_, 1.0);
+                int bounded = 0;
+                for (int k = 0; k < np_; ++k) {
+                    if (newc[k] <= 0) { pool += oldc[k] - newc[k]; continue; }
+                    const double want = oldc[k] / newc[k];
+                    f[k] = std::clamp(want, 1.0 / kMaxFactor, kMaxFactor);
+                    if (f[k] != want) ++bounded;
+                    pool += oldc[k] - f[k] * newc[k];
+                }
+                // what the patches could not take: over all changed nodes of the material, bounded
+                double local = 0;
+                for (size_t n = 0; n < neu.node.size(); ++n)
+                    if (pid[n] >= 0 && neu.node[n].material == mat) local += f[pid[n]] * neu.node[n].value[s] * v1[n];
+                double g = 1.0;
+                if (std::fabs(pool) > 1e-12 * std::fabs(i0[mat]) && local > 0) {
+                    const double want = (local + pool) / local;
+                    g = std::clamp(want, 1.0 / kMaxFactor, kMaxFactor);
+                    if (g != want)
+                        rep.notes.push_back("material " + std::to_string(mat) + " impurity " + std::to_string(old.species[s]) +
+                                            ": inventory change only partly restored (bounded factor)");
+                } else if (std::fabs(pool) > 1e-12 * std::fabs(i0[mat])) {
                     rep.notes.push_back("material " + std::to_string(mat) + " impurity " + std::to_string(old.species[s]) +
                                         ": inventory change cannot be restored on the changed nodes");
+                }
+                for (size_t n = 0; n < neu.node.size(); ++n)
+                    if (pid[n] >= 0 && neu.node[n].material == mat) {
+                        const double fn = f[pid[n]] * g;
+                        neu.node[n].value[s] *= fn;
+                        if (active >= 0) neu.node[n].value[active] *= fn;
+                    }
+                if (bounded)
+                    rep.notes.push_back("material " + std::to_string(mat) + " impurity " + std::to_string(old.species[s]) + ": " +
+                                        std::to_string(bounded) + " patch factor(s) bounded");
+                if (event != 0) {
+                    char b[200];
+                    std::snprintf(b, sizeof b, "material %d impurity %d: %.3g of %.3g (inventory) in removed / relabelled geometry, not restored elsewhere",
+                                  mat, old.species[s], event, i0[mat]);
+                    rep.notes.push_back(b);
                 }
             }
             double fin = inventory(neu, v1, (int)s)[mat];

@@ -194,6 +194,8 @@ double *vacan;			/*scaled vacancy conc*/
 	sqval[i] = sqrt(val[i]);
 	dval[ss][i] = inter[i] * dact[ss][ss][i];
 	dval[is][i] = sub[ss][i] / equil[is][i];
+	/* (2026-12-02, audit S4) active may depend on I (boron clusters: dact[B][I]) */
+	if ( dact[ss][is] != NULL ) dval[is][i] += inter[i] * dact[ss][is][i];
 	dval[vs][i] = inter[i] * dact[ss][vs][i];
 	dval[ps][i] = inter[i] * (dact[ss][ps][i] - dval[is][i] * dequ[is][i]);
     }
@@ -208,7 +210,7 @@ double *vacan;			/*scaled vacancy conc*/
 	lval[i] = log(val[i]);
 	sqval[i] = sqrt(val[i]);
 	dval[ss][i] = vacan[i] * dact[ss][ss][i];
-	dval[is][i] = 0.0;
+	dval[is][i] = (dact[ss][is] != NULL) ? vacan[i] * dact[ss][is][i] : 0.0;   /* (2026-12-02, audit S4) */
 	t1 = sub[ss][i]/equil[vs][i];
 	dval[vs][i] = vacan[i]*dact[ss][vs][i]+t1;
 	dval[ps][i] = vacan[i] * ( dact[ss][ps][i] - t1 * dequ[vs][i] );

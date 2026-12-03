@@ -11,14 +11,23 @@ namespace suprem_core {
 TriangleLocator::TriangleLocator(const Mesh &m, int material) : m_(m)
 {
     if (m.triangle.empty()) return;
+    // (2026-12-02, audit C6) the grid spans the searched triangles only (a material's own
+    // bounding box), with cells sized by their number
     double x1 = -1e300, y1 = -1e300;
     x0_ = y0_ = 1e300;
-    for (const Point &p : m.point) {
-        x0_ = std::min(x0_, p.x); y0_ = std::min(y0_, p.y);
-        x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+    size_t nsel = 0;
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        if (material >= 0 && m.material_of(t) != material) continue;
+        ++nsel;
+        for (int v : m.triangle[t].v) {
+            const Point &p = m.point[v];
+            x0_ = std::min(x0_, p.x); y0_ = std::min(y0_, p.y);
+            x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+        }
     }
+    if (!nsel) { x0_ = y0_ = 0; x1 = y1 = 1; nsel = 1; }
     double w = std::max(x1 - x0_, 1e-12), h = std::max(y1 - y0_, 1e-12);
-    cell_ = std::sqrt(w * h / (double)m.triangle.size()) * 2;
+    cell_ = std::sqrt(w * h / (double)nsel) * 2;
     nx_ = std::max(1, std::min(4096, (int)std::ceil(w / cell_)));
     ny_ = std::max(1, std::min(4096, (int)std::ceil(h / cell_)));
     cell_ = std::max(w / nx_, h / ny_) * (1 + 1e-12);
@@ -49,32 +58,59 @@ double TriangleLocator::score(int t, const Point &p, double bary[3]) const
     return std::min({bary[0], bary[1], bary[2]});
 }
 
+// Euclidean distance from p to triangle t (p outside it); bary: the closest point, which lies
+// on the nearest edge or vertex (2026-12-02, audit C6).
+double TriangleLocator::distance(int t, const Point &p, double bary[3]) const
+{
+    const Triangle &tr = m_.triangle[t];
+    double best = 1e300;
+    for (int k = 0; k < 3; ++k) {
+        const Point &a = m_.point[tr.v[k]], &b = m_.point[tr.v[(k + 1) % 3]];
+        const double ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey;
+        const double u = l2 > 0 ? std::clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / l2, 0.0, 1.0) : 0.0;
+        const double d = std::hypot(a.x + u * ex - p.x, a.y + u * ey - p.y);
+        if (d < best) {
+            best = d;
+            bary[k] = 1 - u; bary[(k + 1) % 3] = u; bary[(k + 2) % 3] = 0;
+        }
+    }
+    return best;
+}
+
 int TriangleLocator::locate(const Point &p, double bary[3]) const
 {
     if (m_.triangle.empty()) return -1;
     int ci = std::clamp((int)std::floor((p.x - x0_) / cell_), 0, nx_ - 1);
     int cj = std::clamp((int)std::floor((p.y - y0_) / cell_), 0, ny_ - 1);
-    int best = -1; double best_s = -1e300, b[3];
-    // ring r = the perimeter of the (2r+1)^2 square around the cell, O(r) per ring (the
-    // full square was O(r^2) per ring: queries far from the material's triangles, e.g.
-    // a material-specific size field evaluated elsewhere, cost O(R^3) up to R = 4096)
+    // (2026-12-02, audit C6) a containing triangle (largest smallest barycentric coordinate
+    // among them, as before) else the triangle at the smallest Euclidean distance.  Outside
+    // points were scored by the smallest barycentric coordinate, which scales with 1 / size: a
+    // coarse bulk triangle further away beat the adjacent fine surface triangle, and the
+    // clipped coordinates were not the closest point.
+    int best = -1; double best_d = 1e300, best_s = -1e300, b[3];
     auto visit = [&](int i, int j) {
         if (i < 0 || j < 0 || i >= nx_ || j >= ny_) return;
         for (int t : bucket_[(size_t)j * nx_ + i]) {
             double s = score(t, p, b);
-            if (s > best_s) { best_s = s; best = t; std::copy(b, b + 3, bary); }
+            if (s == -1e300) continue;   // degenerate: never chosen (as before)
+            double d = 0;
+            if (s < -1e-12) d = distance(t, p, b);
+            if (d < best_d || (d == 0 && best_d == 0 && s > best_s)) { best_d = d; best_s = s; best = t; std::copy(b, b + 3, bary); }
         }
     };
+    // ring r = the perimeter of the (2r+1)^2 square around the cell, O(r) per ring.  Every
+    // triangle not yet visited after ring r lies at least r cells away: the search stops when
+    // the best distance is within that.
     for (int ring = 0; ring <= std::max(nx_, ny_); ++ring) {
         if (ring == 0) visit(ci, cj);
         else {
             for (int i = ci - ring; i <= ci + ring; ++i) { visit(i, cj - ring); visit(i, cj + ring); }
             for (int j = cj - ring + 1; j <= cj + ring - 1; ++j) { visit(ci - ring, j); visit(ci + ring, j); }
         }
-        if (best >= 0 && (best_s >= -1e-12 || ring >= 1)) break;
+        if (best >= 0 && best_d <= ring * cell_) break;
     }
     if (best < 0) return -1;
-    if (best_s < 0) {   // outside: clip to the nearest triangle
+    if (best_d == 0 && best_s < 0) {   // inside to rounding: clip the tiny negative coordinate
         double s = 0;
         for (int k = 0; k < 3; ++k) { bary[k] = std::max(0.0, bary[k]); s += bary[k]; }
         for (int k = 0; k < 3; ++k) bary[k] = s > 0 ? bary[k] / s : 1.0 / 3;
@@ -112,18 +148,34 @@ SizeField::SizeField(const Mesh &m, Mode mode, double scale, double hmin, double
     }
 }
 
-void SizeField::adapt_to_solution(double decades, double floor_um)
+namespace {
+// (2026-12-02, audit C8) peak of every species per material: the 1e-5 x peak floor of the log
+// variation was taken over all materials, so a 1e21 poly gate floored a 1e15 silicon well
+// profile at 1e16 and hid its gradient from the refinement.
+std::map<int, std::vector<double>> peaks_by_material(const Mesh &m)
 {
-    if (decades <= 0) return;
-    const Mesh &m = m_;
-    std::vector<double> peak(m.species.size(), 0);
-    for (const Node &n : m.node)
-        for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], n.value[s]);
+    std::map<int, std::vector<double>> peak;
+    for (const Node &n : m.node) {
+        auto &pk = peak[n.material];
+        pk.resize(m.species.size(), 0.0);
+        for (size_t s = 0; s < m.species.size(); ++s) pk[s] = std::max(pk[s], n.value[s]);
+    }
+    return peak;
+}
+
+// Per point of m: the size at which the conserved dopants vary by `decades` per element
+// (1e300 where they do not vary by more than that).
+std::vector<double> solution_targets(const Mesh &m, int material, double decades)
+{
+    const auto peaks = peaks_by_material(m);
     std::vector<double> sol(m.point.size(), 1e300);
     for (int t = 0; t < (int)m.triangle.size(); ++t) {
         const Triangle &tr = m.triangle[t];
         int mat = m.material_of(t);
-        if (material_ >= 0 && mat != material_) continue;
+        if (material >= 0 && mat != material) continue;
+        auto pit = peaks.find(mat);
+        if (pit == peaks.end()) continue;
+        const std::vector<double> &peak = pit->second;
         double var = 0;
         for (size_t s = 0; s < m.species.size(); ++s) {
             if (!conserved_species(m.species[s]) || peak[s] <= 0) continue;
@@ -141,6 +193,35 @@ void SizeField::adapt_to_solution(double decades, double floor_um)
         double h = std::sqrt(4 * area / std::sqrt(3.0)) * decades / var;
         for (int v : tr.v) sol[v] = std::min(sol[v], h);
     }
+    return sol;
+}
+}  // namespace
+
+void SizeField::adapt_to_solution_of(const Mesh &cur, double decades, double floor_um)
+{
+    if (decades <= 0) return;
+    if (&cur == &m_) { adapt_to_solution(decades, floor_um); return; }
+    const std::vector<double> sol = solution_targets(cur, material_, decades);
+    TriangleLocator lc(cur, material_);
+    std::vector<char> used(m_.point.size(), 0);
+    for (int t = 0; t < (int)m_.triangle.size(); ++t)
+        if (material_ < 0 || m_.material_of(t) == material_)
+            for (int v : m_.triangle[t].v) used[v] = 1;
+    for (size_t p = 0; p < size_.size(); ++p) {
+        if (!used[p]) continue;
+        double b[3];
+        const int t = lc.locate(m_.point[p], b);
+        if (t < 0) continue;
+        double h = 1e300;
+        for (int v : cur.triangle[t].v) h = std::min(h, sol[v]);
+        if (h < size_[p]) size_[p] = std::max(floor_um > 0 ? floor_um : finest_[p], h);
+    }
+}
+
+void SizeField::adapt_to_solution(double decades, double floor_um)
+{
+    if (decades <= 0) return;
+    const std::vector<double> sol = solution_targets(m_, material_, decades);
     // the refinement stops at the local finest size unless a floor is given (regrid hmin)
     for (size_t p = 0; p < size_.size(); ++p)
         if (sol[p] < size_[p]) size_[p] = std::max(floor_um > 0 ? floor_um : finest_[p], sol[p]);
@@ -195,9 +276,12 @@ void SizeField::coarsen_to_solution(double decades, double factor)
     if (decades <= 0 || factor <= 1) return;
     const Mesh &m = m_;
     const int Si = 3;                                   // SUPREM material code of silicon
+    // (2026-12-02, audit C8) silicon's own peaks (a heavily doped poly gate floored the
+    // silicon profiles and let flat-looking wells coarsen)
     std::vector<double> peak(m.species.size(), 0);
     for (const Node &n : m.node)
-        for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], n.value[s]);
+        if (n.material == Si)
+            for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], n.value[s]);
     // points that may coarsen: every incident triangle is silicon and no incident
     // edge is on a boundary or interface
     std::vector<char> ok(m.point.size(), 1), seen(m.point.size(), 0);

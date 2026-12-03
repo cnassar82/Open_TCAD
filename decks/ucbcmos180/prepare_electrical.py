@@ -7,7 +7,8 @@ Contacts (the cut has metal on source and drain only; the gate is contacted outs
   own S/D implant, App. B 41/43): n+ 4.17 eV (NMOS), p+ 4.17 + 1.12 eV (PMOS);
 - Body: the backside.
 Fixed interface charge QF = 1e10 cm^-2 on every Si/SiO2 interface, as the 2005 report's
-MEDICI decks (Baseline Report IV, App. D).  Active dopants; poly depletion omitted.
+MEDICI decks (Baseline Report IV, App. D).  The same --qf is written on every other semiconductor/
+insulator interface (PolySi/Ox, Si/Nit; Genius' default there is +1e10 too) (2026-12-02, audit G5).  Active dopants; poly depletion omitted.
 """
 import argparse, hashlib, json, sys
 from pathlib import Path
@@ -15,7 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'suprem_viewer'))
 import make_genius_contacts as mgc
 from make_genius_contacts import parse_suprem, region_extents, ContactSpec, write_tif, build_edges, find_body_edges
 
-mgc.SUPREM_MATERIAL_TO_TIF.setdefault(10, 'Elec')   # TiSi2: conductor
+# TiSi2 (10) is a conductor in the module map; the poly-gate choice uses a per-export copy instead of
+# changing the module map (2026-12-02, audit G5)
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--process-results', type=Path, required=True)
 p.add_argument('--output', type=Path, required=True)
@@ -74,8 +76,9 @@ for device in a.devices:
     for t in tris:
         if t.region in merged: t.region = merged[t.region]
     for s in merged: del regions[s]
+    material_map = dict(mgc.SUPREM_MATERIAL_TO_TIF)
     if semi:   # gate electrode: the silicide on the poly; the poly is PolySi
-        mgc.SUPREM_MATERIAL_TO_TIF[POLY] = 'PolySi'
+        material_map[POLY] = 'PolySi'
         gate = ContactSpec('Gate', 'ohmic', 'region', region=cap[0])
     else:      # the gate conductor is the poly region (now including its silicide)
         regions[poly[0]].mat_id = AL
@@ -91,7 +94,7 @@ for device in a.devices:
     regions = {r.idx: r for r in regions.values()}
     for c in contacts:
         if c.region is not None: c.region = renumber[c.region]
-    counts = write_tif(d / 'device.tif', nodes, tris, regions, codes, rows, 1e-6, contacts)
+    counts = write_tif(d / 'device.tif', nodes, tris, regions, codes, rows, 1e-6, contacts, material_map=material_map)
     silicon = [r.name for r in regions.values() if r.mat_id == 3]; assert len(silicon) == 1, silicon
     deck = 'GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0\nIMPORT TIFFile=device.tif\n'
     for c in contacts:   # a region electrode is a CONTACT; the backside body is a BOUNDARY
@@ -100,8 +103,10 @@ for device in a.devices:
         deck += f'{kw} Type={c.genius_type} ID={c.name} ' + (f'WorkFunction={wf:g} ' if c.kind == 'gate' else '') + f'Res={res:g} Cap=0 Ind=0\n'
     _, _, own2 = build_edges(tris)
     pairs = {tuple(sorted(o)) for o in own2.values() if len(o) == 2 and {regions[r].mat_id for r in o} == {1, 3}}
-    for pr in sorted(pairs):
-        deck += f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted(regions[r].name for r in pr))} QF={a.qf:g}\n"
+    # QF on every Si/PolySi - Ox/Nit interface, 0 included (Genius default +1e10); the traps below stay
+    # on the Si/SiO2 pairs (2026-12-02, audit G5)
+    for name in mgc.insulator_interfaces(tris, mgc.tif_region_labels(regions, contacts, material_map)):
+        deck += f"BOUNDARY Type=InsulatorInterface ID={name} QF={a.qf:g}\n"
     specs = ([('Acceptor', *a.dit_acceptor)] if a.dit_acceptor else []) + ([('Donor', *a.dit_donor)] if a.dit_donor else [])
     for kind, dit, lo, hi in specs:
         n = max(1, round((hi - lo) / 0.1))

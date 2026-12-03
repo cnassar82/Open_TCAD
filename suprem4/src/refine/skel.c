@@ -253,7 +253,7 @@ static void reclassify_coincident(int subject,int *inside)
 static void node_multiple_crossings(int subject, int clip)
 {
     struct clip_crossing *hits=NULL;
-    struct LLedge *s,*q,*bnd;
+    struct LLedge *s,*q,*bnd,*snext;
     int count=0,capacity=0,i,j,k,n,original,edge,next,point,selected=0;
     int *pieces;
     double px,py,dx,dy,qx,qy,ex,ey,det,ts,tc;
@@ -335,8 +335,13 @@ classify_interiors:
     ncoincident=0;
     do{pieces[i++]=s->edge;s=s->next;}while(s!=bnd);
     s=bnd;
-    for(i=0;i<n;i++,s=s->next) {
+    /* (2026-12-02, audit M5) sp_gredg() below inserts the new half-edge
+     * right after s, so s=s->next would step onto that new half and stay
+     * one link behind pieces[i] for the rest of the walk (nB/nF of the
+     * wrong edge in coincident_class). Snapshot the original successor. */
+    for(i=0;i<n;i++,s=snext) {
         int cls;
+        snext=s->next;
         edge=pieces[i];
         if(!on_bound(pt_edg(edge,0),clip) ||
            !on_bound(pt_edg(edge,1),clip))continue;

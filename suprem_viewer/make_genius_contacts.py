@@ -11,6 +11,8 @@ silicon backside becomes Body.
 from __future__ import annotations
 
 import argparse
+import math
+import warnings
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +30,10 @@ SUPREM_MATERIAL_TO_TIF = {
 
 # Match suprem4/src/include/impurity.h: 7/8 are holes/X velocity,
 # 24/25 are grain size/tracer, not aluminum/nitrogen dopants.
+# Genius materials on either side of an InsulatorInterface boundary (2026-12-02, audit G5)
+SEMICONDUCTOR_TIF = ("Si", "PolySi")
+INSULATOR_TIF = ("Ox", "Nit")
+
 DOPING_CODE_TO_NAME = {
     2: "Arsenic",
     3: "Phosphorus",
@@ -221,7 +227,12 @@ def find_body_edges(
     tol: float,
 ) -> list[int]:
     silicon_regions = {idx for idx, region in regions.items() if region.tif_material == "Si"}
-    ymax = max(node.y for node in nodes.values())
+    # backside of the silicon, not of the whole structure (a deeper non-Si region would leave no
+    # Body edges) (2026-12-02, audit G5); a region's lowest point lies on its boundary edges
+    si_nodes = {n for edge, owners in edge_regions.items() if owners & silicon_regions for n in edge}
+    if not si_nodes:
+        return []
+    ymax = max(nodes[n].y for n in si_nodes)
     body = []
     for edge, owners in edge_regions.items():
         if not (owners & silicon_regions):
@@ -255,7 +266,8 @@ def pick(row: SolutionRow, name_to_index: dict[str, int], *names: str) -> float:
     for name in names:
         idx = name_to_index.get(name)
         if idx is not None and idx < len(row.values):
-            return row.values[idx]
+            # negative SUPREM undershoots are not doping (2026-12-02, audit G5)
+            return max(0.0, row.values[idx])
     return 0.0
 
 
@@ -273,6 +285,108 @@ def acceptor_donor(row: SolutionRow, name_to_index: dict[str, int]) -> tuple[flo
     return accept, donor
 
 
+class MeshQualityError(ValueError):
+    """the mesh would give Genius degenerate control volumes (2026-12-02, audit G4)"""
+
+
+def check_mesh_quality(
+    nodes: dict[int, Node], tris: list[Tri], max_angle_warn: float = 175.0
+) -> dict[str, float]:
+    """Mesh gate before a TIF export (2026-12-02, audit G4).
+
+    Raises MeshQualityError for zero-area or inverted triangles (sign opposite to the mesh's
+    orientation; Genius divides by the circumcircle determinant) and for distinct nodes at identical
+    coordinates.  Warns for triangles with an angle above max_angle_warn: their negative Voronoi
+    couplings are clamped to zero by Genius, i.e. the edge carries no flux.
+    """
+    used = sorted({n for tri in tris for n in tri.nodes})
+    missing = [n for n in used if n not in nodes]
+    if missing:
+        raise MeshQualityError(f"{len(missing)} triangle node(s) are not in the node list, e.g. {missing[:5]}")
+    seen: dict[tuple[float, float], int] = {}
+    duplicates = []
+    for n in used:
+        key = (nodes[n].x, nodes[n].y)
+        if key in seen:
+            duplicates.append((seen[key], n, key))
+        else:
+            seen[key] = n
+    if duplicates:
+        a, b, (x, y) = duplicates[0]
+        raise MeshQualityError(
+            f"{len(duplicates)} duplicate vertex pair(s), e.g. nodes {a} and {b} at ({x:g}, {y:g}) um")
+
+    areas = []
+    for tri in tris:
+        p0, p1, p2 = (nodes[n] for n in tri.nodes)
+        areas.append(0.5 * ((p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x)))
+    orientation = 1.0 if sum(areas) >= 0 else -1.0
+    bad = []
+    max_angle = 0.0
+    obtuse = []
+    for tri, area in zip(tris, areas):
+        p = [nodes[n] for n in tri.nodes]
+        lengths = [math.hypot(p[(i + 1) % 3].x - p[i].x, p[(i + 1) % 3].y - p[i].y) for i in range(3)]
+        lmax = max(lengths)
+        if orientation * area <= 1e-12 * lmax * lmax or lmax == 0.0:
+            bad.append((tri.idx, area))
+            continue
+        worst = 0.0
+        for i in range(3):   # angle at p[i] between the edges to p[i+1] and p[i+2]
+            ax, ay = p[(i + 1) % 3].x - p[i].x, p[(i + 1) % 3].y - p[i].y
+            bx, by = p[(i + 2) % 3].x - p[i].x, p[(i + 2) % 3].y - p[i].y
+            worst = max(worst, math.degrees(math.atan2(abs(ax * by - ay * bx), ax * bx + ay * by)))
+        max_angle = max(max_angle, worst)
+        if worst > max_angle_warn:
+            obtuse.append((worst, tri.idx))
+    if bad:
+        idx, area = bad[0]
+        kind = "inverted" if orientation * area < 0 else "zero-area"
+        raise MeshQualityError(
+            f"{len(bad)} zero-area or inverted triangle(s) (e.g. triangle {idx}, {kind}, area {area:.3g} um^2); "
+            "the Genius control volumes would be undefined")
+    if obtuse:
+        obtuse.sort(reverse=True)
+        warnings.warn(
+            f"{len(obtuse)} triangle(s) with an angle above {max_angle_warn:g} deg (worst {obtuse[0][0]:.2f} deg, "
+            f"triangle {obtuse[0][1]}); Genius drops their negative Voronoi couplings", stacklevel=2)
+    return {"max_angle_deg": max_angle, "angles_above_warn": len(obtuse)}
+
+
+def tif_region_labels(
+    regions: dict[int, Region],
+    contacts: list[ContactSpec] | None = None,
+    material_map: dict[int, str] | None = None,
+) -> dict[int, tuple[str, str]]:
+    """region index -> (TIF material, region label) exactly as write_tif writes them (2026-12-02, audit G5)"""
+    mm = SUPREM_MATERIAL_TO_TIF if material_map is None else material_map
+    contact_names = {
+        c.region: c.name for c in (contacts or []) if c.target == "region" and c.region is not None
+    }
+    return {
+        idx: (mm.get(region.mat_id, "Vacuum"), contact_names.get(idx, region.name))
+        for idx, region in regions.items()
+    }
+
+
+def insulator_interfaces(
+    tris: list[Tri], labels: dict[int, tuple[str, str]]
+) -> list[str]:
+    """Genius IDs (alphabetical RegionA_to_RegionB) of every semiconductor (Si, PolySi) / insulator
+    (Ox, Nit) interface.  Genius gives each of them QF = +1e10 cm^-2 unless a BOUNDARY card sets it,
+    so the exporters write a card for every one (2026-12-02, audit G5)."""
+    _, _, owners = build_edges(tris)
+    ids = set()
+    for shared in owners.values():
+        if len(shared) != 2:
+            continue
+        a, b = sorted(shared)
+        mats = {labels[a][0], labels[b][0]}
+        if mats & set(SEMICONDUCTOR_TIF) and mats & set(INSULATOR_TIF) and len(mats) == 2:
+            ids.add("_to_".join(sorted((labels[a][1], labels[b][1]))))
+    return sorted(ids)
+
+
 def write_tif(
     out_path: Path,
     nodes: dict[int, Node],
@@ -282,7 +396,40 @@ def write_tif(
     sol_rows: list[SolutionRow],
     body_tol: float,
     contacts: list[ContactSpec] | None = None,
+    material_map: dict[int, str] | None = None,
+    doping_cap: dict[int, float] | None = None,
 ) -> dict[str, int]:
+    """material_map: SUPREM material id -> TIF material for this export (default SUPREM_MATERIAL_TO_TIF;
+    pass a copy instead of changing the module map).  doping_cap: SUPREM material id -> cap (cm^-3) on
+    the exported Accept + Donor of its nodes, both scaled (e.g. inactive poly dopant).
+    (2026-12-02, audits G4/G5)"""
+    mm = dict(SUPREM_MATERIAL_TO_TIF if material_map is None else material_map)
+    quality = check_mesh_quality(nodes, tris)
+
+    # dense 1-based ids (the TIF reader indexes by them) (2026-12-02, audit G5); identity for the
+    # usual SUPREM output.  Edge numbers below are already dense.
+    node_id = {old: new for new, old in enumerate(sorted(nodes), start=1)}
+    tri_id = {tri.idx: new for new, tri in enumerate(sorted(tris, key=lambda t: t.idx), start=1)}
+    if len(tri_id) != len(tris):
+        raise MeshQualityError("duplicate triangle ids in the structure")
+    region_id = {old: new for new, old in enumerate(sorted(regions), start=1)}
+    if any(node_id[k] != k for k in node_id) or any(tri_id[k] != k for k in tri_id) \
+            or any(region_id[k] != k for k in region_id):
+        nodes = {node_id[k]: Node(node_id[k], n.x, n.y, n.h) for k, n in nodes.items()}
+        tris = [Tri(tri_id[t.idx], region_id[t.region], tuple(node_id[n] for n in t.nodes),
+                    tuple(tri_id.get(m, -1024) if m > 0 else m for m in t.neigh)) for t in tris]
+        regions = {region_id[k]: Region(region_id[k], r.mat_id, r.name) for k, r in regions.items()}
+        if contacts is not None:
+            contacts = [ContactSpec(c.name, c.kind, c.target,
+                                    region_id[c.region] if c.region is not None else None,
+                                    c.edges, c.work_function) for c in contacts]
+        # edge numbers of boundary contacts refer to the caller's build_edges; renumbering keeps the
+        # node order, so the sorted edge list and its numbers are unchanged
+    sol_rows = list(sol_rows)
+    for row in sol_rows:
+        if row.node_index_zero_based + 1 not in node_id:
+            raise MeshQualityError(f"doping row for node {row.node_index_zero_based + 1}, which is not in the mesh")
+
     boundary_edges, edge_number, edge_regions = build_edges(tris)
     by_region = region_boundary_map(edge_regions, edge_number)
     if contacts is None:
@@ -316,7 +463,13 @@ def write_tif(
     name_to_index = solution_name_to_index(sol_codes)
     # node doping rows carry the same material names as their regions (SUPREM_MATERIAL_TO_TIF;
     # e.g. poly kept as the PolySi semiconductor for gate-depletion C-V)
-    material_name = {0: "Vacuum", **SUPREM_MATERIAL_TO_TIF}
+    material_name = {0: "Vacuum", **mm}
+    # (2026-12-02, audit G5) the cap acts on the resolved Accept/Donor (works with or without *Active
+    # columns; without them it caps SUPREM's chemical totals)
+    caps = {m: c for m, c in (doping_cap or {}).items() if c and c > 0}
+    if caps and not any(name.endswith("Active") for name in name_to_index):
+        warnings.warn("doping cap requested but the structure has no *Active columns: "
+                      "capping the chemical (total) doping", stacklevel=2)
 
     with out_path.open("w") as fout:
         fout.write("h TIF V1.2.1 MEDICI generated_by_make_genius_contacts.py\n")
@@ -334,7 +487,7 @@ def write_tif(
         for idx in sorted(regions):
             region = regions[idx]
             name = region_contact_names.get(idx, region.name)
-            fout.write(f"r {idx:4d} {region.tif_material:<14s} {name}\n")
+            fout.write(f"r {idx:4d} {mm.get(region.mat_id, 'Vacuum'):<14s} {name}\n")
             for eidx in by_region.get(idx, []):
                 fout.write(f"b {eidx:8d}\n")
 
@@ -361,7 +514,10 @@ def write_tif(
             fout.write("s 2 Accept Donor\n")
             for row in sol_rows:
                 accept, donor = acceptor_donor(row, name_to_index)
-                medici_node_index = row.node_index_zero_based + 1
+                cap = caps.get(row.material_id)
+                if cap is not None and accept + donor > cap:
+                    accept, donor = accept * cap / (accept + donor), donor * cap / (accept + donor)
+                medici_node_index = node_id[row.node_index_zero_based + 1]
                 mat = material_name.get(row.material_id, "Vacuum")
                 fout.write(
                     f"n {medici_node_index:8d} {mat:<14s}"
@@ -373,6 +529,8 @@ def write_tif(
         "triangles": len(tris),
         "edges": len(boundary_edges),
         "body_edges": body_edge_count,
+        "max_angle_deg": round(quality["max_angle_deg"], 3),
+        "angles_above_175": quality["angles_above_warn"],
     }
     return counts
 

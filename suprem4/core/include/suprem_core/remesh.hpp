@@ -40,7 +40,9 @@ constexpr double kResolutionUm = 5e-4;
 struct RemeshOptions {
     std::string size_mode = "area";   // "area" or "min" (see SizeField)
     double scale = 1.0;               // multiplies the old mesh size
-    double hmin = 2e-4, hmax = 0.5;   // um
+    // (2026-12-02, audit C8) hmin = the resolution: at 2 A the size field asked Mmg for 2-5 A
+    // edges that the core then treats as sub-resolution (weld / re-run churn)
+    double hmin = kResolutionUm, hmax = 0.5;   // um
     double hgrad = 1.3;
     double solution_decades = 0.25;   // max dopant variation (log10) per old element before refining (0: off)
     double device_dpsi = 0;          // > 0: refine silicon junctions to this potential step (V)
@@ -115,7 +117,7 @@ struct UpdateOptions {
     double long_edge = 1.5;        // x longest: chain segments longer than this are subdivided
     double grow = 2.5;             // x reference area: larger triangles get a point
     int rounds = 8;                // interior insertion rounds
-    double scale = 1.0, hmin = 2e-4, hmax = 0.5;   // size fields (um)
+    double scale = 1.0, hmin = kResolutionUm, hmax = 0.5;   // size fields (um; hmin: 2026-12-02, audit C8, was 2 A)
     double solution_decades = 0;   // area field: dopant adaptation as in WP3 (0: off)
     double device_dpsi = 0;        // > 0: refine silicon to this equilibrium-potential step per element (V; device export)
     double encroach_angle = 91;    // deg: prevention rules (reject_encroaching); the pass uses conform_angle

@@ -358,12 +358,21 @@ void sync_nodes(Mesh &m)
     std::vector<Node> nodes;
     for (const Node &n : m.node)
         if (want.count({n.point, n.material})) nodes.push_back(n);
+    int any_gas = -1;
+    for (int n = 0; n < (int)m.node.size() && any_gas < 0; ++n)
+        if (m.node[n].material == GAS) any_gas = n;
     for (auto &[q, mat] : want) {
         if (m.node_at(q, mat) >= 0) continue;
         int on = -1;
         for (int r : nbr[q])
             if (on < 0) on = m.node_at(r, mat);
-        for (int mm = 0; mm < 16 && on < 0; ++mm) on = m.node_at(q, mm);
+        // (2026-12-02, audit C8) the any-material fallback stays on its side of the surface: a new
+        // gas node copied the solid's dopants (and a solid node a gas node's ambient values);
+        // a gas node falls back to any gas node (the ambient is one), else zeros
+        if (mat == GAS) { if (on < 0) on = any_gas; }
+        else
+            for (int mm = 0; mm < 16 && on < 0; ++mm)
+                if (mm != GAS) on = m.node_at(q, mm);
         nodes.push_back({q, mat, on >= 0 ? m.node[on].value : std::vector<double>(m.species.size(), 0.0)});
     }
     m.node = nodes;
@@ -416,7 +425,28 @@ int close_contacts(Mesh &m, double eps, std::vector<char> &touched)
                 for (double y = std::floor((std::min(a.y, b.y) - eps) / cell); y <= std::floor((std::max(a.y, b.y) + eps) / cell); ++y)
                     grid[((uint64_t)(uint32_t)(int64_t)x << 32) | (uint32_t)(int64_t)y].push_back(e);
         }
+        // (2026-12-02, audit C8) a new triangle must not create an edge that already exists (it
+        // would be shared by three triangles) nor cover or cross other exposed geometry: the
+        // sliver it adds in the ambient may contain no other exposed vertex and no exposed edge
+        // may cross its sides.  Candidates are tried closest first until one passes.
+        auto clear_of_others = [&](int x, int y, int z) {
+            const Point &X = m.point[x], &Y = m.point[y], &Z = m.point[z];
+            const double sg = crs(X, Y, Z) > 0 ? 1 : -1;
+            Box bx; bx.add(X); bx.add(Y); bx.add(Z);
+            for (const Ex &F : ex) {
+                for (int w : {F.a, F.b}) {
+                    if (w == x || w == y || w == z) continue;
+                    const Point &W = m.point[w];
+                    if (bx.has(W) && sg * crs(X, Y, W) > 0 && sg * crs(Y, Z, W) > 0 && sg * crs(Z, X, W) > 0) return false;
+                }
+                const Point &A = m.point[F.a], &B = m.point[F.b];
+                if (segments_cross(X, Y, A, B) || segments_cross(Y, Z, A, B) || segments_cross(Z, X, A, B)) return false;
+            }
+            return true;
+        };
         // best zip: vertex p, edge e (interior projection, p on the ambient side, not adjacent)
+        struct ZipCand { double d; int p, e; };
+        std::vector<ZipCand> zips;
         double bd = eps;
         int bp = -1, be = -1;
         for (auto &[p, es] : at) {
@@ -433,8 +463,17 @@ int close_contacts(Mesh &m, double eps, std::vector<char> &touched)
                 double d = std::hypot(A.x + u * vx - P.x, A.y + u * vy - P.y);
                 if (d >= bd || crs(A, B, P) * crs(A, B, C) > 0) continue;   // not facing: p on the material side
                 if (orient_f(m, E.a, p, E.c) <= 0 || orient_f(m, p, E.b, E.c) <= 0) continue;
-                bd = d; bp = p; be = e;
+                zips.push_back({d, p, e});
             }
+        }
+        std::sort(zips.begin(), zips.end(), [](const ZipCand &x, const ZipCand &y) {
+            return x.d != y.d ? x.d < y.d : x.p != y.p ? x.p < y.p : x.e < y.e;
+        });
+        for (const ZipCand &z : zips) {
+            const Ex &E = ex[z.e];
+            if (et.count(ekey(E.c, z.p)) || !clear_of_others(E.a, z.p, E.b)) continue;
+            bd = z.d; bp = z.p; be = z.e;
+            break;
         }
         if (bp >= 0) {
             const Ex E = ex[be];
@@ -456,6 +495,8 @@ int close_contacts(Mesh &m, double eps, std::vector<char> &touched)
             // wedge: exposed edges (v, p) and (v, q) of different triangles, |pq| < eps, (v, p, q) in the ambient
             int wv = -1, wp = -1, wq = -1, wt = -1;
             double wd = eps;
+            struct WedgeCand { double d; int v, p, q, t; };
+            std::vector<WedgeCand> wedges;
             for (auto &[v, es] : at)
                 for (int e1 : es)
                     for (int e2 : es) {
@@ -468,8 +509,16 @@ int close_contacts(Mesh &m, double eps, std::vector<char> &touched)
                         double d = std::hypot(m.point[p].x - m.point[q].x, m.point[p].y - m.point[q].y);
                         if (d >= wd) continue;
                         if (orient_f(m, v, q, p) <= 0) continue;   // (v, q, p) counter-clockwise, in the ambient wedge
-                        wd = d; wv = v; wp = p; wq = q; wt = X.t;
+                        wedges.push_back({d, v, p, q, X.t});
                     }
+            std::sort(wedges.begin(), wedges.end(), [](const WedgeCand &x, const WedgeCand &y) {
+                return x.d != y.d ? x.d < y.d : x.v != y.v ? x.v < y.v : x.p != y.p ? x.p < y.p : x.q < y.q;
+            });
+            for (const WedgeCand &c : wedges) {   // (2026-12-02, audit C8) as for the zips
+                if (et.count(ekey(c.p, c.q)) || !clear_of_others(c.v, c.q, c.p)) continue;
+                wd = c.d; wv = c.v; wp = c.p; wq = c.q; wt = c.t;
+                break;
+            }
             if (wv < 0) break;
             if (trace) std::fprintf(stderr, "wedge v %d (%.7f, %.7f) p %d q %d d %.2e\n", wv, m.point[wv].x, m.point[wv].y, wp, wq, wd);
             Triangle tr;
@@ -1237,15 +1286,19 @@ int merge_same_material_regions(Mesh &m)
 }
 
 bool apply_events_locally(Mesh &m, const RepairOptions &o, LocalRepairReport &rep, std::vector<RepairEvent> *events,
-                          int rounds)
+                          int rounds, const std::vector<RepairEvent> *first_events)
 {
     rep = LocalRepairReport();
     rep.origin.resize(m.point.size());
     for (size_t i = 0; i < m.point.size(); ++i) rep.origin[i] = (int)i;
     rep.touched.assign(m.point.size(), 0);
     for (int r = 0; r < rounds; ++r) {
-        std::vector<Shape> shapes = mesh_shapes_union(m);
-        std::vector<RepairEvent> ev = repair_shapes(shapes, o);
+        std::vector<RepairEvent> ev;
+        if (r == 0 && first_events) ev = *first_events;   // (2026-12-02, audit C8) same mesh, same events
+        else {
+            std::vector<Shape> shapes = mesh_shapes_union(m);
+            ev = repair_shapes(shapes, o);
+        }
         if (events) events->insert(events->end(), ev.begin(), ev.end());
         Mesh trial = m;
         LocalRepairReport one;

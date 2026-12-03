@@ -14,12 +14,26 @@ struct suprem_pivoted {
     int n,*ap,*ai;
     double *ax,*row_scale,*column_scale,*rhs,*solution;
     void *numeric;
+    /* (2026-12-02, audit S9) cached symbolic analysis and the column pattern it
+     * belongs to: the pattern (ia) is invariant across the Newton iterations of a
+     * solve, so umfpack_di_symbolic runs once per pattern instead of per factor. */
+    void *symbolic;
+    int sym_n,sym_nz,*sym_ap,*sym_ai;
 };
-static void suprem_pivoted_free(struct suprem_pivoted *p)
+/* numeric factor and work arrays only; the symbolic cache is kept */
+static void suprem_pivoted_clear_numeric(struct suprem_pivoted *p)
 {
     if(p->numeric)umfpack_di_free_numeric(&p->numeric);
     free(p->ap);free(p->ai);free(p->ax);free(p->row_scale);
     free(p->column_scale);free(p->rhs);free(p->solution);
+    p->n=0;p->ap=p->ai=NULL;p->ax=p->row_scale=p->column_scale=p->rhs=p->solution=NULL;
+    p->numeric=NULL;
+}
+static void suprem_pivoted_free(struct suprem_pivoted *p)
+{
+    suprem_pivoted_clear_numeric(p);
+    if(p->symbolic)umfpack_di_free_symbolic(&p->symbolic);
+    free(p->sym_ap);free(p->sym_ai);
     memset(p,0,sizeof(*p));
 }
 static int suprem_pivoted_factor(struct suprem_pivoted *p,int n,int *ia,
@@ -27,8 +41,7 @@ static int suprem_pivoted_factor(struct suprem_pivoted *p,int n,int *ia,
 {
     int *ti=NULL,*tj=NULL,nz,k,j,z=0,status=UMFPACK_ERROR_invalid_matrix;
     double *tx=NULL,*maximum=NULL,control[UMFPACK_CONTROL];
-    void *symbolic=NULL;
-    suprem_pivoted_free(p);
+    suprem_pivoted_clear_numeric(p);   /* (2026-12-02, audit S9) keep the symbolic cache */
     if(n<=0 || ia[0]!=n+1 || ia[n]<n+1 ||
        ia[n]-n-1>(INT_MAX-n)/2)return status;
     nz=n+2*(ia[n]-n-1);p->n=n;
@@ -68,11 +81,26 @@ static int suprem_pivoted_factor(struct suprem_pivoted *p,int n,int *ia,
     status=umfpack_di_triplet_to_col(n,n,nz,ti,tj,tx,p->ap,p->ai,p->ax,NULL);
     if(status!=UMFPACK_OK)goto done;
     umfpack_di_defaults(control);control[UMFPACK_PRL]=0;
-    status=umfpack_di_symbolic(n,n,p->ap,p->ai,p->ax,&symbolic,control,NULL);
-    if(status!=UMFPACK_OK)goto done;
-    status=umfpack_di_numeric(p->ap,p->ai,p->ax,symbolic,&p->numeric,control,NULL);
+    if(!(p->symbolic && p->sym_n==n && p->sym_nz==p->ap[n] &&
+         !memcmp(p->sym_ap,p->ap,((size_t)n+1)*sizeof(int)) &&
+         !memcmp(p->sym_ai,p->ai,(size_t)p->ap[n]*sizeof(int)))) {
+        if(p->symbolic)umfpack_di_free_symbolic(&p->symbolic);
+        free(p->sym_ap);free(p->sym_ai);p->sym_ap=p->sym_ai=NULL;p->sym_n=p->sym_nz=0;
+        status=umfpack_di_symbolic(n,n,p->ap,p->ai,p->ax,&p->symbolic,control,NULL);
+        if(status!=UMFPACK_OK)goto done;
+        p->sym_ap=malloc(((size_t)n+1)*sizeof(int));
+        p->sym_ai=malloc((size_t)p->ap[n]*sizeof(int)+1);
+        if(p->sym_ap && p->sym_ai) {
+            memcpy(p->sym_ap,p->ap,((size_t)n+1)*sizeof(int));
+            memcpy(p->sym_ai,p->ai,(size_t)p->ap[n]*sizeof(int));
+            p->sym_n=n;p->sym_nz=p->ap[n];
+        }
+        else {   /* no cache: the symbolic is still valid for this factorization */
+            free(p->sym_ap);free(p->sym_ai);p->sym_ap=p->sym_ai=NULL;p->sym_n=p->sym_nz=0;
+        }
+    }
+    status=umfpack_di_numeric(p->ap,p->ai,p->ax,p->symbolic,&p->numeric,control,NULL);
  done:
-    if(symbolic)umfpack_di_free_symbolic(&symbolic);
     free(ti);free(tj);free(tx);free(maximum);
     if(status!=UMFPACK_OK)suprem_pivoted_free(p);
     return status;

@@ -84,6 +84,9 @@ static int offset_domain(int count,const double *xy,double thickness,
   auto grown=InflatePaths(occupied,delta*scale,JoinType::Round,EndType::Polygon,2,.5*arc_error*scale);
   auto simplified=SimplifyPaths(grown,nominal?2.:.25*arc_error*scale);
   double simplify_error=0;
+  // (2026-12-02, audit M7) The vendored SimplifyPaths keeps one (possibly
+  // empty) output per input ring; guard the index pairing below anyway.
+  if(simplified.size()!=grown.size())return -8;
   for(size_t i=0;i<grown.size();++i)
    simplify_error=std::max(simplify_error,simplification_error(grown[i],simplified[i]));
   if(simplify_error>.5*arc_error*scale)return -8;

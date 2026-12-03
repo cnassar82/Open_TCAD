@@ -9,8 +9,7 @@
 #include "global.h"
 #include "constant.h"
 #include "geom.h"
-#include "material.h"
-#include "impurity.h"
+#include "conservative_transfer.h"	/* material.h, impurity.h (2026-12-02, audit M6) */
 #include "mesh_patch.h"
 
 static double triangle_weight(int a,int b,int c)
@@ -25,19 +24,12 @@ static int in_set(int v,const int *set,int n)
 {
     int i;for(i=0;i<n;i++)if(set[i]==v)return 1;return 0;
 }
-static int chemical(int imp)
-{
-    return imp==As || imp==P || imp==Sb || imp==B || imp==O2 || imp==H2O ||
-           imp==Au || imp==Cs || imp==Ga || (imp>=iBe && imp<=iG && (imp&1));
-}
-static int active_parent(int imp)
-{
-    switch(imp) {
-    case Asa:return As;case Pa:return P;case Sba:return Sb;case Ba:return B;
-    default:if(imp>=iBea && imp<=iGa && !(imp&1))return imp-1;
-    }
-    return -1;
-}
+/* (2026-12-02, audit M6) Species classification comes from the shared
+ * conservative_transfer.h table. The private copy here omitted I311, BCL,
+ * BCLI and PTRP, so every removal was pinned ("unsupported field") as soon
+ * as TED clusters or P trapping were active. It also conserved the trap
+ * occupancy fraction T and insulator V/I placeholders as densities. */
+#define active_parent conserved_parent
 /* Bounded least-change nodal correction. Weights include the entire support
  * of modified nodes, so changing their fields also accounts for external
  * triangles. All supports must belong to the same region in this version. */
@@ -192,16 +184,17 @@ int mesh_patch_remove_point(int ip,const char **reason)
         newsum+=neww[i];
     }
     if(fabs(oldsum-newsum)>1e-12*oldsum)goto out;
+    /* (2026-12-02, audit M6) Conserved inventories get the bounded
+     * conservative transfer; active fractions follow below; every other
+     * field is algebraic or fractional and keeps its nodal values (identity
+     * interpolation on the surviving nodes), as in conservative_transfer.h. */
     for(j=0;j<n_imp;j++) {
-        int imp=soltoimp[j],parent=active_parent(imp);
-        if(chemical(imp) || imp==V || imp==I || imp==T) {
+        int imp=soltoimp[j];
+        if(conserved_density(imp,mat_nd(node))) {
             if(!transfer_density(n,oldw,neww,nodes,j,values)) {
                 status=MESH_PATCH_PINNED;*reason="bounded conservative transfer unavailable";goto out;
             }
             for(i=1;i<n;i++)fields[i*MAXIMP+j]=values[i];
-        }else if(parent<0 && imp!=N && imp!=H && imp!=Psi && imp!=XVEL && imp!=YVEL &&
-                 imp!=GRN && imp!=DELA && imp!=Sxx && imp!=Syy && imp!=Sxy) {
-            status=MESH_PATCH_PINNED;*reason="unsupported field";goto out;
         }
     }
     /* Active species retain their local active fraction of the remapped total;

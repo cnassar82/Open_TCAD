@@ -37,6 +37,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "suprem_core/brep.hpp"
 #include "suprem_core/evolve.hpp"
@@ -192,32 +193,48 @@ int float_repair(Mesh &m, int &flips)
         for (const Triangle &t : m.triangle) n += orient_float(m, t.v[0], t.v[1], t.v[2]) <= 0;
         return n;
     };
+    // (2026-12-02, audit C4) every independent flip of a pass is applied (one flip per pass and
+    // an O(N) neighbour rebuild after each capped the repair at 200 flips); triangles flipped in
+    // a pass are not used again until the neighbours are rebuilt at the end of the pass.  A flip
+    // whose new diagonal (c, d) already exists elsewhere is refused: it would make that edge
+    // shared by three or four triangles.  Both new triangles must be positive in SUPREM's
+    // floats, which also excludes folded (non-convex) quads.
+    auto ukey_of = [](int a, int b) { return a < b ? dkey(a, b) : dkey(b, a); };
+    std::unordered_set<uint64_t> edges;
+    for (const Triangle &t : m.triangle)
+        for (int k = 0; k < 3; ++k) edges.insert(ukey_of(t.v[k], t.v[(k + 1) % 3]));
     for (int pass = 0; pass < 200; ++pass) {
-        bool changed = false;
-        for (int t = 0; t < (int)m.triangle.size() && !changed; ++t) {
+        int done = 0;
+        std::vector<char> touched(m.triangle.size(), 0);
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            if (touched[t]) continue;
             const Triangle tr = m.triangle[t];
             if (orient_float(m, tr.v[0], tr.v[1], tr.v[2]) > 0) continue;
-            for (int j = 0; j < 3 && !changed; ++j) {
+            for (int j = 0; j < 3; ++j) {
                 int u = tr.nb[j];
-                if (u < 0 || m.triangle[u].region != tr.region) continue;
+                if (u < 0 || touched[u] || m.triangle[u].region != tr.region) continue;
                 int c = tr.v[j], a = tr.v[(j + 1) % 3], b = tr.v[(j + 2) % 3];
                 const Triangle tu = m.triangle[u];
                 int d = -1;
                 for (int k = 0; k < 3; ++k)
                     if (tu.v[k] != a && tu.v[k] != b) d = tu.v[k];
-                if (d < 0) continue;
+                if (d < 0 || d == c || edges.count(ukey_of(c, d))) continue;
                 if (orient_float(m, c, a, d) <= 0 || orient_float(m, c, d, b) <= 0) continue;
                 Triangle n1 = tr, n2 = tu;
                 n1.v[0] = c; n1.v[1] = a; n1.v[2] = d;
                 n2.v[0] = c; n2.v[1] = d; n2.v[2] = b;
                 m.triangle[t] = n1;
                 m.triangle[u] = n2;
-                rebuild_neighbours(m, code);
+                edges.erase(ukey_of(a, b));
+                edges.insert(ukey_of(c, d));
+                touched[t] = touched[u] = 1;
                 ++flips;
-                changed = true;
+                ++done;
+                break;
             }
         }
-        if (!changed) break;
+        if (!done) break;
+        rebuild_neighbours(m, code);
     }
     return bad_count();
 }
@@ -273,8 +290,12 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
     static int depth = 0;
     std::string budget_backup;   // an over-budget update set aside (point budget)
     size_t budget_points = 0;
+    Quality budget_quality;      // its quality (the lazy-update reference if it is kept)
     auto keep_update = [&](const std::string &why_regen) {
         std::rename(budget_backup.c_str(), out_path);
+        // (2026-12-02, audit C2) the kept update is the mesh SUPREM reloads: it becomes the
+        // lazy-update reference (st.written stayed at the previous call's mesh)
+        { State &s2 = state(); s2.written = budget_quality; s2.have_written = true; s2.lazy_skips = 0; }
         std::fprintf(stderr, "[point-budget] %s; the update (%zu points) is kept\n", why_regen.c_str(), budget_points);
         say("update over the point budget kept (" + why_regen + "), " + std::to_string(budget_points) + " points");
         return 1;
@@ -315,7 +336,14 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             film_thick = take("deposit_thick_um");
             if (r >= 0 && r < (double)m.region_material.size() && m.region_material[(int)r] == (int)mat) film_region = (int)r;
         }
-        if (!st.have_reference || geometry) {
+        // (2026-12-02, audit C2) deposit metadata is for the geometry call right after the
+        // deposit only: an oxidation call drops what an unconsumed deposit left behind
+        if (!geometry && depth == 0)
+            for (const char *k : {"deposit_region", "deposit_material", "deposit_layers", "deposit_thick_um"}) st.param.erase(k);
+        // (2026-12-02, audit C2) a geometry call's reference is SUPREM's structure as given
+        // (depth 0); the resolution re-run polishes towards that same reference instead of
+        // overwriting it with the first pass's output
+        if (!st.have_reference || (geometry && depth == 0)) {
             st.reference = m;
             st.have_reference = true;
         }
@@ -390,7 +418,8 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         bool have_geom = false;
         if (why.empty() && !regen_only) {   // also without events: needles below the shapes' resolution
             geom = m;
-            bool ok = apply_events_locally(geom, ro, lr);
+            // (2026-12-02, audit C8) the first round reuses the events found above on the same mesh
+            bool ok = apply_events_locally(geom, ro, lr, nullptr, 3, &ev);
             if (ok && !lr.relabeled && !lr.removed && !lr.filled && !lr.needles && !lr.contacts) {
                 // nothing changed: the plain update
             } else if (ok) {
@@ -466,11 +495,18 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 int nchanged = 0;
                 for (char c : ur.changed) nchanged += c;
                 if (!have_geom && !merges && nchanged == 0 && fresh.point.size() == m.point.size()) {
+                    // (2026-12-02, audit C2) after an etch / deposit the accepted structure is the
+                    // lazy-update reference of the next oxidation (st.written held an older mesh)
+                    if (geometry && depth == 0) { st.written = measure_quality(m); st.have_written = true; st.lazy_skips = 0; }
                     say("ok");
                     return 0;
                 }
                 TransferReport tr;
-                update_fields(m, fresh, ur.changed, tr, true);   // from the original mesh: conserve what SUPREM conserves
+                // from the original mesh: conserve what SUPREM conserves, in SUPREM's own measure
+                // (2026-12-02, audit C7: box volumes unless SUPREM runs with SUPREM4_MASS_LUMPING=p1,
+                // dbase/geometry.c; the box measure was restored even then)
+                const char *lump = std::getenv("SUPREM4_MASS_LUMPING");
+                update_fields(m, fresh, ur.changed, tr, !(lump && std::strcmp(lump, "p1") == 0));
                 int flips = 0;
                 // point budget (2026-11-28): an update that multiplies the points (a deposit's
                 // sliver film once went 21.9k -> 175k) is set aside and the regeneration below,
@@ -483,12 +519,15 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                     budget_backup = std::string(out_path) + ".update";
                     std::rename(out_path, budget_backup.c_str());
                     budget_points = fresh.point.size();
+                    budget_quality = measure_quality(fresh);
                     std::fprintf(stderr, "[point-budget] core update %zu -> %zu points (budget %.0f): trying the regeneration\n",
                                  m.point.size(), fresh.point.size(), budget);
                     update_failure = "point budget: " + std::to_string(m.point.size()) + " -> " + std::to_string(fresh.point.size());
                 }
                 if (update_failure.empty()) {
-                    if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
+                    // (2026-12-02, audit C2) at any depth: a successful re-run replaces the file
+                    // written here, so the last successful write is the mesh SUPREM reloads
+                    st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0;
                     const Quality q = measure_quality(fresh);
                     double emin = 1e300;   // M1.5: shortest edge of the written mesh
                     for (const Triangle &t : fresh.triangle)
@@ -580,7 +619,10 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             double scale = o.scale;
             for (int attempt = 0; attempt < 3; ++attempt) {
                 SizeField h(st.reference, SizeField::AREA, scale, o.hmin, o.hmax);
-                h.adapt_to_solution(env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
+                // (2026-12-02, audit C2) sizes from the reference grid, solution adaptation to the
+                // current profiles (the reference's dopants are those of the start of the
+                // oxidation or of the last etch / deposit: implants since then were not seen)
+                h.adapt_to_solution_of(m, env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
                 RemeshOptions oa = o;
                 oa.scale = scale;
                 rr = RemeshReport();
@@ -607,7 +649,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             std::remove(budget_backup.c_str());
             std::fprintf(stderr, "[point-budget] regeneration %zu points instead of %zu\n", fresh.point.size(), budget_points);
         }
-        if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
+        st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0;   // (depth 0 here)
         if ((double)fresh.point.size() > 1.5 * (double)m.point.size() + 2000)
             std::fprintf(stderr, "[point-budget] core regeneration %zu -> %zu points (over 1.5x; kept: the size field bounds it)\n",
                          m.point.size(), fresh.point.size());
@@ -717,6 +759,13 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         RemeshReport rep;
         Mesh out = remesh(in, o, rep);
         outer_boundary_by_geometry(out);
+        // (2026-12-02, audit C4) the float-cm repair every other entry point applies, before the
+        // field transfer (the regrid result went to check_suprem without it and was rejected)
+        int flips = 0;
+        if (int still = float_repair(out, flips)) {
+            say("regrid result rejected: " + std::to_string(still) + " triangles not positive in SUPREM float coordinates");
+            return -1;
+        }
         TransferReport tr;
         transfer_fields(in, out, tr, true, true, Restore::WEIGHTED);
         SupremCheck sc = check_suprem(out, 5);
@@ -725,6 +774,12 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         if (!bad.empty()) { say("regrid result rejected: " + bad.front()); return -1; }
         const Quality qi = measure_quality(in), qo = measure_quality(out);
         write_str(to_str(out), out_path);
+        {   // (2026-12-02, audit C2) the regridded mesh is the core's new size reference and lazy-update
+            // reference (the oxidation after a regrid pulled the spacing back to the pre-regrid grid)
+            State &st = state();
+            st.reference = out; st.have_reference = true;
+            st.written = qo; st.have_written = true; st.lazy_skips = 0;
+        }
         char buf[600];
         std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s; inventory error %.2g%s",
                       in.point.size(), out.point.size(), in.triangle.size(), out.triangle.size(),

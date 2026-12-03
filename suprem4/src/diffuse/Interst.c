@@ -206,7 +206,7 @@ struct bound_str *bval;
     /*do the surface recombination terms*/
     if ( model(I,mat0, mat1) & RECOM ) {
 	/*get the velocity power*/
-	if ( vloc != 0.0 )
+	if ( vloc != 0.0 && vmax > 0.0 )   /* (2026-12-02, audit S4) no oxidant: vmax = 0 */
 	    vpow = pow( vloc / vmax, Kpow(I,mat0,mat1) );
 	else
 	    vpow = 0.0;
@@ -232,7 +232,7 @@ struct bound_str *bval;
     /*growth model for injection*/
     if ( model(I,mat0, mat1) & GROWTH ) {
 	/*get the velocity power*/
-	if ( vloc != 0.0 )
+	if ( vloc != 0.0 && vmax > 0.0 )   /* (2026-12-02, audit S4) */
 	    vpow = pow( vloc / vmax, Gpow(I,mat0,mat1) );
 	else
 	    vpow = 0.0;
@@ -253,7 +253,8 @@ struct bound_str *bval;
 	right_side(row, sol, bval->rhs, tmp);
     }
 
-    if ( model(I,mat0, mat1) & SEGRE ) {
+    /* (2026-12-02, audit S4) m = 0 divided by zero below (h / m, conc / m) */
+    if ( (model(I,mat0, mat1) & SEGRE) && Seg(I,mat0,mat1) > 0.0 ) {
 	m = Seg(I,mat0,mat1);
 	h = sqrt( m ) * Trn(I,mat0,mat1);
 
@@ -397,6 +398,23 @@ struct call_str *cs;
 		/* (2026-12-02) d active / d total (as Vacancy.c); dequ[s] is 0 for dopants */
 		a[is][s][i]  += cpl * cs->nco[i] * tmp * cs->new[is][i] * dact[s][s][i];
 		dtot += tmp * cs->newa[s][i];
+		/* (2026-12-02, audit S4) active(I) (boron clusters) and d(tmp active)/dPsi:
+		 * d gprt_c / dPsi = gprt_c (z_c - zbar) / kT, z = charge power of n/ni */
+		if ( dact[s][is] != NULL ) dtot += tmp * cs->new[is][i] * dact[s][is][i];
+		if ( ps >= 0 && blktype[is][ps] != B_NONE ) {
+		    double zbar, dtmp;
+		    zbar = gprt[CM] + 2.0 * gprt[CDM] + 3.0 * gprt[CTM]
+			 - gprt[CP] - 2.0 * gprt[CDP] - 3.0 * gprt[CTP];
+		    dtmp = ( gprt[CN]  * Kcpl(I,mat,si,CN)  * (0.0 - zbar)
+			   + gprt[CM]  * Kcpl(I,mat,si,CM)  * (1.0 - zbar)
+			   + gprt[CDM] * Kcpl(I,mat,si,CDM) * (2.0 - zbar)
+			   + gprt[CTM] * Kcpl(I,mat,si,CTM) * (3.0 - zbar)
+			   + gprt[CP]  * Kcpl(I,mat,si,CP)  * (-1.0 - zbar)
+			   + gprt[CDP] * Kcpl(I,mat,si,CDP) * (-2.0 - zbar)
+			   + gprt[CTP] * Kcpl(I,mat,si,CTP) * (-3.0 - zbar) ) / (kb * cs->temp);
+		    a[is][ps][i] += cpl * cs->nco[i] * cs->new[is][i]
+				    * ( dtmp * cs->newa[s][i] + tmp * (dact[s][ps] != NULL ? dact[s][ps][i] : 0.0) );
+		}
 		cs->newa[is][i] += tmp * cs->new[is][i] * cs->newa[s][i];
 	    }
 	}
@@ -442,12 +460,20 @@ struct call_str *cs;
 	    bt = kt * equil[is][i] * es;
 	    at = kt * cs->new[is][i] + bt;
 	    expa = exp( -at * cs->new_del );
-	    tmp = bt / at;
 
 	    /*compute the new trap concentration and right hand side*/
-	    cs->new[ts][i] = (expa * (ot[i]*oa - tmp*na) + tmp*na) / na;
-	    dnda = (expa * (-cs->new_del*(ot[i] - tmp) + tmp / at) - tmp / at);
-	    dndb = (1.0 - expa) / at;
+	    /* (2026-12-02, audit S4) guard the zero rate (kt = 0: at = 0, bt / at = 0/0) and zero area;
+	     * d new / d at carries the area ratio oa / na of the first term */
+	    if ( at > 0.0 && na > 0.0 ) {
+		tmp = bt / at;
+		cs->new[ts][i] = (expa * (ot[i]*oa - tmp*na) + tmp*na) / na;
+		dnda = (expa * (-cs->new_del*(ot[i]*oa/na - tmp) + tmp / at) - tmp / at);
+		dndb = (1.0 - expa) / at;
+	    }
+	    else {
+		cs->new[ts][i] = (na > 0.0) ? ot[i] * oa / na : ot[i];
+		dnda = dndb = 0.0;
+	    }
 
 	    if ( cs->type == TR || cs->type == BE ) {
 		/*sum in the contribution of recombination*/
@@ -485,6 +511,9 @@ struct call_str *cs;
 		    if ( x <= 0.0 ) { cn = oc[i] / (1.0 - x); dcdI = oc[i] * kap / ((1.0 - x) * (1.0 - x)); }
 		    else            { cn = oc[i] * (1.0 + x); dcdI = oc[i] * kap; }
 		    a[is][is][i] += cpl * cs->nco[i] * dcdI;
+		    /* (2026-12-02, audit S4) x depends on Psi through I*: d cn / dPsi = - dcdI s311_v d(I*)/dPsi */
+		    if ( ps >= 0 && blktype[is][ps] != B_NONE )
+			a[is][ps][i] -= cpl * cs->nco[i] * dcdI * s311_v * dequ[is][i];
 		}
 		else
 		    cn = oc[i] * exp( -k311_v * cs->new_del );
@@ -499,11 +528,16 @@ struct call_str *cs;
 
 	/* interstitials bound in boron clusters (BCL, diffuse/active.c): d(I + cl.n BCL)/dt = flux */
 	{
-	    extern double cl_n, *bcl_dI;
-	    int cb = imptosol[BCL];
+	    extern double cl_n, *bcl_dI, *bcl_dB, *bcl_dP;
+	    int cb = imptosol[BCL], bs = imptosol[B];
 	    if ( cb != -1 && cl_n > 0.0 && mat == Si ) {
 		/* Jacobian: the clustered amount grows with I (S in D_B); same weight as the new-time term */
 		if ( bcl_dI ) a[is][is][i] += cl_n * cpl * cs->nco[i] * bcl_dI[i];
+		/* (2026-12-02, audit S4) and with the boron total and Psi (I*(Psi), n/ni in D_B) */
+		if ( bcl_dB && bs >= 0 && blktype[is][bs] != B_NONE )
+		    a[is][bs][i] += cl_n * cpl * cs->nco[i] * bcl_dB[i];
+		if ( bcl_dP && ps >= 0 && blktype[is][ps] != B_NONE )
+		    a[is][ps][i] += cl_n * cpl * cs->nco[i] * bcl_dP[i];
 		if ( cs->type == TR || cs->type == BE )
 		    rhs[is][i] -= cl_n * cpl * ( cs->nco[i] * cs->new[cb][i] - cs->oco[i] * cs->old[cb][i] );
 		else if ( cs->type == BDF )
@@ -529,8 +563,16 @@ struct call_str *cs;
 		double *oc = (cs->type == TR || cs->type == BE) ? cs->old[ci] : cs->mid[ci];
 		double cn = ieq + (oc[i] - ieq) * e;
 		double dcdI = (1.0 - e) * (dmdI * bcl + m * (bcl_dI ? bcl_dI[i] : 0.0));
+		extern double *bcl_dB, *bcl_dP;
+		int bs = imptosol[B];
 		cs->new[ci][i] = cn;
 		a[is][is][i] += cpl * cs->nco[i] * dcdI;
+		/* (2026-12-02, audit S4) through BCL(B total) and Psi: S = I / I*(Psi), BCL(Psi) */
+		if ( bcl_dB && bs >= 0 && blktype[is][bs] != B_NONE )
+		    a[is][bs][i] += cpl * cs->nco[i] * (1.0 - e) * m * bcl_dB[i];
+		if ( ps >= 0 && blktype[is][ps] != B_NONE )
+		    a[is][ps][i] += cpl * cs->nco[i] * (1.0 - e)
+				    * ( - dmdI * S * dequ[is][i] * bcl + m * (bcl_dP ? bcl_dP[i] : 0.0) );
 		if ( cs->type == TR || cs->type == BE )
 		    rhs[is][i] -= cpl * ( cs->nco[i] * cn - cs->oco[i] * cs->old[ci][i] );
 		else if ( cs->type == BDF )

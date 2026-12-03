@@ -108,7 +108,7 @@ int compute;	/*flag for computing the comparison*/
     /*solve the diffusion problem if neccesary*/
 
     /*compute the initial right hand side*/
-    do_vel(delta,gam);
+    do_vel(delta,gam,0.0);	/* (2026-12-02, audit S3) mesh at t */
     act_dt = 0.0;
     init_rhs( temp, old, olda, oarea );
 
@@ -125,7 +125,7 @@ int compute;	/*flag for computing the comparison*/
 	/*update the grid locations*/
 	fact = upd_diff( del_t, marea, FALSE, FALSE );
         if (fact < 0) goto failed;
-	do_vel(delta,gam);
+	do_vel(delta,gam,gam);	/* (2026-12-02, audit S3) mesh at t + gam*delta */
 	stage = "TR solve";
 	if (soldif_tr(del_t,temp,old,mid,olda,mida,oarea,marea,TRUE)) {
 	    goto failed;
@@ -152,7 +152,7 @@ int compute;	/*flag for computing the comparison*/
     if ( xv != -1 ) {
 	fact = upd_diff( del_t, narea, FALSE, FALSE );
         if (fact < 0) goto failed;
-	do_vel(delta,gam);
+	do_vel(delta,gam,1.0);	/* (2026-12-02, audit S3) mesh at t + delta */
 	stage = "BDF solve";
 	if (soldif_bdf(del_t,old_t,temp,new,mid,old,newa,mida,olda,
 			narea, marea, oarea, fact) ) {
@@ -307,9 +307,10 @@ failed:
 /*
  * update the velocities
  */
-do_vel(delta,gam)
+do_vel(delta,gam,tfrac)
 double delta;
 double gam;
+double tfrac;	/* (2026-12-02, audit S3) where the mesh currently is, as a fraction of delta */
 {
     register int i;
     int xvst= MAXIMP - 5, yvst = MAXIMP - 6;
@@ -329,7 +330,7 @@ double gam;
     }
 
     /*use the velocity and location data to get the delta areas*/
-    moving_bound( delta, gam );
+    moving_bound( delta, gam, tfrac );
 }
 
 
@@ -362,13 +363,13 @@ static double timed_backward_euler(double delta, float temp)
         if(IS_STEADY(soltoimp[j]) && !IS_LOCKED(soltoimp[j]))continue;
         for(i=0;i<nn;i++)old[j][i]=mid[j][i]=new[j][i]=nd[i]->sol[j];
     }
-    do_vel(delta,.5);
+    do_vel(delta,.5,0.0);	/* (2026-12-02, audit S3) stage geometry: mesh at t */
     { extern double act_dt; extern int act_kinetic; act_kinetic = 1; act_dt = 0.0; }
     init_rhs(temp,old,olda,oarea);
     stage="coarse motion";
     if(xv!=-1 && upd_diff(delta,narea,FALSE,FALSE)<0)goto reject;
     if(xv==-1)memcpy(narea,oarea,nn*sizeof(double));
-    do_vel(delta,.5);
+    do_vel(delta,.5,1.0);
     stage="coarse BE";
     { extern double act_dt; act_dt = delta; }
     if(soldif_be(delta,temp,old,new,olda,newa,oarea,narea))goto reject;
@@ -378,11 +379,11 @@ static double timed_backward_euler(double delta, float temp)
     if(xv!=-1 && upd_diff(0.0,oarea,FALSE,FALSE)<0)goto reject;
     for(k=0;k<tm_nsol;k++)for(i=0;i<nn;i++)
         mid[tm_sol[k]][i]=old[tm_sol[k]][i];
-    do_vel(delta,.5);
+    do_vel(delta,.5,0.0);
     stage="first half motion";
     if(xv!=-1 && upd_diff(half,marea,FALSE,FALSE)<0)goto reject;
     if(xv==-1)memcpy(marea,oarea,nn*sizeof(double));
-    do_vel(delta,.5);
+    do_vel(delta,.5,.5);
     stage="first half BE";
     { extern double act_dt; act_dt = half; }
     if(soldif_be(half,temp,old,mid,olda,mida,oarea,marea))goto reject;
@@ -392,7 +393,7 @@ static double timed_backward_euler(double delta, float temp)
     stage="second half motion";
     if(xv!=-1 && upd_diff(half,narea,FALSE,FALSE)<0)goto reject;
     if(xv==-1)memcpy(narea,oarea,nn*sizeof(double));
-    do_vel(delta,.5);
+    do_vel(delta,.5,1.0);
     stage="second half BE";
     { extern double act_dt; act_dt = delta; }   /* elapsed since the stored state */
     if(soldif_be(half,temp,mid,new,mida,newa,marea,narea))goto reject;

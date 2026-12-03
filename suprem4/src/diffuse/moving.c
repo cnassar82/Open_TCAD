@@ -31,16 +31,21 @@
  *  Original:	MEL	4/86						*
  *									*
  ************************************************************************/
-moving_bound( dt, scale )
+moving_bound( dt, scale, tfrac )
 double dt;			
 double scale;
+double tfrac;	/* (2026-12-02, audit S3) fraction of dt at which pt->cord currently lies */
 {
     int i, j, k, ix, it, t, s;
     int nx1, nx2;
     int ysol, xsol, dsol;
     double oldln[2], midln[2], newln[2];
     int head, tail, hdnd, tlnd, nbr;
-    double sci = 1.0 - scale;
+    /* (2026-12-02, audit S3) the stage geometries are projected from the CURRENT
+     * coordinates (at tfrac*dt) along the linear trial motion: old at 0, mid at
+     * scale*dt, new at dt.  The former code assumed tfrac = 1 for every call,
+     * but time.c also calls at t = 0 and t = gam*dt. */
+    double fo = -tfrac, fm = scale - tfrac, fn = 1.0 - tfrac;
 
     /*we only do this for regular impurities*/
     ysol = imptosol[YVEL];
@@ -101,12 +106,12 @@ double scale;
                                     double dy = (double)pt[tail]->cord[1] - pt[head]->cord[1];
                                     double dvx = new[xsol][hdnd] - new[xsol][tlnd];
                                     double dvy = new[ysol][tlnd] - new[ysol][hdnd];
-                                    oldln[0] += dy - dt*dvy;
-                                    oldln[1] += dx - dt*dvx;
-                                    midln[0] += dy - sci*dt*dvy;
-                                    midln[1] += dx - sci*dt*dvx;
-                                    newln[0] += dy;
-                                    newln[1] += dx;
+                                    oldln[0] += dy + fo*dt*dvy;
+                                    oldln[1] += dx + fo*dt*dvx;
+                                    midln[0] += dy + fm*dt*dvy;
+                                    midln[1] += dx + fm*dt*dvx;
+                                    newln[0] += dy + fn*dt*dvy;
+                                    newln[1] += dx + fn*dt*dvx;
                                 }
 			    }
 			}

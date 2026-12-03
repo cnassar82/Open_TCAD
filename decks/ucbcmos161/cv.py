@@ -80,7 +80,10 @@ def export(src, out, device, a):
     deck = ['GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0', 'IMPORT TIFFile=device.tif',
             'CONTACT Type=OhmicContact ID=Gate Res=0 Cap=0 Ind=0',
             'BOUNDARY Type=OhmicContact ID=Body Res=0 Cap=0 Ind=0']
-    deck += [f'BOUNDARY Type=InsulatorInterface ID={x}_to_{y} QF={a.qf:g}' for x, y in sorted(pairs)]
+    # QF on every Si/PolySi - Ox/Nit interface (PolySi/Ox got Genius' +1e10 default whatever --qf was);
+    # the traps below stay on the Si/SiO2 pairs (2026-12-02, audit G5)
+    deck += [f'BOUNDARY Type=InsulatorInterface ID={name} QF={a.qf:g}'
+             for name in mgc.insulator_interfaces(tris, mgc.tif_region_labels(regions, contacts))]
     traps = []   # interface traps: a uniform Dit (cm-2 eV-1) as discrete levels 0.1 eV apart
     specs = [('Acceptor', *a.dit_acceptor)] if a.dit_acceptor else []
     specs += [('Donor', *a.dit_donor)] if a.dit_donor else []

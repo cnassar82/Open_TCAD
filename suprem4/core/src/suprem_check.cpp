@@ -179,6 +179,19 @@ SupremCheck check_suprem(const Mesh &m, size_t max_reports)
         if (s == 0)
             report(r.orientation, "triangle " + std::to_string(t + 1) + " flat in float cm at " + um(m, tr.v[0]) +
                                       um(m, tr.v[1]) + um(m, tr.v[2]));
+        else {
+            // (2026-12-02, audit C3) tri_geom (dbase/geometry.c) also panics when its inexact double
+            // determinant disagrees with the exact sign ("triangle is flat" for den == 0, "triangle
+            // area is not representable in double precision" otherwise): the same arithmetic on the
+            // vertex order SUPREM holds
+            const double xi = xy[vert[t][0]][0], yi = xy[vert[t][0]][1], xj = xy[vert[t][1]][0], yj = xy[vert[t][1]][1],
+                         xk = xy[vert[t][2]][0], yk = xy[vert[t][2]][1];
+            const double xjk = xj - xk, yjk = yj - yk, xki = xk - xi, yki = yk - yi;
+            const double den = xki * yjk - yki * xjk;
+            if (!(-0.5 * den > 0.0))
+                report(r.orientation, "triangle " + std::to_string(t + 1) + " has a double-precision area that disagrees with its exact orientation at " +
+                                          um(m, tr.v[0]) + um(m, tr.v[1]) + um(m, tr.v[2]));
+        }
     }
 
     // --- neighbours from shared points (nxtel) ----------------------------------

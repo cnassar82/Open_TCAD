@@ -433,48 +433,31 @@ double **update;
 	if (imp != Psi ) {
 	    for(j = 0; j < nv; j++) {
 
-		/*calculate the value of the update*/
-		tmp = vars[si][j] + update[si][j];
-                if ( fabs(tmp) < 1.0 )
-                {
-                  tmp = 1.0;
-                }
-
-		/*check to see if the new conc will be negative*/
-		if ( tmp < 0 ) {
-		    if (getenv("SUPREM4_SOLVE_DIAG")) {
-                        if(reports++<1) {
-                        int ti, vi, t, p = pt_nd(j);
-                        fprintf(stderr,
-                            "[solve-diag] negative imp=%d node=%d mat=%d value=%.17g update=%.17g dt=%.17g area=%.17g\n",
-                            imp,j,mat_nd(j),vars[si][j],update[si][j],cs.new_del,cs.nco[j]);
-                        fprintf(stderr,"[solve-diag] point=%d x=%.17g y=%.17g\n",
-                                p,cordinate(p,0),cordinate(p,1));
-                        if (reports == 1) for(ti=0;ti<num_tri_nd(j);ti++) {
-                            t=tri_nd(j,ti);
-                            for(vi=0;vi<num_vert(t);vi++) {
-                                p=pt_nd(vert_tri(t,vi));
-                                fprintf(stderr,"[solve-diag] triangle=%d vertex=%d point=%d x=%.17g y=%.17g area=%.17g\n",
-                                        t,vi,p,cordinate(p,0),cordinate(p,1),tri[t]->earea[vi]);
-                            }
-                        }
-                        }
-                    }
-		    /*only sweat non pseudo vars*/
-		    if ( ! IS_PSEUDO( imp ) ) negat++;
-
-		    /*if the amount we are going negative is less than ABE*/
-		    if ( vars[si][j] > ABE[imp] )
-			vars[si][j] = LTE[imp] * ABE[imp];
-		    else
-			vars[si][j] = LTE[imp] * LTE[imp] * vars[si][j];
-
-		    tmp = update[si][j] / (LTE[imp] * vars[si][j] + ABE[imp]);
-		}
-		else {
-		    /*normal updating*/
+		/* (2026-12-02, audit S5) positivity-preserving damped update.  The former
+		 * "if (fabs(tmp) < 1.0) tmp = 1.0" lifted every value in (-1, 1) to +1 (a
+		 * trap fraction T in [0, 1] was destroyed; a small negative overshoot became
+		 * +1) and overshoots below -1 rejected the whole step.  Now, with x = du / u:
+		 *   u' = u + du                    for x >= -1/2   (the plain Newton step)
+		 *   u' = u exp(2 x + 1) / 2        for x <  -1/2   (C1 at x = -1/2, u' > 0)
+		 * The difference to the plain step is O(du^2 / u) as Newton converges, so the
+		 * fixed point and quadratic convergence are kept; the convergence norm below
+		 * uses the undamped update, so a damped step never counts as converged. */
+		{
+		    double u = vars[si][j] > 0.0 ? vars[si][j] : 0.0;
+		    double du = update[si][j];
+		    if ( du >= -0.5 * u )
+			tmp = vars[si][j] + du;
+		    else {
+			tmp = (u > 0.0) ? 0.5 * u * exp( 2.0 * du / u + 1.0 ) : 0.0;
+			if ( getenv("SUPREM4_SOLVE_DIAG") && reports++ < 1 )
+			    fprintf(stderr,
+				"[solve-diag] damped imp=%d node=%d mat=%d value=%.17g update=%.17g -> %.17g dt=%.17g\n",
+				imp,j,mat_nd(j),vars[si][j],du,tmp,cs.new_del);
+		    }
+		    /* a positive floor far below any physical value keeps log(C) finite */
+		    if ( tmp < 1.0e-30 ) tmp = 1.0e-30;
 		    vars[si][j] = tmp;
-		    tmp = update[si][j] / (LTE[imp] * vars[si][j] + ABE[imp]);
+		    tmp = du / (LTE[imp] * vars[si][j] + ABE[imp]);
 		}
 		/*norm calculation*/
 		if ( tmp > nm[si] )

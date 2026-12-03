@@ -92,7 +92,7 @@ static int flip_fields(int *nodes,int tp,int tq,double out[4][MAXIMP])
  *----------------------------------------------------------------------*/
 int flip()
 {
-    int it,j,count,flips=0,all_done,*todo,*done;
+    int it,j,count,flips=0,all_done,*todo,*done,*prev;
     struct tms before, after;
     char buf[100];
     int yes;
@@ -105,10 +105,17 @@ int flip()
     /*...Need to remember which points have been done, which to do. */
     if (!(
 	(todo = scalloc(int, 1+ned)) &&
-	(done = scalloc(int, 1+ned))
+	(done = scalloc(int, 1+ned)) &&
+	(prev = scalloc(int, 2*(1+ned)))
        )) return(-1);
 
     for (it=0; it < ned; it++) todo[it] = TRUE;
+    /* (2026-12-02, audit M7) The node pair each edge slot held before its
+     * last flip. Exact Lawson flipping never restores a removed diagonal;
+     * with the float gimme_ehed() test a cocircular quad (both diagonals
+     * ~0) can flip back and forth until the 30-pass cap. Refuse the flip
+     * that would restore the previous diagonal. */
+    for (it=0; it < 2*(1+ned); it++) prev[it] = -1;
 
   /*...Smoothing loop. */
     count = 0;
@@ -130,9 +137,17 @@ int flip()
 	    if ( reg_tri(tri_edg(it,0)) != reg_tri(tri_edg(it,1)) ) continue;
 
 	    if ( gimme_ehed(it) < 0 ) {
+		int a, b, o0, o1;
 		if ((yes = ck_flip(it)) != 1) continue;
 
+		/* (2026-12-02, audit M7) new diagonal = the two apexes */
+		a = vert_tri(tri_edg(it,0), ewhich(tri_edg(it,0),it));
+		b = vert_tri(tri_edg(it,1), ewhich(tri_edg(it,1),it));
+		if ((a == prev[2*it] && b == prev[2*it+1]) ||
+		    (a == prev[2*it+1] && b == prev[2*it])) continue;
+		o0 = nd_edg(it,0); o1 = nd_edg(it,1);
 		if(!tri_flip( it, tri_edg(it,0), tri_edg(it,1) ))continue;
+		prev[2*it] = o0; prev[2*it+1] = o1;
 		flips++;
 		all_done = FALSE;
 
@@ -145,7 +160,7 @@ int flip()
 	}
     } while (!all_done && ++count < 30);
 
-    free(todo);	free(done);
+    free(todo);	free(done);	free(prev);
 
     times(&after);
     sprintf(buf, "obtuse triangle flip (%d)", flips);
@@ -191,6 +206,8 @@ int it, tp, tq;
     n2 = vert_tri(tq, jq);
     edg[it]->nd[1] = n2;
     add_edge_nd(n2, it);
+    /* (2026-12-02, audit M7) the flipped edge has a new length */
+    edg[it]->len = l_edge(it);
 
     /*...Copy points out - order is guaranteed to remain c-clockwise. */
     sn[0] = tri[tq]->nb[nwhich(tq,sp[3])];

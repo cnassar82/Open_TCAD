@@ -121,6 +121,7 @@ static void transient_activation( int imp, int j, int simple, float temp, double
     }
     for(i = 0; i < nn; i++) {
 	double f, w, u, sp, cap, cold, s_prev, s_old, aold;
+	int clamp;
 	if ( mat_nd(i) != Si ) continue;   /* poly: act.poly (poly_activation) */
 	a_eq = active[j][i];
 	prev = nd[i]->sol[ja];
@@ -145,10 +146,18 @@ static void transient_activation( int imp, int j, int simple, float temp, double
 	sp = u > 40.0 ? cap - a_eq : (u < -40.0 ? 0.0 : w * log1p( exp(u) ));
 	a = cap - sp;                                        /* smooth min(a_eq, cap) */
 	f = u > 40.0 ? 1.0 : (u < -40.0 ? 0.0 : 1.0 / (1.0 + exp(-u)));
-	if ( a > chem[j][i] ) a = chem[j][i];
-	if ( a < 0.0 ) a = 0.0;
+	/* (2026-12-02, audit S4) the clamps now set the derivatives of the clamped value
+	 * (a = C: d a / d C = 1, others 0; a = 0: all 0) instead of keeping the unclamped ones */
+	clamp = 0;
+	if ( a > chem[j][i] ) { a = chem[j][i]; clamp = 1; }
+	if ( a < 0.0 ) { a = 0.0; clamp = 2; }
 	active[j][i] = a;
-	if ( !simple && f != 1.0 )
+	if ( !simple && clamp ) {
+	    for(k = 0; k < 3; k++)
+		if ( ks[k] >= 0 && dact[j][ks[k]] != NULL && (k == 0 || ks[k] != j) )
+		    dact[j][ks[k]][i] = (k == 0 && clamp == 1) ? 1.0 : 0.0;
+	}
+	else if ( !simple && f != 1.0 )
 	    for(k = 0; k < 3; k++)
 		if ( ks[k] >= 0 && dact[j][ks[k]] != NULL && (k == 0 || ks[k] != j) )
 		    dact[j][ks[k]][i] *= f;
@@ -174,12 +183,14 @@ static void transient_activation( int imp, int j, int simple, float temp, double
  *									*
  ************************************************************************/
 double *bcl_dI = NULL;      /* d BCL / d I at each node (Jacobian of the interstitial binding, diffuse/Interst.c) */
+double *bcl_dB = NULL;      /* (2026-12-02, audit S4) d BCL / d B (total) */
+double *bcl_dP = NULL;      /* (2026-12-02, audit S4) d BCL / d Psi (S = I / I*(Psi) and D_B(n)) */
 static int bcl_dI_n = 0;
 
 static void boron_clusters( int j, int simple, float temp, double **chem, double **active )
 {
-    int i, jc = imptosol[BCL], is_I = imptosol[I], k, ks[3];
-    double c, Fi, Dix, Dip, tau;
+    int i, jc = imptosol[BCL], is_I = imptosol[I], vs = imptosol[V], ps = imptosol[Psi];
+    double c, Fi, Dix, Dip, tau, Vt = kb * temp;
 
     if ( cl_ac <= 0.0 || jc < 0 || is_I < 0 || !act_kinetic ) return;
     c = cl_fac * Ni(Si);
@@ -187,38 +198,74 @@ static void boron_clusters( int j, int simple, float temp, double **chem, double
     Dix = impur[B].constant[Si][1][IS_IMPLANTED(B)] * exp( -impur[B].constant[Si][2][IS_IMPLANTED(B)] / (kb * temp) );
     Dip = impur[B].constant[Si][3][IS_IMPLANTED(B)] * exp( -impur[B].constant[Si][4][IS_IMPLANTED(B)] / (kb * temp) );
     tau = act_tau0[B] > 0.0 ? act_tau0[B] * exp( act_tauE[B] / (kb * temp) ) : 1e30;
-    if ( bcl_dI_n < nn ) { free( bcl_dI ); bcl_dI = (double *) calloc( nn + 1000, sizeof(double) ); bcl_dI_n = nn + 1000; }
-    ks[0] = j; ks[1] = imptosol[V]; ks[2] = imptosol[Psi];
+    if ( bcl_dI_n < nn ) {
+	free( bcl_dI ); free( bcl_dB ); free( bcl_dP );
+	bcl_dI = (double *) calloc( nn + 1000, sizeof(double) );
+	bcl_dB = (double *) calloc( nn + 1000, sizeof(double) );
+	bcl_dP = (double *) calloc( nn + 1000, sizeof(double) );
+	bcl_dI_n = nn + 1000;
+    }
     for(i = 0; i < nn; i++) {
-	double tot, stored, S, u0, u, cl, fdu = 1.0;
-	bcl_dI[i] = 0.0;
+	double tot, stored, S, u0, u, cl;
+	double du_dt = 1.0, du_dI = 0.0, du_dP = 0.0;   /* derivatives of the unclustered boron u */
+	double a_eq, w, x, L, sg, a, da_du;
+	bcl_dI[i] = bcl_dB[i] = bcl_dP[i] = 0.0;
 	if ( mat_nd(i) != Si ) { chem[jc][i] = 0.0; continue; }
 	tot = chem[j][i]; stored = nd[i]->sol[jc]; if ( stored < 0.0 ) stored = 0.0;
-	if ( stored > tot ) stored = tot;
 	S = chem[is_I][i] / equil[is_I][i];
+	if ( stored > tot ) {
+	    /* (2026-12-02, audit S4) stored clamped to the total: cl = tot e^{-dt/tau} depends on tot */
+	    stored = tot;
+	    du_dt = 1.0 - exp( -act_dt / tau );   /* u0 = 0: the cluster-growth branch is not taken */
+	}
 	u0 = tot - stored;
 	if ( S > 1.0 && u0 > c && act_dt > 0.0 ) {
 	    /* the interstitial-driven part of D_B: continuous, zero at equilibrium (S = 1) */
 	    double DB = (Dix + Dip / noni[i]) * Fi * (S - 1.0);
 	    double E = exp( -2.0 * 4.0 * PI * cl_ac * DB * c * act_dt );
 	    double q = (u0 - c) / (u0 + c) * E;
+	    double g;
 	    u = c * (1.0 + q) / (1.0 - q);
-	    fdu = (2.0 * c / ((1.0 - q) * (1.0 - q))) * (2.0 * c * E / ((u0 + c) * (u0 + c)));
-	    /* d BCL / d I through S in D_B (exact derivative of the closed form) */
-	    bcl_dI[i] = (2.0 * c / ((1.0 - q) * (1.0 - q))) * q * (2.0 * c * 4.0 * PI * cl_ac * act_dt)
-			* (Dix + Dip / noni[i]) * Fi / equil[is_I][i];
+	    du_dt = (2.0 * c / ((1.0 - q) * (1.0 - q))) * (2.0 * c * E / ((u0 + c) * (u0 + c)));
+	    /* g = - du / dD_B (exact derivative of the closed form) */
+	    g = (2.0 * c / ((1.0 - q) * (1.0 - q))) * q * (2.0 * c * 4.0 * PI * cl_ac * act_dt);
+	    du_dI = - g * (Dix + Dip / noni[i]) * Fi / equil[is_I][i];
+	    /* (2026-12-02, audit S4) d D_B / d Psi: S through I*(Psi) (dequ) and n/ni = exp(Psi/kT) */
+	    if ( ps >= 0 )
+		du_dP = - g * Fi * ( - (Dix + Dip / noni[i]) * S / equil[is_I][i] * dequ[is_I][i]
+				     - (Dip / noni[i]) / Vt * (S - 1.0) );
 	    cl = tot - u;
 	} else {
 	    cl = stored * exp( -act_dt / tau );
 	    u = tot - cl;
 	}
 	chem[jc][i] = cl;
-	if ( active[j][i] > u ) {
-	    active[j][i] = u;
-	    if ( !simple )
-		for(k = 0; k < 3; k++)
-		    if ( ks[k] >= 0 && dact[j][ks[k]] != NULL )
-			dact[j][ks[k]][i] = (k == 0) ? fdu : 0.0;
+	bcl_dI[i] = - du_dI;
+	bcl_dB[i] = 1.0 - du_dt;
+	bcl_dP[i] = - du_dP;
+
+	/* (2026-12-02, audit S4) active = smooth min(a_eq, u) (C1 softplus, width 1 % of u, as
+	 * transient_activation) instead of the sharp kink "if (active > u) active = u"; the full chain rule
+	 * d a = s d a_eq + (1 - s - dw/du (L - x s)) d u enters dact[B][B / I / V / Psi].  a = a_eq exactly
+	 * for x > 40 and a = u for x < -40, so nodes away from the cap are unchanged. */
+	a_eq = active[j][i];
+	w = 0.01 * u + 1.0;
+	x = (u - a_eq) / w;
+	if ( x > 40.0 ) continue;                            /* cap far: a = a_eq, derivatives unchanged */
+	if ( x < -40.0 ) { L = -x; sg = 0.0; a = u; da_du = 1.0; }
+	else {
+	    L = log1p( exp( x ) );
+	    sg = 1.0 / (1.0 + exp( -x ));
+	    a = u - w * L;
+	    da_du = 1.0 - sg - 0.01 * (L - x * sg);
+	}
+	if ( a <= 0.0 ) { a = 0.0; sg = 0.0; da_du = 0.0; }
+	active[j][i] = a;
+	if ( !simple ) {
+	    dact[j][j][i] = sg * dact[j][j][i] + da_du * du_dt;
+	    if ( dact[j][is_I] != NULL ) dact[j][is_I][i] = sg * dact[j][is_I][i] + da_du * du_dI;
+	    if ( vs >= 0 && vs != j && dact[j][vs] != NULL ) dact[j][vs][i] *= sg;
+	    if ( ps >= 0 && dact[j][ps] != NULL ) dact[j][ps][i] = sg * dact[j][ps][i] + da_du * du_dP;
 	}
     }
 }
@@ -302,6 +349,16 @@ double **dequ;		/*the equilibrium concentration*/
     for( j = 0; j < n_imp; j++ ) {
 	imp = soltoimp[j];
 	if ( impur[imp].active != NULL )  {
+	    /* (2026-12-02, audit S4) the activation routines set only the derivatives they know
+	     * (dact[j][j]; As also V and Psi).  Clear the defect / Psi derivatives first, so the
+	     * later stages (transient_activation, boron_clusters) never chain stale values. */
+	    if ( !simple ) {
+		int kk[3], k;
+		kk[0] = isol; kk[1] = vsol; kk[2] = psol;
+		for(k = 0; k < 3; k++)
+		    if ( kk[k] >= 0 && kk[k] != j && dact[j][kk[k]] != NULL )
+			for(i = 0; i < nn; i++) dact[j][kk[k]][i] = 0.0;
+	    }
 	    impur[imp].active( simple, nn, temp, chem, active, equil, noni );
 	    poly_activation( imp, j, simple, active );
 	    transient_activation( imp, j, simple, temp, chem, active );
@@ -319,17 +376,19 @@ double **dequ;		/*the equilibrium concentration*/
 		}
 		else {
 		    /*$dir no_recurrence*/
-		    if (IS_ACCEPTOR(imp)) {
-			for(i = 0; i < nn; i++) {
-			    net[i] -= active[j][i];
-			    dnet[j][i] = -dact[j][j][i];
-			}
-		    } else {
-			for(i = 0; i < nn; i++) {
-			    net[i] += active[j][i];
-			    dnet[j][i] =  dact[j][j][i];
-			}
+		    double sg = IS_ACCEPTOR(imp) ? -1.0 : 1.0;
+		    for(i = 0; i < nn; i++) {
+			net[i] += sg * active[j][i];
+			dnet[j][i] = sg * dact[j][j][i];
 		    }
+		    /* (2026-12-02, audit S4) the defect / Psi dependence of the active value (boron
+		     * clusters: u(I, Psi)); zero unless an activation stage set it (cleared above) */
+		    if ( isol >= 0 && isol != j && dact[j][isol] != NULL )
+			for(i = 0; i < nn; i++) dnet[isol][i] += sg * dact[j][isol][i];
+		    if ( vsol >= 0 && vsol != j && dact[j][vsol] != NULL )
+			for(i = 0; i < nn; i++) dnet[vsol][i] += sg * dact[j][vsol][i];
+		    if ( psol >= 0 && dact[j][psol] != NULL )
+			for(i = 0; i < nn; i++) dnet[psol][i] += sg * dact[j][psol][i];
 		}
 	    }
 	    else {
@@ -342,12 +401,22 @@ double **dequ;		/*the equilibrium concentration*/
 	    }
 	}
     }
-    gaas_act(temp, net);
+    gaas_act_d(temp, net, simple ? NULL : dnet);
 }
 
 gaas_act(temp, net)
 float temp;
 double *net;		/*the net active concentration*/
+{
+    gaas_act_d(temp, net, NULL);
+}
+
+/* (2026-12-02, audit S4) the saturation net' = a n / (1 + |n| / b) is now applied with |n| for
+ * acceptors too (it had 1 + n / b with n < 0: a pole at n = -b) and chains d net' / d net into dnet */
+gaas_act_d(temp, net, dnet)
+float temp;
+double *net;		/*the net active concentration*/
+double **dnet;		/*partials of net (NULL: none)*/
 {
     int r, mat;
     register int i,j;
@@ -360,30 +429,39 @@ double *net;		/*the net active concentration*/
 	mat = mat_reg(r);
 	if ( (act_a[mat][0] != NULL) && (act_b[mat][0] != NULL) ) {
 	    a0 = string_to_real( act_a[mat][0], -1.0);
-	    if (a0 < 0) return;
+	    if (a0 < 0) goto done;	/* (2026-12-02) keep the T macro balanced */
 	    b0 = string_to_real( act_b[mat][0], -1.0);
-	    if (b0 < 0) return;
+	    if (b0 < 0) goto done;	/* (2026-12-02) keep the T macro balanced */
 	}
 	else {
 	    a0 = b0 = 0.0;
 	}
 	if ( (act_a[mat][1] != NULL) && (act_b[mat][1] != NULL) ) {
 	    a1 = string_to_real( act_a[mat][1], -1.0);
-	    if (a1 < 0) return;
+	    if (a1 < 0) goto done;	/* (2026-12-02) keep the T macro balanced */
 	    b1 = string_to_real( act_b[mat][1], -1.0);
-	    if (b1 < 0) return;
+	    if (b1 < 0) goto done;	/* (2026-12-02) keep the T macro balanced */
 	}
 	else {
 	    a1 = b1 = 0.0;
 	}
 	if ( (a0 == 0.0) && (a1 == 0.0) ) continue;
 	for(j = 0; j < num_nd_reg(r); j++) {
+	    double den, aa, bb;
+	    int k;
 	    i = nd_reg(r, j);
 	    n = net[i];
-	    if ( (n > 0) && a0 )      net[i] = a0 * n / ( 1.0 + n / b0 );
-	    else if ( (n < 0) && a1 ) net[i] = a1 * n / ( 1.0 + n / b1 );
+	    if ( (n > 0) && a0 )      { aa = a0; bb = b0; }
+	    else if ( (n < 0) && a1 ) { aa = a1; bb = b1; }
+	    else continue;
+	    den = (bb > 0.0) ? 1.0 + fabs( n ) / bb : 1.0;   /* b = 0: no saturation (was 0/0) */
+	    net[i] = aa * n / den;
+	    if ( dnet != NULL )
+		for(k = 0; k < n_imp; k++)
+		    if ( dnet[k] != NULL ) dnet[k][i] *= aa / (den * den);
 	}
     }
+done:
     umacro("T");
 }
 

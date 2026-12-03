@@ -142,6 +142,8 @@ double l[];
     register int vi;
     int *lrow, *lstr;
     double *row, *col;
+    double scale;		/* (2026-12-02, audit S10) magnitude of the row/column */
+    int tiny = 0;		/* pivots replaced (singular or nearly singular) */
 
     /*allocate the local space required*/
     lrow = salloc(int, nsol * n);	/*linked lit of rows being processed*/
@@ -184,9 +186,19 @@ double l[];
 		}
 	    }
 
-	    /*speaking of gawdawful ugly hacks....*/
+	    /* (2026-12-02, audit S10) the elimination runs on the true diagonal.
+	     * The former "if (l[k] == 0) l[k] = 1" patched the diagonal BEFORE the
+	     * Schur updates (a zero diagonal whose Schur complement is nonzero, as
+	     * in a saddle point, was factored as 1 - S instead of -S), and the
+	     * eliminated pivot was then inverted unguarded.  Now the eliminated
+	     * pivot is tested against the row/column magnitude below. */
 	    l[k] = col[k];
-	    if ( l[k] == 0.0 ) l[k] = 1.0;
+	    scale = fabs( col[k] );
+	    endloop = il[k+1];
+	    for(j = il[k]; j < endloop; j++) {
+		if ( fabs( col[ il[j] ] ) > scale ) scale = fabs( col[ il[j] ] );
+		if ( fabs( row[ il[j] ] ) > scale ) scale = fabs( row[ il[j] ] );
+	    }
 
 	    /*lrow linked list contains the rows/cols that need subtracting*/
 	    nxti = lrow[k];
@@ -218,6 +230,16 @@ double l[];
 	    }
 
 	    endloop = il[k+1];
+	    /* (2026-12-02, audit S10) relative zero-pivot test: an empty row/column
+	     * keeps the identity (as before); a pivot below 1e-12 of the row/column
+	     * magnitude (or not finite) is replaced by that floor with its sign and
+	     * counted (returned; reported with SUPREM4_SOLVE_DIAG) instead of
+	     * dividing by zero. */
+	    if ( scale == 0.0 && l[k] == 0.0 ) l[k] = 1.0;
+	    else if ( !isfinite( l[k] ) || fabs( l[k] ) <= 1.0e-12 * scale ) {
+		l[k] = ( l[k] < 0.0 ? -1.0e-12 : 1.0e-12 ) * (scale > 0.0 ? scale : 1.0);
+		tiny++;
+	    }
 	    /*$dir no_recurrence*/
 	    l[k] = 1.0 / l[k];
 	    for(j = il[k]; j < endloop; j++) {
@@ -235,6 +257,9 @@ double l[];
     free( lstr );
     free( row );
     free( col );
+    if ( tiny && getenv("SUPREM4_SOLVE_DIAG") )
+	fprintf(stderr, "[solve-diag] numfac: %d zero / tiny pivots replaced (n=%d, nsol=%d)\n", tiny, n, nsol);
+    return( tiny );
 }
 
 

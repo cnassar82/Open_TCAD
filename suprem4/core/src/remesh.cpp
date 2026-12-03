@@ -20,6 +20,7 @@
 #include "suprem_core/brep.hpp"
 #include "suprem_core/locate.hpp"
 #include "suprem_core/transfer.hpp"
+#include "suprem_core/suprem_check.hpp"
 
 namespace suprem_core {
 namespace {
@@ -45,6 +46,17 @@ uint64_t ukey(int a, int b) { return a < b ? dkey(a, b) : dkey(b, a); }
 double cross(const Point &o, const Point &a, const Point &b)
 {
     return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+}
+// (2026-12-02, audit C4) (o, a, b) counter-clockwise where the consumer evaluates it: SUPREM's
+// exact float predicate on the float cm grid, else the double cross product
+bool positive(const Point &o, const Point &a, const Point &b)
+{
+    if (g_float_cm) {
+        const float fo[2] = {suprem_float(o.x), suprem_float(o.y)}, fa[2] = {suprem_float(a.x), suprem_float(a.y)},
+                    fb[2] = {suprem_float(b.x), suprem_float(b.y)};
+        return orient2d_float_sign(fo, fa, fb) > 0;
+    }
+    return cross(o, a, b) > 0;
 }
 double dist(const Point &a, const Point &b) { return std::hypot(b.x - a.x, b.y - a.y); }
 Point unit(double x, double y)
@@ -533,12 +545,6 @@ struct Work {
     std::vector<char> req;                // fixed film triangle
 };
 
-void make_ccw(Work &w, int t)
-{
-    auto &v = w.T[t];
-    if (cross(w.P[v[0]], w.P[v[1]], w.P[v[2]]) < 0) std::swap(v[1], v[2]);
-}
-
 // edges on region boundaries (different regions on both sides, or one side)
 std::vector<std::array<int, 2>> constrained_edges(const Work &w)
 {
@@ -604,9 +610,12 @@ Work triangulate(const Geo &g, const std::vector<int> &layer, const std::vector<
     cdt.eraseSuperTriangle();
     if (cdt.vertices.size() != w.P.size()) throw std::runtime_error("CDT changed the vertex set (duplicate points?)");
     std::vector<std::array<int, 3>> T;
+    // (2026-12-02, audit C4) CDT's triangles are counter-clockwise by its own predicates on these
+    // very coordinates: kept as they are.  Re-orienting by the inexact cross product turned a
+    // nearly flat triangle the two disagree on into a fold (overlapping its neighbour); a flat
+    // or inverted triangle is left to the float repair / contract checks instead.
     for (const auto &t : cdt.triangles) {
         std::array<int, 3> v{(int)t.vertices[0], (int)t.vertices[1], (int)t.vertices[2]};
-        if (cross(w.P[v[0]], w.P[v[1]], w.P[v[2]]) < 0) std::swap(v[1], v[2]);
         T.push_back(v);
     }
     std::unordered_map<uint64_t, int> dir;   // directed edge -> triangle on its left
@@ -724,22 +733,36 @@ bool run_mmg(Work &w, const SizeField &h, const RemeshOptions &o, RemeshReport &
     const double tol = 1e-9 * std::max(x1 - x0, y1 - y0);
     PointHash ph(w.P, std::max(tol * 4, 1e-12));
     Work out;
+    std::vector<Point> raw;   // Mmg's own coordinates (before snapping to the consumer grid)
     for (MMG5_int i = 0; i < onp; ++i) {
         double x, y; MMG5_int ref; int corner, required;
         MMG2D_Get_vertex(mesh, &x, &y, &ref, &corner, &required);
+        raw.push_back({x, y});
         int k = ph.find({x, y}, tol);
         if (k >= 0) { out.P.push_back(w.P[k]); out.pid.push_back(w.pid[k]); }
         else { out.P.push_back(snap({x, y})); out.pid.push_back(-1); }
     }
+    int snapped_bad = 0;
     for (MMG5_int t = 0; t < ont; ++t) {
         MMG5_int a, b, c, ref; int required;
         MMG2D_Get_triangle(mesh, &a, &b, &c, &ref, &required);
         out.T.push_back({(int)a - 1, (int)b - 1, (int)c - 1});
         out.R.push_back((int)ref - 1);
         out.req.push_back((char)required);
-        make_ccw(out, (int)out.T.size() - 1);
+        // (2026-12-02, audit C4) orientation from Mmg's coordinates; a triangle that snapping to
+        // the float cm grid flattened or inverted is not swapped (that folded it over its
+        // neighbour) but rejects this Mmg stage below
+        auto &v = out.T.back();
+        if (cross(raw[v[0]], raw[v[1]], raw[v[2]]) < 0) std::swap(v[1], v[2]);
+        if (!positive(out.P[v[0]], out.P[v[1]], out.P[v[2]])) ++snapped_bad;
     }
     MMG2D_Free_all(MMG5_ARG_start, MMG5_ARG_ppMesh, &mesh, MMG5_ARG_ppMet, &met, MMG5_ARG_end);
+    if (snapped_bad) {
+        rep.notes.push_back("Mmg2d: " + std::to_string(snapped_bad) +
+                            " triangles not positive on the float cm grid; mesh kept from the previous stage");
+        rep.mmg_failures++;
+        return false;
+    }
     // every required edge must have survived exactly
     std::unordered_set<uint64_t> have;
     for (auto &t : out.T)
@@ -910,6 +933,17 @@ int split_encroached(Work &w, Geo &g, double limit_deg, double min_len, const Sp
                 }
             }
             Point mid = snap({w.P[a].x + s * ex, w.P[a].y + s * ey});
+            {   // (2026-12-02, audit C4) the snapped split point must leave positive triangles on
+                // both sides and no edge to the apex below min_len (an apex that close to the
+                // edge is a gap event, not an encroachment a split resolves)
+                bool ok = positive(w.P[a], mid, w.P[c]) && positive(mid, w.P[b], w.P[c]) && dist(mid, w.P[c]) >= min_len;
+                if (ok && other != dir.end()) {
+                    const int u = other->second.first, j = other->second.second;
+                    const int d = w.T[u][(j + 2) % 3];
+                    ok = positive(w.P[b], mid, w.P[d]) && positive(mid, w.P[a], w.P[d]) && dist(mid, w.P[d]) >= min_len;
+                }
+                if (!ok) continue;
+            }
             g.P.push_back(mid);
             int m = (int)w.P.size();
             w.P.push_back(mid);
@@ -1435,9 +1469,13 @@ struct DoseErrorField {
     int flagged = 0;
     DoseErrorField(const Mesh &mesh, double tol) : m(mesh), loc(mesh), target(mesh.point.size(), 1e300)
     {
-        std::vector<double> peak(m.species.size(), 0);
-        for (const Node &n : m.node)
-            for (size_t s = 0; s < m.species.size(); ++s) peak[s] = std::max(peak[s], std::fabs(n.value[s]));
+        // (2026-12-02, audit C8) peaks per material (a heavily doped film masked the others)
+        std::map<int, std::vector<double>> peaks;
+        for (const Node &n : m.node) {
+            auto &pk = peaks[n.material];
+            pk.resize(m.species.size(), 0.0);
+            for (size_t s = 0; s < m.species.size(); ++s) pk[s] = std::max(pk[s], std::fabs(n.value[s]));
+        }
         std::map<std::pair<int, int>, std::array<double, 2>> acc;   // (point, material) -> box area, size sum
         std::map<std::pair<int, int>, std::vector<double>> err;     // (point, material) -> per species
         std::map<std::pair<int, int>, int> cnt;
@@ -1450,6 +1488,7 @@ struct DoseErrorField {
             int n[3];
             for (int k = 0; k < 3; ++k) n[k] = m.node_at(tr.v[k], mat);
             if (n[0] < 0 || n[1] < 0 || n[2] < 0) continue;
+            const std::vector<double> &peak = peaks[mat];
             for (int k = 0; k < 3; ++k) {
                 const std::pair<int, int> key{tr.v[k], mat};
                 auto &a = acc[key];
@@ -1467,6 +1506,7 @@ struct DoseErrorField {
         }
         for (auto &[key, e] : err) {
             const auto &a = acc[key];
+            const std::vector<double> &peak = peaks[key.second];
             double worst = 0;
             for (size_t s = 0; s < e.size(); ++s)
                 if (peak[s] > 0) worst = std::max(worst, std::fabs(e[s]) / (peak[s] * a[0]));
@@ -1591,7 +1631,10 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             auto it = node_vel.find((uint64_t)p * 64 + (uint64_t)mat);
             if (it != node_vel.end()) return it->second;
         }
-        for (const auto &[k, v] : node_vel) if (k / 64 == (uint64_t)p) return v;   // (rare: other materials)
+        for (int mat = 0; mat < 64; ++mat) {   // (rare: other materials; 2026-12-02, audit C8: was a scan of the whole map)
+            auto it = node_vel.find((uint64_t)p * 64 + (uint64_t)mat);
+            if (it != node_vel.end()) return it->second;
+        }
         return {0, 0};
     };
     // smallest distance of p from the chord (a, b) within the coming window
@@ -2181,6 +2224,9 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                 bool boundary = nb < 0 || m.triangle[nb].region != tr.region;
                 if (boundary) {
                     if (!chain.count(ukey(a, b))) ok[t] = 0;
+                    // (2026-12-02, audit C8) the coupling rule holds for boundary edges too (one
+                    // side only): an obtuse triangle on a boundary was kept as it was
+                    else if (0.5 * cot(tr.v[j], a, b) < o.keep_coupling) ok[t] = 0;
                 } else if ((int)t < nb) {
                     int d = -1;
                     for (int v : m.triangle[nb].v)

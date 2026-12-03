@@ -42,6 +42,10 @@ static double FEscalednorm(struct suprem_pivoted *p,double *rhs)
 {
     return FEweightednorm(p->n,p->row_scale,rhs);
 }
+/* (2026-12-02, audit S9) one pivoted solver per FEsolve() call: its UMFPACK
+ * symbolic analysis is reused by every Newton iteration and continuation step
+ * (the pattern ia is fixed for the call); released at the end of FEsolve(). */
+static struct suprem_pivoted FEpivot;
 #endif
 
 
@@ -96,7 +100,11 @@ FEsolve( int verbose)
     FEsymb1( &ia, &il, &aoff, &loff, &pv);
 #endif
     a = salloc( double, ia[neq] + aoff); a[0] = 0;
+#ifdef SUPREM_FE_UMFPACK
+    l = NULL;   /* (2026-12-02, audit S9) the legacy LU factor is not used by UMFPACK */
+#else
     l = salloc( double, il[neq] + loff);
+#endif
     rhs=salloc( double, neq);
 
 
@@ -209,6 +217,9 @@ FEsolve( int verbose)
 	if (pv) { FEscramble( pv); free(pv); }
 
     free(ia);if(il!=ia)free(il);free(a);free(l);free(rhs);
+#ifdef SUPREM_FE_UMFPACK
+    suprem_pivoted_free(&FEpivot);   /* (2026-12-02, audit S9) */
+#endif
 }
 
 /*-----------------CONTINUATION-----------------------------------------
@@ -445,11 +456,19 @@ FEmilne( ia, aoff, a, il, loff, l, rhs, solo, deln, delm, derr)
  */
 static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
 {
-    struct suprem_pivoted solver={0};
+#define solver FEpivot
     double *old=salloc(double,neq),*step=salloc(double,neq),*scales=salloc(double,neq);
     double *weight=salloc(double,neq);
-    double before,after,update,alpha;
+    double before,after,update,alpha,current=HUGE_VAL;
     int i,j,k,iteration,search,status,changed,success=0,accepted,stalled=0;
+    /* (2026-12-02, audit S9) a linear problem (FEnonloop == 1) gets up to two
+     * iterative-refinement passes (residual re-evaluated, same factor) when the
+     * single solve leaves the residual above tolerance (nu -> 0.5 roundoff). */
+    const int linear=(FEnonloop==1), nloop=linear?3:FEnonloop;
+    /* (2026-12-02, audit S7) the residual-only acceptances (early accept, stall
+     * accept) also require the Newton update below sqrt(FErel) (1e-3 at the
+     * default 1e-6): a 1/16 line search with a 2 % update is not converged. */
+    const double accept_update=sqrt(FErel);
     /* With the geometry core: a stalled Newton (tiny line-search steps that
      * barely reduce the residual) is reported as a failure after three such
      * iterations instead of running to FEnonloop with 60 halvings each; the
@@ -458,11 +477,16 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
     extern int geometry_core_enabled(void);
     const int stall_check=geometry_core_enabled();
     VECTOR2 scales[k]=FEabe[j];
-    for(iteration=0;iteration<FEnonloop;iteration++) {
+    for(iteration=0;iteration<nloop;iteration++) {
+        if(linear && iteration>0 && solver.numeric) {
+            /* refinement: residual at the current solution, factor of the (constant) matrix */
+            noderiv=1;FEassmb(ia,aoff,a,rhs);
+        } else {
         noderiv=0;FEassmb(ia,aoff,a,rhs);
         status=suprem_pivoted_factor(&solver,neq,ia,aoff,a,scales);
         if(status!=UMFPACK_OK) {
             fprintf(stderr,"FE pivoted factorization failed: status=%d lambda=%g\n",status,lambda);break;
+        }
         }
         /* The merit function must remain the same between iterations.
          * LU equilibration may change with the Jacobian; freeze only the
@@ -485,10 +509,18 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
             }
             noderiv=1;FEassmb(ia,aoff,a,rhs);
             after=FEweightednorm(neq,weight,rhs);
+            /* (2026-12-02, audit S7) convergence is judged on the residual
+             * equilibrated with the CURRENT Jacobian's row scaling (the latest
+             * factorization), not the weights frozen at iteration 0 (Eyring
+             * softening f = asinh(a)/a shrinks the raw residual by f while the
+             * velocity error stays O(1)).  The frozen weights remain the Armijo
+             * merit function only.  The scaling lags one step, which is
+             * immaterial when the update test below also passes. */
+            current=FEweightednorm(neq,solver.row_scale,rhs);
             /* Both criteria must be evaluated, including the real residual
              * after the update. Linear problems need only the residual test. */
-            if(isfinite(after) && after<=FErel &&
-               (update<=FErel || FEnonloop==1)) {
+            if(isfinite(after) && isfinite(current) && current<=FErel &&
+               (update<=FErel || linear)) {
                 success=accepted=1;break;
             }
             if(isfinite(after) && after<before && after<=(1-1e-4*alpha)*before) {
@@ -530,7 +562,8 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
          * at the nitride edge) keeps the update test from passing.  Accept
          * now instead of after several stalled iterations, each of which
          * costs up to ~15 reassemblies (LOCOS steps of minutes). */
-        if(stall_check && isfinite(after) && after<=FErel && alpha<=1.0/16 &&
+        if(stall_check && isfinite(current) && current<=FErel && alpha<=1.0/16 &&
+           update<=accept_update &&   /* (2026-12-02, audit S7) */
            suprem_option("SUPREM4_FE_EARLY_ACCEPT")) {
             if(getenv("SUPREM4_FE_DIAG"))fprintf(stderr,"[FE-diag] newton accepted on residual (line search %g) at lambda=%g: residual %g, update %g\n",alpha,lambda,after,update);
             success=1;break;
@@ -541,7 +574,8 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
              * Jacobian is inexact (stress-dependent viscosity at the
              * singular nitride corner, LOCOS: updates of 2 % there at a
              * residual 200x below tolerance).  Accept, do not cut back. */
-            if(stalled>=2 && isfinite(after) && after<=FErel) {
+            if(stalled>=2 && isfinite(current) && current<=FErel &&
+               update<=accept_update) {   /* (2026-12-02, audit S7) */
                 if(getenv("SUPREM4_FE_DIAG"))fprintf(stderr,"[FE-diag] newton accepted on residual at lambda=%g: residual %g, update %g\n",lambda,after,update);
                 success=1;break;
             }
@@ -564,9 +598,12 @@ static int FEnewton_pivoted(int *ia,int aoff,double *a,double *rhs)
             }
         } else stalled=0;
     }
-    suprem_pivoted_free(&solver);free(old);free(step);free(scales);free(weight);
+    /* (2026-12-02, audit S9) the numeric factor is released; the symbolic
+     * analysis stays cached in FEpivot until the end of FEsolve() */
+    suprem_pivoted_clear_numeric(&solver);free(old);free(step);free(scales);free(weight);
     noderiv=0;
     return success?1:-1;
+#undef solver
 }
 #endif
 
@@ -884,6 +921,13 @@ FEsymb( Pia, Pil, Paoff, Ploff, Ppv)
     assert( generate( FEnn, FEdf, 0, FEconnect, &ia, &aoff) >= 0);
     free(full_ia);
 
+#ifdef SUPREM_FE_UMFPACK
+    /* (2026-12-02, audit S9) UMFPACK does its own symbolic analysis: the legacy
+     * symfac (and its il map) is not computed; il aliases ia (FEsolve frees il
+     * only when it differs from ia). */
+    il = ia; loff = 0;
+    if (FEsymm) aoff = 0;
+#else
     /* Compute symbolic factorization. Just guess at size of il */
     if (lsize != 0) loff = FEdf*FEdf*FEnn + 1 + FEdf*FEdf*lsize;
     else            loff = 80*FEnn*FEdf*FEdf;
@@ -894,6 +938,7 @@ FEsymb( Pia, Pil, Paoff, Ploff, Ppv)
 	loff = 0;
     }
     sprintf(talk,"Viscous symfac %.3e", (float) FlopCount(il));
+#endif
 
 
     /* Etc, etc */

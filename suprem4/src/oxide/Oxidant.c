@@ -206,10 +206,16 @@ Oboundary (s, bval)
     }
     else {
 
+	/* (2026-12-02, audit S9) h = 0 is a zero-flux (Neumann) interface: nothing
+	 * to add.  The row of the other side is replaced by C = 0 only when the
+	 * oxidant does not diffuse there (its row would otherwise be empty); a
+	 * diffusing material keeps its bulk equation (was always wiped). */
 	if (h == 0.0) {
+	    if (Odiff_coeff(mat1, s, bval->temp) <= 0.0) {
 	    clear_row(row1, sol);
 	    left_side (row1, sol, 1.0);
 	    right_side(row1, sol, bval->rhs, 0.0);
+	    }
 	}
 	else {
 	    /*material 1 side derivative*/
@@ -417,6 +423,8 @@ static int xjacob=1;
 #define XX 0
 #define YY 1
 #define XY 2
+static void cap_exp( double arg, double cap, double *f, double *dfda);   /* (2026-12-02, audit S9) */
+
 FE_oxbulk( matco, mat, eps, sig)
      double *matco;
      int mat;
@@ -547,7 +555,7 @@ FE_oxbulk( matco, mat, eps, sig)
 /* expl is reserved word in C Standard ISO90 and conflicts with mathcalls */
 /* DClark - 18Oct98 */
 	    exp_l( 0.5 * (sig[XX] + sig[YY])/sigd, &f, &dfda, dlam);
-	    if( f > Dlim) {f = Dlim; dfda=0;}
+	    cap_exp( 0.5 * (sig[XX] + sig[YY])/sigd, Dlim, &f, &dfda);   /* (2026-12-02, audit S9) C1 cap */
 	    dfds = 0.5 * dfda/sigd;
 	}
 	else {
@@ -614,7 +622,7 @@ ksubs( rval, sig, n, extra )
 /* expl is reserved word in C Standard ISO90 and conflicts with mathcalls */
 /* DClark - 18Oct98 */
 	    exp_l( arg, &f1, &dfda, rlam);
-	    if( f1 > 1) {f1 = 1; dfda = 0;}
+	    cap_exp( arg, 1.0, &f1, &dfda);   /* (2026-12-02, audit S9) C1 cap */
 
 	    dfds1 = dfda/sigr;
 
@@ -631,7 +639,7 @@ ksubs( rval, sig, n, extra )
 /* expl is reserved word in C Standard ISO90 and conflicts with mathcalls */
 /* DClark - 18Oct98 */
 	    exp_l( arg, &f2, &dfda, rlam);
-	    if( f2 > 1) {f2 = 1; dfda = 0;}
+	    cap_exp( arg, 1.0, &f2, &dfda);   /* (2026-12-02, audit S9) C1 cap */
 
 	    dfds2 = dfda/sigt;
 
@@ -656,6 +664,29 @@ ksubs( rval, sig, n, extra )
 }
     
 
+/* (2026-12-02, audit S9) thin-oxide correction of the surface velocity from
+ * the CURRENT finite-element oxidant value (the D dof), with its derivative.
+ * ksubs() stores it from the oxidant concentration of the previous diffusion
+ * step (extra[1]) with no Jacobian; triox_bc() now evaluates it at the Newton
+ * iterate.  d toc / dC by a central difference (ThinOxideCorr / LenEff are
+ * tabulated in single precision elsewhere). */
+double toc_current( conc, ks0, n, dtoc)
+    double conc, ks0, *n, *dtoc;
+{
+    double rho, h, tp, tm, t0;
+    *dtoc = 0.0;
+    if (gas_type != O2) return 0.0;
+    rho = (1 - alpha[SiO2][Si])/alpha[SiO2][Si];
+    t0 = rho * ThinOxideCorr( LenEff( (float) conc, (float) ks0), n);
+    if (conc <= 0) return t0;
+    h = 1e-3 * conc;
+    tp = rho * ThinOxideCorr( LenEff( (float) (conc + h), (float) ks0), n);
+    tm = rho * ThinOxideCorr( LenEff( (float) (conc - h), (float) ks0), n);
+    *dtoc = (tp - tm) / (2 * h);
+    return t0;
+}
+
+
 /*-----------------ThermSig---------------------------------------------
  * Evaluate the thermal stresses.
  *----------------------------------------------------------------------*/
@@ -761,6 +792,34 @@ synch2( arg, val, deriv)
 	*val = s/arg;
 	*deriv = (1/cosh(s) - *val)/arg;
     }
+}
+
+/* (2026-12-02, audit S9) C1 upper cap of the stress factor f = exp(arg).
+ * The former "if (f > cap) {f = cap; dfda = 0;}" had a slope jump at
+ * arg = ln(cap) -- for the reaction-rate factors (cap 1) exactly at zero
+ * normal stress, where planar oxidation sits.  Now: f = exp(arg) below
+ * ln(cap) - d, f = cap at and above ln(cap) (unchanged there, so the stress-free
+ * rate is exact), and a monotone cubic Hermite blend in between matching value
+ * and slope at both ends (largest deviation from min(exp, cap) ~ d/7 of cap = 0.7 %, d = 0.05). */
+static void cap_exp( double arg, double cap, double *f, double *dfda)
+{
+    const double d = 0.05;
+    double L, a0, p0, t, h00, h10, h01;
+    if (!(cap > 0)) return;
+    L = log(cap);
+    a0 = L - d;
+    if (arg >= L) { *f = cap; *dfda = 0; return; }
+    if (arg <= a0 || a0 < -4.6) {          /* exp region (or the rational tail: hard cap as before) */
+	if (*f > cap) { *f = cap; *dfda = 0; }
+	return;
+    }
+    p0 = exp(a0);                          /* value and slope of exp at the blend start */
+    t = (arg - a0) / d;
+    h00 = 2*t*t*t - 3*t*t + 1;
+    h10 = t*t*t - 2*t*t + t;
+    h01 = -2*t*t*t + 3*t*t;
+    *f = h00*p0 + h10*d*p0 + h01*cap;
+    *dfda = ((6*t*t - 6*t)*p0 + (3*t*t - 4*t + 1)*d*p0 + (-6*t*t + 6*t)*cap) / d;
 }
 
 /* expl is reserved word in C Standard ISO90 and conflicts with mathcalls */

@@ -174,6 +174,37 @@ void mesh_patch_removal_report(void)
         fprintf(stderr,"[mesh-patch] committed=%lu pinned=%lu\n",patch_committed,patch_pinned);
 }
 
+/* (2026-12-02, audit M7) Collapsing p1 onto p2 moves every triangle that
+ * has a vertex at p1 but none at p2. rem_edg_end() only deleted triangles
+ * whose area became exactly zero; an inverted one was later re-ordered by
+ * clock_tri() into an overlapping element. Exact orientation test on the
+ * stored float coordinates, before anything is changed. */
+extern int orient2d_float_sign(const float *, const float *, const float *);
+static int collapse_inverts(int p1, int p2)
+{
+    int i, k, j, n, t, s0, s1, has2;
+    float *v[3];
+    if (mode != TWOD) return FALSE;
+    for(i = 0; i < num_nd(p1); i++) {
+	n = nd_pt(p1,i);
+	for(k = 0; k < num_tri_nd(n); k++) {
+	    t = tri_nd(n,k);
+	    if (dead_tri(t)) continue;
+	    for(has2 = FALSE, j = 0; j < 3; j++) {
+		v[j] = cord_arr(pt_nd(vert_tri(t,j)));
+		if (pt_nd(vert_tri(t,j)) == p2) has2 = TRUE;
+	    }
+	    if (has2) continue;
+	    s0 = orient2d_float_sign(v[0], v[1], v[2]);
+	    for(j = 0; j < 3; j++)
+		if (pt_nd(vert_tri(t,j)) == p1) v[j] = cord_arr(p2);
+	    s1 = orient2d_float_sign(v[0], v[1], v[2]);
+	    if (s0 * s1 < 0) return TRUE;
+	}
+    }
+    return FALSE;
+}
+
 rem_edg( ie )
 int ie;
 {
@@ -226,6 +257,8 @@ int ie;
     if ( l + num_nd(p2) > 2 ) {
 	for(i = 0; i < num_ele_edg(ie); i++)
 	    if (dead_tri(ele_edg(ie,i))) return;
+	/* (2026-12-02, audit M7) refuse a collapse that inverts an element */
+	if (collapse_inverts(p1, p2)) return;
 
 	for(i = 0; i < l; i++) {
 	    add_nd_pt(p2, newnd[i]);

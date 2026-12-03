@@ -352,7 +352,7 @@ triox_bc( stiff, wrhs, xl, disp, coeff, mat, fixity, bc, ie, fixme)
      int fixme;			/* a variable of unsurpassed ugliness */
 {
     int l,m,j,k, nbr, in, c, IsItf=0;
-    double *ks, nx, ny, len, ks0, vcv, fr, ksv, cpl, *n, toc;
+    double *ks, nx, ny, len, ks0, vcv, fr, ksv, cpl, *n, toc, dtoc;
     double matco[40], xsj, dkde0, dkde1, dkde2, dkdu, dkdv, *DT, average_factor;
     static double shpg[NEL][NEL][3], shpx[NEL][3], sigx[3];
     double bx[7][3],by[7][3];
@@ -426,6 +426,13 @@ triox_bc( stiff, wrhs, xl, disp, coeff, mat, fixity, bc, ie, fixme)
 	fr  = ks[KSR];
 	ksv = ks0*vcv*fr;
 	toc = ks[ TOC];
+	/* (2026-12-02, audit S9) thin-oxide correction at the current oxidant
+	 * dof (was the previous diffusion step's oxidant, no Jacobian) */
+	dtoc = 0.0;
+	if (toc != 0.0) {
+	    extern double toc_current();
+	    toc = toc_current( disp[l][D], ks0, n, &dtoc);
+	}
 
 	if(mat == SiO2) {
 	wrhs[ l][ X] = -(disp[l][X] - ksv * n[X] *disp[l][D] - toc * n[X]);
@@ -433,8 +440,8 @@ triox_bc( stiff, wrhs, xl, disp, coeff, mat, fixity, bc, ie, fixme)
 	if (noderiv) continue;
 	stiff[ 3*l+X][ 3*l+X] = 1;
 	stiff[ 3*l+Y][ 3*l+Y] = 1;
-	stiff[ 3*l+X][ 3*l+D] =     - ksv * n[X];
-	stiff[ 3*l+Y][ 3*l+D] =     - ksv * n[Y];
+	stiff[ 3*l+X][ 3*l+D] =     - (ksv + dtoc) * n[X];
+	stiff[ 3*l+Y][ 3*l+D] =     - (ksv + dtoc) * n[Y];
         }
         if(noderiv)continue;
 

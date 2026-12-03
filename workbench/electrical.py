@@ -1,6 +1,6 @@
 """Generate Genius electrical measurements and collect their result artifacts."""
 
-from math import copysign, isfinite
+from math import copysign, isfinite, log10
 import json
 from pathlib import Path
 import re
@@ -125,7 +125,12 @@ def current_crossing(volts, currents, criterion, *, low_drive_first=False):
             continue
         (v0, i0), (v1, i1) = previous, current
         if i0 < criterion <= i1 and v0 != v1:
-            voltage = v0 + (v1 - v0) * (criterion - i0) / (i1 - i0)
+            # currents vary exponentially across VT / breakdown: interpolate log10|I|, linear only
+            # when the lower point carries no current (2026-12-02, audit G5)
+            if i0 > 0:
+                voltage = v0 + (v1 - v0) * (log10(criterion) - log10(i0)) / (log10(i1) - log10(i0))
+            else:
+                voltage = v0 + (v1 - v0) * (criterion - i0) / (i1 - i0)
             return dict(result, status="criterion_reached", voltage_V=voltage)
     status = "crossing_unresolved" if result["max_abs_Id_A"] >= criterion else "criterion_not_reached"
     return dict(result, status=status)

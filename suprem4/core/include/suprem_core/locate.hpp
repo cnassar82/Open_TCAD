@@ -13,8 +13,9 @@ class TriangleLocator {
     // material >= 0: only triangles of that material are searched
     explicit TriangleLocator(const Mesh &m, int material = -1);
     // Triangle containing p and its barycentric coordinates.  When p lies
-    // outside the mesh the nearest triangle is returned with the coordinates
-    // clipped to it.  Returns -1 only for an empty mesh.
+    // outside the mesh the triangle at the smallest Euclidean distance is
+    // returned, with the coordinates of the closest point on it (2026-12-02,
+    // audit C6).  Returns -1 only for an empty mesh.
     int locate(const Point &p, double bary[3]) const;
 
   private:
@@ -23,6 +24,7 @@ class TriangleLocator {
     int nx_ = 1, ny_ = 1;
     std::vector<std::vector<int>> bucket_;
     double score(int t, const Point &p, double bary[3]) const;
+    double distance(int t, const Point &p, double bary[3]) const;
 };
 
 // Isotropic mesh-size field of an existing mesh.  Per triangle the size is
@@ -46,6 +48,12 @@ class SizeField {
     // altitude): the new mesh resolves at least what the old one did, and
     // is never refined beyond it.
     void adapt_to_solution(double decades, double floor_um = 0);
+    // The same with the dopant variation measured on another mesh `cur` (the current
+    // profiles) while the sizes stay those of this field's mesh (2026-12-02, audit C2: the
+    // regeneration adapted to the reference mesh's stale profiles).  The target size of a
+    // point of this field is the smallest target of the vertices of the cur triangle
+    // containing (or nearest to) it.
+    void adapt_to_solution_of(const Mesh &cur, double decades, double floor_um = 0);
     // device export: refine silicon where the equilibrium potential psi = kT asinh(N/2ni) of the
     // net doping varies by more than dpsi_v volts across a triangle (junctions)
     void adapt_to_potential(double dpsi_v);

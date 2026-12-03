@@ -130,6 +130,7 @@ struct par_str *param;
 	    SET_FLAGS(impa, ACTIVE);
 	}
     }
+    { extern void geometry_core_reset(void); geometry_core_reset(); }   /* (2026-12-02, audit C2) new structure: no stale core state */
     /* Automatic regrid of a newly generated grid (not of a loaded structure):
      * the tensor-product line grid becomes graded and near-equilateral. */
     if (!infile) {

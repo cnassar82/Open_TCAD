@@ -96,8 +96,10 @@ int merge_same_material_regions(Mesh &m);
 // until no event is left (at most `rounds` times): pieces of a piece that
 // were below the mesh scale in one round can be resolved in the next.
 // origin / touched refer to the input mesh; events: all events seen.
+// first_events (2026-12-02, audit C8): the events repair_shapes already found on this very mesh,
+// used for the first round instead of computing them again
 bool apply_events_locally(Mesh &m, const RepairOptions &o, LocalRepairReport &rep, std::vector<RepairEvent> *events = nullptr,
-                          int rounds = 3);
+                          int rounds = 3, const std::vector<RepairEvent> *first_events = nullptr);
 
 // Before a regeneration: fill every ambient slit narrower than delta that is
 // bounded by material along its length, including those below the

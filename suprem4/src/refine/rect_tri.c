@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <float.h>
 #include "global.h"
 #include "constant.h"
 #include "dbaccess.h"
@@ -220,9 +221,20 @@ float *q;
     struct LLedge *bp1;
     int p, f;
 
+    /* (2026-12-02, audit M7) The duplicate test compared cm coordinates
+     * against EPS = 1e-6 (10 nm), dropping every projection in films
+     * thinner than 10 nm. A projection duplicates a vertex only to the
+     * float storage precision of the coordinates; projections closer than
+     * MIN_GRID_SPACE to an edge end are snapped by sp_edge() anyway. */
     for(bp1 = r->bnd, f=1; (bp1 != r->bnd) || f; bp1 = bp1->next, f=0) {
+	double scale, tol;
 	p = pt_nd(nB( bp1 ));
-	if ( dist(cord_arr(p), q) < EPS ) return(0);
+	scale = fabs((double)q[0]);
+	if (fabs((double)q[1]) > scale) scale = fabs((double)q[1]);
+	if (fabs((double)cordinate(p,0)) > scale) scale = fabs((double)cordinate(p,0));
+	if (fabs((double)cordinate(p,1)) > scale) scale = fabs((double)cordinate(p,1));
+	tol = 16.0 * FLT_EPSILON * scale;
+	if ( dist(cord_arr(p), q) <= tol ) return(0);
     }
     return(1);
 }
