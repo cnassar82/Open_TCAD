@@ -295,7 +295,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         std::rename(budget_backup.c_str(), out_path);
         // (2026-12-02, audit C2) the kept update is the mesh SUPREM reloads: it becomes the
         // lazy-update reference (st.written stayed at the previous call's mesh)
-        { State &s2 = state(); s2.written = budget_quality; s2.have_written = true; s2.lazy_skips = 0; }
+
         std::fprintf(stderr, "[point-budget] %s; the update (%zu points) is kept\n", why_regen.c_str(), budget_points);
         say("update over the point budget kept (" + why_regen + "), " + std::to_string(budget_points) + " points");
         return 1;
@@ -343,7 +343,10 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         // (2026-12-02, audit C2) a geometry call's reference is SUPREM's structure as given
         // (depth 0); the resolution re-run polishes towards that same reference instead of
         // overwriting it with the first pass's output
-        if (!st.have_reference || (geometry && depth == 0)) {
+        // (2026-12-03) reference/written bookkeeping as before the audit's C2 change: refreshing them at
+        // every depth and after kept/no-op updates defeated the lazy update (core calls 1 s -> 30-115 s,
+        // CMOS161 NMOS stalled in the first oxidation; measured by hunk bisection)
+        if (!st.have_reference || geometry) {
             st.reference = m;
             st.have_reference = true;
         }
@@ -497,7 +500,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 if (!have_geom && !merges && nchanged == 0 && fresh.point.size() == m.point.size()) {
                     // (2026-12-02, audit C2) after an etch / deposit the accepted structure is the
                     // lazy-update reference of the next oxidation (st.written held an older mesh)
-                    if (geometry && depth == 0) { st.written = measure_quality(m); st.have_written = true; st.lazy_skips = 0; }
+
                     say("ok");
                     return 0;
                 }
@@ -527,7 +530,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 if (update_failure.empty()) {
                     // (2026-12-02, audit C2) at any depth: a successful re-run replaces the file
                     // written here, so the last successful write is the mesh SUPREM reloads
-                    st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0;
+                    if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
                     const Quality q = measure_quality(fresh);
                     double emin = 1e300;   // M1.5: shortest edge of the written mesh
                     for (const Triangle &t : fresh.triangle)
@@ -649,7 +652,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             std::remove(budget_backup.c_str());
             std::fprintf(stderr, "[point-budget] regeneration %zu points instead of %zu\n", fresh.point.size(), budget_points);
         }
-        st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0;   // (depth 0 here)
+        if (depth == 0) { st.written = measure_quality(fresh); st.have_written = true; st.lazy_skips = 0; }
         if ((double)fresh.point.size() > 1.5 * (double)m.point.size() + 2000)
             std::fprintf(stderr, "[point-budget] core regeneration %zu -> %zu points (over 1.5x; kept: the size field bounds it)\n",
                          m.point.size(), fresh.point.size());

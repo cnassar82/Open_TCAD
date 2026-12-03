@@ -88,6 +88,12 @@ int TriangleLocator::locate(const Point &p, double bary[3]) const
     // coarse bulk triangle further away beat the adjacent fine surface triangle, and the
     // clipped coordinates were not the closest point.
     int best = -1; double best_d = 1e300, best_s = -1e300, b[3];
+    // distance from p to the grid's box: for a point outside it (another material's point, a
+    // removed point) every cell is at least this far, so the ring bound below includes it; without
+    // it the search walked the whole grid for every outside point (O(N) per query, 115 s core calls)
+    const double gx = std::max({x0_ - p.x, 0.0, p.x - (x0_ + nx_ * cell_)});
+    const double gy = std::max({y0_ - p.y, 0.0, p.y - (y0_ + ny_ * cell_)});
+    const double offset = std::hypot(gx, gy);
     auto visit = [&](int i, int j) {
         if (i < 0 || j < 0 || i >= nx_ || j >= ny_) return;
         for (int t : bucket_[(size_t)j * nx_ + i]) {
@@ -107,7 +113,7 @@ int TriangleLocator::locate(const Point &p, double bary[3]) const
             for (int i = ci - ring; i <= ci + ring; ++i) { visit(i, cj - ring); visit(i, cj + ring); }
             for (int j = cj - ring + 1; j <= cj + ring - 1; ++j) { visit(ci - ring, j); visit(ci + ring, j); }
         }
-        if (best >= 0 && best_d <= ring * cell_) break;
+        if (best >= 0 && best_d <= std::max(offset, ring * cell_)) break;
     }
     if (best < 0) return -1;
     if (best_d == 0 && best_s < 0) {   // inside to rounding: clip the tiny negative coordinate
