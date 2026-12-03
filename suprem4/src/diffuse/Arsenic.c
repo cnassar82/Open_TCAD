@@ -237,7 +237,9 @@ double *noni;
 	    }
 	    else {
 
-		if ( TRUE ) { /*methdata.defmodel != FULLCPL ) {*/
+		/* (2026-12-02) same model as the residual path above (was TRUE: the Newton value and
+		 * derivative ignored the vacancy-dependent clustering under FULLCPL) */
+		if ( methdata.defmodel != FULLCPL ) {
 		    /*compute the terms needed*/
 		    npow = Ctn[mat] * noni[i];
 		    np2 = npow * npow;

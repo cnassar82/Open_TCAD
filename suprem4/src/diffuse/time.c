@@ -213,6 +213,14 @@ int compute;	/*flag for computing the comparison*/
 	nm = sqrt(nm / ((double)tm_nsol * nn));
 
 	Kt = (nm > 0) ? exp( log( 60.0 / (9.0 * nm) ) / 3.0 ) : MAXFLOAT;
+	/* (2026-12-02) reject a step whose error estimate is 8x the controller's target (Kt < 0.5):
+	 * the controller only shortened the NEXT step, so any error was accepted */
+	if ( Kt < 0.5 ) {
+	    if (getenv("SUPREM4_SOLVE_DIAG"))
+		fprintf(stderr,"[time-diag] TR-BDF2 error estimate %g too large (Kt %g): step rejected\n",nm,Kt);
+	    stage = "TR-BDF2 error estimate";
+	    goto failed;
+	}
     }
     else {
 	Kt = 1.0;

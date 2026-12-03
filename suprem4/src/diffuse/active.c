@@ -140,7 +140,7 @@ static void transient_activation( int imp, int j, int simple, float temp, double
 			dact[j][ks[k]][i] = (k == 0) ? f : 0.0;
 	    continue;
 	}
-	w = 0.01 * cap;
+	w = 0.01 * cap + 1.0;   /* + 1 cm-3: a zero cap (act.thresh 0) gave 0/0 */
 	u = (cap - a_eq) / w;
 	sp = u > 40.0 ? cap - a_eq : (u < -40.0 ? 0.0 : w * log1p( exp(u) ));
 	a = cap - sp;                                        /* smooth min(a_eq, cap) */

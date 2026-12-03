@@ -22,6 +22,7 @@
 #include "FEmath.h"
 #include <assert.h>
 #include <stdio.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -72,9 +73,11 @@ int visco_growth( temp, dt)
     { extern int FEwarm_start, FEcontinuation_failed;
       const char *off = getenv("SUPREM4_FLOW_RECOVERY");
       FEcontinuation_recoverable = FEwarm_start && !(off && !strcmp(off, "0"));
+      extern int FEbad_element;
+      FEbad_element = 0;
       FEsolve( verbose>= V_CHAT );
       FEcontinuation_recoverable = 0;
-      if (FEcontinuation_failed) { FEfree(); return -1; }
+      if (FEcontinuation_failed || (FEbad_element && FEwarm_start)) { FEfree(); return -1; }
     }
 
     /* Store the displacements and stresses in S4's data structure */

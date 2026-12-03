@@ -252,6 +252,10 @@ double *newarea;
 
     /*now call the real solve routine*/
     k = soldif( TRUE , "SS", do_setup );
+    if ( k ) {   /* (2026-12-02) a failed steady-state solve is not stored */
+	fprintf(stderr, "steady-state solve did not converge: previous values kept\n");
+	return;
+    }
 
     /*save away the calculated values*/
     for(k = 0; k < nsol; k++) {
@@ -362,6 +366,7 @@ PTR_FNC do_setup;
 
 	/*check to make sure we are making a least a little progress*/
         if ( (count > 10) && (rhs2 > 0.999*lstnm) ) negat = TRUE;
+        if ( count > 100 ) negat = TRUE;   /* (2026-12-02) hard iteration cap */
         if ( ( rhs2 > 1.0e10*lstnm ) ) negat = TRUE;
 	if ( isnan( rhs2 ) ) negat = TRUE;
 

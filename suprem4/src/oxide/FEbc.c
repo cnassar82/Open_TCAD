@@ -254,8 +254,10 @@ face_ache( ae, j)
     FEnd[ ip]->garbage[X] = 0.5*(FEnd[ip1]->garbage[X] + FEnd[ip2]->garbage[X]);
     FEnd[ ip]->garbage[Y] = 0.5*(FEnd[ip1]->garbage[Y] + FEnd[ip2]->garbage[Y]);
     vlen = hypot( FEnd[ip]->garbage[X], FEnd[ip]->garbage[Y]);
-    FEnd[ ip]->garbage[X] /= vlen;
-    FEnd[ ip]->garbage[Y] /= vlen;
+    if (vlen > 0) {   /* (2026-12-02) opposite end normals: no direction rather than NaN */
+	FEnd[ ip]->garbage[X] /= vlen;
+	FEnd[ ip]->garbage[Y] /= vlen;
+    }
 }
 
 
@@ -352,8 +354,10 @@ sil_face()
 	    an3->garbage[Y] = an1->cord[X] - an2->cord[X];
 #endif
 	    vlen = hypot(an3->garbage[X], an3->garbage[Y]);
-	    an3->garbage[X] /= vlen;
-	    an3->garbage[Y] /= vlen;
+	    if (vlen > 0) {   /* (2026-12-02) zero-length edge: no direction rather than NaN */
+		an3->garbage[X] /= vlen;
+		an3->garbage[Y] /= vlen;
+	    }
 	}
     }
 

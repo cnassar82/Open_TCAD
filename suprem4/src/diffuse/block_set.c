@@ -510,7 +510,7 @@ double *nu3;			/*not used*/
 
 		for(j = 0; j < nfoo; j++) a[sol][foo[j]][i] -= tmp * dnet[foo[j]][i];
 
-		b[i] = log( c + t1 ) - val[i] / Vt;
+		b[i] = asinh( c ) - val[i] / Vt;   /* log(c + sqrt(c^2+1)) cancelled to -inf for c << -1 */
 	    }
 	    else {
 		app[i] = 1.0 / Vt;

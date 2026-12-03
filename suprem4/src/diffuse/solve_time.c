@@ -333,7 +333,7 @@ float temp;
 int timemeth;
 int compute;	/*flag for computation of the split variable*/
 {
-    double Kt;
+    double Kt = MAXFLOAT;   /* (2026-12-02) set when there is nothing to solve (n_imp == 0) */
     static unsigned int trial_depth=0, trial_count=0;
     int xv = imptosol[XVEL];
     int yv = imptosol[YVEL];

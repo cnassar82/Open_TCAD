@@ -62,6 +62,13 @@ triox_shape( s,t, Cord, xsj, shp)
     *xsj = xs00*xs11 - xs01*xs10;
     if (*xsj < 1e-30) {
 	fprintf(stderr, "warning: triangle has non-positive jacobian\n");
+	/* (2026-12-02) a negative Jacobian (opposite orientation) divides correctly; only a degenerate
+	 * element (zero) gave Inf/NaN: flag it, and viscous.c's flow recovery shortens the step and has
+	 * the mesh rebuilt.  (Clamping negative values to +1e-30 corrupted valid elements.) */
+	if (*xsj == 0.0) {
+	    { extern int FEbad_element; FEbad_element = 1; }
+	    *xsj = 1e-30;
+	}
     }
 
     sx00 = xs11/ *xsj;
@@ -263,6 +270,7 @@ triox_stiff( stiff, wrhs, xl, disp, coeff, mat)
  */
 #include "constant.h"
 #include "material.h"
+int FEbad_element = 0;   /* (2026-12-02) set on a non-positive element Jacobian (viscous.c recovers) */
 static double simpson[3]={ 1/6., 1/6., 4/6.};
 static int edges[3][3] = {{1,2,3},{2,0,4},{0,1,5}};
 static double locg[3][2] = {{0.5,0.5},{0,0.5},{0.5,0}};

@@ -286,7 +286,19 @@ int initial;
 	    }
 	}
 	err = sqrt(err);
-	if ( err > nm2 ) return;
+	if ( err > nm2 ) {
+	    /* (2026-12-02) the preconditioned guess is worse than the threshold: it was returned as
+	     * the answer without iterating.  Restart from zero and iterate. */
+	    for(err = 0.0, i = 0; i < nsol; i++) {
+		si = sol[i];
+		for(j = 0; j < nv; j++) {
+		    ans[si][j] = 0.0;
+		    p[0][si][j] = r[si][j] = rhs[si][j];
+		    err += rhs[si][j] * rhs[si][j];
+		}
+	    }
+	    err = sqrt(err);
+	}
     }
     else {
 	for(nm2 = 0.0, i = 0; i < nsol; i++) {

@@ -117,8 +117,10 @@ int *icol;	/*the column locations*/
 	    if ( tloc > last_nbr ) last_nbr = tloc;
 	    /*$dir no_recurrence*/
 	    for( j = tia[vi]; j < tia[vi+1]; j++ ) icol[tia[j]*nsol+bj] = 1;
-	    tloc = tia[j-1] * nsol + bj;
-	    if ( (tloc > last_nbr) && (tia[vi] != tia[vi+1]) ) last_nbr = tloc;
+	    if ( tia[vi] != tia[vi+1] ) {   /* (2026-12-02) read tia[j-1] only for a non-empty row */
+		tloc = tia[j-1] * nsol + bj;
+		if ( tloc > last_nbr ) last_nbr = tloc;
+	    }
 	}
     }
     return( last_nbr );

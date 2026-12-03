@@ -394,7 +394,8 @@ struct call_str *cs;
 			+ gprt[CTM] * Kcpl(I,mat,si,CTM);
 
 		/*derivitive w/r to the substitutional value*/
-		a[is][s][i]  += cpl * cs->nco[i] * tmp * cs->new[is][i] * dequ[s][i];
+		/* (2026-12-02) d active / d total (as Vacancy.c); dequ[s] is 0 for dopants */
+		a[is][s][i]  += cpl * cs->nco[i] * tmp * cs->new[is][i] * dact[s][s][i];
 		dtot += tmp * cs->newa[s][i];
 		cs->newa[is][i] += tmp * cs->new[is][i] * cs->newa[s][i];
 	    }

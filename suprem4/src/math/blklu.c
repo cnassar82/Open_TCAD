@@ -298,7 +298,8 @@ int *loff;
 #pragma asis
 		for(aj = &ia[ ia[k]], ajE = &ia[ia[k+1]]; aj < ajE; aj++)
 		    icol[ *aj ] = 1;
-		last_nbr = aj[-1];
+		/* (2026-12-02) an empty row has no last neighbour: aj[-1] read the previous row's */
+		last_nbr = (ia[k+1] > ia[k]) ? aj[-1] : k;
 	    }
 
 	    /*lrow linked list contains the rows/cols that need subtracting*/
