@@ -200,6 +200,39 @@ int cont;
 	total += del_df;
 	t += del_df;
 
+	/* Diagnostic (2026-12-02): SUPREM4_TRACE_BOX="x0,x1,y0,y1,imp" (um, impurity number) prints after
+	 * every step the largest value of that impurity per material inside the box; the first time the
+	 * silicon maximum crosses each decade from 1e14 up, the structure is written (trace_<decade>.str). */
+	{
+	    const char *box=getenv("SUPREM4_TRACE_BOX");
+	    static int crossed[30];
+	    double x0,x1,y0,y1; int ip;
+	    if(box && sscanf(box,"%lf,%lf,%lf,%lf,%d",&x0,&x1,&y0,&y1,&ip)==5 && imptosol[ip]>=0) {
+		int sl=imptosol[ip],m,best[MAXMAT];double bv[MAXMAT];
+		for(m=0;m<MAXMAT;m++){best[m]=-1;bv[m]=0;}
+		for(i=0;i<nn;i++) {
+		    double x=cordinate(pt_nd(i),0)*1e4,y=cordinate(pt_nd(i),1)*1e4;
+		    if(x<x0||x>x1||y<y0||y>y1)continue;
+		    m=mat_nd(i);
+		    if(m>=0 && m<MAXMAT && nd[i]->sol[sl]>bv[m]){bv[m]=nd[i]->sol[sl];best[m]=i;}
+		}
+		fprintf(stderr,"[trace] t=%.6g dt=%.4g",total,del_df);
+		for(m=0;m<MAXMAT;m++) if(best[m]>=0)
+		    fprintf(stderr,"  mat%d max %.3e @(%.5f,%.5f) node %d",m,bv[m],
+			    cordinate(pt_nd(best[m]),0)*1e4,cordinate(pt_nd(best[m]),1)*1e4,best[m]);
+		fprintf(stderr,"\n");
+		if(best[Si]>=0) {
+		    int dec=(int)floor(log10(bv[Si]>1?bv[Si]:1));
+		    if(dec>=14 && dec<30 && !crossed[dec]) {
+			char name[64];extern int ig2_write();
+			crossed[dec]=1;snprintf(name,sizeof name,"trace_%d.str",dec);
+			ig2_write(name,0,1.0);
+			fprintf(stderr,"[trace] wrote %s\n",name);
+		    }
+		}
+	    }
+	}
+
 	last_ddf = del_df;
         del_df = min(Ktd, min(Kto, Ktp));
 

@@ -51,6 +51,7 @@ static int thin_film_dielectric(int material)
 }
 
 #define TF_CLASSES MAXREG
+#define TF_TMIN 0.1   /* smallest split fraction of an edge (see thin_film_round) */
 struct tf_segment {double x0,y0,x1,y1; int cls;};
 
 static double tf_segment_distance(double px,double py,const struct tf_segment *g)
@@ -209,7 +210,14 @@ static int thin_film_round(int layers)
                 if(!classes[c] || sa<0 || sb<0 || fabs(sb-sa)*layers<=1+1e-9)continue;
                 for(lev=1;lev<levels_m;lev++) {
                     double l=(double)lev/levels_m,t=(l-sa)/(sb-sa);
-                    if(t>1e-6 && t<1-1e-6)levels[nlev++]=t;
+                    /* (2026-12-02) An endpoint within TF_TMIN of the edge from a level lies on it to a
+                     * fraction of a level and serves as the layer node.  The former 1e-6 admitted
+                     * crossings ~1e-4 nm from a node already on the level (s = 0.49999 at an oxide's
+                     * middle row against level 3/6): after rounding to the stored coordinates the
+                     * point was a near-duplicate, its zero-area triangles had couplings ~1e6, and
+                     * boron short-circuited through the CMOS161 gate oxide (2.8e17 cm-3 in the channel
+                     * after 30 min at 900 C; m64). */
+                    if(t>TF_TMIN && t<1-TF_TMIN)levels[nlev++]=t;
                 }
             }
             if(!nlev)continue;
