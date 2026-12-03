@@ -27,8 +27,9 @@ from process_inspector import ProcessInspector
 from process_wizard import OPERATIONS, ProcessWizard
 from runner import (
     FACTOR, NAME, NUMBER, ROOT, RUNS, Job, artifact_paths, design, factors,
-    infer_engine, local_tif_inputs, prepare_batch,
+    device_cases, infer_engine, local_suprem_inputs, local_tif_inputs, prepare_batch, uses_masks,
 )
+from device_layouts import DeviceDialog, find_devices_file, first_device
 from suprem_cards import STRING, Parameter, parameter_token
 from setup_wizard import MaskWizard, StructureWizard
 
@@ -90,6 +91,8 @@ class Workbench:
         self.path = None
         self.saved = ""
         self.inputs = []
+        self.layout = None
+        self.devices = []
         self.jobs = {}
         self.batches = {}
         self.deck_files = {}
@@ -101,6 +104,7 @@ class Workbench:
         self.status = tk.StringVar(value="Ready")
         self.deck_label = tk.StringVar()
         self.input_label = tk.StringVar()
+        self.device_label = tk.StringVar()
         self.cursor_label = tk.StringVar()
 
         self.build()
@@ -229,6 +233,8 @@ class Workbench:
         ttk.Button(tools, text="Mark factor", command=self.mark_factor).pack(side="left", padx=px(6))
         ttk.Button(tools, text="Run inputs", command=self.choose_inputs).pack(side="left")
         ttk.Label(tools, textvariable=self.input_label, style="Toolbar.TLabel").pack(side="left", padx=px(8))
+        ttk.Button(tools, text="Devices", command=self.choose_devices).pack(side="left")
+        ttk.Label(tools, textvariable=self.device_label, style="Toolbar.TLabel").pack(side="left", padx=px(8))
         ttk.Label(tools, textvariable=self.cursor_label, style="Toolbar.TLabel").pack(side="right", padx=px(6, 0))
 
         frame = ttk.Frame(parent)
@@ -547,6 +553,8 @@ class Workbench:
         self.saved = body if path else ""
         self.inputs = []
         self.engine.set(engine or infer_engine(path, body))
+        self.layout = find_devices_file(path) if uses_masks(body) else None
+        self.devices = first_device(self.layout) if self.layout else []
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", body)
         self.editor.edit_reset()
@@ -560,6 +568,8 @@ class Workbench:
     def refresh_editor(self):
         self.deck_label.set((self.path.name if self.path else "Untitled") + ("  •" if self.dirty else ""))
         self.input_label.set(f"{len(self.inputs)} staged" if self.inputs else "")
+        self.device_label.set(", ".join(self.devices[:3]) + (f" +{len(self.devices) - 3}" if len(self.devices) > 3 else "")
+                              if self.devices else "")
         self.show_cursor()
 
     @property
@@ -636,9 +646,8 @@ class Workbench:
             try:
                 body = path.read_text(encoding="utf-8")
                 self.set_deck(path, body)
-                if self.engine.get() == "Genius":
-                    self.inputs = local_tif_inputs(path, body)
-                    self.refresh_editor()
+                self.inputs = (local_tif_inputs if self.engine.get() == "Genius" else local_suprem_inputs)(path, body)
+                self.refresh_editor()
                 self.status.set(str(path))
             except (OSError, UnicodeError) as error:
                 self.error(error)
@@ -714,6 +723,12 @@ class Workbench:
         ttk.Button(actions, text="Apply", style="Primary.TButton", command=apply).pack(side="right")
         refresh()
 
+    def choose_devices(self):
+        if self.engine.get() != "SUPREM4" or not uses_masks(self.deck_text()):
+            self.status.set("Devices apply to SUPREM4 decks with mask cards (mask name=... gds=...).")
+            return
+        DeviceDialog(self)
+
     def mark_factor(self):
         ranges = self.editor.tag_ranges("sel")
         value = self.editor.get(*ranges) if ranges else ""
@@ -762,7 +777,9 @@ class Workbench:
         def preview(_=None):
             try:
                 cases = design(deck, {name: entry.get() for name, entry in levels.items()})
-                status.configure(text=f"{len(cases)} case{'s' if len(cases) != 1 else ''}")
+                count = len(cases) * (len(self.devices) or 1 if uses_masks(deck) else 1)
+                status.configure(text=f"{count} case{'s' if count != 1 else ''}"
+                                      + (f" ({len(self.devices)} devices)" if uses_masks(deck) else ""))
                 run.state(["!disabled"])
                 return cases
             except ValueError as error:
@@ -791,10 +808,16 @@ class Workbench:
         try:
             if cases is None:
                 cases = [factors(deck)]
+            masked = self.engine.get() == "SUPREM4" and uses_masks(deck)
+            if masked:
+                if not self.devices:
+                    raise ValueError("This deck has mask steps. Click Devices to choose a layout and the devices to run.")
+                cases = device_cases(cases, self.devices)
             path = self.path or DECKS / ("untitled.inp" if self.engine.get() == "Genius" else "untitled.in")
             if trace and self.engine.get() == "SUPREM4":
                 deck = "set echo\n" + deck
-            folder, batch = prepare_batch(path, deck, self.engine.get(), cases, self.inputs)
+            folder, batch = prepare_batch(path, deck, self.engine.get(), cases, self.inputs,
+                                          layout=self.layout if masked else None)
         except (OSError, ValueError) as error:
             self.error(error, parent)
             return False

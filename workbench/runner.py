@@ -11,6 +11,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 from datetime import datetime
 
@@ -18,6 +19,8 @@ from electrical import collect_measurements
 from deck_report import NOTE, REPORT_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "suprem4" / "tools"))
+import maskdeck  # noqa: E402
 RUNS = ROOT / "tmp" / "workbench"
 GENIUS_RUNTIME = ROOT / "suprem4/experiments/rit_electrical_20261116/genius_runtime"
 NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
@@ -54,6 +57,50 @@ def local_tif_inputs(path: Path, deck: str) -> list[Path]:
         if not relative.is_absolute() and ".." not in relative.parts and candidate.is_file() and candidate not in inputs:
             inputs.append(candidate)
     return inputs
+
+
+def local_suprem_inputs(path: Path, deck: str) -> list[Path]:
+    """Stage contour files that deposit and etch cards read with file=."""
+    inputs = []
+    for line in deck.splitlines():
+        if not re.match(r"\s*(?:depo\w*|etch)\s", line, re.I):
+            continue
+        matched = re.search(r"\bfile\s*=\s*([^\s#]+)", line, re.I)
+        if not matched:
+            continue
+        relative = Path(matched[1])
+        candidate = path.parent / relative
+        if not relative.is_absolute() and ".." not in relative.parts and candidate.is_file() and candidate not in inputs:
+            inputs.append(candidate)
+    return inputs
+
+
+def uses_masks(deck: str) -> bool:
+    return maskdeck.uses_masks(deck)
+
+
+def device_cases(cases: list[dict], devices: list[str]) -> list[dict]:
+    """Repeat every factor combination for each device of a mask deck."""
+    expanded = [{"device": device, **values} for device in devices for values in cases]
+    if len(expanded) > MAX_CASES:
+        raise ValueError(f"This run has {len(expanded)} cases. The limit is {MAX_CASES} per batch.")
+    return expanded
+
+
+def render_masks(deck: str, layout: Path, device: str, cache: dict) -> tuple[str, dict]:
+    layers = maskdeck.parse_layers(deck)
+    key = (device, tuple(sorted((name, layer.gds) for name, layer in layers.items())))
+    if key not in cache:
+        try:
+            cache[key] = maskdeck.load_layout(layout, device, {name: layer.gds for name, layer in layers.items()})
+        except ImportError:
+            raise ValueError("Mask decks need the gdstk package to read GDS layouts (see workbench/README.md).")
+    cut = cache[key]
+    copy = maskdeck.Layout(cut.length, {k: list(v) for k, v in cut.layers.items()}, dict(cut.labels),
+                           cut.origin, cut.source)
+    text, report = maskdeck.render(deck, copy)
+    report["device"] = device
+    return text, report
 
 
 def factors(deck: str) -> dict[str, str]:
@@ -108,7 +155,10 @@ def save_batch(folder: Path, batch: dict) -> None:
 
 
 def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs: list[Path],
-                  *, destination: Path | None = None) -> tuple[Path, dict]:
+                  *, destination: Path | None = None, layout: Path | None = None) -> tuple[Path, dict]:
+    masked = engine == "SUPREM4" and uses_masks(deck)
+    if masked and (layout is None or any("device" not in values for values in cases)):
+        raise ValueError("This deck has mask steps. Click Devices to choose a layout and the devices to run.")
     binary, home = simulator(engine)
     if not os.access(binary, os.X_OK):
         raise ValueError(f"Simulator executable is unavailable at {binary}")
@@ -125,6 +175,9 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
         "inputs": [str(relative) for _, relative in inputs],
         "deck": path.name, "cases": [],
     }
+    if masked:
+        batch["layout"] = str(layout)
+    layouts = {}
     try:
         (folder / "template.deck").write_text(deck, encoding="utf-8")
         for index, values in enumerate(cases, start=1):
@@ -132,6 +185,10 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
             case_dir = folder / name
             case_dir.mkdir()
             rendered = render_deck(deck, values)
+            if masked:
+                rendered, report = render_masks(rendered, layout, values["device"], layouts)
+                (case_dir / f"{path.stem}.masks.json").write_text(json.dumps(report, indent=2) + "\n",
+                                                                   encoding="utf-8")
             (case_dir / path.name).write_text(rendered.rstrip("\n") + "\n", encoding="utf-8")
             for file, relative in inputs:
                 target = case_dir / relative
@@ -139,7 +196,7 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
                 shutil.copy2(file, target)
             batch["cases"].append({"name": name, "values": values, "status": "Queued"})
         save_batch(folder, batch)
-    except (OSError, KeyError):
+    except (OSError, KeyError, ValueError):
         shutil.rmtree(folder)
         raise
     return folder, batch

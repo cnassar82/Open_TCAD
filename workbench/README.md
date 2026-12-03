@@ -12,7 +12,7 @@ The interface scales to the desktop's DPI (`Xft.dpi`, which GNOME and KDE set fr
 
 The editor uses Python's Tkinter. Install NumPy and Matplotlib in the same Python environment for plotting and the existing structure viewer. The app runs SUPREM4 through `suprem4/bin/suprem4` (`suprem4/tools/launch_suprem4.sh`), which uses the newest production build, `suprem4/build/latest`, with the geometry core on. Build or update it with `python3 suprem4/tools/build_native64.py` after pulling new code. Genius runs from the local runtime. Set `TCAD_SUPREM4` or `TCAD_GENIUS` to select a different executable. Set `TCAD_GENIUS_DIR` to the runtime directory that contains the Genius `lib` folder.
 
-GDS import uses [gdstk](https://heitzmann.github.io/gdstk/library/gdstk.read_gds.html). To add it in a local environment that reuses the system Python's Tk, NumPy and Matplotlib, run these commands from the repository root.
+GDS import and mask decks use [gdstk](https://heitzmann.github.io/gdstk/library/gdstk.read_gds.html). To add it in a local environment that reuses the system Python's Tk, NumPy and Matplotlib, run these commands from the repository root. On Debian/Ubuntu, the first command needs the `python3-venv` package.
 
 ```sh
 /usr/bin/python3 -m venv --system-site-packages tmp/workbench-venv
@@ -25,6 +25,41 @@ workbench/launch.sh
 - Open a SUPREM4 or Genius deck from the library or use **Open…** to browse. **New** loads a diode starter for the selected simulator. **Insert command** adds an editable card.
 - Click **Run deck** or press F5 to run the editor contents, including unsaved changes. Use **Run inputs…** to stage relative inputs such as included decks, masks, or imported device meshes. Save the deck first so the workbench can preserve their paths relative to the deck's directory.
 - Use relative output names so every run writes to its own case folder. Deck commands that refer to absolute paths or paths outside the case folder still resolve on the local filesystem.
+
+## Run one process deck for several devices
+
+A mask deck holds the process once and takes its geometry from a GDS layout. Its mask cards map mask names to GDS layers, and its masked steps name a mask instead of coordinates:
+
+```
+mask name=NWELL gds=1/0 edge.spac=0.1
+mask name=POLY gds=4/0 edge.spac=0.01 halo=0.35 halo.spac=0.02
+maskgrid spac=0.1
+...
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=NWELL
+implant phosphorus dose=3e13 energy=170
+etch photoresist all
+...
+etch poly mask=POLY invert
+```
+
+`etch MATERIAL mask=NAME` removes the material where the layer is drawn. Add `invert` to remove it where the layer is not drawn, and `bias=` to move the opening edges outward (µm). `maskgrid` writes the X mesh lines (tags `left` and `right`) from the cut ends and the edges of every layer with `edge.spac`. `halo` refines around each drawn shape, for example the LDD and channel region of a gate. A resist step whose mask fully covers a device's cut is left out with its implant. A step whose mask leaves the cut fully open keeps only the implant. The full syntax is in `suprem4/tools/maskdeck.py`; `decks/advcmos2014/process.in` is a complete example.
+
+Each device is a GDS cell and a straight cut through it, listed in a devices file:
+
+```json
+{"gds": "advcmos2014.gds",
+ "devices": {"nmos": {"cell": "NMOS", "cut": [[0, 0], [9.5, 0]]},
+             "pmos": {"cell": "PMOS", "cut": [[0, 0], [9.5, 0]], "origin": 0}}}
+```
+
+Deck X is the distance along the cut plus `origin`. Text labels in the GDS name the interval of their layer that contains them, such as `source` on the contact layer.
+
+1. Open the mask deck. If its folder or `layout/` subfolder has a `devices.json`, the workbench selects that file and its first device.
+2. Click **Devices** to choose other devices, open another devices file, or start one from your own GDS with **New from GDS**. **Add device** sets the cell and the cut. The preview lists each mask's openings along the cut, so you can check a cut before running it.
+3. Click **Run deck**. Each selected device runs as its own case. With **Design DOE**, every factor combination runs for every device. Each case folder holds the rendered deck and a `.masks.json` record of the cut.
+
+Contour files that `deposit` and `etch` cards read with `file=` are staged automatically when you open a deck. To render a deck outside the workbench, run `python3 suprem4/tools/maskdeck.py render DECK --layout devices.json --device NAME -o out.in`.
 
 ## Build a process step
 

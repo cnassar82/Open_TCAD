@@ -5,8 +5,27 @@ Separate 2D transistor process cuts based on `process_flows/RIT/AdvCmos2014_0p25
 (p.4), so both decks use a 0.5 µm drawn poly gate. Targets (p.6): Vdd 3.3 V,
 Vt = ±0.75 V, 100 Å gate oxide, n-well and p-well 1e17 cm⁻³.
 
-Generate the decks with `python3 build_decks.py`. Run and audit them with
-`python3 run.py --binary <suprem4>`, which uses the same runner and audits as
+`process.in` is a single process deck for every device. Its masked steps name mask layers
+(`etch photoresist mask=NWELL`), and `suprem4/tools/maskdeck.py` renders it for one device's
+GDS cut (`layout/devices.json`, `layout/advcmos2014.gds`). The deck holds no geometry, so NMOS
+and PMOS differ only in their masks. On a cut that a well, LDD or select mask fully covers, the
+renderer drops that resist step and implant. On a cut the mask leaves fully open, it keeps only
+the implant. The X mesh comes from the mask edges (`maskgrid`).
+
+Generate the decks with `python3 build_decks.py` from a Python that has gdstk, for example
+`tmp/workbench-venv/bin/python`. It writes `process.in` and renders `nmos.in` and `pmos.in` from
+the devices `nmos` and `pmos`; `--nmos`/`--pmos` choose others. The variants are rendered from
+the shorter-gate devices: `--nmos nmos_l035 --pmos pmos_l035 --output variants/lpoly_0p35`, and
+`--nmos nmos_l040 --pmos pmos_l040 --poly-reox geometric --output variants/polyreox_geo_l040`.
+To run your own device, add its GDS cell and cut to a devices file and render it:
+
+```sh
+python3 suprem4/tools/maskdeck.py render decks/advcmos2014/process.in \
+    --layout my_devices.json --device my_nmos -o my_nmos.in
+```
+
+or open `process.in` in the workbench and click **Devices**. Run and audit the rendered decks
+with `python3 run.py --binary <suprem4>`, which uses the same runner and audits as
 `decks/subcmos2014`. Export to Genius with `prepare_electrical.py`.
 
 ## Process (PDF step list p.20, with the slide that gives each value)
@@ -26,7 +45,7 @@ Generate the decks with `python3 build_decks.py`. Run and audit them with
 | Pad oxide etch | p.55: 10:1 BOE 45 s | vertical etch 600 Å |
 | Gate oxide 100 Å | p.56–58, recipe 213 (900 °C: ramp O₂ 30, N₂O 30, O₂ 30) | N₂O interval as N₂; final O₂ soak 30 → **12 min** (calibrated: 30/10/0 min grow 144/94/63 Å) |
 | Poly 4000 Å | p.63, undoped | `deposit poly 0.4` |
-| Poly gate etch | p.65–66 | gate centred at x = 5.0 µm; drawn length `ADVCMOS_LPOLY` (default 0.5 µm; RIT as-etched 0.40 µm) |
+| Poly gate etch | p.65–66 | POLY mask; gate centred at x = 5.0 µm, drawn 0.5 µm (devices `*_l040`/`*_l035`: 0.40 / 0.35 µm; RIT as-etched 0.40 µm) |
 | Poly re-ox 500 Å | p.74, recipe 250 | same calibrated recipe 250 (vertical model: poly itself is not oxidized); `--poly-reox geometric` adds poly consumption and sidewall oxide, see below |
 | p-LDD / n-LDD | p.76: B 4e13 50 keV; p.80: P 4e13 60 keV | as given |
 | Nitride spacers | p.83–85: LPCVD 3500 Å, ~0.3 µm wide | deposit 0.35, vertical etch 0.37 |
@@ -51,8 +70,7 @@ Shared models: TSUPREM-4 P diffusivity in SiO₂ (see `decks/subcmos2014`),
   final O₂ soak is calibrated to the 100 Å target. Nitrogen in the oxide is not modeled.
 - **Channel stop.** The final cross-section (p.134) shows a channel stop that
   the step list does not include. It is not modeled.
-- **Mask geometry** is assumed (`build_decks.py`: `FIELD`, `GATE`,
-  `CONTACTS`, `METAL_GAPS`), not extracted from artwork.
+- **Mask geometry** is assumed (`layout/make_layout.py`), not extracted from artwork.
 
 ## RIT reference results (Athena/Atlas, pp.47–48)
 
@@ -69,7 +87,12 @@ calculation with RIT's own plotted doping also gives about 1.0 V for NMOS. QF = 
 against RIT's 0.73 / −0.74 V. Each 1e11 cm⁻² shifts both devices by about −0.055 V. See
 `suprem4/doc/rit_advcmos_first_flow_20261121.md`.
 
-## Layout (assumed, `build_decks.py`)
+## Layout (assumed, `layout/make_layout.py`)
+Mask layers (GDS layer/datatype 0): NWELL 1, PWELL 2, ACTIVE 3, POLY 4, NLDD 5, PLDD 6, NSELECT 7,
+PSELECT 8, CONTACT 9 (text labels body/source/gate/drain), METAL1 10. Each well is drawn around the
+whole cut. LDD masks open the device active. The device's select mask opens the device active and the
+gate; the opposite select opens the body contact.
+
 Body-contact island 0.3–1.5 µm (1.2 µm: a 0.8 µm window is nearly filled by the 0.35 µm spacer
 nitride), field 1.5–1.9 µm, device active 1.9–8.5 µm, gate centred at 5.0 µm, domain 9.5 µm.
 A 3 µm device active was found to dilute the n-well by ~25 % (field oxide blocks the 170 keV P and the
@@ -79,7 +102,8 @@ A 3 µm device active was found to dilute the n-well by ~25 % (field oxide block
 SUPREM-IV.GS never oxidizes poly.  The geometric option deposits the poly 0.44·t thinner and etches it
 0.88·t shorter (t = `--poly-reox-ox`, 0.05 µm), forms the sidewall oxide by conformal deposition and
 vertical etch-back of t, then runs the normal recipe-250 oxidation for the substrate.  With
-`ADVCMOS_LPOLY=0.40` the gate is 0.355 µm after re-ox (RIT: 0.35).  The vertical model still forms the
+the 0.40 µm devices (`nmos_l040`, `pmos_l040`), the gate is 0.355 µm after re-ox (RIT: 0.35). The
+poly trim is applied as an etch bias on the POLY mask.  The vertical model still forms the
 gate-edge "smile" (≈300 Å at the edge, tapering to 100 Å over ≈0.15 µm).  Limitations: no 500 Å top
 oxide on the poly; small oxide slivers on field-oxide steps.  Background and the parked 2D poly
 oxidation work: `suprem4/doc/poly_oxidation/`.

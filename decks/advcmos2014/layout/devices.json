@@ -1,0 +1,101 @@
+{
+  "gds": "advcmos2014.gds",
+  "layers": {
+    "NWELL": "1/0",
+    "PWELL": "2/0",
+    "ACTIVE": "3/0",
+    "POLY": "4/0",
+    "NLDD": "5/0",
+    "PLDD": "6/0",
+    "NSELECT": "7/0",
+    "PSELECT": "8/0",
+    "CONTACT": "9/0",
+    "METAL1": "10/0"
+  },
+  "devices": {
+    "nmos": {
+      "cell": "NMOS",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          9.5,
+          0
+        ]
+      ],
+      "description": "NMOS, drawn poly 0.5 um"
+    },
+    "pmos": {
+      "cell": "PMOS",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          9.5,
+          0
+        ]
+      ],
+      "description": "PMOS, drawn poly 0.5 um"
+    },
+    "nmos_l040": {
+      "cell": "NMOS_L040",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          9.5,
+          0
+        ]
+      ],
+      "description": "NMOS, drawn poly 0.4 um"
+    },
+    "pmos_l040": {
+      "cell": "PMOS_L040",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          9.5,
+          0
+        ]
+      ],
+      "description": "PMOS, drawn poly 0.4 um"
+    },
+    "nmos_l035": {
+      "cell": "NMOS_L035",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          9.5,
+          0
+        ]
+      ],
+      "description": "NMOS, drawn poly 0.35 um"
+    },
+    "pmos_l035": {
+      "cell": "PMOS_L035",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          9.5,
+          0
+        ]
+      ],
+      "description": "PMOS, drawn poly 0.35 um"
+    }
+  }
+}

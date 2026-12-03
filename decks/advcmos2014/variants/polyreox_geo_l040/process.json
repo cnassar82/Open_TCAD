@@ -1,6 +1,5 @@
 {
   "source": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
-  "gate_length_um": 0.40000000000000036,
   "pad_soak_min": 51,
   "rox_soak_min": 22,
   "gate_soak_min": 12,
@@ -26,1174 +25,838 @@
     "contacts",
     "metal1"
   ],
-  "layout": {
-    "field": [
-      [
-        -0.1,
-        0.3
-      ],
-      [
-        1.5,
-        1.9
-      ],
-      [
-        8.5,
-        9.6
-      ]
-    ],
-    "gate": [
-      4.8,
-      5.2
-    ],
-    "contacts": {
-      "body": [
-        0.6,
-        1.2
-      ],
-      "source": [
-        3.6,
-        4.2
-      ],
-      "gate": [
-        4.85,
-        5.15
-      ],
-      "drain": [
-        5.8,
-        6.4
-      ]
-    },
-    "metal_gaps": [
-      [
-        -0.1,
-        0.3
-      ],
-      [
-        1.55,
-        2.0
-      ],
-      [
-        4.45,
-        4.6
-      ],
-      [
-        5.4,
-        5.55
-      ],
-      [
-        8.5,
-        9.6
-      ]
-    ],
-    "probes": {
-      "body": 0.9,
-      "source": 3.9,
-      "channel": 5.0,
-      "drain": 6.1
-    }
-  },
+  "layout": "Open_TCAD/decks/advcmos2014/layout/devices.json",
   "devices": {
     "nmos": {
-      "recipes": [
-        {
-          "name": "500 A pad oxide, recipe 250",
-          "pdf_page": 23,
-          "segments": [
+      "device": "nmos_l040",
+      "masks": {
+        "source": "advcmos2014.gds:NMOS_L040 cut (0.0, 0.0)->(9.5, 0.0)",
+        "origin_um": 0.0,
+        "length_um": 9.5,
+        "layers": {
+          "ACTIVE": [
             [
-              12,
-              800,
-              "nitrogen"
+              0.3,
+              1.5
             ],
             [
-              15,
-              800,
-              "nitrogen"
+              1.9000000000000001,
+              8.5
+            ]
+          ],
+          "CONTACT": [
+            [
+              0.6,
+              1.2
             ],
             [
-              5.0,
-              825.0,
-              "dryo2"
+              3.6,
+              4.2
             ],
             [
-              5.0,
-              875.0,
-              "dryo2"
+              4.8500000000000005,
+              5.15
             ],
             [
-              5.0,
-              925.0,
-              "dryo2"
+              5.8,
+              6.4
+            ]
+          ],
+          "METAL1": [
+            [
+              0.3,
+              1.55
             ],
             [
-              5.0,
-              975.0,
-              "dryo2"
+              2.0,
+              4.45
             ],
             [
-              51,
-              1000,
-              "dryo2"
+              4.6000000000000005,
+              5.4
             ],
             [
-              5,
-              1000,
-              "nitrogen"
-            ],
+              5.55,
+              8.5
+            ]
+          ],
+          "NLDD": [
             [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
+              1.9000000000000001,
+              8.5
+            ]
+          ],
+          "NSELECT": [
             [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
+              1.9000000000000001,
+              8.5
+            ]
+          ],
+          "NWELL": [],
+          "PLDD": [],
+          "POLY": [
             [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
+              4.8,
+              5.2
+            ]
+          ],
+          "PSELECT": [
             [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
+              0.3,
+              1.5
+            ]
+          ],
+          "PWELL": [
             [
-              12,
-              800,
-              "nitrogen"
+              0.0,
+              9.5
             ]
           ]
         },
-        {
-          "name": "first recessed oxide, 3650 A",
-          "pdf_page": 37,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              5,
-              1100,
-              "dryo2"
-            ],
-            [
-              22,
-              1100,
-              "weto2"
-            ],
-            [
-              5,
-              1100,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
+        "labels": {
+          "body": {
+            "layer": "CONTACT",
+            "x_um": [
+              0.6,
+              1.2
             ]
-          ]
+          },
+          "drain": {
+            "layer": "CONTACT",
+            "x_um": [
+              5.8,
+              6.4
+            ]
+          },
+          "gate": {
+            "layer": "CONTACT",
+            "x_um": [
+              4.8500000000000005,
+              5.15
+            ]
+          },
+          "source": {
+            "layer": "CONTACT",
+            "x_um": [
+              3.6,
+              4.2
+            ]
+          }
         },
-        {
-          "name": "second recessed oxide, 3650 A",
-          "pdf_page": 37,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              5,
-              1100,
-              "dryo2"
-            ],
-            [
-              22,
-              1100,
-              "weto2"
-            ],
-            [
-              5,
-              1100,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "well drive, recipe 11",
-          "pdf_page": 43,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              360,
-              1100,
-              "nitrogen"
-            ],
-            [
-              5,
-              1100,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "100 A N2O gate oxide, recipe 213",
-          "pdf_page": 58,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              30,
-              800,
-              "nitrogen"
-            ],
-            [
-              15.0,
-              825.0,
-              "dryo2"
-            ],
-            [
-              15.0,
-              875.0,
-              "dryo2"
-            ],
-            [
-              30,
-              900,
-              "nitrogen"
-            ],
-            [
-              12,
-              900,
-              "dryo2"
-            ],
-            [
-              15.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              15.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "500 A poly re-oxidation, recipe 250",
-          "pdf_page": 74,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              875.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              925.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              975.0,
-              "dryo2"
-            ],
-            [
-              51,
-              1000,
-              "dryo2"
-            ],
-            [
-              5,
-              1000,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "D/S anneal, recipe 284",
-          "pdf_page": 95,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              20,
-              1000,
-              "nitrogen"
-            ],
-            [
-              5,
-              1000,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ]
-          ]
-        }
-      ]
+        "elided": [
+          {
+            "mask": "NWELL",
+            "state": "closed"
+          },
+          {
+            "mask": "PWELL",
+            "state": "open"
+          },
+          {
+            "mask": "PWELL",
+            "state": "open"
+          },
+          {
+            "mask": "NWELL",
+            "state": "closed"
+          },
+          {
+            "mask": "PLDD",
+            "state": "closed"
+          }
+        ],
+        "device": "nmos_l040"
+      }
     },
     "pmos": {
-      "recipes": [
-        {
-          "name": "500 A pad oxide, recipe 250",
-          "pdf_page": 23,
-          "segments": [
+      "device": "pmos_l040",
+      "masks": {
+        "source": "advcmos2014.gds:PMOS_L040 cut (0.0, 0.0)->(9.5, 0.0)",
+        "origin_um": 0.0,
+        "length_um": 9.5,
+        "layers": {
+          "ACTIVE": [
             [
-              12,
-              800,
-              "nitrogen"
+              0.3,
+              1.5
             ],
             [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              875.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              925.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              975.0,
-              "dryo2"
-            ],
-            [
-              51,
-              1000,
-              "dryo2"
-            ],
-            [
-              5,
-              1000,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
+              1.9000000000000001,
+              8.5
             ]
-          ]
+          ],
+          "CONTACT": [
+            [
+              0.6,
+              1.2
+            ],
+            [
+              3.6,
+              4.2
+            ],
+            [
+              4.8500000000000005,
+              5.15
+            ],
+            [
+              5.8,
+              6.4
+            ]
+          ],
+          "METAL1": [
+            [
+              0.3,
+              1.55
+            ],
+            [
+              2.0,
+              4.45
+            ],
+            [
+              4.6000000000000005,
+              5.4
+            ],
+            [
+              5.55,
+              8.5
+            ]
+          ],
+          "NLDD": [],
+          "NSELECT": [
+            [
+              0.3,
+              1.5
+            ]
+          ],
+          "NWELL": [
+            [
+              0.0,
+              9.5
+            ]
+          ],
+          "PLDD": [
+            [
+              1.9000000000000001,
+              8.5
+            ]
+          ],
+          "POLY": [
+            [
+              4.8,
+              5.2
+            ]
+          ],
+          "PSELECT": [
+            [
+              1.9000000000000001,
+              8.5
+            ]
+          ],
+          "PWELL": []
         },
-        {
-          "name": "first recessed oxide, 3650 A",
-          "pdf_page": 37,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              5,
-              1100,
-              "dryo2"
-            ],
-            [
-              22,
-              1100,
-              "weto2"
-            ],
-            [
-              5,
-              1100,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
+        "labels": {
+          "body": {
+            "layer": "CONTACT",
+            "x_um": [
+              0.6,
+              1.2
             ]
-          ]
+          },
+          "drain": {
+            "layer": "CONTACT",
+            "x_um": [
+              5.8,
+              6.4
+            ]
+          },
+          "gate": {
+            "layer": "CONTACT",
+            "x_um": [
+              4.8500000000000005,
+              5.15
+            ]
+          },
+          "source": {
+            "layer": "CONTACT",
+            "x_um": [
+              3.6,
+              4.2
+            ]
+          }
         },
-        {
-          "name": "second recessed oxide, 3650 A",
-          "pdf_page": 37,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              5,
-              1100,
-              "dryo2"
-            ],
-            [
-              22,
-              1100,
-              "weto2"
-            ],
-            [
-              5,
-              1100,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              9.166666666666666,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "well drive, recipe 11",
-          "pdf_page": 43,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              360,
-              1100,
-              "nitrogen"
-            ],
-            [
-              5,
-              1100,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              1075.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              1025.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "100 A N2O gate oxide, recipe 213",
-          "pdf_page": 58,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              30,
-              800,
-              "nitrogen"
-            ],
-            [
-              15.0,
-              825.0,
-              "dryo2"
-            ],
-            [
-              15.0,
-              875.0,
-              "dryo2"
-            ],
-            [
-              30,
-              900,
-              "nitrogen"
-            ],
-            [
-              12,
-              900,
-              "dryo2"
-            ],
-            [
-              15.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              15.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "500 A poly re-oxidation, recipe 250",
-          "pdf_page": 74,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              875.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              925.0,
-              "dryo2"
-            ],
-            [
-              5.0,
-              975.0,
-              "dryo2"
-            ],
-            [
-              51,
-              1000,
-              "dryo2"
-            ],
-            [
-              5,
-              1000,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              12,
-              800,
-              "nitrogen"
-            ]
-          ]
-        },
-        {
-          "name": "D/S anneal, recipe 284",
-          "pdf_page": 95,
-          "segments": [
-            [
-              12,
-              800,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              5.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              20,
-              1000,
-              "nitrogen"
-            ],
-            [
-              5,
-              1000,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              975.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              925.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              875.0,
-              "nitrogen"
-            ],
-            [
-              10.0,
-              825.0,
-              "nitrogen"
-            ],
-            [
-              15,
-              800,
-              "nitrogen"
-            ]
-          ]
-        }
+        "elided": [
+          {
+            "mask": "NWELL",
+            "state": "open"
+          },
+          {
+            "mask": "PWELL",
+            "state": "closed"
+          },
+          {
+            "mask": "PWELL",
+            "state": "closed"
+          },
+          {
+            "mask": "NWELL",
+            "state": "open"
+          },
+          {
+            "mask": "NLDD",
+            "state": "closed"
+          }
+        ],
+        "device": "pmos_l040"
+      }
+    }
+  },
+  "recipes": [
+    {
+      "name": "500 A pad oxide, recipe 250",
+      "pdf_page": 23,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          825.0,
+          "dryo2"
+        ],
+        [
+          5.0,
+          875.0,
+          "dryo2"
+        ],
+        [
+          5.0,
+          925.0,
+          "dryo2"
+        ],
+        [
+          5.0,
+          975.0,
+          "dryo2"
+        ],
+        [
+          51,
+          1000,
+          "dryo2"
+        ],
+        [
+          5,
+          1000,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          12,
+          800,
+          "nitrogen"
+        ]
+      ]
+    },
+    {
+      "name": "first recessed oxide, 3650 A",
+      "pdf_page": 37,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          1025.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          1075.0,
+          "nitrogen"
+        ],
+        [
+          5,
+          1100,
+          "dryo2"
+        ],
+        [
+          22,
+          1100,
+          "weto2"
+        ],
+        [
+          5,
+          1100,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          1075.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          1025.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          12,
+          800,
+          "nitrogen"
+        ]
+      ]
+    },
+    {
+      "name": "second recessed oxide, 3650 A",
+      "pdf_page": 37,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          1025.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          1075.0,
+          "nitrogen"
+        ],
+        [
+          5,
+          1100,
+          "dryo2"
+        ],
+        [
+          22,
+          1100,
+          "weto2"
+        ],
+        [
+          5,
+          1100,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          1075.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          1025.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          9.166666666666666,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          12,
+          800,
+          "nitrogen"
+        ]
+      ]
+    },
+    {
+      "name": "well drive, recipe 11",
+      "pdf_page": 43,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          1025.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          1075.0,
+          "nitrogen"
+        ],
+        [
+          360,
+          1100,
+          "nitrogen"
+        ],
+        [
+          5,
+          1100,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          1075.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          1025.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          12,
+          800,
+          "nitrogen"
+        ]
+      ]
+    },
+    {
+      "name": "100 A N2O gate oxide, recipe 213",
+      "pdf_page": 58,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          30,
+          800,
+          "nitrogen"
+        ],
+        [
+          15.0,
+          825.0,
+          "dryo2"
+        ],
+        [
+          15.0,
+          875.0,
+          "dryo2"
+        ],
+        [
+          30,
+          900,
+          "nitrogen"
+        ],
+        [
+          12,
+          900,
+          "dryo2"
+        ],
+        [
+          15.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          15.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ]
+      ]
+    },
+    {
+      "name": "500 A poly re-oxidation, recipe 250",
+      "pdf_page": 74,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          825.0,
+          "dryo2"
+        ],
+        [
+          5.0,
+          875.0,
+          "dryo2"
+        ],
+        [
+          5.0,
+          925.0,
+          "dryo2"
+        ],
+        [
+          5.0,
+          975.0,
+          "dryo2"
+        ],
+        [
+          51,
+          1000,
+          "dryo2"
+        ],
+        [
+          5,
+          1000,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          12,
+          800,
+          "nitrogen"
+        ]
+      ]
+    },
+    {
+      "name": "D/S anneal, recipe 284",
+      "pdf_page": 95,
+      "segments": [
+        [
+          12,
+          800,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          5.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          20,
+          1000,
+          "nitrogen"
+        ],
+        [
+          5,
+          1000,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          975.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          925.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          875.0,
+          "nitrogen"
+        ],
+        [
+          10.0,
+          825.0,
+          "nitrogen"
+        ],
+        [
+          15,
+          800,
+          "nitrogen"
+        ]
       ]
     }
-  }
+  ]
 }
