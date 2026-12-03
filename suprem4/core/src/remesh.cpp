@@ -414,8 +414,23 @@ struct Pair { int v, w, region; };
 // an end vertex of the hit segment if that is within the matching tolerance,
 // otherwise a vertex is inserted on the hit segment.  Every match is
 // recorded as a pair (source vertex, target vertex).
-void film_pass(Geo &g, const RemeshOptions &o, std::vector<Pair> &pairs)
+void film_pass(Geo &g, const std::vector<int> &region_material, const RemeshOptions &o, std::vector<Pair> &pairs)
 {
+    if (o.film_threshold <= 0) return;
+    auto is_diel = [&](int r) {
+        if (r < 0 || r >= (int)region_material.size()) return false;
+        const int mat = region_material[r];
+        return mat == SIO2 || mat == OXNI;
+    };
+    auto is_semi = [&](int r) {
+        if (r < 0 || r >= (int)region_material.size()) return false;
+        const int mat = region_material[r];
+        return mat == SI || mat == POLY || mat == GAAS;
+    };
+    auto other_reg = [&](const Seg &s) {
+        const Canon &c = g.C[s.canon];
+        return c.left == s.region ? c.right : c.left;
+    };
     std::vector<std::vector<Seg>> LS;
     std::vector<Seg> all;
     for (const LoopRef &l : g.L) {
@@ -432,6 +447,12 @@ void film_pass(Geo &g, const RemeshOptions &o, std::vector<Pair> &pairs)
     for (const auto &segs : LS) {
         const int n = (int)segs.size();
         for (int k = 0; k < n; ++k) {
+            int src_other = -1;
+            if (o.film_barriers_only) {
+                if (!is_diel(segs[k].region)) continue;
+                src_other = other_reg(segs[k]);
+                if (!is_semi(src_other)) continue;
+            }
             const int v = segs[k].a, u = segs[(k + n - 1) % n].a, w = segs[k].b;
             const Point &pv = g.P[v];
             Point d1 = unit(pv.x - g.P[u].x, pv.y - g.P[u].y), d2 = unit(g.P[w].x - pv.x, g.P[w].y - pv.y);
@@ -453,6 +474,10 @@ void film_pass(Geo &g, const RemeshOptions &o, std::vector<Pair> &pairs)
             });
             if (best < 0) continue;
             const Seg &s = all[best];
+            if (o.film_barriers_only) {
+                const int dst_other = other_reg(s);
+                if (dst_other == src_other || !is_semi(dst_other)) continue;
+            }
             const Point &a = g.P[s.a], &b = g.P[s.b];
             Point ns = unit(-(b.y - a.y), b.x - a.x);
             if (ns.x * nr.x + ns.y * nr.y > -cos_face) continue;
@@ -461,9 +486,10 @@ void film_pass(Geo &g, const RemeshOptions &o, std::vector<Pair> &pairs)
             double thick = bs * thr, len = dist(a, b), off_a = bt * len, off_b = (1 - bt) * len;
             double src = std::min(dist(g.P[u], pv), dist(pv, g.P[w]));
             double tol = std::min({0.2 * thick, 0.3 * src, 0.3 * len});
+            double min_sep = std::max(tol, kResolutionUm);
             if (off_a <= tol && off_a <= off_b) pairs.push_back({v, s.a, segs[k].region});
             else if (off_b <= tol) pairs.push_back({v, s.b, segs[k].region});
-            else ins[s.canon][s.idx].push_back({s.rev ? 1 - bt : bt, tol / len, v, segs[k].region});
+            else if (len > 2 * min_sep) ins[s.canon][s.idx].push_back({s.rev ? 1 - bt : bt, min_sep / len, v, segs[k].region});
         }
     }
     for (auto &[c, idxs] : ins) {
@@ -491,11 +517,12 @@ void film_pass(Geo &g, const RemeshOptions &o, std::vector<Pair> &pairs)
 }
 
 // Film pairs (deduplicated, mutually non-crossing, not crossing the boundary)
-// and their interior layer points.
-std::vector<Pair> film_pairs(Geo &g, const RemeshOptions &o, std::vector<int> &layer_points)
+// and their interior layer points (paired with the film region they belong to).
+std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, const RemeshOptions &o,
+                             std::vector<std::pair<int, int>> &layer_points)
 {
     std::vector<Pair> raw, pairs;
-    film_pass(g, o, raw);
+    film_pass(g, region_material, o, raw);
     std::unordered_set<uint64_t> seen;
     std::vector<std::pair<Point, Point>> bnd;
     for (const LoopRef &l : g.L)
@@ -530,7 +557,7 @@ std::vector<Pair> film_pairs(Geo &g, const RemeshOptions &o, std::vector<int> &l
             double t = (double)k / n;
             const Point &a = g.P[p.v], &b = g.P[p.w];
             g.P.push_back(snap({a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)}));
-            layer_points.push_back((int)g.P.size() - 1);
+            layer_points.push_back({(int)g.P.size() - 1, p.region});
         }
     }
     return pairs;
@@ -565,8 +592,12 @@ std::vector<std::array<int, 2>> constrained_edges(const Work &w)
 }
 
 // extra: additional constraint edges (Geo point pairs) that do not bound
-// regions, e.g. the edges of old triangles an update keeps as they are
-Work triangulate(const Geo &g, const std::vector<int> &layer, const std::vector<char> &film, const RemeshOptions &o,
+// regions, e.g. the edges of old triangles an update keeps as they are.
+// film_reg: set of (Geo point id, region id) pairs belonging to a thin film;
+// keying by region prevents a thick region sandwiched between two thin films
+// (e.g. 220 nm poly between 8 nm gate oxide and 25 nm TiSi2) from having its
+// initial CDT vertical chords locked as required film triangles.
+Work triangulate(const Geo &g, const std::vector<int> &layer, const std::unordered_set<uint64_t> *film_reg, const RemeshOptions &o,
                  RemeshReport &rep, const std::vector<std::array<int, 2>> *extra = nullptr)
 {
     std::vector<int> local(g.P.size(), -1);
@@ -649,8 +680,8 @@ Work triangulate(const Geo &g, const std::vector<int> &layer, const std::vector<
         if (label[t] < 0) continue;
         w.T.push_back(T[t]);
         w.R.push_back(label[t]);
-        bool f = true;
-        for (int v : T[t]) f = f && film[w.pid[v]];
+        bool f = film_reg != nullptr && !film_reg->empty();
+        for (int v : T[t]) f = f && film_reg->count(dkey(w.pid[v], label[t]));
         if (f) {
             const Point &a = w.P[T[t][0]], &b = w.P[T[t][1]], &c = w.P[T[t][2]];
             f = std::max({angle_at(a, b, c), angle_at(b, c, a), angle_at(c, a, b)}) <= maxang;
@@ -704,14 +735,32 @@ bool run_mmg(Work &w, const SizeField &h, const RemeshOptions &o, RemeshReport &
         if (ok && w.req[t]) ok = MMG2D_Set_requiredTriangle(mesh, t + 1) == 1;
     }
     std::vector<char> on_edge(np, 0);
+    std::vector<double> bnd_sum(np, 0.0);
+    std::vector<int> bnd_cnt(np, 0);
     for (int e = 0; ok && e < na; ++e) {
         ok = MMG2D_Set_edge(mesh, E[e][0] + 1, E[e][1] + 1, 1, e + 1) == 1 && MMG2D_Set_requiredEdge(mesh, e + 1) == 1;
         on_edge[E[e][0]] = on_edge[E[e][1]] = 1;
+        const double le = dist(w.P[E[e][0]], w.P[E[e][1]]);
+        if (le > 0) {
+            bnd_sum[E[e][0]] += le; bnd_cnt[E[e][0]]++;
+            bnd_sum[E[e][1]] += le; bnd_cnt[E[e][1]]++;
+        }
     }
     for (int i = 0; ok && i < np; ++i)
         if (on_edge[i]) ok = MMG2D_Set_requiredVertex(mesh, i + 1) == 1;
     ok = ok && MMG2D_Set_solSize(mesh, met, MMG5_Vertex, np, MMG5_Scalar) == 1;
-    for (int i = 0; ok && i < np; ++i) ok = MMG2D_Set_scalarSol(met, h(w.P[i]), i + 1) == 1;
+    // Boundary-metric compatibility: at a required boundary vertex, a target size much larger
+    // than its locked edge length makes Mmg2d connect dozens of fine boundary edges directly
+    // to a single far interior vertex (star-burst fans in poly / thick films).  Capping the
+    // vertex metric at 1.5x its mean required edge length lets hgrad grade smoothly inward.
+    for (int i = 0; ok && i < np; ++i) {
+        double hi = h(w.P[i]);
+        if (bnd_cnt[i] > 0) {
+            const double avg_le = bnd_sum[i] / bnd_cnt[i];
+            hi = std::min(hi, std::max(2.0 * h.hmin(), 1.5 * avg_le));
+        }
+        ok = MMG2D_Set_scalarSol(met, hi, i + 1) == 1;
+    }
     ok = ok && MMG2D_Set_iparameter(mesh, met, MMG2D_IPARAM_verbose, o.verbose > 1 ? 1 : -1) == 1;
     ok = ok && MMG2D_Set_iparameter(mesh, met, MMG2D_IPARAM_angle, 0) == 1;
     ok = ok && MMG2D_Set_iparameter(mesh, met, MMG2D_IPARAM_nosurf, 1) == 1;
@@ -1139,6 +1188,15 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
             own->adapt_to_solution(o.solution_decades, o.solution_floor);
         }
         own->adapt_to_potential(o.device_dpsi);
+        if (o.max_points > 0) {
+            const double est0 = own->estimate_points();
+            if (est0 > 0.92 * o.max_points) {
+                const double mult = own->enforce_point_budget(0.92 * o.max_points);
+                rep.notes.push_back("point budget " + std::to_string((int)o.max_points) + " (est " +
+                                    std::to_string((int)est0) + " -> " + std::to_string((int)own->estimate_points()) +
+                                    ", x" + std::to_string(mult) + ")");
+            }
+        }
         size = own.get();
     }
     const SizeField &h = *size;
@@ -1147,14 +1205,22 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
         rep.coarsened = coarsen_chains(g, h, o.coarsen_tol, rep, o.coarsen_rel);
         refine_chains(g, h);
     }
-    std::vector<int> layer;
-    std::vector<Pair> pairs = film_pairs(g, o, layer);
+    std::vector<std::pair<int, int>> layer_reg;
+    std::vector<Pair> pairs = film_pairs(g, m.region_material, o, layer_reg);
     rep.film_pairs = (int)pairs.size();
-    rep.film_points = (int)layer.size();
-    std::vector<char> film(g.P.size(), 0);
-    for (const Pair &p : pairs) film[p.v] = film[p.w] = 1;
-    for (int p : layer) film[p] = 1;
-    Work w = triangulate(g, layer, film, o, rep);
+    rep.film_points = (int)layer_reg.size();
+    std::vector<int> layer;
+    layer.reserve(layer_reg.size());
+    std::unordered_set<uint64_t> film_reg;
+    for (const Pair &p : pairs) {
+        film_reg.insert(dkey(p.v, p.region));
+        film_reg.insert(dkey(p.w, p.region));
+    }
+    for (auto [p, r] : layer_reg) {
+        layer.push_back(p);
+        film_reg.insert(dkey(p, r));
+    }
+    Work w = triangulate(g, layer, &film_reg, o, rep);
     if (o.mmg)
         for (int pass = 0; pass < o.mmg_passes; ++pass)
             if (!run_mmg(w, h, o, rep)) break;
@@ -2262,17 +2328,16 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
     std::set<int> columned;   // chain vertices from encroachment splits that have their column
     for (int zone_round = 0;; ++zone_round) {
         for (int round = 0;; ++round) {
-            std::vector<char> film(g.P.size(), 0);
             if (keep.empty()) {
-                w = triangulate(g, layer, film, ro, rr);
+                w = triangulate(g, layer, nullptr, ro, rr);
             } else {
                 auto ke = keep_edges();
                 try {
-                    w = triangulate(g, layer, film, ro, rr, &ke);
+                    w = triangulate(g, layer, nullptr, ro, rr, &ke);
                 } catch (const std::exception &e) {   // e.g. a new chain chord crosses a kept edge
                     rep.notes.push_back(std::string("kept triangles released (") + e.what() + ")");
                     keep.clear();
-                    w = triangulate(g, layer, film, ro, rr);
+                    w = triangulate(g, layer, nullptr, ro, rr);
                 }
             }
             if (round >= o.rounds) break;

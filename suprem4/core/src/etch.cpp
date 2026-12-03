@@ -615,14 +615,18 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             }
             hash[ck(p)].push_back(i);
         }
-        // a merge that would turn a triangle over is undone
+        // a merge that would flatten or invert a triangle in SUPREM's float cm grid is undone
         for (int pass = 0; pass < 3; ++pass) {
             bool undo = false;
             for (const Triangle &t0 : out.triangle) {
                 int w[3] = {to[t0.v[0]], to[t0.v[1]], to[t0.v[2]]};
                 if (w[0] == w[1] || w[1] == w[2] || w[0] == w[2]) continue;
                 const Point &a = out.point[w[0]], &b = out.point[w[1]], &c = out.point[w[2]];
-                if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0) continue;
+                const float fa[2] = {suprem_float(a.x), suprem_float(a.y)};
+                const float fb[2] = {suprem_float(b.x), suprem_float(b.y)};
+                const float fc[2] = {suprem_float(c.x), suprem_float(c.y)};
+                if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0 &&
+                    orient2d_float_sign(fa, fb, fc) > 0) continue;
                 for (int v : t0.v) if (to[v] != v) { to[v] = v; undo = true; }
             }
             if (!undo) break;
@@ -810,10 +814,14 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             std::vector<int> chain{a};
             for (auto &e : on) if (e.second != chain.back()) chain.push_back(e.second);
             chain.push_back(b);
-            // (a, b, c) is counter-clockwise: the fan (chain[k], chain[k+1], c), each positive
+            // (a, b, c) is counter-clockwise: every fan triangle must stay positive in float cm
             auto pos = [&](int p0, int p1, int p2) {
                 const Point &u = out.point[p0], &v = out.point[p1], &w = out.point[p2];
-                return (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x) > 0;
+                if ((v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x) <= 0) return false;
+                const float fu[2] = {suprem_float(u.x), suprem_float(u.y)};
+                const float fv[2] = {suprem_float(v.x), suprem_float(v.y)};
+                const float fw[2] = {suprem_float(w.x), suprem_float(w.y)};
+                return orient2d_float_sign(fu, fv, fw) > 0;
             };
             bool okfan = true;
             for (size_t k = 0; k + 1 < chain.size(); ++k) okfan &= pos(chain[k], chain[k + 1], c);

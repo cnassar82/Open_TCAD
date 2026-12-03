@@ -515,8 +515,10 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 // sliver film once went 21.9k -> 175k) is set aside and the regeneration below,
                 // bounded by the reference size field, is tried; the smaller valid mesh is kept
                 const double factor = env("SUPREM4_POINT_BUDGET", 1.5);   // 0: off
-                const double budget = factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0);
-                const bool over = factor > 0 && depth == 0 && (double)fresh.point.size() > budget;
+                const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);   // 0: off
+                double budget = factor > 0 ? factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0) : 1e300;
+                if (max_pts > 0) budget = std::min(budget, max_pts);
+                const bool over = (factor > 0 || max_pts > 0) && depth == 0 && (double)fresh.point.size() > budget;
                 update_failure = finish(fresh, flips);
                 if (update_failure.empty() && over) {
                     budget_backup = std::string(out_path) + ".update";
@@ -618,7 +620,9 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         Mesh fresh;
         {
             const double factor = env("SUPREM4_POINT_BUDGET", 1.5);
-            const double budget = factor > 0 ? factor * (double)m.point.size() + 2000 : 1e300;
+            const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);
+            double budget = factor > 0 ? factor * (double)m.point.size() + 2000 : 1e300;
+            if (max_pts > 0) budget = std::min(budget, max_pts);
             double scale = o.scale;
             for (int attempt = 0; attempt < 3; ++attempt) {
                 SizeField h(st.reference, SizeField::AREA, scale, o.hmin, o.hmax);
@@ -626,6 +630,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 // current profiles (the reference's dopants are those of the start of the
                 // oxidation or of the last etch / deposit: implants since then were not seen)
                 h.adapt_to_solution_of(m, env("SUPREM4_CORE_SOLUTION_DECADES", o.solution_decades));
+                if (budget < 1e299) h.enforce_point_budget(0.90 * budget);
                 RemeshOptions oa = o;
                 oa.scale = scale;
                 rr = RemeshReport();
@@ -746,7 +751,13 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         // SUPREM4_REGRID_MATERIAL_AWARE=0: the old regrid (sizes from the current mesh, silicon
         // regenerated, boundaries / interfaces / films keep their discretization).
         const char *ma = std::getenv("SUPREM4_REGRID_MATERIAL_AWARE");
-        o.material_aware = g_regrid_material_aware && !(ma && std::string(ma) == "0");
+        const bool ma_disabled = ma && std::string(ma) == "0";
+        // auto regrid (diffusion) passes coarsen > 1 after long anneals: use material-aware
+        // sizing with chain coarsening and a non-growing budget so thick dielectrics (TEOS,
+        // LOCOS) and deep bulk coarsen cleanly instead of propagating locked boundary spacing.
+        // auto regrid (initialize) passes coarsen == 0 and keeps the legacy behavior.
+        const bool auto_diff_coarsen = !g_regrid_material_aware && coarsen > 1.0;
+        o.material_aware = (g_regrid_material_aware || auto_diff_coarsen) && !ma_disabled;
         o.size_mode = "area_si";
         o.keep_chains = !o.material_aware;
         o.coarsen_rel = o.material_aware ? env("SUPREM4_REGRID_CHAIN_REL", 0.01) : 0;
@@ -755,12 +766,43 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         o.film_thin = env("SUPREM4_REGRID_FILM_THIN", o.film_thin);
         o.si_surface = env("SUPREM4_REGRID_SI_SURFACE", o.si_surface);
         o.si_floor = env("SUPREM4_REGRID_SI_FLOOR", o.si_floor);
-        o.film_threshold = 0;
+        // Preserve structured right-angled barrier layers across thin gate oxides (SiO2/OxNi
+        // separating two semiconductors) so thin_film_conform does not have to chop them
+        // isotropically on the next anneal.
+        const int tf_layers = (int)env("SUPREM4_THIN_FILM_LAYERS", 4.0);
+        if (o.material_aware && tf_layers >= 2) {
+            o.film_threshold = env("SUPREM4_THIN_FILM_MAX_THICK_UM", 0.03);
+            o.film_barriers_only = true;
+            o.film_layers = (3 * tf_layers + 1) / 2;
+            o.film_min_layer = kResolutionUm;
+        } else {
+            o.film_threshold = 0;
+        }
+        const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);
+        if (auto_diff_coarsen)
+            o.max_points = max_pts > 0 ? std::min(max_pts, (double)in.point.size()) : (double)in.point.size();
+        else if (max_pts > 0)
+            o.max_points = max_pts;
         if (hgrad > 1) o.hgrad = hgrad;
         if (hmin > 0) o.solution_floor = hmin;
         o.float_cm_grid = true;
         RemeshReport rep;
-        Mesh out = remesh(in, o, rep);
+        Mesh out;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            rep = RemeshReport();
+            out = remesh(in, o, rep);
+            if (o.max_points <= 0 || (double)out.point.size() <= 1.15 * o.max_points || attempt == 1) break;
+            const double ratio = (double)out.point.size() / o.max_points;
+            std::fprintf(stderr, "[point-budget] regrid %zu -> %zu points (budget %.0f): coarsening x%.2f\n",
+                         in.point.size(), out.point.size(), o.max_points, std::sqrt(ratio) * 1.08);
+            o.scale *= std::sqrt(ratio) * 1.08;
+        }
+        const Quality qi = measure_quality(in);
+        if (auto_diff_coarsen && out.point.size() > in.point.size() && qi.significant_negative == 0) {
+            say("auto regrid kept existing mesh (" + std::to_string(in.point.size()) + " points <= " +
+                std::to_string(out.point.size()) + ")");
+            return 0;
+        }
         outer_boundary_by_geometry(out);
         // (2026-12-02, audit C4) the float-cm repair every other entry point applies, before the
         // field transfer (the regrid result went to check_suprem without it and was rejected)
@@ -775,7 +817,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         if (!sc.ok()) { say("regrid result rejected: " + (sc.messages.empty() ? std::string("?") : sc.messages.front())); return -1; }
         auto bad = check_invariants(out);
         if (!bad.empty()) { say("regrid result rejected: " + bad.front()); return -1; }
-        const Quality qi = measure_quality(in), qo = measure_quality(out);
+        const Quality qo = measure_quality(out);
         write_str(to_str(out), out_path);
         {   // (2026-12-02, audit C2) the regridded mesh is the core's new size reference and lazy-update
             // reference (the oxidation after a regrid pulled the spacing back to the pre-regrid grid)
@@ -828,7 +870,24 @@ static int finish_etch(const Mesh &m, EtchResult &r, int material, const char *o
                                  ", band " + std::to_string(r.band_triangles_in) + " -> " + std::to_string(r.band_triangles_out);
         std::string why;
         if (int rc = outer_boundary_by_geometry(r.mesh)) std::fprintf(stderr, "[geometry-core] outer boundary: %d faces recoded by geometry\n", rc);
-        if (int still = float_repair(r.mesh, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
+        int still = float_repair(r.mesh, flips);
+        if (still > 0) {
+            // A boundary flat ear cannot be fixed by interior flips alone: try local repair
+            // before discarding the entire stitched mesh to full regeneration.
+            Mesh loc = r.mesh;
+            RepairOptions ro;
+            ro.delta = 1e-3;
+            LocalRepairReport lr;
+            if (apply_events_locally(loc, ro, lr)) {
+                int lf = 0;
+                if (float_repair(loc, lf) == 0 && check_invariants(loc, 1).empty() && check_suprem(loc, 1).ok()) {
+                    r.mesh = std::move(loc);
+                    flips += lf;
+                    still = 0;
+                }
+            }
+        }
+        if (still) why = std::to_string(still) + " triangles not positive in float coordinates";
         if (why.empty()) {   // validity: mesh invariants, gas nodes, SUPREM's contract
             auto bad = check_invariants(r.mesh, 3);
             auto gas = check_gas_nodes(r.mesh, 3);
@@ -1033,7 +1092,24 @@ extern "C" int suprem_core_deposit(const char *in_path, const char *out_path, in
         int flips = 0;
         std::string why;
         if (int rc = outer_boundary_by_geometry(r.mesh)) std::fprintf(stderr, "[geometry-core] outer boundary: %d faces recoded by geometry\n", rc);
-        if (int still = float_repair(r.mesh, flips)) why = std::to_string(still) + " triangles not positive in float coordinates";
+        int still = float_repair(r.mesh, flips);
+        if (still > 0) {
+            // A boundary flat ear cannot be fixed by interior flips alone: try local repair
+            // before discarding the entire stitched mesh to full regeneration.
+            Mesh loc = r.mesh;
+            RepairOptions ro;
+            ro.delta = 1e-3;
+            LocalRepairReport lr;
+            if (apply_events_locally(loc, ro, lr)) {
+                int lf = 0;
+                if (float_repair(loc, lf) == 0 && check_invariants(loc, 1).empty() && check_suprem(loc, 1).ok()) {
+                    r.mesh = std::move(loc);
+                    flips += lf;
+                    still = 0;
+                }
+            }
+        }
+        if (still) why = std::to_string(still) + " triangles not positive in float coordinates";
         if (why.empty()) {
             auto bad = check_invariants(r.mesh, 3);
             auto gas = check_gas_nodes(r.mesh, 3);

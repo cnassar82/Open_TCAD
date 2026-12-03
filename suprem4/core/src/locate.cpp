@@ -113,7 +113,10 @@ int TriangleLocator::locate(const Point &p, double bary[3]) const
             for (int i = ci - ring; i <= ci + ring; ++i) { visit(i, cj - ring); visit(i, cj + ring); }
             for (int j = cj - ring + 1; j <= cj + ring - 1; ++j) { visit(ci - ring, j); visit(ci + ring, j); }
         }
-        if (best >= 0 && best_d <= std::max(offset, ring * cell_)) break;
+        if (best >= 0) {
+            const double lb = std::min(std::hypot(gx + ring * cell_, gy), std::hypot(gx, gy + ring * cell_));
+            if (best_d <= lb) break;
+        }
     }
     if (best < 0) return -1;
     if (best_d == 0 && best_s < 0) {   // inside to rounding: clip the tiny negative coordinate
@@ -363,50 +366,41 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
             for (int v : tr.v) sz[v] = std::min(sz[v], std::max(si_floor, h));
         }
 
-    // silicon surface: points on an interface with another material or on the exposed surface keep at
-    // most si_surface, so implants always land on a resolved surface (2026-12-02: without it a regrid
-    // after a long drive-in left ~100 nm surface elements and the next implants lost a third of the dose)
-    if (si_surface > 0)
-        for (int t = 0; t < (int)m.triangle.size(); ++t) {
-            if (m.material_of(t) != Si) continue;
-            const Triangle &tr = m.triangle[t];
-            for (int k = 0; k < 3; ++k) {
-                const int nb = tr.nb[k];
-                const bool surface = nb == EXPOSED || (nb >= 0 && m.material_of(nb) != Si);
-                if (!surface) continue;
-                for (int v : {tr.v[(k + 1) % 3], tr.v[(k + 2) % 3]}) sz[v] = std::min(sz[v], si_surface);
-            }
-        }
-
-    // other materials: local thickness.  Boundary edges of each region with their inward normals.
+    // other materials: local thickness.  Collect true material-boundary edges (skipping
+    // internal same-material region seams, such as LOCOS SiO2 touching TEOS SiO2).
     struct Edge { int a, b; double nx, ny; };
-    std::map<int, std::vector<Edge>> edges;             // region -> boundary edges
+    std::map<int, std::vector<Edge>> edges;             // material -> boundary edges
     std::vector<char> nonsi(np, 0);
     for (int t = 0; t < (int)m.triangle.size(); ++t) {
-        if (m.material_of(t) == Si) continue;
+        const int mat = m.material_of(t);
+        if (mat == Si) continue;
         const Triangle &tr = m.triangle[t];
         for (int v : tr.v) nonsi[v] = 1;
         for (int k = 0; k < 3; ++k) {
             const int nb = tr.nb[k];
-            if (nb >= 0 && m.triangle[nb].region == tr.region) continue;
+            if (nb >= 0 && m.material_of(nb) == mat) continue;
             const int a = tr.v[(k + 1) % 3], b = tr.v[(k + 2) % 3], c = tr.v[k];
             const Point &A = m.point[a], &B = m.point[b], &C = m.point[c];
             double nx = -(B.y - A.y), ny = B.x - A.x, l = std::hypot(nx, ny);
             if (l <= 0) continue;
             nx /= l; ny /= l;
             if (nx * (C.x - A.x) + ny * (C.y - A.y) < 0) { nx = -nx; ny = -ny; }
-            edges[tr.region].push_back({a, b, nx, ny});
+            edges[mat].push_back({a, b, nx, ny});
         }
     }
     std::vector<double> thick(np, 1e300);
     int sized = 0;
     for (auto &kv : edges) {
+        const int mat = kv.first;
         const std::vector<Edge> &E = kv.second;
-        // vertex normals (sum of the incident edges' inward normals)
+        // vertex normals (sum of the incident edges' inward normals) and boundary adjacency
         std::map<int, std::pair<double, double>> vn;
-        for (const Edge &e : E)
+        std::map<int, std::vector<int>> adj;
+        for (const Edge &e : E) {
+            adj[e.a].push_back(e.b);
+            adj[e.b].push_back(e.a);
             for (int v : {e.a, e.b}) { auto &q = vn[v]; q.first += e.nx; q.second += e.ny; }
-        // bucket grid over the region's boundary edges for the ray casts
+        }
         double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
         for (const Edge &e : E)
             for (int v : {e.a, e.b}) {
@@ -424,7 +418,10 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
             double best = 1e300;
             for (const Edge &e : E) {
                 if (e.a == v || e.b == v) continue;
-                if (e.nx * nx + e.ny * ny > 0) continue;    // only boundaries facing back at the ray
+                // Require genuinely opposite-facing boundary (within 60 deg of antiparallel):
+                // dot <= 0 admitted 90.1 deg glancing hits on curved LOCOS shoulders, reporting
+                // 2-5 nm thickness inside a 500 nm field oxide.
+                if (e.nx * nx + e.ny * ny > -0.5) continue;
                 const Point &A = m.point[e.a], &B = m.point[e.b];
                 const double dx = B.x - A.x, dy = B.y - A.y;
                 const double den = nx * dy - ny * dx;
@@ -435,10 +432,25 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
             }
             if (best < 1e300) tv[v] = best;
         }
-        // every point of the region: the thickness of its nearest boundary vertex
+        // Median-filter isolated single-vertex ray glitches along boundary loops without
+        // blurring genuine thin films (consecutive thin-film vertices share the same thickness).
+        if (tv.size() >= 3) {
+            std::map<int, double> smooth = tv;
+            for (auto &q : tv) {
+                auto ait = adj.find(q.first);
+                if (ait == adj.end() || ait->second.size() != 2) continue;
+                auto i0 = tv.find(ait->second[0]), i1 = tv.find(ait->second[1]);
+                if (i0 == tv.end() || i1 == tv.end()) continue;
+                double vals[3] = {i0->second, q.second, i1->second};
+                std::sort(vals, vals + 3);
+                smooth[q.first] = vals[1];
+            }
+            tv.swap(smooth);
+        }
+        // every point of the material: the thickness of its nearest boundary vertex
         std::vector<int> pts;
         for (int t = 0; t < (int)m.triangle.size(); ++t)
-            if (m.triangle[t].region == kv.first) for (int v : m.triangle[t].v) pts.push_back(v);
+            if (m.material_of(t) == mat) for (int v : m.triangle[t].v) pts.push_back(v);
         std::sort(pts.begin(), pts.end()); pts.erase(std::unique(pts.begin(), pts.end()), pts.end());
         std::vector<std::pair<Point, double>> bv;
         for (auto &q : tv) bv.push_back({m.point[q.first], q.second});
@@ -452,21 +464,45 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
             const int ci = (int)std::floor((P.x - x0) / cell), cj = (int)std::floor((P.y - y0) / cell);
             double bd = 1e300, bt = 1e300;
             for (int r = 0; r <= 300; ++r) {
-                for (int i = ci - r; i <= ci + r; ++i)
-                    for (int j = cj - r; j <= cj + r; ++j) {
-                        if (std::max(std::abs(i - ci), std::abs(j - cj)) != r) continue;
-                        auto it = grid.find({i, j});
-                        if (it == grid.end()) continue;
-                        for (int k : it->second) {
-                            const double d = std::hypot(bv[k].first.x - P.x, bv[k].first.y - P.y);
-                            if (d < bd) { bd = d; bt = bv[k].second; }
-                        }
+                auto check_cell = [&](int i, int j) {
+                    auto it = grid.find({i, j});
+                    if (it == grid.end()) return;
+                    for (int k : it->second) {
+                        const double d = std::hypot(bv[k].first.x - P.x, bv[k].first.y - P.y);
+                        if (d < bd) { bd = d; bt = bv[k].second; }
                     }
+                };
+                if (r == 0) check_cell(ci, cj);
+                else {
+                    for (int i = ci - r; i <= ci + r; ++i) { check_cell(i, cj - r); check_cell(i, cj + r); }
+                    for (int j = cj - r + 1; j <= cj + r - 1; ++j) { check_cell(ci - r, j); check_cell(ci + r, j); }
+                }
                 if (bd < 1e300 && bd <= r * cell) break;
             }
             if (bt < 1e300) thick[p] = std::min(thick[p], bt);
         }
     }
+    // Silicon surface: exposed silicon and thin-dielectric interfaces (<= 100 nm, where shallow
+    // implants and MOSFET channels live) keep at most si_surface; deep interfaces under thick
+    // LOCOS field oxides (> 100 nm) grade cleanly (~thick/10, capped at 40 nm) instead of packing
+    // thousands of 5 nm triangles along the field-oxide bottom.
+    if (si_surface > 0)
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            if (m.material_of(t) != Si) continue;
+            const Triangle &tr = m.triangle[t];
+            for (int k = 0; k < 3; ++k) {
+                const int nb = tr.nb[k];
+                const bool exposed = nb == EXPOSED;
+                const bool iface = nb >= 0 && m.material_of(nb) != Si;
+                if (!exposed && !iface) continue;
+                for (int v : {tr.v[(k + 1) % 3], tr.v[(k + 2) % 3]}) {
+                    double cap = si_surface;
+                    if (!exposed && thick[v] < 1e300 && thick[v] > 0.10)
+                        cap = std::max(si_surface, std::min(0.04, thick[v] / 10.0));
+                    sz[v] = std::min(sz[v], cap);
+                }
+            }
+        }
     for (size_t p = 0; p < np; ++p) {
         if (!nonsi[p] || thick[p] >= 1e300) continue;
         // thick layers: `across` elements; thin films (below film_thin) one element across, which still
@@ -478,6 +514,114 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
     size_ = sz;
     finest_ = sz;
     return sized;
+}
+
+double SizeField::estimate_points_for(const std::vector<double> &sz) const
+{
+    constexpr double kTriAreaUnit = 0.43301270189221932;   // sqrt(3) / 4
+    double ntri = 0.0, nbnd = 0.0;
+    for (int t = 0; t < (int)m_.triangle.size(); ++t) {
+        if (material_ >= 0 && m_.material_of(t) != material_) continue;
+        const Triangle &tr = m_.triangle[t];
+        const double area = 0.5 * std::fabs(orient2(m_, t));
+        if (area <= 0) continue;
+        const double h = std::clamp(scale_ * (sz[tr.v[0]] + sz[tr.v[1]] + sz[tr.v[2]]) / 3.0, hmin_, hmax_);
+        ntri += area / (kTriAreaUnit * h * h);
+        for (int k = 0; k < 3; ++k) {
+            const int nb = tr.nb[k];
+            if (nb >= 0 && m_.triangle[nb].region == tr.region) continue;
+            const int a = tr.v[(k + 1) % 3], b = tr.v[(k + 2) % 3];
+            const double w = nb < 0 ? 1.0 : 0.5;
+            const double le = std::hypot(m_.point[b].x - m_.point[a].x, m_.point[b].y - m_.point[a].y);
+            const double he = std::clamp(scale_ * 0.5 * (sz[a] + sz[b]), hmin_, hmax_);
+            nbnd += w * (le / he);
+        }
+    }
+    return 0.5 * ntri + 0.5 * nbnd;
+}
+
+double SizeField::estimate_points() const
+{
+    return estimate_points_for(size_);
+}
+
+double SizeField::enforce_point_budget(double max_points)
+{
+    if (max_points <= 0 || size_.empty()) return 1.0;
+    if (estimate_points_for(size_) <= max_points) return 1.0;
+    const size_t np = m_.point.size();
+    // Classify vertices so thick dielectrics and deep bulk silicon absorb coarsening before
+    // silicon interfaces, poly, or thin dielectric barriers are touched.
+    std::vector<char> is_si(np, 0), is_si_iface(np, 0), is_thin_diel(np, 0), is_poly(np, 0);
+    for (int t = 0; t < (int)m_.triangle.size(); ++t) {
+        const Triangle &tr = m_.triangle[t];
+        const int mat = m_.material_of(t);
+        if (mat == SI) {
+            for (int v : tr.v) is_si[v] = 1;
+            for (int k = 0; k < 3; ++k) {
+                const int nb = tr.nb[k];
+                if (nb == EXPOSED || (nb >= 0 && m_.material_of(nb) != SI)) {
+                    is_si_iface[tr.v[(k + 1) % 3]] = 1;
+                    is_si_iface[tr.v[(k + 2) % 3]] = 1;
+                }
+            }
+        } else if (mat == POLY) {
+            for (int v : tr.v) is_poly[v] = 1;
+        } else if (mat == SIO2 || mat == OXNI) {
+            for (int v : tr.v)
+                if (size_[v] <= 0.015) is_thin_diel[v] = 1;
+        }
+    }
+    // Cap per-vertex coarsening so thin/medium layers (like a 200 nm poly gate bounded by
+    // fine top/bottom interfaces) never have their interior target size pushed above their
+    // own thickness—which causes Mmg2d to span top-to-bottom with vertical needle triangles.
+    std::vector<double> w(np, 0.0), cap(np, hmax_);
+    for (size_t p = 0; p < np; ++p) {
+        if (is_si_iface[p] || is_thin_diel[p]) {
+            w[p] = 0.0;
+        } else if (is_poly[p]) {
+            w[p] = 0.25;
+            cap[p] = std::min(hmax_, 0.05);      // keep >= 4 well-shaped rows across a 200 nm poly gate
+        } else if (!is_si[p]) {
+            w[p] = 1.0;                          // thick TEOS / LOCOS / metal bulk
+        } else {
+            w[p] = 0.7;                          // interior silicon bulk
+        }
+    }
+    std::vector<double> trial(np);
+    auto eval_stage1 = [&](double alpha) {
+        for (size_t p = 0; p < np; ++p) trial[p] = std::min(cap[p], size_[p] * (1.0 + alpha * w[p]));
+        return estimate_points_for(trial);
+    };
+    // Stage 1: coarsen non-critical regions only (keeping interfaces & thin barriers untouched).
+    if (eval_stage1(6.0) <= max_points) {
+        double lo = 0.0, hi = 6.0;
+        for (int it = 0; it < 14; ++it) {
+            double mid = 0.5 * (lo + hi);
+            if (eval_stage1(mid) <= max_points) hi = mid;
+            else lo = mid;
+        }
+        eval_stage1(hi);
+        size_ = trial;
+        return 1.0 + hi;
+    }
+    // Stage 2: apply moderate priority coarsening first, then bisect a uniform scale over all points.
+    eval_stage1(3.0);
+    std::vector<double> base = trial;
+    auto eval_stage2 = [&](double u) {
+        for (size_t p = 0; p < np; ++p) trial[p] = std::min(cap[p], base[p] * u);
+        return estimate_points_for(trial);
+    };
+    double lo = 1.0, hi = 2.0;
+    while (hi < 32.0 && eval_stage2(hi) > max_points) hi *= 2.0;
+    for (int it = 0; it < 16; ++it) {
+        double mid = 0.5 * (lo + hi);
+        if (eval_stage2(mid) <= max_points) hi = mid;
+        else lo = mid;
+    }
+    eval_stage2(hi);
+    size_ = trial;
+    return hi;
 }
 
 double SizeField::operator()(const Point &p) const

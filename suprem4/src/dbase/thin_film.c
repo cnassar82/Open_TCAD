@@ -55,7 +55,19 @@ static int thin_film_dielectric(int material)
 
 #define TF_CLASSES MAXREG
 #define TF_TMIN 0.1   /* smallest split fraction of an edge (see thin_film_round) */
+/* Maximum separation (cm) between two semiconductor reservoirs that counts as a
+ * thin dielectric barrier.  Thick films (425 nm TEOS spacers, 500 nm LOCOS field
+ * oxides) and single-reservoir S/D oxides far from the poly gate have d1 + d2
+ * far above this threshold and must not be layered as barriers. */
+static double thin_film_max_thick_cm(void)
+{
+    const char *e = getenv("SUPREM4_THIN_FILM_MAX_THICK_UM");
+    double um = (e && *e) ? atof(e) : 0.03;   /* default 30 nm */
+    return um > 0.0 ? um * 1.0e-4 : 0.0;
+}
+
 struct tf_segment {double x0,y0,x1,y1; int cls;};
+static int tf_face_class(int t,int f);
 
 static double tf_segment_distance(double px,double py,const struct tf_segment *g)
 {
@@ -66,6 +78,53 @@ static double tf_segment_distance(double px,double py,const struct tf_segment *g
         if(t>1)t=1;
     }
     return hypot(px-(g->x0+t*dx),py-(g->y0+t*dy));
+}
+
+/* Collect semiconductor-interface segments bounding live dielectric triangles.
+ * Returns the number of distinct semiconductor reservoir classes found. */
+static int tf_collect_segments(struct tf_segment **out_seg,int *out_nseg,int classes[TF_CLASSES])
+{
+    int i,f,c,nseg=0,segcap=0,nclass=0;
+    struct tf_segment *seg=NULL;
+    memset(classes,0,TF_CLASSES*sizeof(int));
+    for(i=0;i<ne;i++) {
+        if(dead_tri(i) || !leaf(tri[i]) || !thin_film_dielectric(mat_reg(reg_tri(i))))continue;
+        for(f=0;f<num_face(i);f++) {
+            int cls=tf_face_class(i,f),pa,pb;
+            if(cls<0)continue;
+            if(nseg==segcap) {
+                segcap=segcap?2*segcap:256;
+                seg=realloc(seg,(size_t)segcap*sizeof(*seg));
+                if(!seg)panic("thin film conformity: out of memory");
+            }
+            pa=pt_nd(nd_face_ele(i,0,f));pb=pt_nd(nd_face_ele(i,1,f));
+            seg[nseg].x0=xcord(pa);seg[nseg].y0=ycord(pa);
+            seg[nseg].x1=xcord(pb);seg[nseg].y1=ycord(pb);
+            seg[nseg].cls=cls;classes[cls]=1;nseg++;
+        }
+    }
+    for(c=0;c<TF_CLASSES;c++)nclass+=classes[c];
+    *out_seg=seg;*out_nseg=nseg;
+    return nclass;
+}
+
+/* Sum of distances (cm) from (px, py) to the two nearest distinct semiconductor
+ * reservoir classes.  Equals the local film thickness inside a barrier between
+ * two reservoirs, and is large elsewhere (field oxide, S/D oxide, thick TEOS). */
+static double tf_barrier_span(double px,double py,const struct tf_segment *seg,int nseg,const int classes[TF_CLASSES])
+{
+    double d[TF_CLASSES],d1=INFINITY,d2=INFINITY;
+    int c,k;
+    for(c=0;c<TF_CLASSES;c++)d[c]=INFINITY;
+    for(k=0;k<nseg;k++) {
+        double dist=tf_segment_distance(px,py,&seg[k]);
+        if(dist<d[seg[k].cls])d[seg[k].cls]=dist;
+    }
+    for(c=0;c<TF_CLASSES;c++) if(classes[c]) {
+        if(d[c]<d1){d2=d1;d1=d[c];}
+        else if(d[c]<d2)d2=d[c];
+    }
+    return d1+d2;
 }
 
 /* Interface class of face f of dielectric triangle t: the region across it
@@ -152,30 +211,13 @@ static int thin_film_children_valid_one(int e,const float *c)
 static int thin_film_round(int layers)
 {
     int *index=NULL,count=0,i,j,k,e,c,classes[TF_CLASSES],nclass=0,pass=0,splits=0,refused=0;
-    int nseg=0,segcap=0,levels_m=(3*layers+1)/2;
+    int nseg=0,levels_m=(3*layers+1)/2;
+    double max_thick=thin_film_max_thick_cm();
     struct tf_segment *seg=NULL;
     double *s=NULL; /* s[class*count + dielectric index], -1 = undefined */
     if(mode!=TWOD || layers<2)return 0;
     /* Interface segments of every class bounding the dielectric. */
-    memset(classes,0,sizeof(classes));
-    for(i=0;i<ne;i++) {
-        int f;
-        if(dead_tri(i) || !leaf(tri[i]) || !thin_film_dielectric(mat_reg(reg_tri(i))))continue;
-        for(f=0;f<num_face(i);f++) {
-            int cls=tf_face_class(i,f),pa,pb;
-            if(cls<0)continue;
-            if(nseg==segcap) {
-                segcap=segcap?2*segcap:256;
-                seg=realloc(seg,(size_t)segcap*sizeof(*seg));
-                if(!seg)panic("thin film conformity: out of memory");
-            }
-            pa=pt_nd(nd_face_ele(i,0,f));pb=pt_nd(nd_face_ele(i,1,f));
-            seg[nseg].x0=xcord(pa);seg[nseg].y0=ycord(pa);
-            seg[nseg].x1=xcord(pb);seg[nseg].y1=ycord(pb);
-            seg[nseg].cls=cls;classes[cls]=1;nseg++;
-        }
-    }
-    for(c=0;c<TF_CLASSES;c++)nclass+=classes[c];
+    nclass=tf_collect_segments(&seg,&nseg,classes);
     if(nclass<2){free(seg);return 0;}
     /* Film coordinates at every dielectric node. */
     index=malloc((size_t)nn*sizeof(int));
@@ -200,6 +242,13 @@ static int thin_film_round(int layers)
         for(c=0;c<TF_CLASSES;c++) if(classes[c]) {
             if(d[c]<d1){d2=d1;d1=d[c];c1=c;}
             else if(d[c]<d2)d2=d[c];
+        }
+        /* Only dielectric nodes inside a thin barrier (d1 + d2 <= max_thick)
+         * receive barrier coordinates.  Thick films (TEOS spacer, LOCOS field
+         * oxide) and single-reservoir S/D oxides are left untouched. */
+        if(max_thick>0.0 && d1+d2>max_thick) {
+            for(c=0;c<TF_CLASSES;c++) s[(size_t)c*count+index[i]]=-1;
+            continue;
         }
         for(c=0;c<TF_CLASSES;c++) {
             double other=c==c1?d2:d1,v=-1;
@@ -297,12 +346,18 @@ static int thin_film_round(int layers)
  * reaches within 20 rounds. Interior film chords are not bisected here on
  * purpose: they are flippable, and geom()'s Delaunay flip handles them. */
 #define TF_ENCROACH_ROUNDS 40
-static int thin_film_encroached(void)
+static int thin_film_encroached(int budget)
 {
     int round,total=0;
+    double max_thick=thin_film_max_thick_cm();
     for(round=0;round<TF_ENCROACH_ROUNDS;round++) {
-        int t,f,k,splits=0,ne0=ne,ned0=ned;
-        int *mark=calloc((size_t)(ned>0?ned:1),sizeof(int));
+        int t,f,k,splits=0,ne0=ne,ned0=ned,classes[TF_CLASSES],nseg=0,nclass;
+        struct tf_segment *seg=NULL;
+        int *mark;
+        if(budget>0 && total>=budget)break;
+        nclass=tf_collect_segments(&seg,&nseg,classes);
+        if(nclass<2){free(seg);break;}
+        mark=calloc((size_t)(ned>0?ned:1),sizeof(int));
         if(!mark)panic("thin film conformity: out of memory");
         /* (2026-12-02) sp_gredg appends triangles and edges: mark[] covers the edges of the round's
          * start only, so new ones (index >= ned0) were read and written out of bounds. */
@@ -310,7 +365,7 @@ static int thin_film_encroached(void)
             if(dead_tri(t) || !leaf(tri[t]) || !thin_film_dielectric(mat_reg(reg_tri(t))))continue;
             for(f=0;f<num_face(t);f++) {
                 int a,b,o,e=-1,newpt;
-                double ax,ay,bx,by,ox,oy,ux,uy,vx,vy,cosang;
+                double ax,ay,bx,by,ox,oy,ux,uy,vx,vy,cosang,cx,cy;
                 float c[MAXDIM]={0};
                 if(tf_face_class(t,f)<0)continue;
                 a=nd_face_ele(t,0,f);b=nd_face_ele(t,1,f);o=vert_tri(t,f);
@@ -319,11 +374,18 @@ static int thin_film_encroached(void)
                 ux=ax-ox;uy=ay-oy;vx=bx-ox;vy=by-oy;
                 cosang=(ux*vx+uy*vy)/(hypot(ux,uy)*hypot(vx,vy));
                 if(!(cosang < -0.0087))continue;          /* apex below 90.5 deg */
+                /* Only bisect interface edges that actually bound a thin barrier;
+                 * never chop LOCOS field-oxide or S/D screen-oxide interfaces. */
+                if(max_thick>0.0) {
+                    cx=(ax+bx+ox)/3.0;cy=(ay+by+oy)/3.0;
+                    if(tf_barrier_span(cx,cy,seg,nseg,classes)>max_thick)continue;
+                }
                 for(k=0;k<3;k++) {
                     int g=edg_ele(t,k);
                     if(g>=0 && ((nd_edg(g,0)==a && nd_edg(g,1)==b) || (nd_edg(g,0)==b && nd_edg(g,1)==a))) {e=g;break;}
                 }
                 if(e<0 || e>=ned0 || mark[e] || hypot(bx-ax,by-ay)<2*5e-8)continue;   /* halves stay above 5 A */
+                if(budget>0 && total+splits>=budget)continue;
                 c[0]=0.5*(ax+bx);c[1]=0.5*(ay+by);
                 if(!thin_film_children_valid(e,c))continue;
                 mark[e]=1;
@@ -332,6 +394,7 @@ static int thin_film_encroached(void)
             }
         }
         free(mark);
+        free(seg);
         if(!splits)break;
         bd_connect("thin film interface conformity");
         total+=splits;
@@ -341,34 +404,19 @@ static int thin_film_encroached(void)
     return total;
 }
 
-/* Delaunay flips after insertion can reconnect two levels directly. Recompute
- * the coordinates on the refined mesh and repeat; each round inserts at most
- * K-1 points per offending edge, and rounds are capped.
- *
- * (2026-12-02, barrier layering) The construction must reach its fixed point
- * in ONE call.  It used to stop after 3 level rounds and one encroachment
- * pass; the interface points that pass inserted made new chords across the
- * levels, so the next diffuse statement refined again (barrier test, one-layer
- * oxide: 395 points at the first anneal, 1692 at the second, 2166 at the
- * third, 2170 from the fourth on; grown oxide 580 -> 2078 -> 2302).  Every
- * point gets the linear interpolant of its edge, and across a film that is
- * not yet resolved that interpolant is not the barrier profile: P enters a
- * gate oxide from the poly side with an exponential-like decay, the chord
- * interpolant carries the poly-side value linearly to the channel side, i.e.
- * moves dopant across a large part of the film in one step.  Refining after
- * the first anneal (P already at the oxide) did that twice, and the slow oxide
- * kept the excess: final P 3-4e18 at a third of the film from the channel
- * instead of ~8e17, varying laterally with the refinement history, and
- * 13-31x the exact P dose in Si.  Columns layered at the first anneal (no P in
- * the oxide yet) match the exact reference.  Sweeps (level rounds, then the
- * interface pass) now repeat until a sweep's level rounds insert nothing:
- * the state every later call would find, so the film is refined once, at the
- * first non-oxidizing anneal after it became a barrier between two
- * reservoirs, and later calls change nothing (idempotent). */
 #define TF_SWEEPS 12
 int thin_film_conform(int layers)
 {
     int sweep,round,splits,total=0,settled=0;
+    const char *mpe=getenv("SUPREM4_MAX_POINTS");
+    int max_pts=(mpe && *mpe)?atoi(mpe):25000;
+    int budget=0;
+    /* Cap encroachment splits so an unstructured film can never exceed the global
+     * point ceiling (small standalone decks like the barrier test stay unbounded). */
+    if(max_pts>0 && np>4000) {
+        int room=max_pts-np;
+        budget=room>1000?room/2:500;
+    }
     for(sweep=0;sweep<TF_SWEEPS;sweep++) {
         int inserted=0;
         for(round=0;round<3;round++) {
@@ -377,7 +425,16 @@ int thin_film_conform(int layers)
             if(!splits)break;
         }
         if(!inserted){settled=1;break;}
-        total+=inserted+thin_film_encroached();
+        total+=inserted;
+        {
+            int rem=budget>0?(budget>total?budget-total:0):0;
+            if(budget<=0 || rem>0) total+=thin_film_encroached(rem);
+        }
+        if(budget>0 && total>=budget) {
+            fprintf(stderr,"[thin-film] point budget reached (%d splits, np=%d, max=%d)\n",total,np,max_pts);
+            settled=1;
+            break;
+        }
     }
     if(!settled)
         fprintf(stderr,"[thin-film] layering not settled after %d sweeps (%d points): the next anneal refines "

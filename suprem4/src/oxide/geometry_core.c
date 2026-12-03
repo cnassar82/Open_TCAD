@@ -464,7 +464,7 @@ static int regrid_now(double coarsen, const char *why)
     msg[0] = 0;
     rc = suprem_core_regrid(in, out, rg_hmax, rg_scale, rg_decades, coarsen, rg_hgrad, rg_hmin, msg, (int)sizeof msg);
     unlink(in);
-    if (rc < 0) {
+    if (rc <= 0) {
 	fprintf(stderr, "%s %d: %s; keeping SUPREM's mesh\n", why, calls, msg);
 	return 0;
     }

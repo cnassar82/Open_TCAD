@@ -75,10 +75,19 @@ class SizeField {
     // Grading is left to the mesher (hgrad).  Returns the number of non-silicon points sized.
     int rebuild_material_aware(double decades, double si_floor, double across, double film_floor, double film_thin = 0.02,
                                double si_surface = 0.005);
+    // Analytic Euler estimate of the 2D vertex count an isotropic mesh with this size field
+    // will generate: 0.5 * sum(Area / (sqrt(3)/4 * h^2)) + 0.5 * sum(L_bnd / h_bnd).
+    double estimate_points() const;
+    // Smoothly coarsen this size field so estimate_points() <= max_points.  Thick non-silicon
+    // regions and deep bulk silicon coarsen first; thin dielectric barriers and silicon
+    // interfaces are preserved unless a uniform fallback is still needed.  Returns the
+    // effective coarsening multiplier applied (1.0 when already within budget).
+    double enforce_point_budget(double max_points);
     double hmin() const { return hmin_; }
     double hmax() const { return hmax_; }
 
   private:
+    double estimate_points_for(const std::vector<double> &sz) const;
     const Mesh &m_;
     TriangleLocator loc_;
     std::vector<double> size_;     // per point

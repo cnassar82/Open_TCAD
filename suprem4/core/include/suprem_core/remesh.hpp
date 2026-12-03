@@ -58,9 +58,11 @@ struct RemeshOptions {
     double si_surface = 0.005;        // material-aware: largest silicon size on interfaces / the exposed surface (um)
     double si_floor = 0.002;          // material-aware: smallest silicon size when no solution_floor is given (um)
     double film_threshold = 0.04;     // um
+    bool film_barriers_only = false;  // true: project only thin dielectric barriers (SiO2/OxNi) between two semiconductor regions
     int film_layers = 2;              // layers across a film ...
     double film_min_layer = 0.002;    // ... each at least this thick (um)
     double film_max_angle = 100;      // deg: film triangles above this are left to Mmg
+    double max_points = 0;            // > 0: analytic global point budget enforced on the size field before meshing
     double conform_angle = 90.5;      // deg: M1.4 conforming pass (no negative box coupling)
     double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     int mmg_passes = 2;
