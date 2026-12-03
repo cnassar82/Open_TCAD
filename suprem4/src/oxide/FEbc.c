@@ -405,9 +405,13 @@ clear_bc()
     int in, *k, *kk; FEnd_typ *an;
     double *j, *jj;
 
+    extern int FEwarm_start;
     for (in=0; in < FEnn; in++) {
 	an = FEnd[ in];
-	for (j = an->sol, jj=j+FEdf; j < jj; ) *j++ = 0;
+	/* (2026-12-02) FEconvert loaded the previous flow as a warm start (FEwarm_start): zeroing it here
+	 * made every "warm" solve start from zero at lambda = 1 and fall back to the full continuation */
+	if (!FEwarm_start)
+	    for (j = an->sol, jj=j+FEdf; j < jj; ) *j++ = 0;
 	for (j = an->bc,  jj=j+FEdf; j < jj; ) *j++ = 0;
 	for (k = an->fixity, kk=k+FEdf; k < kk; )  *k++ = 0;
     }

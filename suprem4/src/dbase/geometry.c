@@ -62,6 +62,9 @@ char *when;
     }
 
     if (flip()) UpdateSymbolic++;
+    /* (2026-12-02) t was left at ne by the loop above, so this pass never ran; geometry was only
+     * computed lazily in ehed_tri. */
+    t = 0;
     while( done_tri(t) ) {
 	do_geom(t);
 	next_tri(t);
@@ -360,22 +363,32 @@ seg_geom( ie )
  ************************************************************************/
 repair_obtuse ()
 {
-    int e, nt, it;
+    int e, nt, it, m, fixed, rounds = 0;
 
-    /*scan the edges for those that have negative coupling*/
-    for(e = 0; e < ned; e++) {
-	if ( cpl_edg(e) < 0.0 ) {
-	    /*fixing the sucker*/
-	    for(it = 0; it < num_tri_edg(e); it++) {
-		nt = tri_edg(e,it);
-		if ( tri[ nt]->ehed[ ewhich(nt,e) ] < 0 ) {
-		    set( tri[ nt ], CHPFIX );
-		    chp_fix( nt );
+    /* (2026-12-02) chp_fix rewrites the couplings of all three sides of a triangle (the obtuse side
+     * to 0, the two legs from 0.5 cot ~ L/4h to 0.5 tan ~ h/L).  Only the offending edge's cached cpl
+     * used to be refreshed, so the legs kept couplings up to (L/2h)^2 too large: a short circuit across
+     * thin obtuse films (RIT gate barrier: 16-layer oxide 23x the exact P dose in Si, now 1.0x).
+     * With the legs corrected, a neighbouring obtuse triangle whose negative contribution was masked by
+     * the stale leg can turn that edge negative, so the repair cascades until no edge coupling is
+     * negative.  It terminates: a fixed triangle has no negative coupling and is fixed only once. */
+    do {
+	fixed = 0;
+	for(e = 0; e < ned; e++) {
+	    if ( cpl_edg(e) < 0.0 ) {
+		for(it = 0; it < num_tri_edg(e); it++) {
+		    nt = tri_edg(e,it);
+		    if ( !ask(tri[nt], CHPFIX) && tri[ nt]->ehed[ ewhich(nt,e) ] < 0 ) {
+			set( tri[ nt ], CHPFIX );
+			chp_fix( nt );
+			fixed++;
+			for(m = 0; m < num_edge(nt); m++)
+			    edg[edg_ele(nt, m)]->cpl = gimme_ehed( edg_ele(nt, m) );
+		    }
 		}
 	    }
-	    edg[e]->cpl = gimme_ehed( e );
 	}
-    }
+    } while ( fixed && ++rounds < 1000 );
 }
 
 

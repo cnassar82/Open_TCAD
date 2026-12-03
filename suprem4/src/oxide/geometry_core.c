@@ -103,6 +103,17 @@ int geometry_core_enabled(void)
 }
 
 /* Returns 1 when the mesh was replaced (the caller must refactor). */
+/* SUPREM4_CORE_DUMP_EVERY=N: keep every N-th input as core_in_<call>.str (diagnosis); else remove it */
+static void core_keep_input(const char *in, int calls)
+{
+    int every = (int)env_double("SUPREM4_CORE_DUMP_EVERY", 0);
+    if (every > 0 && calls % every == 0) {
+	char keep[64];
+	snprintf(keep, sizeof keep, "core_in_%05d.str", calls);
+	if (rename(in, keep) != 0) unlink(in);
+    } else unlink(in);
+}
+
 int geometry_core_step(void)
 {
     static int calls = 0, warned = 0;
@@ -152,21 +163,15 @@ int geometry_core_step(void)
     if (suprem_core_set_param) suprem_core_set_param("oxide_grid_um", 1e4 * oxide_grid);
     rc = suprem_core_oxidation_check(in, out, env_double("SUPREM4_CORE_EVENT_DELTA", env_double("SUPREM4_CORE_DELTA", 1e-3)),
 				     env_double("SUPREM4_CORE_MIN_COUPLING", -0.5), force, msg, (int)sizeof msg);
-    {   /* SUPREM4_CORE_DUMP_EVERY=N: keep every N-th input as core_in_<call>.str (diagnosis) */
-	int every = (int)env_double("SUPREM4_CORE_DUMP_EVERY", 0);
-	if (every > 0 && calls % every == 0) {
-	    char keep[64];
-	    snprintf(keep, sizeof keep, "core_in_%05d.str", calls);
-	    if (rename(in, keep) != 0) unlink(in);
-	} else unlink(in);
-    }
+    /* the input mesh stays on disk until the reloaded mesh passes SUPREM's embedding check: a
+     * failing reload is rolled back to it (2026-12-02); core_keep_input disposes of it */
     double t2 = prof_now();
     prof_core_run += t2 - t1;
-    if (rc < 0) {
-	fprintf(stderr, "[geometry-core] call %d: %s; continuing with the current mesh\n", calls, msg);
+    if (rc <= 0) {
+	core_keep_input(in, calls);
+	if (rc < 0) fprintf(stderr, "[geometry-core] call %d: %s; continuing with the current mesh\n", calls, msg);
 	return 0;
     }
-    if (rc == 0) return 0;
     if (ig2_read(out, 0, 1.0) < 0) panic("geometry core: cannot reload the regenerated mesh");
     create_db(nn == 0);
     unlink(out);
@@ -188,8 +193,20 @@ int geometry_core_step(void)
 		for (j = 0; j < 3; j++) fprintf(stderr, " (%.7f,%.7f)", 1e4 * xcord(pt_nd(vert_tri(bad, j))), 1e4 * ycord(pt_nd(vert_tri(bad, j))));
 	    fprintf(stderr, "\n");
 	    if (getenv("SUPREM4_CORE_KEEP_BAD")) ig2_write("core_embedding_fail.str", 0, 1.0);
+	    /* (2026-12-02) never hand SUPREM an overlapping mesh: roll back to the input mesh */
+	    if (ig2_read(in, 0, 1.0) < 0) panic("geometry core: cannot restore the mesh after a failed embedding check");
+	    create_db(nn == 0);
+	    if (xv >= 0 && yv >= 0)
+		for (i = 0; i < nn; i++) {
+		    nd[i]->sol[MAXIMP - 5] = nd[i]->sol[xv];
+		    nd[i]->sol[MAXIMP - 6] = nd[i]->sol[yv];
+		}
+	    fprintf(stderr, "[geometry-core] call %d: rolled back to the mesh before the call\n", calls);
+	    core_keep_input(in, calls);
+	    return 0;
 	}
     }
+    core_keep_input(in, calls);
     return 1;
 }
 

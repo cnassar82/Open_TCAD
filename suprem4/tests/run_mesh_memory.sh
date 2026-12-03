@@ -8,6 +8,6 @@ trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
     -I "$root/src/include" "$root/tests/mesh_memory.c" \
     "$root/src/dbase/kill_node.c" "$root/src/geom/tnabor.c" \
     "$root/src/dbase/list.c" \
-    "$root/src/dbase/neigh.c" \
+    "$root/src/dbase/neigh.c" "$root/src/geom/misc.c" \
     -Wl,--gc-sections -Wl,--wrap=realloc -lm -o "$test_dir/mesh_memory"
 "$test_dir/mesh_memory"

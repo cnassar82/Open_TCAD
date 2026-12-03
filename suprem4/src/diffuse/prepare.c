@@ -54,9 +54,11 @@ init_diffuse()
 
     /*if we need to, initialize velocity*/
     if ( vx != -1 ) {
+	extern void ResetFuse(void);
 	for(i = 0; i < nn; i++)
 	    nd[i]->sol[vx] = nd[i]->sol[vy] = 0.0;
 	point_vel();
+	ResetFuse();   /* the zeroed field must be re-solved (oxide/oxide_vel.c) */
     }
 
     /*alloacate some area*/

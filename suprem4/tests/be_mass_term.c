@@ -10,6 +10,9 @@
 #include "impurity.h"
 #include "matrix.h"
 int time_val();
+/* phosphorus interface trap (diffuse/Phosphorus.c): off in this test */
+double p_trap_max = 0.0;
+void P_trap_time() {}
 int main(void)
 {
  struct call_str call={0};

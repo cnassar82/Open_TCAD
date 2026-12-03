@@ -261,6 +261,8 @@ struct par_str *param;
     char *sfile;
     int imp, impa, sol, r;
     double conc, space;
+    static float *old_pts = NULL;   /* pre-deposit points of the deposited material (core path) */
+    static int old_pts_n = 0;
     double temp, pressure;
     int oldnn = nn;
     double *construction=NULL;
@@ -320,7 +322,19 @@ struct par_str *param;
                 for (j = 0; j < nl; j++) if (ln[j].y < top) top = ln[j].y;
                 need += 0.05e-4;   /* 0.05 um above the line everywhere */
                 planar_depth++;
-                snprintf(cmd, sizeof cmd, "deposit %s thick=%.6g divisions=%d", name, need * 1e4, ndiv > 0 ? ndiv : 1);
+                {   /* (2026-12-02) keep the film's doping and spacing (they were dropped) */
+                    static const char *dop[] = {"arsenic","phosphorus","antimony","boron","gallium",NULL};
+                    char extra[128] = "";
+                    int d;
+                    for (d = 0; dop[d]; d++)
+                        if (get_bool(param, (char *)dop[d])) {
+                            snprintf(extra, sizeof extra, " %s conc=%.9g", dop[d], get_float(param, "concentrat"));
+                            break;
+                        }
+                    if (is_specified(param, "space"))
+                        snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " space=%.9g", get_float(param, "space"));
+                    snprintf(cmd, sizeof cmd, "deposit %s thick=%.6g divisions=%d%s", name, need * 1e4, ndiv > 0 ? ndiv : 1, extra);
+                }
                 do_str(cmd);
                 snprintf(cmd, sizeof cmd, "etch %s start x=%.9g y=%.9g", name, ln[0].x * 1e4, top * 1e4 - 10);
                 do_str(cmd);
@@ -388,21 +402,36 @@ struct par_str *param;
         int ri = geometry_core_silicide_init();
         geometry_core_silicide_titanium(thick * 1e4 - (ri > 0 ? 0.002 / 2.43 : 0.0));
     }
+    /*get the concentration (2026-12-02: before the core path, which jumped over it and doped the
+     *film with an uninitialized value)*/
+    conc = get_float( param, "concentrat" );
+
     if (!sfile && mode == TWOD) {
         extern int geometry_core_polygon_deposit(int, double, double, int);
-        int fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);
+        /* points already carrying the deposited material: if the core merges the film into an
+         * existing region of that material, only the new film's nodes may be doped */
+        int k, fr;
+        old_pts_n = 0;
+        if (imp > 0) {
+            old_pts = salloc(float, 2 * (nn + 1));
+            for (k = 0; k < nn; k++)
+                if (mat_nd(k) == mater) {
+                    old_pts[2*old_pts_n] = cordinate(pt_nd(k), 0);
+                    old_pts[2*old_pts_n+1] = cordinate(pt_nd(k), 1);
+                    old_pts_n++;
+                }
+        }
+        fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);
         if (fr >= 0) {
             r = fr;
             process_surface_clear();
             goto film_built;
         }
+        if (old_pts) { free(old_pts); old_pts = NULL; old_pts_n = 0; }
     }
 
     /*make a new region*/
     r = mk_reg( mater );
-
-    /*get the concentration*/
-    conc = get_float( param, "concentrat" );
 
     /*generate the line of the surface*/
     nump = find_surf( &p );
@@ -483,9 +512,15 @@ film_built:
 	}
 
 	sol = imptosol[imp];
-	for(i = 0; i < num_nd_reg(r); i++)
-	    set_sol_nd( nd_reg(r,i), sol, conc );
+	for(i = 0; i < num_nd_reg(r); i++) {
+	    int k, old = 0, n = nd_reg(r,i);
+	    float x = cordinate(pt_nd(n), 0), y = cordinate(pt_nd(n), 1);
+	    for (k = 0; k < old_pts_n && !old; k++)
+		old = old_pts[2*k] == x && old_pts[2*k+1] == y;
+	    if (!old) set_sol_nd( n, sol, conc );
+	}
     }
+    if (old_pts) { free(old_pts); old_pts = NULL; old_pts_n = 0; }
 
 
     /*make sure things are okey-dokey*/

@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <functional>
+#include <tuple>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -788,8 +790,9 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             if (L2 <= 0) continue;
             const double L = std::sqrt(L2);
             std::vector<std::pair<double, int>> on;
-            const int64_t x0 = (int64_t)std::floor(std::min(A.x, B.x) / cs), x1 = (int64_t)std::floor(std::max(A.x, B.x) / cs);
-            const int64_t y0 = (int64_t)std::floor(std::min(A.y, B.y) / cs), y1 = (int64_t)std::floor(std::max(A.y, B.y) / cs);
+            const double pad = 1e-6;   // (2026-12-02) cells padded by the on-edge tolerance
+            const int64_t x0 = (int64_t)std::floor((std::min(A.x, B.x) - pad) / cs), x1 = (int64_t)std::floor((std::max(A.x, B.x) + pad) / cs);
+            const int64_t y0 = (int64_t)std::floor((std::min(A.y, B.y) - pad) / cs), y1 = (int64_t)std::floor((std::max(A.y, B.y) + pad) / cs);
             for (int64_t ix = x0; ix <= x1; ++ix)
                 for (int64_t iy = y0; iy <= y1; ++iy) {
                     auto it = cell.find(ckey(ix, iy));
@@ -1302,6 +1305,9 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
     // T-junctions (audit R1): a film vertex on an old exposed edge (where the coat outline
     // meets the surface away from an old vertex: domain sides, closings) splits the old
     // triangle there; otherwise film and structure overlap at the boundary
+    // (2026-12-02, audit C1) a T-junction vertex q splits an old edge (a, b): the old material gets a
+    // node at q, whose values are interpolated along (a, b) below (it started at zero for every field)
+    std::map<int, std::tuple<int, int, double>> tjunction;
     {
         const int nold_pts = (int)m.point.size();
         std::unordered_set<uint64_t> surface;   // the structure's exposed edges, updated by splits
@@ -1326,8 +1332,10 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
                     if (L2 <= 0) continue;
                     const double L = std::sqrt(L2);
                     std::vector<std::pair<double, int>> on;
-                    const int64_t x0 = (int64_t)std::floor(std::min(A.x, B.x) / cs), x1 = (int64_t)std::floor(std::max(A.x, B.x) / cs);
-                    const int64_t y0 = (int64_t)std::floor(std::min(A.y, B.y) / cs), y1 = (int64_t)std::floor(std::max(A.y, B.y) / cs);
+                    // (2026-12-02) cells padded by the on-edge tolerance: a point within it of the edge can sit
+                    // in the next cell when the edge runs along a cell boundary
+                    const int64_t x0 = (int64_t)std::floor((std::min(A.x, B.x) - 1e-6) / cs), x1 = (int64_t)std::floor((std::max(A.x, B.x) + 1e-6) / cs);
+                    const int64_t y0 = (int64_t)std::floor((std::min(A.y, B.y) - 1e-6) / cs), y1 = (int64_t)std::floor((std::max(A.y, B.y) + 1e-6) / cs);
                     for (int64_t ix = x0; ix <= x1; ++ix)
                         for (int64_t iy = y0; iy <= y1; ++iy) {
                             auto it = cell.find({ix, iy});
@@ -1342,6 +1350,19 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
                         }
                     if (on.empty()) continue;
                     std::sort(on.begin(), on.end());
+                    {   // the fan must stay positively oriented, else leave this edge alone
+                        bool okfan = true;
+                        int prev = a;
+                        for (size_t k = 0; k <= on.size() && okfan; ++k) {
+                            const int nxt = k < on.size() ? on[k].second : b;
+                            const Point &P = out.point[prev], &Q = out.point[nxt], &C = out.point[c];
+                            okfan = (Q.x - P.x) * (C.y - P.y) - (Q.y - P.y) * (C.x - P.x) > 0;
+                            prev = nxt;
+                        }
+                        if (!okfan) continue;
+                    }
+                    for (auto &e : on)
+                        if (!tjunction.count(e.second)) tjunction[e.second] = {a, b, e.first};
                     std::vector<int> chain{a};
                     for (auto &e : on) chain.push_back(e.second);
                     chain.push_back(b);
@@ -1511,10 +1532,32 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
         for (auto &[p, k] : pm) { Node n; n.point = p; n.material = k; n.value.assign(m.species.size(), 0.0); out.node.push_back(n); }
         out.rebuild_index();
     }
-    // old nodes keep their values; new nodes (the film, and new gas nodes) start at zero
+    // old nodes keep their values; new nodes (the film, and new gas nodes) start at zero, except
+    // old-material nodes at T-junction vertices, interpolated along the split old edge
     for (Node &n : out.node) {
         const int o = n.point < (int)m.point.size() ? m.node_at(n.point, n.material) : -1;
-        if (o >= 0) n.value = m.node[o].value;
+        if (o >= 0) { n.value = m.node[o].value; continue; }
+        if (!tjunction.count(n.point)) continue;
+        // values at a point of the old material: an old node, or a T-junction resolved along its
+        // (possibly already split) parent edge
+        std::function<bool(int, std::vector<double> &, int)> value_at = [&](int p, std::vector<double> &v, int depth) {
+            if (p < (int)m.point.size()) {
+                const int o2 = m.node_at(p, n.material);
+                if (o2 < 0) return false;
+                v = m.node[o2].value;
+                return true;
+            }
+            auto it = tjunction.find(p);
+            if (it == tjunction.end() || depth > 64) return false;
+            const auto [a, b, t] = it->second;
+            std::vector<double> va, vb;
+            if (!value_at(a, va, depth + 1) || !value_at(b, vb, depth + 1)) return false;
+            v.resize(va.size());
+            for (size_t k = 0; k < va.size(); ++k) v[k] = (1 - t) * va[k] + t * vb[k];
+            return true;
+        };
+        std::vector<double> v;
+        if (value_at(n.point, v, 0) && v.size() == n.value.size()) n.value = v;
     }
     // the film's region after the region split / renumbering: the region of the first
     // film triangle (they follow the old ones)

@@ -250,7 +250,12 @@ SupremCheck check_suprem(const Mesh &m, size_t max_reports)
         bool bad = false;
         for (const auto &e : be) {
             degree[e.first]++; degree[e.second]++;
-            if (!next.insert({e.first, e.second}).second) bad = true;
+            if (!next.insert({e.first, e.second}).second) {
+                // (2026-12-02) two border edges leave the same point: report it (it was flagged
+                // silently and the loop checks below were skipped, so the mesh passed)
+                if (!bad) report(r.loops, id + " border leaves point " + std::to_string(e.first + 1) + " " + um(m, e.first) + " twice");
+                bad = true;
+            }
         }
         for (const auto &d : degree)
             if (d.second != 2) {

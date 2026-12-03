@@ -487,7 +487,8 @@ double **update;
 		if ( tmp > 1.0 ) tmp = 1.0;
 
 		vars[si][j] = tmp;
-		tmp = update[si][j] / (LTE[imp] * vars[si][j] + ABE[imp]);
+		/* (2026-12-02) |Psi|: the potential is signed and LTE*Psi + ABE vanished at Psi = -ABE/LTE */
+		tmp = update[si][j] / (LTE[imp] * fabs(vars[si][j]) + ABE[imp]);
 
 		/*norm calculation*/
 		if ( tmp > nm[si] )

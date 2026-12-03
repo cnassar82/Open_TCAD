@@ -201,8 +201,8 @@ extern int mk_ele_pt();
 
 /*for looping....*/
 #define done_tri(A)	A < ne
-#define next_tri(A)	for(A++; (A < ne) && (tri[A]->son != NO_TRIANGLE) && \
-				 (dead_tri(A)); A++)
+#define next_tri(A)	for(A++; (A < ne) && ((tri[A]->son != NO_TRIANGLE) || \
+				 (dead_tri(A))); A++)
 
 /*vertex functions*/
 #define num_vert(A)		nvrt
@@ -276,7 +276,7 @@ extern mk_edg();
 #define add_skel_edg(A,B)	add_list(&(edg[A]->skel), B)
 #define sub_skel_edg(A,B)	sub_list(&(edg[A]->skel), B)
 #define is_border(A)	((num_tri_edg(A) == 1) || \
-		(reg_tri(tri_edg(e,0)) != (reg_tri(tri_edg(e,1)))))
+		(reg_tri(tri_edg(A,0)) != (reg_tri(tri_edg(A,1)))))
 
 #define dead_edg(N)  ask(edg[N], KILL_ME)
 #define fing_edg(N)  set(edg[N], KILL_ME); need_waste = TRUE; edge_dirty = TRUE
@@ -290,7 +290,7 @@ extern mk_reg();
 #define num_edg_reg(A)	reg[A]->edg.num
 #define edg_reg(A,B)	reg[A]->edg.list[B]
 #define add_edg_reg(A,B)	add_list(&(reg[A]->edg), B)
-#define sub_edg_reg(A,B)	add_list(&(reg[A]->edg), B)
+#define sub_edg_reg(A,B)	sub_list(&(reg[A]->edg), B)
 
 #define num_bnd_reg(A)	reg[A]->fac.num
 #define add_bnd_reg(A,B,C)		add_list(&(reg[A]->fac), (B<<4)|(C&0x0F))

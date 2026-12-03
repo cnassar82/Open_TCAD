@@ -17,6 +17,8 @@
 /*   Last Modification : 7/3/91 10:50:12 */
 
 #include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
 #include <stdlib.h>
 #include <math.h>
 #ifdef ALLIANT
@@ -384,8 +386,23 @@ double *oarea;
     cs.l = tm_l;
     cs.loff = tm_loff;
 
-    /*now call the real solve routine*/
-    do_setup( rhsnm );
+    /* (2026-12-02) cs.new aliases old here: the time terms of pseudo species (P_trap_time, Itime_val
+     * for {311}/BCLI) write their stage value into cs->new, i.e. into the OLD state, equilibrating the
+     * trapped/bound inventory before the step without taking it from the dopant or the interstitials.
+     * Evaluate on the old state but restore every pseudo species afterwards. */
+    {
+	double *saved[MAXIMP];
+	int k;
+	for(k = 0; k < n_imp; k++) {
+	    saved[k] = NULL;
+	    if ( !IS_PSEUDO(soltoimp[k]) || old[k] == NULL ) continue;
+	    saved[k] = (double *) malloc( (nn + 1) * sizeof(double) );
+	    if ( saved[k] ) memcpy( saved[k], old[k], nn * sizeof(double) );
+	}
+	do_setup( rhsnm );
+	for(k = 0; k < n_imp; k++)
+	    if ( saved[k] ) { memcpy( old[k], saved[k], nn * sizeof(double) ); free( saved[k] ); }
+    }
 
     for(i = 0; i < tm_nsol; i++) {
 	si = tm_sol[i];

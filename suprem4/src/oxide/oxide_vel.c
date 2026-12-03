@@ -157,7 +157,11 @@ Onvel( io, vel)
 
 /*-----------------NeedNewFlow()--------------------------------------
  *----------------------------------------------------------------------*/
-static float fuse=0.0;
+/* (2026-12-02) double, and reset by init_diffuse (ResetFuse): a float stalled total >= fuse on long
+ * anneals, and a fuse left from the previous diffuse skipped the flow solve after init_diffuse had
+ * zeroed the velocities (diffuse ... continue) */
+static double fuse=0.0;
+void ResetFuse(void) { fuse = 0.0; }
 NeedNewFlow( )
 {
     /* If it's the first step, or if we've passed the time marker: */

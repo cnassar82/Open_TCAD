@@ -225,6 +225,9 @@ static void test_list_failure()
     list.num = list.all = 0;
 }
 
+/* kill_node.c writes a diagnostic structure on failure (mesh/ig2_meshio.c): not needed here */
+int ig2_write() { return 0; }
+
 int main()
 {
     int i;

@@ -103,7 +103,28 @@ static int thin_film_interior(int e)
 }
 
 /* Would splitting edge e at c leave every child triangle positive? */
+static int thin_film_children_valid_one(int e,const float *c);
+/* The partner of edge e: the edge joining the same two points through other nodes (the adjacent
+ * material), which sp_gredg splits at the same point (refine/sp_edge.c). */
+static int thin_film_partner_edge(int e)
+{
+    int i,j,p1=pt_edg(e,0),p2=pt_edg(e,1),n1=nd_edg(e,0),tn,et;
+    for(i=0;i<num_nd(p1);i++) {
+        if((tn=nd_pt(p1,i))==n1)continue;
+        for(j=0;j<num_edge_nd(tn);j++) {
+            et=edge_nd(tn,j);
+            if(pt_edg(et,(pt_edg(et,0)==p1)?1:0)==p2)return et;
+        }
+    }
+    return -1;
+}
+/* (2026-12-02) Both the dielectric edge and its partner are split: check the children on both sides. */
 static int thin_film_children_valid(int e,const float *c)
+{
+    int o=thin_film_partner_edge(e);
+    return thin_film_children_valid_one(e,c) && (o<0 || thin_film_children_valid_one(o,c));
+}
+static int thin_film_children_valid_one(int e,const float *c)
 {
     int k,j,t,a,b,child;
     float v[3][MAXDIM];
@@ -226,10 +247,14 @@ static int thin_film_round(int layers)
                 double tmp=levels[j];levels[j]=levels[j-1];levels[j-1]=tmp;
             }
             ax=xcord(pt_nd(a));ay=ycord(pt_nd(a));bx=xcord(pt_nd(b));by=ycord(pt_nd(b));
+            {
+            double last_t=1.0;   /* splits run from the far end (t = 1) towards a */
             for(q=0;q<nlev;q++) {
                 float point_c[MAXDIM]={0};
                 int point,node,end=nd_edg(e,1);
-                if(q && levels[q]>levels[q-1]-1e-6)continue; /* coincident levels */
+                /* (2026-12-02) crossings of different classes closer than TF_TMIN to the previous
+                 * accepted split (or to the far end) would make near-duplicate points: skip them. */
+                if(last_t-levels[q]<TF_TMIN)continue;
                 point_c[0]=ax+levels[q]*(bx-ax);point_c[1]=ay+levels[q]*(by-ay);
                 if((point_c[0]==xcord(pt_nd(a)) && point_c[1]==ycord(pt_nd(a))) ||
                    (point_c[0]==xcord(pt_nd(end)) && point_c[1]==ycord(pt_nd(end))) ||
@@ -238,6 +263,8 @@ static int thin_film_round(int layers)
                 node=node_mat(nd_pt(point,0),mat_nd(a));
                 if(node<0)panic("thin film conformity: split lost its dielectric node");
                 splits++;
+                last_t=levels[q];
+            }
             }
         }
         free(levels);
@@ -263,10 +290,12 @@ static int thin_film_encroached(void)
 {
     int round,total=0;
     for(round=0;round<6;round++) {
-        int t,f,k,splits=0;
+        int t,f,k,splits=0,ne0=ne,ned0=ned;
         int *mark=calloc((size_t)(ned>0?ned:1),sizeof(int));
         if(!mark)panic("thin film conformity: out of memory");
-        for(t=0;t<ne;t++) {
+        /* (2026-12-02) sp_gredg appends triangles and edges: mark[] covers the edges of the round's
+         * start only, so new ones (index >= ned0) were read and written out of bounds. */
+        for(t=0;t<ne0;t++) {
             if(dead_tri(t) || !leaf(tri[t]) || !thin_film_dielectric(mat_reg(reg_tri(t))))continue;
             for(f=0;f<num_face(t);f++) {
                 int a,b,o,e=-1,newpt;
@@ -283,7 +312,7 @@ static int thin_film_encroached(void)
                     int g=edg_ele(t,k);
                     if(g>=0 && ((nd_edg(g,0)==a && nd_edg(g,1)==b) || (nd_edg(g,0)==b && nd_edg(g,1)==a))) {e=g;break;}
                 }
-                if(e<0 || mark[e] || hypot(bx-ax,by-ay)<2*5e-8)continue;   /* halves stay above 5 A */
+                if(e<0 || e>=ned0 || mark[e] || hypot(bx-ax,by-ay)<2*5e-8)continue;   /* halves stay above 5 A */
                 c[0]=0.5*(ax+bx);c[1]=0.5*(ay+by);
                 if(!thin_film_children_valid(e,c))continue;
                 mark[e]=1;

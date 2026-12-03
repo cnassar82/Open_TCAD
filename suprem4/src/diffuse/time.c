@@ -199,8 +199,9 @@ int compute;	/*flag for computing the comparison*/
 	    sk = tm_sol[k];
 	    for(i = 0; i < nn; i++) {
 		if ( oarea[i] != 0.0 ) {
+		    /* (2026-12-02) magnitudes: signed solutions (Psi) made the denominator vanish */
 		    Kt = (new[sk][i] - mid[sk][i]) /
-			 (LTE[soltoimp[sk]] * new[sk][i] + ABE[soltoimp[sk]]);
+			 (LTE[soltoimp[sk]] * fmax(fabs(new[sk][i]), fabs(mid[sk][i])) + ABE[soltoimp[sk]]);
                     if (!isfinite(Kt)) goto failed;
 		    nm += Kt * Kt;
 		}
