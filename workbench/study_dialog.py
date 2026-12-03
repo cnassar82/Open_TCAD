@@ -12,7 +12,7 @@ from electrical_wizard import ElectricalWizard
 from implant_study import MARKER, OUTPUT, factor_source, flow_cases, test_entries, validate_project
 from measurements import response_recipe
 from runner import factors
-from ui_theme import code_widget, style_table
+from ui_theme import code_widget, fit_window, px, style_table
 
 LOAD_CARD = re.compile(r"""^[ \t]*structure[ \t]+infile[ \t]*=[ \t]*(?:"([^"]+)"|'([^']+)'|([^\s#]+))[ \t]*(?:#.*)?$""",
                        re.I | re.M)
@@ -48,16 +48,15 @@ class StudyDialog:
 
         win = self.window = tk.Toplevel(app.root)
         win.title("Process-to-device DOE")
-        win.geometry("910x680")
-        win.minsize(705, 520)
+        fit_window(win, 910, 680, 705, 520)
         win.transient(app.root)
         win.grab_set()
-        body = ttk.Frame(win, padding=14)
+        body = ttk.Frame(win, padding=px(14))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="Process-to-device DOE", style="Title.TLabel").pack(anchor="w")
         tabs = ttk.Notebook(body)
-        tabs.pack(fill="both", expand=True, pady=(9, 8))
-        setup = ttk.Frame(tabs, padding=10)
+        tabs.pack(fill="both", expand=True, pady=px(9, 8))
+        setup = ttk.Frame(tabs, padding=px(10))
         tabs.add(setup, text="1  Process inputs")
         self.checkpoint = tk.StringVar(win, value=project.get("checkpoint", checkpoint))
         self.contact_label = tk.StringVar(win)
@@ -66,17 +65,17 @@ class StudyDialog:
             ("Starting .str (optional)", self.checkpoint, self.choose_checkpoint),
             ("Contact map", self.contact_label, self.choose_contacts),
         )):
-            ttk.Label(setup, text=label).grid(row=i, column=0, sticky="w", pady=6)
-            ttk.Entry(setup, textvariable=var, state="readonly").grid(row=i, column=1, sticky="ew", padx=8)
+            ttk.Label(setup, text=label).grid(row=i, column=0, sticky="w", pady=px(6))
+            ttk.Entry(setup, textvariable=var, state="readonly").grid(row=i, column=1, sticky="ew", padx=px(8))
             ttk.Button(setup, text="Choose", command=action).grid(row=i, column=2)
         setup.columnconfigure(1, weight=1)
         ttk.Button(setup, text="Clear checkpoint", command=lambda: self.checkpoint.set("")).grid(
-            row=2, column=2, pady=4
+            row=2, column=2, pady=px(4)
         )
         ttk.Label(setup, text="Load a checkpoint with @checkpoint@, or run a full process deck with initialize. "
                   "Save the contact map from a contact-ready structure using Assign contacts. "
                   "The same map is applied to each final mesh.", wraplength=640,
-                  style="Muted.TLabel").grid(row=3, column=0, columnspan=3, sticky="w", pady=10)
+                  style="Muted.TLabel").grid(row=3, column=0, columnspan=3, sticky="w", pady=px(10))
         ttk.Label(setup, text=f"{len(self.inputs)} staged input file(s) carried into this project.",
                   style="Muted.TLabel").grid(row=4, column=0, columnspan=3, sticky="w")
         self.process = self.text_tab(tabs, "2  Process deck",
@@ -87,27 +86,27 @@ class StudyDialog:
                                     "Optional Genius MODEL, PMI, interface, or METHOD overrides. Use the "
                                     "same factor name and default wherever a setting should vary together.",
                                     project.get("device_cards", ""))
-        electrical = ttk.Frame(tabs, padding=10)
+        electrical = ttk.Frame(tabs, padding=px(10))
         tabs.add(electrical, text="4  Electrical tests")
         actions = ttk.Frame(electrical)
-        actions.pack(fill="x", pady=(0, 8))
+        actions.pack(fill="x", pady=px(0, 8))
         for kind in MEASUREMENTS:
             ttk.Button(actions, text="Add " + kind, command=lambda value=kind: self.edit_test(value)).pack(
-                side="left", padx=(0, 5)
+                side="left", padx=px(0, 5)
             )
         ttk.Button(actions, text="Remove", command=self.remove_test).pack(side="right")
-        ttk.Button(actions, text="Edit", command=self.change_test).pack(side="right", padx=6)
+        ttk.Button(actions, text="Edit", command=self.change_test).pack(side="right", padx=px(6))
         self.test_table = ttk.Treeview(electrical, columns=("kind", "prefix", "settings"),
                                        show="headings", selectmode="browse")
         style_table(self.test_table)
         for col, label, width in (("kind", "Test", 145), ("prefix", "Output prefix", 120),
                                   ("settings", "Test settings", 490)):
             self.test_table.heading(col, text=label, anchor="w")
-            self.test_table.column(col, width=width, stretch=col == "settings")
+            self.test_table.column(col, width=px(width), stretch=col == "settings")
         self.test_table.pack(fill="both", expand=True)
         self.test_table.bind("<Double-1>", lambda _: self.change_test())
         self.refresh_tests()
-        doe = ttk.Frame(tabs, padding=10)
+        doe = ttk.Frame(tabs, padding=px(10))
         tabs.add(doe, text="5  DOE design")
         toolbar = ttk.Frame(doe)
         toolbar.pack(fill="x")
@@ -117,32 +116,32 @@ class StudyDialog:
         self.samples = tk.StringVar(win, value=project.get("samples", "8"))
         self.seed = tk.StringVar(win, value=project.get("seed", "0"))
         for label, var in (("LHS cases", self.samples), ("Seed", self.seed)):
-            ttk.Label(toolbar, text=label).pack(side="left", padx=(10, 4))
+            ttk.Label(toolbar, text=label).pack(side="left", padx=px(10, 4))
             ttk.Entry(toolbar, textvariable=var, width=7).pack(side="left")
         ttk.Button(toolbar, text="Preview case count", command=self.preview).pack(side="right")
-        ttk.Button(toolbar, text="Find factors", command=self.update_factors).pack(side="right", padx=6)
+        ttk.Button(toolbar, text="Find factors", command=self.update_factors).pack(side="right", padx=px(6))
         ttk.Label(doe, text="One factor per line, for example dose=2e12,3e12,4e12. "
                   "For Latin hypercube, enter one fixed value or two range endpoints.",
-                  style="Muted.TLabel", wraplength=690).pack(anchor="w", pady=8)
-        self.levels = code_widget(doe, wrap="none", height=8, undo=True, padx=8, pady=6)
+                  style="Muted.TLabel", wraplength=690).pack(anchor="w", pady=px(8))
+        self.levels = code_widget(doe, wrap="none", height=8, undo=True, padx=px(8), pady=px(6))
         self.levels.pack(fill="both", expand=True)
         self.levels.insert("1.0", "\n".join(f"{name}={value}" for name, value in levels.items()))
-        responses = ttk.Frame(tabs, padding=10)
+        responses = ttk.Frame(tabs, padding=px(10))
         tabs.add(responses, text="6  Measurements")
         recipe_actions = ttk.Frame(responses)
-        recipe_actions.pack(fill="x", pady=(0, 8))
+        recipe_actions.pack(fill="x", pady=px(0, 8))
         ttk.Button(recipe_actions, text="Add saved recipe", command=self.add_measurement).pack(side="left")
         ttk.Button(recipe_actions, text="Remove", command=self.remove_measurement).pack(side="right")
         ttk.Label(responses, text="Run optional scalar measurements on each case. Use study-device.str for the "
                   "final process structure, or specify another case-relative artifact.",
-                  style="Muted.TLabel", wraplength=690).pack(anchor="w", pady=(0, 8))
+                  style="Muted.TLabel", wraplength=690).pack(anchor="w", pady=px(0, 8))
         self.measurement_table = ttk.Treeview(responses, columns=("name", "kind", "artifact"),
                                               show="headings", selectmode="browse")
         style_table(self.measurement_table)
         for column, heading, width in (("name", "Response name", 175), ("kind", "Measurement", 160),
                                        ("artifact", "Case-relative artifact", 425)):
             self.measurement_table.heading(column, text=heading, anchor="w")
-            self.measurement_table.column(column, width=width, stretch=column == "artifact")
+            self.measurement_table.column(column, width=px(width), stretch=column == "artifact")
         self.measurement_table.pack(fill="both", expand=True)
         self.refresh_measurements()
         footer = ttk.Frame(body)
@@ -150,15 +149,15 @@ class StudyDialog:
         self.status = tk.StringVar(win, value=str(path) if path else "")
         ttk.Label(footer, textvariable=self.status, style="Muted.TLabel", wraplength=490).pack(side="left")
         ttk.Button(footer, text="Run DOE", style="Primary.TButton", command=self.run).pack(side="right")
-        ttk.Button(footer, text="Save project", command=self.save).pack(side="right", padx=6)
+        ttk.Button(footer, text="Save project", command=self.save).pack(side="right", padx=px(6))
         win.bind("<Escape>", lambda _: win.destroy())
 
     @staticmethod
     def text_tab(tabs, label, hint, content):
-        panel = ttk.Frame(tabs, padding=10)
+        panel = ttk.Frame(tabs, padding=px(10))
         tabs.add(panel, text=label)
-        ttk.Label(panel, text=hint, style="Muted.TLabel", wraplength=685).pack(anchor="w", pady=(0, 7))
-        text = code_widget(panel, wrap="none", undo=True, padx=8, pady=6)
+        ttk.Label(panel, text=hint, style="Muted.TLabel", wraplength=685).pack(anchor="w", pady=px(0, 7))
+        text = code_widget(panel, wrap="none", undo=True, padx=px(8), pady=px(6))
         scroll = ttk.Scrollbar(panel, command=text.yview)
         text.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")

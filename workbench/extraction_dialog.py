@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from electrical import MEASUREMENTS, breakdown, column_index, current_crossing, threshold
-from ui_theme import style_table
+from ui_theme import fit_window, px, style_table
 
 VT = "VT"
 BVDSS = "BVDSS"
@@ -20,33 +20,32 @@ class ExtractionDialog:
         self.results = []
         self.window = tk.Toplevel(parent)
         self.window.title("Extract VT or BVDSS")
-        self.window.geometry("850x390")
-        self.window.minsize(660, 320)
+        fit_window(self.window, 850, 390, 660, 320)
         self.window.transient(parent)
         self.window.grab_set()
         self.window.bind("<Escape>", lambda _: self.window.destroy())
-        body = ttk.Frame(self.window, padding=15)
+        body = ttk.Frame(self.window, padding=px(15))
         body.pack(fill="both", expand=True)
         labels = tables[0][1]
         ttk.Label(body, text="Extract VT or BVDSS", style="Title.TLabel").pack(anchor="w")
         ttk.Label(body, text=f"Voltage: {labels[x]}     Drain current: {labels[y]}",
-                  style="Muted.TLabel").pack(anchor="w", pady=(2, 10))
+                  style="Muted.TLabel").pack(anchor="w", pady=px(2, 10))
 
         controls = ttk.Frame(body)
         controls.pack(fill="x")
         self.method = ttk.Combobox(controls, values=(VT, BVDSS), state="readonly", width=10)
         self.method.pack(side="left")
         self.method.set(BVDSS if measurement and measurement["kind"] == BVDSS else VT)
-        ttk.Label(controls, text="Drain current criterion (A)").pack(side="left", padx=(12, 6))
+        ttk.Label(controls, text="Drain current criterion (A)").pack(side="left", padx=px(12, 6))
         self.criterion = ttk.Entry(controls, width=13)
         self.criterion.pack(side="left")
         if measurement and "criterion_A" in measurement:
             self.criterion.insert(0, f"{measurement['criterion_A']:g}")
-        ttk.Button(controls, text="Extract", style="Primary.TButton", command=self.extract).pack(side="left", padx=8)
+        ttk.Button(controls, text="Extract", style="Primary.TButton", command=self.extract).pack(side="left", padx=px(8))
         self.export_button = ttk.Button(controls, text="Export CSV", command=self.export, state="disabled")
         self.export_button.pack(side="right")
         self.hint = ttk.Label(body, style="Muted.TLabel", wraplength=710)
-        self.hint.pack(anchor="w", pady=(8, 6))
+        self.hint.pack(anchor="w", pady=px(8, 6))
         self.method.bind("<<ComboboxSelected>>", self.update_hint)
         self.criterion.bind("<Return>", lambda _: self.extract())
         self.update_hint()
@@ -57,13 +56,13 @@ class ExtractionDialog:
         style_table(self.grid)
         for name, width in zip(COLUMNS, (180, 105, 130, 120, 190)):
             self.grid.heading(name, text=name, anchor="w")
-            self.grid.column(name, width=width, minwidth=75)
+            self.grid.column(name, width=width, minwidth=px(75))
         bar = ttk.Scrollbar(frame, command=self.grid.yview)
         self.grid.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.grid.pack(side="left", fill="both", expand=True)
         self.notice = ttk.Label(body, style="Muted.TLabel")
-        self.notice.pack(anchor="w", pady=(8, 0))
+        self.notice.pack(anchor="w", pady=px(8, 0))
         self.criterion.focus_set()
 
     def update_hint(self, _=None):

@@ -570,6 +570,8 @@ def add_material_legend(ax, structure: SupremStructure, cmap) -> None:
 
 
 def apply_gui_layout(fig, field: str) -> None:
+    if fig.get_layout_engine() is not None:  # constrained layout places the legend itself
+        return
     if field == "Material":
         fig.subplots_adjust(left=0.08, right=0.78, bottom=0.1, top=0.9)
     else:
@@ -1058,6 +1060,82 @@ def face_to_point_values(structure: SupremStructure, face_values: np.ndarray) ->
     return point_values
 
 
+def _desktop_dpi(root) -> float:
+    """Logical desktop DPI (TCAD_UI_SCALE, then Xft.dpi); Tk assumes 96 on X11."""
+    import os
+    import re
+    import subprocess
+
+    try:
+        return 96.0 * max(1.0, float(os.environ["TCAD_UI_SCALE"]))
+    except (KeyError, ValueError):
+        pass
+    try:
+        query = subprocess.run(["xrdb", "-query"], capture_output=True, text=True, timeout=2).stdout
+        match = re.search(r"^Xft\.dpi:\s*([0-9.]+)", query, re.MULTILINE)
+        if match:
+            return max(96.0, float(match.group(1)))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return max(96.0, root.winfo_fpixels("1i"))
+
+
+def _apply_viewer_theme(root):
+    """Use the workbench theme when it is available; otherwise only scale to the DPI.
+
+    Returns px(), which scales 96 dpi pixel sizes, and fit_window()."""
+    from tkinter import ttk
+
+    workbench = Path(__file__).resolve().parent.parent / "workbench"
+    if (workbench / "ui_theme.py").is_file():
+        if str(workbench) not in sys.path:
+            sys.path.append(str(workbench))
+        try:
+            import ui_theme
+
+            ui_theme.apply_theme(root)
+            return ui_theme.px, ui_theme.fit_window
+        except Exception:  # fall back to plain Tk widgets with DPI scaling
+            pass
+    scale = max(1.0, _desktop_dpi(root) / 96.0)
+    root.tk.call("tk", "scaling", 96.0 * scale / 72.0)
+    ttk.Style(root).configure("Primary.TButton")  # same look as TButton
+
+    def px(*values):
+        scaled = tuple(int(round(value * scale)) for value in values)
+        return scaled[0] if len(scaled) == 1 else scaled
+
+    def fit_window(window, width, height):
+        window.geometry(f"{min(px(width), int(window.winfo_screenwidth() * 0.92))}x"
+                        f"{min(px(height), int(window.winfo_screenheight() * 0.88))}")
+
+    return px, fit_window
+
+
+def _match_toolbar(toolbar, background):
+    """Give the Matplotlib toolbar (plain Tk widgets) the window background."""
+    import tkinter as tk
+
+    for widget in (toolbar, *toolbar.winfo_children()):
+        try:
+            widget.configure(background=background)
+        except tk.TclError:
+            pass
+
+
+def _tk_figure_canvas(figure, master):
+    """FigureCanvasTkAgg with its HiDPI pixel ratio set before the widget maps.
+
+    Matplotlib applies the ratio on <Map>, after the first resize, which leaves
+    the figure 2x-3x larger than the widget when the window size is fixed."""
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+    canvas = FigureCanvasTkAgg(figure, master=master)
+    if sys.platform.startswith("linux") and hasattr(canvas, "_set_device_pixel_ratio"):
+        canvas._set_device_pixel_ratio(canvas.get_tk_widget().winfo_fpixels("1i") / 96)
+    return canvas
+
+
 def launch_gui(
     path: str | Path,
     initial_vmin: float | None = None,
@@ -1071,7 +1149,7 @@ def launch_gui(
     import matplotlib
 
     matplotlib.use("TkAgg")
-    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+    from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
     from matplotlib.figure import Figure
     import matplotlib.tri as mtri
 
@@ -1079,12 +1157,16 @@ def launch_gui(
 
     root = tk.Tk()
     root.title(f"SUPREM Structure Viewer - {structure.path.name}")
+    px, fit_window = _apply_viewer_theme(root)
+    fit_window(root, 1280, 900)
 
-    controls = ttk.Frame(root, padding=6)
+    field_controls = ttk.Frame(root, padding=px(8, 8, 8, 6))
+    field_controls.pack(side=tk.TOP, fill=tk.X)
+    controls = ttk.Frame(root, padding=px(8, 0, 8, 6))
     controls.pack(side=tk.TOP, fill=tk.X)
-    line_controls = ttk.Frame(root, padding=(6, 0, 6, 6))
+    line_controls = ttk.Frame(root, padding=px(8, 0, 8, 8))
     line_controls.pack(side=tk.TOP, fill=tk.X)
-    thickness_controls = ttk.Frame(root, padding=(6, 0, 6, 6))
+    thickness_controls = ttk.Frame(root, padding=px(8, 0, 8, 8))
     thickness_controls.pack(side=tk.TOP, fill=tk.X)
 
     field_var = tk.StringVar(value="Material")
@@ -1116,76 +1198,77 @@ def launch_gui(
     thickness_x1_var = tk.StringVar(value=f"{xmax:.6g}")
     thickness_samples_var = tk.StringVar(value="1")
 
-    ttk.Label(controls, text="Field").pack(side=tk.LEFT)
+    ttk.Label(field_controls, text="Field").pack(side=tk.LEFT)
     field_box = ttk.Combobox(
-        controls,
+        field_controls,
         textvariable=field_var,
         values=structure.fields,
         state="readonly",
         width=24,
     )
-    field_box.pack(side=tk.LEFT, padx=(4, 10))
-    ttk.Checkbutton(controls, text="log10", variable=log_var).pack(side=tk.LEFT)
-    ttk.Checkbutton(controls, text="abs", variable=abs_var).pack(side=tk.LEFT)
-    ttk.Checkbutton(controls, text="mesh", variable=mesh_var).pack(side=tk.LEFT)
-    ttk.Checkbutton(controls, text="junction", variable=junction_var).pack(side=tk.LEFT)
+    field_box.pack(side=tk.LEFT, padx=px(4, 10))
+    ttk.Checkbutton(field_controls, text="log10", variable=log_var).pack(side=tk.LEFT)
+    ttk.Checkbutton(field_controls, text="abs", variable=abs_var).pack(side=tk.LEFT)
+    ttk.Checkbutton(field_controls, text="mesh", variable=mesh_var).pack(side=tk.LEFT)
+    ttk.Checkbutton(field_controls, text="junction", variable=junction_var).pack(side=tk.LEFT)
     ttk.Checkbutton(controls, text="auto scale", variable=auto_scale_var).pack(
-        side=tk.LEFT, padx=(10, 4)
+        side=tk.LEFT, padx=px(0, 4)
     )
     ttk.Label(controls, text="min").pack(side=tk.LEFT)
     min_entry = ttk.Entry(controls, textvariable=min_var, width=10)
-    min_entry.pack(side=tk.LEFT, padx=(4, 8))
+    min_entry.pack(side=tk.LEFT, padx=px(4, 8))
     ttk.Label(controls, text="max").pack(side=tk.LEFT)
     max_entry = ttk.Entry(controls, textvariable=max_var, width=10)
-    max_entry.pack(side=tk.LEFT, padx=(4, 8))
+    max_entry.pack(side=tk.LEFT, padx=px(4, 8))
     ttk.Label(controls, text="Y stretch").pack(side=tk.LEFT)
     ttk.Entry(controls, textvariable=y_stretch_var, width=7).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
 
     ttk.Label(line_controls, text="Line x0").pack(side=tk.LEFT)
     ttk.Entry(line_controls, textvariable=line_x0_var, width=9).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
     ttk.Label(line_controls, text="y0").pack(side=tk.LEFT)
     ttk.Entry(line_controls, textvariable=line_y0_var, width=9).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
     ttk.Label(line_controls, text="x1").pack(side=tk.LEFT)
     ttk.Entry(line_controls, textvariable=line_x1_var, width=9).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
     ttk.Label(line_controls, text="y1").pack(side=tk.LEFT)
     ttk.Entry(line_controls, textvariable=line_y1_var, width=9).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
     ttk.Label(line_controls, text="samples").pack(side=tk.LEFT)
     ttk.Entry(line_controls, textvariable=line_samples_var, width=7).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
 
     ttk.Label(thickness_controls, text="Thickness x0").pack(side=tk.LEFT)
     ttk.Entry(thickness_controls, textvariable=thickness_x0_var, width=9).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
     ttk.Label(thickness_controls, text="x1").pack(side=tk.LEFT)
     ttk.Entry(thickness_controls, textvariable=thickness_x1_var, width=9).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
     ttk.Label(thickness_controls, text="samples").pack(side=tk.LEFT)
     ttk.Entry(thickness_controls, textvariable=thickness_samples_var, width=7).pack(
-        side=tk.LEFT, padx=(4, 8)
+        side=tk.LEFT, padx=px(4, 8)
     )
 
-    fig = Figure(figsize=(10, 6), dpi=100)
+    fig = Figure(figsize=(10, 6), dpi=100, layout="constrained")
     ax = fig.add_subplot(111)
-    canvas = FigureCanvasTkAgg(fig, master=root)
-    canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-    toolbar = NavigationToolbar2Tk(canvas, root)
-    toolbar.update()
-
+    canvas = _tk_figure_canvas(fig, root)
     status = tk.StringVar(value="")
-    ttk.Label(root, textvariable=status, anchor="w").pack(side=tk.BOTTOM, fill=tk.X)
+    ttk.Label(root, textvariable=status, anchor="w", padding=px(8, 4)).pack(side=tk.BOTTOM, fill=tk.X)
+    toolbar = NavigationToolbar2Tk(canvas, root, pack_toolbar=False)
+    toolbar.update()
+    toolbar.pack(side=tk.BOTTOM, fill=tk.X)
+    _match_toolbar(toolbar, root.cget("background"))
+    canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
     triangulation = mtri.Triangulation(
         structure.points[:, 0], structure.points[:, 1], structure.triangles
@@ -1337,9 +1420,10 @@ def launch_gui(
 
         profile = tk.Toplevel(root)
         profile.title(f"Line Profile - {title_field}")
-        profile_controls = ttk.Frame(profile, padding=6)
+        fit_window(profile, 900, 640)
+        profile_controls = ttk.Frame(profile, padding=px(6))
         profile_controls.pack(side=tk.TOP, fill=tk.X)
-        profile_fig = Figure(figsize=(8, 5), dpi=100)
+        profile_fig = Figure(figsize=(8, 5), dpi=100, layout="constrained")
         profile_ax = profile_fig.add_subplot(111)
         profile_ax.scatter(distances[finite], values[finite], s=18)
         profile_ax.plot(distances[finite], values[finite], linewidth=0.8, alpha=0.6)
@@ -1347,11 +1431,12 @@ def launch_gui(
         profile_ax.set_xlabel("distance along line [um]")
         profile_ax.set_ylabel(title_field)
         profile_ax.grid(True, alpha=0.3)
-        profile_fig.tight_layout()
-        profile_canvas = FigureCanvasTkAgg(profile_fig, master=profile)
-        profile_canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        profile_toolbar = NavigationToolbar2Tk(profile_canvas, profile)
+        profile_canvas = _tk_figure_canvas(profile_fig, profile)
+        profile_toolbar = NavigationToolbar2Tk(profile_canvas, profile, pack_toolbar=False)
         profile_toolbar.update()
+        profile_toolbar.pack(side=tk.BOTTOM, fill=tk.X)
+        _match_toolbar(profile_toolbar, root.cget("background"))
+        profile_canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         def save_profile_png():
             filename = filedialog.asksaveasfilename(
@@ -1375,7 +1460,7 @@ def launch_gui(
             side=tk.LEFT
         )
         ttk.Button(profile_controls, text="Save CSV", command=save_profile_csv).pack(
-            side=tk.LEFT, padx=(8, 0)
+            side=tk.LEFT, padx=px(8, 0)
         )
         status.set(
             f"Line profile: {np.count_nonzero(finite)} finite samples of {samples}."
@@ -1395,9 +1480,10 @@ def launch_gui(
 
         thickness = tk.Toplevel(root)
         thickness.title("Material Thicknesses")
-        thickness_controls_inner = ttk.Frame(thickness, padding=6)
+        fit_window(thickness, 760, 560)
+        thickness_controls_inner = ttk.Frame(thickness, padding=px(6))
         thickness_controls_inner.pack(side=tk.TOP, fill=tk.X)
-        table_frame = ttk.Frame(thickness, padding=(6, 0, 6, 6))
+        table_frame = ttk.Frame(thickness, padding=px(6, 0, 6, 6))
         table_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         columns = (
@@ -1441,7 +1527,7 @@ def launch_gui(
         }
         for column in columns:
             tree.heading(column, text=headings[column])
-            tree.column(column, width=widths[column], anchor=tk.E)
+            tree.column(column, width=px(widths[column]), anchor=tk.E)
         tree.column("material", anchor=tk.W)
 
         for row in rows:
@@ -1480,17 +1566,19 @@ def launch_gui(
             f"Material thicknesses: {len(rows)} segments across {len(x_values)} x sample(s)."
         )
 
-    ttk.Button(controls, text="Redraw", command=redraw).pack(side=tk.LEFT, padx=8)
-    ttk.Button(controls, text="Apply Scale", command=redraw).pack(side=tk.LEFT)
-    ttk.Button(controls, text="Save PNG", command=save_png).pack(side=tk.LEFT)
+    ttk.Button(controls, text="Apply Scale", command=redraw).pack(side=tk.LEFT, padx=px(8, 0))
+    ttk.Button(field_controls, text="Save PNG", command=save_png).pack(side=tk.RIGHT)
+    ttk.Button(field_controls, text="Redraw", style="Primary.TButton", command=redraw).pack(
+        side=tk.RIGHT, padx=px(0, 6)
+    )
     ttk.Button(line_controls, text="Plot Line", command=open_line_profile).pack(
-        side=tk.LEFT, padx=(8, 0)
+        side=tk.LEFT, padx=px(8, 0)
     )
     ttk.Button(
         thickness_controls,
         text="Extract Thicknesses",
         command=open_material_thicknesses,
-    ).pack(side=tk.LEFT, padx=(8, 0))
+    ).pack(side=tk.LEFT, padx=px(8, 0))
 
     field_box.bind("<<ComboboxSelected>>", redraw)
     log_var.trace_add("write", redraw)

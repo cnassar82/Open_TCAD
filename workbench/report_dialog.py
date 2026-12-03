@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 
 from deck_report import markdown_lines
-from ui_theme import code_widget
+from ui_theme import code_widget, fit_window, px
 
 KINDS = {
     "Structure image": ("structure", (("file", "Structure file", "final.str"),
@@ -35,26 +35,26 @@ class ReportDialog:
         win.transient(app.root)
         win.grab_set()
         win.bind("<Escape>", lambda _: win.destroy())
-        self.panel = ttk.Frame(win, padding=16)
+        self.panel = ttk.Frame(win, padding=px(16))
         self.panel.pack(fill="both", expand=True)
         ttk.Label(self.panel, text=win.title(), style="Title.TLabel").pack(anchor="w")
         if markdown:
-            win.geometry("680x420")
+            fit_window(win, 680, 420)
             ttk.Label(self.panel, text="Use Markdown headings, lists, tables, or fenced code blocks.",
-                      style="Muted.TLabel").pack(anchor="w", pady=(4, 9))
-            self.notes = code_widget(self.panel, wrap="word", undo=True, padx=9, pady=7)
+                      style="Muted.TLabel").pack(anchor="w", pady=px(4, 9))
+            self.notes = code_widget(self.panel, wrap="word", undo=True, padx=px(9), pady=px(7))
             self.notes.pack(fill="both", expand=True)
             self.notes.focus_set()
             self.new_slide = tk.BooleanVar(win)
-            ttk.Checkbutton(self.panel, text="Start a new slide here", variable=self.new_slide).pack(anchor="w", pady=(7, 3))
+            ttk.Checkbutton(self.panel, text="Start a new slide here", variable=self.new_slide).pack(anchor="w", pady=px(7, 3))
         else:
-            win.geometry("670x470")
+            fit_window(win, 670, 470)
             chooser = ttk.Frame(self.panel)
-            chooser.pack(fill="x", pady=10)
+            chooser.pack(fill="x", pady=px(10))
             ttk.Label(chooser, text="Include").pack(side="left")
             self.kind = tk.StringVar(win, value="Structure image")
             types = ttk.Combobox(chooser, textvariable=self.kind, values=tuple(KINDS), state="readonly", width=22)
-            types.pack(side="left", padx=8)
+            types.pack(side="left", padx=px(8))
             types.bind("<<ComboboxSelected>>", lambda _: self.fields())
             self.form = ttk.Frame(self.panel)
             self.form.pack(fill="both", expand=True)
@@ -62,11 +62,11 @@ class ReportDialog:
             self.fields()
 
         actions = ttk.Frame(self.panel)
-        actions.pack(fill="x", pady=(9, 0))
+        actions.pack(fill="x", pady=px(9, 0))
         self.hint = tk.StringVar(win)
         ttk.Label(actions, textvariable=self.hint, style="Muted.TLabel", wraplength=415).pack(side="left")
         ttk.Button(actions, text="Insert into deck", style="Primary.TButton", command=self.insert).pack(side="right")
-        ttk.Button(actions, text="Cancel", command=win.destroy).pack(side="right", padx=7)
+        ttk.Button(actions, text="Cancel", command=win.destroy).pack(side="right", padx=px(7))
 
     def fields(self):
         for child in self.form.winfo_children():
@@ -81,17 +81,17 @@ class ReportDialog:
                         (kind == "value" and suffix == ".json") or (kind == "image" and suffix in {".png", ".jpg", ".jpeg"})):
                     default = selected[0]
             value = self.values[key] = tk.StringVar(self.window, value=default)
-            ttk.Label(self.form, text=label).grid(row=row, column=0, sticky="w", pady=4)
+            ttk.Label(self.form, text=label).grid(row=row, column=0, sticky="w", pady=px(4))
             if key == "scale":
                 field = ttk.Combobox(self.form, textvariable=value, values=("linear", "log"), state="readonly")
             else:
                 field = ttk.Entry(self.form, textvariable=value)
-            field.grid(row=row, column=1, sticky="ew", padx=9, pady=4)
+            field.grid(row=row, column=1, sticky="ew", padx=px(9), pady=px(4))
             if key == "file":
                 ttk.Button(self.form, text="Choose", command=self.choose_file).grid(row=row, column=2)
         ttk.Label(self.form, text="Use case-relative paths for simulated outputs. Local images can also be beside the deck.",
                   style="Muted.TLabel", wraplength=545).grid(row=len(fields) + 1, column=0, columnspan=3,
-                                                            sticky="w", pady=(12, 0))
+                                                            sticky="w", pady=px(12, 0))
 
     def choose_file(self):
         kind = KINDS[self.kind.get()][0]

@@ -35,7 +35,7 @@ from setup_wizard import MaskWizard, StructureWizard
 from ui_theme import (
     BG, CODE_GUTTER, CODE_MUTED, CURVES, EDGE, ERROR, FG, MUTED, PANEL,
     SELECTION, SUCCESS, SYNTAX, TINT, WARNING, apply_theme, code_widget, menu_widget,
-    style_table,
+    style_table, fit_window, has_scalable_fonts, px,
 )
 
 DECKS = ROOT / "decks"
@@ -85,9 +85,8 @@ class Workbench:
     def __init__(self, root):
         self.root = root
         self.root.title("Open TCAD Workbench")
-        self.root.geometry("1370x870")
-        self.root.minsize(960, 580)
         apply_theme(root)
+        fit_window(self.root, 1370, 870, 960, 580)
         self.path = None
         self.saved = ""
         self.inputs = []
@@ -115,19 +114,19 @@ class Workbench:
         self.root.after(200, self.tick)
 
     def build(self):
-        top = ttk.Frame(self.root, style="Header.TFrame", padding=(24, 15, 22, 15))
+        top = ttk.Frame(self.root, style="Header.TFrame", padding=px(24, 15, 22, 15))
         top.pack(fill="x")
         ttk.Label(top, text="Open TCAD Workbench", style="Header.TLabel").pack(side="left")
         ttk.Button(top, text="Open result", style="Header.TButton",
                    command=self.open_result).pack(side="right")
         study = ttk.Menubutton(top, text="Process-to-device DOE")
-        study.pack(side="right", padx=(8, 0))
+        study.pack(side="right", padx=px(8, 0))
         study_menu = menu_widget(study)
         study_menu.add_command(label="New DOE project", command=self.open_study)
         study_menu.add_command(label="Open saved project", command=lambda: self.open_study(reopen=True))
         study.configure(menu=study_menu)
         report = ttk.Menubutton(top, text="Report")
-        report.pack(side="right", padx=(8, 0))
+        report.pack(side="right", padx=px(8, 0))
         report_menu = menu_widget(report)
         report_menu.add_command(label="Insert Markdown", command=lambda: self.insert_report_notes(markdown=True))
         report_menu.add_command(label="Insert report data", command=self.insert_report_notes)
@@ -139,10 +138,10 @@ class Workbench:
                                 command=lambda: self.build_case_report(editor=True))
         report.configure(menu=report_menu)
         ttk.Combobox(top, textvariable=self.engine, values=tuple(CARDS), state="readonly",
-                     width=10).pack(side="right", padx=12)
+                     width=10).pack(side="right", padx=px(12))
         ttk.Label(top, text="Simulator", style="HeaderMeta.TLabel").pack(side="right")
 
-        footer = ttk.Frame(self.root, style="Surface.TFrame", padding=(20, 8))
+        footer = ttk.Frame(self.root, style="Surface.TFrame", padding=px(20, 8))
         footer.pack(side="bottom", fill="x")
         ttk.Separator(self.root).pack(side="bottom", fill="x")
         ttk.Label(footer, textvariable=self.status, style="PanelMuted.TLabel").pack(side="left")
@@ -150,57 +149,57 @@ class Workbench:
                   style="PanelMuted.TLabel").pack(side="right")
 
         body = ttk.Panedwindow(self.root, orient="horizontal")
-        body.pack(fill="both", expand=True, padx=18, pady=(14, 10))
-        sidebar = ttk.Frame(body, style="Panel.TFrame", padding=(12, 12, 12, 8), width=230)
+        body.pack(fill="both", expand=True, padx=px(18), pady=px(14, 10))
+        sidebar = ttk.Frame(body, style="Panel.TFrame", padding=px(12, 12, 12, 8), width=px(230))
         body.add(sidebar, weight=0)
         center = ttk.Frame(body)
         body.add(center, weight=4)
         sidebar.pack_propagate(False)
 
-        ttk.Label(sidebar, text="Deck library", style="PanelHeading.TLabel").pack(anchor="w", pady=(0, 10))
+        ttk.Label(sidebar, text="Deck library", style="PanelHeading.TLabel").pack(anchor="w", pady=px(0, 10))
         library_actions = ttk.Frame(sidebar, style="Surface.TFrame")
-        library_actions.pack(fill="x", pady=(0, 10))
+        library_actions.pack(fill="x", pady=px(0, 10))
         ttk.Button(library_actions, text="New", command=self.new_deck).pack(side="left")
-        ttk.Button(library_actions, text="Open", command=self.open_deck).pack(side="left", padx=5)
-        ttk.Separator(sidebar).pack(fill="x", pady=(0, 6))
+        ttk.Button(library_actions, text="Open", command=self.open_deck).pack(side="left", padx=px(5))
+        ttk.Separator(sidebar).pack(fill="x", pady=px(0, 6))
         library = ttk.Frame(sidebar, style="Surface.TFrame")
         library.pack(fill="both", expand=True)
         self.library = ttk.Treeview(library, show="tree", selectmode="browse")
-        self.library.column("#0", width=195)
+        self.library.column("#0", width=px(195))
         scrollable(library, self.library, horizontal=True)
         self.library.bind("<Double-1>", self.open_library)
         self.library.bind("<Return>", self.open_library)
         ttk.Label(sidebar, text="Double-click a deck to open it.",
-                  style="PanelMuted.TLabel").pack(anchor="w", pady=(9, 0))
+                  style="PanelMuted.TLabel").pack(anchor="w", pady=px(9, 0))
 
         self.workspace = ttk.Notebook(center)
         self.workspace.pack(fill="both", expand=True)
-        editor = ttk.Frame(self.workspace, padding=12)
+        editor = ttk.Frame(self.workspace, padding=px(12))
         self.workspace.add(editor, text="Deck editor")
         self.build_editor(editor)
-        self.results = ttk.Frame(self.workspace, padding=12)
+        self.results = ttk.Frame(self.workspace, padding=px(12))
         self.workspace.add(self.results, text="Run results")
         self.build_results()
 
     def build_editor(self, parent):
         actions = ttk.Frame(parent)
-        actions.pack(fill="x", pady=(0, 10))
+        actions.pack(fill="x", pady=px(0, 10))
         ttk.Label(actions, textvariable=self.deck_label, style="Section.TLabel").pack(side="left")
         ttk.Button(actions, text="Run deck", style="Primary.TButton",
                    command=self.submit).pack(side="right")
-        ttk.Button(actions, text="Design DOE", command=self.open_doe).pack(side="right", padx=6)
+        ttk.Button(actions, text="Design DOE", command=self.open_doe).pack(side="right", padx=px(6))
         ttk.Button(actions, text="Save as", command=lambda: self.save_deck(True)).pack(side="right")
-        ttk.Button(actions, text="Save", command=self.save_deck).pack(side="right", padx=6)
+        ttk.Button(actions, text="Save", command=self.save_deck).pack(side="right", padx=px(6))
 
-        tools = ttk.Frame(parent, style="Toolbar.TFrame", padding=(8, 6))
-        tools.pack(fill="x", pady=(0, 6))
+        tools = ttk.Frame(parent, style="Toolbar.TFrame", padding=px(8, 6))
+        tools.pack(fill="x", pady=px(0, 6))
         insert = ttk.Menubutton(tools, text="Insert command", direction="below")
         insert.pack(side="left")
         menu = menu_widget(insert)
         menu.configure(postcommand=lambda: self.populate_commands(menu))
         insert.configure(menu=menu)
         process = ttk.Menubutton(tools, text="Process wizards", direction="below")
-        process.pack(side="left", padx=(6, 0))
+        process.pack(side="left", padx=px(6, 0))
         process_menu = menu_widget(process)
         process_menu.add_command(label="Set up starting structure", command=self.open_structure_wizard)
         process_menu.add_command(label="Import GDS mask edges", command=self.open_mask_wizard)
@@ -227,18 +226,18 @@ class Workbench:
 
         self.engine.trace_add("write", update_process_menu)
         update_process_menu()
-        ttk.Button(tools, text="Mark factor", command=self.mark_factor).pack(side="left", padx=6)
+        ttk.Button(tools, text="Mark factor", command=self.mark_factor).pack(side="left", padx=px(6))
         ttk.Button(tools, text="Run inputs", command=self.choose_inputs).pack(side="left")
-        ttk.Label(tools, textvariable=self.input_label, style="Toolbar.TLabel").pack(side="left", padx=8)
-        ttk.Label(tools, textvariable=self.cursor_label, style="Toolbar.TLabel").pack(side="right", padx=(6, 0))
+        ttk.Label(tools, textvariable=self.input_label, style="Toolbar.TLabel").pack(side="left", padx=px(8))
+        ttk.Label(tools, textvariable=self.cursor_label, style="Toolbar.TLabel").pack(side="right", padx=px(6, 0))
 
         frame = ttk.Frame(parent)
         frame.pack(fill="both", expand=True)
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(1, weight=1)
-        self.gutter = tk.Canvas(frame, width=52, bg=CODE_GUTTER, highlightthickness=0)
+        self.gutter = tk.Canvas(frame, width=px(52), bg=CODE_GUTTER, highlightthickness=0)
         self.gutter.grid(row=0, column=0, sticky="ns")
-        self.editor = code_widget(frame, undo=True, padx=12, pady=8)
+        self.editor = code_widget(frame, undo=True, padx=px(12), pady=px(8))
         self.editor.grid(row=0, column=1, sticky="nsew")
         vertical = ttk.Scrollbar(frame, command=self.editor.yview)
         vertical.grid(row=0, column=2, sticky="ns")
@@ -259,13 +258,13 @@ class Workbench:
 
     def build_results(self):
         head = ttk.Frame(self.results)
-        head.pack(fill="x", pady=(0, 9))
+        head.pack(fill="x", pady=px(0, 9))
         ttk.Label(head, text="Run history", style="Section.TLabel").pack(side="left")
         ttk.Button(head, text="Open case folder", command=self.open_case_folder).pack(side="right")
         ttk.Button(head, text="Inspect process", command=lambda: self.inspect_process(result=True)).pack(side="right")
-        ttk.Button(head, text="Cancel batch", command=self.cancel_batch).pack(side="right", padx=6)
+        ttk.Button(head, text="Cancel batch", command=self.cancel_batch).pack(side="right", padx=px(6))
         cases = ttk.Menubutton(head, text="DOE results")
-        cases.pack(side="right", padx=6)
+        cases.pack(side="right", padx=px(6))
         case_menu = menu_widget(cases)
         case_menu.add_command(label="Open response table", command=self.view_flow_results)
         case_menu.add_command(label="Export response CSV", command=self.export_study)
@@ -281,7 +280,7 @@ class Workbench:
             ("settings", "Engine / factor values", 245), ("vt", "VT (V) / status", 176), ("time", "Elapsed", 75),
         ):
             self.runs.heading(col, text=label, anchor="w")
-            self.runs.column(col, width=width, stretch=col in {"#0", "settings"})
+            self.runs.column(col, width=px(width), stretch=col in {"#0", "settings"})
         style_table(self.runs)
         self.runs.tag_configure("batch", background=TINT)
         for state, color in (("Completed", SUCCESS), ("Running", WARNING), ("Failed", ERROR)):
@@ -290,22 +289,22 @@ class Workbench:
         self.runs.bind("<<TreeviewSelect>>", self.case_changed)
 
         details = ttk.Notebook(self.results)
-        details.pack(fill="both", expand=True, pady=(10, 0))
+        details.pack(fill="both", expand=True, pady=px(10, 0))
         self.details = details
-        self.log_tab = ttk.Frame(details, padding=(3, 4))
+        self.log_tab = ttk.Frame(details, padding=px(3, 4))
         details.add(self.log_tab, text="Simulator log")
-        self.log = code_widget(self.log_tab, state="disabled", height=9, padx=9, pady=7)
+        self.log = code_widget(self.log_tab, state="disabled", height=9, padx=px(9), pady=px(7))
         scrollable(self.log_tab, self.log, horizontal=True)
 
-        self.artifact_tab = ttk.Frame(details, padding=(3, 4))
+        self.artifact_tab = ttk.Frame(details, padding=px(3, 4))
         details.add(self.artifact_tab, text="Artifacts")
-        controls = ttk.Frame(self.artifact_tab, style="Toolbar.TFrame", padding=6)
-        controls.pack(fill="x", pady=(0, 5))
+        controls = ttk.Frame(self.artifact_tab, style="Toolbar.TFrame", padding=px(6))
+        controls.pack(fill="x", pady=px(0, 5))
         ttk.Button(controls, text="Open selected", command=self.open_artifact).pack(side="left")
-        ttk.Button(controls, text="Compare DOE curves", command=self.compare_curves).pack(side="left", padx=7)
+        ttk.Button(controls, text="Compare DOE curves", command=self.compare_curves).pack(side="left", padx=px(7))
         ttk.Button(controls, text="New deck from checkpoint", command=self.resume_checkpoint).pack(side="left")
         measurement = ttk.Menubutton(controls, text="Measurements")
-        measurement.pack(side="left", padx=7)
+        measurement.pack(side="left", padx=px(7))
         measure_menu = menu_widget(measurement)
         measure_menu.add_command(label="Measure doping points", command=self.measure_doping)
         measure_menu.add_command(label="Reusable measurements", command=self.open_measurements)
@@ -317,8 +316,8 @@ class Workbench:
         style_table(self.artifacts)
         self.artifacts.heading("#0", text="File", anchor="w")
         self.artifacts.heading("type", text="Format", anchor="w")
-        self.artifacts.column("#0", width=380)
-        self.artifacts.column("type", width=100, stretch=False)
+        self.artifacts.column("#0", width=px(380))
+        self.artifacts.column("type", width=px(100), stretch=False)
         scrollable(file_table, self.artifacts)
         self.artifacts.bind("<Double-1>", lambda _: self.open_artifact())
 
@@ -587,7 +586,7 @@ class Workbench:
         self.gutter.delete("all")
         index = self.editor.index("@0,0")
         while (info := self.editor.dlineinfo(index)) is not None:
-            self.gutter.create_text(41, info[1] + info[3] / 2, text=index.split(".")[0],
+            self.gutter.create_text(px(41), info[1] + info[3] / 2, text=index.split(".")[0],
                                     anchor="e", fill=CODE_MUTED, font="TkFixedFont")
             following = self.editor.index(f"{index}+1line")
             if self.editor.compare(following, ">=", "end"):
@@ -676,11 +675,11 @@ class Workbench:
         dialog.title("Run inputs")
         dialog.transient(self.root)
         dialog.grab_set()
-        body = ttk.Frame(dialog, padding=14)
+        body = ttk.Frame(dialog, padding=px(14))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="Files are copied into every case with their paths relative to the deck.").pack(anchor="w")
         files = tk.Listbox(body, bg=PANEL, fg=FG, selectbackground=SELECTION, width=60, height=7)
-        files.pack(fill="both", expand=True, pady=8)
+        files.pack(fill="both", expand=True, pady=px(8))
         selected = list(self.inputs)
 
         def refresh():
@@ -711,7 +710,7 @@ class Workbench:
         actions = ttk.Frame(body)
         actions.pack(fill="x")
         ttk.Button(actions, text="Add files", command=add).pack(side="left")
-        ttk.Button(actions, text="Remove", command=remove).pack(side="left", padx=6)
+        ttk.Button(actions, text="Remove", command=remove).pack(side="left", padx=px(6))
         ttk.Button(actions, text="Apply", style="Primary.TButton", command=apply).pack(side="right")
         refresh()
 
@@ -743,21 +742,21 @@ class Workbench:
         dialog.title("Design of experiments")
         dialog.transient(self.root)
         dialog.grab_set()
-        body = ttk.Frame(dialog, padding=16)
+        body = ttk.Frame(dialog, padding=px(16))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="Full-factorial design", style="Title.TLabel").grid(
             row=0, column=0, columnspan=2, sticky="w")
         ttk.Label(body, text="Enter the levels for each factor, separated by commas or spaces.",
-                  style="Muted.TLabel").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 10))
+                  style="Muted.TLabel").grid(row=1, column=0, columnspan=2, sticky="w", pady=px(2, 10))
         levels = {}
         for row, (name, default) in enumerate(defaults.items(), start=2):
-            ttk.Label(body, text=f"{name}  (default {default})").grid(row=row, column=0, sticky="w", pady=3)
+            ttk.Label(body, text=f"{name}  (default {default})").grid(row=row, column=0, sticky="w", pady=px(3))
             entry = ttk.Entry(body, width=29)
             entry.insert(0, default)
-            entry.grid(row=row, column=1, sticky="ew", padx=(10, 0), pady=3)
+            entry.grid(row=row, column=1, sticky="ew", padx=px(10, 0), pady=px(3))
             levels[name] = entry
         status = ttk.Label(body, style="Muted.TLabel")
-        status.grid(row=len(levels) + 2, column=0, columnspan=2, sticky="w", pady=(10, 5))
+        status.grid(row=len(levels) + 2, column=0, columnspan=2, sticky="w", pady=px(10, 5))
         body.columnconfigure(1, weight=1)
 
         def preview(_=None):
@@ -776,7 +775,7 @@ class Workbench:
                 dialog.destroy()
 
         run = ttk.Button(body, text="Run DOE", style="Primary.TButton", command=launch)
-        run.grid(row=len(levels) + 3, column=1, sticky="e", pady=(6, 0))
+        run.grid(row=len(levels) + 3, column=1, sticky="e", pady=px(6, 0))
         for field in levels.values():
             field.bind("<KeyRelease>", preview)
         next(iter(levels.values())).focus_set()
@@ -1107,8 +1106,8 @@ class Workbench:
                 return
             window = tk.Toplevel(self.root)
             window.title(path.name)
-            window.geometry("850x460")
-            text = code_widget(window, state="disabled", padx=10, pady=8)
+            fit_window(window, 850, 460)
+            text = code_widget(window, state="disabled", padx=px(10), pady=px(8))
             scrollable(window, text, horizontal=True)
             self.set_text(text, value)
 
@@ -1209,14 +1208,14 @@ class Workbench:
             return
         window = tk.Toplevel(self.root)
         window.title("DOE response table")
-        window.geometry("1100x510")
-        frame = ttk.Frame(window, padding=12)
+        fit_window(window, 1100, 510)
+        frame = ttk.Frame(window, padding=px(12))
         frame.pack(fill="both", expand=True)
         table = ttk.Treeview(frame, columns=tuple(map(str, range(len(headers)))), show="headings")
         style_table(table)
         for index, heading in enumerate(headers):
             table.heading(str(index), text=heading, anchor="w")
-            table.column(str(index), width=max(105, min(245, 9 * len(heading))), stretch=False)
+            table.column(str(index), width=px(max(105, min(245, 9 * len(heading)))), stretch=False)
         for i, row in enumerate(responses):
             table.insert("", "end", iid=row[headers.index("case")], values=row,
                          tags=("alternate",) if i % 2 else ())
@@ -1234,7 +1233,7 @@ class Workbench:
 
         table.bind("<Double-1>", inspect)
         table.bind("<Return>", inspect)
-        ttk.Label(window, padding=(12, 0, 12, 8), text="Double-click a case to inspect its artifacts.",
+        ttk.Label(window, padding=px(12, 0, 12, 8), text="Double-click a case to inspect its artifacts.",
                   style="Muted.TLabel").pack(anchor="w")
 
     def export_study(self):
@@ -1274,15 +1273,15 @@ class Workbench:
 
         window = tk.Toplevel(self.root)
         window.title(f"Curves • {title}")
-        window.geometry("960x640")
-        controls = ttk.Frame(window, padding=10)
+        fit_window(window, 960, 640)
+        controls = ttk.Frame(window, padding=px(10))
         controls.pack(fill="x")
         options = [f"{i}  {name}" for i, name in enumerate(labels, 1)]
         x_axis = ttk.Combobox(controls, values=options, state="readonly", width=24)
         y_axis = ttk.Combobox(controls, values=options, state="readonly", width=24)
         for label, axis in (("X", x_axis), ("Y", y_axis)):
-            ttk.Label(controls, text=label).pack(side="left", padx=(0, 4))
-            axis.pack(side="left", padx=(0, 10))
+            ttk.Label(controls, text=label).pack(side="left", padx=px(0, 4))
+            axis.pack(side="left", padx=px(0, 10))
         x_axis.current(0)
         y_axis.current(1)
         for i, label in enumerate(labels) if axes is None else ():
@@ -1383,6 +1382,10 @@ class Workbench:
 
 def main():
     root = tk.Tk()
+    if not has_scalable_fonts(root):
+        print(f"warning: the Tk library of {sys.executable} has no Xft font support, so text is drawn "
+              "with blurry X11 bitmap fonts. Start the workbench with workbench/launch.sh or a "
+              "Python whose Tk uses Xft (for example /usr/bin/python3 with python3-tk).", file=sys.stderr)
     Workbench(root)
     root.mainloop()
 

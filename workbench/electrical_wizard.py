@@ -7,6 +7,7 @@ from process_wizard import CardForm, ProcessWizard
 from setup_wizard import SetupDialog
 from runner import factors, render_deck
 from tkinter import ttk
+from ui_theme import px
 
 
 class ElectricalWizard(SetupDialog):
@@ -18,7 +19,7 @@ class ElectricalWizard(SetupDialog):
         ttk.Label(self.body, text=hint,
                   style="Muted.TLabel").pack(anchor="w")
         region = ttk.Frame(self.body)
-        region.pack(fill="both", expand=True, pady=(6, 0))
+        region.pack(fill="both", expand=True, pady=px(6, 0))
         self.form = CardForm(ProcessWizard.scroll_form(region), self.refresh)
         deck = app.deck_text()
         names = sorted(set(re.findall(r"\b(?:ID|Label)\s*=\s*['\"]?([\w.:-]+)", deck, re.I)))

@@ -8,6 +8,7 @@ from pathlib import Path
 import shlex
 import tkinter as tk
 from tkinter import filedialog, ttk
+from ui_theme import fit_window, px
 
 KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "VT", "BVDSS")
 
@@ -216,8 +217,8 @@ class MeasurementDialog:
         self.columns, self.rows, self.profiles = (), [], []
         self.window = tk.Toplevel(app.root)
         self.window.title("Reusable measurements")
-        self.window.geometry("920x570")
-        body = ttk.Frame(self.window, padding=12)
+        fit_window(self.window, 920, 570)
+        body = ttk.Frame(self.window, padding=px(12))
         body.pack(fill="both", expand=True)
         initial_kind = KINDS[0]
         if artifact and artifact.name.endswith(".measurement.json"):
@@ -237,15 +238,15 @@ class MeasurementDialog:
             ("Load recipe", self.load), ("Save recipe", self.save), ("Open files", self.choose_files),
             ("Add to report", self.add_report),
         ):
-            ttk.Button(tools, text=label, command=operation).pack(side="left", padx=(6, 0))
+            ttk.Button(tools, text=label, command=operation).pack(side="left", padx=px(6, 0))
         self.all_cases = tk.BooleanVar()
         if peers:
             ttk.Checkbutton(tools, text="Across DOE cases", variable=self.all_cases).pack(side="right")
         self.fields = ttk.Frame(body)
-        self.fields.pack(fill="x", pady=(9, 3))
+        self.fields.pack(fill="x", pady=px(9, 3))
         self.build_fields()
         self.info = tk.StringVar(value=self.source_label())
-        ttk.Label(body, textvariable=self.info, style="Muted.TLabel", wraplength=850).pack(anchor="w", pady=5)
+        ttk.Label(body, textvariable=self.info, style="Muted.TLabel", wraplength=850).pack(anchor="w", pady=px(5))
         table_frame = ttk.Frame(body)
         table_frame.pack(fill="both", expand=True)
         self.results = ttk.Treeview(table_frame, show="headings")
@@ -258,10 +259,10 @@ class MeasurementDialog:
         self.results.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
         table_frame.rowconfigure(0, weight=1)
         table_frame.columnconfigure(0, weight=1)
-        footer = ttk.Frame(self.window, padding=(12, 0, 12, 12))
+        footer = ttk.Frame(self.window, padding=px(12, 0, 12, 12))
         footer.pack(fill="x")
         ttk.Button(footer, text="Evaluate", style="Primary.TButton", command=self.run).pack(side="right")
-        ttk.Button(footer, text="Plot cutlines", command=self.plot).pack(side="right", padx=6)
+        ttk.Button(footer, text="Plot cutlines", command=self.plot).pack(side="right", padx=px(6))
         ttk.Button(footer, text="Export CSV", command=self.export).pack(side="right")
 
     def source_label(self):
@@ -277,9 +278,9 @@ class MeasurementDialog:
             variable = tk.StringVar(value=spec.settings[i] if spec else default)
             self.vars.append(variable)
             row, section = divmod(i, 3)
-            ttk.Label(self.fields, text=label).grid(row=row, column=section * 2, sticky="w", pady=3)
+            ttk.Label(self.fields, text=label).grid(row=row, column=section * 2, sticky="w", pady=px(3))
             ttk.Entry(self.fields, textvariable=variable, width=16).grid(
-                row=row, column=section * 2 + 1, sticky="w", padx=(4, 12)
+                row=row, column=section * 2 + 1, sticky="w", padx=px(4, 12)
             )
 
     def spec(self):
@@ -351,7 +352,7 @@ class MeasurementDialog:
             self.results.configure(columns=tuple(str(i) for i in range(len(self.columns))))
             for index, heading in enumerate(self.columns):
                 self.results.heading(index, text=heading, anchor="w")
-                self.results.column(index, width=150 if index == 0 else 113, stretch=True)
+                self.results.column(index, width=px(150 if index == 0 else 113), stretch=True)
             for index, row in enumerate(self.rows[:2500]):
                 self.results.insert("", "end", values=tuple(map(cell, row)),
                                     tags=("alternate",) if index % 2 else ())

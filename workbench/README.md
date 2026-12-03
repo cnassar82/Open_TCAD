@@ -3,17 +3,21 @@
 Launch the desktop app from the repository root.
 
 ```sh
-python3 workbench/app.py
+workbench/launch.sh
 ```
+
+The launcher picks a Python whose Tk draws scalable (Xft) fonts and has NumPy and Matplotlib: `TCAD_PYTHON` if set, then `tmp/workbench-venv`, `python3`, and `/usr/bin/python3`. Anaconda's Tk has no Xft support and can only draw small bitmap fonts. On Debian/Ubuntu, `sudo apt install python3-tk python3-numpy python3-matplotlib` provides a suitable interpreter. `python3 workbench/app.py` still works and prints a warning when its Tk lacks Xft.
+
+The interface scales to the desktop's DPI (`Xft.dpi`, which GNOME and KDE set from the display scale). Set `TCAD_UI_SCALE` to override it, for example `TCAD_UI_SCALE=1.5 workbench/launch.sh`; `1` is 96 dpi.
 
 The editor uses Python's Tkinter. Install NumPy and Matplotlib in the same Python environment for plotting and the existing structure viewer. The app runs SUPREM4 through `suprem4/bin/suprem4` (`suprem4/tools/launch_suprem4.sh`), which uses the newest production build, `suprem4/build/latest`, with the geometry core on. Build or update it with `python3 suprem4/tools/build_native64.py` after pulling new code. Genius runs from the local runtime. Set `TCAD_SUPREM4` or `TCAD_GENIUS` to select a different executable. Set `TCAD_GENIUS_DIR` to the runtime directory that contains the Genius `lib` folder.
 
-GDS import uses [gdstk](https://heitzmann.github.io/gdstk/library/gdstk.read_gds.html). For a local environment with the same plotting libraries as your current Python, run these commands from the repository root.
+GDS import uses [gdstk](https://heitzmann.github.io/gdstk/library/gdstk.read_gds.html). To add it in a local environment that reuses the system Python's Tk, NumPy and Matplotlib, run these commands from the repository root.
 
 ```sh
-python3 -m venv --system-site-packages tmp/workbench-venv
+/usr/bin/python3 -m venv --system-site-packages tmp/workbench-venv
 tmp/workbench-venv/bin/python -m pip install 'gdstk>=0.9.61,<2'
-tmp/workbench-venv/bin/python workbench/app.py
+workbench/launch.sh
 ```
 
 ## Edit and run

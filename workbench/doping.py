@@ -9,7 +9,7 @@ import tkinter as tk
 
 from runner import ROOT
 from setup_wizard import SetupDialog, number
-from ui_theme import code_widget, style_table
+from ui_theme import code_widget, px, style_table
 
 DOPING_COLUMNS = {
     "Donor": ("Nd[cm-3]", "Donor", "donor"),
@@ -112,7 +112,7 @@ class DopingDialog(SetupDialog):
         super().__init__(app, "Measure doping at points")
         ttk.Label(self.body, text=chosen.name, style="Muted.TLabel").pack(anchor="w")
         controls = ttk.Frame(self.body)
-        controls.pack(fill="x", pady=8)
+        controls.pack(fill="x", pady=px(8))
         ttk.Label(controls, text="Doping field").pack(side="left")
         species = set(DONORS + ACCEPTORS)
         choices = list(DOPING_COLUMNS) + [
@@ -120,22 +120,22 @@ class DopingDialog(SetupDialog):
         ]
         self.field = ttk.Combobox(controls, state="readonly", values=choices, width=18)
         self.field.set("Net doping")
-        self.field.pack(side="left", padx=8)
+        self.field.pack(side="left", padx=px(8))
         self.apply_all = tk.BooleanVar(self.window)
         ttk.Checkbutton(controls, text="Sample matching files across the batch",
                         variable=self.apply_all, state="normal" if len(cases) > 1 else "disabled").pack(side="left")
         ttk.Label(self.body, text="Enter one X, Y pair per line in µm.").pack(anchor="w")
-        self.points = code_widget(self.body, height=5, padx=10, pady=8)
-        self.points.pack(fill="x", pady=(4, 8))
+        self.points = code_widget(self.body, height=5, padx=px(10), pady=px(8))
+        self.points.pack(fill="x", pady=px(4, 8))
         ttk.Button(self.body, text="Measure points", command=self.measure).pack(anchor="w")
         table = ttk.Frame(self.body)
-        table.pack(fill="both", expand=True, pady=8)
+        table.pack(fill="both", expand=True, pady=px(8))
         headings = ("Case", "X (µm)", "Y (µm)", "Material", "Doping (cm⁻³)", "Status")
         self.grid = ttk.Treeview(table, columns=headings, show="headings")
         style_table(self.grid)
         for name, width in zip(headings, (138, 75, 75, 100, 112, 116)):
             self.grid.heading(name, text=name, anchor="w")
-            self.grid.column(name, width=width)
+            self.grid.column(name, width=px(width))
         sb = ttk.Scrollbar(table, command=self.grid.yview)
         self.grid.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")

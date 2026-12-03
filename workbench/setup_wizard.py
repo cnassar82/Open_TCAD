@@ -8,7 +8,7 @@ import tkinter as tk
 from layout import fmt, invert_intervals, layer_pairs, mask_commands, merge_mesh_lines, read_layout, section
 from process_wizard import CardForm, ProcessWizard
 from suprem_cards import catalog, key_file, numeric_literal
-from ui_theme import ACCENT, EDGE, FG, MUTED, PANEL, code_widget
+from ui_theme import ACCENT, EDGE, FG, MUTED, PANEL, code_widget, fit_window, px
 
 
 def number(label, value, positive=False):
@@ -67,27 +67,26 @@ class SetupDialog:
         self.window = tk.Toplevel(app.root)
         self.window.title(title)
         self.window.transient(app.root)
-        self.window.geometry("850x680")
-        self.window.minsize(680, 500)
+        fit_window(self.window, 850, 680, 680, 500)
         self.window.grab_set()
         self.window.bind("<Escape>", lambda _: self.window.destroy())
-        self.body = ttk.Frame(self.window, padding=14)
+        self.body = ttk.Frame(self.window, padding=px(14))
         self.body.pack(fill="both", expand=True)
-        ttk.Label(self.body, text=title, style="Title.TLabel").pack(anchor="w", pady=(0, 8))
+        ttk.Label(self.body, text=title, style="Title.TLabel").pack(anchor="w", pady=px(0, 8))
 
     def preview_box(self):
-        ttk.Label(self.body, text="Deck preview", style="Section.TLabel").pack(anchor="w", pady=(6, 4))
-        self.preview = code_widget(self.body, height=8, state="disabled", padx=10, pady=8)
+        ttk.Label(self.body, text="Deck preview", style="Section.TLabel").pack(anchor="w", pady=px(6, 4))
+        self.preview = code_widget(self.body, height=8, state="disabled", padx=px(10), pady=px(8))
         self.preview.pack(fill="x")
 
     def footer(self, label, action):
-        footer = ttk.Frame(self.body, padding=(0, 8, 0, 0))
+        footer = ttk.Frame(self.body, padding=px(0, 8, 0, 0))
         footer.pack(fill="x")
         self.notice = ttk.Label(footer, style="Muted.TLabel", wraplength=450)
         self.notice.pack(side="left")
         self.commit = ttk.Button(footer, text=label, style="Primary.TButton", command=action)
         self.commit.pack(side="right")
-        ttk.Button(footer, text="Cancel", command=self.window.destroy).pack(side="right", padx=8)
+        ttk.Button(footer, text="Cancel", command=self.window.destroy).pack(side="right", padx=px(8))
 
     def show_preview(self, value, message=""):
         self.app.set_text(self.preview, value)
@@ -183,10 +182,10 @@ class MaskWizard(SetupDialog):
         self.form.field("bottom", "Etch bottom Y (µm)", "End below the film to be removed.", default="0.5")
         self.form.field("spacing", "Edge mesh spacing (µm)", "Used for mesh line output.", default="0.02")
         controls = ttk.Frame(self.body)
-        controls.pack(fill="x", pady=(5, 2))
+        controls.pack(fill="x", pady=px(5, 2))
         ttk.Button(controls, text="Compute cut", command=self.compute).pack(side="left")
         self.copy = ttk.Button(controls, text="Copy intervals", command=self.copy_intervals)
-        self.copy.pack(side="left", padx=7)
+        self.copy.pack(side="left", padx=px(7))
         self.cross_section = tk.Canvas(self.body, height=42, bg=PANEL, highlightthickness=1,
                                        highlightbackground=EDGE)
         self.cross_section.pack(fill="x")

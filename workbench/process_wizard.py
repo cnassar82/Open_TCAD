@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from suprem_cards import BOOLEAN, CHOICE, catalog, key_file, numeric_literal, parameter_token, polygon_cards
-from ui_theme import BG, code_widget
+from ui_theme import BG, code_widget, fit_window, px
 
 OPERATIONS = ("Deposit", "Implant", "Diffuse", "Oxidize", "Etch")
 MODEL_CARDS = (
@@ -60,15 +60,15 @@ class CardForm:
 
     def field(self, name, label, hint="", choices=None, default=""):
         variable = self.variable(name, default)
-        ttk.Label(self.frame, text=label).grid(row=self.row, column=0, sticky="w", pady=4)
+        ttk.Label(self.frame, text=label).grid(row=self.row, column=0, sticky="w", pady=px(4))
         if choices is None:
             control = ttk.Entry(self.frame, textvariable=variable, width=24)
         else:
             control = ttk.Combobox(self.frame, textvariable=variable, values=choices,
                                    state="readonly", width=23)
-        control.grid(row=self.row, column=1, sticky="ew", padx=10, pady=4)
+        control.grid(row=self.row, column=1, sticky="ew", padx=px(10), pady=px(4))
         ttk.Label(self.frame, text=hint, style="Muted.TLabel", wraplength=355).grid(
-            row=self.row, column=2, sticky="w", pady=4)
+            row=self.row, column=2, sticky="w", pady=px(4))
         self.row += 1
         return control
 
@@ -124,26 +124,25 @@ class ProcessWizard:
         self.window = tk.Toplevel(app.root)
         self.window.title(f"{operation} wizard")
         self.window.transient(app.root)
-        self.window.geometry("860x710")
-        self.window.minsize(720, 530)
+        fit_window(self.window, 860, 710, 720, 530)
         self.window.grab_set()
-        body = ttk.Frame(self.window, padding=16)
+        body = ttk.Frame(self.window, padding=px(16))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text=operation, style="Title.TLabel").pack(anchor="w")
         self.tabs = ttk.Notebook(body)
-        self.tabs.pack(fill="both", expand=True, pady=(8, 10))
+        self.tabs.pack(fill="both", expand=True, pady=px(8, 10))
 
-        step = ttk.Frame(self.tabs, padding=8)
+        step = ttk.Frame(self.tabs, padding=px(8))
         self.tabs.add(step, text="Process step")
         self.step = CardForm(self.scroll_form(step), self.update_preview)
         self.build_step()
 
-        models = ttk.Frame(self.tabs, padding=8)
+        models = ttk.Frame(self.tabs, padding=px(8))
         self.tabs.add(models, text="Models and coefficients")
         heading = ttk.Frame(models)
-        heading.pack(fill="x", pady=(0, 8))
+        heading.pack(fill="x", pady=px(0, 8))
         names = [name for name in MODEL_CARDS if name in self.cards]
-        ttk.Label(heading, text="Model card").pack(side="left", padx=(0, 8))
+        ttk.Label(heading, text="Model card").pack(side="left", padx=px(0, 8))
         self.model_choice = ttk.Combobox(heading, state="readonly", values=names, width=17)
         self.model_choice.set("method")
         self.model_choice.pack(side="left")
@@ -151,20 +150,20 @@ class ProcessWizard:
         self.add_model = ttk.Button(heading, text="Queue model card", command=self.queue_model)
         self.add_model.pack(side="right")
         self.remove_model = ttk.Button(heading, text="Remove last queued", command=self.unqueue_model)
-        self.remove_model.pack(side="right", padx=6)
+        self.remove_model.pack(side="right", padx=px(6))
         self.model_box = self.scroll_form(models)
         self.build_model()
 
         ttk.Label(body, text="Deck preview", style="Section.TLabel").pack(anchor="w")
-        self.preview = code_widget(body, height=6, wrap="word", state="disabled", padx=10, pady=8)
-        self.preview.pack(fill="x", pady=(5, 7))
+        self.preview = code_widget(body, height=6, wrap="word", state="disabled", padx=px(10), pady=px(8))
+        self.preview.pack(fill="x", pady=px(5, 7))
         footer = ttk.Frame(body)
         footer.pack(fill="x")
         self.notice = ttk.Label(footer, style="Muted.TLabel", wraplength=530)
         self.notice.pack(side="left")
         self.insert = ttk.Button(footer, text="Insert into deck", style="Primary.TButton", command=self.finish)
         self.insert.pack(side="right")
-        ttk.Button(footer, text="Cancel", command=self.window.destroy).pack(side="right", padx=7)
+        ttk.Button(footer, text="Cancel", command=self.window.destroy).pack(side="right", padx=px(7))
         self.window.bind("<Escape>", lambda _: self.window.destroy())
         self.update_preview()
 
@@ -181,7 +180,7 @@ class ProcessWizard:
         scroll = ttk.Scrollbar(region, command=canvas.yview)
         scroll.pack(side="right", fill="y")
         canvas.configure(yscrollcommand=scroll.set)
-        frame = ttk.Frame(canvas, padding=(6, 2))
+        frame = ttk.Frame(canvas, padding=px(6, 2))
         frame.columnconfigure(2, weight=1)
         item = canvas.create_window(0, 0, anchor="nw", window=frame)
         canvas.bind("<Configure>", lambda event: canvas.itemconfigure(item, width=event.width))
@@ -248,9 +247,9 @@ class ProcessWizard:
             form.parameter(material, options=options, default="oxide")
             self.etch_fields.append(material)
         if mode == "polygon":
-            ttk.Label(form.frame, text="Vertices (µm)").grid(row=form.row, column=0, sticky="nw", pady=5)
-            self.polygon = code_widget(form.frame, height=5, width=25, padx=8, pady=6)
-            self.polygon.grid(row=form.row, column=1, sticky="ew", padx=10, pady=5)
+            ttk.Label(form.frame, text="Vertices (µm)").grid(row=form.row, column=0, sticky="nw", pady=px(5))
+            self.polygon = code_widget(form.frame, height=5, width=25, padx=px(8), pady=px(6))
+            self.polygon.grid(row=form.row, column=1, sticky="ew", padx=px(10), pady=px(5))
             ttk.Label(form.frame, text="Enter one X, Y pair per line. SUPREM4 closes the polygon.",
                       style="Muted.TLabel", wraplength=355).grid(row=form.row, column=2, sticky="w")
             self.polygon.insert("1.0", self.points)

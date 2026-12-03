@@ -9,6 +9,7 @@ from contact_export import CMOS180, MOBILITY_MODELS, TERMINALS, DeviceModels, ex
 from genius_contact_gui import ContactDialog, ContactGui
 from implant_study import make_contact_map
 from runner import ROOT
+from ui_theme import fit_window, px
 
 
 class PresetContactDialog(ContactDialog):
@@ -18,11 +19,11 @@ class PresetContactDialog(ContactDialog):
 
     def body(self, master):
         picker = ttk.Frame(master)
-        picker.pack(fill="x", pady=(2, 4))
-        ttk.Label(picker, text="Terminal").pack(side="left", padx=4)
+        picker.pack(fill="x", pady=px(2, 4))
+        ttk.Label(picker, text="Terminal").pack(side="left", padx=px(4))
         choice = ttk.Combobox(picker, state="readonly", values=(*self.options, "Custom"), width=16)
         choice.set(self.default_name if self.default_name in self.options else "Custom")
-        choice.pack(side="left", padx=8)
+        choice.pack(side="left", padx=px(8))
         fields = ttk.Frame(master)
         fields.pack(fill="both", expand=True)
         entry = super().body(fields)
@@ -45,8 +46,7 @@ class ContactWizard(ContactGui):
         self.app = app
         window = tk.Toplevel(app.root)
         window.transient(app.root)
-        window.geometry("1160x730")
-        window.minsize(790, 510)
+        fit_window(window, 1160, 730, 790, 510)
         self.preset = tk.StringVar(window, value="MOSFET")
         self.next_terminal = tk.StringVar(window)
         try:
@@ -57,19 +57,19 @@ class ContactWizard(ContactGui):
         window.title(f"Assign contacts | {structure.name}")
 
     def _build_widgets(self):
-        bar = ttk.Frame(self.root, style="Toolbar.TFrame", padding=(12, 8))
-        bar.pack(fill="x", padx=8, pady=(8, 0))
-        ttk.Label(bar, text="Device type", style="Toolbar.TLabel").pack(side="left", padx=(0, 7))
+        bar = ttk.Frame(self.root, style="Toolbar.TFrame", padding=px(12, 8))
+        bar.pack(fill="x", padx=px(8), pady=px(8, 0))
+        ttk.Label(bar, text="Device type", style="Toolbar.TLabel").pack(side="left", padx=px(0, 7))
         selector = ttk.Combobox(bar, values=tuple(TERMINALS), textvariable=self.preset,
                                 state="readonly", width=12)
         selector.pack(side="left")
-        ttk.Label(bar, textvariable=self.next_terminal, style="Toolbar.TLabel").pack(side="left", padx=10)
+        ttk.Label(bar, textvariable=self.next_terminal, style="Toolbar.TLabel").pack(side="left", padx=px(10))
         selector.bind("<<ComboboxSelected>>", lambda _: self.update_terminals())
         super()._build_widgets()
         self._build_model_panel()
         self.save_button.configure(text="Generate Genius deck", style="Primary.TButton")
         ttk.Button(self.save_button.master, text="Save contact map", command=self.save_map).pack(
-            fill="x", pady=(5, 0))
+            fill="x", pady=px(5, 0))
 
     def _build_model_panel(self):
         """Genius physics for the generated deck (contact_export.DeviceModels)"""
@@ -80,24 +80,24 @@ class ContactWizard(ContactGui):
         self.damping = tk.BooleanVar(self.root, value=defaults.damping)
         self.depletion = tk.BooleanVar(self.root, value=defaults.poly_depletion)
         self.poly_max = tk.StringVar(self.root, value=f"{defaults.poly_active_max:g}")
-        panel = ttk.LabelFrame(self.save_button.master, text="Device models", padding=(8, 4))
-        panel.pack(fill="x", pady=(14, 0), before=self.save_button)
+        panel = ttk.LabelFrame(self.save_button.master, text="Device models", padding=px(8, 4))
+        panel.pack(fill="x", pady=px(14, 0), before=self.save_button)
         rows = (("Mobility", ttk.Combobox(panel, textvariable=self.mobility, values=MOBILITY_MODELS,
                                           state="readonly", width=15)),
                 ("Interface QF (cm⁻²)", ttk.Entry(panel, textvariable=self.qf, width=10)),
                 ("Statistics", ttk.Combobox(panel, textvariable=self.statistics, values=("Boltzmann", "Fermi"),
                                             state="readonly", width=15)))
         for row, (label, widget) in enumerate(rows):
-            ttk.Label(panel, text=label).grid(row=row, column=0, sticky="w", pady=2)
-            widget.grid(row=row, column=1, sticky="ew", padx=(6, 0), pady=2)
+            ttk.Label(panel, text=label).grid(row=row, column=0, sticky="w", pady=px(2))
+            widget.grid(row=row, column=1, sticky="ew", padx=px(6, 0), pady=px(2))
         ttk.Checkbutton(panel, text="Potential damping (robust start)", variable=self.damping).grid(
-            row=3, column=0, columnspan=2, sticky="w", pady=2)
+            row=3, column=0, columnspan=2, sticky="w", pady=px(2))
         ttk.Checkbutton(panel, text="Poly gate as semiconductor (gate depletion)", variable=self.depletion).grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=2)
-        ttk.Label(panel, text="Active poly limit (cm⁻³, 0 = none)").grid(row=5, column=0, sticky="w", pady=2)
-        ttk.Entry(panel, textvariable=self.poly_max, width=10).grid(row=5, column=1, sticky="ew", padx=(6, 0), pady=2)
+            row=4, column=0, columnspan=2, sticky="w", pady=px(2))
+        ttk.Label(panel, text="Active poly limit (cm⁻³, 0 = none)").grid(row=5, column=0, sticky="w", pady=px(2))
+        ttk.Entry(panel, textvariable=self.poly_max, width=10).grid(row=5, column=1, sticky="ew", padx=px(6, 0), pady=px(2))
         ttk.Button(panel, text="UCB CMOS180 settings", command=lambda: self.set_models(CMOS180)).grid(
-            row=6, column=0, columnspan=2, sticky="ew", pady=(4, 2))
+            row=6, column=0, columnspan=2, sticky="ew", pady=px(4, 2))
         panel.columnconfigure(1, weight=1)
 
     def set_models(self, models):

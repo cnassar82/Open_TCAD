@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from deck_report import checkpoint_figure
-from ui_theme import code_widget, style_table
+from ui_theme import code_widget, fit_window, px, style_table
 
 
 OUTPUT = re.compile(r"""\boutfile\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", re.I)
@@ -104,13 +104,13 @@ class ProcessInspector:
         self.canvas = None
         self.window = tk.Toplevel(app.root)
         self.window.title("Process-step inspector")
-        self.window.geometry("1130x710")
-        body = ttk.Frame(self.window, padding=12)
+        fit_window(self.window, 1130, 710)
+        body = ttk.Frame(self.window, padding=px(12))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text=str(snapshot or app.path or "Editor deck"),
-                  style="Muted.TLabel").pack(anchor="w", pady=(0, 6))
+                  style="Muted.TLabel").pack(anchor="w", pady=px(0, 6))
         actions = ttk.Frame(body)
-        actions.pack(fill="x", pady=(0, 7))
+        actions.pack(fill="x", pady=px(0, 7))
         for label, action in (
             ("Go to editor line", self.go_to_line), ("Insert capture", self.capture),
             ("Run through step", self.run_through),
@@ -118,7 +118,7 @@ class ProcessInspector:
             ("Measure checkpoints", self.measure),
             ("Add views to report", self.add_report),
         ):
-            ttk.Button(actions, text=label, command=action).pack(side="left", padx=(0, 5))
+            ttk.Button(actions, text=label, command=action).pack(side="left", padx=px(0, 5))
         panes = ttk.Panedwindow(body, orient="vertical")
         panes.pack(fill="both", expand=True)
         table = ttk.Frame(panes)
@@ -128,7 +128,7 @@ class ProcessInspector:
         for key, label, width in (("line", "Line", 65), ("command", "Process card", 590),
                                   ("output", "Checkpoint", 270)):
             self.tree.heading(key, text=label, anchor="w")
-            self.tree.column(key, width=width, stretch=key == "command")
+            self.tree.column(key, width=px(width), stretch=key == "command")
         style_table(self.tree)
         scroll = ttk.Scrollbar(table, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
@@ -145,13 +145,13 @@ class ProcessInspector:
         self.tabs.add(self.preview, text="Structure")
         log_tab = ttk.Frame(self.tabs)
         self.tabs.add(log_tab, text="Step log")
-        self.log = code_widget(log_tab, state="disabled", height=12, padx=7, pady=5)
+        self.log = code_widget(log_tab, state="disabled", height=12, padx=px(7), pady=px(5))
         log_scroll = ttk.Scrollbar(log_tab, command=self.log.yview)
         self.log.configure(yscrollcommand=log_scroll.set)
         log_scroll.pack(side="right", fill="y")
         self.log.pack(fill="both", expand=True)
         self.note = tk.StringVar(self.window, value="Select a step. Ctrl-click a second checkpoint to compare.")
-        ttk.Label(body, textvariable=self.note, style="Muted.TLabel").pack(anchor="w", pady=(6, 0))
+        ttk.Label(body, textvariable=self.note, style="Muted.TLabel").pack(anchor="w", pady=px(6, 0))
         self.tree.bind("<<TreeviewSelect>>", self.select)
         if self.steps:
             initial = next((str(i) for i in reversed(range(len(self.steps)))
@@ -205,7 +205,7 @@ class ProcessInspector:
         self.canvas = None
         if not paths:
             ttk.Label(self.preview, text="Select a saved checkpoint to view its material cross-section.",
-                      padding=20).pack(anchor="nw")
+                      padding=px(20)).pack(anchor="nw")
             return
         try:
             from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -216,7 +216,7 @@ class ProcessInspector:
             self.canvas.draw()
             self.canvas.get_tk_widget().pack(fill="both", expand=True)
         except (ImportError, OSError, ValueError, RuntimeError) as error:
-            ttk.Label(self.preview, text=str(error), wraplength=880, padding=20).pack(anchor="nw")
+            ttk.Label(self.preview, text=str(error), wraplength=880, padding=px(20)).pack(anchor="nw")
 
     def compare(self):
         if len(self.selection()) != 2 or len(paths := self.paths()) != 2:
