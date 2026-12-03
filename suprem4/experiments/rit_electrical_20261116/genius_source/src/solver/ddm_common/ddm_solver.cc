@@ -314,7 +314,11 @@ namespace
     }
     const double cm = PhysicalUnit::cm, eV = PhysicalUnit::eV;
     const double dmax = 5.0 * s.lambda * cm;
-    unsigned int nreg = 0;
+    // (2026-12-02) confinement matters only where the surface can deplete/invert; in degenerate S/D
+    // (|net doping| above GENIUS_VANDORT_NMAX, default 1e19 cm-3) the corner fields at silicide/spacer
+    // edges made the outer loop oscillate between neighbouring nodes (m62 CMOS161 PMOS L = 2 um)
+    const double nmax = env_or("GENIUS_VANDORT_NMAX", 1e19) * std::pow(cm, -3);
+    unsigned int nreg = 0, nskip = 0;
     for(unsigned int r = 0; r < system.n_regions(); ++r)
     {
       SimulationRegion * region = system.region(r);
@@ -335,6 +339,7 @@ namespace
           if(d < bd) { bd = d; best = surf[k]; }
         }
         if(!best) continue;
+        if(std::abs((*it)->node_data()->Net_doping()) > nmax) { ++nskip; continue; }
         double a2 = (bd / (s.lambda * cm)) * (bd / (s.lambda * cm));
         VanDortNode v;
         v.node = *it; v.surf = best; v.G = 2.0 * std::exp(-a2) / (1.0 + std::exp(-2.0 * a2));
@@ -344,7 +349,7 @@ namespace
     }
     (void)eV;
     MESSAGE << "van Dort QM: " << nreg << " region(s), " << s.surf.size() << " interface nodes, " << s.nodes.size()
-            << " nodes within " << 5.0 * s.lambda * 1e7 << " nm, beta " << s.beta << " eV cm, lambda " << s.lambda * 1e7 << " nm\n";
+            << " nodes within " << 5.0 * s.lambda * 1e7 << " nm (" << nskip << " degenerate skipped), beta " << s.beta << " eV cm, lambda " << s.lambda * 1e7 << " nm\n";
     RECORD();
   }
 
