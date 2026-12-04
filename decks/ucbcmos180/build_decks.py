@@ -81,10 +81,9 @@ class Deck:
                       '# 0.3 um drawn gate (Table 6 devices W/L = 2.5/0.3); assumed 2D masks.']
         from report_notes import NOTES
         self.note(NOTES['title'].format(split=split.upper(), **SPLIT_TEXT[split]))
-        # model set: classic (fermi, SUPREM defaults; m33) or calibrated (decks/common/models.py,
-        # calibrated on CMOS161; the CMOS180 blind test): CMOS180_MODELS=calibrated
+        # model set: calibrated (two.dim + decks/common/models.py, default) or classic (fermi): CMOS180_MODELS=classic
         import os, sys
-        calibrated = os.environ.get('CMOS180_MODELS', 'classic') == 'calibrated'
+        calibrated = os.environ.get('CMOS180_MODELS', 'calibrated') == 'calibrated'
         method = 'fermi'
         if calibrated:
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'common'))
@@ -129,7 +128,12 @@ class Deck:
         """steps: (minutes, temp_C, ambient)"""
         prev = None
         self.add(f'# {src}')
-        if self.bare and steps[0][2] == 'nitrogen' and escape_nm(steps) > 10:
+        if self.bare and steps[0][2] == 'dryo2' and getattr(self, 'dry_start_oxide', False):
+            # Massoud dry-oxidation model (oxidation_massoud1985.mod): its thin-regime fit starts on a
+            # 15 A oxide, the chemical oxide of the pre-furnace clean (decks/validation/oxidation_massoud1985)
+            self.add('# pre-furnace clean: 15 A chemical oxide (start of the Massoud dry-oxidation model)',
+                     'deposit oxide thick=0.0015 divisions=1')
+        elif self.bare and steps[0][2] == 'nitrogen' and getattr(self, 'n2_cap', True) and escape_nm(steps) > 10:
             # Wafers enter the furnace through a piranha / RCA clean, which leaves a 1-2 nm chemical
             # oxide.  Bare silicon in N2 would lose its dopant to the gas through the stock
             # silicon/gas transport (60 % of the n-well over the drive-in ramp).  An oxidizing first

@@ -125,8 +125,8 @@ class StructureWizard(SetupDialog):
         self.form.field("conc", "Concentration (cm⁻³)", default="1e15")
         self.form.field("surface_bc", "Top boundary", choices=("", *boundary), default="exposed")
         self.form.field("back_bc", "Bottom boundary", choices=("", *boundary), default="backside")
-        self.form.field("models", "Model set", "Calibrated: OED, boron segregation, activation kinetics, "
-                        "poly activation limits (calibrated_2026.mod).", choices=MODEL_SETS, default=MODEL_SETS[0])
+        self.form.field("models", "Model set", "Calibrated: OED, Fair-Tsai P vacancy split, boron segregation, "
+                        "activation kinetics, poly activation limits (calibrated_2026.mod).", choices=MODEL_SETS, default=MODEL_SETS[1])
         self.preview_box()
         self.footer("Start new deck", self.start_deck)
         self.refresh()

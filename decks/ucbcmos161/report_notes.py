@@ -25,9 +25,11 @@ NOTES = {
           (decks/ucbcmos161/reference/cmos161_figures.json).
         - Models (calibrated from literature and independent measurements, not the transistor
           curves; suprem4/doc/ucb_cmos161_benchmark.md): point-defect diffusion (method two.dim,
-          oxidation-enhanced), boron segregation m(1100 C) ~0.40 (Fair & Tsai), activation
-          kinetics after the short RTA (act.tau), poly activation limits 1.6e19 P / 4e19 B
-          (act.poly).  Checks: n-well 784 vs 770 ohm/sq, S/D 36 / 85 vs 40 / 80 ohm/sq.
+          calibrated OED theta.0=0.35), Fair-Tsai high-C P vacancy split, Lindhard-Meyer
+          screen-oxide angular dechanneling, boron segregation m(1100 C) ~0.40 (Fair & Tsai),
+          bare-Si P evaporation (Trn.0=0.60), activation kinetics after the short RTA (act.tau),
+          and poly activation limits 1.35e19 P / 4e19 B (act.poly).  Checks: S/D 39 / 71-83 vs
+          40 / 80 ohm/sq, Xj 0.22 / 0.30 vs 0.25 / 0.26 um, Xw 2.58 vs 2.60 um.
         """,
 
     'initial': """

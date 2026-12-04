@@ -5,12 +5,19 @@ option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # calibrated model set (calibrated_2026.mod)
+interst silicon /oxide theta.0=0.35 theta.E=0.5481
+interst poly /oxide theta.0=0.35 theta.E=0.5481
+phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
+phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
+phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
 boron silicon /oxide Seg.0=875 Seg.E=0.91
 boron poly /oxide Seg.0=875 Seg.E=0.91
+boron silicon Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
-boron silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e19
-# poly gate activation: at most 1.6e+19 cm-3 phosphorus active in poly (grain boundaries)
-phosphorus poly act.poly=1.6e+19
+boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
+# poly gate activation: at most 1.35e+19 cm-3 phosphorus active in poly (grain boundaries)
+phosphorus poly act.poly=1.35e+19
 # poly gate activation: at most 4e+19 cm-3 boron active in poly (grain boundaries)
 boron poly act.poly=4e+19
 line x loc=0 spac=0.25 tag=left
@@ -58,8 +65,6 @@ etch nitride all
 # App. B 12.3: pad oxide, 5:1 BHF until dewet
 etch oxide isotropic thick=0.03
 # App. B 13.3: well drive-in 1100 C 150 min dry O2 + 15 min N2, after a 60 min ramp from 750 C
-# pre-furnace clean: 15 A chemical oxide on the exposed silicon
-deposit oxide thick=0.0015 divisions=1
 diffuse time=15 temp=794 nitrogen
 diffuse time=15 temp=881 nitrogen continue
 diffuse time=15 temp=969 nitrogen continue
@@ -93,8 +98,8 @@ structure outfile=nitride_strip.str
 diffuse time=40 temp=900 dryo2
 # App. B 22.2: 25:1 HF until dewet (sacrificial oxide)
 etch oxide isotropic thick=0.03
-# App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2)
-diffuse time=40 temp=900 dryo2
+# App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2; 67 min here)
+diffuse time=67 temp=900 dryo2
 diffuse time=15 temp=900 nitrogen continue
 structure outfile=screen_oxide.str
 # App. B 26: PMOS Vt implant (P 30 keV, 2e12 for wafers 1-5)
@@ -102,12 +107,12 @@ implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
 structure outfile=threshold.str
 # App. B 27.2: 25:1 HF until dewet (screen oxide)
 etch oxide isotropic thick=0.03
-# App. B 27.3: gate oxide, target 8 nm (run sheet 850 C 30 min dry; 42.5 min here to grow the measured 8 nm, Table 8), 900 C 30 min N2
-diffuse time=42.5 temp=850 dryo2
+# App. B 27.3: gate oxide, target 8 nm (run sheet 850 C 30 min dry; 40 min here to grow the measured 8 nm, Table 8), 900 C 30 min N2
+diffuse time=40 temp=850 dryo2
 diffuse time=30 temp=900 nitrogen continue
 structure outfile=gate_oxide.str
 # App. B 27.4: 250 nm undoped poly (610 C)
-deposit poly thick=0.25 divisions=6
+deposit poly thick=0.25 divisions=10
 # App. B 28-29: POLY photo: the C-V column is all gate
 structure outfile=gate.str
 # App. B 31: P-LDD, 7 deg tilt at 0 deg
@@ -122,8 +127,8 @@ structure outfile=ldd.str
 deposit oxide thick=0.425 divisions=8
 # App. B 34.3: TEOS anneal 900 C 30 min
 diffuse time=30 temp=900 nitrogen
-# App. B 35: spacer etch to endpoint (+ overetch: clears the gate oxide over S/D)
-etch oxide dry thick=0.445
+# App. B 35: spacer etch to endpoint on gate oxide (leaves ~8 nm gate ox as S/D implant screen)
+etch oxide dry thick=0.425
 structure outfile=spacers.str
 # App. B 37: P+ gate and S/D (B 20 keV, 3e15)
 implant boron dose=3e+15 energy=20 dualpearson angle=7 rotation=30
@@ -132,8 +137,8 @@ structure outfile=source_drain.str
 diffuse time=0.1666666667 temp=900 nitrogen
 diffuse time=0.08333333333 temp=1050 nitrogen continue
 structure outfile=rta.str
-# App. B 42.1: sputter etch (native oxide off the silicon)
-etch oxide dry thick=0.003
+# App. B 42.1: pre-Ti oxide clear (8 nm gate ox + sputter etch off S/D silicon)
+etch oxide dry thick=0.010
 # App. B 42.2: 300 A Ti
 deposit titanium thick=0.03 divisions=3
 # App. B 42.3: RTA 650 C 15 s in N2

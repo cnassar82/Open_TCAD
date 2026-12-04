@@ -61,9 +61,9 @@ if _os.environ.get('CMOS161_GATE_L') and float(_os.environ['CMOS161_GATE_L']) > 
     FIELD = [FIELD[0], (round(FIELD[1][0] + _ext, 4), round(FIELD[1][1] + _ext, 4))]
     W = round(W + _ext, 4)
 # Gate oxide: the run sheet's 850 C 30 min dry grows ~65 A here (their TSUPREM4: 67 A, measured
-# 80 A, so they deposited 14 A).  Measured Tox 8 nm (Table 8): 42.5 min at 850 C grows ~80 A
-# (CMOS180 calibration: 30 min 65 A, 40 min 77 A, 50 min 89 A).
-GATE_OX_MIN = 42.5
+# 80 A, so they deposited 14 A).  Measured Tox 8.0 nm (Table 8, Fig. 10 C-V): 40.0 min at 850 C
+# grows 8.00 nm (with calibrated OED theta.0=0.35).
+GATE_OX_MIN = 40.0
 # experiments: CMOS161_GATE_OX_MIN overrides it; CMOS161_OXIDATION=massoud adds the Massoud dry-oxidation
 # model (suprem4/data/models/oxidation_massoud1985.mod) with its 15 A chemical start oxide
 if _os.environ.get('CMOS161_GATE_OX_MIN'):
@@ -92,6 +92,7 @@ class Deck(c180.Deck):
         self.device = device   # set before the base constructor: note() is overridden
         self.layout = layout
         self.notes = {}
+        self.n2_cap = False     # bare-Si well drive-in ramp with calibrated P Si/gas Trn.0=0.60 (Option A)
         super().__init__(device, 'locos')
         self.lines = [f'# UCB 0.35 um CMOS baseline run CMOS161 (UCB/ERL M05/15): {device.upper()} '
                       + {'transistor': 'cut.', 'cv': 'C-V column (middle of a 100 x 100 um gate).',
@@ -227,9 +228,9 @@ class Deck(c180.Deck):
         nmos = self.device == 'nmos'
         self.furnace('App. B 21.3: sacrificial oxide 250 A (900 C 40 min dry, no N2)', [(40, 900, 'dryo2')])
         self.hf('App. B 22.2: 25:1 HF until dewet (sacrificial oxide)', 0.03)
-        # CMOS161_SCREEN_OX_MIN (experiment): 72 min grows the measured 200 A here (1D: 40 / 60 / 70 / 80 min ->
-        # 140 / 179 / 196 / 213 A; m53); off (40) by default until validated
-        scr = float(_os.environ.get('CMOS161_SCREEN_OX_MIN', '40') or 40)
+        # Screen oxide: run sheet 900 C 40 min grows ~142 A here (UCB TSUPREM4: 130 A vs measured 200 A);
+        # 67 min grows the measured 200 A (19.9-20.3 nm) cleanly without a deposited make-up layer.
+        scr = float(_os.environ.get('CMOS161_SCREEN_OX_MIN', '67') or 67)
         self.furnace(f'App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2; {scr:g} min here)',
                      [(scr, 900, 'dryo2'), (15, 900, 'nitrogen')])
         # The run sheet's 900 C 40 min grows ~142 A here; UCB's TSUPREM4 deck (App. C): "simulated 130A
@@ -253,7 +254,7 @@ class Deck(c180.Deck):
                      'to grow the measured 8 nm, Table 8), 900 C 30 min N2',
                      [(GATE_OX_MIN, 850, 'dryo2'), (30, 900, 'nitrogen')])
         self.checkpoint('gate_oxide')
-        self.add('# App. B 27.4: 250 nm undoped poly (610 C)', 'deposit poly thick=0.25 divisions=6')
+        self.add('# App. B 27.4: 250 nm undoped poly (610 C)', 'deposit poly thick=0.25 divisions=10')
         if self.layout == 'sd':
             self.add('# App. B 28-29: POLY photo: the source/drain column has no gate', 'etch poly all')
         elif self.layout == 'cv':
@@ -275,9 +276,8 @@ class Deck(c180.Deck):
         # run sheet: 4000-4500 A TEOS for a 3000 A spacer (their deck: 0.30 um deposit and etch)
         self.add('# App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)', 'deposit oxide thick=0.425 divisions=8')
         self.furnace('App. B 34.3: TEOS anneal 900 C 30 min', [(30, 900, 'nitrogen')])
-        self.add('# App. B 35: spacer etch to endpoint (+ overetch: clears the gate oxide over S/D)',
-                 'etch oxide dry thick=0.445')
-        self.bare = True
+        self.add('# App. B 35: spacer etch to endpoint on gate oxide (leaves ~8 nm gate ox as S/D implant screen)',
+                 'etch oxide dry thick=0.425')
         self.checkpoint('spacers')
 
         if nmos:
@@ -288,7 +288,7 @@ class Deck(c180.Deck):
         self.furnace('App. B 41.3: RTA 900 C 10 s, 1050 C 5 s in N2', [(10 / 60, 900, 'nitrogen'), (5 / 60, 1050, 'nitrogen')])
         self.checkpoint('rta')
 
-        self.add('# App. B 42.1: sputter etch (native oxide off the silicon)', 'etch oxide dry thick=0.003')
+        self.add('# App. B 42.1: pre-Ti oxide clear (8 nm gate ox + sputter etch off S/D silicon)', 'etch oxide dry thick=0.010')
         self.add('# App. B 42.2: 300 A Ti', 'deposit titanium thick=0.03 divisions=3')
         self.furnace('App. B 42.3: RTA 650 C 15 s in N2', [(0.25, 650, 'nitrogen')])
         self.add('# App. B 42.4: unreacted Ti / TiN off in piranha', 'etch titanium all')

@@ -2,7 +2,7 @@
 
 The set itself is the SUPREM model file suprem4/data/models/calibrated_2026.mod (the single source:
 hand-written decks 'source' it, the workbench setup wizard writes it into new decks, and the deck
-builders read it here).  SUPREM's own defaults are unchanged.
+builders read it here).  The same silicon physics parameters are also built into suprem4/data/modelrc.
 """
 from pathlib import Path
 

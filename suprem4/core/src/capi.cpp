@@ -812,9 +812,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
             o.film_threshold = 0;
         }
         const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);
-        if (auto_diff_coarsen)
-            o.max_points = max_pts > 0 ? std::min(max_pts, (double)in.point.size()) : (double)in.point.size();
-        else if (max_pts > 0)
+        if (max_pts > 0)
             o.max_points = max_pts;
         if (hgrad > 1) o.hgrad = hgrad;
         if (hmin > 0) o.solution_floor = hmin;
@@ -828,9 +826,8 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
             if (max_limit <= 0 || (double)out.point.size() <= 1.02 * max_limit || attempt == 1) break;
             const double ratio = (double)out.point.size() / max_limit;
             std::fprintf(stderr, "[point-budget] regrid %zu -> %zu points (budget %.0f): coarsening x%.2f\n",
-                         in.point.size(), out.point.size(), max_limit, std::sqrt(ratio) * 1.08);
-            o.scale *= std::sqrt(ratio) * 1.08;
-            o.max_points = std::max(0.25 * max_limit, o.max_points / (ratio * 1.10));
+                         in.point.size(), out.point.size(), max_limit, std::sqrt(ratio) * 1.05);
+            o.scale *= std::sqrt(ratio) * 1.05;
         }
         const Quality qi = measure_quality(in);
         if (auto_diff_coarsen && out.point.size() > in.point.size() && qi.significant_negative == 0) {
@@ -853,6 +850,10 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         auto bad = check_invariants(out);
         if (!bad.empty()) { say("regrid result rejected: " + bad.front()); return -1; }
         const Quality qo = measure_quality(out);
+        if (auto_diff_coarsen && qi.significant_negative == 0 && qo.min_angle < 5.0 && qi.min_angle >= 5.0) {
+            say("auto regrid kept existing mesh (coarsened min angle " + std::to_string(qo.min_angle) + " < 5 deg)");
+            return 0;
+        }
         write_str(to_str(out), out_path);
         {   // (2026-12-02, audit C2) the regridded mesh is the core's new size reference and lazy-update
             // reference (the oxidation after a regrid pulled the spacing back to the pre-regrid grid)

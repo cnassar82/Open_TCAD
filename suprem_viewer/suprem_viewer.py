@@ -678,6 +678,35 @@ def transform_values(
     return values, title_field
 
 
+def _solution_eval_spec(structure: SupremStructure, field: str) -> tuple[list[int], list[int]] | None:
+    """Return (pos_indices, neg_indices) into structure.solutions for a SUPREM field, or None."""
+    if not structure.solutions:
+        return None
+    cell_fields = structure.cell_fields or {}
+    if field in cell_fields:
+        return None
+    if field == "Donor":
+        pos = [i for i in (
+            _solution_index(structure, ["ArsenicActive", "Arsenic"]),
+            _solution_index(structure, ["PhosphorusActive", "Phosphorus"]),
+            _solution_index(structure, ["AntimonyActive", "Antimony"]),
+        ) if i is not None]
+        return (pos, [])
+    if field == "Acceptor":
+        pos = [i for i in (
+            _solution_index(structure, ["BoronActive", "Boron"]),
+            _solution_index(structure, ["AluminumActive", "Aluminum"]),
+        ) if i is not None]
+        return (pos, [])
+    if field == "NetDoping":
+        d_pos, _ = _solution_eval_spec(structure, "Donor")
+        a_pos, _ = _solution_eval_spec(structure, "Acceptor")
+        return (d_pos, a_pos)
+    if field in structure.solution_names:
+        return ([structure.solution_names.index(field)], [])
+    raise ValueError(f"unknown field {field!r}")
+
+
 def sample_line_profile(
     structure: SupremStructure,
     field: str,
@@ -694,21 +723,100 @@ def sample_line_profile(
     if samples < 2:
         raise ValueError("line profile needs at least 2 samples")
 
+    xs = np.linspace(x0, x1, samples)
+    ys = np.linspace(y0, y1, samples)
     point_fields = structure.point_fields or {}
     if field in point_fields:
         point_values, title_field = transform_values(
             point_fields[field].astype(float), field, log10, abs_first
         )
+        values = interpolate_line_values(structure, point_values, xs, ys)
     else:
-        face_values = scalar_values(structure, field)
-        face_values, title_field = transform_values(face_values, field, log10, abs_first)
-        point_values = face_to_point_values(structure, face_values)
+        spec = _solution_eval_spec(structure, field)
+        if spec is not None:
+            raw_values = interpolate_line_solutions(structure, spec[0], spec[1], xs, ys)
+            values, title_field = transform_values(raw_values, field, log10, abs_first)
+        else:
+            face_values = scalar_values(structure, field)
+            face_values, title_field = transform_values(face_values, field, log10, abs_first)
+            point_values = face_to_point_values(structure, face_values)
+            values = interpolate_line_values(structure, point_values, xs, ys)
 
-    xs = np.linspace(x0, x1, samples)
-    ys = np.linspace(y0, y1, samples)
-    values = interpolate_line_values(structure, point_values, xs, ys)
     distances = np.hypot(xs - x0, ys - y0)
     return distances, values, xs, ys, title_field
+
+
+def interpolate_line_solutions(
+    structure: SupremStructure,
+    pos_indices: list[int],
+    neg_indices: list[int],
+    xs: np.ndarray,
+    ys: np.ndarray,
+) -> np.ndarray:
+    """Material-isolated P1 interpolation from structure.solutions[(node, mat_id)].
+
+    Avoids cross-material bleeding at shared interface vertices (e.g. SiO2 boron
+    bleeding onto the silicon side of a gate oxide).
+    """
+    coords = structure.points[structure.triangles]
+    mins = np.nanmin(coords, axis=1)
+    maxs = np.nanmax(coords, axis=1)
+    a = coords[:, 0, :]
+    b = coords[:, 1, :]
+    c = coords[:, 2, :]
+    v0 = b - a
+    v1 = c - a
+    denom = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+    values = np.full(len(xs), np.nan, dtype=float)
+    sols = structure.solutions
+    regs = structure.regions
+    tri_regs = structure.triangle_regions
+    tris = structure.triangles
+
+    for i, (x, y) in enumerate(zip(xs, ys)):
+        candidates = (
+            (x >= mins[:, 0] - 1e-12)
+            & (x <= maxs[:, 0] + 1e-12)
+            & (y >= mins[:, 1] - 1e-12)
+            & (y <= maxs[:, 1] + 1e-12)
+            & (np.abs(denom) > 1e-30)
+        )
+        candidate_indices = np.flatnonzero(candidates)
+        if not len(candidate_indices):
+            continue
+        v2 = np.array([x, y], dtype=float) - a[candidate_indices]
+        candidate_v0 = v0[candidate_indices]
+        candidate_v1 = v1[candidate_indices]
+        candidate_denom = denom[candidate_indices]
+        u = (v2[:, 0] * candidate_v1[:, 1] - candidate_v1[:, 0] * v2[:, 1]) / candidate_denom
+        v = (candidate_v0[:, 0] * v2[:, 1] - v2[:, 0] * candidate_v0[:, 1]) / candidate_denom
+        w = 1.0 - u - v
+        inside = np.flatnonzero((u >= -1e-10) & (v >= -1e-10) & (w >= -1e-10))
+        if not len(inside):
+            continue
+        k = int(inside[0])
+        tri_index = int(candidate_indices[k])
+        reg = regs.get(int(tri_regs[tri_index]))
+        if reg is None:
+            continue
+        mat_id = reg.material_id
+        tri = tris[tri_index]
+        tri_vals = []
+        ok = True
+        for node in tri:
+            data = sols.get((int(node), mat_id))
+            if data is None:
+                ok = False
+                break
+            val = 0.0
+            for idx in pos_indices:
+                val += float(data[idx])
+            for idx in neg_indices:
+                val -= float(data[idx])
+            tri_vals.append(val)
+        if ok:
+            values[i] = w[k] * tri_vals[0] + u[k] * tri_vals[1] + v[k] * tri_vals[2]
+    return values
 
 
 def interpolate_line_values(

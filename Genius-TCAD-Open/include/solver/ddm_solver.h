@@ -26,6 +26,9 @@
 
 #include "fvm_flex_nonlinear_solver.h"
 
+// van Dort QM state, owned by one solver instance (2026-12-02, audit G1)
+struct DDMVanDortState;
+
 /**
  * the common method for device drift-diffusion method solver
  */
@@ -40,8 +43,7 @@ public:
   /**
    * destructor
    */
-  virtual ~DDMSolverBase()
-  {}
+  virtual ~DDMSolverBase();
 
   /**
    * do equilibrium state simulation
@@ -181,6 +183,18 @@ public:
   virtual void petsc_ksp_convergence_test(PetscInt its, PetscReal rnorm, KSPConvergedReason* reason);
 
 protected:
+
+  /**
+   * van Dort QM band-gap widening state of this solver: built at the first snes_solve, released (band
+   * offsets restored, node pointers dropped) in destroy_solver / the destructor, so nothing outlives the
+   * solver or a mesh change (2026-12-02, audit G1)
+   */
+  DDMVanDortState * _vandort;
+
+  /**
+   * restore the band offsets changed by van Dort and free its state; idempotent (2026-12-02, audit G1)
+   */
+  void vandort_release();
 
   /**
    * the global privious solution vector at n step

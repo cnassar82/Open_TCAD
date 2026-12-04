@@ -2,8 +2,24 @@
 # Source: process_flows/UCB/EECS-2008-168.pdf; see README.md for the assumptions.
 # 0.3 um drawn gate (Table 6 devices W/L = 2.5/0.3); assumed 2D masks.
 option quiet
-method fermi viscous oxide.rel=1e-2 grid.oxide=0.02
+method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
+# calibrated model set (calibrated_2026.mod)
+interst silicon /oxide theta.0=0.35 theta.E=0.5481
+interst poly /oxide theta.0=0.35 theta.E=0.5481
+phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
+phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
+phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
+boron silicon /oxide Seg.0=875 Seg.E=0.91
+boron poly /oxide Seg.0=875 Seg.E=0.91
+boron silicon Dip.0=0.41 Dip.E=3.46
+phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
+boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
+# poly gate activation: at most 1.35e+19 cm-3 phosphorus active in poly (grain boundaries)
+phosphorus poly act.poly=1.35e+19
+# poly gate activation: at most 4e+19 cm-3 boron active in poly (grain boundaries)
+boron poly act.poly=4e+19
 line x loc=0 spac=0.1 tag=left
 line x loc=1.5 spac=0.05
 line x loc=5.5 spac=0.02

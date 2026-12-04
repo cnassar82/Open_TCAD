@@ -29,9 +29,10 @@ p.add_argument('--checkpoint', default='metal1')
 # active poly doping, e.g. with act.poly) so gate depletion is modelled; the gate electrode is the
 # silicide on the poly (ohmic).  metal: the poly + silicide is one ideal electrode with the work function.
 p.add_argument('--poly-gate', choices=['metal', 'semiconductor'], default='metal')
-# silicon mobility model (Genius PMI): Lucent (default), HP (Hewlett-Packard transverse-field model,
-# as UCB's MEDICI hpmob), Philips, Lombardi, Constant
-p.add_argument('--mobility', default='Lucent')
+# silicon mobility model (Genius PMI): IALM (default; Lucent + calibrated interface-charge Coulomb
+# scattering, overridable via --mobility-params NINT=... etc.), Lucent, HP (as UCB's MEDICI hpmob),
+# Philips, Lombardi, Constant
+p.add_argument('--mobility', default='IALM')
 # lumped source / drain contact resistance, ohm x um of width (each contact; Genius Res for Z.Width = 1 um):
 # e.g. Table 8 of CMOS161 (Rc M1-diff 79 / 16 ohm on W = 2.5 um): --contact-res nmos=198 pmos=40
 p.add_argument('--contact-res', nargs='*', default=[], help='device=ohm_um pairs')

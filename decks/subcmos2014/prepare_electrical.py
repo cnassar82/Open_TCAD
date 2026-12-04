@@ -12,6 +12,7 @@ from make_genius_contacts import parse_suprem,region_extents,ContactSpec,write_t
 from validate import read,gate_dielectric
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--process-results',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
 p.add_argument('--allow-invalid-gate-diagnostic',action='store_true',help='Explicitly allow a missing-dielectric structure for failure diagnosis only')
+p.add_argument('--mobility',default='IALM',help='Genius Si mobility model (default: IALM calibrated; or Lucent)')
 a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False);manifest={}
 for device in ('nmos','pmos'):
  d=a.output/device;d.mkdir();original=a.process_results/device/'metal1.str'
@@ -46,7 +47,7 @@ for device in ('nmos','pmos'):
  for pair in sorted(interface_pairs):
   label='_to_'.join(sorted(regions[r].name for r in pair))
   deck+=f'BOUNDARY Type=InsulatorInterface ID={label} QF=0\n'
- deck+=f'PMI Region={silicon[0]} Type=Mobility Model=Lucent\nMODEL Region={silicon[0]} Fermi=true\n'
+ deck+=f'PMI Region={silicon[0]} Type=Mobility Model={a.mobility}\nMODEL Region={silicon[0]} Fermi=true\n'
  deck+='METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential\nSOLVE Type=EQUILIBRIUM\n'
  (d/'equilibrium.in').write_text(deck+'EXPORT CGNSFile=equilibrium.cgns VTKFile=equilibrium.vtu\nEND\n')
  sign=1 if device=='nmos' else -1
@@ -54,6 +55,6 @@ for device in ('nmos','pmos'):
  transfer=deck+f'SOLVE Type=DC Vscan=Drain Vstart=0 Vstep={sign*.01:g} Vstop={sign*.05:g} out.prefix=drain_prep\n'
  transfer+=f'SOLVE Type=DC Vscan=Gate Vstart=0 Vstep={sign*.05:g} Vstop={sign*3.3:g} out.prefix=transfer\n'
  transfer+='EXPORT CGNSFile=transfer_final.cgns VTKFile=transfer_final.vtu\nEND\n';(d/'transfer.in').write_text(transfer)
- manifest[device]={'gate_oxide_material_validation':gate_check,'diagnostic_only':not gate_check['passed'],'input_structure':str(original.resolve()),'input_sha256':hashlib.sha256(original.read_bytes()).hexdigest(),'tif_sha256':hashlib.sha256((d/'device.tif').read_bytes()).hexdigest(),'counts':counts,'contacts':{c.name:{'region':c.region,'original_region':original_contact_ids[c.name],'bounds_um':contact_bounds[c.name]} for c in contacts},'merged_poly_region':poly[0],'poly_metal_shared_edges':shared,'gate_work_function_eV':4.17,'width_um':1.,'temperature_K':300.,'fixed_interface_charge_cm2':0.,'drain_bias_V':sign*.05,'active_dopants':True,'assumptions':['Ideal n+ gate; 4.17 eV consistent with installed Si affinity model','Active B/P profiles; fully ionized fixed dopants','Lucent mobility; Fermi statistics','No fitted interface charge or interface traps','One micron device width for current normalization']}
+ manifest[device]={'gate_oxide_material_validation':gate_check,'diagnostic_only':not gate_check['passed'],'input_structure':str(original.resolve()),'input_sha256':hashlib.sha256(original.read_bytes()).hexdigest(),'tif_sha256':hashlib.sha256((d/'device.tif').read_bytes()).hexdigest(),'counts':counts,'contacts':{c.name:{'region':c.region,'original_region':original_contact_ids[c.name],'bounds_um':contact_bounds[c.name]} for c in contacts},'merged_poly_region':poly[0],'poly_metal_shared_edges':shared,'gate_work_function_eV':4.17,'width_um':1.,'temperature_K':300.,'fixed_interface_charge_cm2':0.,'drain_bias_V':sign*.05,'active_dopants':True,'assumptions':['Ideal n+ gate; 4.17 eV consistent with installed Si affinity model','Active B/P profiles; fully ionized fixed dopants',f'{a.mobility} mobility; Fermi statistics','No fitted interface charge or interface traps','One micron device width for current normalization']}
 (a.output/'export_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(a.output.resolve())
