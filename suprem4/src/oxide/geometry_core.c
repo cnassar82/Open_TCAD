@@ -59,6 +59,25 @@ static double env_double(const char *name, double dflt)
     return (v && *v) ? atof(v) : dflt;
 }
 
+static int deck_max_points = -1; /* -1: unset (use SUPREM4_MAX_POINTS / default 25000); >=0: deck override */
+void geometry_core_set_max_points(int n)
+{
+    deck_max_points = n < 0 ? 0 : n;
+    if (suprem_core_set_param) suprem_core_set_param("max_points", (double)deck_max_points);
+}
+int geometry_core_get_max_points(void)
+{
+    const char *mpe;
+    if (deck_max_points >= 0) return deck_max_points;
+    mpe = getenv("SUPREM4_MAX_POINTS");
+    return (mpe && *mpe) ? atoi(mpe) : 25000;
+}
+static void push_max_points_param(void)
+{
+    if (deck_max_points >= 0 && suprem_core_set_param)
+	suprem_core_set_param("max_points", (double)deck_max_points);
+}
+
 /* (2026-12-02, audit C2) the core's state between calls (size reference, lazy-update quality,
  * parameters) belongs to one structure: a new structure (initialize, structure infile=) starts
  * from a clean state.  No-op without the core. */
@@ -66,6 +85,7 @@ extern void suprem_core_reset(void) __attribute__((weak));
 void geometry_core_reset(void)
 {
     if (suprem_core_reset) suprem_core_reset();
+    push_max_points_param();
 }
 
 static int requested = 0;
@@ -169,6 +189,7 @@ int geometry_core_step(void)
     msg[0] = 0;
     double t1 = prof_now();
     prof_core_write += t1 - t0;
+    push_max_points_param();
     if (suprem_core_set_param) suprem_core_set_param("oxide_grid_um", 1e4 * oxide_grid);
     rc = suprem_core_oxidation_check(in, out, env_double("SUPREM4_CORE_EVENT_DELTA", env_double("SUPREM4_CORE_DELTA", 1e-3)),
 				     env_double("SUPREM4_CORE_MIN_COUPLING", -0.5), force, msg, (int)sizeof msg);
@@ -382,6 +403,7 @@ int geometry_core_after_geometry(const char *what)
 	return 0;
     }
     msg[0] = 0;
+    push_max_points_param();
     rc = suprem_core_geometry_check(in, out, env_double("SUPREM4_CORE_EVENT_DELTA", env_double("SUPREM4_CORE_DELTA", 1e-3)),
 				    msg, (int)sizeof msg);
     unlink(in);
@@ -436,6 +458,19 @@ void geometry_core_thin_film_regrid(void)
     (void)regrid_now(0.0, "auto regrid (thin film)");
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);
 }
+void geometry_core_budget_regrid(const char *why)
+{
+    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
+    int max_pts;
+    if (!(e && *e && strcmp(e, "0") != 0) || mode != TWOD || nn == 0 || ne == 0) return;
+    max_pts = geometry_core_get_max_points();
+    if (max_pts <= 0 || np <= (int)(1.10 * max_pts)) return;
+    fprintf(stderr, "[point-budget] %s: %d points exceeds budget %d; running material-aware regrid\n",
+	    why, np, max_pts);
+    if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(1);
+    (void)regrid_now(2.0, why);
+    if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);
+}
 int user_regrid(char *par, struct par_str *param)
 {
     int rc;
@@ -474,6 +509,7 @@ static int regrid_now(double coarsen, const char *why)
 	return -1;
     }
     msg[0] = 0;
+    push_max_points_param();
     rc = suprem_core_regrid(in, out, rg_hmax, rg_scale, rg_decades, coarsen, rg_hgrad, rg_hmin, msg, (int)sizeof msg);
     unlink(in);
     if (rc <= 0) {

@@ -257,6 +257,90 @@ State &state()
     return s;
 }
 
+double max_points_limit(const State &st)
+{
+    auto it = st.param.find("max_points");
+    if (it != st.param.end() && it->second >= 0.0) return it->second;
+    return env("SUPREM4_MAX_POINTS", 25000.0);
+}
+
+double material_area(const Mesh &m, int mat)
+{
+    double a = 0.0;
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        int r = m.triangle[t].region;
+        if (r >= 0 && r < (int)m.region_material.size() && m.region_material[r] == mat)
+            a += std::fabs(orient2(m, t)) * 0.5;
+    }
+    return a;
+}
+
+// Safe material-aware Mmg2d coarsening to enforce a point budget while preserving exact
+// material boundaries and dopant inventory (avoids destructive Clipper polygon merges).
+bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport &tr, std::string &why)
+{
+    const char *ma = std::getenv("SUPREM4_REGRID_MATERIAL_AWARE");
+    if (ma && std::string(ma) == "0") { why = "material-aware regrid disabled"; return false; }
+    const double si_area_in = material_area(src, SI);
+    RemeshOptions o;
+    o.hmax = 0.5;
+    o.scale = 1.0;
+    o.solution_decades = env("SUPREM4_CORE_SOLUTION_DECADES", 0.25);
+    o.coarsen_factor = 2.0;
+    o.material_aware = true;
+    o.size_mode = "area_si";
+    o.keep_chains = false;
+    o.coarsen_rel = env("SUPREM4_REGRID_CHAIN_REL", 0.01);
+    o.film_across = env("SUPREM4_REGRID_FILM_ACROSS", o.film_across);
+    o.film_floor = env("SUPREM4_REGRID_FILM_FLOOR", o.film_floor);
+    o.film_thin = env("SUPREM4_REGRID_FILM_THIN", o.film_thin);
+    o.si_surface = env("SUPREM4_REGRID_SI_SURFACE", o.si_surface);
+    o.si_floor = env("SUPREM4_REGRID_SI_FLOOR", o.si_floor);
+    const int tf_layers = (int)env("SUPREM4_THIN_FILM_LAYERS", 4.0);
+    if (tf_layers >= 2) {
+        o.film_threshold = env("SUPREM4_THIN_FILM_MAX_THICK_UM", 0.03);
+        o.film_barriers_only = true;
+        o.film_layers = (3 * tf_layers + 1) / 2;
+        o.film_min_layer = kResolutionUm;
+    } else {
+        o.film_threshold = 0;
+    }
+    o.max_points = 0.90 * budget;
+    o.float_cm_grid = true;
+    RemeshReport rep;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        rep = RemeshReport();
+        out = remesh(src, o, rep);
+        if ((double)out.point.size() <= 1.02 * budget || attempt == 2) break;
+        const double ratio = (double)out.point.size() / budget;
+        o.scale *= std::sqrt(ratio) * 1.08;
+        o.max_points = std::max(0.25 * budget, o.max_points / (ratio * 1.08));
+    }
+    if (out.point.size() >= src.point.size()) { why = "remesh not smaller"; return false; }
+    outer_boundary_by_geometry(out);
+    int flips = 0;
+    if (int still = float_repair(out, flips)) {
+        why = "remesh float_repair failed (" + std::to_string(still) + ")";
+        return false;
+    }
+    tr = TransferReport();
+    transfer_fields(src, out, tr, true, true, Restore::WEIGHTED);
+    if (tr.max_rel_final > 1e-3) {
+        why = "remesh inventory error " + std::to_string(tr.max_rel_final);
+        return false;
+    }
+    const double si_area_out = material_area(out, SI);
+    if (si_area_in > 0.0 && std::fabs(si_area_out - si_area_in) > 1e-3 * si_area_in) {
+        why = "remesh changed Si area";
+        return false;
+    }
+    SupremCheck sc = check_suprem(out, 5);
+    if (!sc.ok()) { why = "remesh check_suprem failed"; return false; }
+    auto bad = check_invariants(out);
+    if (!bad.empty()) { why = "remesh invariant: " + bad.front(); return false; }
+    return true;
+}
+
 }  // namespace
 
 // Parameters from SUPREM, set before a call: "oxide_grid_um" (method
@@ -518,15 +602,38 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 // sliver film once went 21.9k -> 175k) is set aside and the regeneration below,
                 // bounded by the reference size field, is tried; the smaller valid mesh is kept
                 const double factor = env("SUPREM4_POINT_BUDGET", 1.5);   // 0: off
-                const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);   // 0: off
+                const double max_pts = max_points_limit(st);   // 0: off
                 double budget = factor > 0 ? factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0) : 1e300;
                 if (max_pts > 0) budget = std::min(budget, max_pts);
                 if ((double)fresh.point.size() <= budget) st.budget_regen_failed_pts = 0;
                 const bool budget_suppressed = !geometry && st.budget_regen_failed_pts > 0 &&
                                                fresh.point.size() < st.budget_regen_failed_pts + 500;
-                const bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed &&
-                                  (double)fresh.point.size() > budget;
+                bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed &&
+                            (double)fresh.point.size() > 1.10 * budget;
                 update_failure = finish(fresh, flips);
+                if (update_failure.empty() && over) {
+                    // Try safe material-aware Mmg2d remesh first (preserves interfaces and
+                    // dopant inventories to ~1e-14 without Clipper polygon merges).
+                    Mesh trimmed;
+                    TransferReport tr_rm;
+                    std::string why_rm;
+                    if (try_budget_remesh(fresh, budget, trimmed, tr_rm, why_rm)) {
+                        const size_t before_pts = fresh.point.size();
+                        int trim_flips = 0;
+                        std::string tf = finish(trimmed, trim_flips);
+                        if (tf.empty()) {
+                            std::fprintf(stderr, "[point-budget] material-aware remesh %zu -> %zu points (budget %.0f, inventory error %.2g)\n",
+                                         before_pts, trimmed.point.size(), budget, tr_rm.max_rel_final);
+                            fresh = std::move(trimmed);
+                            flips = trim_flips;
+                            tr = tr_rm;
+                            st.budget_regen_failed_pts = 0;
+                            over = false;
+                        }
+                    } else {
+                        std::fprintf(stderr, "[point-budget] material-aware remesh skipped (%s); trying regeneration\n", why_rm.c_str());
+                    }
+                }
                 if (update_failure.empty() && over) {
                     budget_backup = std::string(out_path) + ".update";
                     std::rename(out_path, budget_backup.c_str());
@@ -639,7 +746,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         Mesh fresh;
         {
             const double factor = env("SUPREM4_POINT_BUDGET", 1.5);
-            const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);
+            const double max_pts = max_points_limit(st);
             double budget = factor > 0 ? factor * (double)m.point.size() + 2000 : 1e300;
             if (max_pts > 0) budget = std::min(budget, max_pts);
             double scale = o.scale;
@@ -679,7 +786,14 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         TransferReport tr;
         transfer_fields(m, fresh, tr);
         int flips = 0;
-        if (!budget_backup.empty() && fresh.point.size() >= budget_points) return keep_update("regeneration not smaller");
+        if (!budget_backup.empty()) {
+            if (fresh.point.size() >= budget_points) return keep_update("regeneration not smaller");
+            if (tr.max_rel_final > 1e-3)
+                return keep_update("regeneration inventory error " + std::to_string(tr.max_rel_final));
+            const double si_in = material_area(m, SI), si_out = material_area(fresh, SI);
+            if (si_in > 0.0 && std::fabs(si_out - si_in) > 1e-3 * si_in)
+                return keep_update("regeneration changed Si area");
+        }
         std::string f = finish(fresh, flips);
         if (!f.empty()) {
             if (!budget_backup.empty()) return keep_update("regeneration failed: " + f);
@@ -811,7 +925,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         } else {
             o.film_threshold = 0;
         }
-        const double max_pts = env("SUPREM4_MAX_POINTS", 25000.0);
+        const double max_pts = max_points_limit(state());
         if (max_pts > 0)
             o.max_points = max_pts;
         if (hgrad > 1) o.hgrad = hgrad;
@@ -820,17 +934,18 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         RemeshReport rep;
         Mesh out;
         const double max_limit = o.max_points;
-        for (int attempt = 0; attempt < 2; ++attempt) {
+        for (int attempt = 0; attempt < 3; ++attempt) {
             rep = RemeshReport();
             out = remesh(in, o, rep);
-            if (max_limit <= 0 || (double)out.point.size() <= 1.02 * max_limit || attempt == 1) break;
+            if (max_limit <= 0 || (double)out.point.size() <= 1.02 * max_limit || attempt == 2) break;
             const double ratio = (double)out.point.size() / max_limit;
             std::fprintf(stderr, "[point-budget] regrid %zu -> %zu points (budget %.0f): coarsening x%.2f\n",
-                         in.point.size(), out.point.size(), max_limit, std::sqrt(ratio) * 1.05);
-            o.scale *= std::sqrt(ratio) * 1.05;
+                         in.point.size(), out.point.size(), max_limit, std::sqrt(ratio) * 1.08);
+            o.scale *= std::sqrt(ratio) * 1.08;
+            o.max_points = std::max(0.25 * max_limit, o.max_points / (ratio * 1.08));
         }
         const Quality qi = measure_quality(in);
-        if (auto_diff_coarsen && out.point.size() > in.point.size() && qi.significant_negative == 0) {
+        if ((auto_diff_coarsen || coarsen > 1.0) && out.point.size() >= in.point.size() && qi.significant_negative == 0) {
             say("auto regrid kept existing mesh (" + std::to_string(in.point.size()) + " points <= " +
                 std::to_string(out.point.size()) + ")");
             return 0;

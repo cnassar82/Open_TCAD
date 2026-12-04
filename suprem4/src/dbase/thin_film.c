@@ -408,8 +408,8 @@ static int thin_film_encroached(int budget)
 int thin_film_conform(int layers)
 {
     int sweep,round,splits,total=0,settled=0;
-    const char *mpe=getenv("SUPREM4_MAX_POINTS");
-    int max_pts=(mpe && *mpe)?atoi(mpe):25000;
+    extern int geometry_core_get_max_points(void);
+    int max_pts=geometry_core_get_max_points();
     int budget=0;
     /* Cap encroachment splits so an unstructured film can never exceed the global
      * point ceiling (small standalone decks like the barrier test stay unbounded). */

@@ -341,6 +341,13 @@ int diffuse( char *par, struct par_str *param )
     /*check for any predep cases that are necessary*/
     predep();
 
+    /* Enforce point budget before starting a 2D diffusion/oxidation step so a bloated mesh
+     * from prior deposit/etch steps is safely coarsened via material-aware Mmg2d remesh. */
+    if ( mode == TWOD && nn > 0 ) {
+	extern void geometry_core_budget_regrid(const char *);
+	geometry_core_budget_regrid("point-budget regrid (pre-diffusion)");
+    }
+
     if (!cont) {
 	total = 0.0;
 

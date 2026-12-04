@@ -258,6 +258,14 @@ struct par_str *param;
     if ( is_specified( param, "blk.itlim" ) )
 	methdata.blkitlim = get_int( param, "blk.itlim" );
 
+    if ( is_specified( param, "max.points" ) || is_specified( param, "max.nodes" ) ) {
+	extern void geometry_core_set_max_points(int);
+	int mp = is_specified( param, "max.points" ) ? get_int( param, "max.points" )
+						     : get_int( param, "max.nodes" );
+	if ( mp < 0 ) mp = 0;
+	geometry_core_set_max_points( mp );
+    }
+
     /*for the pairs - change them up*/
     if ( imp == O2 ) {
 	LTE[H2O] = LTE[O2];
