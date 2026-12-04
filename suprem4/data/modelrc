@@ -224,7 +224,9 @@ boron		silicon 	Fi=0.94
 phosphorus	silicon		Dix.0=3.85	Dix.E=3.66	Dvx.0=0.0	Dvx.E=0.0
 phosphorus	silicon 	Dim.0=0.0	Dim.E=4.00	Dvm.0=4.44	Dvm.E=4.00
 phosphorus	silicon 	Dimm.0=0.0	Dimm.E=4.37	Dvmm.0=44.2	Dvmm.E=4.37
-phosphorus	oxide		Dix.0=7.6e-3	Dix.E=3.5	Dvx.0=0.0	Dvx.E=0.0
+# Phosphorus diffusivity in SiO2 (Ghezzo & Brown / TSUPREM-4): Stanford's 7.6e-3/3.5 eV
+# was 5.5x too fast at 1000 C, causing N+ poly P to penetrate 15 nm gate oxides into the channel.
+phosphorus	oxide		Dix.0=7.23	Dix.E=4.44	Dvx.0=0.0	Dvx.E=0.0
 phosphorus	oxide   	Dim.0=0.0	Dim.E=0.0	Dvm.0=0.0	Dvm.E=0.0
 phosphorus	oxide	 	Dimm.0=0.0	Dimm.E=0.0	Dvmm.0=0.0	Dvmm.E=0.0
 phosphorus	poly		Dix.0=385.0	Dix.E=3.66	Dvx.0=0.0	Dvx.E=0.0

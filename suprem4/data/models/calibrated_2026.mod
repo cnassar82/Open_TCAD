@@ -14,6 +14,9 @@ interst poly /oxide theta.0=0.35 theta.E=0.5481
 # move charged high-C Dim/Dimm to vacancies (Dvm/Dvmm) to eliminate unphysical P-I RTA burst.
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+# Phosphorus diffusivity in SiO2 (Ghezzo & Brown / TSUPREM-4): prevents spurious N+ poly
+# P penetration through 10-15 nm gate oxides during 1000 C S/D anneals.
+phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # Phosphorus surface evaporation transport on bare silicon/poly during inert ramps.
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
