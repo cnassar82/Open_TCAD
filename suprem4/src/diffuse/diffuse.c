@@ -46,7 +46,10 @@
  ************************************************************************/
 int diffuse( char *par, struct par_str *param )
 {
-    float time, temp, cs;
+    float time, temp, temp_end, cs;
+    double t_start_c = 0.0, t_end_c = 0.0, time_min = 0.0, ramp_dt = 5.0;
+    double head_skip_sec = 0.0, tail_skip_sec = 0.0, final_end_k = 0.0;
+    int has_temp, has_time, has_start, has_stop, has_tfinal, has_trate;
     struct tms before, after;
     int cont;
     int dump;
@@ -76,9 +79,95 @@ int diffuse( char *par, struct par_str *param )
 		if ( cl_ac > 0.0 && cl_mmax > 0.0 && imptosol[BCL] != -1 && imptosol[BCLI] == -1 ) add_impurity( BCLI, 0.0, -1 ); }
 	}
     }
-    time = get_float( param, "time" ) * 60;		/*convert to seconds*/
-    last_temp = temp = get_float( param, "temp" ) + 273; 	/*convert to Kelvin*/
     cont = is_specified( param, "cont" ) && get_bool( param, "cont" );
+    has_temp   = is_specified( param, "temp" );
+    has_time   = is_specified( param, "time" );
+    has_start  = is_specified( param, "start" );
+    has_stop   = is_specified( param, "stop" );
+    has_tfinal = is_specified( param, "t.final" );
+    has_trate  = is_specified( param, "t.rate" );
+    if ( is_specified( param, "max.dtemp" ) )
+	ramp_dt = get_float( param, "max.dtemp" );
+
+    if ( has_start ) {
+	t_start_c = get_float( param, "start" );
+    } else if ( has_temp ) {
+	t_start_c = get_float( param, "temp" );
+    } else if ( cont && last_temp > 273.0 ) {
+	t_start_c = last_temp - 273.0;
+    } else {
+	fprintf(stderr, "diffuse: starting temperature (temp or start) must be specified\n");
+	return(-1);
+    }
+
+    if ( has_tfinal && has_stop ) {
+	fprintf(stderr, "diffuse: specify either t.final or stop, not both\n");
+	return(-1);
+    }
+    if ( has_tfinal || has_stop ) {
+	t_end_c = has_tfinal ? get_float( param, "t.final" ) : get_float( param, "stop" );
+	if ( has_trate ) {
+	    double rate = get_float( param, "t.rate" );
+	    double implied_min;
+	    if ( fabs(rate) < 1e-12 ) {
+		fprintf(stderr, "diffuse: t.rate cannot be zero when computing ramp duration\n");
+		return(-1);
+	    }
+	    implied_min = (t_end_c - t_start_c) / rate;
+	    if ( implied_min <= 0.0 ) {
+		fprintf(stderr, "diffuse: t.rate (%.4g C/min) has wrong sign for %.4g -> %.4g C\n",
+			rate, t_start_c, t_end_c);
+		return(-1);
+	    }
+	    if ( has_time ) {
+		time_min = get_float( param, "time" );
+		if ( fabs(time_min - implied_min) > 1e-3 * (implied_min > 1.0 ? implied_min : 1.0) ) {
+		    fprintf(stderr, "diffuse: inconsistent time (%.4g min), t.rate (%.4g C/min), and %.4g -> %.4g C (implies %.4g min)\n",
+			    time_min, rate, t_start_c, t_end_c, implied_min);
+		    return(-1);
+		}
+	    } else {
+		time_min = implied_min;
+	    }
+	} else {
+	    if ( !has_time ) {
+		fprintf(stderr, "diffuse: time or t.rate must be specified\n");
+		return(-1);
+	    }
+	    time_min = get_float( param, "time" );
+	}
+    } else if ( has_trate ) {
+	double rate = get_float( param, "t.rate" );
+	if ( !has_time ) {
+	    fprintf(stderr, "diffuse: time or t.final must be specified with t.rate\n");
+	    return(-1);
+	}
+	time_min = get_float( param, "time" );
+	t_end_c = t_start_c + rate * time_min;
+    } else {
+	if ( !has_time ) {
+	    fprintf(stderr, "diffuse: time must be specified\n");
+	    return(-1);
+	}
+	time_min = get_float( param, "time" );
+	t_end_c = t_start_c;
+    }
+
+    if ( t_start_c < -273.0 || t_end_c < -273.0 ) {
+	fprintf(stderr, "diffuse: temperatures must be above absolute zero (%.4g -> %.4g C)\n",
+		t_start_c, t_end_c);
+	return(-1);
+    }
+    if ( time_min <= 0.0 ) {
+	fprintf(stderr, "diffuse: duration must be positive (%.4g min)\n", time_min);
+	return(-1);
+    }
+
+    time = (float)(time_min * 60.0);			/*convert to seconds*/
+    temp = (float)(t_start_c + 273.0);			/*convert to Kelvin*/
+    temp_end = (float)(t_end_c + 273.0);		/*convert to Kelvin*/
+    final_end_k = temp_end;
+    last_temp = temp;
     if (get_bool (param, "argon")) gas_type = GAS_ARGON;
     if (get_bool (param, "nitrogen")) gas_type = GAS_ARGON;
     if (get_bool (param, "ammonia")) gas_type = GAS_ARGON;
@@ -110,21 +199,42 @@ int diffuse( char *par, struct par_str *param )
     {   /* titanium silicide growth over this anneal (TSUPREM-4 model; before the dopant
 	 * diffusion of the step) */
 	extern int geometry_core_silicide(double, double, double);
-	geometry_core_silicide(temp - 273, temp - 273, time);
+	geometry_core_silicide(temp - 273, temp_end - 273, time);
     }
 
     /* Negligible thermal budget (2026-11-28): below SUPREM4_MIN_DIFFUSION_TEMP (C,
      * default 700; suprem_options.h) an inert anneal moves no dopant (boron: sqrt(D t) < 1 A per hour at
      * 600 C) and the models, calibrated for ~700-1200 C, underflow to NaN (a 400 C
-     * metal sinter failed at t=0 in every structure).  Time passes, nothing is solved. */
+     * metal sinter failed at t=0 in every structure).  Time passes, nothing is solved.
+     * For an inert ramp that crosses tmin, only the sub-tmin portion is skipped. */
     if (!oxidizing && gas_type != GAS_B && gas_type != GAS_P && gas_type != GAS_As && gas_type != GAS_Sb) {
 	const char *mt = suprem_option("SUPREM4_MIN_DIFFUSION_TEMP");
 	const double tmin = mt ? atof(mt) : 0;
-	if (tmin > 0 && temp - 273 < tmin) {
-	    fprintf(stderr, "[diffuse] %.0f C is below %.0f C: negligible diffusion, step skipped (%.4g min)\n",
-		    temp - 273, tmin, time / 60);
+	const double tmax_c = (t_start_c > t_end_c) ? t_start_c : t_end_c;
+	if (tmin > 0 && tmax_c < tmin) {
+	    fprintf(stderr, "[diffuse] %.0f -> %.0f C is below %.0f C: negligible diffusion, step skipped (%.4g min)\n",
+		    t_start_c, t_end_c, tmin, time / 60);
 	    total += time;
+	    last_temp = final_end_k;
 	    return(0);
+	} else if (tmin > 0 && t_start_c < tmin && t_end_c >= tmin) {
+	    double frac = (tmin - t_start_c) / (t_end_c - t_start_c);
+	    head_skip_sec = time * frac;
+	    fprintf(stderr, "[diffuse] inert ramp %.1f -> %.1f C: skipping initial %.4g min below %.0f C\n",
+		    t_start_c, t_end_c, head_skip_sec / 60.0, tmin);
+	    time = (float)(time - head_skip_sec);
+	    t_start_c = tmin;
+	    temp = (float)(tmin + 273.0);
+	    last_temp = temp;
+	} else if (tmin > 0 && t_start_c >= tmin && t_end_c < tmin) {
+	    double frac = (t_start_c - tmin) / (t_start_c - t_end_c);
+	    double active_sec = time * frac;
+	    tail_skip_sec = time - active_sec;
+	    fprintf(stderr, "[diffuse] inert ramp %.1f -> %.1f C: skipping final %.4g min below %.0f C\n",
+		    t_start_c, t_end_c, tail_skip_sec / 60.0, tmin);
+	    time = (float)active_sec;
+	    t_end_c = tmin;
+	    temp_end = (float)(tmin + 273.0);
 	}
     }
 
@@ -240,6 +350,9 @@ int diffuse( char *par, struct par_str *param )
 	/*initialize defects to equilibrium values as a function of temp*/
 	init_pseudo( temp );
     }
+    if (head_skip_sec > 0.0) {
+	total += head_skip_sec;
+    }
 
     /*initialize temperature dependent material stuff*/
     comp_mat( temp );
@@ -275,8 +388,12 @@ int diffuse( char *par, struct par_str *param )
     times(&before);
     /* Continuation reuses the adaptive step for this call only. Do not
      * erase the configured initial step for later independent anneals. */
-    solve_time( time, temp, cont ? 0.0 : methdata.init_time, methdata.timemeth,
+    solve_time( time, temp, temp_end, ramp_dt, cont ? 0.0 : methdata.init_time, methdata.timemeth,
 		dump, movie, cont);
+    if (tail_skip_sec > 0.0) {
+	total += tail_skip_sec;
+	last_temp = final_end_k;
+    }
     times(&after);
     print_time("total diffusion time", &before, &after);
     damage_read=FALSE;

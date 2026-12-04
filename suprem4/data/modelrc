@@ -201,9 +201,10 @@ gold		oxynitr		K.0=0.0		K.E=0.0
 gold		gaas		K.0=0.0		K.E=0.0
 
 #boron diffusion parameters for each material
-# Calibrated high-C acceptor-assisted boron diffusivity Dip.0=0.41 (2026-12-03; Fair/Haddara,
-# matches CMOS161 1D Fig. 6 Xj and 2D P-LDD lateral diffusion).
-boron		silicon		Dix.0=0.037	Dix.E=3.46
+# Calibrated boron diffusivity (2026-12-04; Fair/Haddara): conserve textbook intrinsic
+# D_int = Dix.0 + Dip.0 = 0.757 cm2/s (3.46 eV) for 1100 C P-well drives while keeping
+# reduced high-C acceptor-assisted Dip.0=0.41 (matches CMOS161 1D Fig. 6 Xj and 2D P-LDD).
+boron		silicon		Dix.0=0.347	Dix.E=3.46
 boron		silicon 	Dip.0=0.41	Dip.E=3.46
 boron		oxide		Dix.0=3.16e-4	Dix.E=3.53
 boron		oxide   	Dip.0=0.0	Dip.E=0.0

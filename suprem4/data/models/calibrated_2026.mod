@@ -18,10 +18,11 @@ phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
 # Boron segregation Si/SiO2 and poly/SiO2, m(1100 C) ~0.40 (Fair & Tsai), and calibrated
-# high-C acceptor-assisted boron diffusivity Dip.0=0.41 (CMOS161 1D Fig. 6 & 2D P-LDD).
+# boron diffusivity: conserve intrinsic D_int = Dix.0 + Dip.0 = 0.757 (3.46 eV) for well drives
+# while keeping high-C Dip.0=0.41 (CMOS161 1D Fig. 6 Xj & 2D P-LDD).
 boron silicon /oxide Seg.0=875 Seg.E=0.91
 boron poly /oxide Seg.0=875 Seg.E=0.91
-boron silicon Dip.0=0.41 Dip.E=3.46
+boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 # Activation kinetics (diffuse/active.c): tau = act.tau.0 exp(4.0 eV/kT); active at once
 # up to act.thresh.  CMOS161 S/D after 5 s 1050 C RTA: ~39 / 71-83 vs measured 40 / 80 ohm/sq.
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20

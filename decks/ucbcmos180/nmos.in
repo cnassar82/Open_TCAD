@@ -29,7 +29,7 @@ phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
 boron silicon /oxide Seg.0=875 Seg.E=0.91
 boron poly /oxide Seg.0=875 Seg.E=0.91
-boron silicon Dip.0=0.41 Dip.E=3.46
+boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
 # poly gate activation: at most 1.35e+19 cm-3 phosphorus active in poly (grain boundaries)

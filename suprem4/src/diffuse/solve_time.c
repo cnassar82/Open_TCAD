@@ -36,6 +36,7 @@
 #include "poly.h"
 #include "defect.h"
 #include "time_control.h"
+#include "expr.h"
 
 #define DAMP 0.9
 
@@ -57,9 +58,11 @@ static double rezone_loss_step(float temp);
  *  Original:	MEL	12/84						*
  *									*
  ************************************************************************/
-solve_time( time, temp, itime, timemeth, dump, movie, cont )
+solve_time( time, temp, temp_end, ramp_dt, itime, timemeth, dump, movie, cont )
 float time;		/*the length of time to take this diffusion/oxidation*/
-float temp;		/*the temperature at which this is performed*/
+float temp;		/*the starting temperature (K)*/
+float temp_end;		/*the final temperature (K)*/
+double ramp_dt;		/*maximum temperature change per timestep during a ramp (K)*/
 double itime;
 int timemeth; 		/*time step method*/
 int dump;	/*frequency of file writes*/
@@ -68,8 +71,13 @@ int cont;
 {
     double t;			/*the current time, total*/
     static double del_df;	/*the next delta for the diffusion*/
+    static float prev_temp = -1.0;
     double last_ddf;		/* the last delta for the diffusion */
     double Ktd, Kto, Ktp;
+    int ramping;
+    double dTdt;
+    double dt_ramp;
+    float cur_temp;
     float time_form();
     struct tms before, after;
     int wrcnt = 1;
@@ -80,6 +88,10 @@ int cont;
     /*set up the loop*/
     t = 0;
     UpdateSymbolic = 0;
+    ramping = (fabs((double)temp_end - (double)temp) > 1e-6 && time > 0.0);
+    dTdt = ramping ? ((double)temp_end - (double)temp) / (double)time : 0.0;
+    dt_ramp = (ramping && ramp_dt > 0.0) ? (ramp_dt / fabs(dTdt)) : MAXFLOAT;
+    cur_temp = temp;
 
 
     /*initialize the equilibrium defect concentrations*/
@@ -109,12 +121,10 @@ int cont;
      * (a same-temperature continue resumes a consistent state; its rare stiff restarts are handled by the
      * backward-Euler retry in timed_trbdf).  SUPREM4_TSTEP_RESTART_DT sets the step (s; 0 disables). */
     {
-        static float last_temp = -1.0;
         const char *e = getenv("SUPREM4_TSTEP_RESTART_DT");
         double dt0 = e ? atof(e) : 1.0e-6, worst = 1.0;
         int k, imps[2] = { I, V };
-        int fresh = !cont || last_temp < 0 || fabs(temp - last_temp) > 0.5;
-        last_temp = temp;
+        int fresh = !cont || prev_temp < 0 || fabs(temp - prev_temp) > 0.5;
         if (fresh && dt0 > 0 && dt0 < del_df) {
             double *eq = salloc(double, nn), *deq = salloc(double, nn);
             for (k = 0; k < 2; k++) {
@@ -142,11 +152,25 @@ int cont;
     /*loop until t = the time at the end of the ride*/
     while ( t < time ) {
 
+	if ( (time - t) <= 1e-12 * (time > 1.0 ? time : 1.0) ) break;
+	if ( ramping && del_df > dt_ramp ) del_df = dt_ramp;
 	if ( (t + del_df) > time) del_df = time - t;
+
+	if ( ramping ) {
+	    cur_temp = (float)(temp + dTdt * (t + 0.5 * del_df));
+	    comp_mat( cur_temp );
+	    init_pseudo( cur_temp );
+	    last_temp = cur_temp;
+	} else {
+	    cur_temp = temp;
+	}
 
 	/*Print some sort of header for the timestep*/
 	if (verbose >= V_NORMAL)
 	    printf("--------------------\nelapsed time = %g\n", total);
+	else if (ramping)
+	    printf("Solving %12g + %12g = %12g, %8g%%, T %.1f C, np %d\n",
+		   total,del_df, total+del_df, 100*del_df/last_ddf, cur_temp - 273.0, np);
 	else
 	    printf("Solving %12g + %12g = %12g, %8g%%, np %d\n",
 		   total,del_df, total+del_df, 100*del_df/last_ddf, np);
@@ -168,24 +192,32 @@ int cont;
 	prof_dt_area = prof_dt_coll = prof_dt_bp = -1; prof_area_where[0] = 0;
 	if (oxidizing) {
 	    GridSave();
-	    Kto = do_oxide(temp,sub_ornt,(gas_type==GAS_WETO2),&del_df);
+	    Kto = do_oxide(cur_temp,sub_ornt,(gas_type==GAS_WETO2),&del_df);
 	}
 	else
 	    Kto = time - t + 1;
 
 	if (grain_growing) {
             GridSave();
-            Ktp = do_poly(temp,&del_df);
+            Ktp = do_poly(cur_temp,&del_df);
         }
         else
             Ktp = time - t + 1;
+
+	/* Re-center ramp midpoint temperature if oxidation/poly cut back del_df */
+	if ( ramping && del_df < want_df ) {
+	    cur_temp = (float)(temp + dTdt * (t + 0.5 * del_df));
+	    comp_mat( cur_temp );
+	    init_pseudo( cur_temp );
+	    last_temp = cur_temp;
+	}
 
 	/*solve the time step and get the increase*/
 	/* Choose the more conservative of the oxide and diffusion increases */
         {
             const char *control=getenv("SUPREM4_POSITIVITY_STEP");
             if(control && !strcmp(control,"1") && UpdateSymbolic) {
-                double bound=rezone_loss_step(temp);
+                double bound=rezone_loss_step(cur_temp);
                 if(isfinite(bound) && bound>0 && bound<del_df) {
                     if(getenv("SUPREM4_SOLVE_DIAG"))
                         fprintf(stderr,"[time-bound] time=%.17g requested=%.17g depletion=%.17g\n",total,del_df,bound);
@@ -194,7 +226,7 @@ int cont;
             }
         }
 	if (prof) pt1 = prof_now();
-	Ktd = solstep( del_df, temp, timemeth, TRUE );
+	Ktd = solstep( del_df, cur_temp, timemeth, TRUE );
 	if (prof) pt2 = prof_now();
 
 	total += del_df;
@@ -246,8 +278,8 @@ int cont;
 	/* if there is polylayer, calculate grain size */
 	if (n_poly>0)
 	    for (i=0;i<n_poly;i++){
-		poly_gs(i,temp,last_ddf);
-		grain_gs(i,temp,last_ddf);
+		poly_gs(i,cur_temp,last_ddf);
+		grain_gs(i,cur_temp,last_ddf);
 	    }
 
 
@@ -278,6 +310,12 @@ int cont;
 	flushbuf();
     }
 
+    if ( ramping ) {
+	comp_mat( temp_end );
+	init_pseudo( temp_end );
+	last_temp = temp_end;
+    }
+    prev_temp = temp_end;
 }
 
 flushbuf() {fflush( stdout); fflush( stderr); }
@@ -472,7 +510,6 @@ int *cnt;
  *	time_form()	- Let the user specify a time step.		*
  *									*
  ************************************************************************/
-#include "expr.h"
 
 float time_form( expr, total, dt)
     char *expr;
