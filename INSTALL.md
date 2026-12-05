@@ -58,6 +58,7 @@ Useful flags:
 | `--no-genius` | Skip building Genius (process simulation only) |
 | `--no-workbench` | Skip creating the Python venv and desktop entry |
 | `--with-vtk DIR` | Link Genius against an existing VTK 5.x installation instead of the native `.vtu` writer |
+| `--python PYTHON` | Base the workbench's venv on this Python. By default the installer picks `python3` or `/usr/bin/python3`, whichever has a Tk with Xft fonts and venv support (Anaconda's Tk has no Xft, so its text is blurry) |
 | `--no-desktop` | Skip writing the `.desktop` launcher |
 | `--no-selftest` | Skip the post-install verification run |
 

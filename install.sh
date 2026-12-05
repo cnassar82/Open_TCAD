@@ -2,7 +2,7 @@
 # Open TCAD installer: builds SUPREM-IV and Genius from this source tree and installs the workbench.
 #
 #   ./install.sh [--prefix DIR] [--jobs N] [--deps print|install|skip] [--no-genius] [--no-workbench]
-#                [--with-vtk DIR] [--no-desktop] [--no-selftest]
+#                [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
 #
 # The result is PREFIX/bin/tcad-workbench, the program users start (also in the desktop menu). The
 # simulators (PREFIX/bin/suprem4, PREFIX/lib/genius) are what the workbench runs; see INSTALL.md.
@@ -17,6 +17,7 @@ WORKBENCH=1
 VTK_DIR=""
 DESKTOP=1
 SELFTEST=1
+PYTHON=""
 
 usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while [ $# -gt 0 ]; do
@@ -27,6 +28,7 @@ while [ $# -gt 0 ]; do
         --no-genius) GENIUS=0; shift ;;
         --no-workbench) WORKBENCH=0; shift ;;
         --with-vtk) VTK_DIR=$2; shift 2 ;;
+        --python) PYTHON=$2; shift 2 ;;
         --no-desktop) DESKTOP=0; shift ;;
         --no-selftest) SELFTEST=0; shift ;;
         -h|--help) usage 0 ;;
@@ -68,8 +70,58 @@ fi
 for tool in gcc g++ gfortran cmake make python3 flex bison; do
     command -v "$tool" >/dev/null || fail "$tool is not installed (see the package list above)."
 done
+# The workbench's Python (its venv's base) needs a Tk that draws scalable Xft fonts. Some Pythons,
+# Anaconda's among them, ship a Tk without Xft that has only blurry X11 bitmap fonts. The test reads
+# the Tk library's links, so it needs no display (ssh, Docker).
+tk_status() {   # 0: Xft Tk + venv, 1: Tk without Xft + venv, 2: no Tk, 3: Xft Tk but no venv/ensurepip
+    "$1" -c 'import tkinter' 2>/dev/null || return 2
+    local lib xft=1
+    lib=$("$1" -c 'import _tkinter; print(_tkinter.__file__)' 2>/dev/null) || return 2
+    if ldd "$lib" 2>/dev/null | grep -q libXft; then xft=0; fi
+    if ! "$1" -c 'import venv, ensurepip' 2>/dev/null; then
+        if [ "$xft" = 0 ]; then return 3; fi
+        return 2
+    fi
+    return "$xft"
+}
+venv_hint() {   # the package that gives a Python its venv module
+    echo "python3-venv (on Ubuntu/Debian: sudo apt install python$("$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])')-venv)"
+}
+PYTHON_WARNING=""
 if [ "$WORKBENCH" = 1 ]; then
-    python3 -c 'import tkinter' 2>/dev/null || fail "Python has no Tk (install python3-tk / python3-tkinter)."
+    WPY="" FALLBACK="" NOVENV=""
+    if [ -n "$PYTHON" ]; then
+        command -v "$PYTHON" >/dev/null || fail "--python $PYTHON was not found."
+        rc=0; tk_status "$PYTHON" || rc=$?
+        [ "$rc" != 2 ] || fail "$PYTHON has no Tk or no venv module (install python3-tk and python3-venv)."
+        [ "$rc" != 3 ] || fail "$PYTHON has no venv support: install $(venv_hint "$PYTHON")."
+        [ "$rc" = 0 ] || PYTHON_WARNING="The Tk of $PYTHON has no Xft fonts, so the workbench text is blurry."
+        WPY=$(command -v "$PYTHON")
+    else
+        for py in python3 /usr/bin/python3; do
+            command -v "$py" >/dev/null || continue
+            rc=0; tk_status "$py" || rc=$?
+            if [ "$rc" = 0 ]; then WPY=$(command -v "$py"); break; fi
+            if [ "$rc" = 1 ] && [ -z "$FALLBACK" ]; then FALLBACK=$(command -v "$py"); fi
+            if [ "$rc" = 3 ] && [ -z "$NOVENV" ]; then NOVENV=$(command -v "$py"); fi
+        done
+        if [ -z "$WPY" ]; then
+            if [ -z "$FALLBACK" ] && [ -n "$NOVENV" ]; then
+                fail "$NOVENV has no venv support: install $(venv_hint "$NOVENV")."
+            fi
+            [ -n "$FALLBACK" ] || fail "no Python has Tk and venv (install python3-tk and python3-venv)."
+            WPY=$FALLBACK
+            if [ -n "$NOVENV" ]; then
+                PYTHON_WARNING="The Tk of $WPY has no Xft fonts, so the workbench text is blurry. $NOVENV has
+  an Xft Tk but no venv support: install $(venv_hint "$NOVENV"), then rerun install.sh."
+            else
+                PYTHON_WARNING="No Python with an Xft Tk was found, so the workbench text is blurry.
+  Install python3-tk for the system Python, or rerun with --python PYTHON."
+            fi
+        fi
+    fi
+    echo "Workbench Python: $WPY"
+    [ -z "$PYTHON_WARNING" ] || echo "Warning: $PYTHON_WARNING" >&2
 fi
 
 # ---------------------------------------------------------------- SUPREM-IV
@@ -142,7 +194,7 @@ for flow in "$SRC"/decks/*; do
 done
 mkdir -p "$SHARE/suprem4/tools"
 cp "$SRC/suprem4/tools/maskdeck.py" "$SRC/suprem4/tools/launch_suprem4.sh" "$SHARE/suprem4/tools/"
-python3 -m venv --system-site-packages "$PREFIX/venv"
+"$WPY" -m venv --system-site-packages "$PREFIX/venv"
 "$PREFIX/venv/bin/python" -m pip install --quiet --upgrade pip
 "$PREFIX/venv/bin/python" -m pip install --quiet -r "$SRC/requirements.txt" || fail "pip could not install requirements.txt."
 cat > "$PREFIX/bin/tcad-workbench" <<'EOF'
@@ -173,3 +225,4 @@ step "Done"
 echo "Start the workbench from your applications menu (Open TCAD Workbench) or with:"
 echo "  $PREFIX/bin/tcad-workbench"
 echo "Then choose Examples to open one of the example projects."
+[ -z "$PYTHON_WARNING" ] || printf '\nWarning: %s\n' "$PYTHON_WARNING" >&2

@@ -18,6 +18,7 @@ from deck_report import EDITOR_FILENAME, FILENAME as REPORT_FILENAME, REPORT_FIL
 from implant_study import (FLOW_RESULTS, OUTPUT as STUDY_OUTPUT, RESULTS as STUDY_RESULTS, deck_project,
                            retry_study, start_study)
 import device_deck
+import tcad_paths
 from study_dialog import StudyDialog
 from doping import DopingDialog
 from measurements import MeasurementDialog
@@ -1808,9 +1809,12 @@ class Workbench:
 def main():
     root = tk.Tk()
     if not has_scalable_fonts(root):
+        remedy = ("Reinstall with ./install.sh --python PYTHON, naming a Python whose Tk uses Xft "
+                  "(for example /usr/bin/python3 with python3-tk)." if tcad_paths.INSTALLED else
+                  "Start the workbench with workbench/launch.sh or a Python whose Tk uses Xft "
+                  "(for example /usr/bin/python3 with python3-tk).")
         print(f"warning: the Tk library of {sys.executable} has no Xft font support, so text is drawn "
-              "with blurry X11 bitmap fonts. Start the workbench with workbench/launch.sh or a "
-              "Python whose Tk uses Xft (for example /usr/bin/python3 with python3-tk).", file=sys.stderr)
+              f"with blurry X11 bitmap fonts. {remedy}", file=sys.stderr)
     Workbench(root)
     root.mainloop()
 

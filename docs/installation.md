@@ -49,6 +49,7 @@ Start the workbench from your application menu (**Open TCAD Workbench**) or via:
 | `--no-genius` | Build SUPREM-IV and Workbench only |
 | `--no-workbench` | Build simulators only |
 | `--with-vtk DIR` | Link Genius against an existing VTK 5.x tree |
+| `--python PYTHON` | Base the workbench's venv on this Python. By default the installer picks `python3` or `/usr/bin/python3`, whichever has a Tk with Xft fonts and venv support (Anaconda's Tk has no Xft, so its text is blurry) |
 | `--no-desktop` | Skip installing `~/.local/share/applications/open-tcad.desktop` |
 | `--no-selftest` | Skip the post-install check |
 
