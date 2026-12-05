@@ -349,6 +349,11 @@ $(HELPDIR):
 main.o:
 	$(CC) $(CFLAGS) $(DATAFILES) main.c -o main.o
 
+# arlib/ holds only build output, which git ignores, so a fresh clone has no arlib/.
+$(SLIBS): | $(LIBDEST)
+$(LIBDEST):
+	mkdir -p $@
+
 $(LIBDEST)/check.a:	$(CHECKOBJS)
 	$(AR) $(ARFLAGS) $@ $(CHECKOBJS)
 	cd check ; $(RANLIB) ../$@
