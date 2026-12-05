@@ -9,7 +9,7 @@ Single mask-driven process deck based on `process_flows/RIT/AdvCmos2014_0p25um.p
 ## How to run in Open TCAD Workbench
 
 1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
-2. Choose **Examples → RIT Advanced CMOS 2014** (or **File → Open project** and select `advcmos2014.doe.json`).
+2. Choose **Examples → RIT Advanced CMOS 2014**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices** to inspect the GDS cells (`layout/advcmos2014.gds`) and cut lines.
 4. Click **Run** to execute the SUPREM-IV process flow and Genius electrical tests (IALM mobility, per-device dual-poly gate work functions, ID–VGS and ID–VDS).
 5. Open **DOE results → Build project report** to build the self-contained HTML report with overlaid Athena/Atlas reference comparisons.
@@ -24,6 +24,6 @@ Single mask-driven process deck based on `process_flows/RIT/AdvCmos2014_0p25um.p
 
 - `process.in` — single hand-maintained mask deck with `#|` report annotations.
 - `resist_top.dat` — planar photoresist top-surface profile used during planarized patterning steps.
-- `advcmos2014.doe.json` — workbench project (devices, GDS-label contacts, dual-poly gate work functions, electrical tests).
+- `genius/*.inp` — the Genius input of each device (GDS-label contacts, device models, electrical tests); a device runs `genius/<device>.inp` or the file its `layout/devices.json` entry names.
 - `layout/advcmos2014.gds`, `layout/devices.json`, `layout/make_layout.py` — GDS layout and device cut definitions.
 - `reference/advcmos2014.json`, `reference/digitize_raster.json` — digitized Athena/Atlas reference data labeled by provenance.

@@ -12,6 +12,17 @@
     "CONTACT": "9/0",
     "PFIELD": "11/0"
   },
+  "default_devices": [
+    "nmos_l04",
+    "pmos_l04",
+    "nmos_l1",
+    "pmos_l1",
+    "nmos_l2",
+    "pmos_l2",
+    "nmos_cap",
+    "nmos_sd",
+    "pmos_sd"
+  ],
   "devices": {
     "nmos_l04": {
       "cell": "NMOS_L04",
@@ -27,26 +38,7 @@
       ],
       "type": "nmos",
       "gate_length_um": 0.4,
-      "description": "NMOS, W/L = 2.5/0.4 µm (Table 8 device)",
-      "genius": {
-        "contact_res": 198
-      },
-      "tests": [
-        "transfer",
-        "output"
-      ],
-      "test_values": {
-        "transfer": {
-          "phi_b": "0.714",
-          "criterion": "2.5e-07"
-        }
-      },
-      "contacts": [
-        "source",
-        "drain",
-        "gate",
-        "body"
-      ]
+      "description": "NMOS, W/L = 2.5/0.4 µm (Table 8 device)"
     },
     "nmos_l1": {
       "cell": "NMOS_L1",
@@ -62,26 +54,7 @@
       ],
       "type": "nmos",
       "gate_length_um": 1.0,
-      "description": "NMOS, W/L = 2.5/1 µm",
-      "genius": {
-        "contact_res": 198
-      },
-      "tests": [
-        "transfer",
-        "output"
-      ],
-      "test_values": {
-        "transfer": {
-          "phi_b": "0.714",
-          "criterion": "1e-07"
-        }
-      },
-      "contacts": [
-        "source",
-        "drain",
-        "gate",
-        "body"
-      ]
+      "description": "NMOS, W/L = 2.5/1 µm"
     },
     "nmos_l2": {
       "cell": "NMOS_L2",
@@ -97,26 +70,7 @@
       ],
       "type": "nmos",
       "gate_length_um": 2.0,
-      "description": "NMOS, W/L = 2.5/2 µm",
-      "genius": {
-        "contact_res": 198
-      },
-      "tests": [
-        "transfer",
-        "output"
-      ],
-      "test_values": {
-        "transfer": {
-          "phi_b": "0.714",
-          "criterion": "5e-08"
-        }
-      },
-      "contacts": [
-        "source",
-        "drain",
-        "gate",
-        "body"
-      ]
+      "description": "NMOS, W/L = 2.5/2 µm"
     },
     "nmos_sd": {
       "cell": "NMOS_SD",
@@ -131,8 +85,7 @@
         ]
       ],
       "type": "nmos",
-      "description": "NMOS source/drain area (1D column; SRP Figs. 6-7)",
-      "tests": []
+      "description": "NMOS source/drain area (1D column; SRP Figs. 6-7)"
     },
     "pmos_l04": {
       "cell": "PMOS_L04",
@@ -148,26 +101,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 0.4,
-      "description": "PMOS, W/L = 2.5/0.4 µm (Table 8 device)",
-      "genius": {
-        "contact_res": 40
-      },
-      "tests": [
-        "transfer",
-        "output"
-      ],
-      "test_values": {
-        "transfer": {
-          "phi_b": "0.75",
-          "criterion": "2.5e-07"
-        }
-      },
-      "contacts": [
-        "source",
-        "drain",
-        "gate",
-        "body"
-      ]
+      "description": "PMOS, W/L = 2.5/0.4 µm (Table 8 device)"
     },
     "pmos_l1": {
       "cell": "PMOS_L1",
@@ -183,26 +117,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 1.0,
-      "description": "PMOS, W/L = 2.5/1 µm",
-      "genius": {
-        "contact_res": 40
-      },
-      "tests": [
-        "transfer",
-        "output"
-      ],
-      "test_values": {
-        "transfer": {
-          "phi_b": "0.75",
-          "criterion": "1e-07"
-        }
-      },
-      "contacts": [
-        "source",
-        "drain",
-        "gate",
-        "body"
-      ]
+      "description": "PMOS, W/L = 2.5/1 µm"
     },
     "pmos_l2": {
       "cell": "PMOS_L2",
@@ -218,26 +133,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 2.0,
-      "description": "PMOS, W/L = 2.5/2 µm",
-      "genius": {
-        "contact_res": 40
-      },
-      "tests": [
-        "transfer",
-        "output"
-      ],
-      "test_values": {
-        "transfer": {
-          "phi_b": "0.75",
-          "criterion": "5e-08"
-        }
-      },
-      "contacts": [
-        "source",
-        "drain",
-        "gate",
-        "body"
-      ]
+      "description": "PMOS, W/L = 2.5/2 µm"
     },
     "pmos_sd": {
       "cell": "PMOS_SD",
@@ -252,8 +148,7 @@
         ]
       ],
       "type": "pmos",
-      "description": "PMOS source/drain area (1D column; SRP Figs. 6-7)",
-      "tests": []
+      "description": "PMOS source/drain area (1D column; SRP Figs. 6-7)"
     },
     "nmos_cap": {
       "cell": "NMOS_CAP",
@@ -268,14 +163,7 @@
         ]
       ],
       "type": "nmos",
-      "description": "Middle of the 100 × 100 µm NMOS gate capacitor (1D column; C-V Fig. 10)",
-      "tests": [
-        "cv"
-      ],
-      "contacts": [
-        "gate",
-        "body"
-      ]
+      "description": "Middle of the 100 × 100 µm NMOS gate capacitor (1D column; C-V Fig. 10)"
     }
   }
 }

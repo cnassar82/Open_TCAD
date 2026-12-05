@@ -70,13 +70,12 @@ def main():
             devices[kind + suffix] = {'cell': cell.name, 'cut': [[0, 0], [WIDTH, 0]],
                                       'description': f'{kind.upper()}, drawn poly {lpoly:g} um',
                                       'type': kind, 'gate_length_um': lpoly,
-                                      # gate work function: n+ poly 4.17 eV (the project default), p+ poly
-                                      # 5.29 eV for the PMOS of this dual-poly flow (PDF p.88-92)
-                                      **({'genius': {'gate_wf': 5.29}} if kind == 'pmos' else {})}
+                                      # every length runs the electrical tests of ../genius/<kind>.inp
+                                      'genius': f'{kind}.inp'}
     library.write_gds(HERE / 'advcmos2014.gds')
     (HERE / 'devices.json').write_text(json.dumps(
         {'gds': 'advcmos2014.gds', 'layers': {k: f'{v}/0' for k, v in LAYERS.items()},
-         'devices': devices}, indent=2) + '\n')
+         'default_devices': ['nmos', 'pmos'], 'devices': devices}, indent=2) + '\n')
 
 
 if __name__ == '__main__':

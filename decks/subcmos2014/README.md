@@ -9,7 +9,7 @@ Single mask-driven process deck based on `process_flows/RIT/SubCmos2014_0p5um.pd
 ## How to run in Open TCAD Workbench
 
 1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
-2. Choose **Examples → RIT Sub-CMOS 2014** (or **File → Open project** and select `subcmos2014.doe.json`).
+2. Choose **Examples → RIT Sub-CMOS 2014**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices** to inspect the GDS cells (`layout/subcmos2014.gds`) and verify how `process.in` renders NMOS and PMOS from one deck.
 4. Click **Run** to run SUPREM-IV through first metal and run the Genius electrical tests (IALM mobility, ID–VGS and ID–VDS).
 5. Open **DOE results → Build project report** to build the self-contained HTML report comparing simulated thicknesses, doping profiles, and electrical metrics against the PDF targets.
@@ -17,6 +17,6 @@ Single mask-driven process deck based on `process_flows/RIT/SubCmos2014_0p5um.pd
 ## Files
 
 - `process.in` — single hand-maintained mask deck with `#|` report annotations.
-- `subcmos2014.doe.json` — workbench project (devices, GDS-label contacts, device models, electrical tests, measurements).
+- `genius/*.inp` — the Genius input of each device (GDS-label contacts, device models, electrical tests); a device runs `genius/<device>.inp` or the file its `layout/devices.json` entry names.
 - `layout/subcmos2014.gds`, `layout/devices.json`, `layout/make_layout.py` — GDS layout and device cut definitions.
 - `reference/subcmos2014.json` — process targets and hand-calculation references labeled by provenance.

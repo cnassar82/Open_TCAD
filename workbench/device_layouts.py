@@ -25,10 +25,13 @@ def find_devices_file(deck_path: Path | None) -> Path | None:
 
 
 def first_device(path: Path) -> list[str]:
+    """The devices a mask deck runs when opened: the layout's "default_devices", else its first device."""
     try:
-        return list(maskdeck.read_devices(path)[1])[:1]
+        data, devices = maskdeck.read_devices(path)
     except (OSError, ValueError):
         return []
+    chosen = [name for name in data.get("default_devices") or [] if name in devices]
+    return chosen or list(devices)[:1]
 
 
 class DeviceDialog:

@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from deck_report import checkpoint_figure
+import deck_points
 from ui_theme import code_widget, figure_canvas, fit_window, px, style_table
 
 
@@ -287,9 +288,10 @@ class ProcessInspector:
     def run_through(self):
         if target := self.capture_target():
             step, name = target
-            prefix = "\n".join(self.deck.splitlines()[:step.last])
-            deck = f"{prefix}\n{self.app.checkpoint_card('outfile', name)}\nquit\n"
-            if self.app.submit(parent=self.window, trace=True, deck_override=deck):
+            # Cut after rendering (deck_points), so mask decks keep the full deck's mesh lines.
+            cut = lambda _index, _values, rendered, _case: deck_points.truncate(rendered, step.last, name)
+            if self.app.submit(parent=self.window, trace=True, deck_override=self.deck, cut=cut,
+                               meta={"run_to": step.last}):
                 self.window.destroy()
 
     def add_report(self):

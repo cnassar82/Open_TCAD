@@ -15,7 +15,9 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from curves import read_table
 from deck_report import EDITOR_FILENAME, FILENAME as REPORT_FILENAME, REPORT_FILES, write_report
-from implant_study import FLOW_RESULTS, RESULTS as STUDY_RESULTS, retry_study, start_study
+from implant_study import (FLOW_RESULTS, OUTPUT as STUDY_OUTPUT, RESULTS as STUDY_RESULTS, deck_project,
+                           retry_study, start_study)
+import device_deck
 from study_dialog import StudyDialog
 from doping import DopingDialog
 from measurements import MeasurementDialog
@@ -24,12 +26,15 @@ from electrical_wizard import ElectricalWizard
 from extraction_dialog import ExtractionDialog
 from report_dialog import ReportDialog
 from process_inspector import ProcessInspector
+import deck_points
 from process_wizard import OPERATIONS, ProcessWizard
 from runner import (
-    FACTOR, NAME, NUMBER, ROOT, RUNS, Job, artifact_paths, design, factors,
-    device_cases, infer_engine, local_suprem_inputs, local_tif_inputs, prepare_batch, uses_masks,
+    FACTOR, NAME, NUMBER, ROOT, RUNS, Job, render_deck, artifact_paths, design, factors,
+    device_cases, infer_engine, local_suprem_inputs, local_tif_inputs, prepare_batch, restart_cut,
+    restart_options, uses_masks,
 )
 from device_layouts import DeviceDialog, find_devices_file, first_device
+import new_project
 from suprem_cards import STRING, Parameter, parameter_token
 from setup_wizard import MaskWizard, StructureWizard
 
@@ -40,17 +45,20 @@ from ui_theme import (
 )
 
 DECKS = ROOT / "decks"
+STUDY_DECK = "process.in"   # the case deck name of a process-to-device run (implant_study.start_study)
 
 
 def example_projects():
-    """The shipped example projects (decks/<flow>/<flow>.doe.json)."""
-    return sorted(DECKS.glob("*/*.doe.json"))
+    """The shipped example flows: decks/<flow>/process.in with per-device Genius files in genius/."""
+    return sorted(path for path in DECKS.glob("*/process.in") if (path.parent / device_deck.FOLDER).is_dir())
 
 
 def project_title(path):
+    """The deck's report title (its first `#| # ` line), else its folder name."""
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get("title") or path.parent.name
-    except (OSError, ValueError):
+        with path.open(encoding="utf-8") as stream:
+            return next((line[4:].strip() for line in stream if line.startswith("#| # ")), path.parent.name)
+    except OSError:
         return path.parent.name
 SAMPLE = Path(__file__).with_name("templates") / "starter.in"   # the deck shown at start-up
 VIEWER = ROOT / "suprem_viewer/suprem_viewer.py"
@@ -127,6 +135,8 @@ class Workbench:
         self.root.bind("<Control-o>", lambda _: self.open_deck())
         self.root.bind("<Control-s>", lambda _: self.save_deck())
         self.root.bind("<F5>", lambda _: self.submit())
+        self.root.bind("<Shift-F5>", lambda _: self.stop_latest())
+        self.root.bind("<F6>", lambda _: self.run_to_cursor())
         self.root.after(200, self.tick)
 
     def build(self):
@@ -173,7 +183,7 @@ class Workbench:
         footer.pack(side="bottom", fill="x")
         ttk.Separator(self.root).pack(side="bottom", fill="x")
         ttk.Label(footer, textvariable=self.status, style="PanelMuted.TLabel").pack(side="left")
-        ttk.Label(footer, text="Ctrl+S  Save   /   F5  Run deck",
+        ttk.Label(footer, text="Ctrl+S  Save   /   F5  Run deck   /   F6  Run to cursor line   /   Shift+F5  Stop",
                   style="PanelMuted.TLabel").pack(side="right")
 
         body = ttk.Panedwindow(self.root, orient="horizontal")
@@ -189,6 +199,7 @@ class Workbench:
         library_actions.pack(fill="x", pady=px(0, 10))
         ttk.Button(library_actions, text="New", command=self.new_deck).pack(side="left")
         ttk.Button(library_actions, text="Open", command=self.open_deck).pack(side="left", padx=px(5))
+        ttk.Button(library_actions, text="New project…", command=self.new_project).pack(side="left")
         ttk.Separator(sidebar).pack(fill="x", pady=px(0, 6))
         library = ttk.Frame(sidebar, style="Surface.TFrame")
         library.pack(fill="both", expand=True)
@@ -213,8 +224,12 @@ class Workbench:
         actions = ttk.Frame(parent)
         actions.pack(fill="x", pady=px(0, 10))
         ttk.Label(actions, textvariable=self.deck_label, style="Section.TLabel").pack(side="left")
+        self.stop_button = ttk.Button(actions, text="Stop", command=self.stop_latest, state="disabled")
+        self.stop_button.pack(side="right", padx=px(6, 0))
         ttk.Button(actions, text="Run deck", style="Primary.TButton",
                    command=self.submit).pack(side="right")
+        ttk.Button(actions, text="Restart…", command=self.open_restart).pack(side="right", padx=px(6))
+        ttk.Button(actions, text="Run to line", command=self.run_to_cursor).pack(side="right")
         ttk.Button(actions, text="Design DOE", command=self.open_doe).pack(side="right", padx=px(6))
         ttk.Button(actions, text="Save as", command=lambda: self.save_deck(True)).pack(side="right")
         ttk.Button(actions, text="Save", command=self.save_deck).pack(side="right", padx=px(6))
@@ -285,6 +300,12 @@ class Workbench:
         self.editor.bind("<Configure>", lambda _: self.draw_lines())
         self.editor.bind("<KeyRelease>", self.show_cursor)
         self.editor.bind("<ButtonRelease-1>", self.show_cursor)
+        self.run_menu = menu_widget(self.editor)
+        self.run_menu.add_command(label="Run to this line", command=self.run_to_cursor)
+        self.run_menu.add_command(label="Restart from a checkpoint before this line", command=self.open_restart)
+        self.run_menu.add_separator()
+        self.run_menu.add_command(label="Stop the latest run", command=self.stop_latest)
+        self.editor.bind("<Button-3>", self.show_run_menu)
 
     def build_results(self):
         head = ttk.Frame(self.results)
@@ -292,7 +313,7 @@ class Workbench:
         ttk.Label(head, text="Run history", style="Section.TLabel").pack(side="left")
         ttk.Button(head, text="Open case folder", command=self.open_case_folder).pack(side="right")
         ttk.Button(head, text="Inspect process", command=lambda: self.inspect_process(result=True)).pack(side="right")
-        ttk.Button(head, text="Cancel batch", command=self.cancel_batch).pack(side="right", padx=px(6))
+        ttk.Button(head, text="Stop batch", command=self.cancel_batch).pack(side="right", padx=px(6))
         cases = ttk.Menubutton(head, text="DOE results")
         cases.pack(side="right", padx=px(6))
         case_menu = menu_widget(cases)
@@ -354,6 +375,8 @@ class Workbench:
         self.artifacts.bind("<Double-1>", lambda _: self.open_artifact())
 
     def populate_library(self):
+        self.library.delete(*self.library.get_children())
+        self.deck_files.clear()
         folders = {}
         for path in sorted(DECKS.rglob("*")):
             if path.suffix.lower() not in {".in", ".inp"} or not path.is_file():
@@ -491,17 +514,13 @@ class Workbench:
         from settings_dialog import SettingsDialog
         SettingsDialog(self)
 
-    def open_example(self, project):
-        """Open a shipped example: its process deck in the editor and its DOE project dialog."""
-        try:
-            data = json.loads(project.read_text(encoding="utf-8"))
-            deck = project.parent / data.get("process_file", "process.in")
-            self.open_deck(deck)
-            if self.path != deck.absolute():
-                return   # the user kept unsaved edits instead
-            self.open_study(path=project)
-        except (OSError, ValueError, KeyError) as error:
-            self.error(error)
+    def open_example(self, deck):
+        """Open a shipped example flow: its process deck, with the layout's default devices selected."""
+        self.open_deck(deck)
+        if self.path == deck.absolute():
+            electrical = [device for device in self.devices if self.genius_file(device)]
+            self.status.set(f"{deck.parent.name}: devices {', '.join(self.devices)}. Run deck (F5) runs the process "
+                            f"and the Genius tests of genius/ for {len(electrical)} of them.")
 
     def open_study(self, reopen=False, path=None):
         if reopen:
@@ -670,6 +689,82 @@ class Workbench:
                 starter += "\nEXPORT  VTKFile=diode_forward.vtu\n\nEND\n"
             self.set_deck(None, starter, engine)
 
+    def new_project(self):
+        """Create a project folder (process.in, layout/ with the GDS and devices.json, genius/) and open it."""
+        if not self.confirm_save():
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("New project")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        fit_window(dialog, 680, 330, 560, 300)
+        body = ttk.Frame(dialog, padding=px(16))
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="New project", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(body, style="Muted.TLabel", wraplength=px(640), justify="left",
+                  text="Creates <name>/process.in and <name>/genius/. With a GDS layout it also copies the GDS "
+                       "(and its .lyp) to <name>/layout/, writes layout/devices.json, and starts the deck with a "
+                       "mask card for every layer drawn in the GDS. Projects under decks/ appear in the deck "
+                       "library.").pack(anchor="w", pady=px(2, 12))
+        form = ttk.Frame(body)
+        form.pack(fill="x")
+        form.columnconfigure(1, weight=1)
+        name, location, gds = tk.StringVar(), tk.StringVar(value=str(DECKS)), tk.StringVar()
+
+        def browse_location():
+            chosen = filedialog.askdirectory(parent=dialog, initialdir=location.get() or DECKS)
+            if chosen:
+                location.set(chosen)
+
+        def browse_gds():
+            chosen = filedialog.askopenfilename(parent=dialog, title="Choose a GDS layout",
+                                                filetypes=[("GDSII", "*.gds *.gds2 *.gdsii"), ("All files", "*")])
+            if chosen:
+                gds.set(chosen)
+                if not name.get().strip():
+                    name.set(Path(chosen).stem)
+
+        rows = (("Project name", name, None), ("Create in", location, browse_location),
+                ("GDS layout (optional)", gds, browse_gds))
+        for row, (label, variable, browse) in enumerate(rows):
+            ttk.Label(form, text=label).grid(row=row, column=0, sticky="w", pady=px(4), padx=px(0, 10))
+            entry = ttk.Entry(form, textvariable=variable)
+            entry.grid(row=row, column=1, sticky="ew", pady=px(4))
+            if browse:
+                ttk.Button(form, text="Browse…", command=browse).grid(row=row, column=2, padx=px(6, 0))
+            else:
+                entry.focus_set()
+        error = ttk.Label(body, foreground=ERROR, wraplength=px(640), justify="left")
+        error.pack(anchor="w", pady=px(8, 0))
+
+        def create(_=None):
+            if not name.get().strip() or not location.get().strip():
+                error.configure(text="Enter a project name and a folder to create it in.")
+                return
+            folder = Path(location.get().strip()).expanduser().absolute() / name.get().strip()
+            layout = Path(gds.get().strip()).expanduser().absolute() if gds.get().strip() else None
+            try:
+                deck = new_project.create_project(folder, layout)
+            except (OSError, ValueError, ImportError) as problem:
+                error.configure(text=str(problem))
+                return
+            dialog.destroy()
+            self.populate_library()
+            self.open_deck(deck)
+            if layout is not None and self.path == deck.absolute():
+                self.status.set(f"Created {folder}. Add a device (GDS cell and cut line) for each structure to "
+                                "simulate, then save the devices file.")
+                DeviceDialog(self)
+            else:
+                self.status.set(f"Created {folder}.")
+
+        footer = ttk.Frame(body)
+        footer.pack(side="bottom", fill="x")
+        ttk.Button(footer, text="Create", style="Primary.TButton", command=create).pack(side="right")
+        ttk.Button(footer, text="Cancel", command=dialog.destroy).pack(side="right", padx=px(6))
+        dialog.bind("<Return>", create)
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+
     def open_library(self, _):
         selection = self.library.selection()
         if selection and selection[0] in self.deck_files:
@@ -786,7 +881,7 @@ class Workbench:
         self.editor.replace(*ranges, "{{" + name + "=" + value + "}}")
 
     def open_doe(self):
-        deck = self.deck_text()
+        deck = "\n".join([self.deck_text(), *self.electrical_texts(self.deck_text())])   # with Genius factors
         try:
             defaults = factors(deck)
             if not defaults:
@@ -839,9 +934,29 @@ class Workbench:
         next(iter(levels.values())).focus_set()
         preview()
 
-    def submit(self, cases=None, parent=None, *, trace=False, deck_override=None):
+    def genius_file(self, device, path=None, layout=None):
+        """The Genius file a device of the open mask deck runs (device_deck), or None."""
+        try:
+            return device_deck.device_file(path or self.path, layout or self.layout, device) \
+                if (path or self.path) and (layout or self.layout) else None
+        except ValueError:
+            return None
+
+    def electrical_texts(self, deck):
+        """The Genius file texts of the selected devices (for factors), when the deck is a mask deck."""
+        if self.engine.get() != "SUPREM4" or not uses_masks(deck):
+            return []
+        files = {self.genius_file(device) for device in self.devices} - {None}
+        return [file.read_text(encoding="utf-8") for file in sorted(files)]
+
+    def submit(self, cases=None, parent=None, *, trace=False, deck_override=None, cut=None, meta=None,
+               layout=None, devices=None, restart=None, genius_texts=None, path=None, engine=None):
+        """Run a deck. A mask deck whose devices have Genius files (genius/<device>.inp) runs the process
+        and then each device's Genius tests; `restart` (runner.restart_options cases) resumes from checkpoints."""
         if self.closing:
             return False
+        if deck_override is None and device_deck.is_device_file(self.path):
+            return self.run_device_file(parent)
         deck = self.deck_text() if deck_override is None else deck_override
         if not deck.strip():
             self.error("Enter a deck before running the simulator.", parent)
@@ -849,20 +964,94 @@ class Workbench:
         try:
             if cases is None:
                 cases = [factors(deck)]
-            masked = self.engine.get() == "SUPREM4" and uses_masks(deck)
+            engine = engine or self.engine.get()
+            masked = engine == "SUPREM4" and uses_masks(deck)
+            layout, devices = layout or self.layout, devices or self.devices
             if masked:
-                if not self.devices:
+                if not devices:
                     raise ValueError("This deck has mask steps. Click Devices to choose a layout and the devices to run.")
-                cases = device_cases(cases, self.devices)
-            path = self.path or DECKS / ("untitled.inp" if self.engine.get() == "Genius" else "untitled.in")
-            if trace and self.engine.get() == "SUPREM4":
-                deck = "set echo\n" + deck
-            folder, batch = prepare_batch(path, deck, self.engine.get(), cases, self.inputs,
-                                          layout=self.layout if masked else None)
+                cases = device_cases(cases, devices)
+            path = path or self.path or DECKS / ("untitled.inp" if engine == "Genius" else "untitled.in")
+            electrical = (masked and not (meta or {}).get("run_to")
+                          and any(self.genius_file(device, path, layout) for device in devices))
+            if restart is not None:
+                cut = restart_cut(STUDY_DECK if electrical else path.name, restart)
+            if electrical:
+                project = deck_project(path, deck, layout, devices, self.inputs, texts=genius_texts)
+                job = start_study(project, path, RUNS, cases=cases, title=path.parent.name if path.stem == "process"
+                                  else path.stem, cut=cut, meta=meta)
+                self.track_batch(job.folder, job.batch, job)
+                return True
+            if trace and engine == "SUPREM4":
+                if cut is None:
+                    deck = "set echo\n" + deck
+                else:   # after the cut, so the deck's line markers stay on the editor lines
+                    cut = (lambda inner: lambda *args: "set echo\n" + inner(*args))(cut)
+            folder, batch = prepare_batch(path, deck, engine, cases, self.inputs,
+                                          layout=layout if masked else None, cut=cut, meta=meta)
         except (OSError, ValueError) as error:
             self.error(error, parent)
             return False
         self.track_batch(folder, batch, Job(folder, batch))
+        return True
+
+    def run_device_file(self, parent=None):
+        """Run the open Genius file (genius/<device>.inp) on the latest process structure of each device that
+        uses it, when that structure still matches the process deck: only the electrical tests run.
+
+        A device without such a structure runs its process first (after asking)."""
+        path = self.path
+        try:
+            device_deck.parse(render_deck(self.deck_text(), factors(self.deck_text())), path)   # check it first
+            process = device_deck.process_deck(path)
+            layout = find_devices_file(process)
+            if layout is None:
+                raise ValueError(f"{process.name} has no layout/devices.json.")
+            devices = device_deck.users(process, layout, path)
+            if not devices:
+                raise ValueError(f"No device of {layout} runs {path.name}. A device runs genius/<device>.inp, or the "
+                                 "file its devices.json entry names with \"genius\": \"<file>\".")
+            deck = process.read_text(encoding="utf-8")
+            inputs = local_suprem_inputs(process, deck)
+            options, _ = restart_options(process, deck, self.batches, busy=self.jobs)
+        except (OSError, ValueError, KeyError, ImportError) as error:
+            self.error(f"{path.name}: {error}", parent)
+            return False
+        last = max(card.last for card in deck_points.cards(deck_points.annotate(deck))[1]
+                   if card.compared and card.command != "quit")
+        latest = {}
+        for option in sorted(options, key=lambda option: option.batch):   # newest batch last, so it wins
+            if option.name == STUDY_OUTPUT and option.line == last and not option.problem:
+                for values, label, checkpoint in option.cases:
+                    latest[values.get("device")] = (values, label, checkpoint)
+        ready = [device for device in devices if device in latest]
+        missing = [device for device in devices if device not in latest]
+        texts = {path: self.deck_text()}
+        if not ready:
+            if not messagebox.askyesno("Run Genius file", f"No process structure of {process.name} matches the deck "
+                                       f"for {', '.join(missing)}. Run the process and then {path.name}?",
+                                       parent=parent or self.root):
+                return False
+            saved = self.inputs
+            self.inputs = inputs
+            try:
+                return self.submit(parent=parent, deck_override=deck, layout=layout, devices=missing,
+                                   genius_texts=texts, path=process, engine="SUPREM4")
+            finally:
+                self.inputs = saved
+        restart = [latest[device] for device in ready]
+        try:
+            project = deck_project(process, deck, layout, ready, inputs, texts=texts)
+            job = start_study(project, process, RUNS, cases=[values for values, _, _ in restart],
+                              title=f"{process.parent.name}-{path.stem}", cut=restart_cut(STUDY_DECK, restart),
+                              meta={"restart": {"line": last, "electrical_only": path.name}})
+        except (OSError, ValueError, KeyError) as error:
+            self.error(f"{path.name}: {error}", parent)
+            return False
+        self.track_batch(job.folder, job.batch, job)
+        if missing:
+            self.status.set(f"Genius tests of {path.name} for {', '.join(ready)}; no matching process structure for "
+                            f"{', '.join(missing)} (run {process.name} for them).")
         return True
 
     def track_batch(self, folder, batch, job):
@@ -889,6 +1078,12 @@ class Workbench:
         self.batches[key] = batch
         created = batch["created"].replace("T", " ")[:16]
         label = batch.get("title", Path(batch["source"]).stem.removesuffix(".study")) if batch.get("study") else batch["deck"]
+        if "run_to" in batch:
+            label += f"  ·  to line {batch['run_to']}"
+        if batch.get("restart", {}).get("electrical_only"):
+            label += f"  ·  Genius only ({batch['restart']['electrical_only']})"
+        elif "restart" in batch:
+            label += f"  ·  restart after line {batch['restart']['line']}"
         self.runs.insert("", 0, iid=key, text=f"{label}  ·  {created}", open=expanded,
                          tags=("batch",))
         for case in batch["cases"]:
@@ -1024,20 +1219,137 @@ class Workbench:
         if self.closing and not self.jobs:
             self.root.destroy()
             return
+        self.stop_button.state(["!disabled"] if self.jobs else ["disabled"])
         self.refresh_log()
         self.root.after(200, self.tick)
 
     def cancel_batch(self):
         key, _ = self.selected_case()
         if key not in self.jobs:
-            self.status.set("Select an active batch to cancel its running and queued cases.")
+            if len(self.jobs) == 1:
+                key = next(iter(self.jobs))
+            else:
+                self.status.set("Select an active batch in the run history to stop its running and queued cases."
+                                if self.jobs else "Nothing is running.")
+                return
+        self.stop(key)
+
+    def stop_latest(self):
+        if not self.jobs:
+            self.status.set("Nothing is running.")
             return
+        self.stop(list(self.jobs)[-1])
+
+    def stop(self, key):
+        """Stop a batch: the running case is killed and its queued cases are not started."""
         try:
             self.jobs[key].cancel()
             self.update_batch(key)
-            self.status.set("Canceling selected batch...")
+            self.status.set(f"Stopping {self.runs.item(key, 'text')} ... structures it saved so far are kept.")
         except OSError as error:
             self.error(error)
+
+    def show_run_menu(self, event):
+        self.editor.mark_set("insert", f"@{event.x},{event.y}")
+        self.show_cursor()
+        self.run_menu.tk_popup(event.x_root, event.y_root)
+
+    def cursor_line(self):
+        return int(self.editor.index("insert").split(".")[0])
+
+    def run_to_cursor(self):
+        """Run the deck up to the step on the cursor line and save the structure there."""
+        if self.engine.get() != "SUPREM4":
+            self.status.set("Run to cursor line is for SUPREM4 process decks.")
+            return
+        try:
+            stop = deck_points.run_to_line(self.deck_text(), self.cursor_line())
+        except ValueError as error:
+            self.error(error)
+            return
+        name = f"run-to-line-{stop}.str"
+        if self.submit(cut=lambda _index, _values, rendered, _case: deck_points.truncate(rendered, stop, name),
+                       meta={"run_to": stop}):
+            self.status.set(f"Running to line {stop}; the structure there is saved as {name}.")
+
+    def open_restart(self):
+        """Choose a structure saved by an earlier run of this deck and run the rest of the deck from it."""
+        if self.engine.get() != "SUPREM4":
+            self.status.set("Restart from checkpoint is for SUPREM4 process decks.")
+            return
+        deck = self.deck_text()
+        path = self.path or DECKS / "untitled.in"
+        try:
+            options, skipped = restart_options(path, deck, self.batches, busy=self.jobs)
+        except (OSError, ValueError) as error:
+            self.error(error)
+            return
+        if not options:
+            reason = (f"{skipped} saved structure{'s' if skipped != 1 else ''} from earlier runs of this deck "
+                      "no longer match it: the deck changed before them." if skipped else
+                      "No earlier run of this deck saved a structure (.str).")
+            self.error(f"{reason}\n\nRun the deck, or use Run to cursor line, to save one. A structure is saved "
+                       "by each structure outfile= card and at the end of a run to a line.")
+            return
+        cursor = self.cursor_line()
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Restart from checkpoint")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        fit_window(dialog, 900, 440, 640, 320)
+        body = ttk.Frame(dialog, padding=px(14))
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="Run the rest of the deck from a structure an earlier run saved.",
+                  style="Title.TLabel").pack(anchor="w")
+        ttk.Label(body, text="Only structures whose earlier steps match the current deck are listed. The run "
+                             "replays the method, option and model cards before the checkpoint, loads it, "
+                             "and continues after its line.", style="Muted.TLabel", wraplength=px(860)).pack(
+            anchor="w", pady=px(2, 8))
+        footer = ttk.Frame(body)
+        footer.pack(side="bottom", fill="x", pady=px(10, 0))
+        table = ttk.Frame(body)
+        table.pack(fill="both", expand=True)
+        tree = ttk.Treeview(table, columns=("line", "step", "file", "run", "cases", "note"), show="headings",
+                            selectmode="browse", height=8)
+        for column, label, width in (("line", "After line", 80), ("step", "Step", 240), ("file", "Checkpoint", 170),
+                                     ("run", "Saved by run", 130), ("cases", "Cases", 70), ("note", "Note", 200)):
+            tree.heading(column, text=label, anchor="w")
+            tree.column(column, width=px(width), stretch=column in {"step", "note"})
+        style_table(tree)
+        scrollable(table, tree)
+        options.sort(key=lambda option: (option.line, option.batch), reverse=True)
+        for index, option in enumerate(options):
+            note = option.problem or ("Settings changed since this run" if option.settings_changed else "")
+            cases = f"{len(option.cases)} of {option.total}" if option.total > 1 else ""
+            tree.insert("", "end", iid=str(index), values=(option.line, option.step[:80], option.name, option.created,
+                                                          cases, note))
+        best = next((i for i, option in enumerate(options) if option.line <= cursor and not option.problem),
+                    next((i for i, option in enumerate(options) if not option.problem), 0))
+        tree.selection_set(str(best))
+        tree.see(str(best))
+        if skipped:
+            ttk.Label(footer, text=f"{skipped} older checkpoint{'s' if skipped != 1 else ''} hidden: the deck "
+                                   "changed before them.", style="Muted.TLabel").pack(side="left")
+
+        def restart(_=None):
+            option = options[int(tree.selection()[0])]
+            if option.problem:
+                messagebox.showerror("Restart from checkpoint", option.problem, parent=dialog)
+                return
+            meta = {"restart": {"line": option.line, "batch": option.batch, "checkpoint": option.name}}
+            cases = [dict(values) for values, _, _ in option.cases]
+            overrides = {}
+            if uses_masks(deck):   # the checkpoints' devices, cut from the layout that saved them
+                overrides = {"layout": Path(self.batches[option.batch]["layout"]),
+                             "devices": [values.pop("device") for values in cases]}
+                cases = cases[:1]   # every device has the deck's factor defaults
+            if self.submit(cases, parent=dialog, restart=option.cases, meta=meta, **overrides):
+                dialog.destroy()
+                self.status.set(f"Restarting after line {option.line} from {option.name}.")
+
+        ttk.Button(footer, text="Restart", style="Primary.TButton", command=restart).pack(side="right")
+        ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right", padx=px(6))
+        tree.bind("<Double-1>", restart)
 
     def open_case_folder(self):
         directory = self.directory()

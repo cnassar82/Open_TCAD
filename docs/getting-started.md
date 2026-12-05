@@ -31,7 +31,7 @@ Start **Open TCAD Workbench** from your desktop application menu (or `~/open-tca
 
 ## 4. Open and Run an Example Mask-Deck Project
 
-1. Choose **Examples → RIT Advanced CMOS 2014** (or **File → Open project…** and pick `decks/advcmos2014/advcmos2014.doe.json`).
+1. Choose **Examples → RIT Advanced CMOS 2014**. `decks/advcmos2014/process.in` opens with the `nmos` and `pmos` devices selected.
 2. Click **Devices** to inspect the GDS cells (`NMOS` and `PMOS`) and verify the 2D cut lines and mask openings along each cut.
-3. Click **Run** to execute the process flow and electrical tests. Each selected device runs in its own case folder under your runs directory.
+3. Click **Run deck** (`F5`) to run the process and then each device's Genius tests (`genius/nmos.inp`, `genius/pmos.inp`). Each selected device runs in its own case folder under your runs directory.
 4. Once complete, select the run in **Run results** and choose **DOE results → Build project report** to generate a self-contained HTML report comparing simulated profiles and $I$–$V$ curves against reference data.

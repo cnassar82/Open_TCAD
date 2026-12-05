@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import itertools
 import json
 import math
@@ -17,6 +18,7 @@ from datetime import datetime
 
 from electrical import collect_measurements
 from deck_report import NOTE, REPORT_FILES
+import deck_points
 from run_guard import RunGuard
 
 import tcad_paths
@@ -162,8 +164,22 @@ def save_batch(folder: Path, batch: dict) -> None:
     temporary.replace(folder / "batch.json")
 
 
+def render_case(deck: str, values: dict, layout: Path | None, cache: dict) -> tuple[str, dict | None]:
+    """One case of a deck with editor-line markers (deck_points), and its mask report if it has masks."""
+    rendered = render_deck(deck_points.annotate(deck), values)
+    if "device" not in values:
+        return rendered, None
+    return render_masks(rendered, layout, values["device"], cache)
+
+
 def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs: list[Path],
-                  *, destination: Path | None = None, layout: Path | None = None) -> tuple[Path, dict]:
+                  *, destination: Path | None = None, layout: Path | None = None,
+                  cut=None, meta: dict | None = None) -> tuple[Path, dict]:
+    """Write a batch folder with one rendered deck per case.
+
+    `cut(index, values, rendered, case_dir)`, when given, receives each case rendered with editor-line
+    markers and returns the deck that runs (deck_points: run up to a line, or restart from a checkpoint).
+    """
     masked = engine == "SUPREM4" and uses_masks(deck)
     if masked and (layout is None or any("device" not in values for values in cases)):
         raise ValueError("This deck has mask steps. Click Devices to choose a layout and the devices to run.")
@@ -184,6 +200,7 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
         "env": tcad_paths.suprem_environment() if engine == "SUPREM4" else deck_environment(deck),
         "inputs": [str(relative) for _, relative in inputs],
         "deck": path.name, "cases": [],
+        **(meta or {}),
     }
     if masked:
         batch["layout"] = str(layout)
@@ -194,9 +211,15 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
             name = f"case-{index:03}"
             case_dir = folder / name
             case_dir.mkdir()
-            rendered = render_deck(deck, values)
-            if masked:
-                rendered, report = render_masks(rendered, layout, values["device"], layouts)
+            if cut is not None:
+                rendered, report = render_case(deck, values, layout if masked else None, layouts)
+                rendered = cut(index - 1, values, rendered, case_dir)
+            else:
+                rendered = render_deck(deck, values)
+                report = None
+                if masked:
+                    rendered, report = render_masks(rendered, layout, values["device"], layouts)
+            if report is not None:
                 (case_dir / f"{path.stem}.masks.json").write_text(json.dumps(report, indent=2) + "\n",
                                                                    encoding="utf-8")
             (case_dir / path.name).write_text(rendered.rstrip("\n") + "\n", encoding="utf-8")
@@ -210,6 +233,93 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
         shutil.rmtree(folder)
         raise
     return folder, batch
+
+
+@dataclass
+class RestartOption:
+    """Checkpoints of one earlier batch, saved after the same editor line, that the deck can restart from."""
+    batch: str
+    created: str
+    name: str                 # checkpoint file name
+    line: int                 # the run resumes after this editor line
+    step: str                 # the statement on that line
+    total: int                # cases in the earlier batch
+    settings_changed: bool
+    cases: list = field(default_factory=list)   # (values, "batch/case", deck_points.Checkpoint)
+    problem: str = ""
+
+
+def restart_options(path: Path, deck: str, batches: dict, *, busy=(), runs: Path | None = None,
+                    limit: int = 30) -> tuple[list[RestartOption], int]:
+    """Where an edited SUPREM4 deck can restart from the structures earlier runs of it saved.
+
+    Every case of the last `limit` finished batches of `path` is compared with the current deck,
+    rendered for that case's device with the current factor defaults (as Run deck would). Returns
+    the options, latest batch first, and how many saved checkpoints did not match because the deck
+    changed before them.
+    """
+    runs = runs or RUNS
+    defaults = factors(deck)
+    masked = uses_masks(deck)
+    environment = tcad_paths.suprem_environment()
+    keys = sorted((key for key, batch in batches.items()
+                   if batch.get("engine") == "SUPREM4" and key not in busy
+                   and Path(batch.get("source", "")) == path), reverse=True)[:limit]
+    options, skipped, rendered, layouts = {}, 0, {}, {}
+    for key in keys:
+        batch = batches[key]
+        layout = Path(batch["layout"]) if batch.get("layout") else None
+        for case in batch["cases"]:
+            device = case["values"].get("device")
+            if masked != (device is not None) or (masked and layout is None):
+                continue
+            values = {**defaults, **({"device": device} if masked else {})}
+            saved = deck_points.checkpoints(runs / key / case["name"] / batch["deck"])
+            if not saved:
+                continue
+            identity = (str(layout), device)
+            if identity not in rendered:
+                try:
+                    rendered[identity] = render_case(deck, values, layout, layouts)[0]
+                except (OSError, ValueError, KeyError) as error:
+                    rendered[identity] = error
+            text = rendered[identity]
+            for checkpoint in saved:
+                point = None if isinstance(text, Exception) else deck_points.restart_point(text, checkpoint)
+                if point is None:
+                    skipped += 1
+                    continue
+                option = options.setdefault((key, checkpoint.path.name, point.last), RestartOption(
+                    key, batch["created"].replace("T", " ")[:16], checkpoint.path.name, point.last,
+                    point.text, len(batch["cases"]), (batch.get("env") or {}) != environment))
+                if any(values == other for other, _, _ in option.cases):
+                    continue
+                option.cases.append((values, f"{key}/{case['name']}", checkpoint))
+                if not option.problem:
+                    try:
+                        deck_points.restart_deck(text, point, "")
+                    except ValueError as error:
+                        option.problem = str(error)
+    return list(options.values()), skipped
+
+
+def restart_cut(deck_name: str, cases: list):
+    """The prepare_batch cut that turns case i into a restart from cases[i] = (values, "batch/case", checkpoint).
+
+    `deck_name` is the case deck's file name in the new batch (the full deck is kept beside it)."""
+    def cut(index, values, rendered, case_dir):
+        _, case, checkpoint = cases[index]
+        point = deck_points.restart_point(rendered, checkpoint)
+        if point is None:
+            raise ValueError("The deck changed before the checkpoint. Open Restart from checkpoint again.")
+        if not deck_points.complete_structure(checkpoint.path):
+            raise ValueError(f"The checkpoint is missing or incomplete: {checkpoint.path}")
+        note = f"Restart after deck line {point.last} from {case}/{checkpoint.path.name}"
+        run, full = deck_points.restart_deck(rendered, point, note)
+        shutil.copy2(checkpoint.path, case_dir / deck_points.RESTART_FILE)
+        deck_points.full_deck(case_dir / deck_name).write_text(full, encoding="utf-8")
+        return run
+    return cut
 
 
 def artifact_paths(case_dir: Path, batch: dict) -> list[Path]:

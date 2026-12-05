@@ -2,6 +2,7 @@
 
 import re
 
+import device_deck
 from electrical import MEASUREMENTS, measurement_cards
 from process_wizard import CardForm, ProcessWizard
 from setup_wizard import SetupDialog
@@ -82,6 +83,16 @@ class ElectricalWizard(SetupDialog):
         return {name: var.get().strip() for name, var in self.form.values.items()}
 
     def insert(self):
+        if not self.on_save and device_deck.is_device_file(self.app.path):   # a device file takes a test card
+            try:
+                card = device_deck.test_card(self.kind, self.get_values())
+                device_deck.test(device_deck.tokens(card)[1], 0)
+            except ValueError as error:
+                self.show_preview("", str(error))
+                return
+            self.app.insert_command(card)
+            self.window.destroy()
+            return
         if not self.on_save:
             super().insert()
             return

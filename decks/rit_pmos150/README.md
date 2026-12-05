@@ -9,7 +9,7 @@ Single mask-driven process deck based on `process_flows/RIT/PMOS150.pdf` and `pr
 ## How to run in Open TCAD Workbench
 
 1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
-2. Choose **Examples → RIT PMOS150** (or **File → Open project** and select `rit_pmos150.doe.json`).
+2. Choose **Examples → RIT PMOS150**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices** to inspect the GDS layout (`layout/rit_pmos150.gds`) and cut lines for each gate length.
 4. Click **Run** to execute the SUPREM-IV process flow and Genius electrical sweeps (ID–VGS, ID–VDS) for the selected devices.
 5. When finished, open **DOE results → Build project report** to regenerate the self-contained HTML report with doping profiles, electrical curves, and reference comparisons.
@@ -17,6 +17,6 @@ Single mask-driven process deck based on `process_flows/RIT/PMOS150.pdf` and `pr
 ## Files
 
 - `process.in` — single hand-maintained mask deck with `#|` report annotations.
-- `rit_pmos150.doe.json` — workbench project (devices, GDS-label contacts, electrical tests, measurements).
+- `genius/*.inp` — the Genius input of each device (GDS-label contacts, device models, electrical tests); a device runs `genius/<device>.inp` or the file its `layout/devices.json` entry names.
 - `layout/rit_pmos150.gds`, `layout/devices.json`, `layout/make_layout.py` — GDS layout and device cut definitions.
 - `reference/rit_pmos150.json`, `reference/digitize_raster.json` — digitized reference curves and targets labeled by provenance.

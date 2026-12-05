@@ -61,11 +61,12 @@ def main():
             cell = device(f"{kind.upper()}{suffix.upper()}", kind, length)
             library.add(cell)
             devices[kind + suffix] = {"cell": cell.name, "cut": [[0, 0], [CUT, 0]], "type": kind,
-                                      "gate_length_um": length,
+                                      "gate_length_um": length, "genius": f"{kind}.inp",
                                       "description": f"{kind.upper()}, n+ poly gate, drawn length {length:g} µm"}
     library.write_gds(HERE / "subcmos2014.gds")
     (HERE / "devices.json").write_text(json.dumps(
-        {"gds": "subcmos2014.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()}, "devices": devices},
+        {"gds": "subcmos2014.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()},
+         "default_devices": ["nmos", "pmos"], "devices": devices},
         indent=2) + "\n")
 
 

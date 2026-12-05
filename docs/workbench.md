@@ -4,7 +4,8 @@ The **Open TCAD Workbench** is the central interface for building decks, managin
 
 ## Editor and Process Wizards
 
-- **Open / Save / New:** Open any SUPREM-IV (`.in`), Genius (`.inp`), or workbench DOE project (`.doe.json`). **Examples** opens any of the four shipped technology benchmarks directly.
+- **Open / Save / New:** Open any SUPREM-IV (`.in`) or Genius (`.inp`) deck, including a device's Genius file (`genius/<device>.inp`). **Examples** opens the `process.in` of any of the four shipped technology benchmarks.
+- **New project…** (deck library) creates a project folder: `<name>/process.in` and `<name>/genius/`. With a GDS layout it also copies the GDS, and the KLayout `.lyp` beside it, to `<name>/layout/`, writes an empty `layout/devices.json`, and starts the deck with a `mask` card for every layer drawn in the GDS (named from the `.lyp` when there is one, else `L<layer>`), `maskgrid`, and an example masked implant. **Devices** then opens so you can add a GDS cell and cut line for each device. Projects created under `decks/` appear in the deck library.
 - **Process Wizards (`SUPREM4 → Process wizards`):** Interactive dialogs backed by the active SUPREM-IV command catalog (`suprem.uk`):
   - **Set up starting structure:** Rectangular 2D substrate, orientation, background doping, and model set (**SUPREM-IV defaults** or **Calibrated 2026**).
   - **Deposit, Implant, Diffuse, Oxidize, Etch:** Insert clean, editable SUPREM-IV cards at the editor caret.
@@ -24,13 +25,64 @@ When a mask deck (`process.in` containing `mask` / `maskgrid` / `etch ... mask=`
 - **Run deck (`F5`):** Runs the current editor deck (including unsaved edits) in an isolated case directory. For mask decks, each selected device runs as a separate case.
 - **Run inputs…:** Stage auxiliary files (e.g., contour files like `resist_top.dat` or included `.mod` files) referenced by relative path.
 - **Run limits (watchdog):** Automatically monitors SUPREM-IV runs for point blow-up, solver stalls, or exceeding per-case time limits, stopping runaway jobs cleanly and marking them failed.
+- **Stop (`Shift+F5`):** Stops the latest run: the running case is killed and its queued cases are not started. **Run results → Stop batch** stops the batch selected in the run history. Structures the run already saved are kept and can be restarted from.
+- **Run to line (`F6`, or right-click a line):** Runs the deck up to the step on the cursor line and saves the structure there as `run-to-line-N.str`. A polygon etch (`etch start … done`) or loop is always run whole. For mask decks the cut is made after the mask cards are filled in, so the partial run uses the same mesh as a full run.
+- **Restart… (or right-click → Restart from a checkpoint before this line):** Runs the rest of the deck from a structure an earlier run of the same deck saved. See [Restart from a Checkpoint](#restart-from-a-checkpoint).
 - **Run results:** Browse run history, live logs, exit status, and generated artifacts (`.str`, `.vtu`, `.csv`, `.dat`, `.json`).
 
 ## Inspect Process and Checkpoints
 
 - **Save checkpoint (`Insert command → Save checkpoint…`):** Inserts a `structure outfile=...` card.
-- **Inspect process:** Lists every process step in execution order. Click **Run through step** to execute up to any card and capture a checkpoint, or select saved checkpoints to view cross-sections side by side (**Compare checkpoints**) with shared axes and material colors.
+- **Inspect process:** Lists every process step in execution order. Click **Run through step** to execute up to any card and capture a checkpoint (the same cut as **Run to line**), or select saved checkpoints to view cross-sections side by side (**Compare checkpoints**) with shared axes and material colors.
 - **Branch from checkpoint:** Starts a continuation deck from any saved `.str` file.
+
+## Restart from a Checkpoint
+
+Use this to rerun only the end of a long flow after editing a later step, or to finish a run you stopped.
+
+1. Run the deck once. Every `structure outfile=` card, and the end of a **Run to line**, saves a checkpoint, including in a run that was stopped or failed later. A file cut off by a stop is not offered.
+2. Edit the steps after the checkpoint, put the cursor where you want to resume, and click **Restart…**. The dialog lists the checkpoints of earlier runs of this deck whose earlier steps are identical to the current deck, after factor values and mask cards are filled in. The one nearest above the cursor is selected. Edits to output-only cards (`echo`, `print.1d`, `plot.*`, `select`, `structure outfile`) do not hide a checkpoint. Any other edit before it does, because the checkpoint would no longer be the state the deck produces.
+3. Click **Restart**. Each case replays the `method`, `option` and impurity/material model cards that come before the checkpoint (a structure file does not store them), loads the checkpoint (`structure infile=restart-checkpoint.str`, copied into the case), and runs the rest of the deck. For mask decks every device that saved the checkpoint restarts, using the layout that produced it. A restarted run's own saves can be restarted from in turn.
+
+Limits:
+
+- A checkpoint saved inside a `diffuse … continue` sequence cannot be restarted from: the continued diffusion's time-step history is not in the structure file. Save a checkpoint after the whole sequence instead.
+- Restarting is exact (bit-identical to a straight run) when only diffusion follows the restart point. When oxidation follows it, the result differs slightly (about 3×10⁻⁴ relative in the solution values on the starter deck), because some oxidation state held in memory is not written to the structure file.
+- The Note column flags a checkpoint saved with different Settings (SUPREM4 options). The restart uses the current Settings.
+- Run to line and Restart are for SUPREM4 process decks. Process-to-device DOE batches are not offered as restart sources.
+
+## Device Genius Files
+
+A mask deck's devices run their electrical tests from Genius input files beside the deck, one per device: the device `nmos` runs `genius/nmos.inp`. A device's entry in `layout/devices.json` can name another file instead (`"genius": "nmos.inp"`), so several devices (for example the gate lengths of one transistor type) share one file. A device without a file runs only the process. `"default_devices"` in `devices.json` lists the devices selected when the deck is opened.
+
+**Run deck** on the process deck runs, for each selected device, the process and then that device's file on the final structure. **Run deck** on a device file runs only its Genius tests, for every device that uses the file, starting from the latest final structure of a run whose process steps still match the process deck. If there is none, it offers to run the process first.
+
+A device file is Genius input. The workbench writes `IMPORT`, the electrodes, equilibrium and `END`, plus `GLOBAL` and `METHOD` unless the file has its own. Two workbench cards stand in for the parts that depend on the mesh the process makes, and `test` cards write the standard measurements:
+
+```
+physics mobility=IALM qf=1e10 vandort=on            # BOUNDARY / PMI / MODEL for every interface and region
+CONTACT Type=GateContact  ID=gate WorkFunction=5.29
+CONTACT Type=OhmicContact ID=source
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=OhmicContact ID=body Label=backside
+METHOD  Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80   # optional: replaces the generated METHOD
+test transfer vds=-0.05 vds.high=-3.3 vgs.stop=-3.3 criterion=1e-7
+test output   vgs=-1.1,-2.2,-3.3 vds.stop=-3.3
+test custom   prefix=breakdown                      # a run of your own Genius cards:
+SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdown
+```
+
+- **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts).
+- **`CONTACT`**: the electrode `ID` sits on the conductor under the GDS label of the same name in the device's cut. `Label=` names another label, and `Label=backside` puts it on the wafer backside. Use `Material=poly|aluminum|titanium|tisi2` only when separate conductors lie under the label. A `GateContact` needs `WorkFunction=` (eV).
+- **`test`** (one Genius run each, with extraction):
+    - `transfer`: `vds`, `vgs.stop`, and optionally `vgs.start`, `vgs.step`, `ramp`, `criterion` (VT current, A), `vds.high` (DIBL), `body` and `vbs` (body biases), `phi_b` (2φF for γ).
+    - `output`: `vgs` (gate biases, comma-separated), `vds.stop`, and optionally `vds.step` and `ramp`.
+    - `bvdss`: `vds.stop`, and optionally `criterion`, `impact` (local/nonlocal) and `region`.
+    - `cv`: `vg.start`, `vg.stop`, and optionally `vg.step`, `x_center` and `half_width`.
+    - `custom`: `prefix=`, followed by your own Genius cards (no extraction).
+    - Every test takes `prefix=` (output file names; defaults `transfer`, `output`, `bvdss`, `cv`) and electrode names (`drain`, `gate`, `source`, `body`; defaults are those names).
+- Genius cards after a `test` card are added to that test's run. Genius cards before the first test (`MODEL`, `PMI`, …) go into every run before equilibrium. `{{name=value}}` factors work as in the process deck, and **Design DOE** includes them.
+- Write biases in the device's own polarity: a PMOS file has negative voltages.
 
 ## Contacts, Device Models, and Electrical Wizards
 
@@ -51,7 +103,7 @@ Open **Measurements** to define and save reusable scalar recipes evaluated on `.
 ## Design of Experiments (DOE) and Analysis
 
 - Mark numeric parameters anywhere in a process deck, device model, or electrical test using `{{factor=default}}` (**Mark factor…**).
-- Choose **Process-to-device DOE → New DOE project** (or **File → Open project…** for an existing `*.doe.json`).
+- Choose **Process-to-device DOE → New DOE project** (or **Open saved project** for an existing `*.doe.json`). Mask decks with [device Genius files](#device-genius-files) do not need a DOE project: **Design DOE** in the editor runs the process and every device's tests.
 - Select **Full factorial** or **Latin hypercube** sampling across factors and devices (up to 128 cases per batch). Identical rendered process steps are automatically reused across cases.
 - Open **DOE results → Open response table** to inspect all factors and extracted responses, plot response trends and overlays (**Analyze responses**, **Compare DOE curves**), export CSV, or **Rerun failed or canceled cases**.
 

@@ -49,12 +49,13 @@ def main():
         cell, end = device(name.upper(), length)
         library.add(cell)
         devices[name] = {"cell": cell.name, "cut": [[0, 0], [end, 0]], "type": "pmos",
-                         "gate_length_um": length,
+                         "gate_length_um": length, "genius": "pmos.inp",
                          "description": f"Metal-gate PMOS, W/L = {WIDTH:g}/{length:g} µm"
                                         + (" (the measured test device)" if length == 20 else "")}
     library.write_gds(HERE / "rit_pmos150.gds")
     (HERE / "devices.json").write_text(json.dumps(
-        {"gds": "rit_pmos150.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()}, "devices": devices},
+        {"gds": "rit_pmos150.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()},
+         "default_devices": list(devices), "devices": devices},
         indent=2) + "\n")
 
 

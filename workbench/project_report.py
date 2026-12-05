@@ -434,14 +434,27 @@ class ProjectReportRenderer(ReportRenderer):
             text = line.split("#", 1)[0].strip()
             if text and text.split()[0].lower() in commands:
                 rows.append(f"<tr><td><code>{escape(text)}</code></td></tr>")
-        models = self.project.get("device_models")
-        device_rows = "".join(f"<tr><td>{escape(key)}</td><td>{escape(str(value))}</td></tr>"
-                              for key, value in (models or {}).items())
         html = ""
         if rows:
             html += ("<table><caption>Process model cards in this deck (the calibrated defaults of "
                      "suprem4/data/modelrc apply to everything else)</caption><tbody>" + "".join(rows) +
                      "</tbody></table>")
+        electrical = self.project.get("electrical")
+        if electrical is not None:   # per-device Genius files: their physics and CONTACT cards
+            files = {}
+            for device, entry in electrical.items():
+                files.setdefault(entry["file"], [entry["text"], []])[1].append(device)
+            file_rows = "".join(
+                f"<tr><td><code>{escape(Path(file).name)}</code><br>{escape(', '.join(devices))}</td><td><code>"
+                + "<br>".join(escape(line.strip()) for line in text.splitlines()
+                              if line.split("#", 1)[0].strip().split(" ", 1)[0].lower() in ("physics", "contact"))
+                + "</code></td></tr>" for file, (text, devices) in sorted(files.items()))
+            return html + ("<table><caption>Genius device files (genius/*.inp): device models and contacts"
+                           "</caption><tbody>" + (file_rows or "<tr><td>No device has a Genius file</td></tr>")
+                           + "</tbody></table>")
+        models = self.project.get("device_models")
+        device_rows = "".join(f"<tr><td>{escape(key)}</td><td>{escape(str(value))}</td></tr>"
+                              for key, value in (models or {}).items())
         html += ("<table><caption>Genius device models (devices.json \"genius\" entries may override "
                  "them per device)</caption><tbody>" + (device_rows or
                                                         "<tr><td>Plain export (no device models)</td></tr>") +

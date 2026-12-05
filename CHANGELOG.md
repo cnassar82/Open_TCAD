@@ -2,6 +2,16 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
+## [Unreleased]
+
+### Open TCAD Workbench
+- **Stop** button (`Shift+F5`) in the deck editor stops the latest run; **Run results → Stop batch** (was *Cancel batch*) stops the selected batch.
+- **Run to line** (`F6`, or right-click a line) runs a SUPREM4 deck up to the step on the cursor line and saves `run-to-line-N.str`. Mask decks are cut after mask rendering, so the partial run keeps the full run's mesh. **Inspect process → Run through step** now uses the same cut. Before, it truncated the deck before rendering, which changed the `maskgrid` mesh of mask decks.
+- **Per-device Genius files.** A mask deck's device runs `genius/<device>.inp` (or the file its `devices.json` entry names) on its final process structure: Genius input with `physics` and `test` workbench cards, and `CONTACT` cards placed by GDS label. **Run deck** runs the process and then each selected device's tests. Run on a device file, it reruns only the Genius tests from the latest matching process structure. The four examples now ship as `process.in` + `genius/*.inp` (their `.doe.json` project files are removed, and `devices.json` keeps only geometry plus `"default_devices"`). The generated Genius decks are byte-identical to those of the old projects for all 25 example tests that had recorded decks.
+- **UCB CMOS161 layout for KLayout:** `layout/ucbcmos161.lyp` layer properties; transistors drawn as built (W = 2.5 µm, UCB's 1.2 µm contacts, poly gate pad); a `UCBCMOS161` top cell showing every device. The rendered process decks and contact label centers are unchanged.
+- **New project…** (deck library) creates the folder a mask deck needs: `process.in`, `layout/` with the GDS (and `.lyp`) and `devices.json`, and `genius/`. The starter deck has a `mask` card per GDS layer and runs as written once a device cut is added.
+- **Restart…** resumes a SUPREM4 deck from a structure an earlier run of it saved. It lists only checkpoints whose earlier steps match the current deck, replays the `method`/`option`/model cards before the checkpoint, and refuses a restart inside a `diffuse … continue` sequence.
+
 ## [0.1.0] — 2026-12-04
 
 ### Open TCAD Workbench (New)

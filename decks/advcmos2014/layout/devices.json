@@ -12,6 +12,10 @@
     "CONTACT": "9/0",
     "METAL1": "10/0"
   },
+  "default_devices": [
+    "nmos",
+    "pmos"
+  ],
   "devices": {
     "nmos": {
       "cell": "NMOS",
@@ -27,7 +31,8 @@
       ],
       "description": "NMOS, drawn poly 0.5 um",
       "type": "nmos",
-      "gate_length_um": 0.5
+      "gate_length_um": 0.5,
+      "genius": "nmos.inp"
     },
     "pmos": {
       "cell": "PMOS",
@@ -44,9 +49,7 @@
       "description": "PMOS, drawn poly 0.5 um",
       "type": "pmos",
       "gate_length_um": 0.5,
-      "genius": {
-        "gate_wf": 5.29
-      }
+      "genius": "pmos.inp"
     },
     "nmos_l040": {
       "cell": "NMOS_L040",
@@ -62,7 +65,8 @@
       ],
       "description": "NMOS, drawn poly 0.4 um",
       "type": "nmos",
-      "gate_length_um": 0.4
+      "gate_length_um": 0.4,
+      "genius": "nmos.inp"
     },
     "pmos_l040": {
       "cell": "PMOS_L040",
@@ -79,9 +83,7 @@
       "description": "PMOS, drawn poly 0.4 um",
       "type": "pmos",
       "gate_length_um": 0.4,
-      "genius": {
-        "gate_wf": 5.29
-      }
+      "genius": "pmos.inp"
     },
     "nmos_l035": {
       "cell": "NMOS_L035",
@@ -97,7 +99,8 @@
       ],
       "description": "NMOS, drawn poly 0.35 um",
       "type": "nmos",
-      "gate_length_um": 0.35
+      "gate_length_um": 0.35,
+      "genius": "nmos.inp"
     },
     "pmos_l035": {
       "cell": "PMOS_L035",
@@ -114,9 +117,7 @@
       "description": "PMOS, drawn poly 0.35 um",
       "type": "pmos",
       "gate_length_um": 0.35,
-      "genius": {
-        "gate_wf": 5.29
-      }
+      "genius": "pmos.inp"
     }
   }
 }

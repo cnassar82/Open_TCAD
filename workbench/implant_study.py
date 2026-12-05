@@ -11,8 +11,10 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 
+from collections import namedtuple
 from deck_report import REPORT_FILES
-from contact_export import DeviceModels, build_edges, contact_mesh, export_device
+from contact_export import CONDUCTORS, DeviceModels, build_edges, contact_mesh, export_device
+import device_deck
 from electrical import MEASUREMENTS, PREFIX, measurement_cards
 from make_genius_contacts import ContactSpec, find_body_edges, parse_suprem
 from measurements import evaluate_response, response_recipe
@@ -77,18 +79,36 @@ def segment_distance(x, y, a, b):
     return hypot(x-a[0]-t*dx, y-a[1]-t*dy)
 
 
-def label_region(nodes, triangles, regions, item, labels):
-    """The one region of the contact's material that spans the center of its GDS label."""
+def label_region(nodes, triangles, regions, item, labels, conductors=CONDUCTORS):
+    """The region of the contact's material that spans the center of its GDS label.
+
+    With material None (a device file's CONTACT card without Material=), any conductor at the label
+    qualifies, as long as the conductors found there touch: contact_mesh merges them into one electrode.
+    """
     if labels is None or item["label"] not in labels:
         raise ValueError(f"Contact {item['name']}: label {item['label']!r} is not in this device's layout.")
     lo, hi = labels[item["label"]]["x_um"]
     x = (lo + hi) / 2
-    material = int(item.get("material", METAL))
-    hits = {t.region for t in triangles if regions[t.region].mat_id == material
+    auto = "material" in item and item["material"] is None   # device file CONTACT without Material=
+    materials = set(conductors) if auto else {int(item.get("material", METAL))}
+    hits = {t.region for t in triangles if regions[t.region].mat_id in materials
             and min(nodes[n].x for n in t.nodes) <= x <= max(nodes[n].x for n in t.nodes)}
+    if len(hits) > 1 and auto:
+        points = {region: {n for t in triangles if t.region == region for n in t.nodes} for region in hits}
+        group, frontier = set(), [next(iter(hits))]
+        while frontier:
+            region = frontier.pop()
+            if region not in group:
+                group.add(region)
+                frontier.extend(other for other in hits if other not in group and points[region] & points[other])
+        if group == hits:
+            return min(hits)
+        raise ValueError(f"Contact {item['name']} (label {item['label']!r}, x = {x:g} um) is over "
+                         f"{len(hits)} separate conductors; add Material= to its CONTACT card.")
     if len(hits) != 1:
+        what = f"material {next(iter(materials))}" if len(materials) == 1 else "a conductor"
         raise ValueError(f"Contact {item['name']} (label {item['label']!r}, x = {x:g} um) "
-                         f"matched {len(hits)} regions of material {material}.")
+                         f"matched {len(hits)} regions of {what}.")
     return hits.pop()
 
 
@@ -223,7 +243,8 @@ def device_settings(project, device=None):
     replaces the project value. Returns (models or None, gate work function or None); None models
     keep the plain export of projects saved before device models existed.
     """
-    overrides = dict(device_entry(project, device).get("genius") or {})
+    genius = device_entry(project, device).get("genius")
+    overrides = dict(genius) if isinstance(genius, dict) else {}   # a string names the device's Genius file
     gate_wf = overrides.pop("gate_wf", None)
     if gate_wf is not None:
         try:
@@ -237,7 +258,7 @@ def device_settings(project, device=None):
     return DeviceModels.from_dict(project.get("device_models"), **overrides), gate_wf
 
 
-def resolve_contacts(nodes, triangles, regions, recipe, labels=None):
+def resolve_contacts(nodes, triangles, regions, recipe, labels=None, conductors=CONDUCTORS):
     ids = recipe["contacts"]
     edges, numbers, owners = build_edges(triangles)
     result = []
@@ -253,7 +274,7 @@ def resolve_contacts(nodes, triangles, regions, recipe, labels=None):
             continue
         spec = ContactSpec(item["name"], item["kind"], item["target"], work_function=float(item["work_function"]))
         if "label" in item:
-            spec.region = label_region(nodes, triangles, regions, item, labels)
+            spec.region = label_region(nodes, triangles, regions, item, labels, conductors)
         elif spec.target == "region":
             candidates = [t for t in triangles if regions[t.region].mat_id == item["material"]]
             hits = {t.region for x, y in item["anchors"] for t in candidates
@@ -283,13 +304,56 @@ def resolve_contacts(nodes, triangles, regions, recipe, labels=None):
     return result
 
 
+DeviceSpec = namedtuple("DeviceSpec", "tests contact_map models gate_wf options global_card method_card")
+
+
+def electrical_deck(project, device, values=None):
+    """A deck-driven project's parsed Genius file for one device (device_deck), or None without one."""
+    entry = (project.get("electrical") or {}).get(device or "")
+    if entry is None:
+        return None
+    text = entry["text"]
+    return device_deck.parse(render_deck(text, {**factors(text), **(values or {})}), entry["file"])
+
+
+def device_spec(project, device, values=None):
+    """What one device runs: tests [(kind, values, extra Genius cards)], contact map, models, gate WF,
+    Genius option cards, and the GLOBAL / METHOD cards that replace the generated ones (or None).
+
+    A deck-driven project ("electrical": {device: {"file", "text"}}) reads the device's Genius file;
+    a saved DOE project uses its JSON settings and the devices.json overrides.
+    """
+    values = values or {}
+    if project.get("electrical") is not None:
+        deck = electrical_deck(project, device, values)
+        if deck is None:
+            return DeviceSpec([], {"version": 1, "contacts": []}, None, None, "", None, None)
+        return DeviceSpec([(test["kind"], test["values"], test["cards"]) for test in deck.tests], deck.contact_map,
+                          deck.models, None, "\n".join(deck.options), deck.global_card, deck.method_card)
+    models, gate_wf = device_settings(project, device)
+    return DeviceSpec([(kind, item, []) for kind, item in device_tests(project, device, values)],
+                      device_contact_map(project, device), models, gate_wf,
+                      render_deck(project.get("device_cards", ""), values), None, None)
+
+
 def test_entries(project):
     if project["version"] == 1:
         return [{"kind": MEASUREMENTS[1], "values": project["test"]}]
+    if project.get("electrical") is not None:   # every test any device file runs, by prefix
+        entries = {}
+        for device in project["electrical"]:
+            for kind, values, _ in device_spec(project, device).tests:
+                previous = entries.setdefault(values["prefix"], {"kind": kind, "values": values})
+                if previous["kind"] != kind:
+                    raise ValueError(f"Prefix {values['prefix']} is a {previous['kind']} test in one device file "
+                                     f"and a {kind} test in another; give them different prefixes.")
+        return list(entries.values())
     return project["tests"]
 
 
 def factor_source(project):
+    if project.get("electrical") is not None:
+        return "\n".join([project["process"], *(entry["text"] for entry in project["electrical"].values())])
     return "\n".join([project["process"], project.get("device_cards", ""),
                       *(value for test in test_entries(project) for value in test["values"].values())])
 
@@ -333,24 +397,38 @@ def flow_cases(project):
 
 def validate_flow_tests(project, cases):
     entries = test_entries(project)
-    if not 1 <= len(entries) <= 12:
+    deck_driven = project.get("electrical") is not None
+    if not (0 if deck_driven else 1) <= len(entries) <= 12:
         raise ValueError("Add between 1 and 12 electrical tests.")
     prefixes = [test["values"]["prefix"] for test in entries]
     if any(not PREFIX.fullmatch(prefix) for prefix in prefixes) or len(set(map(str.casefold, prefixes))) != len(prefixes):
         raise ValueError("Use distinct, fixed output prefixes for the electrical tests.")
-    names = {item["name"].casefold() for item in project["contact_map"]["contacts"]}
-    if any(entry["kind"] not in MEASUREMENTS for entry in entries):
+    if any(entry["kind"] not in (*MEASUREMENTS, device_deck.CUSTOM) for entry in entries):
         raise ValueError("Choose a supported electrical test.")
     for case in cases:
-        names = {item["name"].casefold() for item in device_contact_map(project, case.get("device"))["contacts"]}
-        for kind, values in device_tests(project, case.get("device"), case):
+        device = case.get("device")
+        try:
+            spec = device_spec(project, device, case)
+        except ValueError as error:
+            raise ValueError(f"Device {device}: {error}") from None
+        names = {item["name"].casefold() for item in spec.contact_map["contacts"]}
+        where = f" ({(project.get('electrical') or {}).get(device, {}).get('file', '')})" if deck_driven else ""
+        for kind, values, _ in spec.tests:
+            if kind == device_deck.CUSTOM:
+                continue
             roles = ("gate", "body") if kind == MEASUREMENTS[3] else ("drain", "gate", "source", "body")
             for role in roles:
                 if role == "body" and not (values.get("body") or "").strip():
                     continue
                 if values[role].casefold() not in names:
-                    raise ValueError(f"The {role} electrode in {values['prefix']} is missing from the contact map.")
-            measurement_cards(kind, values)
+                    raise ValueError(f"Device {device}{where}: the {role} electrode {values[role]!r} of test "
+                                     f"{values['prefix']} has no CONTACT card." if deck_driven else
+                                     f"The {role} electrode in {values['prefix']} is missing from the contact map.")
+            try:
+                measurement_cards(kind, values)
+            except ValueError as error:
+                raise ValueError(f"Device {device}{where}, test {values['prefix']}: {error}") if deck_driven \
+                    else error from None
 
 
 def validate_project(project, *, cases=None):
@@ -389,7 +467,10 @@ def validate_project(project, *, cases=None):
             cases = flow_cases(project)
             if uses_masks(cards):
                 cases = device_cases(cases, project.get("devices") or [])
-    labelled = [item for item in project["contact_map"].get("contacts", []) if "label" in item]
+    labelled = [item for device in ((project.get("devices") or [None]) if project.get("electrical") is not None
+                                    else [None])
+                for item in (device_spec(project, device).contact_map if project.get("electrical") is not None
+                             else project["contact_map"]).get("contacts", []) if "label" in item]
     if uses_masks(cards):
         layout = Path(project.get("layout") or "")
         if not layout.is_file() or not project.get("devices"):
@@ -397,13 +478,14 @@ def validate_project(project, *, cases=None):
         check_labels(project, labelled)
     elif labelled:
         raise ValueError("Contacts placed by layout label need a mask deck with a devices file.")
-    contacts = project["contact_map"]
-    if contacts.get("version") != 1 or not contacts.get("contacts"):
-        raise ValueError("Choose a saved contact map.")
-    if re.search(r"^\s*(?:IMPORT|SOLVE|END|EXPORT)\b", project.get("device_cards", ""), re.I | re.M):
-        raise ValueError("Genius options are inserted before equilibrium. The study supplies import, solve, and export cards.")
-    for device in (project.get("devices") or [None]) if uses_masks(cards) else [None]:
-        device_settings(project, device)
+    if project.get("electrical") is None:
+        contacts = project["contact_map"]
+        if contacts.get("version") != 1 or not contacts.get("contacts"):
+            raise ValueError("Choose a saved contact map.")
+        if re.search(r"^\s*(?:IMPORT|SOLVE|END|EXPORT)\b", project.get("device_cards", ""), re.I | re.M):
+            raise ValueError("Genius options are inserted before equilibrium. The study supplies import, solve, and export cards.")
+        for device in (project.get("devices") or [None]) if uses_masks(cards) else [None]:
+            device_settings(project, device)
     validate_flow_tests(project, cases)
     responses = [response_recipe(entry)[0].casefold() for entry in project.get("measurements", [])]
     if len(set(responses)) != len(responses):
@@ -417,32 +499,69 @@ def check_labels(project, labelled):
         return
     layers = {name: layer.gds for name, layer in maskdeck.parse_layers(project["process"]).items()}
     for device in project["devices"]:
-        if device_entry(project, device).get("tests") == []:
+        if device_entry(project, device).get("tests") == [] or not device_spec(project, device).tests:
             continue   # no electrical tests: no contacts to place
         try:
             labels = maskdeck.load_layout(project["layout"], device, layers).labels
         except ImportError:
             raise ValueError("Reading GDS layouts needs the gdstk package (see workbench/README.md).")
-        used = {item["name"] for item in device_contact_map(project, device)["contacts"]}
-        missing = [item["label"] for item in labelled if item["name"] in used and item["label"] not in labels]
+        own = device_spec(project, device).contact_map["contacts"]
+        if project.get("electrical") is None:
+            used = {item["name"] for item in own}
+            own = [item for item in labelled if item["name"] in used]
+        missing = [item["label"] for item in own if "label" in item and item["label"] not in labels]
         if missing:
             raise ValueError(f"Device {device} has no layout label {', '.join(map(repr, missing))} "
                              f"on a mask layer of the deck.")
 
 
-def start_study(project, project_path, runs, *, retry=None):
+def deck_project(process, deck, layout, devices, inputs=(), texts=None):
+    """A process-to-device project from a mask process deck and its devices' Genius files (device_deck).
+
+    `texts` maps a Genius file's path to unsaved editor text for it. Devices without a file run the
+    process only. The Genius file texts are kept in the project, so a rerun repeats exactly this run.
+    """
+    process = Path(process)
+    texts = {Path(path).resolve(): text for path, text in (texts or {}).items()}
+    electrical = {}
+    for device in devices:
+        path = device_deck.device_file(process, layout, device)
+        if path is not None:
+            text = texts.get(path.resolve())
+            electrical[device] = {"file": str(path), "text": text if text is not None else
+                                  path.read_text(encoding="utf-8")}
+    title = next((line[4:].strip() for line in deck.splitlines() if line.startswith("#| # ")), process.parent.name)
+    return {
+        "version": 2, "title": title, "checkpoint": "", "levels": {}, "device_cards": "", "device_models": None,
+        "contact_map": {"version": 1, "contacts": []}, "tests": [], "measurements": [],
+        "process": re.sub(r"^[ \t]*(?:quit|exit)[ \t]*(?:#.*)?$", "", deck, flags=re.I | re.M),
+        "source_dir": str(process.parent), "layout": str(layout), "devices": list(devices),
+        "inputs": [{"relative": str(Path(item).relative_to(process.parent)), "source": str(item)} for item in inputs],
+        "design": "Full factorial", "samples": "", "seed": "0", "electrical": electrical,
+    }
+
+
+def start_study(project, project_path, runs, *, retry=None, cases=None, title=None, cut=None, meta=None):
+    """Start a process-to-device run. `cases` (with "device" for mask decks) replaces the project's design;
+    `cut` and `meta` are prepare_batch's (a restart from a checkpoint, runner.restart_cut)."""
     selected, previous = retry if retry else ([], None)
-    cases = validate_project(project, cases=[case["values"] for case in selected] if retry else None)
+    if project.get("electrical") is not None and cases is not None:   # every factor of the device files too
+        defaults = factors(factor_source(project))
+        cases = [{**defaults, **case} for case in cases]
+    cases = validate_project(project, cases=[case["values"] for case in selected] if retry else cases)
     if not simulator("Genius")[0].is_file():
         raise ValueError("The configured Genius executable is missing.")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    title = project_path.stem.removesuffix(".study").removesuffix(".doe")
+    title = title or project_path.stem.removesuffix(".study").removesuffix(".doe")
     target = runs / f"{stamp}-{title}-study"
     cards = "\n".join(f"structure infile={INPUT}" if line.strip() == MARKER else line
                       for line in project["process"].splitlines())
     cards += f"\nstructure outfile={OUTPUT}\nquit\n"
     if project["version"] == 2:
-        cards = "set echo\n" + cards
+        if cut is None:
+            cards = "set echo\n" + cards
+        else:   # after the cut, so the deck's line markers stay on the process deck's lines
+            cut = (lambda inner: lambda *args: "set echo\n" + inner(*args))(cut)
     with TemporaryDirectory(prefix="study-inputs-") as temp:
         staging = Path(temp)
         inputs = []
@@ -459,7 +578,7 @@ def start_study(project, project_path, runs, *, retry=None):
             inputs.append(dest)
         layout = Path(project["layout"]) if uses_masks(cards) else None
         folder, batch = prepare_batch(staging / "process.in", cards, "SUPREM4", cases, inputs,
-                                      destination=target, layout=layout)
+                                      destination=target, layout=layout, cut=cut, meta=meta)
     try:
         (folder / "study-project.json").write_text(json.dumps(project, indent=2) + "\n", encoding="utf-8")
         flow = project["version"] == 2
@@ -484,6 +603,51 @@ def start_study(project, project_path, runs, *, retry=None):
     except OSError:
         shutil.rmtree(folder)
         raise
+
+
+def device_runs(project, current, values, flow=True):
+    """The Genius decks one case runs on its process structure: [(kind, prefix, deck text, exported deck, tif)].
+
+    `current` is the case folder holding the final structure (OUTPUT) and, for a mask deck, the mask report.
+    """
+    device = values.get("device")
+    spec = device_spec(project, device, values)
+    if not spec.tests:
+        return []
+    checkpoint = current / OUTPUT
+    mesh = parse_suprem(checkpoint, auto_name_electrodes=False)
+    labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
+              if (current / MASKS).is_file() else None)
+    conductors = CONDUCTORS - {4} if spec.models is not None and spec.models.poly_depletion else CONDUCTORS
+    contacts = resolve_contacts(*mesh[:3], spec.contact_map, labels, conductors)
+    if spec.gate_wf is not None:
+        for contact in contacts:
+            if contact.kind == "gate":
+                contact.work_function = spec.gate_wf
+    deck, tif = export_device(current, checkpoint, *mesh, contacts, spec.models)
+    template = deck.read_text(encoding="utf-8")
+    head, separator, tail = template.partition("SOLVE Type=EQUILIBRIUM")
+    if not separator:
+        raise ValueError("The exported device deck has no equilibrium stage.")
+    if spec.global_card:   # the device file's own GLOBAL and METHOD replace the generated ones
+        head = re.sub(r"^GLOBAL\b.*$", lambda _: spec.global_card, head, count=1, flags=re.M)
+    if spec.method_card:
+        head = re.sub(r"^METHOD\b.*$", lambda _: spec.method_card, head, count=1, flags=re.M)
+    options = spec.options.strip()
+    runs = []
+    for kind, item, cards in spec.tests:
+        test = ("SOLVE Type=Equilibrium" if kind == device_deck.CUSTOM else measurement_cards(kind, item))
+        if cards:
+            test += "\n" + "\n".join(cards)
+        # Keep the equilibrium export a true zero-bias artifact for new flow projects.
+        if flow:
+            body, _, _ = tail.rpartition("END")
+            test = test.replace("SOLVE Type=Equilibrium", "SOLVE Type=Equilibrium" + body, 1)
+            content = f"{head}{options}\n{test}\nEND\n"
+        else:
+            content = f"{head}{options}\n{test}\n{tail}"
+        runs.append((kind, item["prefix"], content, deck, tif))
+    return runs
 
 
 class StudyJob:
@@ -523,44 +687,17 @@ class StudyJob:
 
     def setup_device(self, case):
         current = self.folder / case["name"]
-        checkpoint = current / OUTPUT
-        tests = device_tests(self.project, case["values"].get("device"), case["values"])
-        if not tests:   # a process-only device (for example a profile monitor cell): done after the process
+        runs = device_runs(self.project, current, case["values"], self.batch["flow"])
+        if not runs:   # a process-only device (for example a profile monitor cell): done after the process
             case.update(phase="done", vt_status="No electrical tests", responses={})
             if self.batch["flow"] and self.project.get("measurements"):
                 self.evaluate_responses(case)
             return
-        mesh = parse_suprem(checkpoint, auto_name_electrodes=False)
-        labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
-                  if (current / MASKS).is_file() else None)
-        contacts = resolve_contacts(*mesh[:3], device_contact_map(self.project, case["values"].get("device")),
-                                    labels)
-        models, gate_wf = device_settings(self.project, case["values"].get("device"))
-        if gate_wf is not None:
-            for contact in contacts:
-                if contact.kind == "gate":
-                    contact.work_function = gate_wf
-        deck, tif = export_device(current, checkpoint, *mesh, contacts, models)
-        template = deck.read_text(encoding="utf-8")
-        head, separator, tail = template.partition("SOLVE Type=EQUILIBRIUM")
-        if not separator:
-            raise ValueError("The exported device deck has no equilibrium stage.")
-        options = render_deck(self.project.get("device_cards", ""), case["values"]).strip()
         queue = []
-        for kind, values in tests:
-            test = measurement_cards(kind, values)
-            # Keep the equilibrium export a true zero-bias artifact for new flow projects.
-            if self.batch["flow"]:
-                body, _, _ = tail.rpartition("END")
-                test = test.replace("SOLVE Type=Equilibrium", "SOLVE Type=Equilibrium" + body, 1)
-                content = f"{head}{options}\n{test}\nEND\n"
-                destination = current / "electrical" / values["prefix"]
-            else:
-                content = f"{head}{options}\n{test}\n{tail}"
-                destination = current / "electrical"
-            folder, job_batch = prepare_batch(deck, content, "Genius", [{}], [tif],
-                                              destination=destination)
-            queue.append((kind, values["prefix"], Job(folder, job_batch)))
+        for kind, prefix, content, deck, tif in runs:
+            destination = current / "electrical" / prefix if self.batch["flow"] else current / "electrical"
+            folder, job_batch = prepare_batch(deck, content, "Genius", [{}], [tif], destination=destination)
+            queue.append((kind, prefix, Job(folder, job_batch)))
         self.device_case = case
         self.device_queue = queue
         self.next_test()
@@ -579,7 +716,9 @@ class StudyJob:
         case["elapsed"] = round(case.get("elapsed", 0) + device.get("elapsed", 0), 2)
         result = {"status": device["status"], "run_status": device["status"]}
         path = job.folder / device["name"] / f"{self.active_prefix}.measurement.json"
-        if device["status"] == "Completed":
+        if device["status"] == "Completed" and self.active_kind == device_deck.CUSTOM:
+            result["status"] = "Completed"
+        elif device["status"] == "Completed":
             try:
                 report = json.loads(path.read_text(encoding="utf-8"))
                 result["curves"] = len(report["curves"])
@@ -630,7 +769,7 @@ class StudyJob:
         temporary = target.with_suffix(".tmp")
         entries = test_entries(self.project)
         metrics = {MEASUREMENTS[0]: "curves", MEASUREMENTS[1]: "VT_V", MEASUREMENTS[2]: "BVDSS_V",
-                   MEASUREMENTS[3]: "C_min_fF_um2"}
+                   MEASUREMENTS[3]: "C_min_fF_um2", device_deck.CUSTOM: "run_status"}
         columns = [(entry["values"]["prefix"], metrics[entry["kind"]]) for entry in entries]
         measurements = [entry["name"] for entry in self.project.get("measurements", [])]
         names = list(factors(factor_source(self.project))) if flow else ["dose"]

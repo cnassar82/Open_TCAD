@@ -1,0 +1,10 @@
+# Genius input for the MOS capacitor (nmos_cap) of ucbcmos161: runs on the device's final process structure.
+# Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
+# extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
+# cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on
+
+CONTACT Type=GateContact  ID=gate WorkFunction=4.17
+CONTACT Type=OhmicContact ID=body Label=backside
+
+test cv gate=gate body=body vg.start=-4 vg.stop=3 vg.step=0.1 half_width=0.2
