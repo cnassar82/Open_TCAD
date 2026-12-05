@@ -1,6 +1,6 @@
 """Prepare explicitly assigned SUPREM4 contacts for the existing Genius exporter."""
 
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from math import isfinite
 from pathlib import Path
 import shutil
@@ -27,7 +27,10 @@ TERMINALS = {
 CONDUCTORS = {4, 6, 9, 10}   # poly, Al, Ti, TiSi2: touching ones form one electrode
 
 
-MOBILITY_MODELS = ("Genius default", "Lucent", "Philips", "Lombardi", "HP", "Constant")
+MOBILITY_MODELS = ("Genius default", "IALM", "Lucent", "Philips", "Lombardi", "HP", "Constant")
+# A deck line "# @env NAME=VALUE" sets NAME in that Genius job's environment (runner.deck_environment);
+# Genius reads some model switches, such as the van Dort quantum correction, from its environment.
+ENV_DIRECTIVE = "# @env"
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,9 @@ class DeviceModels:
     # dopant, but real poly holds much of it inactive at grain boundaries (CMOS161 C-V: 2e19).
     poly_depletion: bool = False
     poly_active_max: float = 0.0
+    # van Dort (1994) quantum-mechanical band-gap widening in the inversion layer (Genius
+    # GENIUS_VANDORT=1).  It raises |Vt| by roughly 0.1 V at 10 nm oxides (CMOS161 calibration).
+    vandort: bool = False
 
     def check(self):
         if self.mobility not in MOBILITY_MODELS:
@@ -56,7 +62,26 @@ class DeviceModels:
             raise ValueError("Enter an active poly limit between 0 (none) and 1e22 cm^-3.")
 
 
+    def to_dict(self):
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data, **overrides):
+        """Models from a saved project; unknown keys are rejected, missing keys keep their defaults."""
+        known = {field.name for field in fields(cls)}
+        values = {**(data or {}), **overrides}
+        unknown = sorted(set(values) - known)
+        if unknown:
+            raise ValueError(f"Unknown device model setting(s): {', '.join(unknown)}.")
+        models = cls(**values)
+        models.check()
+        return models
+
+
 CMOS180 = DeviceModels(mobility="Lucent", qf=1e10, fermi=False, damping=True)
+# The calibrated device set of the 2026 release (CMOS161 benchmark, suprem4/doc/ucb_cmos161_benchmark.md):
+# IALM mobility with its calibrated Si MOS defaults and the van Dort QM correction.
+CALIBRATED_2026 = DeviceModels(mobility="IALM", qf=1e10, fermi=False, damping=True, vandort=True)
 
 
 def contact_mesh(triangles, regions, contacts, conductors=CONDUCTORS):
@@ -163,7 +188,8 @@ def write_model_deck(deck, tif, triangles, contacts, models):
     # every Si/PolySi - Ox/Nit interface (2026-12-02, audit G5); contact_mesh gives dense region ids,
     # so the TIF indices are the triangle region ids
     interfaces = insulator_interfaces(triangles, names)
-    lines = ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
+    lines = [f"{ENV_DIRECTIVE} GENIUS_VANDORT=1"] if models.vandort else []
+    lines += ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
     for contact in contacts:
         if contact.target == "region":
             if contact.kind == "gate" and models.poly_depletion:   # electrode on the doped poly

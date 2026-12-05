@@ -423,49 +423,51 @@ inline double inv_fermi_half(double x)
  *   GAMMA calculates f1/2(eta)/exp(eta) according to the approximate
  *   formula in casey's book,dummy arguement x=f1/2(eta).
  */
+/* (2026-12-02) Two defects removed: the overflow guard compared x (n/Nc) with MaximumExponent = 76
+ * instead of the exponent temx, so gamma fell from 3e-8 to 1e-30 at n/Nc = 76 (a 52 kT step with zero
+ * derivative: Fermi=true equilibrium stalls); and Casey's two branches differ by 1.5 % at x = 10 (a C0
+ * jump).  The exponent is now guarded (temx > 600) and the branches are blended with a C1 smoothstep
+ * over 8 <= x <= 12, where both are accurate to about 1 %. */
+inline double gamma_f_low(double x)
+{
+  const double a=3.53553e-1,b=4.95009e-3,c=1.48386e-4,d=4.42563e-6;
+  return 1.0/exp(x*(a+x*(-b+x*(c-x*d))));
+}
+inline double gamma_f_high(double x)
+{
+  const double pi1=1.772453851e0,pi2=9.869604401e0;
+  double temx=sqrt(std::pow(7.5e-1*pi1*x,double(4.e0/3.e0))-pi2/6.e0);
+  if(temx > 600.0) return VerySmallNumericValue;
+  return x/exp(temx);
+}
 inline  double gamma_f(double x)
 {
-  const double a=3.53553e-1,b=4.95009e-3,c=1.48386e-4;
-  const double d=4.42563e-6,pi1=1.772453851e0,pi2=9.869604401e0;
-  double temx;
-  if(x>1.0e1)
-  {
-    temx=sqrt(std::pow(7.5e-1*pi1*x,double(4.e0/3.e0))-pi2/6.e0);
-    if(x > MaximumExponent)
-      return VerySmallNumericValue;
-    else
-      return x/exp(temx);
-  }
-  else if(x>0.0)
-  {
-    temx=x*(a+x*(-b+x*(c-x*d)));
-    return 1.0/exp(temx);
-  }
-  else
-    return 1.0;
+  if(x<=0.0) return 1.0;
+  if(x<=8.0) return gamma_f_low(x);
+  if(x>=12.0) return gamma_f_high(x);
+  double t=(x-8.0)/4.0, s=t*t*(3.0-2.0*t);
+  return (1.0-s)*gamma_f_low(x)+s*gamma_f_high(x);
 }
 
-
+inline AutoDScalar gamma_f_low(const AutoDScalar &x)
+{
+  const double a=3.53553e-1,b=4.95009e-3,c=1.48386e-4,d=4.42563e-6;
+  return 1.0/exp(x*(a+x*(-b+x*(c-x*d))));
+}
+inline AutoDScalar gamma_f_high(const AutoDScalar &x)
+{
+  const double pi1=1.772453851e0,pi2=9.869604401e0;
+  AutoDScalar temx=sqrt(adtl::pow(7.5e-1*pi1*x,double(4.e0/3.e0))-pi2/6.e0);
+  if(temx > 600.0) return VerySmallNumericValue;
+  return x/exp(temx);
+}
 inline  AutoDScalar gamma_f(const AutoDScalar &x)
 {
-  const double a=3.53553e-1,b=4.95009e-3,c=1.48386e-4;
-  const double d=4.42563e-6,pi1=1.772453851e0,pi2=9.869604401e0;
-  AutoDScalar temx;
-  if(x>1.0e1)
-  {
-    temx=sqrt(adtl::pow(7.5e-1*pi1*x,double(4.e0/3.e0))-pi2/6.e0);
-    if(x > MaximumExponent)
-      return VerySmallNumericValue;
-    else
-      return x/exp(temx);
-  }
-  else if(x>0.0)
-  {
-    temx=x*(a+x*(-b+x*(c-x*d)));
-    return 1.0/exp(temx);
-  }
-  else
-    return 1.0;
+  if(x<=0.0) return 1.0;
+  if(x<=8.0) return gamma_f_low(x);
+  if(x>=12.0) return gamma_f_high(x);
+  AutoDScalar t=(x-8.0)/4.0, s=t*t*(3.0-2.0*t);
+  return (1.0-s)*gamma_f_low(x)+s*gamma_f_high(x);
 }
 
 

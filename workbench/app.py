@@ -40,6 +40,18 @@ from ui_theme import (
 )
 
 DECKS = ROOT / "decks"
+
+
+def example_projects():
+    """The shipped example projects (decks/<flow>/<flow>.doe.json)."""
+    return sorted(DECKS.glob("*/*.doe.json"))
+
+
+def project_title(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("title") or path.parent.name
+    except (OSError, ValueError):
+        return path.parent.name
 SAMPLE = DECKS / "diode/my_diode.in"
 VIEWER = ROOT / "suprem_viewer/suprem_viewer.py"
 PLOT_FILES = {".csv", ".tsv", ".dat"}
@@ -121,8 +133,20 @@ class Workbench:
         top = ttk.Frame(self.root, style="Header.TFrame", padding=px(24, 15, 22, 15))
         top.pack(fill="x")
         ttk.Label(top, text="Open TCAD Workbench", style="Header.TLabel").pack(side="left")
+        ttk.Button(top, text="Settings", style="Header.TButton",
+                   command=self.open_settings).pack(side="right", padx=px(8, 0))
         ttk.Button(top, text="Open result", style="Header.TButton",
                    command=self.open_result).pack(side="right")
+        examples = ttk.Menubutton(top, text="Examples")
+        examples.pack(side="right", padx=px(8, 0))
+        example_menu = menu_widget(examples)
+        projects = example_projects()
+        for project in projects:
+            example_menu.add_command(label=project_title(project),
+                                     command=lambda path=project: self.open_example(path))
+        if not projects:
+            example_menu.add_command(label="No example projects found", state="disabled")
+        examples.configure(menu=example_menu)
         study = ttk.Menubutton(top, text="Process-to-device DOE")
         study.pack(side="right", padx=px(8, 0))
         study_menu = menu_widget(study)
@@ -274,6 +298,7 @@ class Workbench:
         case_menu = menu_widget(cases)
         case_menu.add_command(label="Open response table", command=self.view_flow_results)
         case_menu.add_command(label="Analyze responses", command=self.analyze_flow)
+        case_menu.add_command(label="Build project report", command=self.build_project_report)
         case_menu.add_command(label="Export response CSV", command=self.export_study)
         case_menu.add_command(label="Plot VT versus dose (implant study)", command=self.plot_study)
         case_menu.add_command(label="Rerun failed or canceled cases", command=self.retry_flow)
@@ -462,10 +487,25 @@ class Workbench:
         except (OSError, ValueError) as error:
             self.error(error)
 
-    def open_study(self, reopen=False):
-        path = None
+    def open_settings(self):
+        from settings_dialog import SettingsDialog
+        SettingsDialog(self)
+
+    def open_example(self, project):
+        """Open a shipped example: its process deck in the editor and its DOE project dialog."""
+        try:
+            data = json.loads(project.read_text(encoding="utf-8"))
+            deck = project.parent / data.get("process_file", "process.in")
+            self.open_deck(deck)
+            if self.path != deck.absolute():
+                return   # the user kept unsaved edits instead
+            self.open_study(path=project)
+        except (OSError, ValueError, KeyError) as error:
+            self.error(error)
+
+    def open_study(self, reopen=False, path=None):
         if reopen:
-            chosen = filedialog.askopenfilename(parent=self.root, filetypes=[("Study project", "*.json")])
+            chosen = filedialog.askopenfilename(parent=self.root, filetypes=[("DOE project", "*.json")])
             if not chosen:
                 return
             path = Path(chosen)
@@ -1274,6 +1314,36 @@ class Workbench:
             AnalysisWindow(self, source, self.batches[key].get("title", key))
         except (ImportError, OSError, ValueError) as error:
             self.error(error)
+
+    def build_project_report(self):
+        """One report over every device of a DOE project: its deck's #| notes against all finished cases."""
+        key, _ = self.selected_case()
+        if key is None or not self.batches[key].get("flow"):
+            self.status.set("Select a process-to-device DOE run to report.")
+            return
+        batch, folder = self.batches[key], RUNS / key
+        if not any(case.get("status") == "Completed" for case in batch["cases"]):
+            self.status.set("The project has no finished case yet.")
+            return
+        try:
+            from project_report import write_project_report
+
+            project = json.loads((folder / "study-project.json").read_text(encoding="utf-8"))
+            title = batch.get("title", key)
+            done = sum(case.get("status") == "Completed" for case in batch["cases"])
+            output = folder / "project-report.html"
+            warnings = write_project_report(output, project, batch, folder, title=f"{title} · Project report",
+                                            metadata=(title, f"{done} of {len(batch['cases'])} cases finished"))
+        except ImportError as error:
+            self.error(f"Project reports need {error.name or 'an optional package'} "
+                       "(see INSTALL.md for the Python packages).")
+            return
+        except (OSError, ValueError, KeyError) as error:
+            self.error(error)
+            return
+        self.launch(["xdg-open", str(output)])
+        detail = f" · {len(warnings)} source issue(s) shown in the report" if warnings else ""
+        self.status.set(f"Report saved to {output}{detail}")
 
     def export_study(self):
         key, _ = self.selected_case()

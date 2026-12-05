@@ -35,3 +35,21 @@ tmp/
 suprem4/src/suprem4
 
 ParaView-6.1.0-MPI-Linux-Python3.12-x86_64/
+
+# Genius build helpers are sources, not build outputs (its waf script needs them)
+!Genius-TCAD-Open/build/
+Genius-TCAD-Open/build/*
+!Genius-TCAD-Open/build/myflex.py
+!Genius-TCAD-Open/build/mybison.py
+!Genius-TCAD-Open/build/siptool.py
+
+# waf unpack and lock files
+.waf3-*/
+.lock-waf*
+waf.bak
+
+# Development-only trees (kept on disk, not in the release)
+suprem4/experiments/
+Genius-TCAD-Open/home/
+output/
+literature/

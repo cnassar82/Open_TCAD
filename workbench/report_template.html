@@ -40,6 +40,11 @@ code,pre{font-family:ui-monospace,monospace}pre{padding:1rem;background:#edf3f9;
 blockquote{margin-left:0;padding-left:1rem;border-left:3px solid var(--border);color:var(--muted)}
 .note,.metric{padding:.7rem 1rem;margin:.85rem 0;border-left:3px solid #9eb2c9;background:#eef4fa;break-inside:avoid}
 .note,.inline-error{font-size:.9rem;color:var(--muted)}.metric strong{display:block;font-size:1.25rem;color:var(--blue)}
+table.checks td:nth-child(n+3):nth-child(-n+5){font-variant-numeric:tabular-nums}
+table.checks td:not(:last-child),table.checks th:not(:last-child){white-space:nowrap}
+tr.agrees td:nth-child(6){color:#1b6e3a;font-weight:600}tr.close td:nth-child(6){color:#946200;font-weight:600}
+tr.differs td:nth-child(6){color:#b3261e;font-weight:600}
+.sources{margin:-.4rem 0 1rem;padding-left:1.2rem;font-size:.85rem;color:var(--muted)}
 body.slides .page[hidden]{display:none}body.slides .page{min-height:65vh}
 body.slides figure img{max-height:54vh}
 @media screen and (min-width:760px){

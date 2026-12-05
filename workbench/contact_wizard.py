@@ -5,12 +5,76 @@ import json
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from contact_export import CMOS180, MOBILITY_MODELS, TERMINALS, DeviceModels, export_device
+from contact_export import (CALIBRATED_2026, CMOS180, MOBILITY_MODELS, TERMINALS, DeviceModels,
+                            export_device)
 from genius_contact_gui import ContactDialog, ContactGui
 from implant_study import make_contact_map
 from runner import ROOT
 from ui_theme import fit_window, px
 
+
+
+class DeviceModelPanel:
+    """Controls for contact_export.DeviceModels, shared by Assign contacts and DOE projects."""
+
+    def __init__(self, parent, root, models=None):
+        models = models or DeviceModels()
+        self.mobility = tk.StringVar(root)
+        self.qf = tk.StringVar(root)
+        self.statistics = tk.StringVar(root)
+        self.damping = tk.BooleanVar(root)
+        self.depletion = tk.BooleanVar(root)
+        self.poly_max = tk.StringVar(root)
+        self.vandort = tk.BooleanVar(root)
+        self.frame = panel = ttk.LabelFrame(parent, text="Device models", padding=px(8, 4))
+        rows = (("Mobility", ttk.Combobox(panel, textvariable=self.mobility, values=MOBILITY_MODELS,
+                                          state="readonly", width=15)),
+                ("Interface QF (cm⁻²)", ttk.Entry(panel, textvariable=self.qf, width=10)),
+                ("Statistics", ttk.Combobox(panel, textvariable=self.statistics, values=("Boltzmann", "Fermi"),
+                                            state="readonly", width=15)))
+        for row, (label, widget) in enumerate(rows):
+            ttk.Label(panel, text=label).grid(row=row, column=0, sticky="w", pady=px(2))
+            widget.grid(row=row, column=1, sticky="ew", padx=px(6, 0), pady=px(2))
+        checks = (("Potential damping (robust start)", self.damping),
+                  ("Quantum correction (van Dort)", self.vandort),
+                  ("Poly gate as semiconductor (gate depletion)", self.depletion))
+        for row, (label, variable) in enumerate(checks, start=3):
+            ttk.Checkbutton(panel, text=label, variable=variable).grid(
+                row=row, column=0, columnspan=2, sticky="w", pady=px(2))
+        ttk.Label(panel, text="Active poly limit (cm⁻³, 0 = none)").grid(row=6, column=0, sticky="w", pady=px(2))
+        ttk.Entry(panel, textvariable=self.poly_max, width=10).grid(row=6, column=1, sticky="ew",
+                                                                    padx=px(6, 0), pady=px(2))
+        presets = ttk.Frame(panel)
+        presets.grid(row=7, column=0, columnspan=2, sticky="ew", pady=px(4, 2))
+        ttk.Button(presets, text="Calibrated 2026", command=lambda: self.set_models(CALIBRATED_2026)).pack(
+            side="left", fill="x", expand=True)
+        ttk.Button(presets, text="UCB CMOS180", command=lambda: self.set_models(CMOS180)).pack(
+            side="left", fill="x", expand=True, padx=px(4, 0))
+        panel.columnconfigure(1, weight=1)
+        self.set_models(models)
+
+    def set_models(self, models):
+        self.mobility.set(models.mobility)
+        self.qf.set(f"{models.qf:g}")
+        self.statistics.set("Fermi" if models.fermi else "Boltzmann")
+        self.damping.set(models.damping)
+        self.depletion.set(models.poly_depletion)
+        self.poly_max.set(f"{models.poly_active_max:g}")
+        self.vandort.set(models.vandort)
+
+    def models(self):
+        try:
+            qf = float(self.qf.get() or 0)
+        except ValueError:
+            raise ValueError("Enter the interface charge as a number, e.g. 1e10.") from None
+        try:
+            poly_max = float(self.poly_max.get() or 0)
+        except ValueError:
+            raise ValueError("Enter the active poly limit as a number, e.g. 2e19 (0 = none).") from None
+        models = DeviceModels(self.mobility.get(), qf, self.statistics.get() == "Fermi", self.damping.get(),
+                              self.depletion.get(), poly_max, self.vandort.get())
+        models.check()
+        return models
 
 class PresetContactDialog(ContactDialog):
     def __init__(self, parent, options, name, kind):
@@ -73,54 +137,11 @@ class ContactWizard(ContactGui):
 
     def _build_model_panel(self):
         """Genius physics for the generated deck (contact_export.DeviceModels)"""
-        defaults = DeviceModels()
-        self.mobility = tk.StringVar(self.root, value=defaults.mobility)
-        self.qf = tk.StringVar(self.root, value=f"{defaults.qf:g}")
-        self.statistics = tk.StringVar(self.root, value="Fermi" if defaults.fermi else "Boltzmann")
-        self.damping = tk.BooleanVar(self.root, value=defaults.damping)
-        self.depletion = tk.BooleanVar(self.root, value=defaults.poly_depletion)
-        self.poly_max = tk.StringVar(self.root, value=f"{defaults.poly_active_max:g}")
-        panel = ttk.LabelFrame(self.save_button.master, text="Device models", padding=px(8, 4))
-        panel.pack(fill="x", pady=px(14, 0), before=self.save_button)
-        rows = (("Mobility", ttk.Combobox(panel, textvariable=self.mobility, values=MOBILITY_MODELS,
-                                          state="readonly", width=15)),
-                ("Interface QF (cm⁻²)", ttk.Entry(panel, textvariable=self.qf, width=10)),
-                ("Statistics", ttk.Combobox(panel, textvariable=self.statistics, values=("Boltzmann", "Fermi"),
-                                            state="readonly", width=15)))
-        for row, (label, widget) in enumerate(rows):
-            ttk.Label(panel, text=label).grid(row=row, column=0, sticky="w", pady=px(2))
-            widget.grid(row=row, column=1, sticky="ew", padx=px(6, 0), pady=px(2))
-        ttk.Checkbutton(panel, text="Potential damping (robust start)", variable=self.damping).grid(
-            row=3, column=0, columnspan=2, sticky="w", pady=px(2))
-        ttk.Checkbutton(panel, text="Poly gate as semiconductor (gate depletion)", variable=self.depletion).grid(
-            row=4, column=0, columnspan=2, sticky="w", pady=px(2))
-        ttk.Label(panel, text="Active poly limit (cm⁻³, 0 = none)").grid(row=5, column=0, sticky="w", pady=px(2))
-        ttk.Entry(panel, textvariable=self.poly_max, width=10).grid(row=5, column=1, sticky="ew", padx=px(6, 0), pady=px(2))
-        ttk.Button(panel, text="UCB CMOS180 settings", command=lambda: self.set_models(CMOS180)).grid(
-            row=6, column=0, columnspan=2, sticky="ew", pady=px(4, 2))
-        panel.columnconfigure(1, weight=1)
-
-    def set_models(self, models):
-        self.mobility.set(models.mobility)
-        self.qf.set(f"{models.qf:g}")
-        self.statistics.set("Fermi" if models.fermi else "Boltzmann")
-        self.damping.set(models.damping)
-        self.depletion.set(models.poly_depletion)
-        self.poly_max.set(f"{models.poly_active_max:g}")
+        self.model_panel = DeviceModelPanel(self.save_button.master, self.root)
+        self.model_panel.frame.pack(fill="x", pady=px(14, 0), before=self.save_button)
 
     def models(self):
-        try:
-            qf = float(self.qf.get() or 0)
-        except ValueError:
-            raise ValueError("Enter the interface charge as a number, e.g. 1e10.") from None
-        try:
-            poly_max = float(self.poly_max.get() or 0)
-        except ValueError:
-            raise ValueError("Enter the active poly limit as a number, e.g. 2e19 (0 = none).") from None
-        models = DeviceModels(self.mobility.get(), qf, self.statistics.get() == "Fermi", self.damping.get(),
-                              self.depletion.get(), poly_max)
-        models.check()
-        return models
+        return self.model_panel.models()
 
     def pending(self):
         used = {contact.name.casefold() for contact in self.contacts}

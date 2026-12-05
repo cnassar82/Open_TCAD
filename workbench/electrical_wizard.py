@@ -28,11 +28,20 @@ class ElectricalWizard(SetupDialog):
             matches = [label for label in names if name.lower() in label.lower()]
             return matches[0] if len(matches) == 1 else name
 
-        for name in ("Drain", "Gate", "Source"):
+        terminals = ("Gate", "Body") if kind == MEASUREMENTS[3] else ("Drain", "Gate", "Source")
+        for name in terminals:
             self.form.field(name.lower(), f"{name} electrode", default=contact(name))
-        defaults = ("id_vds", "id_vgs", "bvdss")
+        defaults = ("id_vds", "id_vgs", "bvdss", "cv")
         self.form.field("prefix", "Output prefix", default=defaults[MEASUREMENTS.index(kind)])
-        if kind == MEASUREMENTS[0]:
+        if kind == MEASUREMENTS[3]:
+            self.form.field("start", "VG start (V)", "Negative end of the sweep (accumulation for an NMOS).",
+                            default="-3")
+            self.form.field("stop", "VG stop (V)", "Positive end of the sweep.", default="3")
+            self.form.field("x_center", "Charge window centre x (µm)", "Optional. Middle of the gate oxide "
+                            "under the gate; default: middle of the oxide.", default="")
+            self.form.field("half_width", "Charge window half-width (µm)", "Gate charge is averaged over "
+                            "the oxide within this distance.", default="0.2")
+        elif kind == MEASUREMENTS[0]:
             self.form.field("levels", "Gate biases (V)", "Separate fixed VGS values with commas or spaces.",
                             default="0, 0.5, 1, 1.5, 2")
             self.form.field("stop", "VDS stop (V)", "Sweep starts at 0 V.", default="2")
@@ -42,6 +51,15 @@ class ElectricalWizard(SetupDialog):
             self.form.field("stop", "VGS stop (V)", default="2")
             self.form.field("criterion", "VT current criterion (A)", "Optional. Use the total drain current "
                             "specified for your device and fixed VDS.", default="")
+            self.form.field("drain_bias_high", "High VDS for DIBL (V)", "Optional. A second sweep at this "
+                            "VDS (for example the supply) gives DIBL from the two constant-current VTs, "
+                            "and Ion/Ioff at this VDS.", default="")
+            self.form.field("body", "Body electrode", "Needed only for body biases.",
+                            default=contact("Body") if any("body" in n.lower() for n in names) else "")
+            self.form.field("body_biases", "Body biases (V)", "Optional. One transfer curve per VBS, for "
+                            "example 0, -1, -2 for an NMOS (start with 0).", default="")
+            self.form.field("phi_b", "2φF for body effect (V)", "Optional. With body biases, gives the "
+                            "body-effect coefficient γ from the linear-extrapolation VTs.", default="")
         else:
             self.form.field("stop", "VDS stop (V)", "Apply the sign for your device; VGS is held at 0 V.", default="20")
             self.form.field("criterion", "Drain current criterion (A)", "Magnitude of total drain current in the run.",
@@ -51,7 +69,7 @@ class ElectricalWizard(SetupDialog):
             self.form.field("region", "Semiconductor region", "Required when setting an impact model.",
                             default="Silicon")
         self.form.field("sweep_step", "Sweep step magnitude (V)", default="0.1")
-        if kind != "BVDSS":
+        if kind not in {"BVDSS", MEASUREMENTS[3]}:
             self.form.field("ramp_step", "Bias ramp step magnitude (V)", default="0.1")
         self.preview_box()
         self.footer("Save test" if self.on_save else "Insert into deck", self.insert)

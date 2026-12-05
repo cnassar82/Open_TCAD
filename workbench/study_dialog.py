@@ -7,10 +7,13 @@ import tkinter as tk
 from tkinter import filedialog, simpledialog, ttk
 from types import SimpleNamespace
 
+from contact_export import CALIBRATED_2026, DeviceModels
+from contact_wizard import DeviceModelPanel
 from electrical import MEASUREMENTS
 from electrical_wizard import ElectricalWizard
 from device_layouts import DeviceDialog
-from implant_study import METAL, MARKER, OUTPUT, factor_source, flow_cases, test_entries, validate_project
+from implant_study import (METAL, MARKER, OUTPUT, factor_source, flow_cases, resolve_project, test_entries,
+                           validate_project)
 from measurements import response_recipe
 from runner import factors, maskdeck, uses_masks
 from ui_theme import code_widget, fit_window, px, style_table
@@ -25,6 +28,8 @@ class StudyDialog:
         project = json.loads(path.read_text(encoding="utf-8")) if path else {}
         if path and (not isinstance(project, dict) or project.get("version") not in {1, 2}):
             raise ValueError("Choose a process-to-device DOE or implant study project.")
+        if path:
+            project = resolve_project(project, path)
         source = app.deck_text() if app.engine.get() == "SUPREM4" else ""
         match = LOAD_CARD.search(source)
         self.inputs = project.get("inputs", []) if project else [
@@ -40,6 +45,7 @@ class StudyDialog:
         if not source:
             source = MARKER + "\n# Add process steps through the contact-ready structure.\n"
         source = re.sub(r"^[ \t]*(?:quit|exit)[ \t]*(?:#.*)?$", "", source, flags=re.I | re.M)
+        self.source_dir = project.get("source_dir") or (str(app.path.parent) if app.path else "")
         self.contact_map = project.get("contact_map", {})
         self.layout = project.get("layout") or (str(app.layout) if app.layout and uses_masks(source) else "")
         self.devices = project.get("devices") or (list(app.devices) if app.layout and uses_masks(source) else [])
@@ -92,9 +98,22 @@ class StudyDialog:
                                      "structure and appends quit.",
                                      project.get("process", source))
         self.device = self.text_tab(tabs, "3  Device options",
-                                    "Optional Genius MODEL, PMI, interface, or METHOD overrides. Use the "
-                                    "same factor name and default wherever a setting should vary together.",
+                                    "Device models apply to every device; a devices.json entry can override "
+                                    "them under \"genius\" (for example \"gate_wf\": 5.29 for a p+ poly "
+                                    "gate). Below them, add optional Genius MODEL, PMI, interface, or METHOD "
+                                    "cards. Use the same factor name and default wherever a setting should "
+                                    "vary together.",
                                     project.get("device_cards", ""))
+        # New projects start from the calibrated device set; projects saved without device
+        # models keep their plain export until the box is ticked.
+        saved_models = project.get("device_models") if project else CALIBRATED_2026.to_dict()
+        self.use_models = tk.BooleanVar(win, value=saved_models is not None)
+        models_box = ttk.Frame(self.device.master)
+        models_box.pack(fill="x", pady=px(0, 8), before=self.device.master.pack_slaves()[1])  # under the hint
+        ttk.Checkbutton(models_box, text="Write these device models into each Genius deck",
+                        variable=self.use_models).pack(anchor="w")
+        self.model_panel = DeviceModelPanel(models_box, win, DeviceModels.from_dict(saved_models or {}))
+        self.model_panel.frame.pack(fill="x", pady=px(4, 0))
         electrical = ttk.Frame(tabs, padding=px(10))
         tabs.add(electrical, text="4  Electrical tests")
         actions = ttk.Frame(electrical)
@@ -335,8 +354,11 @@ class StudyDialog:
         return {
             "version": 2, "checkpoint": self.checkpoint.get(), "levels": levels,
             "process": self.process.get("1.0", "end-1c"), "device_cards": self.device.get("1.0", "end-1c"),
+            "device_models": self.model_panel.models().to_dict() if self.use_models.get() else None,
             "contact_map": self.contact_map, "inputs": self.inputs, "tests": self.tests,
             "layout": self.layout, "devices": self.devices,
+            # the deck's folder: report notes find reference/ and images there
+            "source_dir": self.source_dir,
             "measurements": self.measurements,
             "design": self.mode.get(), "samples": self.samples.get(), "seed": self.seed.get(),
         }

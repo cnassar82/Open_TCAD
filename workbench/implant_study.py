@@ -12,7 +12,7 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from deck_report import REPORT_FILES
-from contact_export import build_edges, contact_mesh, export_device
+from contact_export import DeviceModels, build_edges, contact_mesh, export_device
 from electrical import MEASUREMENTS, PREFIX, measurement_cards
 from make_genius_contacts import ContactSpec, parse_suprem
 from measurements import evaluate_response, response_recipe
@@ -90,6 +90,102 @@ def label_region(nodes, triangles, regions, item, labels):
         raise ValueError(f"Contact {item['name']} (label {item['label']!r}, x = {x:g} um) "
                          f"matched {len(hits)} regions of material {material}.")
     return hits.pop()
+
+
+def resolve_project(project, path):
+    """A saved project with its relative references made absolute (shipped examples use them).
+
+    "process_file" (a deck next to the project) supplies "process"; "layout", "source_dir" and each
+    input's "source" may be relative to the project file's folder.
+    """
+    folder = Path(path).resolve().parent
+    project = dict(project)
+
+    def absolute(value):
+        return str(value if Path(value).is_absolute() else (folder / value).resolve())
+
+    if project.get("process_file"):
+        deck = (folder / project["process_file"]).read_text(encoding="utf-8")
+        # the runner appends its own final save and quit
+        project["process"] = re.sub(r"^[ \t]*(?:quit|exit)[ \t]*(?:#.*)?$", "", deck, flags=re.I | re.M)
+        project.setdefault("source_dir", str((folder / project["process_file"]).parent))
+    for key in ("layout", "source_dir"):
+        if project.get(key):
+            project[key] = absolute(project[key])
+    project["inputs"] = [dict(item, source=absolute(item["source"])) for item in project.get("inputs", [])]
+    return project
+
+
+# Test fields that hold terminal voltages; a "type": "pmos" device mirrors them (tests are written once,
+# in NMOS polarity, for every device of a project).
+VOLTAGE_FIELDS = ("drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases")
+
+
+def device_polarity(project, device):
+    """-1 for a device whose devices.json entry has "type": "pmos", else +1."""
+    if not device or not project.get("layout"):
+        return 1
+    try:
+        entry = json.loads(Path(project["layout"]).read_text(encoding="utf-8"))["devices"][device]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 1
+    kind = str(entry.get("type", "nmos")).casefold()
+    if kind not in {"nmos", "pmos", "other"}:
+        raise ValueError(f"Device {device}: use \"type\": \"nmos\", \"pmos\" or \"other\".")
+    return -1 if kind == "pmos" else 1
+
+
+def mirror_test(kind, values, polarity):
+    """Test settings for a device of the given polarity (+1 unchanged; -1 every voltage negated)."""
+    if polarity == 1:
+        return values
+
+    def negate(text):
+        def flip(match):
+            number = match[0]
+            if float(number) == 0:
+                return number
+            return number[1:] if number.startswith("-") else "-" + number.lstrip("+")
+        # numbers only, so factor placeholders {{name=default}} keep their names
+        return re.sub(r"(?<![\w.{=])[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", flip, text)
+
+    result = dict(values)
+    for name in VOLTAGE_FIELDS:
+        if (result.get(name) or "").strip():
+            result[name] = negate(result[name])
+    if kind == MEASUREMENTS[3]:   # the C-V sweep keeps start < 0 < stop
+        result["start"], result["stop"] = result["stop"], result["start"]
+    return result
+
+
+def device_settings(project, device=None):
+    """Genius models and gate work function for one device of a project.
+
+    The project's "device_models" (contact_export.DeviceModels as a dict) apply to every device. A
+    mask-deck device may override them in its devices.json entry, under "genius": "gate_wf" (eV)
+    replaces the work function of every gate contact (for example 5.29 for p+ poly next to 4.17 for
+    n+ poly in one dual-poly project), and any DeviceModels field (such as "poly_active_max")
+    replaces the project value. Returns (models or None, gate work function or None); None models
+    keep the plain export of projects saved before device models existed.
+    """
+    overrides = {}
+    if device and project.get("layout"):
+        try:
+            entry = json.loads(Path(project["layout"]).read_text(encoding="utf-8"))["devices"][device]
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise ValueError(f"Device {device}: cannot read its entry in {project['layout']} ({error}).") from None
+        overrides = dict(entry.get("genius") or {})
+    gate_wf = overrides.pop("gate_wf", None)
+    if gate_wf is not None:
+        try:
+            gate_wf = float(gate_wf)
+        except (TypeError, ValueError):
+            gate_wf = None
+        if gate_wf is None or not isfinite(gate_wf) or not 2.0 <= gate_wf <= 7.0:
+            raise ValueError(f"Device {device}: enter gate_wf in eV between 2 and 7.")
+    if project.get("device_models") is None and not overrides:
+        return None, gate_wf
+    return DeviceModels.from_dict(project.get("device_models"), **overrides), gate_wf
 
 
 def resolve_contacts(nodes, triangles, regions, recipe, labels=None):
@@ -189,8 +285,13 @@ def validate_flow_tests(project, cases):
         for entry in entries:
             if entry["kind"] not in MEASUREMENTS:
                 raise ValueError("Choose a supported electrical test.")
-            values = {name: render_deck(value, case) for name, value in entry["values"].items()}
-            for role in ("drain", "gate", "source"):
+            values = mirror_test(entry["kind"],
+                                 {name: render_deck(value, case) for name, value in entry["values"].items()},
+                                 device_polarity(project, case.get("device")))
+            roles = ("gate", "body") if entry["kind"] == MEASUREMENTS[3] else ("drain", "gate", "source", "body")
+            for role in roles:
+                if role == "body" and not (values.get("body") or "").strip():
+                    continue
                 if values[role].casefold() not in names:
                     raise ValueError(f"The {role} electrode in {values['prefix']} is missing from the contact map.")
             measurement_cards(entry["kind"], values)
@@ -245,6 +346,8 @@ def validate_project(project, *, cases=None):
         raise ValueError("Choose a saved contact map.")
     if re.search(r"^\s*(?:IMPORT|SOLVE|END|EXPORT)\b", project.get("device_cards", ""), re.I | re.M):
         raise ValueError("Genius options are inserted before equilibrium. The study supplies import, solve, and export cards.")
+    for device in (project.get("devices") or [None]) if uses_masks(cards) else [None]:
+        device_settings(project, device)
     validate_flow_tests(project, cases)
     responses = [response_recipe(entry)[0].casefold() for entry in project.get("measurements", [])]
     if len(set(responses)) != len(responses):
@@ -366,15 +469,22 @@ class StudyJob:
         labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
                   if (current / MASKS).is_file() else None)
         contacts = resolve_contacts(*mesh[:3], self.project["contact_map"], labels)
-        deck, tif = export_device(current, checkpoint, *mesh, contacts)
+        models, gate_wf = device_settings(self.project, case["values"].get("device"))
+        if gate_wf is not None:
+            for contact in contacts:
+                if contact.kind == "gate":
+                    contact.work_function = gate_wf
+        deck, tif = export_device(current, checkpoint, *mesh, contacts, models)
         template = deck.read_text(encoding="utf-8")
         head, separator, tail = template.partition("SOLVE Type=EQUILIBRIUM")
         if not separator:
             raise ValueError("The exported device deck has no equilibrium stage.")
         options = render_deck(self.project.get("device_cards", ""), case["values"]).strip()
         queue = []
+        polarity = device_polarity(self.project, case["values"].get("device"))
         for entry in test_entries(self.project):
             values = {name: render_deck(value, case["values"]) for name, value in entry["values"].items()}
+            values = mirror_test(entry["kind"], values, polarity)
             test = measurement_cards(entry["kind"], values)
             # Keep the equilibrium export a true zero-bias artifact for new flow projects.
             if self.batch["flow"]:
@@ -456,7 +566,8 @@ class StudyJob:
         target = self.folder / (FLOW_RESULTS if flow else RESULTS)
         temporary = target.with_suffix(".tmp")
         entries = test_entries(self.project)
-        metrics = {MEASUREMENTS[0]: "curves", MEASUREMENTS[1]: "VT_V", MEASUREMENTS[2]: "BVDSS_V"}
+        metrics = {MEASUREMENTS[0]: "curves", MEASUREMENTS[1]: "VT_V", MEASUREMENTS[2]: "BVDSS_V",
+                   MEASUREMENTS[3]: "C_min_fF_um2"}
         columns = [(entry["values"]["prefix"], metrics[entry["kind"]]) for entry in entries]
         measurements = [entry["name"] for entry in self.project.get("measurements", [])]
         names = list(factors(factor_source(self.project))) if flow else ["dose"]

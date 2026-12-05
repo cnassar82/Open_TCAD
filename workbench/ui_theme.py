@@ -59,6 +59,9 @@ def fit_window(window, width, height, min_width=None, min_height=None):
 def _desktop_dpi(root):
     """Logical DPI of the desktop; Tk itself assumes 96 on X11 and Xwayland."""
     override = os.environ.get("TCAD_UI_SCALE")
+    if not override:   # the Settings dialog's display scale
+        import tcad_paths
+        override = str(tcad_paths.load_settings().get("ui_scale", ""))
     if override:
         try:
             return 96.0 * float(override)

@@ -71,12 +71,27 @@ def annotated_blocks(deck):
 
 
 class ReportRenderer:
+    # Directive options given as key=value (anything else is a positional argument).
+    OPTIONS = {"field", "scale", "samples", "title", "unit", "mesh", "window", "device"}
+
     def __init__(self, case_dir=None, deck_dir=None, factors=None):
         self.case_dir = Path(case_dir).resolve() if case_dir is not None else None
         self.deck_dir = Path(deck_dir).resolve() if deck_dir is not None else None
         self.factors = factors or {}
         self.structures = {}
         self.warnings = []
+
+    def handlers(self):
+        return {"structure": self.structure_figure, "profile": self.profile_figure,
+                "point": self.point, "value": self.scalar_value, "image": self.local_image,
+                "compare": self.compare_checkpoints, "measure": self.saved_measurement}
+
+    def select_device(self, device):
+        """Point case-relative files at one device's case (project reports); a single case has none."""
+        raise ValueError("device= needs a project report (DOE results → Build project report).")
+
+    def needs_case(self, name):
+        return name != "image"
 
     def file(self, name, *, authored=False):
         path = Path(name)
@@ -292,15 +307,13 @@ class ReportRenderer:
             args, opts = [], {}
             for token in tokens:
                 key, separator, value = token.partition("=")
-                if separator and key in {"field", "scale", "samples", "title", "unit", "mesh", "window"}:
+                if separator and key in self.OPTIONS:
                     if key in opts or not value:
                         raise ValueError(f"Enter one value for {key}.")
                     opts[key] = value
                 else:
                     args.append(token)
-            handlers = {"structure": self.structure_figure, "profile": self.profile_figure,
-                        "point": self.point, "value": self.scalar_value, "image": self.local_image,
-                        "compare": self.compare_checkpoints, "measure": self.saved_measurement}
+            handlers = self.handlers()
             if name == "factor":
                 if len(args) != 1:
                     raise ValueError("Use @factor NAME.")
@@ -311,7 +324,9 @@ class ReportRenderer:
                 raise ValueError(f"The selected case has no factor named {args[0]}.")
             if name not in handlers:
                 raise ValueError(f"Unknown report directive @{name}.")
-            if self.case_dir is None and name != "image":
+            if "device" in opts and "," not in opts["device"]:
+                self.select_device(opts["device"])
+            if self.case_dir is None and self.needs_case(name):
                 return self.placeholder(name.capitalize(), " ".join(args), "Filled from the selected case.")
             return handlers[name](args, opts)
         except (OSError, ValueError, TypeError, RuntimeError, KeyError, IndexError, ImportError) as error:
@@ -378,10 +393,15 @@ def metric(title, value, unit=""):
     return f'<div class="metric">{escape(title)}<strong>{label}</strong></div>'
 
 
-def render_report(deck, *, case_dir=None, deck_dir=None, factors=None, title="Deck report", metadata=()):
+CHECK_END = "</tbody></table><!--/checks-->"
+CHECK_JOIN = re.compile(re.escape(CHECK_END) + r'\s*<table class="checks"><thead>.*?</thead><tbody>', re.S)
+
+
+def render_report(deck, *, case_dir=None, deck_dir=None, factors=None, title="Deck report", metadata=(),
+                  renderer=None):
     import mistune
 
-    renderer = ReportRenderer(case_dir, deck_dir, factors)
+    renderer = renderer or ReportRenderer(case_dir, deck_dir, factors)
 
     class MarkdownRenderer(mistune.HTMLRenderer):
         def image(self, text, url, title=None):
@@ -399,7 +419,9 @@ def render_report(deck, *, case_dir=None, deck_dir=None, factors=None, title="De
             pages[-1].append(renderer.directive(block))
     if not any(pages):
         raise ValueError("Add report notes with the Report menu or prefix Markdown lines with #|.")
-    sections = "\n".join(f'<section class="page">{"".join(page)}</section>' for page in pages if page)
+    # consecutive @check rows form one scorecard table
+    sections = "\n".join(f'<section class="page">{CHECK_JOIN.sub("", "".join(page))}</section>'
+                         for page in pages if page)
     header = "".join(f"<span>{escape(str(item))}</span>" for item in metadata if item)
     template = Template(Path(__file__).with_name("report_template.html").read_text(encoding="utf-8"))
     html = template.substitute(title=escape(title), pages=sections,

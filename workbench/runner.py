@@ -17,12 +17,14 @@ from datetime import datetime
 
 from electrical import collect_measurements
 from deck_report import NOTE, REPORT_FILES
+from run_guard import RunGuard
 
-ROOT = Path(__file__).resolve().parents[1]
+import tcad_paths
+from tcad_paths import ROOT
+
 sys.path.insert(0, str(ROOT / "suprem4" / "tools"))
 import maskdeck  # noqa: E402
-RUNS = ROOT / "tmp" / "workbench"
-GENIUS_RUNTIME = ROOT / "suprem4/experiments/rit_electrical_20261116/genius_runtime"
+RUNS = tcad_paths.runs_dir()
 NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 NAME = r"[A-Za-z_][A-Za-z_0-9]*"
 FACTOR = re.compile(r"\{\{(" + NAME + r")=(" + NUMBER + r")\}\}")
@@ -33,6 +35,9 @@ FAILURE = re.compile(
     r"SNES_DIVERGED_|\bDIVERGED_[A-Z_]+|give up tring|SOLVE failed", re.I
 )
 MPI_WARNING = re.compile(r"\bUCX\s+WARN\b")
+# "# @env NAME=VALUE" in a Genius deck sets a Genius model switch for that job (contact_export.ENV_DIRECTIVE).
+# Only GENIUS_* names are honoured, so a deck cannot change anything else in the job's environment.
+ENV_LINE = re.compile(r"^\s*#\s*@env\s+(GENIUS_[A-Z0-9_]+)=(\S*)\s*$", re.M)
 ARTIFACTS = {".str", ".vtu", ".csv", ".dat", ".tsv", ".cgns", ".log", ".sol", ".json", ".txt",
              ".png", ".jpg", ".jpeg"}
 MAX_CASES = 128
@@ -140,12 +145,15 @@ def render_deck(deck, values):
 
 
 def simulator(engine: str) -> tuple[Path, Path | None]:
+    """The executable for an engine and, for Genius, its GENIUS_DIR (see tcad_paths)."""
     if engine == "SUPREM4":
-        return Path(os.environ.get("TCAD_SUPREM4", ROOT / "suprem4/bin/suprem4")).absolute(), None
-    runtime = GENIUS_RUNTIME if (GENIUS_RUNTIME / "bin/genius.LINUX").is_file() else ROOT / "Genius-TCAD-Open"
-    binary = Path(os.environ.get("TCAD_GENIUS", runtime / "bin/genius.LINUX")).absolute()
-    home = Path(os.environ.get("TCAD_GENIUS_DIR", binary.parent.parent)).absolute()
-    return binary, home
+        return tcad_paths.suprem4(), None
+    return tcad_paths.genius()
+
+
+def deck_environment(deck: str) -> dict[str, str]:
+    """The Genius job environment requested by the deck's "# @env NAME=VALUE" lines."""
+    return dict(ENV_LINE.findall(deck))
 
 
 def save_batch(folder: Path, batch: dict) -> None:
@@ -172,6 +180,8 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
         "created": datetime.now().isoformat(timespec="seconds"),
         "source": str(path), "engine": engine, "binary": str(binary),
         "genius_home": str(home) if home else None,
+        # Saved Settings options for this engine, recorded so a run shows what it used.
+        "env": tcad_paths.suprem_environment() if engine == "SUPREM4" else deck_environment(deck),
         "inputs": [str(relative) for _, relative in inputs],
         "deck": path.name, "cases": [],
     }
@@ -224,6 +234,8 @@ class Job:
         self.process = None
         self.started = None
         self.stop_time = None
+        self.guard = None
+        self.guard_reason = None
 
     @property
     def done(self):
@@ -241,10 +253,20 @@ class Job:
             if code is None:
                 if self.stop_time is not None and time.monotonic() - self.stop_time >= 2:
                     self.terminate(signal.SIGKILL)
+                elif self.guard is not None and self.guard_reason is None:
+                    self.guard_reason = self.guard.check()
+                    if self.guard_reason:   # stopped by the run limits: recorded as a failed case
+                        (directory / "run.log.watchdog").write_text(self.guard_reason + "\n", encoding="utf-8")
+                        self.terminate(signal.SIGTERM)
+                        self.guard_kill = time.monotonic()
+                elif self.guard_reason and time.monotonic() - self.guard_kill >= 5:
+                    self.terminate(signal.SIGKILL)
                 return False
             case.update(returncode=code, elapsed=round(time.monotonic() - self.started, 2))
             if self.stop_time is not None:
                 case["status"] = "Canceled"
+            elif self.guard_reason:
+                case.update(status="Failed", error=f"Stopped by the run limits: {self.guard_reason}")
             else:
                 try:
                     case["status"] = "Failed" if code or has_failure(log) else "Completed"
@@ -258,12 +280,14 @@ class Job:
                     except OSError as error:
                         case["measurement_warnings"] = [str(error)]
             self.process = None
+            self.guard = self.guard_reason = None
             self.index = len(self.batch["cases"]) if self.stop_time is not None else self.index + 1
         else:
             binary = self.batch["binary"]
             stdbuf = shutil.which("stdbuf")
             command = [stdbuf, "-oL", "-eL", binary] if stdbuf else [binary]
             env = os.environ.copy()
+            env.update(self.batch.get("env") or {})
             if self.batch["engine"] == "Genius":
                 command.extend(["-i", self.batch["deck"]])
                 env["GENIUS_DIR"] = self.batch["genius_home"]
@@ -280,6 +304,8 @@ class Job:
                     )
                 case["status"] = "Running"
                 self.started = time.monotonic()
+                if self.batch["engine"] == "SUPREM4":
+                    self.guard = RunGuard(log, tcad_paths.load_settings().get("run_limits"))
             except OSError as error:
                 case.update(status="Failed", error=str(error))
                 self.index += 1

@@ -8,13 +8,12 @@ from pathlib import Path
 import re
 import struct
 
+import tcad_paths
 from runner import ROOT, FACTOR, NUMBER
 
 REAL, INTEGER, STRING, BOOLEAN, COMMAND, CHOICE = (0x40, 0x80, 0x100, 0x200, 0x400, 0x1000)
 PARAMETER_MASK = 0x083F
 # the key file of the build tools/launch_suprem4.sh runs (build/latest, or SUPREM4_BUILD)
-LATEST_KEY = ROOT / "suprem4/build/latest/data/suprem.uk"
-SOURCE_KEY = ROOT / "suprem4/data/suprem.uk"
 
 
 @dataclass
@@ -29,16 +28,8 @@ class Parameter:
 
 
 def key_file():
-    if os.environ.get("TCAD_SUPREM4"):
-        path = os.environ.get("KEYFILE") or os.environ.get("SUP4KEYFILE")
-        if path:
-            return Path(path)
-    build = os.environ.get("SUPREM4_BUILD")
-    if build:
-        path = Path(build) if Path(build).is_absolute() else ROOT / "suprem4" / build
-        if (path / "data/suprem.uk").is_file():
-            return path / "data/suprem.uk"
-    return LATEST_KEY if LATEST_KEY.is_file() else SOURCE_KEY
+    """The compiled command catalog of the SUPREM-IV the workbench runs (see tcad_paths)."""
+    return tcad_paths.suprem_key()
 
 
 def catalog(path):

@@ -282,7 +282,7 @@ int main(int argc, char ** args)
     fsol << Genius::input_file() << ".sol";
     solve_ctrl->setSolutionFile(fsol.str().c_str());
   }
-  solve_ctrl->mainloop();
+  const int failed = solve_ctrl->mainloop();   // (2026-12-02) non-zero exit on a failed SOLVE
   
   // record memory usage
   MMU * mmu = MMU::instance();
@@ -334,7 +334,7 @@ int main(int argc, char ** args)
   }
 
   Genius::clean_processors();
-  return 0;
+  return failed ? 1 : 0;
 }
 
 

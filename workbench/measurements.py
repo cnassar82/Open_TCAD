@@ -10,7 +10,11 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 from ui_theme import fit_window, px
 
-KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "VT", "BVDSS")
+KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "VT", "BVDSS",
+         "Sheet resistance", "Transfer metric")
+# Scalars an ID–VGS transfer result holds (electrical.transfer_result), offered by "Transfer metric".
+TRANSFER_METRICS = ("VT_V", "VT_lin_V", "SS_mV_dec", "DIBL_mV_V", "beta_A_V2", "gm_max_S", "Ion_A", "Ioff_A",
+                    "VT_high_V")
 
 
 @dataclass(frozen=True)
@@ -36,13 +40,20 @@ class Measurement:
         try:
             numbers = {
                 "Doping point": 2, "Doping cutline": 4, "Junction depth": 3,
-                "Film thickness": 1, "VT": 1, "BVDSS": 1,
+                "Film thickness": 1, "VT": 1, "BVDSS": 1, "Sheet resistance": 1, "Transfer metric": 0,
             }[self.kind]
             if not all(isfinite(float(value)) for value in settings[:numbers]):
                 raise ValueError
             if self.kind in {"VT", "BVDSS"} and float(settings[0]) <= 0:
                 raise ValueError
             if self.kind == "Junction depth" and float(settings[1]) >= float(settings[2]):
+                raise ValueError
+            if self.kind == "Sheet resistance":
+                if settings[1] not in {"Si", "Poly"} or settings[2] not in {"n", "p"}:
+                    raise ValueError
+                if settings[3].strip().casefold() != "junction" and not 0 < float(settings[3]) < 1e3:
+                    raise ValueError
+            if self.kind == "Transfer metric" and settings[0] not in TRANSFER_METRICS:
                 raise ValueError
             if self.kind == "Doping cutline":
                 if tuple(map(float, settings[:2])) == tuple(map(float, settings[2:4])):
@@ -52,8 +63,9 @@ class Measurement:
             if any(not item.strip() or any(char in item for char in "\n\r\x00") for item in settings):
                 raise ValueError
         except (ValueError, OverflowError):
-            raise ValueError("Enter finite coordinates, a positive current criterion, or a valid nonzero cut "
-                             "(2–2000 samples and linear or log scale).") from None
+            raise ValueError("Enter finite coordinates, a positive current criterion, a valid nonzero cut "
+                             "(2–2000 samples and linear or log scale), a sheet-resistance layer (Si or Poly, "
+                             "n or p, depth in µm or 'junction'), or a known transfer metric.") from None
 
     def report_line(self, artifact):
         value = json.dumps(self.as_dict(), separators=(",", ":"), ensure_ascii=False)
@@ -71,7 +83,60 @@ FIELDS = {
     "Film thickness": (("X (µm)", "1"), ("Material", "SiO2")),
     "VT": (("Threshold |ID| criterion (A)", "1e-7"),),
     "BVDSS": (("Breakdown |ID| criterion (A)", "2.5e-4"),),
+    "Sheet resistance": (("X (µm)", "1"), ("Material (Si or Poly)", "Si"), ("Carrier type (n or p)", "n"),
+                         ("Depth (µm, or 'junction')", "junction")),
+    "Transfer metric": (("Metric", "SS_mV_dec"),),
 }
+
+Q = 1.602e-19
+
+
+def caughey_thomas(total, electrons):
+    """Bulk Si mobility (cm2/Vs, 300 K) at total ionized doping total (cm-3)."""
+    if electrons:
+        return 65 + 1265 / (1 + (total / 8.5e16) ** 0.72)
+    return 47.7 + 447.3 / (1 + (total / 6.3e16) ** 0.76)
+
+
+def sheet_resistance(structure, x, material, carrier, depth):
+    """Rs (ohm/sq) = 1 / (q int N_net mu dy) of the layer of one carrier type at x, from the active doping.
+
+    The layer starts at the top of the material at x and ends at depth (um below that top) or, with
+    depth "junction", at the first sign change of the net active doping.  Bulk Caughey-Thomas mobility,
+    so for poly it is a lower bound (no grain-boundary scattering).
+    """
+    import numpy as np
+    from suprem_viewer import sample_line_profile
+
+    points, triangles = structure.points, structure.triangles
+    spans = [points[t, 1] for t, r in zip(triangles, structure.triangle_regions)
+             if structure.regions[int(r)].material == material and points[t, 0].min() <= x <= points[t, 0].max()]
+    if not spans:
+        raise ValueError(f"No {material} at x = {x:g} um.")
+    top, bottom = min(v.min() for v in spans), max(v.max() for v in spans)
+    if depth != "junction":
+        bottom = min(bottom, top + float(depth))
+    y = np.linspace(top + 1e-5, bottom - 1e-5, 4000)
+
+    def field(name):
+        if name not in structure.fields:
+            return np.zeros_like(y)
+        return np.nan_to_num(sample_line_profile(structure, name, False, x, y[0], x, y[-1], len(y))[1])
+
+    donors = field("PhosphorusActive") + field("ArsenicActive") + field("AntimonyActive")
+    acceptors = field("BoronActive")
+    electrons = carrier == "n"
+    net = donors - acceptors if electrons else acceptors - donors
+    inside = net > 0
+    if depth == "junction":
+        outside = np.where(~inside)[0]
+        if len(outside):
+            inside[outside[0]:] = False
+    if not inside.any():
+        raise ValueError(f"No {carrier}-type layer at the top of the {material} at x = {x:g} um.")
+    conductance = np.trapezoid(np.where(inside, Q * net * caughey_thomas(donors + acceptors, electrons), 0),
+                               (y - top) * 1e-4)
+    return float(1 / conductance), float(top), float(y[inside][-1])
 
 
 def evaluate(spec, path, *, structure=None):
@@ -95,9 +160,26 @@ def evaluate(spec, path, *, structure=None):
             (result.get(kind + "_V", ""), meta["criterion_A"], result["status"])
         ]
 
+    if kind == "Transfer metric":
+        from electrical import MEASUREMENTS
+
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if meta.get("kind") != MEASUREMENTS[1]:
+            raise ValueError(f"Choose a {MEASUREMENTS[1]} measurement JSON.")
+        value = (meta.get("result") or {}).get(values[0])
+        status = "OK" if isinstance(value, (int, float)) else "Not in this result"
+        return (values[0], "Status"), [(value if status == "OK" else "", status)]
+
     from doping import load_structure, sample_doping
     if structure is None:
         structure = load_structure(path)
+    if kind == "Sheet resistance":
+        x, material, carrier, depth = values
+        try:
+            rs, top, end = sheet_resistance(structure, float(x), material, carrier, depth.strip().casefold())
+        except ValueError as error:
+            return ("Rs (ohm/sq)", "Layer top Y (µm)", "Layer bottom Y (µm)", "Status"), [("", "", "", str(error))]
+        return ("Rs (ohm/sq)", "Layer top Y (µm)", "Layer bottom Y (µm)", "Status"), [(rs, top, end, "OK")]
     from suprem_viewer import material_thickness_rows, sample_line_profile
     if kind == "Doping point":
         x, y, field = values
@@ -164,7 +246,7 @@ def evaluate(spec, path, *, structure=None):
 
 
 def matches_artifact(spec, path):
-    return path.name.endswith(".measurement.json") if spec.kind in {"VT", "BVDSS"} else (
+    return path.name.endswith(".measurement.json") if spec.kind in {"VT", "BVDSS", "Transfer metric"} else (
         path.suffix.lower() in {".str", ".vtu"}
     )
 
@@ -175,7 +257,8 @@ def cell(value):
     return str(value)
 
 
-SCALAR_INDEX = {"Doping point": 3, "Film thickness": 3, "Junction depth": 1, "VT": 0, "BVDSS": 0}
+SCALAR_INDEX = {"Doping point": 3, "Film thickness": 3, "Junction depth": 1, "VT": 0, "BVDSS": 0,
+                "Sheet resistance": 0, "Transfer metric": 0}
 
 
 def response_recipe(entry):
