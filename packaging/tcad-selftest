@@ -6,6 +6,8 @@
 1. SUPREM-IV: a 1D boron-in-n implant and anneal must form a p-n junction.
 2. Mask decks: the RIT AdvCmos example renders for its NMOS device.
 3. Genius: the starter diode deck solves equilibrium and a forward sweep and writes a .vtu file.
+4. Workbench Python (the one running this check, as tcad-workbench does): its packages import, and its
+   Tk draws scalable Xft fonts (a warning, not a failure: without Xft the text is only blurry).
 The workbench's own path lookup (tcad_paths) finds the programs, so this checks what the GUI will use.
 """
 import os
@@ -94,19 +96,44 @@ def check_genius(folder):
     return None
 
 
+class Warn(str):
+    """A problem that does not stop the installation from working."""
+
+
+def check_workbench_python():
+    import importlib
+    missing = []
+    for module in ("tkinter", "numpy", "scipy", "matplotlib", "gdstk", "mistune", "PIL"):
+        try:
+            importlib.import_module(module)
+        except ImportError:
+            missing.append(module)
+    if missing:
+        return f"{sys.executable} cannot import {', '.join(missing)}"
+    import _tkinter   # read the Tk library's links: no display needed
+    links = subprocess.run(["ldd", _tkinter.__file__], capture_output=True, text=True).stdout
+    if "libXft" not in links:
+        return Warn(f"the Tk of {sys.executable} ({sys.version.split()[0]}, {_tkinter.__file__}) has no Xft "
+                    "fonts, so the workbench text is blurry; reinstall with --python naming a Python whose "
+                    "Tk has Xft (for example /usr/bin/python3)")
+    return None
+
+
 def main():
     keep = "--keep" in sys.argv
     folder = Path(tempfile.mkdtemp(prefix="tcad-selftest-"))
     failures = []
     for name, check in (("SUPREM-IV process simulation", lambda: check_suprem(folder)),
                         ("Mask deck rendering", check_masks),
-                        ("Genius device simulation", lambda: check_genius(folder))):
+                        ("Genius device simulation", lambda: check_genius(folder)),
+                        ("Workbench Python and fonts", check_workbench_python)):
         try:
             problem = check()
         except Exception as error:   # report every check, whatever breaks
             problem = f"{type(error).__name__}: {error}"
-        print(f"  {'ok  ' if problem is None else 'FAIL'}  {name}" + (f": {problem}" if problem else ""))
-        failures += [name] if problem else []
+        status = "ok  " if problem is None else "warn" if isinstance(problem, Warn) else "FAIL"
+        print(f"  {status}  {name}" + (f": {problem}" if problem else ""))
+        failures += [name] if status == "FAIL" else []
     if failures:
         print(f"Self-test files kept in {folder}")
         return 1

@@ -194,7 +194,9 @@ for flow in "$SRC"/decks/*; do
 done
 mkdir -p "$SHARE/suprem4/tools"
 cp "$SRC/suprem4/tools/maskdeck.py" "$SRC/suprem4/tools/launch_suprem4.sh" "$SHARE/suprem4/tools/"
-"$WPY" -m venv --system-site-packages "$PREFIX/venv"
+# --clear: a venv left by an earlier install keeps its old interpreter links (venv only rewrites
+# pyvenv.cfg), so a reinstall with another Python would still run the old one.
+"$WPY" -m venv --clear --system-site-packages "$PREFIX/venv"
 "$PREFIX/venv/bin/python" -m pip install --quiet --upgrade pip
 "$PREFIX/venv/bin/python" -m pip install --quiet -r "$SRC/requirements.txt" || fail "pip could not install requirements.txt."
 cat > "$PREFIX/bin/tcad-workbench" <<'EOF'
