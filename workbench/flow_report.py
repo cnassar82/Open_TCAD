@@ -1,31 +1,7 @@
-"""Lab-report PDFs of a process flow, one per device, rebuilt as checkpoints appear.
+"""Process-checkpoint measurement and assessment helpers imported by deck_report.
 
-    python3 workbench/flow_report.py RUN_DIR --spec decks/subcmos2014/report_spec.json
-                                     [--watch] [--devices nmos pmos] [--interval 60]
-
-RUN_DIR is a flow output folder (decks/*/run.py --output RUN_DIR/<device>, or one
-folder holding every device), each device folder holding <device>.in, its
-checkpoint .str files, suprem4.log and, when the flow has ended, results.json.
-
-The spec (JSON) names the reference document (a PDF of the documented process)
-and, per checkpoint, its title, the PDF pages, the objective and what to
-measure where, with the documented nominal value where there is one:
-  {"kind": "thickness", "material": "oxide", "x": 6.0, "nominal_um": 0.05,
-   "layer": "first" | "last" | "total", "label": "..."}
-  {"kind": "junction", "x": 4.25, "label": "..."}     (first sign change of net
-                                                       doping below the silicon surface)
-  {"kind": "width", "material": "poly", "y_above_um": 0.02, "nominal_um": 1.0,
-   "x_range": [x0, x1], "label": "..."}              (horizontal extent of the
-                                                       material at that height above silicon)
-Each checkpoint becomes a lab-report section: Objective, Procedure (the deck
-lines since the previous checkpoint), Reference (the cited PDF pages as images
-and the nominal values), Results (materials with the mesh, a close-up of the
-spec's zoom window with the mesh, log net doping, a vertical net-doping cut,
-measured values) and Discussion (measured vs. nominal, deviation, assessment).
-The report is rendered with deck_report.write_report and printed to
-<device folder>/report.pdf with headless Chrome.  --watch rebuilds a device's
-report whenever a new checkpoint appears and stops when every device has its
-results.json.
+Measurement recipes (thickness, junction depth, width) and nominal comparison grading
+used by the Open TCAD Workbench report builder.
 """
 from __future__ import annotations
 
@@ -439,49 +415,3 @@ def build(device, ddir, spec):
     else:
         warnings.append("no Chrome / Chromium found: HTML only")
     return n, warnings
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--spec", type=Path, required=True)
-    ap.add_argument("--devices", nargs="+")
-    ap.add_argument("--watch", action="store_true")
-    ap.add_argument("--interval", type=float, default=60)
-    a = ap.parse_args()
-    run = a.run_dir.resolve()
-    spec = json.loads(a.spec.read_text())
-    last = list(spec["steps"])[-1]
-
-    def device_dirs():
-        found = {}
-        for p in [run, *run.glob("*"), *run.glob("*/*")]:
-            if p.is_dir():
-                for dev in (a.devices or ["nmos", "pmos"]):
-                    if (p / f"{dev}.in").exists() and p.name == dev:
-                        found[dev] = p
-        return found
-
-    seen = {}
-    while True:
-        spec = json.loads(a.spec.read_text())   # re-read: spec corrections apply on the next cycle
-        stamp = a.spec.stat().st_mtime
-        dirs = device_dirs()
-        finished = bool(dirs) and len(dirs) == len(a.devices or dirs)
-        for dev, d in dirs.items():
-            state = (tuple(c for c in spec["steps"] if settled(d / f"{c}.str")),
-                     (d / "results.json").exists() or (d.parent / "results.json").exists(), stamp)
-            if seen.get(dev) != state:
-                n, warnings = build(dev, d, spec)
-                seen[dev] = state
-                print(f"{dev}: report with {n} checkpoints -> {d / 'report.pdf'}"
-                      + (f" ({len(warnings)} warnings, first: {warnings[0]})" if warnings else ""), flush=True)
-            if not (state[1] or last in state[0] and not a.watch):
-                finished = False
-        if not a.watch or finished:
-            return 0
-        time.sleep(a.interval)
-
-
-if __name__ == "__main__":
-    sys.exit(main())

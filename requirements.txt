@@ -1,0 +1,8 @@
+# Python packages of the Open TCAD workbench (installed by install.sh into PREFIX/venv).
+# Tk comes from the system (python3-tk), so the venv is created with --system-site-packages.
+numpy>=1.24
+matplotlib>=3.7
+scipy>=1.10
+gdstk>=0.9.61,<2
+mistune>=3,<4
+pillow>=10

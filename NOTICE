@@ -1,0 +1,43 @@
+Open TCAD — Component Licenses and Third-Party Notices
+======================================================
+
+This repository combines new Open TCAD software with two upstream open-source
+TCAD simulators, bundled meshing libraries, and public educational process
+documents. Each component retains its own license and copyright terms.
+
+1. Open TCAD Workbench, Tools, Example Projects, and Manual
+   - Directories: `workbench/`, `suprem_viewer/`, `decks/`, `docs/`, `packaging/`,
+     `install.sh`, `Dockerfile`
+   - License: GNU General Public License v3.0 (see top-level `LICENSE`)
+
+2. SUPREM-IV.GS (2D Process Simulator)
+   - Directory: `suprem4/`
+   - License and terms: see `suprem4/README` (Stanford University copyright and
+     Cogenda Pte Ltd patches; terms unchanged).
+
+3. Genius Semiconductor Device Simulator (Open-Source Edition)
+   - Directory: `Genius-TCAD-Open/`
+   - License and third-party notices: see `Genius-TCAD-Open/COPYRIGHT` and
+     `Genius-TCAD-Open/LICENSE.GPL3` (terms unchanged).
+
+4. Bundled Meshing Libraries inside `suprem4/core/third_party/`
+   - CDT (Constrained Delaunay Triangulation): see
+     `suprem4/core/third_party/cdt/LICENSE` (Mozilla Public License 2.0).
+   - Mmg (2D/3D Anisotropic Mesh Adaptation): see
+     `suprem4/core/third_party/mmg/LICENSE` and `COPYING.LESSER` (GNU LGPL v3+).
+
+5. Public Reference Manuals and Process Flow Documents
+   - `Manuals/`:
+     - `Suprem-IV.GS (1).pdf` — Stanford University SUPREM-IV.GS User's Manual.
+     - `User_Guide.pdf` — Cogenda Genius Semiconductor Device Simulator User's Guide.
+   - `process_flows/RIT/`:
+     - Public teaching process flows and reports from the Rochester Institute of
+       Technology (Prof. Lynn Fuller et al.): `PMOS150.pdf`, `SHORT_CAD_PMOS150.pdf`,
+       `SubCmos2014_0p5um.pdf`, `AdvCmos2014_0p25um.pdf`, and associated RIT papers.
+   - `process_flows/UCB/`:
+     - Public UC Berkeley Microfabrication Laboratory baseline CMOS reports:
+       `baselinerptIV.pdf` (UCB/ERL M05/15, CMOS161), `ERL-00-61.pdf`, and
+       `EECS-2008-168.pdf`.
+   - `process_flows/RPI/`:
+     - Public Rensselaer Polytechnic Institute student process report
+       (`FinalProjectReport.pdf`).

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-View SUPREM-IV.GS .str, FLOOXS .str, and VTK .vtu structure files directly.
+View SUPREM-IV.GS .str, alternate c/f3/r/n .str, and VTK .vtu structure files directly.
 
 The parser handles the Stanford/SUPREM convention where c/t/r records are
 one-based, while n solution records are zero-based. VTU support covers
-GENIUS-style compressed appended-data unstructured grids with scalar point
-and cell fields. FLOOXS .str support handles its c/f3/r/n records, converts
-centimeters to microns, and swaps the first two coordinates so lateral
-position is horizontal and depth is vertical.
+GENIUS-style compressed and uncompressed appended-data unstructured grids with
+scalar point and cell fields. Alternate c/f3/r/n .str support handles c/f3/r/n
+records, converts centimeters to microns, and swaps the first two coordinates
+so lateral position is horizontal and depth is vertical.
 """
 
 from __future__ import annotations
@@ -204,7 +204,7 @@ def read_suprem(path: str | Path) -> SupremStructure:
     )
 
 
-def _looks_like_flooxs_str(path: Path) -> bool:
+def _looks_like_alt_str(path: Path) -> bool:
     with path.open("r", encoding="utf-8", errors="replace") as fh:
         for raw in fh:
             parts = raw.split()
@@ -225,7 +225,7 @@ def _looks_like_flooxs_str(path: Path) -> bool:
     return False
 
 
-def read_flooxs(path: str | Path) -> SupremStructure:
+def read_alt_str(path: str | Path) -> SupremStructure:
     path = Path(path)
     points: list[tuple[float, float]] = []
     triangles: list[tuple[int, int, int]] = []
@@ -246,7 +246,7 @@ def read_flooxs(path: str | Path) -> SupremStructure:
             if tag == "c":
                 if len(parts) < 3:
                     continue
-                # FLOOXS writes x=depth, y=lateral in cm. Display as
+                # This .str variant writes x=depth, y=lateral in cm. Display as
                 # horizontal lateral y and vertical depth x, both in microns.
                 depth_um = float(parts[1]) * 1.0e4
                 lateral_um = float(parts[2]) * 1.0e4
@@ -275,9 +275,9 @@ def read_flooxs(path: str | Path) -> SupremStructure:
                     triangle_regions.append(current_region)
 
     if not points:
-        raise ValueError(f"{path} has no FLOOXS coordinate records")
+        raise ValueError(f"{path} has no coordinate records")
     if not triangles:
-        raise ValueError(f"{path} has no FLOOXS f3 triangle records")
+        raise ValueError(f"{path} has no f3 triangle records")
 
     point_array = np.array(points, dtype=float)
     triangle_array = np.array(triangles, dtype=int)
@@ -356,10 +356,15 @@ def _decode_vtu_appended_array(text: str, offset: int, compressed: bool) -> byte
         payload = b"".join(chunks)
         expected = block_size * max(block_count - 1, 0) + last_block_size
         return payload[:expected]
-    header, pos = _decode_vtu_base64_segment(text, offset)
-    byte_count = struct.unpack_from("<I", header, 0)[0]
-    payload, _ = _decode_vtu_base64_segment(text, pos)
-    return payload[:byte_count]
+    seg = text[offset:]
+    byte_count = struct.unpack("<I", base64.b64decode(seg[:8])[:4])[0]
+    if byte_count == 0:
+        return b""
+    if seg[6:8] == "==":
+        nchars = 4 * ((byte_count + 2) // 3)
+        return base64.b64decode(seg[8 : 8 + nchars])[:byte_count]
+    nchars = 4 * ((4 + byte_count + 2) // 3)
+    return base64.b64decode(seg[:nchars])[4 : 4 + byte_count]
 
 
 def _read_vtu_array(
@@ -515,8 +520,8 @@ def read_structure(path: str | Path) -> SupremStructure:
     suffix = Path(path).suffix.lower()
     if suffix == ".vtu":
         return read_vtu(path)
-    if _looks_like_flooxs_str(Path(path)):
-        return read_flooxs(path)
+    if _looks_like_alt_str(Path(path)):
+        return read_alt_str(path)
     return read_suprem(path)
 
 

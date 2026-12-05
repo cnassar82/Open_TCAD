@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Check an Open TCAD installation: SUPREM-IV, mask rendering and Genius, as the workbench runs them.
+
+    tcad-selftest [--keep]
+
+1. SUPREM-IV: a 1D boron-in-n implant and anneal must form a p-n junction.
+2. Mask decks: the RIT AdvCmos example renders for its NMOS device.
+3. Genius: the starter diode deck solves equilibrium and a forward sweep and writes a .vtu file.
+The workbench's own path lookup (tcad_paths) finds the programs, so this checks what the GUI will use.
+"""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+for candidate in (HERE.parent / "share/open-tcad/workbench", HERE.parent / "workbench"):
+    if candidate.is_dir():
+        sys.path[:0] = [str(candidate), str(candidate.parent / "suprem_viewer")]
+        break
+import tcad_paths  # noqa: E402
+
+DECK_1D = """line x loc=0 spac=1 tag=l
+line x loc=1 spac=1 tag=r
+line y loc=0 spac=0.005 tag=t
+line y loc=0.3 spac=0.01
+line y loc=2 spac=0.1 tag=b
+region silicon xlo=l xhi=r ylo=t yhi=b
+initialize phosphorus conc=1e15
+implant boron dose=1e14 energy=30
+diffuse time=30 temp=1000
+structure outfile=check.str
+quit
+"""
+
+
+def run(command, folder, *, env=None, stdin=None, timeout=600):
+    with (folder / "run.log").open("ab") as log:
+        return subprocess.run(command, cwd=folder, env=env, stdin=stdin, stdout=log, stderr=subprocess.STDOUT,
+                              timeout=timeout).returncode
+
+
+def check_suprem(folder):
+    deck = folder / "check.in"
+    deck.write_text(DECK_1D)
+    with deck.open("rb") as stdin:
+        code = run([str(tcad_paths.suprem4())], folder, stdin=stdin)
+    if code or not (folder / "check.str").is_file():
+        return f"SUPREM-IV failed (exit {code}); see {folder / 'run.log'}"
+    from doping import load_structure, sample_doping
+    rows = sample_doping(load_structure(folder / "check.str"), [(0.5, 0.02), (0.5, 1.5)], "Net doping")
+    top, deep = rows[0][3], rows[1][3]
+    if top is None or deep is None or not (top < 0 < deep):
+        return f"SUPREM-IV ran but formed no p-n junction (net doping {top} near the surface, {deep} deep)"
+    return None
+
+
+def check_masks():
+    sys.path.insert(0, str(tcad_paths.ROOT / "suprem4/tools"))
+    import maskdeck
+    decks = tcad_paths.examples_dir() / "advcmos2014"
+    text, report = maskdeck.render(
+        (decks / "process.in").read_text(),
+        maskdeck.load_layout(decks / "layout/devices.json", "nmos",
+                             {n: l.gds for n, l in maskdeck.parse_layers((decks / "process.in").read_text()).items()}))
+    if "etch poly" not in text or "mask=" in "".join(line for line in text.splitlines() if not line.startswith("#")):
+        return "the AdvCmos mask deck did not render to plain SUPREM-IV cards"
+    return None
+
+
+def check_genius(folder):
+    binary, home = tcad_paths.genius()
+    if not binary.is_file():
+        return f"Genius is not installed ({binary})"
+    deck = (tcad_paths.ROOT / "workbench/templates/starter_genius.inp").read_text()
+    forward, _, _ = deck.partition("EXPORT  VTKFile=diode_forward.vtu")
+    forward = "\n".join(line for line in forward.splitlines() if "reverse_iv" not in line)
+    (folder / "diode.inp").write_text(forward + "\nEXPORT  VTKFile=diode_forward.vtu\nEND\n")
+    env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
+    env.update(GENIUS_DIR=str(home), OMP_NUM_THREADS="1", HWLOC_COMPONENTS="-gl",
+               OMPI_MCA_orte_tmpdir_base=str(folder))
+    code = run([str(binary), "-i", "diode.inp"], folder, env=env, timeout=900)
+    if code:
+        return f"Genius failed (exit {code}); see {folder / 'run.log'}"
+    vtu = folder / "diode_forward.vtu"
+    if not vtu.is_file() or "<UnstructuredGrid>" not in vtu.read_text(errors="replace"):
+        return "Genius ran but wrote no .vtu structure"
+    import genius_vtu
+    data = genius_vtu.read(vtu)
+    if "potential[V]" not in data["point"] or not len(data["points"]):
+        return "the Genius .vtu file has no potential field"
+    return None
+
+
+def main():
+    keep = "--keep" in sys.argv
+    folder = Path(tempfile.mkdtemp(prefix="tcad-selftest-"))
+    failures = []
+    for name, check in (("SUPREM-IV process simulation", lambda: check_suprem(folder)),
+                        ("Mask deck rendering", check_masks),
+                        ("Genius device simulation", lambda: check_genius(folder))):
+        try:
+            problem = check()
+        except Exception as error:   # report every check, whatever breaks
+            problem = f"{type(error).__name__}: {error}"
+        print(f"  {'ok  ' if problem is None else 'FAIL'}  {name}" + (f": {problem}" if problem else ""))
+        failures += [name] if problem else []
+    if failures:
+        print(f"Self-test files kept in {folder}")
+        return 1
+    if keep:
+        print(f"Self-test files kept in {folder}")
+    else:
+        shutil.rmtree(folder, ignore_errors=True)
+    print("All checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

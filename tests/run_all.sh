@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Open TCAD release verification runner.
+#
+#   ./tests/run_all.sh --quick [--python PYTHON] [--prefix DIR]
+#
+# Runs the fast verification suite:
+#   1. Workbench unit tests (C-V, device models, measurement recipes, project reports, run guard, transfer metrics)
+#   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points)
+#   3. Mask-deck rendering check for every device of all four shipped example flows
+#   4. Reference JSON schema validation
+#   5. Command reference & help/ man-page coverage check (plus mkdocs --strict if installed)
+#   6. Repo hygiene checks (no /home/chris paths, no excluded simulator name, upstream licenses untouched)
+#   7. tcad-selftest (when --prefix DIR is passed or TCAD_PREFIX is set)
+set -euo pipefail
+
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
+PY="${TCAD_PYTHON:-python3}"
+PREFIX="${TCAD_PREFIX:-}"
+QUICK=0
+
+while [ $# -gt 0 ]; do
+    case $1 in
+        --quick) QUICK=1; shift ;;
+        --python) PY=$2; shift 2 ;;
+        --prefix) PREFIX=$2; shift 2 ;;
+        *) echo "Unknown option: $1" >&2; exit 2 ;;
+    esac
+done
+if [ -n "$PREFIX" ] && [ -x "$PREFIX/venv/bin/python" ] && [ "$PY" = "python3" ]; then
+    PY="$PREFIX/venv/bin/python"
+fi
+
+step() { printf '\n==> %s\n' "$*"; }
+
+step "1. Workbench unit tests"
+for t in \
+    suprem4/tests/test_cv_measurement.py \
+    suprem4/tests/test_device_models.py \
+    suprem4/tests/test_measurement_recipes.py \
+    suprem4/tests/test_project_report.py \
+    suprem4/tests/test_run_guard.py \
+    suprem4/tests/test_transfer_metrics.py
+do
+    echo "  run  $t"
+    "$PY" "$ROOT/$t"
+done
+
+step "2. SUPREM-IV fast physics & mesh regressions"
+SUPREM_BIN="${TCAD_SUPREM4:-}"
+if [ -z "$SUPREM_BIN" ] && [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/suprem4" ]; then
+    SUPREM_BIN="$PREFIX/bin/suprem4"
+fi
+if [ -n "$SUPREM_BIN" ]; then
+    "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py" --binary "$SUPREM_BIN"
+    "$PY" "$ROOT/suprem4/tests/run_max_points.py" --binary "$SUPREM_BIN"
+else
+    "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py"
+    "$PY" "$ROOT/suprem4/tests/run_max_points.py"
+fi
+
+step "3. Mask-deck rendering check across all four shipped flows"
+"$PY" - "$ROOT" <<'EOF'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "suprem4/tools"))
+import maskdeck
+
+flows = ("rit_pmos150", "subcmos2014", "advcmos2014", "ucbcmos161")
+count = 0
+for flow in flows:
+    fdir = root / "decks" / flow
+    deck = (fdir / "process.in").read_text(encoding="utf-8")
+    layers = {n: l.gds for n, l in maskdeck.parse_layers(deck).items()}
+    dfile = fdir / "layout/devices.json"
+    devices = json.loads(dfile.read_text(encoding="utf-8"))["devices"]
+    for name in devices:
+        rendered, _ = maskdeck.render(deck, maskdeck.load_layout(dfile, name, layers))
+        code_lines = "\n".join(l for l in rendered.splitlines() if not l.lstrip().startswith("#"))
+        assert "mask=" not in code_lines, f"{flow}/{name}: unrendered mask= left in output"
+        assert "maskgrid" not in code_lines, f"{flow}/{name}: unrendered maskgrid left in output"
+        assert "line x" in code_lines, f"{flow}/{name}: missing rendered X mesh lines"
+        count += 1
+    print(f"  ok    {flow}: {len(devices)} device(s) rendered cleanly")
+print(f"PASS mask-deck rendering: {count} total devices across {len(flows)} flows.")
+EOF
+
+step "4. Reference schema validation"
+"$PY" "$ROOT/tests/validate_references.py"
+
+step "5. Command reference, help pages, and MkDocs check"
+"$PY" "$ROOT/docs/tools/gen_command_ref.py" --check
+if command -v mkdocs >/dev/null 2>&1; then
+    (cd "$ROOT" && mkdocs build --strict -d /tmp/open-tcad-mkdocs-check)
+    rm -rf /tmp/open-tcad-mkdocs-check
+elif [ -n "$PREFIX" ] && [ -x "$PREFIX/venv/bin/mkdocs" ]; then
+    (cd "$ROOT" && "$PREFIX/venv/bin/mkdocs" build --strict -d /tmp/open-tcad-mkdocs-check)
+    rm -rf /tmp/open-tcad-mkdocs-check
+else
+    echo "  skip  mkdocs not installed in PATH"
+fi
+
+step "6. Repo hygiene checks"
+if git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' >/dev/null 2>&1; then
+    echo "FAIL: found /home/chris paths in tracked files:" >&2
+    git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' >&2
+    exit 1
+fi
+echo "  ok    no /home/chris paths in tracked files"
+if git -C "$ROOT" grep -in 'flooxs' -- ':!*.pdf' >/dev/null 2>&1; then
+    echo "FAIL: excluded simulator name found in tracked files" >&2
+    exit 1
+fi
+echo "  ok    clean terminology check"
+if git -C "$ROOT" rev-parse --verify main >/dev/null 2>&1; then
+    if [ -n "$(git -C "$ROOT" diff main -- 'suprem4/README' 'Genius-TCAD-Open/COPYRIGHT' 'Genius-TCAD-Open/LICENSE.GPL3')" ]; then
+        echo "FAIL: upstream license files under suprem4/ or Genius-TCAD-Open/ were modified" >&2
+        exit 1
+    fi
+    echo "  ok    upstream license files unchanged relative to main"
+fi
+
+if [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/tcad-selftest" ]; then
+    step "7. Installed toolchain self-test ($PREFIX/bin/tcad-selftest)"
+    "$PREFIX/bin/tcad-selftest"
+fi
+
+printf '\nALL QUICK CHECKS PASSED.\n'

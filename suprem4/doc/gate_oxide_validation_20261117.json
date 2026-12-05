@@ -3,9 +3,9 @@
   "gate_oxide_repair_verified": true,
   "fresh_process_structures_passed": true,
   "scope": "2D selected-material vertical dry etch shielding; complete nominal separate NMOS/PMOS RIT processes, unchanged recipes; no general-release or PDF electrical calibration claim",
-  "candidate": "/home/chris/Open_TCAD/suprem4/build/native64_rxq2pnrb/src/suprem4",
+  "candidate": "suprem4/build/native64_rxq2pnrb/src/suprem4",
   "candidate_sha256": "7ecc199edc84db2f6ba063c85fde3ef3c76e7e3c67515780971e2e775bf29070",
-  "sanitized_candidate": "/home/chris/Open_TCAD/suprem4/build/native64__7fbbihz/src/suprem4",
+  "sanitized_candidate": "suprem4/build/native64__7fbbihz/src/suprem4",
   "sanitized_sha256": "04ea0084202d44116aa138da219e7710a27d32a24c2814ee24ae655310ee359c",
   "source_sha256": {
     "refine/etch.c": "c9b8e7ebd14990041e89437002717426d90b79b61540b6ed098c5356fc5b3e16",
@@ -22,44 +22,44 @@
     "SUPREM4_VERTICAL_CONSTRAINTS": null,
     "SUPREM4_PROCESS_SURFACE": "1"
   },
-  "fresh_results": "/home/chris/Open_TCAD/decks/subcmos2014/results/directional_final_fresh_20261117/results.json",
+  "fresh_results": "decks/subcmos2014/results/directional_final_fresh_20261117/results.json",
   "bounded_checks": {
     "stack": {
       "passed": true,
-      "record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_stack/results.json",
+      "record": "suprem4/experiments/directional_etch_20261117/final_stack/results.json",
       "sha256": "393fe3a2407fd23a22090fc476f91fb3d1874dcbd749a68d8a7e5999f8317dc8"
     },
     "stack_sanitized": {
       "passed": true,
-      "record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_stack_sanitized/results.json",
+      "record": "suprem4/experiments/directional_etch_20261117/final_stack_sanitized/results.json",
       "sha256": "ac7b650e265352e29c1c3649e8f62c4b80639190055201fc78e98f92603136fe"
     },
     "contact_sanitized": {
       "passed": true,
-      "record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_contact_sanitized/result.json",
+      "record": "suprem4/experiments/directional_etch_20261117/final_contact_sanitized/result.json",
       "sha256": "df1994cb9468ae2b32275db4bfe572dd7adeb630ea60f38f518022d092813f95"
     },
     "contact_perturbations": {
       "passed": true,
-      "record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_perturbations/results.json",
+      "record": "suprem4/experiments/directional_etch_20261117/final_perturbations/results.json",
       "sha256": "0293729d083970d90f233d1f491973e430ad1c3a58e1a28d071a00ebd28c8fd9"
     },
     "construction": {
       "passed": true,
-      "record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_construction/results.json",
+      "record": "suprem4/experiments/directional_etch_20261117/final_construction/results.json",
       "sha256": "9e9e3b7a46fdfd19cbac1becb63ea98993284e9e2e5281507304fa019d527dc2"
     },
     "captured_cases": {
       "passed": true,
       "cases": 7,
-      "record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_captured/results.json"
+      "record": "suprem4/experiments/directional_etch_20261117/final_captured/results.json"
     }
   },
   "analytic_clipping_suite_sanitized_passed": true,
   "old_on_on_clipping_source_fails_new_regression": true,
   "devices": {
     "nmos": {
-      "final_structure": "/home/chris/Open_TCAD/decks/subcmos2014/results/directional_final_fresh_20261117/nmos/metal1.str",
+      "final_structure": "decks/subcmos2014/results/directional_final_fresh_20261117/nmos/metal1.str",
       "structure_sha256": "a9d4ceade0a1b2d814778850a6ba10d2cff04423b593846e50ea3cc0f010dc9f",
       "final_checks": {
         "gate_length_um": 1.0000000474974513,
@@ -121,7 +121,7 @@
       ]
     },
     "pmos": {
-      "final_structure": "/home/chris/Open_TCAD/decks/subcmos2014/results/directional_final_fresh_20261117/pmos/metal1.str",
+      "final_structure": "decks/subcmos2014/results/directional_final_fresh_20261117/pmos/metal1.str",
       "structure_sha256": "13b1522880bafc32c8bf7f635188227cfa6048295c6e138a064d3283f6bc3769",
       "final_checks": {
         "gate_length_um": 1.0000000474974513,
@@ -186,14 +186,14 @@
   "remaining_qualification": {
     "strict_non_target_real_etch_inventory_1e_12_passed": false,
     "largest_relative_inventory_difference": 2.1206133277786705e-09,
-    "inventory_record": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/final_non_target_inventory.json",
+    "inventory_record": "suprem4/experiments/directional_etch_20261117/final_non_target_inventory.json",
     "full_flow_mesh_convergence": "NOT RUN for this candidate",
     "general_launcher_promoted": false,
     "electrical": "Both fresh 67-point DD transfer sweeps completed, strong gate modulation; PDF threshold calibration not established"
   },
   "electrical_sweeps_completed": true,
-  "electrical_summary": "/home/chris/Open_TCAD/suprem4/experiments/directional_etch_20261117/electrical/summary.json",
+  "electrical_summary": "suprem4/experiments/directional_etch_20261117/electrical/summary.json",
   "presentation_agreement_verified": false,
   "poly_implant_resolution_qualified": false,
-  "presentation_audit": "/home/chris/Open_TCAD/suprem4/doc/rit_cmos_presentation_audit_20261117.md"
+  "presentation_audit": "suprem4/doc/rit_cmos_presentation_audit_20261117.md"
 }

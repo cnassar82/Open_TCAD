@@ -31,7 +31,7 @@ must be solved first.
 | Option | Description | For | Against |
 |---|---|---|---|
 | A. Extend SUPREM-IV | Replace its mesh/geometry core in place; add physics to its solver | Keeps working flows; physics reuse is direct | 1990s data structures (fixed MAXMAT=10, region/skeleton DB, K&R C); every core change risks regressions; mechanics and topography are new code anyway |
-| B. Adopt an open framework | ViennaPS/ViennaLS (topography, level sets, GPL-3), FLOOXS (academic licence), DEVSIM (device, Apache) | Modern level-set topography exists (ViennaPS) | No complete open 2D CMOS process simulator; licences constrain reuse; their diffusion/defect physics is thin |
+| B. Adopt an open framework | ViennaPS/ViennaLS (topography, level sets, GPL-3), academic level-set process codes, DEVSIM (device, Apache) | Modern level-set topography exists (ViennaPS) | No complete open 2D CMOS process simulator; licences constrain reuse; their diffusion/defect physics is thin |
 | C. New core, ported physics | Modern C++ core: B-rep geometry (Clipper2/CGAL), mesh regeneration (Triangle/Gmsh/CDT), FVM diffusion and FEM mechanics on PETSc; port SUPREM/TSUPREM-4 models as specifications; keep SUPREM-IV as the regression reference and Genius for devices | Designed for the target; geometry robust by construction; no material limit | Largest up-front cost; months before it reproduces today's flows |
 
 **Recommendation:** C, staged so value arrives early: build the geometry/mesh core first and drive it
@@ -135,7 +135,7 @@ Rough total: a multi-year effort at full scope; Phases 0-1 deliver usable value 
   reference set from published papers early; accept trend-level accuracy where data is thin).
 - Numerics: coupled point-defect/cluster models and millisecond anneals stress the solvers (mitigation:
   1D benchmarks before 2D flows).
-- Licences of third-party components (GPL ViennaPS, MPL CDT, academic FLOOXS) constrain reuse.
+- Licences of third-party components (GPL ViennaPS, MPL CDT, academic-only simulators) constrain reuse.
 - Scope creep into 3D; keep it an explicit separate decision.
 
 ## 8. Immediate next steps

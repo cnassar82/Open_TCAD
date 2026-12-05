@@ -80,7 +80,7 @@ pass failed from the text “after removing silicon nodes” alone.
 
 ## Reproduce the baseline
 
-Run from `/home/chris/Open_TCAD`. This candidate was built after withdrawing the
+Run from `<repo-root>`. This candidate was built after withdrawing the
 experimental coarsener; it is expected to retain the known activation defect.
 Use a new output directory for every run; the runner rejects populated ones.
 

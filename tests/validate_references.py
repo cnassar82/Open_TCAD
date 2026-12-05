@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Validate all shipped decks/*/reference/<flow>.json files against the Open TCAD reference schema."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+VALID_KINDS = {"profile", "idvg", "idvd", "cv", "vt_vs_l", "scalar"}
+VALID_PROVENANCE = {"measured", "rit_simulation", "ucb_simulation", "target", "hand_calc"}
+FLOWS = ("rit_pmos150", "subcmos2014", "advcmos2014", "ucbcmos161")
+
+
+def validate_file(path: Path) -> list[str]:
+    errors: list[str] = []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        return [f"{path}: root must be an object"]
+    sources = data.get("sources")
+    if not isinstance(sources, dict) or not sources:
+        errors.append(f"{path}: missing or empty 'sources' dict")
+    else:
+        for sid, meta in sources.items():
+            if not isinstance(meta, dict) or not meta.get("citation") or not meta.get("file"):
+                errors.append(f"{path}: source '{sid}' needs 'citation' and 'file'")
+            elif not (ROOT / meta["file"]).is_file():
+                errors.append(f"{path}: source '{sid}' file missing: {meta['file']}")
+
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        errors.append(f"{path}: missing or empty 'items' list")
+        return errors
+
+    seen_ids: set[str] = set()
+    for idx, item in enumerate(items):
+        iid = item.get("id")
+        if not iid or not isinstance(iid, str):
+            errors.append(f"{path}: item[{idx}] missing string 'id'")
+            continue
+        if iid in seen_ids:
+            errors.append(f"{path}: duplicate item id '{iid}'")
+        seen_ids.add(iid)
+        kind = item.get("kind")
+        if kind not in VALID_KINDS:
+            errors.append(f"{path}: item '{iid}' invalid kind {kind!r}")
+        prov = item.get("provenance")
+        if prov not in VALID_PROVENANCE:
+            errors.append(f"{path}: item '{iid}' invalid provenance {prov!r}")
+        src = item.get("source")
+        if not isinstance(src, dict) or src.get("pdf") not in (sources or {}):
+            errors.append(f"{path}: item '{iid}' source.pdf not in sources")
+        if kind == "scalar":
+            if "value" not in item:
+                errors.append(f"{path}: scalar item '{iid}' missing 'value'")
+        else:
+            series = item.get("series")
+            if not isinstance(series, list) or not series:
+                errors.append(f"{path}: non-scalar item '{iid}' missing non-empty 'series'")
+    return errors
+
+
+def main() -> int:
+    total_items = 0
+    all_errors: list[str] = []
+    for flow in FLOWS:
+        path = ROOT / "decks" / flow / "reference" / f"{flow}.json"
+        if not path.is_file():
+            all_errors.append(f"Missing reference file: {path.relative_to(ROOT)}")
+            continue
+        errs = validate_file(path)
+        all_errors.extend(errs)
+        if not errs:
+            n = len(json.loads(path.read_text(encoding="utf-8"))["items"])
+            total_items += n
+            print(f"  ok    {path.relative_to(ROOT)} ({n} items)")
+    if all_errors:
+        for e in all_errors:
+            print(f"  FAIL  {e}", file=sys.stderr)
+        return 1
+    print(f"PASS reference schema validation: {len(FLOWS)} flows, {total_items} items.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

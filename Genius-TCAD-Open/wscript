@@ -57,6 +57,7 @@ def options(opt):
   opt.add_option('--with-cgns-dir', action='store', default=None, dest='cgns_dir', help='Directory to CGNS.')
   opt.add_option('--with-vtk-dir', action='store', default=None, dest='vtk_dir', help='Directory to VTK.')
   opt.add_option('--with-vtk-ver', action='store', default='vtk-5.4', dest='vtk_ver', help='Version of VTK [vtk-5.4]')
+  opt.add_option('--without-vtk', action='store_true', default=False, dest='without_vtk', help='Build without VTK: .vtu output uses the native writer (include/solution/vtk_native.h); reading .vtu needs VTK')
   opt.add_option('--with-petsc-dir',  action='store', default='/usr/local/petsc', dest='petsc_dir', help='Directory to Petsc.')
   opt.add_option('--with-petsc-arch', action='store', default='linux-intel-cc', dest='petsc_arch', help='Petsc Arch.')
   opt.add_option('--with-hdf5', action='store_true', default=False, dest='hdf5_enabled', help='Build with HDF5')
@@ -877,7 +878,10 @@ stringstream message; message << "Hello"; return 0;
       conf.define('HAVE_VTK', 1)
 
   # }}}
-  config_vtk()
+  if conf.options.without_vtk:
+    conf.msg('VTK', 'not used: native .vtu writer', color='YELLOW')
+  else:
+    config_vtk()
 
 
   # {{{ SIP

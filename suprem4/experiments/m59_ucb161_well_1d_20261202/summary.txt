@@ -1,5 +1,0 @@
-L=2.0 process start 15:13
-L=0.4 process start 15:13
-L=0.4 process done 15:35: pmos: PASS 16 checkpoints, 1324 s 
-L=2.0 process done 15:43: pmos: PASS 16 checkpoints, 1778 s 
-L=2.0 done 16:59: "Vt_vs_Vbs_V":{"0":-0.604,"1":-0.855,"3":-1.156}, "gamma1":-0.55,"gamma2":-0.516,

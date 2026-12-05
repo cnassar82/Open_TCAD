@@ -68,7 +68,7 @@ def compare(repo, baseline, candidate, area_tol, bbox_tol, sol_tol):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--deck-dir", type=Path, default=Path("/home/chris/Open_TCAD/decks/rit_pmos"))
+    parser.add_argument("--deck-dir", type=Path, default=Path(__file__).resolve().parents[2] / "decks/rit_pmos150")
     parser.add_argument("--spacings", nargs="+", default=["0.0005", "0.0006"])
     parser.add_argument("--before", default="#Pattern Gate Oxide Region",
                         help="comment/marker in the deck before which the layered remesh is inserted")

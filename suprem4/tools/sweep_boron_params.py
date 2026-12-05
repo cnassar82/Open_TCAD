@@ -214,7 +214,7 @@ def main(argv):
     p.add_argument("--deck", type=Path, required=True,
                    help="SUPREM deck (.in) to base the sweep on")
     p.add_argument("--binary", type=Path,
-                   default=Path("/home/chris/Open_TCAD/suprem4/bin/suprem4"),
+                   default=Path(__file__).resolve().parents[1] / "tools/launch_suprem4.sh",
                    help="SUPREM binary; the script will auto-prefer bin/remesh "
                         "when the deck contains a `# remesh` marker")
     p.add_argument("--dix0", default="",

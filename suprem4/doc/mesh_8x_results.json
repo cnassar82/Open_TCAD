@@ -3,7 +3,7 @@
     "case": "points_8x",
     "spacing_scale": 0.3535533905932738,
     "baseline_points": 9815,
-    "binary": "/home/chris/Open_TCAD/suprem4/build/native64_2r55t88h/src/suprem4",
+    "binary": "suprem4/build/native64_2r55t88h/src/suprem4",
     "elapsed_seconds": 2496.3151943420526,
     "initial_points": 79900,
     "returncode": 0,

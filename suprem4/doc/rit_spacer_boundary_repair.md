@@ -281,7 +281,7 @@ now rejects reported runtime sanitizer errors even if the process exits 0.
 
 ## Reproduction
 
-From `/home/chris/Open_TCAD`:
+From `<repo-root>`:
 
 ```sh
 python3 suprem4/tools/build_native64.py --ordering amd --jobs 4

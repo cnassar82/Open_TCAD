@@ -41,6 +41,8 @@ class MeshBase;
 
 #ifdef HAVE_VTK
 class vtkUnstructuredGrid;
+#else
+#include "vtk_native.h"
 #endif
 
 
@@ -101,7 +103,7 @@ private:
    */
   void _smooth_numerical_error(std::map<unsigned int, float> &, float tol);
 
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
   /**
    * write the nodes from the mesh into a vtkUnstructuredGrid
    */
@@ -189,7 +191,7 @@ VTKIO::VTKIO (SimulationSystem& system) :
     FieldInput<SimulationSystem> (system),
     FieldOutput<SimulationSystem> (system)
 {
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
   _vtk_grid = NULL;
 #endif
 }
@@ -200,7 +202,7 @@ inline
 VTKIO::VTKIO (const SimulationSystem& system) :
     FieldOutput<SimulationSystem>(system)
 {
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
   _vtk_grid = NULL;
 #endif
 }

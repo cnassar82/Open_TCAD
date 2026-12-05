@@ -105,7 +105,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("deck", type=Path)
     parser.add_argument("--before", required=True, help="insert remesh before the first deck line containing this text")
-    parser.add_argument("--binary", type=Path, default=Path("/home/chris/Open_TCAD/suprem4/bin/suprem4"))
+    parser.add_argument("--binary", type=Path, default=Path(__file__).resolve().parents[1] / "tools/launch_suprem4.sh")
     parser.add_argument("--work-dir", type=Path, help="directory for generated decks, structures, and logs")
     parser.add_argument("--gmsh", default="gmsh")
     parser.add_argument("--gmsh-timeout", type=float, default=60.0)

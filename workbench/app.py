@@ -52,7 +52,7 @@ def project_title(path):
         return json.loads(path.read_text(encoding="utf-8")).get("title") or path.parent.name
     except (OSError, ValueError):
         return path.parent.name
-SAMPLE = DECKS / "diode/my_diode.in"
+SAMPLE = Path(__file__).with_name("templates") / "starter.in"   # the deck shown at start-up
 VIEWER = ROOT / "suprem_viewer/suprem_viewer.py"
 PLOT_FILES = {".csv", ".tsv", ".dat"}
 MESH_FILES = {".str", ".vtu"}
@@ -122,7 +122,7 @@ class Workbench:
         self.build()
         self.load_history()
         self.populate_library()
-        self.set_deck(SAMPLE, SAMPLE.read_text(encoding="utf-8"))
+        self.set_deck(None, SAMPLE.read_text(encoding="utf-8"), engine="SUPREM4")   # untitled: save asks where
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.bind("<Control-o>", lambda _: self.open_deck())
         self.root.bind("<Control-s>", lambda _: self.save_deck())
@@ -662,7 +662,7 @@ class Workbench:
             if engine == "SUPREM4":
                 starter = SAMPLE.read_text(encoding="utf-8").replace("time=60", "time={{anneal=60}}")
             else:
-                source = (DECKS / "diode/diode_iv.inp").read_text(encoding="utf-8")
+                source = SAMPLE.with_name("starter_genius.inp").read_text(encoding="utf-8")
                 forward, _, _ = source.partition("EXPORT  VTKFile=diode_forward.vtu")
                 starter = "\n".join(line for line in forward.splitlines()
                                     if "reverse_iv" not in line and "diode_reverse" not in line)

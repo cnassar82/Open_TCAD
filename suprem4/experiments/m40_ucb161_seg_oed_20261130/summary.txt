@@ -1,6 +1,0 @@
-process 18:58: nmos: PASS 16 checkpoints, 2555 s pmos: PASS 16 checkpoints, 1844 s 
-nmos sweeps started 18:59
-pmos sweeps started 18:59
-nmos done 19:43
-pmos done 19:47
-all done 19:47

@@ -6,8 +6,8 @@
 #   tools/run_m1_nightly.sh BUILD_DIR CORE_BUILD OUT [DECK_DIR]
 set -u
 B=$(realpath "$1"); C=$(realpath "$2"); OUT=$(realpath -m "$3")
-DECKS=${4:-/home/chris/Open_TCAD/decks/subcmos2014}
 S=$(cd "$(dirname "$0")/.." && pwd)
+DECKS=${4:-$S/../decks/subcmos2014}
 mkdir -p "$OUT"
 export TMPDIR=$S/build/tmp
 python3 "$S/tools/core_corpus.py" run --core "$C" --jobs 4 > "$OUT/corpus.txt" 2>&1; echo "corpus exit $?" | tee -a "$OUT/summary.txt"

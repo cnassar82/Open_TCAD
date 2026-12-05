@@ -115,7 +115,7 @@ int geometry_core_enabled(void)
 {
     const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     const char *all = getenv("SUPREM4_CORE_ALL_MODELS");
-    if (!(e && *e && strcmp(e, "0") != 0)) return 0;
+    if (mode != TWOD || !(e && *e && strcmp(e, "0") != 0)) return 0;
     /* Only the oxidation models the core was validated for (M0: compress,
      * viscous).  Under the vertical model it replaced SUPREM's grid_add and
      * node removal unvalidated and changed the RIT devices (Vt by 60-90 mV,
@@ -443,7 +443,7 @@ static double rg_hmax = 0.5, rg_scale = 1.0, rg_decades = 0.25, rg_hgrad = 1.3, 
 void geometry_core_auto_regrid(const char *why, double coarsen)
 {
     const char *e = getenv("SUPREM4_GEOMETRY_CORE");
-    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
+    if (mode != TWOD || !(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     regrid_now(coarsen, why);
 }
 /* Material-aware regrid after thin-film barrier layering: replaces the legacy
@@ -453,7 +453,7 @@ void geometry_core_auto_regrid(const char *why, double coarsen)
 void geometry_core_thin_film_regrid(void)
 {
     const char *e = getenv("SUPREM4_GEOMETRY_CORE");
-    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
+    if (mode != TWOD || !(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(1);
     (void)regrid_now(0.0, "auto regrid (thin film)");
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);

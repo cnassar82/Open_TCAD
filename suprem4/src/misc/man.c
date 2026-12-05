@@ -35,7 +35,7 @@ struct par_str *param;
 {
     FILE *help, *more;
     char *s;
-    char filename[80];
+    char filename[1024];
     int c;
     char *dir;
 

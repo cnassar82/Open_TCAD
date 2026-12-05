@@ -1,0 +1,68 @@
+# Open TCAD
+
+**Open TCAD** is a desktop semiconductor process and device simulation suite built around the **Open TCAD Workbench** GUI, uniting an extensively modernized 64-bit **SUPREM-IV** process simulator with the **Genius** finite-volume device simulator.
+
+Design a CMOS process once from a GDS layout and a single mask-driven process deck, simulate every transistor and test structure from the workbench, run I–V and quasi-static C–V device sweeps, extract parameters ($V_t$, $S$, DIBL, $\gamma$, $I_{\text{on}}/I_{\text{off}}$, $R_s$, $X_j$, $t_{\text{ox}}$), and build self-contained HTML engineering reports comparing simulation against reference data.
+
+---
+
+## Quick Start
+
+### Option A — Docker (any OS, runs in your browser)
+
+```bash
+docker build -t open-tcad:0.1 .
+docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
+```
+
+Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser.
+
+### Option B — Native Linux install (Ubuntu 24.04/26.04, Debian 12+, Fedora 41+)
+
+```bash
+git clone https://github.com/cnassar82/Open_TCAD.git
+cd Open_TCAD
+./install.sh --prefix "$HOME/open-tcad" --deps install
+~/open-tcad/bin/tcad-workbench
+```
+
+See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troubleshooting.
+
+### First run in the Workbench
+
+1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
+2. Choose **Examples** and open one of the four shipped technology projects (for example, **RIT Advanced CMOS 2014**).
+3. Click **Devices** to inspect the GDS cells and 2D cut lines.
+4. Click **Run** to execute the process flow and electrical tests.
+5. Open **DOE results → Build project report** to generate a self-contained HTML report.
+
+---
+
+## Shipped Example Technology Flows
+
+All four examples are **single mask-driven process decks** (`process.in` + GDS layout + workbench project) — NMOS, PMOS, multiple gate lengths, and test monitors are rendered automatically from one deck:
+
+| Example | Technology | Devices | Reference Data |
+|---|---|---|---|
+| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | $L = 10, 20, 40\,\mu\text{m}$ | Measured Nanospec $t_{\text{ox}}$, 4-pt $R_s$, measured $I_D$–$V_D$ / $I_D$–$V_G$ (p. 76), RIT Athena profile |
+| **RIT Sub-CMOS 2014** (`decks/subcmos2014`) | 1.0 µm twin-well LOCOS CMOS | NMOS & PMOS ($L = 1.0, 2.0\,\mu\text{m}$) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly $R_s$ |
+| **RIT Advanced CMOS 2014** (`decks/advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS ($L = 0.50, 0.40, 0.35\,\mu\text{m}$) | Digitized RIT Athena doping profiles & Atlas $I_D$–$V_G$ (pp. 47–49) |
+| **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS ($L = 0.4, 1.0, 2.0\,\mu\text{m}$), gate cap, S/D monitors | Measured SRP profiles, gate C–V, $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$, Table 8 |
+
+---
+
+## Key Capabilities
+
+- **Open TCAD Workbench:** Editor with process/electrical/contact wizards, GDS mask-cut **Devices** dialog, built-in structure and doping viewer (`.str` and `.vtu`), process & electrical measurement recipes, Design of Experiments (DOE) sweeps and analysis window, run watchdog limits, **Settings** dialog, and rich `#|` HTML report builder.
+- **Modernized 64-bit SUPREM-IV:** New C++ geometry & meshing core (`CDT` + `Mmg2d`), material-aware node-budget coarsening (`method max.points=...`), thin-film multi-layer mesh enforcement, AMD ordering + UMFPACK finite-element solver, native continuous `diffuse` temperature ramps (`t.final`, `t.rate`, `max.dtemp`), dual-Pearson and tilted implant tables, reversible `{311}` TED, activation kinetics (`act.tau.0/E`, `act.poly`), phosphorus interface trapping, and calibrated 2026 physics defaults (`calibrated_2026.mod`).
+- **Modernized Genius:** Builds cleanly on modern Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15), includes a built-in native `.vtu` writer (no VTK 5.8 dependency required), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift.
+
+---
+
+## Documentation
+
+- **Full Manual:** `docs/` (build locally with MkDocs or see `docs/open-tcad-manual.pdf` in the release assets).
+- **Installation Guide:** [INSTALL.md](INSTALL.md)
+- **Changes since upstream SUPREM-IV.GS & Genius 1.7.4:** [CHANGELOG.md](CHANGELOG.md)
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Licensing & Third-Party Notices:** [LICENSE](LICENSE) and [NOTICE](NOTICE)

@@ -53,6 +53,8 @@
 #include "vtkFloatArray.h"
 #include "vtkPointData.h"
 
+#else
+#include "vtk_native.h"
 #endif //HAVE_VTK
 
 using PhysicalUnit::s;
@@ -66,7 +68,7 @@ using PhysicalUnit::J;
 using PhysicalUnit::kg;
 using PhysicalUnit::Pa;
 
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
 class VTKIO::XMLUnstructuredGridWriter : public vtkXMLUnstructuredGridWriter
 {
 protected:
@@ -75,7 +77,7 @@ protected:
 
   virtual int WriteHeader()
   {
-    ostream& os = *(this->Stream);
+    std::ostream& os = *(this->Stream);
     os << _header;
 
     return vtkXMLUnstructuredGridWriter::WriteHeader();
@@ -96,7 +98,7 @@ private:
 #endif
 
 // private functions
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
 
 
 inline vtkIdType elem_type_vtk(const Elem * elem)
@@ -1310,7 +1312,7 @@ void VTKIO::write (const std::string& name)
   // vtk file extension have a ".vtu" format?
   if(name.rfind(".vtu") < name.size())
   {
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
     // use vtk library routine to export mesh and solution as base64 binary file
     _vtk_grid = vtkUnstructuredGrid::New();
 

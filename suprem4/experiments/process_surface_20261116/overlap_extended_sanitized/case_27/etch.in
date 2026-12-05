@@ -1,5 +1,0 @@
-option quiet
-structure infile=changed.str
-etch oxide dry thick=0.5
-structure outfile=etched.str
-quit

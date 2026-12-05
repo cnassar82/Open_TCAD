@@ -259,7 +259,7 @@ int diffuse( char *par, struct par_str *param )
 		char cmd[200];
 		/* any oxide model: etch and deposit use the core whenever it is on */
 		const char *mode_nd = suprem_option("SUPREM4_NATIVE_DEPOSIT");
-		const int core_on = core && *core && strcmp(core, "0") != 0;
+		const int core_on = (mode == TWOD) && core && *core && strcmp(core, "0") != 0;
 		/* native film no thinner than twice the core's event size (2026-11-29,
 		 * SUPREM4_NATIVE_MIN_UM, default 0.002 um with the core): a 10 A film (the
 		 * modelrc "initial") equals the event size, so the core saw pinches and

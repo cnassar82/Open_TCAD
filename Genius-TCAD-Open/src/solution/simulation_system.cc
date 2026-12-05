@@ -1510,7 +1510,7 @@ void SimulationSystem::export_vtk(const std::string& filename, bool ascii) const
 {
   if(!ascii)
   {
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)
     std::string file_name = filename;
     // preprocess vtk file extension to make sure it has a ".vtu" format
     if (file_name.rfind(".vtu") > file_name.size())
@@ -1568,7 +1568,7 @@ void SimulationSystem::export_vtk(const std::string& filename, bool ascii) const
 
 void SimulationSystem::export_vtk2(const std::string& filename, const std::vector<std::string> & variables) const
 {
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)
     std::string file_name = filename;
     // preprocess vtk file extension to make sure it has a ".vtu" format
     if (file_name.rfind(".vtu") > file_name.size())

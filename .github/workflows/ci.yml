@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main, release/*]
+  pull_request:
+    branches: [main, release/*]
+
+jobs:
+  docker-and-quick-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Open TCAD Docker image (includes tcad-selftest)
+        run: docker build --build-arg JOBS=4 -t open-tcad:ci .
+
+      - name: Run quick verification suite inside container
+        run: |
+          docker run --rm --entrypoint bash -v "${{ github.workspace }}:/src" open-tcad:ci -lc '
+            /src/tests/run_all.sh --quick --prefix /opt/open-tcad
+          '

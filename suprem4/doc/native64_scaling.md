@@ -105,7 +105,7 @@ all five boundary vertices, tested from every cyclic starting vertex.
 ## Validation
 
 Validated accelerated executable:
-`/home/chris/Open_TCAD/suprem4/build/validated-native64/src/suprem4`
+`suprem4/build/validated-native64/src/suprem4`
 (points to `native64_2r55t88h`). The final legacy-ordering comparison build is
 `suprem4/build/native64_s0_rs198/src/suprem4`.
 

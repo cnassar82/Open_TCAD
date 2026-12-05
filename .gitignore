@@ -24,6 +24,7 @@ Makefile.in
 *.str
 *.vtu
 *.dat
+!decks/*/resist_top.dat
 *.csv
 *.bin
 *.tif
@@ -33,15 +34,22 @@ tmp/
 
 # Compiled simulator binaries (build outputs live under build/)
 suprem4/src/suprem4
+suprem4/src/keyread/keyread
 
 ParaView-6.1.0-MPI-Linux-Python3.12-x86_64/
 
-# Genius build helpers are sources, not build outputs (its waf script needs them)
+# Genius build helpers and runtime scripts are sources, not build outputs (its waf script needs them)
 !Genius-TCAD-Open/build/
 Genius-TCAD-Open/build/*
 !Genius-TCAD-Open/build/myflex.py
 !Genius-TCAD-Open/build/mybison.py
 !Genius-TCAD-Open/build/siptool.py
+!Genius-TCAD-Open/bin/
+Genius-TCAD-Open/bin/*
+!Genius-TCAD-Open/bin/GeniusCtrl.py
+!Genius-TCAD-Open/bin/GeniusLib.py
+!Genius-TCAD-Open/bin/HTTPFE.py
+!Genius-TCAD-Open/bin/geniusd.py
 
 # waf unpack and lock files
 .waf3-*/
@@ -53,3 +61,5 @@ suprem4/experiments/
 Genius-TCAD-Open/home/
 output/
 literature/
+docs/open-tcad-manual.pdf
+site/

@@ -83,7 +83,7 @@ subtracting large shoelace terms.
 Run from the workspace root:
 
 ```sh
-cd /home/chris/Open_TCAD
+cd <repo-root>
 python3 suprem4/tools/build_native64.py --ordering amd --jobs 4
 ```
 

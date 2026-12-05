@@ -86,8 +86,8 @@ def compare_files(compare_tool, baseline, candidate, area_rel_tol, bbox_abs_tol)
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--deck-dir", type=Path, default=Path("/home/chris/Open_TCAD/decks/rit_pmos"))
-    parser.add_argument("--binary", type=Path, default=Path("/home/chris/Open_TCAD/suprem4/bin/suprem4"))
+    parser.add_argument("--deck-dir", type=Path, default=Path(__file__).resolve().parents[2] / "decks/rit_pmos150")
+    parser.add_argument("--binary", type=Path, default=Path(__file__).resolve().parents[1] / "tools/launch_suprem4.sh")
     parser.add_argument("--spacings", nargs="+", default=["0.0005", "0.0006"])
     parser.add_argument("--keep", action="store_true", help="keep temporary output directory")
     parser.add_argument("--mesh-diag", action="store_true", help="enable SUPREM4_MESH_DIAG")

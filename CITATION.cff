@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "Open TCAD: Modernized SUPREM-IV, Genius, and Desktop TCAD Workbench"
+message: "If you use Open TCAD in your research or teaching, please cite it using this metadata."
+type: software
+version: "0.1.0"
+date-released: "2026-12-04"
+repository-code: "https://github.com/cnassar82/Open_TCAD"
+license: GPL-3.0
+authors:
+  - family-names: Nassar
+    given-names: Chris
+keywords:
+  - TCAD
+  - semiconductor process simulation
+  - semiconductor device simulation
+  - SUPREM-IV
+  - Genius
+  - CMOS
+  - MOSFET

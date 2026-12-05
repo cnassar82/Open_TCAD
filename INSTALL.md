@@ -1,0 +1,137 @@
+# Installing Open TCAD
+
+Open TCAD is built around the **Open TCAD Workbench** (`tcad-workbench`), a desktop GUI that drives the SUPREM-IV process simulator and the Genius device simulator. Choose one of the three installation paths below.
+
+---
+
+## Option 1: Docker (fastest, works on Linux, macOS, and Windows)
+
+Build the image from the repository root:
+
+```bash
+docker build -t open-tcad:0.1 .
+```
+
+Start the workbench in a browser (no local X server needed):
+
+```bash
+docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
+```
+
+Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser, then choose **Examples** in the workbench menu to open one of the four shipped technology flows.
+
+On Linux, you can also forward your native X11 display instead of using noVNC:
+
+```bash
+xhost +local:docker
+docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
+    -v "$PWD:/work" open-tcad:0.1
+```
+
+---
+
+## Option 2: Automated source install (`install.sh`)
+
+Supported distributions: **Ubuntu 24.04 / 26.04**, **Debian 12+**, and **Fedora 41+**.
+
+```bash
+git clone https://github.com/cnassar82/Open_TCAD.git
+cd Open_TCAD
+./install.sh --prefix "$HOME/open-tcad" --deps install
+```
+
+What `install.sh` does:
+
+1. Installs system build and runtime dependencies (use `--deps print` to review the package command first, or `--deps skip` if already installed).
+2. Compiles **SUPREM-IV** (native 64-bit, geometry core, AMD ordering, UMFPACK finite-element solver) and installs its launcher and data files into `PREFIX/share/open-tcad/suprem4/`.
+3. Compiles **Genius** against the distribution's PETSc, OpenMPI, and CGNS packages, using the built-in native `.vtu` writer (no VTK 5.8 build required).
+4. Creates `PREFIX/venv` with the Python packages from `requirements.txt`, installs `PREFIX/bin/tcad-workbench`, and registers an **Open TCAD Workbench** desktop application entry (`~/.local/share/applications/open-tcad.desktop`).
+5. Runs `tcad-selftest` to verify SUPREM-IV, mask-deck rendering, and Genius end to end.
+
+Useful flags:
+
+| Flag | Purpose |
+|---|---|
+| `--prefix DIR` | Installation prefix (default: `~/open-tcad`) |
+| `--jobs N` | Parallel compile jobs (default: CPU core count) |
+| `--deps print\|install\|skip` | Print package command, install automatically, or skip |
+| `--no-genius` | Skip building Genius (process simulation only) |
+| `--no-workbench` | Skip creating the Python venv and desktop entry |
+| `--with-vtk DIR` | Link Genius against an existing VTK 5.x installation instead of the native `.vtu` writer |
+| `--no-desktop` | Skip writing the `.desktop` launcher |
+| `--no-selftest` | Skip the post-install verification run |
+
+After installation finishes, launch the workbench from your desktop application menu (**Open TCAD Workbench**) or from a shell:
+
+```bash
+~/open-tcad/bin/tcad-workbench
+```
+
+---
+
+## Option 3: Manual build from source
+
+### 1. System dependencies
+
+**Ubuntu 24.04 / 26.04 or Debian 12:**
+
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+    build-essential gfortran cmake flex bison libsuitesparse-dev \
+    python3 python3-venv python3-tk python3-dev \
+    libopenmpi-dev openmpi-bin libpetsc-real-dev libcgns-dev \
+    libhdf5-openmpi-dev poppler-utils xdg-utils
+```
+
+**Fedora 41+:**
+
+```bash
+sudo dnf install -y \
+    gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel \
+    python3 python3-tkinter python3-devel \
+    openmpi-devel petsc-openmpi-devel cgnslib-devel \
+    hdf5-openmpi-devel poppler-utils xdg-utils
+```
+
+### 2. Build SUPREM-IV
+
+```bash
+python3 suprem4/tools/build_native64.py --jobs "$(nproc)"
+```
+
+This compiles the geometry core (`suprem4/core`), the keyfile compiler (`keyread`), and the 64-bit `suprem4` binary, and links `suprem4/build/latest` to the result.
+
+### 3. Build Genius
+
+Find your PETSc directory (on Ubuntu/Debian: `/usr/lib/petscdir/petsc3.*/x86_64-linux-gnu-real`; on Fedora: `/usr/lib64/openmpi` or `$PETSC_DIR`):
+
+```bash
+cd Genius-TCAD-Open
+python3 ./waf configure \
+    --prefix="$HOME/open-tcad/lib/genius" \
+    --with-petsc-dir="$PETSC_DIR" \
+    --with-petsc-arch=. \
+    --without-vtk
+python3 ./waf build install -j"$(nproc)"
+cd ..
+```
+
+### 4. Set up the workbench Python environment
+
+```bash
+python3 -m venv --system-site-packages "$HOME/open-tcad/venv"
+"$HOME/open-tcad/venv/bin/pip" install -r requirements.txt
+"$HOME/open-tcad/venv/bin/python" workbench/app.py
+```
+
+When running directly from a source checkout, open **Settings** in the workbench if you want to point to a custom SUPREM-IV or Genius location; otherwise the workbench locates them automatically.
+
+---
+
+## Troubleshooting
+
+- **PETSc / OpenMPI mismatch:** On Debian/Ubuntu, ensure `libpetsc-real-dev` (real scalar build, not complex) is installed and matches your `openmpi` version. If `install.sh` cannot auto-detect PETSc, set `PETSC_DIR=/path/to/petsc` before running `./install.sh`.
+- **Genius runtime MPI warnings in containers or headless sessions:** OpenMPI's hwloc OpenGL probe can warn when no GPU display is attached; the workbench sets `HWLOC_COMPONENTS=-gl` automatically.
+- **Tk fonts look blocky or tiny on HiDPI displays:** Ensure your distribution's Tk is built with Xft font rendering (standard on Ubuntu 24.04+, Debian 12+, Fedora 41+). Adjust UI scaling inside **Settings → UI scale** (or set `TCAD_UI_SCALE=1.25` before launch).
+- **Optional external 3D/2D visualization (ParaView):** The workbench includes a built-in structure viewer for `.str` and `.vtu` files. If you also want to inspect Genius `.vtu` or `.cgns` meshes in ParaView, download ParaView separately from [paraview.org](https://www.paraview.org/download/) — it is not bundled with Open TCAD.

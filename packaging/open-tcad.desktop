@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Open TCAD Workbench
+GenericName=Semiconductor process and device simulation
+Comment=Build, run and report SUPREM-IV process and Genius device simulations
+Exec=@PREFIX@/bin/tcad-workbench
+Icon=@PREFIX@/share/open-tcad/icons/open-tcad.svg
+Terminal=false
+Categories=Science;Engineering;Electronics;

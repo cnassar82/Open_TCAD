@@ -1,0 +1,36 @@
+site_name: Open TCAD Manual
+site_description: Desktop Semiconductor Process and Device Simulation Suite (Workbench, SUPREM-IV, and Genius)
+site_url: https://cnassar82.github.io/Open_TCAD/
+repo_url: https://github.com/cnassar82/Open_TCAD
+repo_name: cnassar82/Open_TCAD
+docs_dir: docs
+site_dir: site
+strict: true
+
+theme:
+  name: readthedocs
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - fenced_code
+
+nav:
+  - Home: index.md
+  - What's New: whats-new.md
+  - Installation: installation.md
+  - Getting Started: getting-started.md
+  - Workbench Guide: workbench.md
+  - Process Modeling: process-modeling.md
+  - Mask-Driven Decks: mask-decks.md
+  - Device Simulation: device-simulation.md
+  - Example Flows: examples.md
+  - Model Validation: validation.md
+  - Troubleshooting & Limitations: troubleshooting.md
+  - Reference:
+      - SUPREM-IV Command Reference: reference/commands.md
+      - Settings & Advanced Options: reference/settings.md
+      - Appendix — Direct Simulator Invocation: reference/cli-appendix.md
+      - Licenses & Developer Notes: reference/licenses.md

@@ -1,9 +1,0 @@
-def build(bld):
-  bld.objects( source    = bld.path.ant_glob('*.c'),
-                includes  = '. ../../..',
-                features  = 'c',
-                use       = 'opt',
-                target    = 'klu_objs',
-             )
-  bld.contrib_objs.append('klu_objs')
-

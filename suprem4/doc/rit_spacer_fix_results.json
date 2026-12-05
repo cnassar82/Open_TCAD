@@ -2,7 +2,7 @@
   "date": "2026-11-14",
   "scope": "RIT NMOS spacer boundary repair",
   "overall_rit_cmos_accepted": false,
-  "candidate": "/home/chris/Open_TCAD/suprem4/build/native64_mnxbw7bf/src/suprem4",
+  "candidate": "suprem4/build/native64_mnxbw7bf/src/suprem4",
   "binary_sha256": "4348b0446e0c073374d5eac6aa6ea013b183feb034900355f2edede28d1cdb02",
   "build_manifest_sha256": "c6507ae146722b6573a99be306d5797f24d80c37fde4b870be7ae894aee6fe56",
   "data_sha256": {
@@ -16,7 +16,7 @@
     "Expose formerly covered interfaces only after assembled mesh adjacency establishes that no solid neighbor remains"
   ],
   "replay": {
-    "binary": "/home/chris/Open_TCAD/suprem4/build/native64_mnxbw7bf/src/suprem4",
+    "binary": "suprem4/build/native64_mnxbw7bf/src/suprem4",
     "binary_sha256": "4348b0446e0c073374d5eac6aa6ea013b183feb034900355f2edede28d1cdb02",
     "fixture_sha256": "06f0e640fbe652c274905f3b22690ee032342b0e84b17fd1655a94fbddc1c38e",
     "deck_sha256": "b5f726c4cebe01c7299e78fa5aaf18c4690fd695d8ea09996f89e2f7d5d840ad",
@@ -228,7 +228,7 @@
         "build_manifest_sha256": "c6507ae146722b6573a99be306d5797f24d80c37fde4b870be7ae894aee6fe56"
       },
       "resumed_from": {
-        "folder": "/home/chris/Open_TCAD/decks/subcmos2014/results/exposure_rebuilt",
+        "folder": "decks/subcmos2014/results/exposure_rebuilt",
         "after": "ldd"
       }
     },
@@ -249,7 +249,7 @@
         "build_manifest_sha256": "c6507ae146722b6573a99be306d5797f24d80c37fde4b870be7ae894aee6fe56"
       },
       "resumed_from": {
-        "folder": "/home/chris/Open_TCAD/decks/subcmos2014/results/exposure_rebuilt",
+        "folder": "decks/subcmos2014/results/exposure_rebuilt",
         "after": "ldd"
       }
     }
@@ -270,7 +270,7 @@
     {
       "case": "locos",
       "variant": "baseline",
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_mnxbw7bf/src/suprem4",
+      "binary": "suprem4/build/native64_mnxbw7bf/src/suprem4",
       "spacing_scale": 1,
       "mask_shift_um": 0,
       "returncode": 0,
@@ -355,7 +355,7 @@
     {
       "case": "sti",
       "variant": "baseline",
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_mnxbw7bf/src/suprem4",
+      "binary": "suprem4/build/native64_mnxbw7bf/src/suprem4",
       "spacing_scale": 1,
       "mask_shift_um": 0,
       "returncode": 0,
@@ -443,7 +443,7 @@
     {
       "case": "sti_rounded",
       "variant": "baseline",
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_mnxbw7bf/src/suprem4",
+      "binary": "suprem4/build/native64_mnxbw7bf/src/suprem4",
       "spacing_scale": 1,
       "mask_shift_um": 0,
       "returncode": 0,
@@ -531,7 +531,7 @@
   ],
   "full_engine_sanitizer": {
     "status": "FAIL",
-    "binary": "/home/chris/Open_TCAD/suprem4/build/native64_7m3jq8sa/src/suprem4",
+    "binary": "suprem4/build/native64_7m3jq8sa/src/suprem4",
     "diagnosis": "Existing startup bounds violation at misc/read.c:58: read_list(&(cards[-1]), fd). Stops before geometry operations.",
     "result": "/tmp/rit_nmos_spacer_tyhdaxdz/result.json",
     "leak_detection": false

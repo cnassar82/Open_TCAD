@@ -20,16 +20,15 @@ implementation choice for our analytic operations, not the only valid architectu
 
 ## Findings from other packages
 
-### FLOOXS: compute geometry, then generate its mesh
+### Academic level-set process simulators: compute geometry, then generate its mesh
 
-The University of Florida process tutorial describes level-set structure updates
+Published academic process-simulation tutorials describe level-set structure updates
 followed by generation of a new mesh. Deposition exposes separate level-set
 spacing and geometric tolerance controls; diffusion then operates on the finite
-element grid. It also declares whether a solution variable may be negative.
+element grid. They also declare whether a solution variable may be negative.
 This is a close process-simulation reference for SUPREM's replacement architecture.
-The tutorial does not document the conservative transfer implementation or prove
-positivity of its transient algorithm. A negative-variable declaration is not
-that proof. [FLOOXS process tutorial](https://www.flooxs.ece.ufl.edu/index.php/Process_Tutorial)
+Those descriptions do not prove conservative transfer or positivity of the transient
+algorithm; a negative-variable declaration alone is not that proof.
 
 **Application here — recommendation:** stop making the current triangle boundary
 our sole record of what deposition constructed. Give geometric operations their

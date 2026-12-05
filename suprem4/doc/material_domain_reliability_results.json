@@ -270,7 +270,7 @@
       "result": "decks/subcmos2014/results/astra_final_ild/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_l3ozbabw/src/suprem4",
+      "binary": "suprem4/build/native64_l3ozbabw/src/suprem4",
       "binary_sha256": "150952287055d9d1345e588f7b09b0aa77b82969326b70a87fcefccf832e6e11",
       "errors": [],
       "result_sha256": "f7f5bba063af34cae21ae0f3f1e797b2d15ea7de90d4c5b9b569de2e88268648"
@@ -280,7 +280,7 @@
       "result": "decks/subcmos2014/results/astra_final_ild_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_92cvoyp7/src/suprem4",
+      "binary": "suprem4/build/native64_92cvoyp7/src/suprem4",
       "binary_sha256": "cd4266b40cc7e3d0df687f289087db5d04cbe21c159fe8a7177012556e25582c",
       "errors": [],
       "result_sha256": "088f179a1afec87043ca61122422e0973f7fbcd422c4d79441ae19e9ead27dc4"
@@ -290,7 +290,7 @@
       "result": "decks/subcmos2014/results/astra_final_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_92cvoyp7/src/suprem4",
+      "binary": "suprem4/build/native64_92cvoyp7/src/suprem4",
       "binary_sha256": "cd4266b40cc7e3d0df687f289087db5d04cbe21c159fe8a7177012556e25582c",
       "errors": [],
       "result_sha256": "481a7fc97e4b9b5914b0a0058353c3be08897268ffe3085e2c57749a342aa75d"
@@ -301,7 +301,7 @@
       "passed": true,
       "returncode": 0,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_l3ozbabw/src/suprem4",
+      "binary": "suprem4/build/native64_l3ozbabw/src/suprem4",
       "elapsed_seconds": 167.87901195697486,
       "provenance": {
         "runtime_options": {
@@ -327,7 +327,7 @@
       "result": "decks/subcmos2014/results/astra_regularized_spacer/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_g1_w161b/src/suprem4",
+      "binary": "suprem4/build/native64_g1_w161b/src/suprem4",
       "binary_sha256": "b673e5e0accdbbd6d82fd78a240c118c02ed0a65357ca3ba440f2cbcb8c36cf2",
       "errors": [],
       "result_sha256": "191a8f1d7d7d2de87bc743d426404dc020c9e9a6b9cee79da0178b106ac728ef"
@@ -337,7 +337,7 @@
       "result": "decks/subcmos2014/results/astra_regularized_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_0cid41sg/src/suprem4",
+      "binary": "suprem4/build/native64_0cid41sg/src/suprem4",
       "binary_sha256": "0a72331a3af19d69f939147e3db322ce42146c770938ba07fc1c794daeea8e4f",
       "errors": [],
       "result_sha256": "e6a7f33b3a1e562765fa88d66b3ccdde55f3e412ef0fa180be2f48737bbbc843"
@@ -347,7 +347,7 @@
       "result": "decks/subcmos2014/results/astra_domain_ild_float_grid/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_o54fuavs/src/suprem4",
+      "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
       "binary_sha256": "0a5d375e9ca641b98d76cff89aaedf22329e9c6b6d1d86686e33f6f873721609",
       "errors": [],
       "result_sha256": "bf74cb838b963e459c2e425c9f01681860828fa5789c7e4cab042338eda90345"
@@ -357,7 +357,7 @@
       "result": "decks/subcmos2014/results/astra_domain_ild_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_99j1uzl7/src/suprem4",
+      "binary": "suprem4/build/native64_99j1uzl7/src/suprem4",
       "binary_sha256": "8abf5a400a189c3c63719647d26ad978c88c67b74b01f75c18514f4f2b2c2135",
       "errors": [],
       "result_sha256": "7e1a169d9745938f86a7ec2d5c624084aa1a1f39b617902a65edd9af894f9899"
@@ -367,7 +367,7 @@
       "result": "decks/subcmos2014/results/astra_domain_spacer_float_grid/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_o54fuavs/src/suprem4",
+      "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
       "binary_sha256": "0a5d375e9ca641b98d76cff89aaedf22329e9c6b6d1d86686e33f6f873721609",
       "errors": [],
       "result_sha256": "ec6f3afa53ac2d51fbaa91f365d623859dba95dc51815eb99a0558ce4db60f51"
@@ -377,7 +377,7 @@
       "result": "decks/subcmos2014/results/astra_domain_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_99j1uzl7/src/suprem4",
+      "binary": "suprem4/build/native64_99j1uzl7/src/suprem4",
       "binary_sha256": "8abf5a400a189c3c63719647d26ad978c88c67b74b01f75c18514f4f2b2c2135",
       "errors": [],
       "result_sha256": "b0e4113ccd418c96adef82ddc22778c189a1e0c2951d9dc94b5c75b617ed3eb1"
@@ -388,7 +388,7 @@
       "passed": true,
       "returncode": 0,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_o54fuavs/src/suprem4",
+      "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
       "elapsed_seconds": 222.51856715977192,
       "provenance": {
         "runtime_options": {
@@ -414,7 +414,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_o54fuavs/src/suprem4",
+      "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
       "elapsed_seconds": 285.71882630093023,
       "provenance": {
         "runtime_options": {
@@ -433,11 +433,11 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/nmos/metal1.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "dee85ca02b0b206c77f161524369d1c7202ce7c6cce1848207b9cf5879cb663a"
     },
@@ -447,7 +447,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_o54fuavs/src/suprem4",
+      "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
       "elapsed_seconds": 186.30792761594057,
       "provenance": {
         "runtime_options": {
@@ -466,17 +466,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_fresh/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "c91193aff1ebe20b044caa333ffac51b0744081c80349bbc809e929e6f3acea3"
     },
@@ -486,7 +486,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_g_nbziet/src/suprem4",
+      "binary": "suprem4/build/native64_g_nbziet/src/suprem4",
       "elapsed_seconds": 78.41860366705805,
       "provenance": {
         "runtime_options": {
@@ -506,17 +506,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_domain_stable_angles/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/metal1.str'"
       ],
       "result_sha256": "cc77e58429843c0a83587b0218eb8bd4917f981bdcb212d2fb3a10b4f137f8d1"
     },
@@ -526,7 +526,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_pcg8tlho/src/suprem4",
+      "binary": "suprem4/build/native64_pcg8tlho/src/suprem4",
       "elapsed_seconds": 2.119931933004409,
       "provenance": {
         "runtime_options": {
@@ -546,11 +546,11 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/metal1.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/metal1.str'"
       ],
       "result_sha256": "20c5cf962a8efd5e564f1bf43a024e67c0c8a9f8d5ffdc89055f362541ed69a4"
     },
@@ -560,7 +560,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_c333l4_7/src/suprem4",
+      "binary": "suprem4/build/native64_c333l4_7/src/suprem4",
       "elapsed_seconds": 6.592399666085839,
       "provenance": {
         "runtime_options": {
@@ -578,9 +578,9 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_be_activation/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_be_activation/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_be_activation/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_activation/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_activation/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_activation/pmos/metal1.str'"
       ],
       "result_sha256": "9a8d524f4a88b05a0a6f78564574f4b5081a4347c3d0523972d44405fcca9743"
     },
@@ -590,7 +590,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_nnlthrtc/src/suprem4",
+      "binary": "suprem4/build/native64_nnlthrtc/src/suprem4",
       "elapsed_seconds": 3.875708790961653,
       "provenance": {
         "runtime_options": {
@@ -608,7 +608,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_be_error_diagnosis/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_error_diagnosis/pmos/annealed.str'"
       ],
       "result_sha256": "4481287b168561945e7d438965b61fc43b477427ab99c06759bf7d053eb009a7"
     },
@@ -618,7 +618,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_5yh90xtb/src/suprem4",
+      "binary": "suprem4/build/native64_5yh90xtb/src/suprem4",
       "elapsed_seconds": 124.38489922508597,
       "provenance": {
         "runtime_options": {
@@ -636,17 +636,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "01ece23b5b9ee7598a35b269c9d068ee43abcaf1160193c4e5ab2f263a7cf86e"
     },
@@ -656,7 +656,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_5yh90xtb/src/suprem4",
+      "binary": "suprem4/build/native64_5yh90xtb/src/suprem4",
       "elapsed_seconds": 30.461504101287574,
       "provenance": {
         "runtime_options": {
@@ -674,18 +674,18 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos_mask: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/locos_mask.str'",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_p1_fresh/nmos/metal1.str'"
+        "locos_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/locos_mask.str'",
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "b4ce5e0dc28f3970923a2fd44d68cfb7dc5e2d2b6b44680929a050d3f67748a7"
     },
@@ -695,7 +695,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_p0ssqzmd/src/suprem4",
+      "binary": "suprem4/build/native64_p0ssqzmd/src/suprem4",
       "elapsed_seconds": 84.72528514498845,
       "provenance": {
         "runtime_options": {
@@ -714,9 +714,9 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_velocity_history_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_velocity_history_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_velocity_history_continue/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_velocity_history_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_velocity_history_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_velocity_history_continue/pmos/metal1.str'"
       ],
       "result_sha256": "415ab405144c15287309517f0953e8ccddabccd4611e5d87acc0f574d9d46f0c"
     },
@@ -726,7 +726,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_06_jel3j/src/suprem4",
+      "binary": "suprem4/build/native64_06_jel3j/src/suprem4",
       "elapsed_seconds": 8.738150253891945,
       "provenance": {
         "binary_sha256": "22e3c9dd2a57e5b6141c65136a3f7211dd3f8703a5b39a00539c3e528bab09cc",
@@ -739,9 +739,9 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_finite_clip_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_finite_clip_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_finite_clip_continue/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_finite_clip_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_finite_clip_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_finite_clip_continue/pmos/metal1.str'"
       ],
       "result_sha256": "776e4c62dcc2561bd6d9af74510d487478bc72e8ddd918e6deaa5e16d38434da"
     },
@@ -751,7 +751,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_0o563h8b/src/suprem4",
+      "binary": "suprem4/build/native64_0o563h8b/src/suprem4",
       "elapsed_seconds": 0.8220143620856106,
       "provenance": {
         "binary_sha256": "7ab1627f7efe9a4018729b05dc60a6bfc424f0694f7963f8acd503dd08a371a0",
@@ -764,7 +764,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_activation_geometry/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_activation_geometry/pmos/annealed.str'"
       ],
       "result_sha256": "d8b8ec776e23442b88e94fb7e0df99265ed3f1ffaffe2a87e4c9082960cfacf4"
     },
@@ -773,7 +773,7 @@
       "result": "decks/subcmos2014/results/astra_finite_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_70li8k7h/src/suprem4",
+      "binary": "suprem4/build/native64_70li8k7h/src/suprem4",
       "binary_sha256": "890a191aec2a2ad3538d5dc888bb6e26a19cb51b022877bb977cca2d520eb8da",
       "errors": [],
       "result_sha256": "e30bbf75e099dbc30cbe232ff9f50f4d7ef85ee7aa21ec1119bfc929f2bbbcbf"
@@ -783,7 +783,7 @@
       "result": "decks/subcmos2014/results/astra_reflecting_control/result.json",
       "passed": false,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_0o563h8b/src/suprem4",
+      "binary": "suprem4/build/native64_0o563h8b/src/suprem4",
       "binary_sha256": "7ab1627f7efe9a4018729b05dc60a6bfc424f0694f7963f8acd503dd08a371a0",
       "errors": [
         "reflecting face left its prescribed plane: triangle 6817, face 1, [(0.0, 0.17533955542603508), (5.684342356405358e-17, 0.17376913092448376)]"
@@ -795,7 +795,7 @@
       "result": "decks/subcmos2014/results/astra_reflecting_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_70li8k7h/src/suprem4",
+      "binary": "suprem4/build/native64_70li8k7h/src/suprem4",
       "binary_sha256": "890a191aec2a2ad3538d5dc888bb6e26a19cb51b022877bb977cca2d520eb8da",
       "errors": [],
       "result_sha256": "ac22ebed76ededfc10aeae0156d0cf7bfcfc54533de6e94f0da1f4ca8465e293"
@@ -806,7 +806,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_yuj0z1w7/src/suprem4",
+      "binary": "suprem4/build/native64_yuj0z1w7/src/suprem4",
       "elapsed_seconds": 16.813410279341042,
       "provenance": {
         "binary_sha256": "eff2ab22c2267ede19384638495d57735c2b19f80fefca919c0984ec73162699",
@@ -819,17 +819,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/metal1.str'"
       ],
       "result_sha256": "5e80f99c4ceeca962ee1261356f32754bc68f529b7201a27ead9270d99779faf"
     },
@@ -839,7 +839,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_yuj0z1w7/src/suprem4",
+      "binary": "suprem4/build/native64_yuj0z1w7/src/suprem4",
       "elapsed_seconds": 187.40159105695784,
       "provenance": {
         "binary_sha256": "eff2ab22c2267ede19384638495d57735c2b19f80fefca919c0984ec73162699",
@@ -852,9 +852,9 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_from_wells/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_from_wells/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_from_wells/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_from_wells/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_from_wells/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_from_wells/pmos/metal1.str'"
       ],
       "result_sha256": "d920f5fb0c7e6b44d699ed2e561e5924249a9db368a2093f6ba4136fd7e40a98"
     },
@@ -864,7 +864,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_yuj0z1w7/src/suprem4",
+      "binary": "suprem4/build/native64_yuj0z1w7/src/suprem4",
       "elapsed_seconds": 269.0663577360101,
       "provenance": {
         "binary_sha256": "eff2ab22c2267ede19384638495d57735c2b19f80fefca919c0984ec73162699",
@@ -879,8 +879,8 @@
         "simulator reported a command or mesh error",
         "source_drain: wrong body polarity: {'boron_cm3': 2.98634623668903e+19, 'phosphorus_cm3': 1.2812370594476802e+20, 'net_donor_cm3': 9.826024357787773e+19}",
         "annealed: wrong body polarity: {'boron_cm3': 8.758907598405657e+19, 'phosphorus_cm3': 9.872638578171832e+19, 'net_donor_cm3': 1.1137309797661753e+19}",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_nmos/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/astra_tangent_nmos/nmos/metal1.str'"
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_nmos/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_nmos/nmos/metal1.str'"
       ],
       "result_sha256": "c5de18ad3b67b202909ac5e6702db862c9fd252ad384a221943b807da6f17301"
     },
@@ -889,7 +889,7 @@
       "result": "decks/subcmos2014/results/sol_side_boundary_pad_replay/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_n0paar46/src/suprem4",
+      "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
       "errors": [],
       "result_sha256": "7f1190ebf050957e455dfa76872e17df288caf316c2ada9c98fcdc9e860f1021"
@@ -899,7 +899,7 @@
       "result": "decks/subcmos2014/results/sol_side_boundary_pad_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_k8ofsow3/src/suprem4",
+      "binary": "suprem4/build/native64_k8ofsow3/src/suprem4",
       "binary_sha256": "6c0f7a3524baa915c1bb7a400cee3baa79d86630a5846bb4b22b16e6fa01f7fb",
       "errors": [],
       "result_sha256": "f9e0d33cbf67b80b2de5b5757518ca4ef399bd73456b8cfee9edafc9462f4782"
@@ -910,7 +910,7 @@
       "passed": true,
       "returncode": 0,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_n0paar46/src/suprem4",
+      "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "elapsed_seconds": 179.8805981078185,
       "provenance": {
         "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
@@ -930,7 +930,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_n0paar46/src/suprem4",
+      "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "elapsed_seconds": 471.8274847562425,
       "provenance": {
         "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
@@ -945,8 +945,8 @@
         "simulator reported a command or mesh error",
         "source_drain: wrong body polarity: {'boron_cm3': 2.838707573847356e+19, 'phosphorus_cm3': 1.2746993457973995e+20, 'net_donor_cm3': 9.908285884126639e+19}",
         "annealed: wrong body polarity: {'boron_cm3': 7.971807242252291e+19, 'phosphorus_cm3': 8.868097879129155e+19, 'net_donor_cm3': 8.962906368768639e+18}",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/nmos/metal1.str'"
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "47833a4bc26bd8dd614cf951245a4362767ab4bb4c5b72e8e2d552ee73df215e"
     },
@@ -956,7 +956,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_n0paar46/src/suprem4",
+      "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "elapsed_seconds": 209.88599833892658,
       "provenance": {
         "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
@@ -969,16 +969,16 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_fresh/pmos/metal1.str'"
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "f49a8dcd2f18f12fcd1109a2bec489a5d2a433aed358bbcf341869185e098416"
     },
@@ -988,7 +988,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_n0paar46/src/suprem4",
+      "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "elapsed_seconds": 5.731516906060278,
       "provenance": {
         "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
@@ -1001,7 +1001,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_side_boundary_threshold_control/pmos/threshold.str'"
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_threshold_control/pmos/threshold.str'"
       ],
       "result_sha256": "18bedff056f252acfd7e37298722ff744e5a551302ebe2d9ebe0bdd493799b51"
     },
@@ -1010,11 +1010,11 @@
       "result": "decks/subcmos2014/results/sol_kooi_back_pedal_control/result.json",
       "passed": false,
       "returncode": -6,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_n0paar46/src/suprem4",
+      "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
       "errors": [
         "simulator error",
-        "[Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_kooi_back_pedal_control/after.str'"
+        "[Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_kooi_back_pedal_control/after.str'"
       ],
       "result_sha256": "b84c76651d8674bd6eb2fe483b6ab388d5ece1428b20bbf95739343a15ef9450"
     },
@@ -1023,7 +1023,7 @@
       "result": "decks/subcmos2014/results/sol_kooi_back_pedal_fixed/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_6jztdvdl/src/suprem4",
+      "binary": "suprem4/build/native64_6jztdvdl/src/suprem4",
       "binary_sha256": "2963a8f0a616511a4397644fa20fb24a9f1aec9ecf93a2c63c26691702ad10cb",
       "errors": [],
       "result_sha256": "de37c176c442126832111ac208e4e4ed37c2de4be2a3e3373e3b87bae17b6427"
@@ -1033,7 +1033,7 @@
       "result": "decks/subcmos2014/results/sol_kooi_back_pedal_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_32q9_n2u/src/suprem4",
+      "binary": "suprem4/build/native64_32q9_n2u/src/suprem4",
       "binary_sha256": "60da6f8cd68e4c180c87229dc2e7ae4599b70884e6b9a280167f06e65185ce7f",
       "errors": [],
       "result_sha256": "ea17d73c037a46ce064c17bd9361b7d976b1050759217e6611688f1e8c6fe1f3"
@@ -1044,7 +1044,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_6jztdvdl/src/suprem4",
+      "binary": "suprem4/build/native64_6jztdvdl/src/suprem4",
       "elapsed_seconds": 82.83190756896511,
       "provenance": {
         "binary_sha256": "2963a8f0a616511a4397644fa20fb24a9f1aec9ecf93a2c63c26691702ad10cb",
@@ -1057,11 +1057,11 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/metal1.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/metal1.str'"
       ],
       "result_sha256": "dce153caf08e52ce6aab1dc5940cbacb469f50abac9d95c22ef30d5e26802f49"
     },
@@ -1071,7 +1071,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_6jztdvdl/src/suprem4",
+      "binary": "suprem4/build/native64_6jztdvdl/src/suprem4",
       "elapsed_seconds": 1.2172748898155987,
       "provenance": {
         "binary_sha256": "2963a8f0a616511a4397644fa20fb24a9f1aec9ecf93a2c63c26691702ad10cb",
@@ -1084,7 +1084,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_back_pedal_spacer_diag/pmos/spacers.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_spacer_diag/pmos/spacers.str'"
       ],
       "result_sha256": "f6c22951c5a58dae57553fae4313a4c4d638679a4ab34a0ba910194d91601025"
     },
@@ -1093,11 +1093,11 @@
       "result": "decks/subcmos2014/results/sol_pmos_spacer_clip_control/result.json",
       "passed": false,
       "returncode": -6,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_6jztdvdl/src/suprem4",
+      "binary": "suprem4/build/native64_6jztdvdl/src/suprem4",
       "binary_sha256": "2963a8f0a616511a4397644fa20fb24a9f1aec9ecf93a2c63c26691702ad10cb",
       "errors": [
         "simulator error",
-        "[Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_pmos_spacer_clip_control/after.str'"
+        "[Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_pmos_spacer_clip_control/after.str'"
       ],
       "result_sha256": "0fc44d2a968e9082a2e1c1e08da3e14a621bea56797a1297ca052537d4e4642d"
     },
@@ -1106,7 +1106,7 @@
       "result": "decks/subcmos2014/results/sol_stable_weights_activation/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
       "errors": [],
       "result_sha256": "a46cd2a170296e6862b8491edd9fdcf2db86f7b9d681ac0ec47d6eb387159a4c"
@@ -1116,7 +1116,7 @@
       "result": "decks/subcmos2014/results/sol_stable_weights_activation_sanitized/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_zhq5f5_p/src/suprem4",
+      "binary": "suprem4/build/native64_zhq5f5_p/src/suprem4",
       "binary_sha256": "20333a5c06776f0081db7866707e2ebce6b38347d6fce042232c0715cb58a94f",
       "errors": [],
       "result_sha256": "64c9dbaf5944099de4e99a6431ea0b013b14d2c421c79aa3cd61ab6ea7872b32"
@@ -1126,7 +1126,7 @@
       "result": "decks/subcmos2014/results/sol_stable_weights_spacer_nmos/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
       "result_sha256": "d905c4c56c894723ad5c84d9048f6f62abd20d06f74e931b332c46606cda379c"
     },
@@ -1135,7 +1135,7 @@
       "result": "decks/subcmos2014/results/sol_stable_weights_spacer_pmos/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
       "result_sha256": "a64f2dfbf518feda089645f1dc40ddb8a1d85e317412a13749b7998737ba5aa0"
     },
@@ -1144,7 +1144,7 @@
       "result": "decks/subcmos2014/results/sol_stable_weights_locos/result.json",
       "passed": true,
       "returncode": 0,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
       "errors": [],
       "result_sha256": "9496d0f7407f246acaa504792f4831ad6613f2855d3593ecc3bfc679193feadf"
@@ -1155,7 +1155,7 @@
       "passed": true,
       "returncode": 0,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "elapsed_seconds": 127.17797234095633,
       "provenance": {
         "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
@@ -1175,7 +1175,7 @@
       "passed": true,
       "returncode": 0,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_zhq5f5_p/src/suprem4",
+      "binary": "suprem4/build/native64_zhq5f5_p/src/suprem4",
       "elapsed_seconds": 540.6478990530595,
       "provenance": {
         "binary_sha256": "20333a5c06776f0081db7866707e2ebce6b38347d6fce042232c0715cb58a94f",
@@ -1195,7 +1195,7 @@
       "passed": false,
       "returncode": -6,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "elapsed_seconds": 0.3147526737302542,
       "provenance": {
         "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
@@ -1208,8 +1208,8 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/metal1.str'"
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/metal1.str'"
       ],
       "result_sha256": "4e58893b2035065f538b2bec7b0b7e872349e665e1d8fc46832219099a534694"
     },
@@ -1219,7 +1219,7 @@
       "passed": false,
       "returncode": -9,
       "timed_out": true,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "elapsed_seconds": 900.0081393988803,
       "provenance": {
         "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
@@ -1232,21 +1232,21 @@
       },
       "errors": [
         "runtime limit exceeded",
-        "pad: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/pad.str'",
-        "well_mask: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/well_mask.str'",
-        "wells: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/wells.str'",
-        "locos_mask: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/locos_mask.str'",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/nmos/metal1.str'"
+        "pad: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/pad.str'",
+        "well_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/well_mask.str'",
+        "wells: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/wells.str'",
+        "locos_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/locos_mask.str'",
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "fd4f66c0d022b9946f249dc07590ed0bc01e4abdcaf4dc6e13212e702a6ea4ed"
     },
@@ -1256,7 +1256,7 @@
       "passed": false,
       "returncode": -9,
       "timed_out": true,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "elapsed_seconds": 900.007803235203,
       "provenance": {
         "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
@@ -1269,21 +1269,21 @@
       },
       "errors": [
         "runtime limit exceeded",
-        "pad: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/pad.str'",
-        "well_mask: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/well_mask.str'",
-        "wells: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/wells.str'",
-        "locos_mask: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/locos_mask.str'",
-        "locos: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_stable_weights_fresh/pmos/metal1.str'"
+        "pad: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/pad.str'",
+        "well_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/well_mask.str'",
+        "wells: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/wells.str'",
+        "locos_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/locos_mask.str'",
+        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "ec195d0b441f0e3a6a03dcd332c643f42d01062c78df499aad35216ac7fcdc05"
     },
@@ -1293,7 +1293,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64__faneiky/src/suprem4",
+      "binary": "suprem4/build/native64__faneiky/src/suprem4",
       "elapsed_seconds": 119.50992064690217,
       "provenance": {
         "binary_sha256": "59fb667a973bf83eb207f21d913945575a117e7ea439c8d98233ef053c52f9bd",
@@ -1306,7 +1306,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_domain_final_full_activation/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_domain_final_full_activation/pmos/annealed.str'"
       ],
       "result_sha256": "e120627c1b4d7b9004da935929230b867b04c39d6f9c24b3ab2df884841872e6"
     },
@@ -1316,7 +1316,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_qhb132_s/src/suprem4",
+      "binary": "suprem4/build/native64_qhb132_s/src/suprem4",
       "elapsed_seconds": 171.12437301687896,
       "provenance": {
         "binary_sha256": "1202105d0d1781204b18072f372d2fb1c46f51aef955164e8ad3667aa0efd8ac",
@@ -1329,7 +1329,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_domain_valid_estimator_full/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_domain_valid_estimator_full/pmos/annealed.str'"
       ],
       "result_sha256": "e3bb40fe2cdfb438e37418dc992a97f575fa710e6c4fba27e7a8700bf8ac3ef7"
     },
@@ -1339,7 +1339,7 @@
       "passed": false,
       "returncode": 1,
       "timed_out": false,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_domain_trace_20261115/src/suprem4",
+      "binary": "suprem4/build/native64_domain_trace_20261115/src/suprem4",
       "elapsed_seconds": 154.52250481583178,
       "provenance": {
         "binary_sha256": "a8c61db6739305f6bf91996c121d397606dbe02113e90e8ef3a10c8b2f4f7c1e",
@@ -1352,7 +1352,7 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_domain_residual_trace/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_domain_residual_trace/pmos/annealed.str'"
       ],
       "result_sha256": "11cf582d2564f2b33f1747887722d4bfb8cffb36749c2751b78a8e8831b27041"
     },
@@ -1361,11 +1361,11 @@
       "result": "decks/subcmos2014/results/sol_ild_boundary_fixture_control/result.json",
       "passed": false,
       "returncode": -6,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
       "errors": [
         "simulator error",
-        "[Errno 2] No such file or directory: '/home/chris/Open_TCAD/decks/subcmos2014/results/sol_ild_boundary_fixture_control/after.str'"
+        "[Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_ild_boundary_fixture_control/after.str'"
       ],
       "result_sha256": "879abe7c91bc3b2cd5065c34d18083f193201e35f0a484d0ae53b4bf2400a53b"
     },
@@ -1375,7 +1375,7 @@
       "passed": false,
       "returncode": null,
       "timed_out": true,
-      "binary": "/home/chris/Open_TCAD/suprem4/build/native64_m23qw5jt/src/suprem4",
+      "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "result_sha256": "92e9db135ac5a9914314ea7ffa671c9283bd39bf89711976d08ed33a33c2302f"
     }
   ],

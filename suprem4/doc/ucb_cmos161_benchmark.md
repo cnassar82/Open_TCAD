@@ -132,7 +132,7 @@ for other processes it stays opt-in until the CMOS180 blind test (run m44, `CMOS
 | Poly activation, boron | act.poly 4e19 | p+ poly 200 ohm/sq with the same poly mobility factor | (PMOS Vt / K in m43) |
 | Activation kinetics (new) | tau = 4e-15 s exp(4.0 eV/kT), immediate below 1e20 P / 1e19 B | S/D sheet resistance after the 5 s RTA | CMOS180 S/D (52 / 64 ohm/sq, different RTA): blind test pending |
 
-Boron diffusivity at 1100 C agrees across codes (SUPREM 1.59e-13, FLOOXS 1.46e-13, Fair 1.52e-13
+Boron diffusivity at 1100 C agrees across published references (SUPREM 1.59e-13, literature 1.46e-13, Fair 1.52e-13
 cm2/s), so the well calibration is segregation + OED, not diffusivity.  Ruled out for the well
 excess: the Vt-implant tail, the drive-in ramp-down.
 
@@ -163,7 +163,7 @@ silicon above act.thresh from the stored active field of the previous step:
 a = a_prev + (a_eq - a_prev)(1 - exp(-dt/tau)).  Fresh implant dopant is inactive (the implant does
 not raise the stored active field).  tau is 5 s at 1050 C, 1.4 s at 1100 C, 7 min at 900 C, so the
 long furnace steps are at equilibrium.  It is a one-relaxation stand-in for cluster kinetics
-(FLOOXS and Sentaurus Process: boron-interstitial clusters + {311} defects), which would also give
+(modern process simulators: boron-interstitial clusters + {311} defects), which would also give
 TED; that is a separate roadmap item.  Limits: same time constant for both dopants (two
 measurements, three parameters: the CMOS180 S/D is the check), the TR-BDF2 intermediate stage uses
 the full step.  Scan (m42): tau.0 = 1e-15 / 2e-15 / 3e-15 / 4e-15 / 5e-15 gives N+ 30 / 31 / 34 / 36 / 38

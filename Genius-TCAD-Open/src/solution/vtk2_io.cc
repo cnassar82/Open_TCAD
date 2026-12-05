@@ -51,6 +51,8 @@
 #include "vtkDoubleArray.h"
 #include "vtkPointData.h"
 
+#else
+#include "vtk_native.h"
 #endif //HAVE_VTK
 
 
@@ -65,7 +67,7 @@ using PhysicalUnit::J;
 using PhysicalUnit::kg;
 
 
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
 class VTK2IO::XMLUnstructuredGridWriter : public vtkXMLUnstructuredGridWriter
 {
 protected:
@@ -74,7 +76,7 @@ protected:
 
   virtual int WriteHeader()
   {
-    ostream& os = *(this->Stream);
+    std::ostream& os = *(this->Stream);
     os << _header;
 
     return vtkXMLUnstructuredGridWriter::WriteHeader();
@@ -1013,7 +1015,7 @@ void VTK2IO::write (const std::string& name)
   // vtk file extension have a ".vtu" format?
   if(name.rfind(".vtu") < name.size())
   {
-#ifdef HAVE_VTK
+#if defined(HAVE_VTK) || defined(GENIUS_NATIVE_VTU)  // VTK, or the native writer (vtk_native.h)
     // use vtk library routine to export mesh and solution as base64 binary file
     _vtk_grid = vtkUnstructuredGrid::New();
 
