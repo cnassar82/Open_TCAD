@@ -19,3 +19,19 @@ Thank you for your interest in contributing to Open TCAD!
    ```
 3. Ensure no machine-specific paths (`/home/...`) or large raw simulation outputs (`*.str`, `*.vtu`, `*.cgns`) are staged.
 4. Open a pull request describing the physics, numerical, or GUI change and the tests you ran.
+
+### Running the workbench from the checkout
+
+`python3 workbench/app.py` (or `workbench/launch.sh`) uses the simulators built inside the checkout,
+the same way `install.sh` builds them:
+
+```bash
+python3 suprem4/tools/build_native64.py --jobs "$(nproc)"        # SUPREM-IV -> suprem4/build/latest
+cd Genius-TCAD-Open                                               # Genius -> Genius-TCAD-Open/build/install
+python3 ./waf configure --prefix="$PWD/build/install" \
+    --with-petsc-dir="$PETSC_DIR" --with-petsc-arch=. --without-vtk
+python3 ./waf build install -j"$(nproc)"
+```
+
+Rerun `./waf build install` after changing Genius sources. **Settings → Simulators** shows which
+binaries the workbench is using.

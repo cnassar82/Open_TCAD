@@ -6,7 +6,7 @@ Each item is looked up in this order:
 2. the user's settings, written by the workbench Settings dialog
    (``$XDG_CONFIG_HOME/open-tcad/settings.json``),
 3. an installed tree: ``PREFIX/bin`` beside ``PREFIX/share/open-tcad``,
-4. this source checkout (``suprem4/build/latest``, ``Genius-TCAD-Open``).
+4. this source checkout (``suprem4/build/latest``, ``Genius-TCAD-Open/build/install``).
 
 Nothing here hard-codes a user's home directory, so the same code works in a
 checkout, an ``install.sh`` prefix and the Docker image.
@@ -96,12 +96,9 @@ def genius() -> tuple[Path, Path]:
     candidates = []
     if PREFIX:
         candidates.append(PREFIX / "lib/genius/bin/genius.LINUX")
-    candidates += [
-        # A developer's locally built runtime (not part of the release tree); a checkout
-        # that has one prefers it to an in-tree build that may predate the current PETSc.
-        ROOT / "suprem4/experiments/rit_electrical_20261116/genius_runtime/bin/genius.LINUX",
-        ROOT / "Genius-TCAD-Open/bin/genius.LINUX",
-    ]
+    # A checkout's own build, as install.sh makes it (see CONTRIBUTING.md): waf install into the
+    # ignored Genius-TCAD-Open/build/install. No other fallback: a stale binary would run silently.
+    candidates.append(ROOT / "Genius-TCAD-Open/build/install/bin/genius.LINUX")
     binary = _first("TCAD_GENIUS", "genius", candidates) or candidates[0].absolute()
     home = Path(os.environ.get("TCAD_GENIUS_DIR") or load_settings().get("genius_dir")
                 or binary.parent.parent).expanduser().absolute()

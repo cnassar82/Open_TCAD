@@ -280,7 +280,7 @@ def evaluate_response(entry, directory):
     name, artifact, spec = response_recipe(entry)
     path = (directory / artifact).resolve()
     if not path.is_relative_to(directory.resolve()):
-        raise ValueError("The response artifact must be inside the case directory.")
+        raise ValueError("The response output file must be inside the case directory.")
     columns, rows = evaluate(spec, path)
     values = [row[SCALAR_INDEX[spec.kind]] for row in rows if
               isinstance(row[SCALAR_INDEX[spec.kind]], (int, float)) and isfinite(row[SCALAR_INDEX[spec.kind]])]
@@ -350,7 +350,7 @@ class MeasurementDialog:
 
     def source_label(self):
         return "Files: " + ", ".join(path.name for _, path in self.sources) if self.sources else (
-            "Open structures or electrical measurement JSON files, or launch from a run artifact."
+            "Open structures or electrical measurement JSON files, or launch from a run output file."
         )
 
     def build_fields(self, spec=None):
@@ -404,7 +404,7 @@ class MeasurementDialog:
     def add_report(self):
         try:
             if self.artifact is None:
-                raise ValueError("Open the dialog from a case artifact to target its case-relative name in the report.")
+                raise ValueError("Open the dialog from a case output file to target its case-relative name in the report.")
             self.app.insert_command(self.spec().report_line(self.artifact))
             self.info.set("Recipe inserted in the editor. Build an editor report with a matching case.")
         except ValueError as error:
@@ -421,7 +421,7 @@ class MeasurementDialog:
             for label, path in sources:
                 try:
                     if not matches_artifact(spec, path):
-                        raise ValueError("The artifact type does not match this measurement.")
+                        raise ValueError("The output file type does not match this measurement.")
                     columns, rows = evaluate(spec, path)
                     samples.append((label, rows))
                 except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:

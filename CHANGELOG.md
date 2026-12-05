@@ -5,6 +5,8 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 ## [Unreleased]
 
 ### Open TCAD Workbench
+- **Delete runs:** **Run results → Delete** removes selected or all finished runs from the run history, and optionally deletes their result files. Running batches are excluded.
+- **Artifacts** tab renamed **Output Files**; files are listed in the order they were written, not alphabetically.
 - **Stop** button (`Shift+F5`) in the deck editor stops the latest run; **Run results → Stop batch** (was *Cancel batch*) stops the selected batch.
 - **Run to line** (`F6`, or right-click a line) runs a SUPREM4 deck up to the step on the cursor line and saves `run-to-line-N.str`. Mask decks are cut after mask rendering, so the partial run keeps the full run's mesh. **Inspect process → Run through step** now uses the same cut. Before, it truncated the deck before rendering, which changed the `maskgrid` mesh of mask decks.
 - **Per-device Genius files.** A mask deck's device runs `genius/<device>.inp` (or the file its `devices.json` entry names) on its final process structure: Genius input with `physics` and `test` workbench cards, and `CONTACT` cards placed by GDS label. **Run deck** runs the process and then each selected device's tests. Run on a device file, it reruns only the Genius tests from the latest matching process structure. The four examples now ship as `process.in` + `genius/*.inp` (their `.doe.json` project files are removed, and `devices.json` keeps only geometry plus `"default_devices"`). The generated Genius decks are byte-identical to those of the old projects for all 25 example tests that had recorded decks.

@@ -28,7 +28,8 @@ When a mask deck (`process.in` containing `mask` / `maskgrid` / `etch ... mask=`
 - **Stop (`Shift+F5`):** Stops the latest run: the running case is killed and its queued cases are not started. **Run results → Stop batch** stops the batch selected in the run history. Structures the run already saved are kept and can be restarted from.
 - **Run to line (`F6`, or right-click a line):** Runs the deck up to the step on the cursor line and saves the structure there as `run-to-line-N.str`. A polygon etch (`etch start … done`) or loop is always run whole. For mask decks the cut is made after the mask cards are filled in, so the partial run uses the same mesh as a full run.
 - **Restart… (or right-click → Restart from a checkpoint before this line):** Runs the rest of the deck from a structure an earlier run of the same deck saved. See [Restart from a Checkpoint](#restart-from-a-checkpoint).
-- **Run results:** Browse run history, live logs, exit status, and generated artifacts (`.str`, `.vtu`, `.csv`, `.dat`, `.json`).
+- **Run results:** Browse run history, live logs, exit status, and output files (`.str`, `.vtu`, `.csv`, `.dat`, `.json`).
+- **Delete runs:** **Run results → Delete → Delete selected runs…** (or the `Delete` key) and **Delete all finished runs…** remove runs from the run history. Their folders stay in the run folder unless you tick **Also delete their result files**, which deletes them permanently. Running batches are never deleted; stop them first.
 
 ## Inspect Process and Checkpoints
 
@@ -113,7 +114,7 @@ Add `#|` markdown notes and report directives (`@layout`, `@structure`, `@profil
 
 ## Built-in Structure Viewer
 
-Double-click any `.str` or `.vtu` file in **Run results → Artifacts** to open the built-in viewer:
+Double-click any `.str` or `.vtu` file in **Run results → Output Files** to open the built-in viewer:
 
 - Switch between materials, net doping, individual dopants, electrostatic potential, electric field, and carrier densities.
 - Adjust Y-axis stretch, zoom into gate/spacer regions, overlay the triangular mesh, extract 1D line cuts to PNG or CSV, and measure layer thicknesses interactively.

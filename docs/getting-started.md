@@ -18,7 +18,7 @@ Start **Open TCAD Workbench** from your desktop application menu (or `~/open-tca
    - Set temperature `1000` °C, time `30` min, ambient **Nitrogen**, and click **Insert into deck**.
 5. Choose **Insert command → Save checkpoint…** and name it `annealed.str`.
 6. Click **Run deck** (or press `F5`).
-7. When the run completes, open **Run results → Artifacts**, select `annealed.str`, and open it in the built-in structure viewer to inspect the 1D vertical doping cut and junction depth.
+7. When the run completes, open **Run results → Output Files**, select `annealed.str`, and open it in the built-in structure viewer to inspect the 1D vertical doping cut and junction depth.
 
 ## 3. Build a 2D Masked LOCOS Oxidation Step
 

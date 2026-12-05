@@ -82,7 +82,7 @@ Use **Models and coefficients** to choose a diffusion or oxidation model on the 
 ## Save and resume a process checkpoint
 
 1. Put the caret after the step you want to save. Choose **Insert command → Save checkpoint…** to add a SUPREM4 `structure outfile` card. Use **Save checkpoint and stop…** to end the run there. Place the save between completed process steps.
-2. Run the deck. In **Run results → Artifacts**, select the resulting `.str` file and click **New deck from checkpoint**. A new deck opens with a `structure infile` card and a place to add the next process step. To load an existing `.str` into the current deck, use **Insert command → Load checkpoint…**.
+2. Run the deck. In **Run results → Output Files**, select the resulting `.str` file and click **New deck from checkpoint**. A new deck opens with a `structure infile` card and a place to add the next process step. To load an existing `.str` into the current deck, use **Insert command → Load checkpoint…**.
 3. Reapply any custom `method`, model, and process option cards needed by the resumed steps. To instead resume the *same* deck after editing later steps, use **Restart…** in the editor: it replays those cards for you and checks that the checkpoint still matches the deck (see the manual's Workbench Guide, *Restart from a Checkpoint*). A structure file carries the mesh, materials, and saved solution fields. A new run starts with the simulator's runtime settings. The generated load card refers to the original checkpoint path, so keep the source file available.
 
 ## Inspect process steps and compare checkpoints
@@ -107,9 +107,9 @@ The workbench stores histories, rendered decks, logs, and outputs under `tmp/wor
 1. Open or write a SUPREM4 process deck. Stage any relative process inputs with **Run inputs**. Use **Assign contacts** on a representative final structure and save its contact map.
 2. Choose **Process-to-device DOE → New DOE project**. Select the contact map. The process can initialize its own substrate or load a starting checkpoint at an `@checkpoint@` line. The runner writes the final structure as `study-device.str`.
 3. Mark numeric factors as `{{name=default}}` in process cards, Genius options, or numerical electrical test settings. A factor name used in several places shares one setting and must have the same default everywhere.
-4. Add electrical tests for an ID–VDS family, ID–VGS transfer with optional constant-current VT, or BVDSS. Each test uses a distinct output prefix and runs in a separate Genius job using the case's exported mesh. Use **Measurements → Add saved recipe** to include an optional scalar response from any matching case-relative artifact.
+4. Add electrical tests for an ID–VDS family, ID–VGS transfer with optional constant-current VT, or BVDSS. Each test uses a distinct output prefix and runs in a separate Genius job using the case's exported mesh. Use **Measurements → Add saved recipe** to include an optional scalar response from any matching case-relative output file.
 5. In **DOE design**, use **Find factors** to populate the level list. Full factorial runs every combination of levels. Latin hypercube uses one fixed value or two range endpoints per factor and a reproducible seed. Check the case count, save the project, and run it.
-6. Open **Run results → DOE results → Open response table** to compare factors, test status, VT, BVDSS, and optional measurement responses. **Analyze responses** plots and models them (see below). Double-click a case to inspect its artifacts. **Export response CSV** saves the table. **Rerun failed or canceled cases** starts a separate batch using the old run's staged inputs and preserves prior results.
+6. Open **Run results → DOE results → Open response table** to compare factors, test status, VT, BVDSS, and optional measurement responses. **Analyze responses** plots and models them (see below). Double-click a case to inspect its output files. **Export response CSV** saves the table. **Rerun failed or canceled cases** starts a separate batch using the old run's staged inputs and preserves prior results.
 
 Batches run locally and sequentially, with up to 128 cases. Identical rendered process decks in a batch reuse the first successful process output. Retries can also reuse a previously completed process stage. Each response shows its status. A missing criterion crossing leaves the voltage blank, and a recipe that returns several values records the individual rows in the case's `doe-measurements.json`. Existing implant-dose projects can be reopened in the new editor, and old results retain their dose plot and CSV.
 
@@ -132,10 +132,10 @@ Select a process-to-device DOE in **Run results** and choose **DOE results → A
 
 ## Save and reuse a measurement
 
-- In **Run results → Artifacts**, select a structure or an electrical `.measurement.json` and open **Measurements → Reusable measurements**. Choose a doping point, doping cutline, junction depth, material thickness, VT, or BVDSS. **Open files** selects multiple independent checkpoints, and **Across DOE cases** applies the recipe to the matching artifact from each completed case.
+- In **Run results → Output Files**, select a structure or an electrical `.measurement.json` and open **Measurements → Reusable measurements**. Choose a doping point, doping cutline, junction depth, material thickness, VT, or BVDSS. **Open files** selects multiple independent checkpoints, and **Across DOE cases** applies the recipe to the matching output file from each completed case.
 - **Save recipe** stores the settings in JSON. **Load recipe** restores them later. **Evaluate** fills the result table, **Plot cutlines** overlays the profiles, and **Export CSV** saves all evaluated rows.
 - Junction depth is estimated from signed net-doping crossings within the specified crystalline-silicon depth interval. Film thickness measures each matching layer at the given X. VT and BVDSS reevaluate the existing curve with the recipe's current criterion.
-- **Add to report** embeds the recipe in the deck as an `@measure` annotation. A report generated from a matching case uses the same settings and case-relative artifact. A DOE project can also import the saved recipe for scalar responses.
+- **Add to report** embeds the recipe in the deck as an `@measure` annotation. A report generated from a matching case uses the same settings and case-relative output file. A DOE project can also import the saved recipe for scalar responses.
 
 ## Write a report alongside a deck
 
@@ -156,14 +156,14 @@ structure outfile=final.str
 
 - Use case-relative file paths for structures and measurement JSON. A profile takes two X/Y endpoint pairs in µm. A point reading takes one X/Y pair. If a field name or file path has spaces, use quotes.
 - Use `@image picture.png title="Caption"` or Markdown image syntax for a local PNG or JPEG beside the deck or in the case. Figures and images are embedded in the HTML.
-- Select a finished case and choose **Build report from selected case** to render the run's saved deck. **Build editor report with selected case** applies the current notes to the same output and writes a separate file. Both reports appear under **Artifacts**. Missing files or unavailable fields are shown in the report.
+- Select a finished case and choose **Build report from selected case** to render the run's saved deck. **Build editor report with selected case** applies the current notes to the same output and writes a separate file. Both reports appear under **Output Files**. Missing files or unavailable fields are shown in the report.
 - Choose **Slides** in the browser to present, with Previous/Next or the arrow keys. A Markdown H1 or `@slide` starts a new slide. Use **Report** for a continuous view and **Print** to print or save the current view to PDF.
 
 The report renderer uses Mistune 3. If it is absent, install `mistune>=3,<4` in the Python environment you use to launch the app. Use the same option for the checkout-local virtual environment when running with GDS support.
 
 ## Measure device results
 
-For a process checkpoint, select a SUPREM4 `.str` artifact and click **Assign contacts**. To browse an earlier structure file, use **Assign contacts to checkpoint** from either wizard menu. Choose **MOSFET** for Source, Drain, Gate, and Body, **Diode** for Anode and Cathode, **BJT** for Emitter, Base, and Collector, or **Custom**.
+For a process checkpoint, select a SUPREM4 `.str` output file and click **Assign contacts**. To browse an earlier structure file, use **Assign contacts to checkpoint** from either wizard menu. Choose **MOSFET** for Source, Drain, Gate, and Body, **Diode** for Anode and Cathode, **BJT** for Emitter, Base, and Collector, or **Custom**.
 
 Select a metal or polysilicon region, or use **Edge** or **Box edges** to select exposed silicon for an ohmic contact. Click **Add from selection** and choose the terminal name. Set the gate work function when assigning a gate. Connected metal and polysilicon regions form one ideal conductor in the exported mesh. The exporter checks for duplicate terminal names, overlapping assignments, and unassigned conductive islands.
 
@@ -175,8 +175,8 @@ For a Genius MOSFET deck, open **Electrical wizards**. Insert the cards after de
 
 - **ID–VDS family** sweeps VDS at each requested fixed VGS. **ID–VGS transfer** sweeps VGS at a fixed VDS. Fill in the optional **VT current criterion** to extract constant-current VT automatically.
 - **BVDSS** sweeps VDS with VGS at zero. Enter the total drain-current criterion in amperes and choose an impact-ionization option for the semiconductor region, or use the model already set in the deck. The report interpolates between neighboring converged samples that bracket the criterion. It reports the last sampled voltage and leaves the breakdown value blank when the criterion is unreached.
-- Open the resulting `.measurement.json` from **Run results → Artifacts** for the grouped curves or BVDSS result. Individual curve tables are saved alongside it.
+- Open the resulting `.measurement.json` from **Run results → Output Files** for the grouped curves or BVDSS result. Individual curve tables are saved alongside it.
 
 To extract from an existing DAT, CSV, or TSV curve, open it and choose **Extract VT / BVDSS**. Set the plot's X column to VGS for VT or VDS for BVDSS. Set Y to drain current and enter the absolute current criterion in amperes. Use a transfer curve at fixed nonzero VDS for VT, or a sweep with VGS = 0 V for BVDSS. Choose a criterion appropriate to the device width and test bias. The extraction linearly interpolates between adjacent samples, retains the voltage sign, and leaves the voltage blank when the data do not resolve a crossing. You can export one result per plotted curve, including DOE overlays.
 
-Select a saved `.str` or `.vtu` structure in **Run results → Artifacts** and click **Measure doping**. Enter one X/Y pair per line in µm. Choose signed net doping, donor, acceptor, or a supported saved species. Sample one structure or the matching output across completed DOE cases and export the result as CSV. At a material interface, the table can report a row for each material. SUPREM4 totals use the validated runtime's default dopant types and prefer active concentrations where saved. Select individual species when using custom donor/acceptor assignments.
+Select a saved `.str` or `.vtu` structure in **Run results → Output Files** and click **Measure doping**. Enter one X/Y pair per line in µm. Choose signed net doping, donor, acceptor, or a supported saved species. Sample one structure or the matching output across completed DOE cases and export the result as CSV. At a material interface, the table can report a row for each material. SUPREM4 totals use the validated runtime's default dopant types and prefer active concentrations where saved. Select individual species when using custom donor/acceptor assignments.

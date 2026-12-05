@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -32,7 +33,7 @@ from process_wizard import OPERATIONS, ProcessWizard
 from runner import (
     FACTOR, NAME, NUMBER, ROOT, RUNS, Job, render_deck, artifact_paths, design, factors,
     device_cases, infer_engine, local_suprem_inputs, local_tif_inputs, prepare_batch, restart_cut,
-    restart_options, uses_masks,
+    restart_options, save_batch, uses_masks,
 )
 from device_layouts import DeviceDialog, find_devices_file, first_device
 import new_project
@@ -315,6 +316,12 @@ class Workbench:
         ttk.Button(head, text="Open case folder", command=self.open_case_folder).pack(side="right")
         ttk.Button(head, text="Inspect process", command=lambda: self.inspect_process(result=True)).pack(side="right")
         ttk.Button(head, text="Stop batch", command=self.cancel_batch).pack(side="right", padx=px(6))
+        delete = ttk.Menubutton(head, text="Delete")
+        delete.pack(side="right")
+        delete_menu = menu_widget(delete)
+        delete_menu.add_command(label="Delete selected runs…", command=self.delete_selected_runs)
+        delete_menu.add_command(label="Delete all finished runs…", command=self.delete_finished_runs)
+        delete.configure(menu=delete_menu)
         cases = ttk.Menubutton(head, text="DOE results")
         cases.pack(side="right", padx=px(6))
         case_menu = menu_widget(cases)
@@ -341,6 +348,7 @@ class Workbench:
             self.runs.tag_configure(state, foreground=color)
         scrollable(table, self.runs, horizontal=True)
         self.runs.bind("<<TreeviewSelect>>", self.case_changed)
+        self.runs.bind("<Delete>", self.delete_selected_runs)
 
         details = ttk.Notebook(self.results)
         details.pack(fill="both", expand=True, pady=px(10, 0))
@@ -351,7 +359,7 @@ class Workbench:
         scrollable(self.log_tab, self.log, horizontal=True)
 
         self.artifact_tab = ttk.Frame(details, padding=px(3, 4))
-        details.add(self.artifact_tab, text="Artifacts")
+        details.add(self.artifact_tab, text="Output Files")
         controls = ttk.Frame(self.artifact_tab, style="Toolbar.TFrame", padding=px(6))
         controls.pack(fill="x", pady=px(0, 5))
         ttk.Button(controls, text="Open selected", command=self.open_artifact).pack(side="left")
@@ -445,7 +453,7 @@ class Workbench:
         key, case = self.selected_case()
         if (not selected or case is None or self.batches[key]["engine"] != "SUPREM4"
                 or Path(selected[0]).suffix.lower() != ".str"):
-            self.status.set("Select a SUPREM4 structure (.str) in the artifact list.")
+            self.status.set("Select a SUPREM4 structure (.str) in Output Files.")
             return
         if case["status"] in {"Queued", "Running"}:
             self.status.set("Wait for this case to finish before opening its checkpoint.")
@@ -559,7 +567,7 @@ class Workbench:
         key, case = self.selected_case()
         if (not selected or case is None or self.batches[key]["engine"] != "SUPREM4"
                 or Path(selected[0]).suffix.lower() != ".str"):
-            self.status.set("Select a SUPREM4 .str artifact to assign contacts.")
+            self.status.set("Select a SUPREM4 .str output file to assign contacts.")
             return
         if case["status"] in {"Queued", "Running"}:
             self.status.set("Wait for this case to finish before assigning contacts.")
@@ -1071,7 +1079,8 @@ class Workbench:
         for path in sorted(RUNS.glob("*/batch.json")):
             try:
                 batch = json.loads(path.read_text(encoding="utf-8"))
-                self.add_batch(path.parent.name, batch, expanded=False)
+                if not batch.get("hidden"):   # removed from the history, files kept
+                    self.add_batch(path.parent.name, batch, expanded=False)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 self.status.set(f"Unable to load {path.parent.name}: {error}")
 
@@ -1234,6 +1243,84 @@ class Workbench:
                                 if self.jobs else "Nothing is running.")
                 return
         self.stop(key)
+
+    def delete_selected_runs(self, _=None):
+        keys = list(dict.fromkeys(item.partition("/")[0] for item in self.runs.selection()))
+        if not keys:
+            self.status.set("Select one or more runs in the run history to delete them.")
+            return
+        self.delete_runs(keys)
+
+    def delete_finished_runs(self):
+        self.delete_runs(list(self.batches), every=True)
+
+    def delete_runs(self, keys, every=False):
+        """Ask, then remove runs from the history and optionally delete their folders (never running ones)."""
+        busy = [key for key in keys if key in self.jobs]
+        keys = [key for key in keys if key not in self.jobs]
+        if not keys:
+            self.status.set("Stop a running batch before deleting it." if busy else "There are no runs to delete.")
+            return
+        size = 0
+        for key in keys:
+            for folder, _, names in os.walk(RUNS / key):
+                for name in names:
+                    try:
+                        size += (Path(folder) / name).stat().st_size
+                    except OSError:
+                        pass
+        count = f"{len(keys)} run{'s' if len(keys) != 1 else ''}"
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Delete runs")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        fit_window(dialog, 640, 270, 500, 230)
+        body = ttk.Frame(dialog, padding=px(16))
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text=f"Remove {'all ' if every else ''}{count} from the run history?",
+                  style="Title.TLabel").pack(anchor="w")
+        note = (f"Without the box below, the files stay in {RUNS}." + (
+            f" {len(busy)} running batch{'es are' if len(busy) != 1 else ' is'} not included." if busy else ""))
+        ttk.Label(body, text=note, style="Muted.TLabel", wraplength=px(600), justify="left").pack(
+            anchor="w", pady=px(2, 12))
+        delete_files = tk.BooleanVar(value=False)
+        ttk.Checkbutton(body, variable=delete_files,
+                        text=f"Also delete their result files ({size / 1e6:,.1f} MB). This cannot be undone.").pack(
+            anchor="w")
+        footer = ttk.Frame(body)
+        footer.pack(side="bottom", fill="x")
+        confirm = ttk.Button(footer, text="Remove", style="Primary.TButton",
+                             command=lambda: (dialog.destroy(), self.remove_runs(keys, delete_files.get())))
+        confirm.pack(side="right")
+        ttk.Button(footer, text="Cancel", command=dialog.destroy).pack(side="right", padx=px(6))
+        delete_files.trace_add("write", lambda *_: confirm.configure(text="Delete" if delete_files.get() else "Remove"))
+        dialog.bind("<Escape>", lambda _: dialog.destroy())
+
+    def remove_runs(self, keys, delete_files):
+        """Drop runs from the history; with delete_files remove their folders, else mark them hidden."""
+        root, problems, done = RUNS.resolve(), [], 0
+        for key in keys:
+            folder = RUNS / key
+            try:
+                if delete_files:
+                    if folder.resolve().parent != root or not (folder / "batch.json").is_file():
+                        raise OSError(f"{folder} is not a run folder")
+                    shutil.rmtree(folder)
+                else:
+                    save_batch(folder, dict(self.batches[key], hidden=True))
+            except OSError as error:
+                problems.append(f"{key}: {error}")
+                continue
+            del self.batches[key]
+            if self.runs.exists(key):
+                self.runs.delete(key)
+            done += 1
+        self.case_changed()
+        self.refresh_artifacts()
+        self.status.set(f"{'Deleted' if delete_files else 'Removed from the history'}: {done} run"
+                        f"{'s' if done != 1 else ''}.")
+        if problems:
+            self.error("Some runs could not be removed:\n" + "\n".join(problems))
 
     def stop_latest(self):
         if not self.jobs:
@@ -1423,7 +1510,7 @@ class Workbench:
         if chosen and directory is not None:
             self.show_artifact(directory / chosen[0])
         else:
-            self.status.set("Select an artifact to open it.")
+            self.status.set("Select an output file to open it.")
 
     def open_measurements(self):
         selection = self.artifacts.selection()
@@ -1515,7 +1602,7 @@ class Workbench:
         chosen = self.artifacts.selection()
         key, _ = self.selected_case()
         if not chosen or key is None or Path(chosen[0]).suffix.lower() not in PLOT_FILES:
-            self.status.set("Select a CSV, TSV, or DAT artifact to compare the matching file across cases.")
+            self.status.set("Select a CSV, TSV, or DAT output file to compare the matching file across cases.")
             return
         curves = []
         for case in self.batches[key]["cases"]:
@@ -1524,7 +1611,7 @@ class Workbench:
                 label = self.values_label(case) or case["name"]
                 curves.append((label, path))
         if not curves:
-            self.status.set("No completed case has this artifact yet.")
+            self.status.set("No completed case has this output file yet.")
             return
         self.plot_curves(chosen[0], curves)
 
@@ -1610,7 +1697,7 @@ class Workbench:
 
         table.bind("<Double-1>", inspect)
         table.bind("<Return>", inspect)
-        ttk.Label(window, padding=px(12, 0, 12, 8), text="Double-click a case to inspect its artifacts.",
+        ttk.Label(window, padding=px(12, 0, 12, 8), text="Double-click a case to inspect its output files.",
                   style="Muted.TLabel").pack(anchor="w")
 
     def analyze_flow(self):

@@ -161,13 +161,13 @@ class StudyDialog:
         ttk.Button(recipe_actions, text="Add saved recipe", command=self.add_measurement).pack(side="left")
         ttk.Button(recipe_actions, text="Remove", command=self.remove_measurement).pack(side="right")
         ttk.Label(responses, text="Run optional scalar measurements on each case. Use study-device.str for the "
-                  "final process structure, or specify another case-relative artifact.",
+                  "final process structure, or specify another case-relative output file.",
                   style="Muted.TLabel", wraplength=690).pack(anchor="w", pady=px(0, 8))
         self.measurement_table = ttk.Treeview(responses, columns=("name", "kind", "artifact"),
                                               show="headings", selectmode="browse")
         style_table(self.measurement_table)
         for column, heading, width in (("name", "Response name", 175), ("kind", "Measurement", 160),
-                                       ("artifact", "Case-relative artifact", 425)):
+                                       ("artifact", "Case-relative output file", 425)):
             self.measurement_table.heading(column, text=heading, anchor="w")
             self.measurement_table.column(column, width=px(width), stretch=column == "artifact")
         self.measurement_table.pack(fill="both", expand=True)
@@ -324,7 +324,7 @@ class StudyDialog:
             if name is None:
                 return
             initial = "" if recipe.get("kind") in {"VT", "BVDSS"} else OUTPUT
-            artifact = simpledialog.askstring("DOE measurement", "Case-relative artifact path",
+            artifact = simpledialog.askstring("DOE measurement", "Case-relative output file path",
                                               parent=self.window, initialvalue=initial)
             if artifact is None:
                 return

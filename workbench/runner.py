@@ -323,10 +323,18 @@ def restart_cut(deck_name: str, cases: list):
 
 
 def artifact_paths(case_dir: Path, batch: dict) -> list[Path]:
+    """A case's output files in the order they were written (modification time, then name)."""
     excluded = {batch["deck"], "run.log", *batch["inputs"]}
-    return sorted(path.relative_to(case_dir) for path in case_dir.rglob("*")
-                  if path.is_file() and (path.suffix.lower() in ARTIFACTS or path.name in REPORT_FILES)
-                  and str(path.relative_to(case_dir)) not in excluded)
+    found = []
+    for path in case_dir.rglob("*"):
+        relative = path.relative_to(case_dir)
+        if (path.suffix.lower() in ARTIFACTS or path.name in REPORT_FILES) and str(relative) not in excluded:
+            try:
+                if path.is_file():
+                    found.append((path.stat().st_mtime_ns, relative))
+            except OSError:   # removed while listing (a running case)
+                pass
+    return [relative for _, relative in sorted(found)]
 
 
 def has_failure(log: Path) -> bool:
