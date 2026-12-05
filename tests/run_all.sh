@@ -4,7 +4,7 @@
 #   ./tests/run_all.sh --quick [--python PYTHON] [--prefix DIR]
 #
 # Runs the fast verification suite:
-#   1. Workbench unit tests (C-V, device models, measurement recipes, project reports, run guard, transfer metrics)
+#   1. Workbench unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, transfer metrics)
 #   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
 #   3. Mask-deck rendering check for every device of all four shipped example flows
 #   4. Reference JSON schema validation
@@ -36,6 +36,7 @@ step "1. Workbench unit tests"
 for t in \
     suprem4/tests/test_cv_measurement.py \
     suprem4/tests/test_device_models.py \
+    suprem4/tests/test_device_deck.py \
     suprem4/tests/test_measurement_recipes.py \
     suprem4/tests/test_project_report.py \
     suprem4/tests/test_run_guard.py \
@@ -109,7 +110,8 @@ if git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' ':!tests/run_all.sh' >/dev/
     exit 1
 fi
 echo "  ok    no /home/chris paths in tracked files"
-if git -C "$ROOT" grep -in 'flooxs' -- ':!*.pdf' ':!tests/run_all.sh' >/dev/null 2>&1; then
+EXCLUDED="floo""xs"   # split so this script never contains the name itself
+if git -C "$ROOT" grep -in "$EXCLUDED" -- ':!*.pdf' ':!tests/run_all.sh' >/dev/null 2>&1; then
     echo "FAIL: excluded simulator name found in tracked files" >&2
     exit 1
 fi
