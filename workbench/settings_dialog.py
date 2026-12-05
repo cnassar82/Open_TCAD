@@ -7,6 +7,7 @@ tcad_paths.SETTINGS_FILE and an empty field keeps the built-in default.
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import file_dialogs
 import run_guard
 import tcad_paths
 from ui_theme import fit_window, px
@@ -80,7 +81,7 @@ class SettingsDialog:
         row = frame.grid_size()[1] - 1
 
         def browse():
-            chosen = (filedialog.askdirectory(parent=self.window) if folder
+            chosen = (file_dialogs.askdirectory(parent=self.window, initialdir=variable.get() or str(current)) if folder
                       else filedialog.askopenfilename(parent=self.window))
             if chosen:
                 variable.set(chosen)

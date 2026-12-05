@@ -4,7 +4,8 @@ import csv
 from pathlib import Path
 import re
 import sys
-from tkinter import filedialog, ttk
+from tkinter import ttk
+import file_dialogs
 import tkinter as tk
 
 from runner import ROOT
@@ -174,7 +175,7 @@ class DopingDialog(SetupDialog):
             self.notice.configure(text=str(error))
 
     def export(self):
-        name = filedialog.asksaveasfilename(parent=self.window, defaultextension=".csv",
+        name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".csv",
                                             initialfile="doping_points.csv",
                                             filetypes=[("CSV", "*.csv")])
         if not name:

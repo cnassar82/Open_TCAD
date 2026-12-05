@@ -23,7 +23,7 @@ When a mask deck (`process.in` containing `mask` / `maskgrid` / `etch ... mask=`
 ## Running Simulations and Inspecting Results
 
 - **Run deck (`F5`):** Runs the current editor deck (including unsaved edits) in an isolated case directory under `<project>/runs/` (a subfolder of the project). For mask decks, each selected device runs as a separate case.
-- **Run inputs…:** Stage auxiliary files (e.g., contour files like `resist_top.dat` or included `.mod` files) referenced by relative path.
+- **Extra files…:** Stage additional auxiliary files beside the deck that it reads by relative path (`deposit/etch file=`, `source`, `structure infile=`, and Genius `IMPORT TIFFile=` files are staged automatically).
 - **Run limits (watchdog):** Automatically monitors SUPREM-IV runs for point blow-up, solver stalls, or exceeding per-case time limits, stopping runaway jobs cleanly and marking them failed.
 - **Stop (`Shift+F5`):** Stops the latest run: the running case is killed and its queued cases are not started. **Run results → Stop batch** stops the batch selected in the run history. Structures the run already saved are kept and can be restarted from.
 - **Run to line (`F6`, or right-click a line):** Runs the deck up to the step on the cursor line and saves the structure there as `run-to-line-N.str`. A polygon etch (`etch start … done`) or loop is always run whole. For mask decks the cut is made after the mask cards are filled in, so the partial run uses the same mesh as a full run.
@@ -44,7 +44,7 @@ Use this to rerun only the end of a long flow after editing a later step, or to 
 
 1. Run the deck once. Every `structure outfile=` card, and the end of a **Run to line**, saves a checkpoint, including in a run that was stopped or failed later. A file cut off by a stop is not offered.
 2. Edit the steps after the checkpoint, put the cursor where you want to resume, and click **Restart…**. The dialog lists the checkpoints of earlier runs of this deck whose earlier steps are identical to the current deck, after factor values and mask cards are filled in. The one nearest above the cursor is selected. Edits to output-only cards (`echo`, `print.1d`, `plot.*`, `select`, `structure outfile`) do not hide a checkpoint. Any other edit before it does, because the checkpoint would no longer be the state the deck produces.
-3. Click **Restart**. Each case replays the `method`, `option` and impurity/material model cards that come before the checkpoint (a structure file does not store them), loads the checkpoint (`structure infile=restart-checkpoint.str`, copied into the case), and runs the rest of the deck. For mask decks every device that saved the checkpoint restarts, using the layout that produced it. A restarted run's own saves can be restarted from in turn.
+3. Choose whether to run to the **End of deck** or **Stop after line** (saving `run-to-line-N.str`, which can itself be restarted from), then click **Restart**. Each case replays the `method`, `option` and impurity/material model cards that come before the checkpoint (a structure file does not store them), loads the checkpoint (`structure infile=restart-checkpoint.str`, copied into the case), and runs the requested steps. For mask decks every device that saved the checkpoint restarts, using the layout that produced it. A restarted run's own saves can be restarted from in turn.
 
 Limits:
 

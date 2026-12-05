@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import tkinter as tk
 from tkinter import filedialog, simpledialog, ttk
+import file_dialogs
 from types import SimpleNamespace
 
 from contact_export import CALIBRATED_2026, DeviceModels
@@ -389,7 +390,7 @@ class StudyDialog:
         try:
             project = self.project()
             if self.path is None:
-                name = filedialog.asksaveasfilename(
+                name = file_dialogs.asksaveasfilename(
                     parent=self.window, title="Save DOE project", initialfile="process-device.study.json",
                     defaultextension=".json", filetypes=[("Study project", "*.json")],
                 )

@@ -8,6 +8,7 @@ from pathlib import Path
 import shlex
 import tkinter as tk
 from tkinter import filedialog, ttk
+import file_dialogs
 from ui_theme import fit_window, px
 
 KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "VT", "BVDSS",
@@ -383,7 +384,7 @@ class MeasurementDialog:
     def save(self):
         try:
             spec = self.spec()
-            name = filedialog.asksaveasfilename(parent=self.window, defaultextension=".json",
+            name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".json",
                                                 initialfile="measurement.recipe.json")
             if name:
                 Path(name).write_text(json.dumps(spec.as_dict(), indent=2) + "\n", encoding="utf-8")
@@ -454,7 +455,7 @@ class MeasurementDialog:
         if not self.rows:
             self.info.set("Evaluate a measurement before exporting.")
             return
-        name = filedialog.asksaveasfilename(parent=self.window, defaultextension=".csv", initialfile="measurements.csv")
+        name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".csv", initialfile="measurements.csv")
         if name:
             try:
                 with Path(name).open("w", newline="", encoding="utf-8") as output:

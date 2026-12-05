@@ -139,6 +139,28 @@ def main():
         working2, copied2 = new_project.ensure_example_project(ex_src, user_projects)
         assert not copied2 and working2 == working
         assert working2.read_text() == '# user edits\n'
+
+        # file_dialogs helpers: creating subfolders and resolving save targets
+        import file_dialogs
+        created = file_dialogs.create_folder(user_projects, 'my_sub/nested')
+        assert created.is_dir() and created == user_projects / 'my_sub/nested'
+        for bad in ('', '   ', '../escape', '/abs/path'):
+            try:
+                file_dialogs.create_folder(user_projects, bad)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f'expected ValueError for folder name {bad!r}')
+        assert file_dialogs.resolve_save_target(created, 'deck', '.in') == created / 'deck.in'
+        assert file_dialogs.resolve_save_target(created, 'deck.inp', '.in') == created / 'deck.inp'
+
+        # local_suprem_inputs auto-stages deposit/etch file=, source, and structure infile=
+        (proj / 'custom.mod').write_text('# mod\n', encoding='utf-8')
+        (proj / 'seed.str').write_text('v\n', encoding='utf-8')
+        (proj / 'contour.dat').write_text('0 0\n', encoding='utf-8')
+        sample_deck = 'source custom.mod\nstructure infile=seed.str\ndeposit resist file=contour.dat\n'
+        staged = runner.local_suprem_inputs(proj / 'process.in', sample_deck)
+        assert set(staged) == {proj / 'custom.mod', proj / 'seed.str', proj / 'contour.dat'}, staged
     finally:
         tcad_paths.INSTALL_CONFIG_FILE = orig_install
         for k, v in saved_env.items():

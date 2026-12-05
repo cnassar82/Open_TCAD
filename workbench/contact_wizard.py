@@ -3,7 +3,8 @@
 from pathlib import Path
 import json
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import ttk
+import file_dialogs
 
 from contact_export import (CALIBRATED_2026, CMOS180, MOBILITY_MODELS, TERMINALS, DeviceModels,
                             export_device)
@@ -175,7 +176,7 @@ class ContactWizard(ContactGui):
         # Leave the current editor untouched when the user cancels saving it or the export.
         if not self.app.confirm_save():
             return
-        destination = filedialog.askdirectory(parent=self.root, title="Choose a folder for the Genius device",
+        destination = file_dialogs.askdirectory(parent=self.root, title="Choose a folder for the Genius device",
                                                initialdir=ROOT / "tmp")
         if not destination:
             return
@@ -191,7 +192,7 @@ class ContactWizard(ContactGui):
     def save_map(self):
         try:
             recipe = make_contact_map(self.nodes, self.tris, self.regions, self.contacts)
-            chosen = filedialog.asksaveasfilename(
+            chosen = file_dialogs.asksaveasfilename(
                 parent=self.root, title="Save contact map", initialdir=self.path.parent,
                 initialfile=f"{self.path.stem}.contacts.json", defaultextension=".json",
                 filetypes=[("Contact map", "*.json")],

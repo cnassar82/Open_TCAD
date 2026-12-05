@@ -259,10 +259,12 @@ def restart_point(rendered: str, checkpoint: Checkpoint) -> Card | None:
     return statements[count - 1]
 
 
-def restart_deck(rendered: str, point: Card, note: str) -> tuple[str, str]:
+def restart_deck(rendered: str, point: Card, note: str, *, stop: int | None = None,
+                 checkpoint: str | None = None) -> tuple[str, str]:
     """(the deck that runs, the full deck it stands for) for a restart after `point`.
 
-    The run deck replays the setup cards before the point, loads the checkpoint, then runs the rest.
+    The run deck replays the setup cards before the point, loads the checkpoint, then runs the rest
+    (or up to editor line `stop`, saving `checkpoint` there, when `stop` is given).
     The full deck is the unmarked rendered deck with a restart marker at the cut; checkpoints() reads
     it so a restarted run's own saves can be restarted from in turn.
     """
@@ -283,8 +285,21 @@ def restart_deck(rendered: str, point: Card, note: str) -> tuple[str, str]:
         raise ValueError(f"Line {following.first} continues the diffusion before the checkpoint (diffuse ... "
                          "continue), whose time-step history a structure file does not hold. Restart from a "
                          "checkpoint saved after the whole diffusion sequence.")
-    rest = lines[point.end:]
-    run =["# " + note, "# Setup cards replayed before loading the checkpoint (a structure file does not hold them):",
+    if stop is not None:
+        if stop <= point.last:
+            raise ValueError(f"Stop line ({stop}) must be after the checkpoint line ({point.last}).")
+        last_card = max((card for card in statements if card.start >= point.end and card.first <= stop),
+                        key=lambda card: card.end, default=None)
+        if last_card is None:
+            raise ValueError(f"There is no process step between line {point.last} and line {stop}.")
+        rest = list(lines[point.end:last_card.end])
+        while rest and not rest[-1].strip():
+            rest.pop()
+        save_name = checkpoint or f"run-to-line-{stop}.str"
+        rest.extend(["", f"# Run to line {stop}: save the structure here.", f"structure outfile={save_name}"])
+    else:
+        rest = lines[point.end:]
+    run = ["# " + note, "# Setup cards replayed before loading the checkpoint (a structure file does not hold them):",
            *replay, f"structure infile={RESTART_FILE}", *rest]
     full = [*lines[:point.end], RESTART_MARK, *rest]
     return "\n".join(run) + "\n", "\n".join(full) + "\n"

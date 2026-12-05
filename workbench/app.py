@@ -39,6 +39,7 @@ from runner import (
 )
 from device_layouts import DeviceDialog, find_devices_file, first_device
 import new_project
+import file_dialogs
 from suprem_cards import STRING, Parameter, parameter_token
 from setup_wizard import MaskWizard, StructureWizard
 
@@ -122,6 +123,7 @@ class Workbench:
         self.batches = {}
         self.batch_dirs = {}
         self.deck_files = {}
+        self.library_folders = {}
         self.highlight_pending = None
         self.log_position = None
         self.viewed_case = None
@@ -181,6 +183,7 @@ class Workbench:
         report_menu.add_command(label="Reusable measurements", command=self.open_measurements)
         report_menu.add_separator()
         report_menu.add_command(label="Preview editor layout", command=self.preview_report)
+        report_menu.add_command(label="Build project report", command=self.build_project_report)
         report_menu.add_command(label="Build report from selected case", command=self.build_case_report)
         report_menu.add_command(label="Build editor report with selected case",
                                 command=lambda: self.build_case_report(editor=True))
@@ -204,7 +207,10 @@ class Workbench:
         body.add(center, weight=4)
         sidebar.pack_propagate(False)
 
-        ttk.Label(sidebar, text="Deck library", style="PanelHeading.TLabel").pack(anchor="w", pady=px(0, 10))
+        library_header = ttk.Frame(sidebar, style="Surface.TFrame")
+        library_header.pack(fill="x", pady=px(0, 10))
+        ttk.Label(library_header, text="Deck library", style="PanelHeading.TLabel").pack(side="left")
+        ttk.Button(library_header, text="Refresh", command=self.populate_library).pack(side="right")
         library_actions = ttk.Frame(sidebar, style="Surface.TFrame")
         library_actions.pack(fill="x", pady=px(0, 10))
         ttk.Button(library_actions, text="New", command=self.new_deck).pack(side="left")
@@ -280,7 +286,7 @@ class Workbench:
         self.engine.trace_add("write", update_process_menu)
         update_process_menu()
         ttk.Button(tools, text="Mark factor", command=self.mark_factor).pack(side="left", padx=px(6))
-        ttk.Button(tools, text="Run inputs", command=self.choose_inputs).pack(side="left")
+        ttk.Button(tools, text="Extra files…", command=self.choose_inputs).pack(side="left")
         ttk.Label(tools, textvariable=self.input_label, style="Toolbar.TLabel").pack(side="left", padx=px(8))
         ttk.Button(tools, text="Devices", command=self.choose_devices).pack(side="left")
         ttk.Label(tools, textvariable=self.device_label, style="Toolbar.TLabel").pack(side="left", padx=px(8))
@@ -335,7 +341,6 @@ class Workbench:
         case_menu = menu_widget(cases)
         case_menu.add_command(label="Open response table", command=self.view_flow_results)
         case_menu.add_command(label="Analyze responses", command=self.analyze_flow)
-        case_menu.add_command(label="Build project report", command=self.build_project_report)
         case_menu.add_command(label="Export response CSV", command=self.export_study)
         case_menu.add_command(label="Plot VT versus dose (implant study)", command=self.plot_study)
         case_menu.add_command(label="Rerun failed or canceled cases", command=self.retry_flow)
@@ -418,11 +423,15 @@ class Workbench:
         details.bind("<<NotebookTabChanged>>", lambda _: self.refresh_extracted())
 
     def populate_library(self):
+        expanded = {directory for directory, iid in self.library_folders.items()
+                    if self.library.exists(iid) and self.library.item(iid, "open")}
         self.library.delete(*self.library.get_children())
         self.deck_files.clear()
+        self.library_folders.clear()
         if not PROJECTS.is_dir():
             return
-        folders = {}
+        folders = self.library_folders
+        current = self.path.absolute() if self.path else None
         for path in sorted(PROJECTS.rglob("*")):
             if path.suffix.lower() not in {".in", ".inp"} or not path.is_file():
                 continue
@@ -433,11 +442,18 @@ class Workbench:
             for i in range(1, len(relative.parts)):
                 directory = relative.parts[:i]
                 if directory not in folders:
-                    folders[directory] = self.library.insert(parent, "end", text=directory[-1])
+                    folders[directory] = self.library.insert(
+                        parent, "end", text=directory[-1], open=(directory in expanded)
+                    )
                 parent = folders[directory]
             iid = self.library.insert(parent, "end", text=path.name)
             self.deck_files[iid] = path
-            if path == SAMPLE:
+            if current is not None and path.absolute() == current:
+                for i in range(1, len(relative.parts)):
+                    self.library.item(folders[relative.parts[:i]], open=True)
+                self.library.selection_set(iid)
+                self.library.see(iid)
+            elif current is None and path == SAMPLE:
                 self.library.item(parent, open=True)
                 self.library.selection_set(iid)
                 self.library.see(iid)
@@ -563,6 +579,8 @@ class Workbench:
 
     def open_example(self, deck):
         """Copy a shipped example into the user's projects folder (if not already there) and open it."""
+        if not self.confirm_save():
+            return
         try:
             working_deck, copied = new_project.ensure_example_project(deck.parent, PROJECTS)
         except (OSError, ValueError) as error:
@@ -665,7 +683,7 @@ class Workbench:
 
     def set_deck(self, path, body, engine=None):
         self.path = path
-        self.saved = body if path else ""
+        self.saved = body
         self.inputs = []
         self.engine.set(engine or infer_engine(path, body))
         self.layout = find_devices_file(path) if uses_masks(body) else None
@@ -732,17 +750,7 @@ class Workbench:
 
     def new_deck(self):
         if self.confirm_save():
-            engine = self.engine.get()
-            if engine == "SUPREM4":
-                starter = SAMPLE.read_text(encoding="utf-8").replace("time=60", "time={{anneal=60}}")
-            else:
-                source = SAMPLE.with_name("starter_genius.inp").read_text(encoding="utf-8")
-                forward, _, _ = source.partition("EXPORT  VTKFile=diode_forward.vtu")
-                starter = "\n".join(line for line in forward.splitlines()
-                                    if "reverse_iv" not in line and "diode_reverse" not in line)
-                starter = starter.replace("Vstop=1.2", "Vstop={{stop_voltage=1.2}}")
-                starter += "\nEXPORT  VTKFile=diode_forward.vtu\n\nEND\n"
-            self.set_deck(None, starter, engine)
+            self.set_deck(None, "", self.engine.get())
 
     def new_project(self):
         """Create a project folder (process.in, layout/ with the GDS and devices.json, genius/) and open it."""
@@ -767,7 +775,7 @@ class Workbench:
         name, location, gds = tk.StringVar(), tk.StringVar(value=str(PROJECTS)), tk.StringVar()
 
         def browse_location():
-            chosen = filedialog.askdirectory(parent=dialog, initialdir=location.get() or PROJECTS)
+            chosen = file_dialogs.askdirectory(parent=dialog, initialdir=location.get() or PROJECTS)
             if chosen:
                 location.set(chosen)
 
@@ -847,7 +855,7 @@ class Workbench:
     def save_deck(self, save_as=False):
         path = self.path
         if save_as or path is None:
-            name = filedialog.asksaveasfilename(
+            name = file_dialogs.asksaveasfilename(
                 parent=self.root, initialdir=path.parent if path else PROJECTS,
                 initialfile=path.name if path else "",
                 defaultextension=".inp" if self.engine.get() == "Genius" else ".in",
@@ -861,19 +869,22 @@ class Workbench:
         except OSError as error:
             self.error(error)
             return False
-        if self.path != path and (self.path is None or self.path.parent != path.parent):
+        old_path = self.path
+        if old_path != path and (old_path is None or old_path.parent != path.parent):
             self.inputs = []
         self.path, self.saved = path, body
+        if old_path != path:
+            self.populate_library()
         self.refresh_editor()
         self.status.set(f"Saved {path}")
         return True
 
     def choose_inputs(self):
         if self.path is None:
-            self.status.set("Save the deck to choose files relative to its folder.")
+            self.status.set("Save the deck to choose extra files relative to its folder.")
             return
         dialog = tk.Toplevel(self.root)
-        dialog.title("Run inputs")
+        dialog.title("Extra run files")
         dialog.transient(self.root)
         dialog.grab_set()
         body = ttk.Frame(dialog, padding=px(14))
@@ -892,7 +903,7 @@ class Workbench:
             for name in filedialog.askopenfilenames(parent=dialog, initialdir=self.path.parent):
                 file = Path(name).absolute()
                 if file == self.path or not file.is_relative_to(self.path.parent):
-                    messagebox.showerror("Run inputs", "Choose a separate file within the deck folder.", parent=dialog)
+                    messagebox.showerror("Extra run files", "Choose a separate file within the deck folder.", parent=dialog)
                     continue
                 if file not in selected:
                     selected.append(file)
@@ -1031,7 +1042,9 @@ class Workbench:
             electrical = (masked and not (meta or {}).get("run_to")
                           and any(self.genius_file(device, path, layout) for device in devices))
             if restart is not None:
-                cut = restart_cut(STUDY_DECK if electrical else path.name, restart)
+                stop = (meta or {}).get("run_to")
+                stop_file = f"run-to-line-{stop}.str" if stop is not None else None
+                cut = restart_cut(STUDY_DECK if electrical else path.name, restart, stop=stop, checkpoint=stop_file)
             if electrical:
                 project = deck_project(path, deck, layout, devices, self.inputs, texts=genius_texts)
                 job = start_study(project, path, tcad_paths.project_runs_dir(path), cases=cases,
@@ -1381,7 +1394,7 @@ class Workbench:
             self.status.set("Select a case with extracted results first.")
             return
         key, case = self.selected_case()
-        name = filedialog.asksaveasfilename(parent=self.root, defaultextension=".csv",
+        name = file_dialogs.asksaveasfilename(parent=self.root, defaultextension=".csv",
                                             initialfile=f"{key}-{case['name']}-extracted.csv",
                                             filetypes=[("CSV", "*.csv")])
         if not name:
@@ -1575,17 +1588,20 @@ class Workbench:
         dialog.title("Restart from checkpoint")
         dialog.transient(self.root)
         dialog.grab_set()
-        fit_window(dialog, 900, 440, 640, 320)
+        fit_window(dialog, 900, 480, 640, 360)
         body = ttk.Frame(dialog, padding=px(14))
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="Run the rest of the deck from a structure an earlier run saved.",
+        ttk.Label(body, text="Restart the deck from a structure an earlier run saved.",
                   style="Title.TLabel").pack(anchor="w")
         ttk.Label(body, text="Only structures whose earlier steps match the current deck are listed. The run "
                              "replays the method, option and model cards before the checkpoint, loads it, "
-                             "and continues after its line.", style="Muted.TLabel", wraplength=px(860)).pack(
+                             "and continues after its line (to the end of the deck, or to a chosen line).",
+                  style="Muted.TLabel", wraplength=px(860)).pack(
             anchor="w", pady=px(2, 8))
         footer = ttk.Frame(body)
         footer.pack(side="bottom", fill="x", pady=px(10, 0))
+        stop_row = ttk.Frame(body)
+        stop_row.pack(side="bottom", fill="x", pady=px(8, 0))
         table = ttk.Frame(body)
         table.pack(fill="both", expand=True)
         tree = ttk.Treeview(table, columns=("line", "step", "file", "run", "cases", "note"), show="headings",
@@ -1606,6 +1622,17 @@ class Workbench:
                     next((i for i, option in enumerate(options) if not option.problem), 0))
         tree.selection_set(str(best))
         tree.see(str(best))
+
+        run_mode = tk.StringVar(dialog, value="end")
+        default_stop = str(cursor) if cursor > options[best].line else ""
+        stop_line_var = tk.StringVar(dialog, value=default_stop)
+        ttk.Label(stop_row, text="Run until:").pack(side="left", padx=px(0, 8))
+        ttk.Radiobutton(stop_row, text="End of deck", variable=run_mode, value="end").pack(side="left", padx=px(0, 12))
+        ttk.Radiobutton(stop_row, text="Stop after line:", variable=run_mode, value="line").pack(side="left")
+        stop_entry = ttk.Entry(stop_row, textvariable=stop_line_var, width=8)
+        stop_entry.pack(side="left", padx=px(6, 8))
+        ttk.Label(stop_row, text="(saves run-to-line-N.str)", style="Muted.TLabel").pack(side="left")
+        stop_entry.bind("<KeyPress>", lambda _: run_mode.set("line"))
         if skipped:
             ttk.Label(footer, text=f"{skipped} older checkpoint{'s' if skipped != 1 else ''} hidden: the deck "
                                    "changed before them.", style="Muted.TLabel").pack(side="left")
@@ -1616,6 +1643,32 @@ class Workbench:
                 messagebox.showerror("Restart from checkpoint", option.problem, parent=dialog)
                 return
             meta = {"restart": {"line": option.line, "batch": option.batch, "checkpoint": option.name}}
+            stop = None
+            if run_mode.get() == "line":
+                raw = stop_line_var.get().strip()
+                try:
+                    target = int(raw)
+                    if target <= 0:
+                        raise ValueError
+                except ValueError:
+                    messagebox.showerror("Restart from checkpoint",
+                                         "Enter a positive editor line number to stop after.", parent=dialog)
+                    stop_entry.focus_set()
+                    return
+                try:
+                    stop = deck_points.run_to_line(deck, target)
+                except ValueError as error:
+                    messagebox.showerror("Restart from checkpoint", str(error), parent=dialog)
+                    return
+                if stop <= option.line:
+                    messagebox.showerror(
+                        "Restart from checkpoint",
+                        f"Stop line ({stop}) must be after the checkpoint line ({option.line}).",
+                        parent=dialog,
+                    )
+                    stop_entry.focus_set()
+                    return
+                meta["run_to"] = stop
             cases = [dict(values) for values, _, _ in option.cases]
             overrides = {}
             if uses_masks(deck):   # the checkpoints' devices, cut from the layout that saved them
@@ -1624,7 +1677,11 @@ class Workbench:
                 cases = cases[:1]   # every device has the deck's factor defaults
             if self.submit(cases, parent=dialog, restart=option.cases, meta=meta, **overrides):
                 dialog.destroy()
-                self.status.set(f"Restarting after line {option.line} from {option.name}.")
+                if stop is not None:
+                    self.status.set(f"Restarting after line {option.line} from {option.name} to line {stop} "
+                                    f"(saves run-to-line-{stop}.str).")
+                else:
+                    self.status.set(f"Restarting after line {option.line} from {option.name}.")
 
         ttk.Button(footer, text="Restart", style="Primary.TButton", command=restart).pack(side="right")
         ttk.Button(footer, text="Close", command=dialog.destroy).pack(side="right", padx=px(6))
@@ -1641,13 +1698,21 @@ class Workbench:
         ReportDialog(self, markdown=markdown)
 
     def preview_report(self):
+        from project_report import ProjectReportRenderer
+
         name = self.path.name if self.path else "Untitled deck"
         output = Path(mkdtemp(prefix="tcad-report-")) / REPORT_FILENAME
+        deck_dir = self.path.parent if self.path else None
+        layout = self.layout or (find_devices_file(self.path) if self.path else None)
+        renderer = ProjectReportRenderer({}, deck_dir, layout=layout, allow_empty=True)
         self.show_report(output, self.deck_text(), name=name,
-                         deck_dir=self.path.parent if self.path else None,
-                         metadata=("Editor preview",))
+                         deck_dir=deck_dir,
+                         metadata=("Editor preview",),
+                         renderer=renderer)
 
     def build_case_report(self, editor=False):
+        from project_report import ProjectReportRenderer
+
         key, case = self.selected_case()
         if case is None:
             self.status.set("Select a run case to provide the report data.")
@@ -1664,8 +1729,11 @@ class Workbench:
             metadata = (("Current editor notes" if editor else name), case["name"], case["status"],
                         ", ".join(f"{sample}={value}" for sample, value in case["values"].items()))
             output = directory / (EDITOR_FILENAME if editor else REPORT_FILENAME)
+            device = case["values"].get("device", "")
+            layout = batch.get("layout") or (self.layout if editor else None) or find_devices_file(Path(batch["source"]))
+            renderer = ProjectReportRenderer({device: (directory, case["values"])}, origin, layout=layout)
             if self.show_report(output, deck, name=name, deck_dir=origin, case_dir=directory,
-                                factors=case["values"], metadata=metadata):
+                                factors=case["values"], metadata=metadata, renderer=renderer):
                 self.refresh_artifacts()
         except (OSError, UnicodeError) as error:
             self.error(error)
@@ -1907,10 +1975,20 @@ class Workbench:
             self.error(error)
 
     def build_project_report(self):
-        """One report over every device of a DOE project: its deck's #| notes against all finished cases."""
+        """One report over every device of a project: its deck's #| notes against all finished cases."""
         key, _ = self.selected_case()
         if key is None or not self.batches[key].get("flow"):
-            self.status.set("Select a process-to-device DOE run to report.")
+            # Fall back to the latest finished run of the open project deck.
+            source = None
+            if self.path is not None:
+                source = str(device_deck.process_deck(self.path) if device_deck.is_device_file(self.path) else self.path)
+            candidates = [other for other in sorted(self.batches, reverse=True)
+                          if self.batches[other].get("flow")
+                          and (source is None or self.batches[other].get("source") == source)
+                          and any(case.get("status") == "Completed" for case in self.batches[other]["cases"])]
+            key = candidates[0] if candidates else None
+        if key is None:
+            self.status.set("Run the project first (or select a finished project run) to build a project report.")
             return
         batch, folder = self.batches[key], self.batch_folder(key)
         if not any(case.get("status") == "Completed" for case in batch["cases"]):
@@ -1950,7 +2028,7 @@ class Workbench:
         if not source.is_file():
             self.status.set("The study has not produced results yet.")
             return
-        target = filedialog.asksaveasfilename(parent=self.root, initialfile=filename, defaultextension=".csv",
+        target = file_dialogs.asksaveasfilename(parent=self.root, initialfile=filename, defaultextension=".csv",
                                               filetypes=[("CSV table", "*.csv")])
         if target:
             try:

@@ -3,7 +3,8 @@
 import csv
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import ttk
+import file_dialogs
 
 from electrical import MEASUREMENTS, breakdown, column_index, current_crossing, threshold
 from ui_theme import fit_window, px, style_table
@@ -115,7 +116,7 @@ class ExtractionDialog:
         self.notice.configure(text=f"{reached} of {len(self.results)} curves reached the criterion.")
 
     def export(self):
-        name = filedialog.asksaveasfilename(parent=self.window, initialfile="curve_extractions.csv",
+        name = file_dialogs.asksaveasfilename(parent=self.window, initialfile="curve_extractions.csv",
                                            defaultextension=".csv", filetypes=[("CSV", "*.csv")])
         if not name:
             return

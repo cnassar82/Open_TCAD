@@ -82,6 +82,17 @@ def unit_checks():
         assert 'continue' in str(error)
     run_deck, _ = deck_points.restart_deck(marked, deck_points.cards(marked)[1][0], '')
     assert 'method fermi' in run_deck and 'structure infile=' in run_deck   # setup replayed in front of the load
+    # Restart with a stop line: refuses stop <= checkpoint line, truncates and saves when stop > checkpoint line.
+    try:
+        deck_points.restart_deck(marked, deck_points.cards(marked)[1][0], '', stop=1)
+        raise AssertionError('stop <= checkpoint line must be refused')
+    except ValueError as error:
+        assert 'after the checkpoint' in str(error)
+    partial_run, partial_full = deck_points.restart_deck(
+        marked, deck_points.cards(marked)[1][0], 'to line 3', stop=3, checkpoint='run-to-line-3.str')
+    assert 'diffuse time=5 temp=1000' in partial_run and 'continue' not in partial_run
+    assert partial_run.rstrip().endswith('structure outfile=run-to-line-3.str')
+    assert deck_points.RESTART_MARK in partial_full and 'structure outfile=run-to-line-3.str' in partial_full
     with tempfile.TemporaryDirectory() as tmp:
         good = Path(tmp) / 'a.str'
         good.write_text('v x\nD 2 3 3\nn 1 1 1.0\nI 1  0\nG 1 2\n')
@@ -150,7 +161,24 @@ def main():
         # A restarted run's own saves can be restarted from in turn.
         options, _ = runner.restart_options(path, DECK, batches, runs=tmp)
         assert any(o.batch == key and o.name == 'my_diode.str' for o in options), options
-    print('deck points: run to line, restart, matching, chaining OK')
+
+        # Restart from a checkpoint AND stop at a later line (saving run-to-line-N.str, which can also be chained).
+        mid_stop = deck_points.run_to_line(DECK, line_of(DECK, 'diffuse time={{anneal=20}}'))
+        mid_name = f'run-to-line-{mid_stop}.str'
+        opt_partial = next(o for o in runner.restart_options(path, DECK, batches, runs=tmp)[0] if o.name == name)
+        key_mid, batch_mid = run(
+            path, DECK, tmp / 'restart-to-line', meta={'run_to': mid_stop},
+            cut=runner.restart_cut(path.name, opt_partial.cases, stop=mid_stop, checkpoint=mid_name),
+        )
+        batches[key_mid] = batch_mid
+        mid_dir = tmp / key_mid / 'case-001'
+        mid_deck = (mid_dir / 'diode.in').read_text()
+        assert 'my_diode.str' not in mid_deck and mid_deck.rstrip().endswith(f'structure outfile={mid_name}')
+        assert not (mid_dir / 'my_diode.str').exists() and (mid_dir / mid_name).is_file()
+        assert same_structure(full, mid_dir / mid_name) < 1e-6
+        options, _ = runner.restart_options(path, DECK, batches, runs=tmp)
+        assert any(o.batch == key_mid and o.name == mid_name and o.line == mid_stop for o in options), options
+    print('deck points: run to line, restart, restart-to-line, matching, chaining OK')
 
 
 if __name__ == '__main__':

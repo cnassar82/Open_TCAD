@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+import file_dialogs
 
 from runner import NUMBER, maskdeck
 from ui_theme import code_widget, fit_window, px, style_table
@@ -143,7 +144,7 @@ class DeviceDialog:
         if not gds:
             return
         gds = Path(gds).absolute()
-        name = filedialog.asksaveasfilename(parent=self.window, title="Save the devices file",
+        name = file_dialogs.asksaveasfilename(parent=self.window, title="Save the devices file",
                                             initialdir=gds.parent, initialfile=DEVICES_FILE,
                                             defaultextension=".json")
         if not name:

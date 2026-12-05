@@ -460,10 +460,10 @@ class AnalysisWindow:
 
     # ------------------------------------------------------------ export
     def save_figure(self):
-        from tkinter import filedialog
+        import file_dialogs
 
         figure = self.figures[self.current()][0]
-        name = filedialog.asksaveasfilename(parent=self.window, defaultextension=".png",
+        name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".png",
                                             initialfile=f"{self.response.get()}-{self.current().replace(' ', '-').lower()}.png",
                                             filetypes=[("PNG image", "*.png"), ("PDF", "*.pdf"), ("SVG", "*.svg")])
         if name:
@@ -471,7 +471,7 @@ class AnalysisWindow:
             self.app.status.set(f"Saved {name}")
 
     def export(self):
-        from tkinter import filedialog
+        import file_dialogs
 
         try:
             model = fit(self.data)
@@ -479,7 +479,7 @@ class AnalysisWindow:
         except ValueError as error:
             self.app.error(error, self.window)
             return
-        name = filedialog.asksaveasfilename(parent=self.window, defaultextension=".csv",
+        name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".csv",
                                             initialfile=f"{self.response.get()}-model.csv",
                                             filetypes=[("CSV table", "*.csv")])
         if not name:

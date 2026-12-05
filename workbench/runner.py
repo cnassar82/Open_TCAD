@@ -67,15 +67,20 @@ def local_tif_inputs(path: Path, deck: str) -> list[Path]:
 
 
 def local_suprem_inputs(path: Path, deck: str) -> list[Path]:
-    """Stage contour files that deposit and etch cards read with file=."""
+    """Stage local files that deposit/etch (file=), source, or structure (infile=) read by relative path."""
     inputs = []
     for line in deck.splitlines():
-        if not re.match(r"\s*(?:depo\w*|etch)\s", line, re.I):
+        if re.match(r"\s*(?:depo\w*|etch)\s", line, re.I):
+            matched = re.search(r"""\bfile\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
+        elif re.match(r"\s*source\s+", line, re.I):
+            matched = re.match(r"""\s*source\s+(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
+        elif re.match(r"\s*struct\w*\s", line, re.I):
+            matched = re.search(r"""\binf\w*\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
+        else:
             continue
-        matched = re.search(r"\bfile\s*=\s*([^\s#]+)", line, re.I)
         if not matched:
             continue
-        relative = Path(matched[1])
+        relative = Path(next(value for value in matched.groups() if value))
         candidate = path.parent / relative
         if not relative.is_absolute() and ".." not in relative.parts and candidate.is_file() and candidate not in inputs:
             inputs.append(candidate)
@@ -304,20 +309,24 @@ def restart_options(path: Path, deck: str, batches: dict, *, busy=(), runs: Path
     return list(options.values()), skipped
 
 
-def restart_cut(deck_name: str, cases: list):
+def restart_cut(deck_name: str, cases: list, *, stop: int | None = None, checkpoint: str | None = None):
     """The prepare_batch cut that turns case i into a restart from cases[i] = (values, "batch/case", checkpoint).
 
-    `deck_name` is the case deck's file name in the new batch (the full deck is kept beside it)."""
+    `deck_name` is the case deck's file name in the new batch (the full deck is kept beside it).
+    When `stop` is given, the restarted deck stops after editor line `stop` and saves `checkpoint`.
+    """
     def cut(index, values, rendered, case_dir):
-        _, case, checkpoint = cases[index]
-        point = deck_points.restart_point(rendered, checkpoint)
+        _, case, saved = cases[index]
+        point = deck_points.restart_point(rendered, saved)
         if point is None:
             raise ValueError("The deck changed before the checkpoint. Open Restart from checkpoint again.")
-        if not deck_points.complete_structure(checkpoint.path):
-            raise ValueError(f"The checkpoint is missing or incomplete: {checkpoint.path}")
-        note = f"Restart after deck line {point.last} from {case}/{checkpoint.path.name}"
-        run, full = deck_points.restart_deck(rendered, point, note)
-        shutil.copy2(checkpoint.path, case_dir / deck_points.RESTART_FILE)
+        if not deck_points.complete_structure(saved.path):
+            raise ValueError(f"The checkpoint is missing or incomplete: {saved.path}")
+        note = f"Restart after deck line {point.last} from {case}/{saved.path.name}"
+        if stop is not None:
+            note += f" to line {stop}"
+        run, full = deck_points.restart_deck(rendered, point, note, stop=stop, checkpoint=checkpoint)
+        shutil.copy2(saved.path, case_dir / deck_points.RESTART_FILE)
         deck_points.full_deck(case_dir / deck_name).write_text(full, encoding="utf-8")
         return run
     return cut

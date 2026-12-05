@@ -70,14 +70,18 @@ class ProjectReportRenderer(ReportRenderer):
     OPTIONS = ReportRenderer.OPTIONS | {"ref", "start", "abs", "width", "x", "y", "nominal", "factor",
                                         "tol", "crop", "xlabel", "ylabel", "role"}
 
-    def __init__(self, cases, deck_dir, *, layout=None, project=None):
+    def __init__(self, cases, deck_dir, *, layout=None, project=None, allow_empty=False):
         """cases: {device or "": (case folder, factor values)}, the first being the default."""
-        if not cases:
+        if not cases and not allow_empty:
             raise ValueError("The project has no finished cases to report.")
         self.cases = {name: (Path(folder).resolve(), values) for name, (folder, values) in cases.items()}
-        first, (folder, values) = next(iter(self.cases.items()))
-        super().__init__(folder, deck_dir, values)
-        self.default = first
+        if self.cases:
+            first, (folder, values) = next(iter(self.cases.items()))
+            super().__init__(folder, deck_dir, values)
+            self.default = first
+        else:
+            super().__init__(None, deck_dir, {})
+            self.default = None
         self.layout_file = Path(layout) if layout else None
         self.project = project or {}
         self.references = {}
@@ -98,7 +102,8 @@ class ProjectReportRenderer(ReportRenderer):
         try:
             return super().directive(block)
         finally:   # each directive starts from the default device
-            self.case_dir, self.factors = self.cases[self.default]
+            if self.default is not None:
+                self.case_dir, self.factors = self.cases[self.default]
 
     # ------------------------------------------------------------ helpers
 
