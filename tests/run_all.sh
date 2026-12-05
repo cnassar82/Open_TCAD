@@ -5,7 +5,7 @@
 #
 # Runs the fast verification suite:
 #   1. Workbench unit tests (C-V, device models, measurement recipes, project reports, run guard, transfer metrics)
-#   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points)
+#   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
 #   3. Mask-deck rendering check for every device of all four shipped example flows
 #   4. Reference JSON schema validation
 #   5. Command reference & help/ man-page coverage check (plus mkdocs --strict if installed)
@@ -57,6 +57,8 @@ else
     "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py"
     "$PY" "$ROOT/suprem4/tests/run_max_points.py"
 fi
+echo "  run  suprem4/tests/test_deck_points.py (workbench run to line, restart from checkpoint)"
+TCAD_SUPREM4="${SUPREM_BIN:-${TCAD_SUPREM4:-}}" "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
 
 step "3. Mask-deck rendering check across all four shipped flows"
 "$PY" - "$ROOT" <<'EOF'
@@ -101,13 +103,13 @@ else
 fi
 
 step "6. Repo hygiene checks"
-if git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' >/dev/null 2>&1; then
+if git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' ':!tests/run_all.sh' >/dev/null 2>&1; then
     echo "FAIL: found /home/chris paths in tracked files:" >&2
-    git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' >&2
+    git -C "$ROOT" grep -n '/home/chris' -- ':!*.pdf' ':!tests/run_all.sh' >&2
     exit 1
 fi
 echo "  ok    no /home/chris paths in tracked files"
-if git -C "$ROOT" grep -in 'flooxs' -- ':!*.pdf' >/dev/null 2>&1; then
+if git -C "$ROOT" grep -in 'flooxs' -- ':!*.pdf' ':!tests/run_all.sh' >/dev/null 2>&1; then
     echo "FAIL: excluded simulator name found in tracked files" >&2
     exit 1
 fi

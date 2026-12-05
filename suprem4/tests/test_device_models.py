@@ -61,7 +61,12 @@ def main():
             from contact_export import export_device
             from implant_study import resolve_contacts
             from make_genius_contacts import parse_suprem
-            labels = json.loads((decks / 'nmos.masks.json').read_text())['labels']
+            sys.path.insert(0, str(ROOT / 'suprem4/tools'))
+            import maskdeck
+            deck_text = (decks / 'process.in').read_text(encoding='utf-8')
+            layers = {n: l.gds for n, l in maskdeck.parse_layers(deck_text).items()}
+            layout = maskdeck.load_layout(decks / 'layout/devices.json', 'nmos', layers)
+            labels = {t: {'layer': m, 'x_um': list(h)} for t, (m, h) in layout.labels.items()}
             recipe = {'contacts': [{'name': n, 'kind': 'gate' if n == 'gate' else 'ohmic', 'target': 'region',
                                     'label': n, 'material': 6, 'work_function': 4.17}
                                    for n in ('body', 'drain', 'gate', 'source')]}
