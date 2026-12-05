@@ -190,7 +190,7 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
     if any(relative.parts[0] in {path.name, "run.log"} for _, relative in inputs) or path.name == "run.log":
         raise ValueError("The deck and input files must have distinct names from the run log and deck snapshot.")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    folder = destination or RUNS / f"{stamp}-{path.stem}"
+    folder = destination or tcad_paths.project_runs_dir(path) / f"{stamp}-{path.stem}"
     folder.mkdir(parents=True)
     batch = {
         "created": datetime.now().isoformat(timespec="seconds"),
@@ -250,7 +250,7 @@ class RestartOption:
 
 
 def restart_options(path: Path, deck: str, batches: dict, *, busy=(), runs: Path | None = None,
-                    limit: int = 30) -> tuple[list[RestartOption], int]:
+                    batch_dirs: dict[str, Path] | None = None, limit: int = 30) -> tuple[list[RestartOption], int]:
     """Where an edited SUPREM4 deck can restart from the structures earlier runs of it saved.
 
     Every case of the last `limit` finished batches of `path` is compared with the current deck,
@@ -274,7 +274,8 @@ def restart_options(path: Path, deck: str, batches: dict, *, busy=(), runs: Path
             if masked != (device is not None) or (masked and layout is None):
                 continue
             values = {**defaults, **({"device": device} if masked else {})}
-            saved = deck_points.checkpoints(runs / key / case["name"] / batch["deck"])
+            batch_folder = batch_dirs[key] if batch_dirs and key in batch_dirs else runs / key
+            saved = deck_points.checkpoints(batch_folder / case["name"] / batch["deck"])
             if not saved:
                 continue
             identity = (str(layout), device)

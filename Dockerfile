@@ -34,6 +34,7 @@ COPY . /src
 ARG JOBS=4
 RUN ./install.sh \
         --prefix /opt/open-tcad \
+        --projects /work \
         --jobs "${JOBS}" \
         --deps skip \
         --no-desktop \

@@ -38,6 +38,7 @@ for t in \
     suprem4/tests/test_device_models.py \
     suprem4/tests/test_device_deck.py \
     suprem4/tests/test_new_project.py \
+    suprem4/tests/test_extracted.py \
     suprem4/tests/test_measurement_recipes.py \
     suprem4/tests/test_project_report.py \
     suprem4/tests/test_run_guard.py \

@@ -5,7 +5,9 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 ## [Unreleased]
 
 ### Open TCAD Workbench
+- **Persistent projects folder & per-project output folders:** `install.sh --projects DIR` sets the projects working directory at install time (default `~/tcad_projects/`, also configurable in **Settings** or `TCAD_PROJECTS`). Projects persist across reinstalls and version upgrades; opening a shipped example copies it into the projects folder without overwriting existing work. Simulation outputs are written into `<project>/runs/` inside each project folder.
 - **Delete runs:** **Run results → Delete** removes selected or all finished runs from the run history, and optionally deletes their result files. Running batches are excluded.
+- **Extracted Results** pane beside Output Files: every electrical test's scalar results (VT, VT lin, SS, DIBL, β, gm, Ion/Ioff, γ, BVDSS, C–V) and the deck's `@check`/`@measure` notes for the case's device (SUPREM film thickness, junction depth, sheet resistance…) with reference and deviation; CSV export. The project report's `@check` scorecard uses the same evaluation.
 - **Artifacts** tab renamed **Output Files**; files are listed in the order they were written, not alphabetically.
 - **Stop** button (`Shift+F5`) in the deck editor stops the latest run; **Run results → Stop batch** (was *Cancel batch*) stops the selected batch.
 - **Run to line** (`F6`, or right-click a line) runs a SUPREM4 deck up to the step on the cursor line and saves `run-to-line-N.str`. Mask decks are cut after mask rendering, so the partial run keeps the full run's mesh. **Inspect process → Run through step** now uses the same cut. Before, it truncated the deck before rendering, which changed the `maskgrid` mesh of mask decks.

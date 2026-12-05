@@ -53,6 +53,7 @@ Useful flags:
 | Flag | Purpose |
 |---|---|
 | `--prefix DIR` | Installation prefix (default: `~/open-tcad`) |
+| `--projects DIR` | Persistent projects working directory (default: `~/tcad_projects`); preserved across reinstalls and upgrades |
 | `--jobs N` | Parallel compile jobs (default: CPU core count) |
 | `--deps print\|install\|skip` | Print package command, install automatically, or skip |
 | `--no-genius` | Skip building Genius (process simulation only) |

@@ -312,35 +312,25 @@ class ProjectReportRenderer(ReportRenderer):
         return self.figure(figure, opts.get("title", f"{key} across devices")) + self.sources_note(references)
 
     def check(self, args, opts):
-        from measurements import SCALAR_INDEX, Measurement, cell, evaluate
+        from extracted import check_row
+        from measurements import cell
 
         if len(args) != 3:
             raise ValueError("Use @check LABEL ARTIFACT RECIPE_JSON with nominal= or ref=.")
         label, artifact, recipe = args
-        spec = Measurement.from_dict(json.loads(recipe))
-        if spec.kind not in SCALAR_INDEX:
-            raise ValueError("Use a scalar measurement recipe for @check.")
-        path = self.find_artifact(artifact)
-        columns, rows = evaluate(spec, path)
-        values = [row[SCALAR_INDEX[spec.kind]] for row in rows
-                  if isinstance(row[SCALAR_INDEX[spec.kind]], (int, float))]
-        factor = float(opts.get("factor", "1"))
-        simulated = values[0] * factor if len(values) == 1 else None
-        source, reference = "", None
-        if "nominal" in opts:
-            reference, source = float(opts["nominal"]), "Nominal (deck notes)"
-        elif "ref" in opts:
-            (item, sources), = self.reference_items(opts["ref"])
-            reference = float(item["value"])
-            source = f"{provenance_style(item.get('provenance', ''))['label']}: {self.citation(item, sources)}"
-        agree, close = (float(value) for value in opts.get("tol", "0.1,0.25").split(","))
-        deviation = assessment = ""
-        if simulated is not None and reference not in (None, 0):
-            ratio = (simulated - reference) / abs(reference)
-            deviation = f"{ratio:+.1%}"
-            assessment = "agrees" if abs(ratio) <= agree else "close" if abs(ratio) <= close else "differs"
-        elif simulated is None:
-            assessment = rows[0][-1] if rows else "no value"
+
+        def reference(options):
+            if "nominal" in options:
+                return float(options["nominal"]), "Nominal (deck notes)"
+            if "ref" in options:
+                (item, sources), = self.reference_items(options["ref"])
+                return (float(item["value"]),
+                        f"{provenance_style(item.get('provenance', ''))['label']}: {self.citation(item, sources)}")
+            return None, ""
+
+        result = check_row(label, artifact, recipe, opts, self.find_artifact, reference)
+        simulated, reference_value, source = result.value, result.reference, result.source
+        deviation, assessment = result.deviation, result.assessment
         unit = opts.get("unit", "")
         device = opts.get("device", self.default)
 
@@ -352,7 +342,7 @@ class ProjectReportRenderer(ReportRenderer):
         head = "".join(f"<th>{name}</th>" for name in
                        ("Quantity", "Device", "This work", "Reference", "Deviation", "Assessment", "Source"))
         row = "".join(f"<td>{escape(str(value))}</td>" for value in
-                      (label, device or "—", show(simulated), show(reference), deviation or "—",
+                      (label, device or "—", show(simulated), show(reference_value), deviation or "—",
                        assessment or "—", source or "—"))
         return (f'<table class="checks"><thead><tr>{head}</tr></thead><tbody>'
                 f'<tr class="{escape(assessment)}">{row}</tr>{CHECK_END}')

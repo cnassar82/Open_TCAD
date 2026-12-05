@@ -5,7 +5,8 @@ Each item is looked up in this order:
 1. an environment variable (for tests and expert use; users never need one),
 2. the user's settings, written by the workbench Settings dialog
    (``$XDG_CONFIG_HOME/open-tcad/settings.json``),
-3. an installed tree: ``PREFIX/bin`` beside ``PREFIX/share/open-tcad``,
+3. an installed tree: ``PREFIX/bin`` beside ``PREFIX/share/open-tcad`` (and
+   ``PREFIX/share/open-tcad/install.json`` written by ``install.sh``),
 4. this source checkout (``suprem4/build/latest``, ``Genius-TCAD-Open/build/install``).
 
 Nothing here hard-codes a user's home directory, so the same code works in a
@@ -32,6 +33,16 @@ def _xdg(variable: str, fallback: str) -> Path:
 
 CONFIG_DIR = _xdg("XDG_CONFIG_HOME", ".config") / "open-tcad"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
+INSTALL_CONFIG_FILE = ROOT / "install.json"
+
+
+def load_install_config() -> dict:
+    """Install-time defaults written by install.sh (e.g. projects directory), or {}."""
+    try:
+        data = json.loads(INSTALL_CONFIG_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def load_settings() -> dict:
@@ -105,16 +116,70 @@ def genius() -> tuple[Path, Path]:
     return binary, home
 
 
-def runs_dir() -> Path:
-    """Where workbench run folders go: the checkout's tmp/ in development, else user data."""
+def projects_dir() -> Path:
+    """Persistent user projects directory (default ``~/tcad_projects``).
+
+    Survives reinstalls and version upgrades; settable at install time via
+    ``install.sh --projects DIR``, in Settings, or via ``TCAD_PROJECTS``.
+    """
+    if os.environ.get("TCAD_PROJECTS"):
+        return Path(os.environ["TCAD_PROJECTS"]).expanduser().absolute()
+    saved = load_settings().get("projects")
+    if saved:
+        return Path(saved).expanduser().absolute()
+    installed = load_install_config().get("projects")
+    if installed:
+        return Path(installed).expanduser().absolute()
+    return (Path.home() / "tcad_projects").absolute()
+
+
+def project_dir(path: Path | None) -> Path | None:
+    """The project folder owning a deck file (handles ``<project>/genius/<dev>.inp``)."""
+    if path is None:
+        return None
+    resolved = Path(path).expanduser().absolute()
+    if resolved.parent.name == "genius" and (
+        (resolved.parent.parent / "process.in").is_file()
+        or (resolved.parent.parent / "layout").is_dir()
+    ):
+        return resolved.parent.parent
+    return resolved.parent
+
+
+def runs_override() -> Path | None:
+    """Explicit global run folder override from ``TCAD_RUNS`` or Settings, else None."""
     if os.environ.get("TCAD_RUNS"):
         return Path(os.environ["TCAD_RUNS"]).expanduser().absolute()
     saved = load_settings().get("runs")
     if saved:
         return Path(saved).expanduser().absolute()
+    return None
+
+
+def legacy_runs_dir() -> Path:
+    """Pre-v0.11 global run folder, scanned on startup so older runs stay visible."""
     if INSTALLED:
         return _xdg("XDG_DATA_HOME", ".local/share") / "open-tcad/runs"
     return ROOT / "tmp/workbench"
+
+
+def runs_dir() -> Path:
+    """Default/fallback run folder when no project folder applies (or when overridden)."""
+    override = runs_override()
+    if override is not None:
+        return override
+    return projects_dir() / "runs"
+
+
+def project_runs_dir(path: Path | None = None) -> Path:
+    """Where run output folders go for ``path``: ``<project>/runs`` unless globally overridden."""
+    override = runs_override()
+    if override is not None:
+        return override
+    folder = project_dir(path)
+    if folder is not None and folder.is_dir() and os.access(folder, os.W_OK):
+        return folder / "runs"
+    return runs_dir()
 
 
 def examples_dir() -> Path:

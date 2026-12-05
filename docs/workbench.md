@@ -4,8 +4,8 @@ The **Open TCAD Workbench** is the central interface for building decks, managin
 
 ## Editor and Process Wizards
 
-- **Open / Save / New:** Open any SUPREM-IV (`.in`) or Genius (`.inp`) deck, including a device's Genius file (`genius/<device>.inp`). **Examples** opens the `process.in` of any of the four shipped technology benchmarks.
-- **New project…** (deck library) creates a project folder: `<name>/process.in` and `<name>/genius/`. With a GDS layout it also copies the GDS, and the KLayout `.lyp` beside it, to `<name>/layout/`, writes an empty `layout/devices.json`, and starts the deck with a `mask` card for every layer drawn in the GDS (named from the `.lyp` when there is one, else `L<layer>`), `maskgrid`, and an example masked implant. **Devices** then opens so you can add a GDS cell and cut line for each device. Projects created under `decks/` appear in the deck library.
+- **Open / Save / New:** Open any SUPREM-IV (`.in`) or Genius (`.inp`) deck, including a device's Genius file (`genius/<device>.inp`). **Examples** copies any of the four shipped technology benchmarks into your projects folder (default `~/tcad_projects/`, settable at install time with `install.sh --projects DIR` or in **Settings**) on first open and opens your working copy there so edits and results persist across reinstalls and version upgrades.
+- **New project…** (deck library) creates a project folder in your projects folder: `<name>/process.in` and `<name>/genius/`. With a GDS layout it also copies the GDS, and the KLayout `.lyp` beside it, to `<name>/layout/`, writes an empty `layout/devices.json`, and starts the deck with a `mask` card for every layer drawn in the GDS (named from the `.lyp` when there is one, else `L<layer>`), `maskgrid`, and an example masked implant. **Devices** then opens so you can add a GDS cell and cut line for each device. Projects in your projects folder appear in the deck library.
 - **Process Wizards (`SUPREM4 → Process wizards`):** Interactive dialogs backed by the active SUPREM-IV command catalog (`suprem.uk`):
   - **Set up starting structure:** Rectangular 2D substrate, orientation, background doping, and model set (**SUPREM-IV defaults** or **Calibrated 2026**).
   - **Deposit, Implant, Diffuse, Oxidize, Etch:** Insert clean, editable SUPREM-IV cards at the editor caret.
@@ -22,13 +22,14 @@ When a mask deck (`process.in` containing `mask` / `maskgrid` / `etch ... mask=`
 
 ## Running Simulations and Inspecting Results
 
-- **Run deck (`F5`):** Runs the current editor deck (including unsaved edits) in an isolated case directory. For mask decks, each selected device runs as a separate case.
+- **Run deck (`F5`):** Runs the current editor deck (including unsaved edits) in an isolated case directory under `<project>/runs/` (a subfolder of the project). For mask decks, each selected device runs as a separate case.
 - **Run inputs…:** Stage auxiliary files (e.g., contour files like `resist_top.dat` or included `.mod` files) referenced by relative path.
 - **Run limits (watchdog):** Automatically monitors SUPREM-IV runs for point blow-up, solver stalls, or exceeding per-case time limits, stopping runaway jobs cleanly and marking them failed.
 - **Stop (`Shift+F5`):** Stops the latest run: the running case is killed and its queued cases are not started. **Run results → Stop batch** stops the batch selected in the run history. Structures the run already saved are kept and can be restarted from.
 - **Run to line (`F6`, or right-click a line):** Runs the deck up to the step on the cursor line and saves the structure there as `run-to-line-N.str`. A polygon etch (`etch start … done`) or loop is always run whole. For mask decks the cut is made after the mask cards are filled in, so the partial run uses the same mesh as a full run.
 - **Restart… (or right-click → Restart from a checkpoint before this line):** Runs the rest of the deck from a structure an earlier run of the same deck saved. See [Restart from a Checkpoint](#restart-from-a-checkpoint).
 - **Run results:** Browse run history, live logs, exit status, and output files (`.str`, `.vtu`, `.csv`, `.dat`, `.json`).
+- **Extracted Results** (next to Output Files) lists what the selected case measured: every electrical test's results (VT by criterion and by linear extrapolation, subthreshold swing, DIBL, β, gm, Ion/Ioff, body-effect γ, BVDSS, C–V; currents per µm of width), and the deck's `#| @check` and scalar `#| @measure` notes that apply to the case's device, such as film thickness, junction depth or sheet resistance, with the reference value, deviation and source. Add your own with **Measurements → Reusable measurements → Add to report**. **Export CSV** saves the table.
 - **Delete runs:** **Run results → Delete → Delete selected runs…** (or the `Delete` key) and **Delete all finished runs…** remove runs from the run history. Their folders stay in the run folder unless you tick **Also delete their result files**, which deletes them permanently. Running batches are never deleted; stop them first.
 
 ## Inspect Process and Checkpoints
@@ -121,4 +122,4 @@ Double-click any `.str` or `.vtu` file in **Run results → Output Files** to op
 
 ## Settings
 
-Open **Settings** to configure binary locations (if overriding installed defaults), runs folder, UI scale, and curated SUPREM-IV runtime options (geometry core, mesh point limit, point budget factor, thin-film layers, minimum diffusion temperature) without setting shell environment variables.
+Open **Settings** to configure binary locations (if overriding installed defaults), projects folder (default `~/tcad_projects/`), optional global run folder override, UI scale, and curated SUPREM-IV runtime options (geometry core, mesh point limit, point budget factor, thin-film layers, minimum diffusion temperature) without setting shell environment variables.

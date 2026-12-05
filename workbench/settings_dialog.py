@@ -29,7 +29,10 @@ class SettingsDialog:
         self.path_row(paths, "suprem4", "SUPREM-IV launcher", suprem)
         self.path_row(paths, "genius", "Genius executable", genius)
         self.path_row(paths, "genius_dir", "Genius data folder (GENIUS_DIR)", genius_dir, folder=True)
-        self.path_row(paths, "runs", "Run folder (takes effect after a restart)", tcad_paths.runs_dir(), folder=True)
+        self.path_row(paths, "projects", "Projects folder (takes effect after a restart)",
+                      tcad_paths.projects_dir(), folder=True)
+        self.path_row(paths, "runs", "Run folder override (empty: <project>/runs)",
+                      tcad_paths.runs_override() or "<project>/runs", folder=True)
         self.entry(paths, "ui_scale", "Display scale (takes effect after a restart)", self.saved.get("ui_scale", ""),
                    "Empty: detected from the desktop. For example 1.5 on a high-resolution screen.")
 
@@ -87,8 +90,8 @@ class SettingsDialog:
 
     def collect(self):
         settings = {key: value for key, value in self.saved.items()
-                    if key not in {"suprem4", "genius", "genius_dir", "runs", "ui_scale", "suprem_options",
-                                   "run_limits"}}
+                    if key not in {"suprem4", "genius", "genius_dir", "projects", "runs", "ui_scale",
+                                   "suprem_options", "run_limits"}}
         for key, variable in self.values.items():
             value = variable.get().strip()
             if not value:

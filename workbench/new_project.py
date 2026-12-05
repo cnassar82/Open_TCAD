@@ -144,3 +144,28 @@ def create_project(folder: Path, gds: Path | None = None) -> Path:
     deck = folder / DECK
     deck.write_text(starter_deck(folder.name, masks, gds.name if gds else ""), encoding="utf-8")
     return deck
+
+
+def ensure_example_project(source_project: Path, projects_root: Path) -> tuple[Path, bool]:
+    """Ensure a writable working copy of a shipped example exists in ``projects_root``.
+
+    Never overwrites an existing project folder so user edits and outputs persist across
+    reinstalls and version upgrades. Returns ``(process_deck_path, copied)``.
+    """
+    source_project = Path(source_project)
+    projects_root = Path(projects_root)
+    dest = projects_root / source_project.name
+    if dest.exists():
+        deck = dest / DECK
+        if deck.is_file():
+            return deck, False
+        if any(dest.iterdir()):
+            raise ValueError(f"{dest} already exists and has no {DECK}.")
+    projects_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        source_project,
+        dest,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "results", "variants", "runs"),
+    )
+    return dest / DECK, True

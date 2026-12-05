@@ -8,8 +8,10 @@ from pathlib import Path
 import os
 import re
 import shutil
+import queue
 import subprocess
 import sys
+import threading
 from tempfile import mkdtemp
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -46,13 +48,14 @@ from ui_theme import (
     style_table, figure_canvas, fit_window, has_scalable_fonts, px,
 )
 
-DECKS = ROOT / "decks"
+EXAMPLES = tcad_paths.examples_dir()
+PROJECTS = tcad_paths.projects_dir()
 STUDY_DECK = "process.in"   # the case deck name of a process-to-device run (implant_study.start_study)
 
 
 def example_projects():
     """The shipped example flows: decks/<flow>/process.in with per-device Genius files in genius/."""
-    return sorted(path for path in DECKS.glob("*/process.in") if (path.parent / device_deck.FOLDER).is_dir())
+    return sorted(path for path in EXAMPLES.glob("*/process.in") if (path.parent / device_deck.FOLDER).is_dir())
 
 
 def project_title(path):
@@ -117,6 +120,7 @@ class Workbench:
         self.devices = []
         self.jobs = {}
         self.batches = {}
+        self.batch_dirs = {}
         self.deck_files = {}
         self.highlight_pending = None
         self.log_position = None
@@ -130,6 +134,10 @@ class Workbench:
         self.cursor_label = tk.StringVar()
 
         self.build()
+        try:
+            PROJECTS.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
         self.load_history()
         self.populate_library()
         self.set_deck(None, SAMPLE.read_text(encoding="utf-8"), engine="SUPREM4")   # untitled: save asks where
@@ -383,15 +391,45 @@ class Workbench:
         scrollable(file_table, self.artifacts)
         self.artifacts.bind("<Double-1>", lambda _: self.open_artifact())
 
+        self.extracted_tab = ttk.Frame(details, padding=px(3, 4))
+        details.add(self.extracted_tab, text="Extracted Results")
+        controls = ttk.Frame(self.extracted_tab, style="Toolbar.TFrame", padding=px(6))
+        controls.pack(fill="x", pady=px(0, 5))
+        ttk.Button(controls, text="Export CSV", command=self.export_extracted).pack(side="left")
+        ttk.Button(controls, text="Recalculate", command=lambda: self.refresh_extracted(force=True)).pack(
+            side="left", padx=px(7))
+        self.extracted_note = tk.StringVar()
+        ttk.Label(controls, textvariable=self.extracted_note, style="PanelMuted.TLabel").pack(side="left")
+        result_table = ttk.Frame(self.extracted_tab)
+        result_table.pack(fill="both", expand=True)
+        self.extracted = ttk.Treeview(result_table, columns=("value", "unit", "reference", "deviation", "detail"),
+                                      show="tree headings", height=6)
+        style_table(self.extracted)
+        for column, label, width in (("#0", "Quantity", 300), ("value", "Value", 110), ("unit", "Unit", 80),
+                                     ("reference", "Reference", 110), ("deviation", "Deviation", 120),
+                                     ("detail", "Condition / file / source", 360)):
+            self.extracted.heading(column, text=label, anchor="w")
+            self.extracted.column(column, width=px(width), stretch=column in {"#0", "detail"})
+        for state, color in (("agrees", SUCCESS), ("close", WARNING), ("differs", ERROR)):
+            self.extracted.tag_configure(state, foreground=color)
+        scrollable(result_table, self.extracted, horizontal=True)
+        self.extracted_rows, self.extracted_signature, self.extracted_serial = [], None, 0
+        self.extracted_results = queue.Queue()   # (serial, rows, problem) from the worker thread
+        details.bind("<<NotebookTabChanged>>", lambda _: self.refresh_extracted())
+
     def populate_library(self):
         self.library.delete(*self.library.get_children())
         self.deck_files.clear()
+        if not PROJECTS.is_dir():
+            return
         folders = {}
-        for path in sorted(DECKS.rglob("*")):
+        for path in sorted(PROJECTS.rglob("*")):
             if path.suffix.lower() not in {".in", ".inp"} or not path.is_file():
                 continue
+            relative = path.relative_to(PROJECTS)
+            if "runs" in relative.parts[:-1]:   # skip per-project simulation output folders
+                continue
             parent = ""
-            relative = path.relative_to(DECKS)
             for i in range(1, len(relative.parts)):
                 directory = relative.parts[:i]
                 if directory not in folders:
@@ -439,7 +477,7 @@ class Workbench:
     def load_checkpoint(self):
         chosen = filedialog.askopenfilename(
             title="Load SUPREM4 checkpoint", parent=self.root,
-            initialdir=self.path.parent if self.path else DECKS,
+            initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[("SUPREM4 structures", "*.str"), ("All files", "*")],
         )
         if chosen:
@@ -458,7 +496,7 @@ class Workbench:
         if case["status"] in {"Queued", "Running"}:
             self.status.set("Wait for this case to finish before opening its checkpoint.")
             return
-        self.branch_checkpoint(RUNS / key / case["name"] / selected[0])
+        self.branch_checkpoint(self.batch_folder(key) / case["name"] / selected[0])
 
     def branch_checkpoint(self, path):
         if not path.is_file():
@@ -486,7 +524,7 @@ class Workbench:
                 self.status.set("Select a SUPREM4 run case to inspect.")
                 return
             batch = self.batches[key]
-            directory = RUNS / key / case["name"]
+            directory = self.batch_folder(key) / case["name"]
             if case["status"] in {"Queued", "Running"} and case.get("phase") != "device":
                 self.status.set("Wait for this case to finish writing process checkpoints.")
                 return
@@ -497,7 +535,7 @@ class Workbench:
 
     def inspect_saved_process(self):
         chosen = filedialog.askopenfilename(parent=self.root, title="Select the process deck in a saved run folder",
-                                            initialdir=self.path.parent if self.path else DECKS,
+                                            initialdir=self.path.parent if self.path else PROJECTS,
                                             filetypes=[("SUPREM4 deck", "*.in *.deck"), ("All files", "*")])
         if chosen:
             path = Path(chosen)
@@ -524,11 +562,19 @@ class Workbench:
         SettingsDialog(self)
 
     def open_example(self, deck):
-        """Open a shipped example flow: its process deck, with the layout's default devices selected."""
-        self.open_deck(deck)
-        if self.path == deck.absolute():
+        """Copy a shipped example into the user's projects folder (if not already there) and open it."""
+        try:
+            working_deck, copied = new_project.ensure_example_project(deck.parent, PROJECTS)
+        except (OSError, ValueError) as error:
+            self.error(error)
+            return
+        if copied:
+            self.populate_library()
+        self.open_deck(working_deck)
+        if self.path == working_deck.absolute():
             electrical = [device for device in self.devices if self.genius_file(device)]
-            self.status.set(f"{deck.parent.name}: devices {', '.join(self.devices)}. Run deck (F5) runs the process "
+            action = f"Copied example to {working_deck.parent}" if copied else f"Opened {working_deck.parent}"
+            self.status.set(f"{action} · devices {', '.join(self.devices)}. Run deck (F5) runs the process "
                             f"and the Genius tests of genius/ for {len(electrical)} of them.")
 
     def open_study(self, reopen=False, path=None):
@@ -546,7 +592,7 @@ class Workbench:
         if self.closing:
             return False
         try:
-            job = start_study(project, path, RUNS)
+            job = start_study(project, path, tcad_paths.project_runs_dir(path))
         except (OSError, ValueError, KeyError, TypeError) as error:
             self.error(error, parent)
             return False
@@ -556,7 +602,7 @@ class Workbench:
     def choose_contact_structure(self):
         chosen = filedialog.askopenfilename(
             title="Choose a SUPREM4 checkpoint for contacts", parent=self.root,
-            initialdir=self.path.parent if self.path else DECKS,
+            initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[("SUPREM4 structures", "*.str"), ("All files", "*")],
         )
         if chosen:
@@ -572,7 +618,7 @@ class Workbench:
         if case["status"] in {"Queued", "Running"}:
             self.status.set("Wait for this case to finish before assigning contacts.")
             return
-        self.open_contact_wizard(RUNS / key / case["name"] / selected[0])
+        self.open_contact_wizard(self.batch_folder(key) / case["name"] / selected[0])
 
     def open_contact_wizard(self, path):
         try:
@@ -597,7 +643,7 @@ class Workbench:
     def open_mask_wizard(self):
         chosen = filedialog.askopenfilename(
             title="Open GDS layout", parent=self.root,
-            initialdir=self.path.parent if self.path else DECKS,
+            initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[("GDSII layouts", "*.gds *.gdsii *.strm"), ("All files", "*")],
         )
         if chosen:
@@ -713,15 +759,15 @@ class Workbench:
         ttk.Label(body, style="Muted.TLabel", wraplength=px(640), justify="left",
                   text="Creates <name>/process.in and <name>/genius/. With a GDS layout it also copies the GDS "
                        "(and its .lyp) to <name>/layout/, writes layout/devices.json, and starts the deck with a "
-                       "mask card for every layer drawn in the GDS. Projects under decks/ appear in the deck "
+                       f"mask card for every layer drawn in the GDS. Projects under {PROJECTS} appear in the deck "
                        "library.").pack(anchor="w", pady=px(2, 12))
         form = ttk.Frame(body)
         form.pack(fill="x")
         form.columnconfigure(1, weight=1)
-        name, location, gds = tk.StringVar(), tk.StringVar(value=str(DECKS)), tk.StringVar()
+        name, location, gds = tk.StringVar(), tk.StringVar(value=str(PROJECTS)), tk.StringVar()
 
         def browse_location():
-            chosen = filedialog.askdirectory(parent=dialog, initialdir=location.get() or DECKS)
+            chosen = filedialog.askdirectory(parent=dialog, initialdir=location.get() or PROJECTS)
             if chosen:
                 location.set(chosen)
 
@@ -783,7 +829,7 @@ class Workbench:
         if not self.confirm_save():
             return
         chosen = path or filedialog.askopenfilename(
-            parent=self.root, initialdir=self.path.parent if self.path else DECKS,
+            parent=self.root, initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[("Simulator decks", "*.in *.inp *.deck"), ("All files", "*")],
         )
         if chosen:
@@ -792,6 +838,7 @@ class Workbench:
                 body = path.read_text(encoding="utf-8")
                 self.set_deck(path, body)
                 self.inputs = (local_tif_inputs if self.engine.get() == "Genius" else local_suprem_inputs)(path, body)
+                self.load_project_history(tcad_paths.project_dir(path))
                 self.refresh_editor()
                 self.status.set(str(path))
             except (OSError, UnicodeError) as error:
@@ -801,7 +848,7 @@ class Workbench:
         path = self.path
         if save_as or path is None:
             name = filedialog.asksaveasfilename(
-                parent=self.root, initialdir=path.parent if path else DECKS,
+                parent=self.root, initialdir=path.parent if path else PROJECTS,
                 initialfile=path.name if path else "",
                 defaultextension=".inp" if self.engine.get() == "Genius" else ".in",
             )
@@ -980,15 +1027,16 @@ class Workbench:
                 if not devices:
                     raise ValueError("This deck has mask steps. Click Devices to choose a layout and the devices to run.")
                 cases = device_cases(cases, devices)
-            path = path or self.path or DECKS / ("untitled.inp" if engine == "Genius" else "untitled.in")
+            path = path or self.path or PROJECTS / ("untitled.inp" if engine == "Genius" else "untitled.in")
             electrical = (masked and not (meta or {}).get("run_to")
                           and any(self.genius_file(device, path, layout) for device in devices))
             if restart is not None:
                 cut = restart_cut(STUDY_DECK if electrical else path.name, restart)
             if electrical:
                 project = deck_project(path, deck, layout, devices, self.inputs, texts=genius_texts)
-                job = start_study(project, path, RUNS, cases=cases, title=path.parent.name if path.stem == "process"
-                                  else path.stem, cut=cut, meta=meta)
+                job = start_study(project, path, tcad_paths.project_runs_dir(path), cases=cases,
+                                  title=path.parent.name if path.stem == "process" else path.stem,
+                                  cut=cut, meta=meta)
                 self.track_batch(job.folder, job.batch, job)
                 return True
             if trace and engine == "SUPREM4":
@@ -1022,7 +1070,7 @@ class Workbench:
                                  "file its devices.json entry names with \"genius\": \"<file>\".")
             deck = process.read_text(encoding="utf-8")
             inputs = local_suprem_inputs(process, deck)
-            options, _ = restart_options(process, deck, self.batches, busy=self.jobs)
+            options, _ = restart_options(process, deck, self.batches, busy=self.jobs, batch_dirs=self.batch_dirs)
         except (OSError, ValueError, KeyError, ImportError) as error:
             self.error(f"{path.name}: {error}", parent)
             return False
@@ -1051,7 +1099,8 @@ class Workbench:
         restart = [latest[device] for device in ready]
         try:
             project = deck_project(process, deck, layout, ready, inputs, texts=texts)
-            job = start_study(project, process, RUNS, cases=[values for values, _, _ in restart],
+            job = start_study(project, process, tcad_paths.project_runs_dir(process),
+                              cases=[values for values, _, _ in restart],
                               title=f"{process.parent.name}-{path.stem}", cut=restart_cut(STUDY_DECK, restart),
                               meta={"restart": {"line": last, "electrical_only": path.name}})
         except (OSError, ValueError, KeyError) as error:
@@ -1063,10 +1112,23 @@ class Workbench:
                             f"{', '.join(missing)} (run {process.name} for them).")
         return True
 
+    def batch_folder(self, key) -> Path:
+        return self.batch_dirs.get(key, RUNS / key)
+
+    def _batch_key(self, folder: Path) -> str:
+        resolved = folder.resolve()
+        for existing, path in self.batch_dirs.items():
+            if path.resolve() == resolved:
+                return existing
+        base, key, index = folder.name, folder.name, 2
+        while key in self.batch_dirs:
+            key, index = f"{base}-{index}", index + 1
+        return key
+
     def track_batch(self, folder, batch, job):
-        self.jobs[folder.name] = job
-        self.add_batch(folder.name, batch)
-        first = self.case_id(folder.name, batch["cases"][0])
+        key = self.add_batch(folder, batch)
+        self.jobs[key] = job
+        first = self.case_id(key, batch["cases"][0])
         self.runs.selection_set(first)
         self.runs.focus(first)
         self.runs.see(first)
@@ -1075,16 +1137,45 @@ class Workbench:
         count = len(batch["cases"])
         self.status.set(f"Queued {count} case{'s' if count != 1 else ''} in {folder.name}")
 
-    def load_history(self):
-        for path in sorted(RUNS.glob("*/batch.json")):
+    def _load_batch_paths(self, paths):
+        loaded = {path.resolve() for path in self.batch_dirs.values()}
+        entries = []
+        for path in paths:
+            folder = path.parent
+            resolved = folder.resolve()
+            if resolved in loaded:
+                continue
+            loaded.add(resolved)
             try:
                 batch = json.loads(path.read_text(encoding="utf-8"))
                 if not batch.get("hidden"):   # removed from the history, files kept
-                    self.add_batch(path.parent.name, batch, expanded=False)
+                    entries.append((batch.get("created", ""), folder.name, folder, batch))
             except (OSError, ValueError, KeyError, TypeError) as error:
-                self.status.set(f"Unable to load {path.parent.name}: {error}")
+                self.status.set(f"Unable to load {folder.name}: {error}")
+        for _, _, folder, batch in sorted(entries, key=lambda item: (item[0], item[1])):
+            self.add_batch(folder, batch, expanded=False)
 
-    def add_batch(self, key, batch, expanded=True):
+    def load_history(self):
+        candidates = []
+        if PROJECTS.is_dir():
+            candidates.extend(PROJECTS.glob("*/runs/*/batch.json"))
+            candidates.extend(PROJECTS.glob("runs/*/batch.json"))
+        for root in (RUNS, tcad_paths.legacy_runs_dir()):
+            if root.is_dir():
+                candidates.extend(root.glob("*/batch.json"))
+        self._load_batch_paths(candidates)
+
+    def load_project_history(self, project_folder: Path | None):
+        if project_folder is None:
+            return
+        runs_root = project_folder / "runs"
+        if runs_root.is_dir():
+            self._load_batch_paths(runs_root.glob("*/batch.json"))
+
+    def add_batch(self, folder, batch, expanded=True):
+        folder = Path(folder)
+        key = self._batch_key(folder)
+        self.batch_dirs[key] = folder
         self.batches[key] = batch
         created = batch["created"].replace("T", " ")[:16]
         label = batch.get("title", Path(batch["source"]).stem.removesuffix(".study")) if batch.get("study") else batch["deck"]
@@ -1099,6 +1190,7 @@ class Workbench:
         for case in batch["cases"]:
             self.runs.insert(key, "end", iid=self.case_id(key, case), text=case["name"])
         self.update_batch(key)
+        return key
 
     @staticmethod
     def case_id(key, case):
@@ -1138,7 +1230,7 @@ class Workbench:
 
     def directory(self):
         key, case = self.selected_case()
-        return RUNS / key / case["name"] if case else None
+        return self.batch_folder(key) / case["name"] if case else None
 
     def case_changed(self, _=None):
         directory = self.directory()
@@ -1196,7 +1288,7 @@ class Workbench:
         if case is None:
             return
         batch = self.batches[key]
-        directory = RUNS / key / case["name"]
+        directory = self.batch_folder(key) / case["name"]
         paths = artifact_paths(directory, batch)
         if batch.get("study") and (directory / "run.log").is_file():
             paths.insert(0, Path("run.log"))
@@ -1208,6 +1300,104 @@ class Workbench:
                                   values=(path.suffix[1:].upper(),), tags=("alternate",) if index % 2 else ())
         if selected and self.artifacts.exists(selected[0]):
             self.artifacts.selection_set(selected[0])
+        self.refresh_extracted()
+
+    def refresh_extracted(self, force=False):
+        """Fill Extracted Results for the selected case: only while the tab is shown, and again only when
+        the case's files change. The checks load structures, so they run off the Tk thread."""
+        if self.details.select() != str(self.extracted_tab):
+            return
+        key, case = self.selected_case()
+        if case is None:
+            self.extracted_signature = None
+            self.extracted_rows = []
+            self.extracted.delete(*self.extracted.get_children())
+            self.extracted_note.set("Select a case.")
+            return
+        batch = self.batches[key]
+        directory = self.batch_folder(key) / case["name"]
+        try:   # new output files or new electrical results, not every write of a running case
+            results = tuple(sorted((str(path), path.stat().st_mtime_ns)
+                                   for path in directory.rglob("*.measurement.json")))
+            outputs = len(artifact_paths(directory, batch)) if directory.is_dir() else 0
+        except OSError:
+            results, outputs = (), 0
+        signature = (str(directory), case["status"], outputs, results)
+        if signature == self.extracted_signature and not force:
+            return
+        self.extracted_signature = signature
+        self.extracted_serial += 1
+        serial = self.extracted_serial
+        deck = directory / batch["deck"]
+        deck_dir = Path(batch["source"]).parent if batch.get("source") else None
+        device = case.get("values", {}).get("device")
+        self.extracted_note.set("Calculating…")
+
+        def work():   # no Tk calls here: Tk belongs to the main thread
+            import extracted
+            try:
+                rows, problem = extracted.case_rows(directory, deck, deck_dir, device), None
+            except Exception as error:   # shown in the pane, never lost in the thread
+                rows, problem = [], f"{type(error).__name__}: {error}"
+            self.extracted_results.put((serial, rows, problem))
+
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(100, self.poll_extracted)
+
+    def poll_extracted(self):
+        try:
+            while True:
+                self.show_extracted(*self.extracted_results.get_nowait())
+        except queue.Empty:
+            pass
+        if self.extracted_note.get() == "Calculating…" and not self.closing:
+            self.root.after(100, self.poll_extracted)
+
+    def show_extracted(self, serial, rows, problem):
+        if serial != self.extracted_serial or self.closing:
+            return
+        import extracted
+        self.extracted_rows = rows
+        table = self.extracted
+        table.delete(*table.get_children())
+        groups = {}
+        for index, row in enumerate(rows):
+            if row.group not in groups:
+                groups[row.group] = table.insert("", "end", text=row.group, open=True, tags=("batch",))
+            deviation = " ".join(part for part in (row.deviation, row.assessment) if part)
+            detail = " · ".join(part for part in (row.detail, row.source) if part)
+            table.insert(groups[row.group], "end", text=row.quantity,
+                         values=(extracted.format_value(row.value), row.unit,
+                                 "" if row.reference is None else extracted.format_value(row.reference),
+                                 deviation, detail),
+                         tags=(row.assessment,) + (("alternate",) if index % 2 else ()))
+        tests = sum(1 for group in groups if group not in {"Deck checks", "Deck measurements"})
+        self.extracted_note.set(problem or (
+            f"{len(rows)} results · {tests} electrical test{'s' if tests != 1 else ''}" if rows else
+            "Nothing extracted yet. Electrical tests and the deck's #| @check / @measure notes appear here."))
+
+    def export_extracted(self):
+        if not self.extracted_rows:
+            self.status.set("Select a case with extracted results first.")
+            return
+        key, case = self.selected_case()
+        name = filedialog.asksaveasfilename(parent=self.root, defaultextension=".csv",
+                                            initialfile=f"{key}-{case['name']}-extracted.csv",
+                                            filetypes=[("CSV", "*.csv")])
+        if not name:
+            return
+        try:
+            with open(name, "w", newline="", encoding="utf-8") as stream:
+                table = csv.writer(stream)
+                table.writerow(("group", "quantity", "value", "unit", "reference", "deviation", "assessment",
+                                "condition_or_file", "source"))
+                for row in self.extracted_rows:
+                    table.writerow((row.group, row.quantity, "" if row.value is None else row.value, row.unit,
+                                    "" if row.reference is None else row.reference, row.deviation,
+                                    row.assessment, row.detail, row.source))
+            self.status.set(f"Saved {name}")
+        except OSError as error:
+            self.error(error)
 
     def tick(self):
         for key, job in list(self.jobs.items()):
@@ -1263,7 +1453,7 @@ class Workbench:
             return
         size = 0
         for key in keys:
-            for folder, _, names in os.walk(RUNS / key):
+            for folder, _, names in os.walk(self.batch_folder(key)):
                 for name in names:
                     try:
                         size += (Path(folder) / name).stat().st_size
@@ -1279,7 +1469,7 @@ class Workbench:
         body.pack(fill="both", expand=True)
         ttk.Label(body, text=f"Remove {'all ' if every else ''}{count} from the run history?",
                   style="Title.TLabel").pack(anchor="w")
-        note = (f"Without the box below, the files stay in {RUNS}." + (
+        note = ("Without the box below, the files stay on disk." + (
             f" {len(busy)} running batch{'es are' if len(busy) != 1 else ' is'} not included." if busy else ""))
         ttk.Label(body, text=note, style="Muted.TLabel", wraplength=px(600), justify="left").pack(
             anchor="w", pady=px(2, 12))
@@ -1298,12 +1488,12 @@ class Workbench:
 
     def remove_runs(self, keys, delete_files):
         """Drop runs from the history; with delete_files remove their folders, else mark them hidden."""
-        root, problems, done = RUNS.resolve(), [], 0
+        problems, done = [], 0
         for key in keys:
-            folder = RUNS / key
+            folder = self.batch_folder(key)
             try:
                 if delete_files:
-                    if folder.resolve().parent != root or not (folder / "batch.json").is_file():
+                    if key not in self.batch_dirs or not (folder / "batch.json").is_file():
                         raise OSError(f"{folder} is not a run folder")
                     shutil.rmtree(folder)
                 else:
@@ -1312,6 +1502,7 @@ class Workbench:
                 problems.append(f"{key}: {error}")
                 continue
             del self.batches[key]
+            self.batch_dirs.pop(key, None)
             if self.runs.exists(key):
                 self.runs.delete(key)
             done += 1
@@ -1366,9 +1557,9 @@ class Workbench:
             self.status.set("Restart from checkpoint is for SUPREM4 process decks.")
             return
         deck = self.deck_text()
-        path = self.path or DECKS / "untitled.in"
+        path = self.path or PROJECTS / "untitled.in"
         try:
-            options, skipped = restart_options(path, deck, self.batches, busy=self.jobs)
+            options, skipped = restart_options(path, deck, self.batches, busy=self.jobs, batch_dirs=self.batch_dirs)
         except (OSError, ValueError) as error:
             self.error(error)
             return
@@ -1465,7 +1656,7 @@ class Workbench:
             self.status.set("Wait for the case to finish before building its report.")
             return
         batch = self.batches[key]
-        directory = RUNS / key / case["name"]
+        directory = self.batch_folder(key) / case["name"]
         try:
             deck = self.deck_text() if editor else (directory / batch["deck"]).read_text(encoding="utf-8")
             origin = self.path.parent if editor and self.path else Path(batch["source"]).parent
@@ -1495,7 +1686,7 @@ class Workbench:
 
     def open_result(self):
         name = filedialog.askopenfilename(
-            parent=self.root, initialdir=self.path.parent if self.path else DECKS,
+            parent=self.root, initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[
                 ("TCAD results", "*.str *.vtu *.csv *.tsv *.dat *.log *.json *.txt *.sol"),
                 ("All files", "*"),
@@ -1520,7 +1711,7 @@ class Workbench:
             candidate = Path(selection[0])
             if candidate.suffix.lower() in MESH_FILES or candidate.name.endswith(".measurement.json"):
                 artifact = candidate
-                folder = RUNS / key
+                folder = self.batch_folder(key)
                 sources = [(case["name"], folder / case["name"] / artifact)]
                 peers = [(item["name"] + (" · " + self.values_label(item) if item["values"] else ""),
                           folder / item["name"] / artifact) for item in self.batches[key]["cases"]
@@ -1536,7 +1727,7 @@ class Workbench:
         if case["status"] in {"Queued", "Running"}:
             self.status.set("Wait for this case to finish before sampling its structure.")
             return
-        folder = RUNS / key
+        folder = self.batch_folder(key)
         target = folder / case["name"] / chosen[0]
         cases = []
         for entry in self.batches[key]["cases"]:
@@ -1606,7 +1797,7 @@ class Workbench:
             return
         curves = []
         for case in self.batches[key]["cases"]:
-            path = RUNS / key / case["name"] / chosen[0]
+            path = self.batch_folder(key) / case["name"] / chosen[0]
             if case["status"] == "Completed" and path.is_file():
                 label = self.values_label(case) or case["name"]
                 curves.append((label, path))
@@ -1649,7 +1840,7 @@ class Workbench:
             self.status.set("Select a finished process-to-device DOE batch to retry.")
             return
         try:
-            job = retry_study(RUNS / key, self.batches[key])
+            job = retry_study(self.batch_folder(key), self.batches[key])
             self.track_batch(job.folder, job.batch, job)
         except (OSError, ValueError, KeyError, TypeError) as error:
             self.error(error)
@@ -1660,7 +1851,7 @@ class Workbench:
             self.status.set("Select a process-to-device DOE or implant study.")
             return
         batch = self.batches[key]
-        source = RUNS / key / (FLOW_RESULTS if batch.get("flow") else STUDY_RESULTS)
+        source = self.batch_folder(key) / (FLOW_RESULTS if batch.get("flow") else STUDY_RESULTS)
         if not source.is_file():
             self.status.set("The DOE will publish its table after the first case advances.")
             return
@@ -1705,7 +1896,7 @@ class Workbench:
         if key is None or not self.batches[key].get("flow"):
             self.status.set("Select a process-to-device DOE run to analyze.")
             return
-        source = RUNS / key / FLOW_RESULTS
+        source = self.batch_folder(key) / FLOW_RESULTS
         if not source.is_file():
             self.status.set("The DOE will publish its table after the first case advances.")
             return
@@ -1721,7 +1912,7 @@ class Workbench:
         if key is None or not self.batches[key].get("flow"):
             self.status.set("Select a process-to-device DOE run to report.")
             return
-        batch, folder = self.batches[key], RUNS / key
+        batch, folder = self.batches[key], self.batch_folder(key)
         if not any(case.get("status") == "Completed" for case in batch["cases"]):
             self.status.set("The project has no finished case yet.")
             return
@@ -1731,7 +1922,7 @@ class Workbench:
             project = json.loads((folder / "study-project.json").read_text(encoding="utf-8"))
             title = batch.get("title", key)
             # every run of the same project file, oldest first: each device from its newest finished run
-            runs = [(RUNS / other, self.batches[other]) for other in sorted(self.batches)
+            runs = [(self.batch_folder(other), self.batches[other]) for other in sorted(self.batches)
                     if self.batches[other].get("flow") and self.batches[other].get("source") == batch.get("source")]
             cases = project_cases_from_runs(runs)
             output = folder / "project-report.html"
@@ -1755,7 +1946,7 @@ class Workbench:
             self.status.set("Select a DOE or implant-study batch to export its responses.")
             return
         filename = FLOW_RESULTS if self.batches[key].get("flow") else STUDY_RESULTS
-        source = RUNS / key / filename
+        source = self.batch_folder(key) / filename
         if not source.is_file():
             self.status.set("The study has not produced results yet.")
             return

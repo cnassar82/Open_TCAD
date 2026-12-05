@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Open TCAD installer: builds SUPREM-IV and Genius from this source tree and installs the workbench.
 #
-#   ./install.sh [--prefix DIR] [--jobs N] [--deps print|install|skip] [--no-genius] [--no-workbench]
-#                [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
+#   ./install.sh [--prefix DIR] [--projects DIR] [--jobs N] [--deps print|install|skip] [--no-genius]
+#                [--no-workbench] [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
 #
 # The result is PREFIX/bin/tcad-workbench, the program users start (also in the desktop menu). The
 # simulators (PREFIX/bin/suprem4, PREFIX/lib/genius) are what the workbench runs; see INSTALL.md.
@@ -10,6 +10,7 @@ set -euo pipefail
 
 SRC=$(cd -- "$(dirname -- "$0")" && pwd)
 PREFIX="$HOME/open-tcad"
+PROJECTS="$HOME/tcad_projects"
 JOBS=$(nproc 2>/dev/null || echo 2)
 DEPS=print
 GENIUS=1
@@ -23,6 +24,7 @@ usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while [ $# -gt 0 ]; do
     case $1 in
         --prefix) PREFIX=$2; shift 2 ;;
+        --projects) PROJECTS=$2; shift 2 ;;
         --jobs) JOBS=$2; shift 2 ;;
         --deps) DEPS=$2; shift 2 ;;
         --no-genius) GENIUS=0; shift ;;
@@ -37,6 +39,8 @@ while [ $# -gt 0 ]; do
 done
 case $DEPS in print|install|skip) ;; *) echo "--deps must be print, install or skip" >&2; exit 1 ;; esac
 PREFIX=$(mkdir -p "$PREFIX" && cd "$PREFIX" && pwd)
+# Create the persistent projects directory without touching any existing projects inside it.
+PROJECTS=$(mkdir -p "$PROJECTS" && cd "$PROJECTS" && pwd)
 SHARE="$PREFIX/share/open-tcad"
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nInstallation stopped: %s\n' "$*" >&2; exit 1; }
@@ -199,6 +203,8 @@ cp "$SRC/suprem4/tools/maskdeck.py" "$SRC/suprem4/tools/launch_suprem4.sh" "$SHA
 "$WPY" -m venv --clear --system-site-packages "$PREFIX/venv"
 "$PREFIX/venv/bin/python" -m pip install --quiet --upgrade pip
 "$PREFIX/venv/bin/python" -m pip install --quiet -r "$SRC/requirements.txt" || fail "pip could not install requirements.txt."
+"$PREFIX/venv/bin/python" -c 'import json, sys; open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"projects": sys.argv[2]}, indent=2) + "\n")' \
+    "$SHARE/install.json" "$PROJECTS"
 cat > "$PREFIX/bin/tcad-workbench" <<'EOF'
 #!/bin/sh
 # Start the Open TCAD workbench.
@@ -224,6 +230,7 @@ fi
 fi
 
 step "Done"
+echo "Projects directory: $PROJECTS"
 echo "Start the workbench from your applications menu (Open TCAD Workbench) or with:"
 echo "  $PREFIX/bin/tcad-workbench"
 echo "Then choose Examples to open one of the example projects."
