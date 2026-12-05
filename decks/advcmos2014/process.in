@@ -2,6 +2,63 @@
 # Source: process_flows/RIT/AdvCmos2014_0p25um.pdf; see README.md.
 # Mask steps name layers; render with suprem4/tools/maskdeck.py and a
 # GDS cut (layout/devices.json) to get a runnable deck.
+#| # RIT Advanced CMOS 2014 (0.25 µm, dual poly)
+#| One process deck builds both transistors. The deck names mask layers instead of coordinates
+#| (`etch photoresist mask=NWELL`), and each device is a cell and a cut line in the GDS layout
+#| `layout/advcmos2014.gds`. The workbench renders the deck for every device, so the NMOS and the
+#| PMOS see exactly the same furnace, deposition and etch steps and differ only in their masks.
+#| The process follows L. Fuller's RIT *Advanced CMOS Process* slides (2014, `AdvCmos2014_0p25um.pdf`):
+#| λ = 0.25 µm, drawn poly 0.5 µm, Vdd 3.3 V, |VT| target 0.75 V, 100 Å gate oxide.
+#|
+#| **Reference data.** The slides give RIT's own Athena (process) and Atlas (device) results, not
+#| wafer measurements. They are compared below as *RIT simulation*; slide targets as *Target*.
+#|
+#| @layout device=nmos,pmos
+#|
+#| ## Process flow
+#| @pdfpage process_flows/RIT/AdvCmos2014_0p25um.pdf 20 title="Process step list (p. 20)"
+#|
+#| | Step | Slides | This deck |
+#| |---|---|---|
+#| | Substrate | p.6: p-type 10 Ω·cm, (100) | boron 1.3e15 cm⁻³ |
+#| | Pad oxide 500 Å | p.22–23, recipe 250 | 1000 °C dry O₂, soak 51 min (calibrated to 476 Å) |
+#| | Nitride 1500 Å, active mask | p.24 | `deposit nitride 0.15`, `etch nitride mask=ACTIVE invert` |
+#| | Recessed oxide 3650 Å (twice) | p.36–39 | 1100 °C wet O₂, 22 min soak (calibrated to RIT's Athena 3650 Å) |
+#| | N-well / p-well implants | p.20: P 3e13 170 keV / B 8e13 80 keV | masked by NWELL / PWELL |
+#| | Well drive | p.42–43, recipe 11 | 1100 °C N₂, 6 h |
+#| | VT adjust | p.51: B 3e12 30 keV · p.53: P 3.5e12 60 keV | masked by PWELL / NWELL |
+#| | Gate oxide 100 Å | p.56–58, recipe 213 | 900 °C; the N₂O interval runs in N₂, final O₂ soak 12 min |
+#| | Poly 4000 Å, gate etch | p.63–66 | `deposit poly 0.4`, `etch poly mask=POLY invert` |
+#| | Poly re-oxidation | p.74, recipe 250 | substrate oxidized; poly itself is not (see limitations) |
+#| | n-LDD / p-LDD | p.76, p.80 | P 4e13 60 keV / B 4e13 50 keV |
+#| | Nitride spacers | p.83–85 | 3500 Å LPCVD, vertical etch-back |
+#| | n+ / p+ source-drain | p.88–92 | P 4e15 60 keV / B 4e15 50 keV, also doping the gate (n+ / p+ poly) |
+#| | S/D anneal | p.95, recipe 284 | 1000 °C N₂, 20 min |
+#| | ILD, contacts, metal | p.105–117 | 5000 Å oxide, contact cuts filled with aluminum |
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV).** The deck selects the Fermi diffusion model with the vertical oxidation
+#| model (`method fermi vertical`). Point defects are not solved, so oxidation-enhanced and
+#| transient-enhanced diffusion are off in this flow.
+#| The calibrated defaults of this release (`suprem4/data/modelrc`, see the manual) apply to everything
+#| else, notably the boron diffusivity (Dip.0 = 0.41, fit to the CMOS161 P-LDD lateral spread),
+#| Fair–Tsai boron segregation, activation kinetics, and dual-Pearson implant tables with tilt and
+#| rotation (every implant here uses 7° tilt, 30° rotation). Two choices matter most for this flow:
+#|
+#| - **Phosphorus in SiO₂** uses the TSUPREM-4 diffusivity (Dix.0 = 7.23 cm²/s, Dix.E = 4.44 eV), stated
+#|   in the deck and now the release default. The older SUPREM-IV value let far too much poly phosphorus
+#|   through the gate oxide (found on RIT SubCmos).
+#| - **Phosphorus ranges in Si₃N₄** come from SRIM-2013 (3.1 g/cm³). The 170 keV n-well implant passes
+#|   the 1500 Å nitride; the older Gibbons table kept only 20 % of the well dose in silicon.
+#|
+#| Furnace soaks of the pad, recessed and gate oxides are calibrated to the slides' thicknesses, which
+#| are checked below.
+#|
+#| **Device (Genius).** IALM mobility (Klaassen bulk, Lucent surface phonon and roughness, interface
+#| Coulomb scattering; parameters calibrated on UCB CMOS161), the van Dort quantum correction for the
+#| inversion layer, a fixed charge on every Si/SiO₂ interface, n+ poly gate (4.17 eV) on the NMOS and
+#| p+ poly (5.29 eV) on the PMOS (devices.json `"genius"`). Drift–diffusion, Boltzmann statistics.
+#| @models
 option quiet
 method fermi vertical grid.oxide=0.02
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
@@ -207,4 +264,47 @@ deposit aluminum thick=0.6 divisions=10 space=0.05
 etch aluminum mask=METAL1 invert top=-6
 structure outfile=metal1.str
 structure outfile=device.str
+#| # Results
+#| ## Process checks
+#| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=nmos ref=reference/advcmos2014.json#pad_oxide unit=µm
+#| @check "Recessed field oxide" recessed_oxide.str '{"kind":"Film thickness","settings":["9.0","SiO2"]}' device=nmos ref=reference/advcmos2014.json#recessed_oxide unit=µm
+#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=nmos ref=reference/advcmos2014.json#tox unit=µm
+#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=pmos ref=reference/advcmos2014.json#tox unit=µm
+#| @check "Poly gate" poly.str '{"kind":"Film thickness","settings":["5.0","Poly"]}' device=nmos ref=reference/advcmos2014.json#poly unit=µm
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/advcmos2014.json#vt_nmos unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/advcmos2014.json#vt_pmos unit=V
+#|
+#| ## Channel doping against RIT's Athena cut through the gate
+#| Doping below the silicon surface at the gate centre (x = 5.0 µm) after the full process.
+#| @profile study-device.str 5.0 0 5.0 0.6 start=silicon field=Boron device=nmos ref=reference/advcmos2014.json#nmos_boron title="NMOS channel boron"
+#| @profile study-device.str 5.0 0 5.0 0.6 start=silicon field=Phosphorus device=nmos ref=reference/advcmos2014.json#nmos_phos title="NMOS channel phosphorus"
+#| @profile study-device.str 5.0 0 5.0 0.7 start=silicon field=Phosphorus device=pmos ref=reference/advcmos2014.json#pmos_phos title="PMOS channel phosphorus (n-well and VT adjust)"
+#| @profile study-device.str 5.0 0 5.0 0.7 start=silicon field=Boron device=pmos ref=reference/advcmos2014.json#pmos_boron title="PMOS channel boron"
+#|
+#| ## Electrical
+#| Genius solves each device per µm of width. RIT's Atlas curves do not state their drain bias; they
+#| are drawn for their shape and threshold, and this work's curves are at VDS = ±0.05 V.
+#| @pdfpage process_flows/RIT/AdvCmos2014_0p25um.pdf 47 crop=0,0.1,1,0.95 title="RIT NMOS simulations (p. 47)"
+#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/advcmos2014.json#nmos_idvg title="NMOS ID–VGS, linear"
+#| @pdfpage process_flows/RIT/AdvCmos2014_0p25um.pdf 48 crop=0,0.1,1,0.95 title="RIT PMOS simulations (p. 48)"
+#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/advcmos2014.json#pmos_idvg title="PMOS ID–VGS, linear"
+#| @curve transfer device=nmos,pmos scale=log abs=xy title="Subthreshold: |ID| against |VGS| at |VDS| = 0.05 and 3.3 V"
+#| @curve output device=nmos scale=linear abs=none title="NMOS ID–VDS"
+#| @curve output device=pmos scale=linear abs=none title="PMOS ID–VDS"
+#| @value transfer.measurement.json result.SS_mV_dec device=nmos title="NMOS subthreshold swing" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=nmos title="NMOS DIBL" unit=mV/V
+#| @value transfer.measurement.json result.SS_mV_dec device=pmos title="PMOS subthreshold swing" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=pmos title="PMOS DIBL" unit=mV/V
+#|
+#| ## Differences from the slides and limitations
+#| - **References are simulations.** RIT's curves are Athena/Atlas results; their models, mesh and
+#|   interface charge are not stated, so agreement within roughly 0.1 V in VT is what can be expected.
+#| - **PMOS VT implant.** The step list (p.20, step 22) says B 1.75e12 60 keV; the implant slide (p.53)
+#|   and RIT's Athena result (p.48) use P 3.5e12 60 keV, which this deck follows.
+#| - **N₂O gate oxidation.** SUPREM-IV has no N₂O ambient; nitrogen in the oxide is not modeled.
+#| - **Poly re-oxidation.** SUPREM-IV.GS does not oxidize polysilicon, so the gate keeps its drawn length
+#|   (RIT reports 0.40 µm as etched and 0.35 µm after re-oxidation). The `*_l040` / `*_l035` devices
+#|   of the layout give those lengths.
+#| - **Not modeled:** TiSi₂ salicide (p.96–103), the channel stop in the final cross-section (p.134),
+#|   tungsten plugs. The mask geometry is assumed (`layout/make_layout.py`), not taken from artwork.
 quit

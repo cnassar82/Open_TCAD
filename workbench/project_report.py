@@ -4,12 +4,13 @@ A project report renders the `#|` notes of the project's process deck against al
 (DOE results → Build project report). Every directive of a single-case report works, with
 `device=NAME` choosing that device's case. Added directives:
 
-  @profile FILE X0 Y0 X1 Y1 [start=silicon] [ref=REF#id,...] [abs=1] [device=a,b]
-      A doping cut, optionally from the silicon surface at X0, for one or more devices, with
-      reference series overlaid (depth in µm from the surface).
-  @curve PREFIX [device=a,b] [ref=REF#id,...] [scale=log|linear] [abs=none|y|xy] [width=µm]
+  @profile FILE X0 Y0 X1 Y1 [start=silicon|top] [ref=REF#id,...] [abs=1] [device=a,b]
+      A doping cut, optionally from the silicon surface (or the top of the stack, e.g. a silicide)
+      at X0, for one or more devices, with reference series overlaid (depth in µm).
+  @curve PREFIX [device=a,b] [ref=REF#id,...] [scale=log|linear] [abs=none|y|xy] [width=µm] [role=]
       The curves of an electrical test (ID–VGS, ID–VDS, BVDSS, C–V). width multiplies the
-      simulated current per µm (Genius Z.Width = 1 µm) to compare with a measured device.
+      simulated current per µm (Genius Z.Width = 1 µm) to compare with a measured device;
+      role=linear or role=high keeps only the low- or high-VDS transfer curves.
   @trend PREFIX.KEY [device=a,b,c] [x=META] [ref=REF#id] [scale=…]
       One result value per device against a devices.json metadata value (for example VT against
       "gate_length_um").
@@ -67,7 +68,7 @@ def provenance_style(provenance):
 
 class ProjectReportRenderer(ReportRenderer):
     OPTIONS = ReportRenderer.OPTIONS | {"ref", "start", "abs", "width", "x", "y", "nominal", "factor",
-                                        "tol", "crop", "xlabel", "ylabel"}
+                                        "tol", "crop", "xlabel", "ylabel", "role"}
 
     def __init__(self, cases, deck_dir, *, layout=None, project=None):
         """cases: {device or "": (case folder, factor values)}, the first being the default."""
@@ -211,9 +212,10 @@ class ProjectReportRenderer(ReportRenderer):
             self.select_device(device)
             structure = self.structure(args[0])
             x0, y0, x1, y1 = coords
-            if opts.get("start") == "silicon":   # depth from the silicon surface at X0
+            if opts.get("start") in {"silicon", "top"}:
+                # depth from the silicon surface, or from the top of the stack (e.g. a silicide), at X0
                 tops = [row["top_y_um"] for row in material_thickness_rows(structure, [x0])
-                        if row["material_id"] == 3]
+                        if opts["start"] == "top" or row["material_id"] == 3]
                 if not tops:
                     raise ValueError(f"No silicon at x = {x0:g} µm in {device or 'the case'}.")
                 y1, y0 = y1 - y0 + min(tops), min(tops)
@@ -224,8 +226,9 @@ class ProjectReportRenderer(ReportRenderer):
         references = self.reference_items(opts["ref"]) if "ref" in opts else []
         for index, (item, _) in enumerate(references):
             self.plot_reference(ax, item, REF_COLORS[index % len(REF_COLORS)])
-        ax.set_xlabel(opts.get("xlabel", "Depth below silicon surface (µm)" if opts.get("start") == "silicon"
-                                else "Distance along cut (µm)"))
+        ax.set_xlabel(opts.get("xlabel", {"silicon": "Depth below the silicon surface (µm)",
+                                          "top": "Depth below the top surface (µm)"}.get(opts.get("start"),
+                                                                                       "Distance along cut (µm)")))
         ax.set_ylabel(opts.get("ylabel", f"|{field}| (cm⁻³)" if absolute else f"{field} (cm⁻³)"))
         self.finish(ax, opts.get("scale", "log"))
         title = opts.get("title", f"{field} at x = {coords[0]:g} µm")
@@ -247,7 +250,9 @@ class ProjectReportRenderer(ReportRenderer):
             path, meta = self.measurement(args[0])
             color = SIM_COLORS[index % len(SIM_COLORS)]
             styles = ("-", "--", "-.", ":")
-            for number, curve in enumerate(meta.get("curves", [])):
+            chosen = [curve for curve in meta.get("curves", [])
+                      if "role" not in opts or curve.get("role", "linear") == opts["role"]]
+            for number, curve in enumerate(chosen):
                 table = path.parent / curve["file"]
                 if not table.is_file():
                     continue
@@ -456,13 +461,27 @@ def project_cases(batch, folder):
     return cases
 
 
-def write_project_report(path, project, batch, folder, *, title, metadata=()):
+def project_cases_from_runs(runs):
+    """{device: (case folder, values)} over several runs of one project, [(folder, batch)] oldest first:
+    each device's case comes from the newest run that finished it. Devices of a project can then be run
+    as separate batches side by side and reported together."""
+    cases = {}
+    for folder, batch in runs:
+        cases.update(project_cases(batch, folder))
+    return cases
+
+
+def write_project_report(path, project, batch, folder, *, title, metadata=(), cases=None):
     from deck_report import write_report
 
     deck_dir = Path(project.get("source_dir") or Path(project.get("layout") or ".").parent.parent)
-    renderer = ProjectReportRenderer(project_cases(batch, folder), deck_dir,
+    renderer = ProjectReportRenderer(cases or project_cases(batch, folder), deck_dir,
                                      layout=project.get("layout"), project=project)
-    return write_report(path, project["process"], title=title, metadata=metadata, renderer=renderer)
+    # The report notes come from the deck file as it is now (notes can be refined after the run);
+    # without one, from the deck the project ran.
+    deck_file = deck_dir / project["process_file"] if project.get("process_file") else None
+    notes = deck_file.read_text(encoding="utf-8") if deck_file and deck_file.is_file() else project["process"]
+    return write_report(path, notes, title=title, metadata=metadata, renderer=renderer)
 
 
 __all__ = ["ProjectReportRenderer", "project_cases", "render_report", "write_project_report"]

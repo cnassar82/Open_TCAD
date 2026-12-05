@@ -1,0 +1,146 @@
+# RIT metal-gate PMOS process (PMOS 150), one deck for every device of the test chip.
+# Source: process_flows/RIT/PMOS150.pdf (L. Fuller, 2016); layout from SHORT_CAD_PMOS150.pdf.
+# Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
+#| # RIT metal-gate PMOS (PMOS 150)
+#| RIT's introductory process: an aluminum-gate PMOS on an n-type wafer, four masks, three furnace
+#| oxidations and one implant. One deck builds every transistor of the test chip; the devices differ
+#| only in their GDS cell (`layout/rit_pmos150.gds`). The process is PMOS only, so there is no NMOS.
+#| The 200 × 20 µm transistor is the device RIT measured (PMOS150.pdf p.76).
+#|
+#| **Reference data.** Measured: the ID–VD family and the ID–VG curve of the 200 × 20 µm device
+#| (p.76, digitized from the test printout). RIT simulation: the Athena source/drain profile after all
+#| high-temperature steps (p.56). Targets: the furnace recipes' oxide thicknesses (p.15, 38, 39, 54).
+#|
+#| @layout device=pmos_l20,pmos_l10,pmos_l40
+#|
+#| ## Process flow
+#| @pdfpage process_flows/RIT/PMOS150.pdf 3 crop=0,0.12,1,0.88 title="Process traveler (p. 3)"
+#|
+#| | Step (traveler) | Slides | This deck |
+#| |---|---|---|
+#| | Starting wafer | p.3–4: n-type (100), 5–15 Ω·cm | phosphorus 4.4e14 cm⁻³ (≈10 Ω·cm, the background in RIT's Athena profile, p.56) |
+#| | 4: masking oxide 6500 Å | p.15, recipe 406 | 800 °C push, 30 min ramp to 1100 °C, 5 min dry + 65 min wet O₂, 55 min ramp down |
+#| | 5–8: diffusion mask, oxide etch | p.23–33 | resist opened by DIFF, oxide removed in the windows |
+#| | 10: boron implant | p.35: B11 2e15 cm⁻² 75 keV | into the open windows, the 6500 Å oxide masks elsewhere |
+#| | 11: drive-in oxide 4000 Å | p.38, recipe 341 | as recipe 406 with a 20 min wet soak and a 60 min ramp down |
+#| | 12–13: thin-oxide (gate) mask | p.49–53 | all oxide removed over the gate region (OXIDE) |
+#| | 18: gate oxide 700 Å | p.54, recipe 270 | 20 min ramp to 1000 °C in O₂, 90 min dry O₂, 40 min ramp down |
+#| | 19–21: contact cuts | p.57–59 | oxide removed in the CONTACT windows |
+#| | 25–28: aluminum, metal mask | p.62–72 | 1 µm aluminum, removed outside METAL |
+#| | 29: sinter 400 °C | p.73, recipe 101 | below 700 °C: no diffusion, not simulated |
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV).** Fermi diffusion with the vertical oxidation model (`method fermi vertical`):
+#| a single heavy boron implant driven by long anneals, for which equilibrium diffusion is the standard
+#| model; point defects are not solved. The release's calibrated defaults apply (`suprem4/data/modelrc`):
+#| boron diffusivity and segregation, activation kinetics, and the dual-Pearson boron table with 7° tilt
+#| and 30° rotation (the traveler does not state the implant angles). Furnace recipes run with their
+#| ramps (`diffuse … t.final=`), not as single soaks.
+#|
+#| **Device (Genius).** Aluminum gate (work function 4.10 eV), IALM mobility, van Dort quantum
+#| correction, interface charge on every Si/SiO₂ interface, Boltzmann statistics. The body contact is the
+#| wafer backside. Genius solves 1 µm of width; the plots scale this work to the 200 µm device.
+#| @models
+option quiet
+method fermi vertical
+mask name=DIFF gds=1/0 edge.spac=0.25
+mask name=OXIDE gds=2/0 edge.spac=0.5
+mask name=CONTACT gds=3/0 edge.spac=1
+mask name=METAL gds=4/0
+maskgrid spac=2.5
+line y loc=0 spac=0.002 tag=top
+line y loc=0.1 spac=0.02
+line y loc=1 spac=0.1
+line y loc=3 spac=0.15
+line y loc=10 spac=2 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+# PDF p.3-4: n-type (100) wafer, 5-15 ohm-cm.
+initialize phosphorus conc=4.4e14 orient=100
+structure outfile=initial.str
+# PDF p.15: masking oxide 6500 A, recipe 406.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=30 temp=800 t.final=1100 nitrogen continue
+diffuse time=5 temp=1100 dryo2
+diffuse time=65 temp=1100 weto2 continue
+diffuse time=5 temp=1100 nitrogen continue
+diffuse time=55 temp=1100 t.final=800 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+structure outfile=masking_oxide.str
+# Level 1, diffusion: open the masking oxide in the source/drain windows.
+deposit photoresist thick=1.0 divisions=5
+etch photoresist mask=DIFF
+etch oxide dry thick=1
+etch photoresist all
+structure outfile=diffusion_window.str
+# PDF p.35: B11 2e15 cm-2 75 keV.
+implant boron dose=2e15 energy=75 dualpearson angle=7 rotation=30
+structure outfile=implant.str
+# PDF p.38: drive-in and oxide 4000 A, recipe 341.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=30 temp=800 t.final=1100 nitrogen continue
+diffuse time=5 temp=1100 dryo2
+diffuse time=20 temp=1100 weto2 continue
+diffuse time=5 temp=1100 nitrogen continue
+diffuse time=60 temp=1100 t.final=800 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+structure outfile=drive_oxide.str
+# Level 2, oxide: clear the gate region.
+deposit photoresist thick=1.0 divisions=5
+etch photoresist mask=OXIDE
+etch oxide dry thick=1.5
+etch photoresist all
+# PDF p.54: gate oxide 700 A, recipe 270 (the ramp up runs in O2).
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=20 temp=800 t.final=1000 dryo2
+diffuse time=90 temp=1000 dryo2 continue
+diffuse time=5 temp=1000 nitrogen
+diffuse time=40 temp=1000 t.final=800 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+structure outfile=gate_oxide.str
+# Level 3, contact cuts.
+deposit photoresist thick=1.8 divisions=5
+etch photoresist mask=CONTACT
+etch oxide dry thick=1.5
+etch photoresist all
+structure outfile=contacts.str
+# Sputtered aluminum 10 kA; level 4, metal (clear field: the drawn metal stays).
+deposit aluminum thick=1.0 divisions=10
+etch aluminum mask=METAL invert
+structure outfile=metal.str
+# PDF p.73: sinter 400 C, recipe 101 (below 700 C: no dopant motion; not simulated).
+structure outfile=device.str
+#| # Results
+#| ## Process checks (200 × 20 µm device)
+#| @check "Masking oxide (recipe 406)" masking_oxide.str '{"kind":"Film thickness","settings":["70","SiO2"]}' device=pmos_l20 ref=reference/rit_pmos150.json#field_oxide unit=µm
+#| @check "Field oxide after the drive (recipe 341)" drive_oxide.str '{"kind":"Film thickness","settings":["70","SiO2"]}' device=pmos_l20 ref=reference/rit_pmos150.json#field_oxide_drive unit=µm
+#| @check "Oxide over the diffusion (recipe 341)" drive_oxide.str '{"kind":"Film thickness","settings":["35","SiO2"]}' device=pmos_l20 ref=reference/rit_pmos150.json#drive_oxide unit=µm
+#| @check "Gate oxide (recipe 270)" gate_oxide.str '{"kind":"Film thickness","settings":["70","SiO2"]}' device=pmos_l20 ref=reference/rit_pmos150.json#gate_oxide unit=µm
+#| @check "Source/drain junction depth" study-device.str '{"kind":"Junction depth","settings":["35","0","5"]}' device=pmos_l20 ref=reference/rit_pmos150.json#xj unit=µm
+#| @check "VT (linear extrapolation, VD = −0.1 V)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l20 ref=reference/rit_pmos150.json#vt_lin unit=V
+#|
+#| ## Source/drain profile against RIT's Athena simulation
+#| @pdfpage process_flows/RIT/PMOS150.pdf 56 crop=0.05,0.12,0.95,0.92 title="RIT Athena: boron after all high-temperature steps (p. 56)"
+#| @profile study-device.str 35 0 35 3.0 start=silicon field=Boron device=pmos_l20 ref=reference/rit_pmos150.json#sd_boron title="Source/drain boron at x = 35 µm"
+#|
+#| ## Electrical, 200 × 20 µm device against RIT's measurement
+#| @pdfpage process_flows/RIT/PMOS150.pdf 76 crop=0.45,0.08,1,0.82 title="RIT test results (p. 76)"
+#| @curve transfer device=pmos_l20 role=linear scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvg title="ID–VG at VD = −0.1 V"
+#| @curve transfer device=pmos_l20,pmos_l10,pmos_l40 scale=log abs=xy title="Subthreshold, all gate lengths (per µm of width)"
+#| @curve output device=pmos_l20 scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvd_vg2,idvd_vg4,idvd_vg6,idvd_vg8,idvd_vg10 title="ID–VD, VG = −2 … −10 V"
+#| @trend transfer.VT_lin_V device=pmos_l10,pmos_l20,pmos_l40 x=gate_length_um ref=reference/rit_pmos150.json#vt_lin xlabel="Gate length (µm)" ylabel="VT, linear extrapolation (V)" title="VT against gate length"
+#| @value transfer.measurement.json result.SS_mV_dec device=pmos_l20 title="Subthreshold swing" unit=mV/dec
+#|
+#| ## Differences from the slides and limitations
+#| - **Substrate.** The traveler allows 5–15 Ω·cm; the deck uses RIT's Athena background (4.4e14 cm⁻³).
+#|   The threshold voltage depends on it through the depletion charge.
+#| - **Implant angles** are not stated in the traveler; 7° tilt and 30° rotation are assumed.
+#| - **Interface charge.** The aluminum-gate VT depends on the fixed charge of the 700 Å oxide; RIT
+#|   does not report it. The scorecard shows how far the release's default interface charge is from the
+#|   measured VT.
+#| - **Sinter** (400 °C, forming gas) is not simulated; its effect on interface traps is not modeled.
+quit

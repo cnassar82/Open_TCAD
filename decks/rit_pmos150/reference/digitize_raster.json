@@ -1,0 +1,487 @@
+{
+ "sources": {
+  "pmos150": {
+   "citation": "L. Fuller, RIT Metal Gate PMOS Process (PMOS 150), 2016 — PMOS150.pdf",
+   "file": "process_flows/RIT/PMOS150.pdf"
+  }
+ },
+ "figures": [
+  {
+   "pdf": "process_flows/RIT/PMOS150.pdf",
+   "source": "pmos150",
+   "page": 76,
+   "image": 5,
+   "x_cal": [
+    [
+     95.5,
+     -10.0
+    ],
+    [
+     512.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     37.5,
+     0.0
+    ],
+    [
+     332.5,
+     -0.005
+    ]
+   ],
+   "exclude": [
+    [
+     0,
+     0,
+     98,
+     446
+    ],
+    [
+     508,
+     0,
+     653,
+     446
+    ],
+    [
+     0,
+     35,
+     653,
+     40
+    ],
+    [
+     0,
+     330,
+     653,
+     446
+    ]
+   ],
+   "units": {
+    "x": "V (VD)",
+    "y": "A (W = 200 µm)"
+   },
+   "curves": [
+    {
+     "id": "idvd_vg2",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -2 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      41.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -2,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg3",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -3 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      53.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -3,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg4",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -4 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      71.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -4,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg5",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -5 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      94.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -5,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg6",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -6 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      121.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -6,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg7",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -7 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      152.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -7,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg8",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -8 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      187.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -8,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg9",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -9 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      224.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -9,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    },
+    {
+     "id": "idvd_vg10",
+     "kind": "idvd",
+     "provenance": "measured",
+     "label": "Measured ID–VD, VG = -10 V (200 × 20 µm)",
+     "figure": "Test results: ID–VD family",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      263.5
+     ],
+     "max_jump": 6,
+     "step": 0.25,
+     "conditions": {
+      "VG_V": -10,
+      "W_um": 200,
+      "L_um": 20
+     },
+     "x_range": [
+      -10.0,
+      -0.75
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/PMOS150.pdf",
+   "source": "pmos150",
+   "page": 76,
+   "image": 6,
+   "x_cal": [
+    [
+     112.5,
+     -10.0
+    ],
+    [
+     490.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     44.5,
+     0.0
+    ],
+    [
+     320.5,
+     -0.0001
+    ]
+   ],
+   "exclude": [
+    [
+     0,
+     0,
+     115,
+     559
+    ],
+    [
+     488,
+     0,
+     749,
+     559
+    ],
+    [
+     0,
+     42,
+     749,
+     47
+    ],
+    [
+     0,
+     318,
+     749,
+     559
+    ]
+   ],
+   "units": {
+    "x": "V (VG)",
+    "y": "A (W = 200 µm)"
+   },
+   "curves": [
+    {
+     "id": "idvg",
+     "kind": "idvg",
+     "provenance": "measured",
+     "label": "Measured ID–VG at VD = −0.1 V (200 × 20 µm)",
+     "figure": "Test results: ID–VG",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 160,
+     "track": [
+      140,
+      264.5
+     ],
+     "max_jump": 5,
+     "step": 0.1,
+     "conditions": {
+      "VD_V": -0.1,
+      "W_um": 200,
+      "L_um": 20
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/PMOS150.pdf",
+   "source": "pmos150",
+   "page": 56,
+   "image": 4,
+   "x_cal": [
+    [
+     78.5,
+     0.0
+    ],
+    [
+     489,
+     5.0
+    ]
+   ],
+   "y_cal": [
+    [
+     32,
+     21
+    ],
+    [
+     307,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     285,
+     35,
+     480,
+     85
+    ],
+    [
+     370,
+     265,
+     480,
+     305
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "sd_boron",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Simulation after all high temp steps (Athena)",
+     "label": "Source/drain boron, 2e15 75 keV after all high-temperature steps (Athena)",
+     "color": [
+      235,
+      20,
+      20
+     ],
+     "tol": 90,
+     "x_range": [
+      0.41,
+      3.0
+     ],
+     "x_shift": -0.402,
+     "step": 0.05
+    },
+    {
+     "id": "sd_phos",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Simulation after all high temp steps (Athena)",
+     "label": "Substrate phosphorus (Athena)",
+     "color": [
+      40,
+      230,
+      40
+     ],
+     "tol": 90,
+     "x_range": [
+      0.41,
+      2.5
+     ],
+     "x_shift": -0.402,
+     "step": 0.1
+    }
+   ]
+  }
+ ]
+}

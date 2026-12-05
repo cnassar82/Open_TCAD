@@ -1,0 +1,297 @@
+# UCB 0.35 um CMOS baseline run CMOS161 (UCB/ERL M05/15): one deck for every device.
+# Source: process_flows/UCB/baselinerptIV.pdf, App. B run sheet; masks from the App. C TSUPREM4 deck.
+# 0.4 um drawn gate (Table 8 devices W/L = 2.5/0.4); split group wafers 1-3.
+#| # UCB CMOS161 (0.35 µm CMOS baseline, 2005)
+#| Process and device simulation of UC Berkeley's 0.35 µm twin-well CMOS baseline run CMOS161
+#| (A. Horvath, S. Parsa, H.-Y. Wong, *0.35 µm CMOS process on six-inch wafers, Baseline Report IV*,
+#| UCB/ERL M05/15, 2005). One deck builds every device: NMOS and PMOS transistors at three gate
+#| lengths, the middle of the 100 × 100 µm gate capacitor, and source/drain columns.
+#|
+#| **Why this run.** For the same wafers the report has measurements (SRP profiles, gate C-V, I-V
+#| curves, VT against gate length, the Table 8 parameters) *and* UCB's own TSUPREM4 and MEDICI
+#| simulations. It is the one data set here with both measurement and an industry simulator on known
+#| inputs, so it is the calibration check of this release.
+#|
+#| - Flow: the Appendix B run sheet, split group wafers 1-3 (n-well 1e13, NMOS VT BF₂ 4e12, PMOS VT
+#|   P 2e12), the simulated target group of Table 4.
+#| - Masks: from UCB's TSUPREM4 deck (Appendix C): field oxide either side of a 5.55 µm active area,
+#|   W/L = 2.5/0.4 µm transistors; the 1 and 2 µm devices of Fig. 18 share every other dimension.
+#| - Reference curves: extracted exactly from the report's vector charts.
+#|
+#| @layout device=nmos_l04,pmos_l04,nmos_cap,nmos_sd
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV)**, calibrated on literature and on independent CMOS161 measurements (SRP,
+#| sheet resistances, C-V), not on the transistor curves (`suprem4/doc/ucb_cmos161_benchmark.md`):
+#| point-defect diffusion (`method two.dim`) with calibrated oxidation-enhanced diffusion (θ = 0.35),
+#| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
+#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation m(1100 °C) ≈ 0.40 (Fair & Tsai),
+#| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
+#| (act.tau), and poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
+#| dopant inactive at grain boundaries; the gate C-V and the 200 Ω/sq poly need it).
+#|
+#| **Device (Genius).** Drift–diffusion with IALM mobility (calibrated on this run), the van Dort
+#| quantum correction for the inversion layer, the poly gate kept a doped semiconductor (Genius PolySi)
+#| so gate depletion is modeled, QF = 1e10 cm⁻² on every Si/SiO₂ interface (as UCB's MEDICI), the
+#| measured contact resistance on source and drain (Table 8: 198 / 40 Ω·µm), Boltzmann statistics.
+#| Source, drain and gate are contacted on their TiSi₂, as UCB's MEDICI contacted the silicon; the body
+#| is the backside. Genius solves 1 µm of width; plots scale this work to the drawn W = 2.5 µm.
+#| @models
+#|
+#| ## Process notes
+#| - **Wafer** (App. B 0–3): p-type ⟨100⟩, 36–63 Ω·cm: 3e14 cm⁻³ boron, as UCB's TSUPREM4 deck. The
+#|   250 Å initial oxide is stripped before the first pad oxide.
+#| - **Twin wells** (App. B 3–13): 250 Å pad oxide + 180 nm nitride; n-well phosphorus 150 keV 1e13,
+#|   p-well boron 60 keV 5e12; drive-in after a 60 min ramp from 750 to 1100 °C, run as four 15 min
+#|   steps at the segment mid temperatures (the calibration used this form; the release's
+#|   `diffuse … t.final=` card can replace it).
+#| - **LOCOS** (App. B 14–19): target 550 nm (UCB measured 520 nm, their TSUPREM4 600 nm).
+#| - **Gate oxide** (App. B 27): the run sheet's 850 °C 30 min grows ~65 Å here; 40 min grows the
+#|   measured 8 nm (UCB's TSUPREM4 grew 67 Å and added 14 Å).
+#| - **Spacers** (App. B 34–35): 4250 Å TEOS etched to endpoint, which clears the gate oxide over
+#|   source and drain. **Flow end**: TiSi₂ (App. B 42); PSG, contacts and metal are not simulated.
+option quiet
+method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02
+phosphorus oxide Dix.0=7.23 Dix.E=4.44
+# calibrated model set (calibrated_2026.mod)
+interst silicon /oxide theta.0=0.35 theta.E=0.5481
+interst poly /oxide theta.0=0.35 theta.E=0.5481
+phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
+phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
+phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
+boron silicon /oxide Seg.0=875 Seg.E=0.91
+boron poly /oxide Seg.0=875 Seg.E=0.91
+boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
+phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
+boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
+# poly gate activation: at most 1.35e+19 cm-3 phosphorus active in poly (grain boundaries)
+phosphorus poly act.poly=1.35e+19
+# poly gate activation: at most 4e+19 cm-3 boron active in poly (grain boundaries)
+boron poly act.poly=4e+19
+# Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
+mask name=NWELL gds=1/0
+mask name=PWELL gds=2/0
+mask name=ACTIVE gds=3/0 edge.spac=0.05
+mask name=POLY gds=4/0 edge.spac=0.02
+mask name=NLDD gds=5/0
+mask name=PLDD gds=6/0
+mask name=NSELECT gds=7/0
+mask name=PSELECT gds=8/0
+mask name=CONTACT gds=9/0
+mask name=PFIELD gds=11/0
+maskgrid spac=0.1
+line y loc=0 spac=0.01 tag=top
+line y loc=0.3 spac=0.03
+line y loc=1.6 spac=0.08
+line y loc=4 spac=0.4
+line y loc=10 spac=1.5 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=3e+14 orient=100
+structure outfile=initial.str
+# App. B 1.3: initial oxidation 250 A (950 C 30 min dry, 20 min N2)
+diffuse time=30 temp=950 dryo2
+diffuse time=20 temp=950 nitrogen continue
+# App. B 3.2: 25:1 HF until dewet
+etch oxide isotropic thick=0.03
+# App. B 3: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen continue
+# App. B 3: LPCVD nitride 1800 A
+deposit nitride thick=0.18 divisions=4
+# App. B 4-6: N-well photo, nitride etch, n-well implant (Table 3: 150 keV, 1e13 for wafers 1-5)
+etch nitride mask=NWELL
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=NWELL
+implant phosphorus dose=1e+13 energy=150 dualpearson angle=7 rotation=30
+etch photoresist all
+# App. B 7: nitride removal (hot phosphoric)
+etch nitride all
+# App. B 7.3: pad oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.03
+# App. B 8: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen continue
+# App. B 8: LPCVD nitride 1800 A
+deposit nitride thick=0.18 divisions=4
+# App. B 9-11: P-well photo, nitride etch, p-well implant (60 keV, 5e12)
+etch nitride mask=PWELL
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=PWELL
+implant boron dose=5e+12 energy=60 dualpearson angle=7 rotation=30
+etch photoresist all
+# App. B 12: nitride removal
+etch nitride all
+# App. B 12.3: pad oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.03
+# App. B 13.3: well drive-in 1100 C 150 min dry O2 + 15 min N2, after a 60 min ramp from 750 C
+diffuse time=15 temp=794 nitrogen
+diffuse time=15 temp=881 nitrogen continue
+diffuse time=15 temp=969 nitrogen continue
+diffuse time=15 temp=1056 nitrogen continue
+diffuse time=150 temp=1100 dryo2
+diffuse time=15 temp=1100 nitrogen continue
+# App. B 13.4: drive-in oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.25
+structure outfile=wells.str
+# App. B 14: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
+diffuse time=21 temp=1000 dryo2
+diffuse time=15 temp=1000 nitrogen continue
+# App. B 14: LPCVD nitride 1800 A
+deposit nitride thick=0.18 divisions=4
+structure outfile=pad_nitride.str
+# App. B 15-16: ACTV photo, nitride etch over the field
+etch nitride mask=ACTIVE invert
+structure outfile=active.str
+# App. B 17-18: PFIELD photo (inverse of NWELL + ACT), p-well field implant (80 keV, 2e13)
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=PFIELD
+implant boron dose=2e+13 energy=80 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=field_implant.str
+# App. B 19.3: LOCOS, target 550 nm (1000 C 2 h wet, 20 min N2; their deck: measured 520 nm)
+diffuse time=120 temp=1000 weto2
+diffuse time=20 temp=1000 nitrogen continue
+structure outfile=locos.str
+# App. B 20: 10:1 HF 60 s (oxide skin on the nitride)
+etch oxide isotropic thick=0.023
+# App. B 20: nitride removal (hot phosphoric, 3-4 h)
+etch nitride all
+# App. B 20: pad oxide, 5:1 BHF until dewet
+etch oxide isotropic thick=0.03
+structure outfile=nitride_strip.str
+# App. B 21.3: sacrificial oxide 250 A (900 C 40 min dry, no N2)
+diffuse time=40 temp=900 dryo2
+# App. B 22.2: 25:1 HF until dewet (sacrificial oxide)
+etch oxide isotropic thick=0.03
+# App. B 22.3: screen oxide 250 A (900 C 40 min dry, 15 min N2; 67 min here)
+diffuse time=67 temp=900 dryo2
+diffuse time=15 temp=900 nitrogen continue
+structure outfile=screen_oxide.str
+# App. B 23-24: NMOS Vt implant (BF2 50 keV, 4e12 for wafers 1-3)
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=PWELL
+implant bf2 dose=4e+12 energy=50 dualpearson angle=7 rotation=30
+etch photoresist all
+# App. B 25-26: PMOS Vt implant (P 30 keV, 2e12 for wafers 1-5)
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=NWELL
+implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=threshold.str
+# App. B 27.2: 25:1 HF until dewet (screen oxide)
+etch oxide isotropic thick=0.03
+# App. B 27.3: gate oxide, target 8 nm (run sheet 850 C 30 min dry; 40 min here to grow the measured 8 nm, Table 8), 900 C 30 min N2
+diffuse time=40 temp=850 dryo2
+diffuse time=30 temp=900 nitrogen continue
+structure outfile=gate_oxide.str
+# App. B 27.4: 250 nm undoped poly (610 C)
+deposit poly thick=0.25 divisions=10
+# App. B 28-29: POLY photo, poly etch
+etch poly mask=POLY invert
+structure outfile=gate.str
+# App. B 30-31: P-LDD, BF2 10 keV 5e13 in two halves at 7 deg tilt, 0 and 180 deg
+# (bf2 10 keV is outside the dual-Pearson table: single Pearson)
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=PLDD
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=180
+etch photoresist all
+# App. B 32-33: N-LDD, As 30 keV 5e13 in two halves at 7 deg tilt, 0 and 180 deg
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=NLDD
+implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=0
+implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=180
+etch photoresist all
+regrid decades=0.5 hmin=0.005
+structure outfile=ldd.str
+# App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)
+deposit oxide thick=0.425 divisions=8
+# App. B 34.3: TEOS anneal 900 C 30 min
+diffuse time=30 temp=900 nitrogen
+# App. B 35: spacer etch to endpoint on gate oxide (leaves ~8 nm gate ox as S/D implant screen)
+etch oxide dry thick=0.425
+structure outfile=spacers.str
+# App. B 36-37: P+ gate and S/D (B 20 keV, 3e15)
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=PSELECT
+implant boron dose=3e+15 energy=20 dualpearson angle=7 rotation=30
+etch photoresist all
+# App. B 38-39: N+ gate and S/D (P 40 keV, 3e15)
+deposit photoresist thick=0.9 divisions=4
+etch photoresist mask=NSELECT
+implant phosphorus dose=3e+15 energy=40 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=source_drain.str
+# App. B 41.3: RTA 900 C 10 s, 1050 C 5 s in N2
+diffuse time=0.1666666667 temp=900 nitrogen
+diffuse time=0.08333333333 temp=1050 nitrogen continue
+structure outfile=rta.str
+# App. B 42.1: pre-Ti oxide clear (8 nm gate ox + sputter etch off S/D silicon)
+etch oxide dry thick=0.010
+# App. B 42.2: 300 A Ti
+deposit titanium thick=0.03 divisions=3
+# App. B 42.3: RTA 650 C 15 s in N2
+diffuse time=0.25 temp=650 nitrogen
+# App. B 42.4: unreacted Ti / TiN off in piranha
+etch titanium all
+structure outfile=silicide.str
+# App. B 43-49 (PSG, contacts, metal 1, sinter): not simulated
+#| # Results
+#| ## Table 8 scorecard (W/L = 2.5/0.4 µm)
+#| @check "Gate oxide" gate_oxide.str '{"kind":"Film thickness","settings":["4.25","SiO2"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_tox_um unit=µm
+#| @check "NMOS S/D sheet resistance" rta.str '{"kind":"Sheet resistance","settings":["2.75","Si","n","junction"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_rs_sd_ohm_sq unit=Ω/sq
+#| @check "PMOS S/D sheet resistance" rta.str '{"kind":"Sheet resistance","settings":["2.75","Si","p","junction"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_rs_sd_ohm_sq unit=Ω/sq
+#| @check "N-well sheet resistance" wells.str '{"kind":"Sheet resistance","settings":["4.25","Si","n","junction"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_rs_well_ohm_sq unit=Ω/sq
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_vt_V unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_vt_V unit=V
+#| @check "NMOS K = μCox" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=nmos_l04 factor=4e5 ref=reference/ucbcmos161.json#nmos_t8_k_uA_V2 unit=µA/V²
+#| @check "PMOS K = μCox" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=pmos_l04 factor=4e5 ref=reference/ucbcmos161.json#pmos_t8_k_uA_V2 unit=µA/V²
+#| @check "NMOS γ at 1 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs1_V05"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_gamma1 unit=V½
+#| @check "PMOS γ at 1 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs1_V05"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_gamma1 unit=V½
+#| @check "NMOS γ at 3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs3_V05"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_gamma2 unit=V½
+#| @check "PMOS γ at 3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs3_V05"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_gamma2 unit=V½
+#| @check "NMOS subthreshold swing" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_ss_mV_dec unit=mV/dec
+#| @check "PMOS subthreshold swing" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_ss_mV_dec unit=mV/dec
+#| @check "NMOS leakage at VD = 3.3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ioff_A"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_leak_A_per_um unit=A/µm
+#| @check "PMOS leakage at VD = −3.3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ioff_A"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_leak_A_per_um unit=A/µm
+#|
+#| K uses Table 8's definition, ID = K (W/L)(VGS − VT − VDS/2) VDS at maximum gm; γ uses 2φF = 2 kT/q
+#| ln(N/ni) with Table 8's substrate doping (0.714 / 0.750 V). The measured values are Table 8's.
+#|
+#| ## Doping profiles against SRP and UCB's TSUPREM4
+#| Source/drain cuts at the middle of the source contact (x = 2.75 µm), depth from the top of the
+#| silicide, as the report plots them. Channel cuts at the gate centre, from the silicon surface; the
+#| report's channel curves start at the poly top and are shifted to their gate-oxide dip.
+#| @profile study-device.str 2.75 0 2.75 1.5 start=top device=nmos_l04 ref=reference/ucbcmos161.json#nmos_sd_srp,nmos_sd_tsuprem4 title="Fig. 7: NMOS source/drain"
+#| @profile study-device.str 2.75 0 2.75 1.5 start=top device=pmos_l04 ref=reference/ucbcmos161.json#pmos_sd_srp,pmos_sd_tsuprem4 title="Fig. 6: PMOS source/drain"
+#| @profile study-device.str 4.25 0 4.25 2.6 start=silicon device=nmos_l04 ref=reference/ucbcmos161.json#nmos_channel_srp,nmos_channel_tsuprem4 title="Fig. 9: NMOS channel"
+#| @profile study-device.str 4.25 0 4.25 2.6 start=silicon device=pmos_l04 ref=reference/ucbcmos161.json#pmos_channel_srp,pmos_channel_tsuprem4 title="Fig. 8: PMOS channel"
+#|
+#| ## Gate C-V (Fig. 10)
+#| The middle of the 100 × 100 µm capacitor is one-dimensional, so a 1 µm column with the same process
+#| gives its C-V. The curve is quasi-static: the gate charge from Gauss's law in the oxide at each bias,
+#| C = dQ/dVG. Accumulation checks the 8 nm oxide; the inversion level checks the active poly doping.
+#| @curve cv device=nmos_cap scale=linear abs=none ref=reference/ucbcmos161.json#cv_measured,cv_qmcv_fit ylabel="C (fF/µm²)" title="NMOS gate C-V"
+#|
+#| ## Transistor characteristics
+#| @pdfpage process_flows/UCB/baselinerptIV.pdf 24 crop=0.05,0.03,0.95,0.42 title="Report Fig. 12, measured and UCB MEDICI (p. 24)"
+#| @curve transfer device=nmos_l04 scale=log abs=y width=2.5 ref=reference/ucbcmos161.json#nmos_idvg_measured_vd0.05,nmos_idvg_measured_vd3.3,nmos_idvg_medici_vd0.05,nmos_idvg_medici_vd3.3 title="Fig. 12: NMOS ID–VG at VD = 0.05 and 3.3 V (VBS = 0 … −3 V)"
+#| @pdfpage process_flows/UCB/baselinerptIV.pdf 23 crop=0.05,0.03,0.95,0.45 title="Report Fig. 11, measured and UCB MEDICI (p. 23)"
+#| @curve transfer device=pmos_l04 scale=log abs=xy width=2.5 ref=reference/ucbcmos161.json#pmos_idvg_measured_vd0.05,pmos_idvg_measured_vd3.3,pmos_idvg_medici_vd0.05,pmos_idvg_medici_vd3.3 title="Fig. 11: PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
+#| @curve transfer device=nmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#nmos_body_vbs0,nmos_body_vbs1,nmos_body_vbs2,nmos_body_vbs3 title="Fig. 15: NMOS linear ID–VG at VBS = 0, −1, −2, −3 V"
+#| @curve transfer device=pmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 15: PMOS linear ID–VG at VBS = 0, 1, 2, 3 V"
+#| @curve output device=nmos_l04 scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#nmos_idvd_vg1,nmos_idvd_vg2,nmos_idvd_vg3,nmos_idvd_vg4 title="Fig. 17: NMOS ID–VD at VG = 1 … 4 V"
+#| @curve output device=pmos_l04 scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_idvd_vg1,pmos_idvd_vg2,pmos_idvd_vg3,pmos_idvd_vg4 title="Fig. 17: PMOS ID–VD at VG = −1 … −4 V"
+#| @trend transfer.VT_lin_V device=nmos_l04,nmos_l1,nmos_l2 x=gate_length_um ref=reference/ucbcmos161.json#nmos_vt_vs_l_vbs0 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18a: NMOS VT against gate length (VBS = 0)"
+#| @trend transfer.VT_lin_V device=pmos_l04,pmos_l1,pmos_l2 x=gate_length_um ref=reference/ucbcmos161.json#pmos_vt_vs_l_vbs0 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18b: PMOS VT against gate length (VBS = 0)"
+#|
+#| ## Known differences
+#| - **Short-channel roll-off.** At L = 0.4 µm the simulated VT roll-off is larger than measured, from
+#|   the lateral spread of the LDD under the gate; the long-channel devices match more closely (Fig. 18).
+#| - **Boron source/drain tail.** The dual-Pearson channelling tail of the 3e15 boron implant makes the
+#|   PMOS junction deeper than the SRP.
+#| - **Not simulated:** PSG densification (900 °C 10 s, ~1 nm of dopant motion), contacts and metal.
+quit

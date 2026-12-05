@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from deck_report import REPORT_FILES
 from contact_export import DeviceModels, build_edges, contact_mesh, export_device
 from electrical import MEASUREMENTS, PREFIX, measurement_cards
-from make_genius_contacts import ContactSpec, parse_suprem
+from make_genius_contacts import ContactSpec, find_body_edges, parse_suprem
 from measurements import evaluate_response, response_recipe
 from runner import (MAX_CASES, Job, artifact_paths, design, device_cases, factors, maskdeck, prepare_batch,
                     render_deck, save_batch, simulator, uses_masks)
@@ -121,13 +121,68 @@ def resolve_project(project, path):
 VOLTAGE_FIELDS = ("drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases")
 
 
-def device_polarity(project, device):
-    """-1 for a device whose devices.json entry has "type": "pmos", else +1."""
+def device_entry(project, device):
+    """The devices.json entry of a mask-deck device ({} for a project without one)."""
     if not device or not project.get("layout"):
-        return 1
+        return {}
     try:
         entry = json.loads(Path(project["layout"]).read_text(encoding="utf-8"))["devices"][device]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"Device {device}: cannot read its entry in {project['layout']} ({error}).") from None
+    if not isinstance(entry, dict):
+        raise ValueError(f"Device {device}: its devices.json entry must be an object.")
+    return entry
+
+
+def device_tests(project, device, case_values):
+    """[(kind, values)] of the project's tests that run on one device, ready for measurement_cards.
+
+    A devices.json entry may list the tests it runs ("tests": [prefixes]; default all, [] for none, e.g.
+    a profile-only monitor cell) and override test settings ("test_values": {prefix: {field: value}},
+    e.g. a device-specific 2φF for γ). Biases are written once in NMOS polarity and mirrored for a
+    "type": "pmos" device; overrides are taken as given (already in the device's own polarity).
+    """
+    entry = device_entry(project, device)
+    polarity = device_polarity(project, device)
+    wanted = entry.get("tests")
+    overrides = entry.get("test_values") or {}
+    entries = test_entries(project)
+    prefixes = {item["values"]["prefix"] for item in entries}
+    if wanted is not None and (not isinstance(wanted, list) or set(wanted) - prefixes):
+        raise ValueError(f"Device {device}: \"tests\" must list test prefixes of this project "
+                         f"({', '.join(sorted(prefixes))}).")
+    if not isinstance(overrides, dict) or set(overrides) - prefixes:
+        raise ValueError(f"Device {device}: \"test_values\" must be keyed by test prefixes of this project.")
+    result = []
+    for item in entries:
+        prefix = item["values"]["prefix"]
+        if wanted is not None and prefix not in wanted:
+            continue
+        values = {name: render_deck(value, case_values) for name, value in item["values"].items()}
+        values = mirror_test(item["kind"], values, polarity)
+        values.update({name: str(value) for name, value in (overrides.get(prefix) or {}).items()})
+        result.append((item["kind"], values))
+    return result
+
+
+def device_contact_map(project, device):
+    """The project's contact map restricted to a device's "contacts" list in devices.json (default all),
+    e.g. a MOS capacitor cell that has only a gate and the backside."""
+    contact_map = project["contact_map"]
+    wanted = device_entry(project, device).get("contacts")
+    if wanted is None:
+        return contact_map
+    names = {item["name"] for item in contact_map.get("contacts", [])}
+    if not isinstance(wanted, list) or set(wanted) - names:
+        raise ValueError(f"Device {device}: \"contacts\" must list contact names of the contact map "
+                         f"({', '.join(sorted(names))}).")
+    return dict(contact_map, contacts=[item for item in contact_map["contacts"] if item["name"] in wanted])
+
+
+def device_polarity(project, device):
+    """-1 for a device whose devices.json entry has "type": "pmos", else +1."""
+    entry = device_entry(project, device)
+    if not entry:
         return 1
     kind = str(entry.get("type", "nmos")).casefold()
     if kind not in {"nmos", "pmos", "other"}:
@@ -168,13 +223,7 @@ def device_settings(project, device=None):
     replaces the project value. Returns (models or None, gate work function or None); None models
     keep the plain export of projects saved before device models existed.
     """
-    overrides = {}
-    if device and project.get("layout"):
-        try:
-            entry = json.loads(Path(project["layout"]).read_text(encoding="utf-8"))["devices"][device]
-        except (OSError, ValueError, KeyError, TypeError) as error:
-            raise ValueError(f"Device {device}: cannot read its entry in {project['layout']} ({error}).") from None
-        overrides = dict(entry.get("genius") or {})
+    overrides = dict(device_entry(project, device).get("genius") or {})
     gate_wf = overrides.pop("gate_wf", None)
     if gate_wf is not None:
         try:
@@ -193,6 +242,15 @@ def resolve_contacts(nodes, triangles, regions, recipe, labels=None):
     edges, numbers, owners = build_edges(triangles)
     result = []
     for item in ids:
+        if item["target"] == "backside":
+            # the exposed silicon at the bottom of the mesh (the wafer backside): a body contact that
+            # fits every device of a mask deck, whatever its cut length
+            spec = ContactSpec(item["name"], "ohmic", "boundary", work_function=float(item.get("work_function", 0)))
+            spec.edges = find_body_edges(nodes, regions, owners, numbers, 1e-6)
+            if not spec.edges:
+                raise ValueError(f"Contact {spec.name}: no exposed silicon at the bottom of the mesh.")
+            result.append(spec)
+            continue
         spec = ContactSpec(item["name"], item["kind"], item["target"], work_function=float(item["work_function"]))
         if "label" in item:
             spec.region = label_region(nodes, triangles, regions, item, labels)
@@ -281,20 +339,18 @@ def validate_flow_tests(project, cases):
     if any(not PREFIX.fullmatch(prefix) for prefix in prefixes) or len(set(map(str.casefold, prefixes))) != len(prefixes):
         raise ValueError("Use distinct, fixed output prefixes for the electrical tests.")
     names = {item["name"].casefold() for item in project["contact_map"]["contacts"]}
+    if any(entry["kind"] not in MEASUREMENTS for entry in entries):
+        raise ValueError("Choose a supported electrical test.")
     for case in cases:
-        for entry in entries:
-            if entry["kind"] not in MEASUREMENTS:
-                raise ValueError("Choose a supported electrical test.")
-            values = mirror_test(entry["kind"],
-                                 {name: render_deck(value, case) for name, value in entry["values"].items()},
-                                 device_polarity(project, case.get("device")))
-            roles = ("gate", "body") if entry["kind"] == MEASUREMENTS[3] else ("drain", "gate", "source", "body")
+        names = {item["name"].casefold() for item in device_contact_map(project, case.get("device"))["contacts"]}
+        for kind, values in device_tests(project, case.get("device"), case):
+            roles = ("gate", "body") if kind == MEASUREMENTS[3] else ("drain", "gate", "source", "body")
             for role in roles:
                 if role == "body" and not (values.get("body") or "").strip():
                     continue
                 if values[role].casefold() not in names:
                     raise ValueError(f"The {role} electrode in {values['prefix']} is missing from the contact map.")
-            measurement_cards(entry["kind"], values)
+            measurement_cards(kind, values)
 
 
 def validate_project(project, *, cases=None):
@@ -361,11 +417,14 @@ def check_labels(project, labelled):
         return
     layers = {name: layer.gds for name, layer in maskdeck.parse_layers(project["process"]).items()}
     for device in project["devices"]:
+        if device_entry(project, device).get("tests") == []:
+            continue   # no electrical tests: no contacts to place
         try:
             labels = maskdeck.load_layout(project["layout"], device, layers).labels
         except ImportError:
             raise ValueError("Reading GDS layouts needs the gdstk package (see workbench/README.md).")
-        missing = [item["label"] for item in labelled if item["label"] not in labels]
+        used = {item["name"] for item in device_contact_map(project, device)["contacts"]}
+        missing = [item["label"] for item in labelled if item["name"] in used and item["label"] not in labels]
         if missing:
             raise ValueError(f"Device {device} has no layout label {', '.join(map(repr, missing))} "
                              f"on a mask layer of the deck.")
@@ -377,7 +436,7 @@ def start_study(project, project_path, runs, *, retry=None):
     if not simulator("Genius")[0].is_file():
         raise ValueError("The configured Genius executable is missing.")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    title = project_path.stem.removesuffix(".study")
+    title = project_path.stem.removesuffix(".study").removesuffix(".doe")
     target = runs / f"{stamp}-{title}-study"
     cards = "\n".join(f"structure infile={INPUT}" if line.strip() == MARKER else line
                       for line in project["process"].splitlines())
@@ -465,10 +524,17 @@ class StudyJob:
     def setup_device(self, case):
         current = self.folder / case["name"]
         checkpoint = current / OUTPUT
+        tests = device_tests(self.project, case["values"].get("device"), case["values"])
+        if not tests:   # a process-only device (for example a profile monitor cell): done after the process
+            case.update(phase="done", vt_status="No electrical tests", responses={})
+            if self.batch["flow"] and self.project.get("measurements"):
+                self.evaluate_responses(case)
+            return
         mesh = parse_suprem(checkpoint, auto_name_electrodes=False)
         labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
                   if (current / MASKS).is_file() else None)
-        contacts = resolve_contacts(*mesh[:3], self.project["contact_map"], labels)
+        contacts = resolve_contacts(*mesh[:3], device_contact_map(self.project, case["values"].get("device")),
+                                    labels)
         models, gate_wf = device_settings(self.project, case["values"].get("device"))
         if gate_wf is not None:
             for contact in contacts:
@@ -481,11 +547,8 @@ class StudyJob:
             raise ValueError("The exported device deck has no equilibrium stage.")
         options = render_deck(self.project.get("device_cards", ""), case["values"]).strip()
         queue = []
-        polarity = device_polarity(self.project, case["values"].get("device"))
-        for entry in test_entries(self.project):
-            values = {name: render_deck(value, case["values"]) for name, value in entry["values"].items()}
-            values = mirror_test(entry["kind"], values, polarity)
-            test = measurement_cards(entry["kind"], values)
+        for kind, values in tests:
+            test = measurement_cards(kind, values)
             # Keep the equilibrium export a true zero-bias artifact for new flow projects.
             if self.batch["flow"]:
                 body, _, _ = tail.rpartition("END")

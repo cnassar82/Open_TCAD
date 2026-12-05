@@ -61,6 +61,7 @@ def check(sign):
     assert abs(result['beta_A_V2'] - 2e-4) / 2e-4 < 0.02, result['beta_A_V2']
     assert abs(result['SS_mV_dec'] - 80) < 2, result['SS_mV_dec']
     assert all(abs(g - gamma) < 0.02 for g in result['gamma_V05']), result['gamma_V05']
+    assert abs(result['gamma_vbs1_V05'] - gamma) < 0.02 and abs(result['gamma_vbs2_V05'] - gamma) < 0.02
     assert abs(result['DIBL_mV_V'] - 60) < 3, result['DIBL_mV_V']
     assert result['Ion_Vds_V'] == sign * 3.3 and result['Ion_A'] > result['Ioff_A'] > 0
     assert len(result['per_curve']) == 4 and result['per_curve'][1]['Vbs_V'] == -sign * 1

@@ -52,6 +52,9 @@ class DeviceModels:
     # van Dort (1994) quantum-mechanical band-gap widening in the inversion layer (Genius
     # GENIUS_VANDORT=1).  It raises |Vt| by roughly 0.1 V at 10 nm oxides (CMOS161 calibration).
     vandort: bool = False
+    # Lumped resistance of each source/drain contact (ohm x um of width; Genius CONTACT Res for its
+    # Z.Width = 1 um). For example CMOS161 Table 8: Rc 79 / 16 ohm on W = 2.5 um -> 198 / 40 ohm um.
+    contact_res: float = 0.0
 
     def check(self):
         if self.mobility not in MOBILITY_MODELS:
@@ -60,6 +63,8 @@ class DeviceModels:
             raise ValueError("Enter an interface charge between -1e14 and 1e14 cm^-2.")
         if not isfinite(self.poly_active_max) or not 0 <= self.poly_active_max <= 1e22:
             raise ValueError("Enter an active poly limit between 0 (none) and 1e22 cm^-3.")
+        if not isfinite(self.contact_res) or not 0 <= self.contact_res <= 1e6:
+            raise ValueError("Enter a contact resistance between 0 and 1e6 ohm um.")
 
 
     def to_dict(self):
@@ -197,8 +202,8 @@ def write_model_deck(deck, tif, triangles, contacts, models):
             elif contact.kind == "gate":
                 lines.append(f"CONTACT  Type=GateContact  ID={contact.name} "
                              f"WorkFunction={contact.work_function:g} Res=0 Cap=0 Ind=0")
-            else:
-                lines.append(f"CONTACT  Type=OhmicContact ID={contact.name} Res=0 Cap=0 Ind=0")
+            else:   # a source / drain (or other ohmic) electrode: the lumped contact resistance
+                lines.append(f"CONTACT  Type=OhmicContact ID={contact.name} Res={models.contact_res:g} Cap=0 Ind=0")
     for contact in contacts:
         if contact.target == "boundary":
             lines.append(f"BOUNDARY Type={contact.genius_type} ID={contact.name} Res=0 Cap=0 Ind=0")

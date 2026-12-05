@@ -14,7 +14,7 @@ KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "
          "Sheet resistance", "Transfer metric")
 # Scalars an ID–VGS transfer result holds (electrical.transfer_result), offered by "Transfer metric".
 TRANSFER_METRICS = ("VT_V", "VT_lin_V", "SS_mV_dec", "DIBL_mV_V", "beta_A_V2", "gm_max_S", "Ion_A", "Ioff_A",
-                    "VT_high_V")
+                    "VT_high_V", "gamma_vbs1_V05", "gamma_vbs2_V05", "gamma_vbs3_V05")
 
 
 @dataclass(frozen=True)

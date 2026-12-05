@@ -414,6 +414,9 @@ def transfer_result(directory, curves, measurement):
         root = lambda m: (phi + abs(m["Vbs_V"])) ** 0.5   # noqa: E731
         result["gamma_V05"] = [abs(m["VT_lin_V"] - base["VT_lin_V"]) / (root(m) - root(base))
                                for m in with_body[1:] if root(m) != root(base)]
+        for m in with_body[1:]:   # also by |VBS|, as Table-8 style reports quote them (γ at 1 V, 3 V)
+            if root(m) != root(base):
+                result[f"gamma_vbs{abs(m['Vbs_V']):g}_V05"] = abs(m["VT_lin_V"] - base["VT_lin_V"]) / (root(m) - root(base))
     if high and high.get("status") == "criterion_reached" and "VT_V" in high and "VT_V" in result:
         result["VT_high_V"] = high["VT_V"]
         result["DIBL_mV_V"] = 1000 * abs(result["VT_V"] - high["VT_V"]) / abs(high["Vds_V"] - result["Vds_V"])

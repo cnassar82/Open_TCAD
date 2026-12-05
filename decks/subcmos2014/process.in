@@ -1,0 +1,313 @@
+# RIT Sub-CMOS 2014 process (0.5 um lambda, 1 um gate), one deck for every device.
+# Source: process_flows/RIT/SubCmos2014_0p5um.pdf; see README.md.
+# Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
+#| # RIT Sub-CMOS 2014 (0.5 µm λ, 1 µm gate)
+#| A twin-well LOCOS CMOS process with n+ poly gates on both transistors, LDD spacers and one aluminum
+#| level (L. Fuller's RIT *Sub-µ CMOS* slides, 2015, `SubCmos2014_0p5um.pdf`). One deck builds the
+#| NMOS and the PMOS: the self-aligned twin well, LOCOS, channel stop, threshold adjusts, LDD and
+#| source/drain implants are masked by GDS layers, and each transistor is a cell and a cut line in
+#| `layout/subcmos2014.gds` (assumed geometry; the slides give no artwork).
+#|
+#| **Reference data.** The slides give design targets (p.11) and RIT's threshold spreadsheet (p.74),
+#| not wafer measurements or simulated curves. They are compared below as *Target* and *Hand calculation*.
+#|
+#| @layout device=nmos,pmos
+#| @pdfpage process_flows/RIT/SubCmos2014_0p5um.pdf 11 crop=0,0.1,1,0.9 title="Process summary and targets (p. 11)"
+#|
+#| ## Process flow
+#| | Step | Slides | This deck |
+#| |---|---|---|
+#| | Substrate | p.11: p-type 1e15 cm⁻³ | boron 1e15 cm⁻³ (100) |
+#| | Pad oxide, nitride | p.24 | 1000 °C dry O₂, 1500 Å nitride |
+#| | N-well | p.38: nitride opened by the n-well mask, P 9.5e12 125 keV; p.43: 3000 Å steam masking oxide (recipe 330) | NWELL mask |
+#| | P-well | p.48, p.54: nitride strip, BF₂ 8e12 110 keV self-aligned to the masking oxide | blanket implant |
+#| | Well drive | p.56: 1100 °C, 10 h | as given |
+#| | LOCOS | p.59, p.68: second pad oxide and nitride, active mask, channel stop B 8e13 100 keV, 6000 Å field oxide | ACTIVE and CHSTOP masks |
+#| | Kooi oxide, VT adjust | p.73–74: sacrificial oxide; B 7e11 60 keV on both, PMOS adjust | blanket, and B 2.6e12 35 keV in the NWELL opening |
+#| | Gate oxide 150 Å | p.81 | as given |
+#| | Poly, n+ doping, gate etch | p.88: 5000 Å poly, P 2e16 50 keV, activation anneal | POLY mask |
+#| | LDD, spacers, source/drain | — | NLDD/PLDD, 5000 Å oxide spacers, NSELECT/PSELECT |
+#| | S/D anneal, ILD, contacts, metal | p.116–118 | activation anneal, 5000 Å ILD, CONTACT and METAL1 |
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV).** Fermi diffusion with the vertical oxidation model for the planar oxides
+#| (`method fermi vertical`); the LOCOS field oxidation uses the viscous oxide-flow model, which forms the
+#| bird's beak. Point defects are not solved, so OED and TED are off. The release's calibrated defaults
+#| apply otherwise: TSUPREM-4 phosphorus diffusivity in SiO₂ (stated in the deck; the older value let
+#| far too much poly phosphorus through this 150 Å gate oxide), boron diffusivity and segregation,
+#| activation kinetics, dual-Pearson tables with 7° tilt and 30° rotation (single Pearson where the
+#| energy is outside the table: BF₂ 110 keV, B 100 keV).
+#|
+#| **PMOS threshold adjust.** RIT's spreadsheet (p.74) asks for 1.33e12 cm⁻² of boron in silicon, assuming
+#| half the implanted dose stays in silicon: 2.65e12 implanted. This deck implants 2.6e12 at 35 keV, the
+#| energy that keeps the adjust near the surface of the n-well.
+#|
+#| **Device (Genius).** n+ poly gates (4.17 eV) on both devices, IALM mobility, van Dort quantum correction,
+#| interface charge on every Si/SiO₂ interface, Boltzmann statistics.
+#| @models
+option quiet
+method fermi vertical grid.oxide=0.04
+phosphorus oxide Dix.0=7.23 Dix.E=4.44
+mask name=NWELL gds=1/0 edge.spac=0.1
+mask name=ACTIVE gds=3/0 edge.spac=0.08
+mask name=POLY gds=4/0 edge.spac=0.04 halo=0.5 halo.spac=0.06
+mask name=NLDD gds=5/0
+mask name=PLDD gds=6/0
+mask name=NSELECT gds=7/0
+mask name=PSELECT gds=8/0
+mask name=CONTACT gds=9/0
+mask name=METAL1 gds=10/0
+mask name=CHSTOP gds=11/0
+maskgrid spac=0.2
+line y loc=0 spac=0.01 tag=top
+line y loc=0.1 spac=0.025
+line y loc=0.4 spac=0.08
+line y loc=1 spac=0.2
+line y loc=3 spac=0.4
+line y loc=8 spac=0.8 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+initialize boron conc=1e15 orient=100
+structure outfile=initial.str
+# PDF p.24: 250 pad oxide; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 dryo2
+diffuse time=5 temp=875 dryo2 continue
+diffuse time=5 temp=925 dryo2 continue
+diffuse time=5 temp=975 dryo2 continue
+diffuse time=40 temp=1000 dryo2 continue
+diffuse time=5 temp=1000 nitrogen continue
+diffuse time=10 temp=975 nitrogen continue
+diffuse time=10 temp=925 nitrogen continue
+diffuse time=10 temp=875 nitrogen continue
+diffuse time=10 temp=825 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+structure outfile=pad.str
+deposit nitride thick=0.15 divisions=5
+# PDF p.38: n-well mask; nitride removed and phosphorus implanted in the opening.
+etch nitride mask=NWELL
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=NWELL
+implant phosphorus dose=9.5e+12 energy=125 dualpearson angle=7 rotation=30
+etch photoresist all
+# PDF p.43: 330 n-well masking oxide; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 nitrogen continue
+diffuse time=5 temp=875 nitrogen continue
+diffuse time=5 temp=925 nitrogen continue
+diffuse time=5 temp=975 nitrogen continue
+diffuse time=5 temp=1000 dryo2
+diffuse time=50 temp=1000 weto2 continue
+diffuse time=5 temp=1000 nitrogen continue
+diffuse time=10 temp=975 nitrogen continue
+diffuse time=10 temp=925 nitrogen continue
+diffuse time=10 temp=875 nitrogen continue
+diffuse time=10 temp=825 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+etch nitride all
+# PDF p.48: 25 nm oxide loss in pre-strip BOE.
+etch oxide dry thick=0.025
+# bf2 110 keV is outside the dual-Pearson table: single Pearson
+implant bf2 dose=8e+12 energy=110 pearson angle=7 rotation=30
+structure outfile=well_mask.str
+# PDF p.56: 10 well drive; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 nitrogen continue
+diffuse time=5 temp=875 nitrogen continue
+diffuse time=5 temp=925 nitrogen continue
+diffuse time=5 temp=975 nitrogen continue
+diffuse time=5 temp=1025 nitrogen continue
+diffuse time=5 temp=1075 nitrogen continue
+diffuse time=600 temp=1100 nitrogen continue
+diffuse time=5 temp=1100 nitrogen continue
+diffuse time=10 temp=1075 nitrogen continue
+diffuse time=10 temp=1025 nitrogen continue
+diffuse time=10 temp=975 nitrogen continue
+diffuse time=10 temp=925 nitrogen continue
+diffuse time=10 temp=875 nitrogen continue
+diffuse time=10 temp=825 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+structure outfile=wells.str
+etch oxide all
+# PDF p.59: 250 second pad oxide; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 dryo2
+diffuse time=5 temp=875 dryo2 continue
+diffuse time=5 temp=925 dryo2 continue
+diffuse time=5 temp=975 dryo2 continue
+diffuse time=40 temp=1000 dryo2 continue
+diffuse time=5 temp=1000 nitrogen continue
+diffuse time=10 temp=975 nitrogen continue
+diffuse time=10 temp=925 nitrogen continue
+diffuse time=10 temp=875 nitrogen continue
+diffuse time=10 temp=825 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+deposit nitride thick=0.15 divisions=5
+etch nitride mask=ACTIVE invert
+# Channel stop under the p-well field oxide.
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=CHSTOP
+# boron 100 keV is outside the dual-Pearson table: single Pearson
+implant boron dose=8e+13 energy=100 pearson angle=7 rotation=30
+etch photoresist all
+structure outfile=locos_mask.str
+# LOCOS: viscous oxide flow without stress-dependent oxidation and viscosity (see the report notes).
+oxide stress.dep=false
+method viscous oxide.rel=1e-2 grid.oxide=0.04
+# PDF p.68: 406 field oxidation; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 nitrogen continue
+diffuse time=5 temp=875 nitrogen continue
+diffuse time=5 temp=925 nitrogen continue
+diffuse time=5 temp=975 nitrogen continue
+diffuse time=5 temp=1025 nitrogen continue
+diffuse time=5 temp=1075 nitrogen continue
+diffuse time=5 temp=1100 dryo2
+diffuse time=65 temp=1100 weto2 continue
+diffuse time=5 temp=1100 nitrogen continue
+diffuse time=9.166666667 temp=1075 nitrogen continue
+diffuse time=9.166666667 temp=1025 nitrogen continue
+diffuse time=9.166666667 temp=975 nitrogen continue
+diffuse time=9.166666667 temp=925 nitrogen continue
+diffuse time=9.166666667 temp=875 nitrogen continue
+diffuse time=9.166666667 temp=825 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+etch nitride all
+etch oxide dry thick=0.05
+structure outfile=locos.str
+# Thin post-LOCOS oxides: vertical growth approximation.
+method fermi vertical grid.oxide=0.04
+# PDF p.73: 311 sacrificial Kooi oxide; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 dryo2
+diffuse time=5 temp=875 dryo2 continue
+diffuse time=5 temp=900 dryo2 continue
+diffuse time=40 temp=900 weto2 continue
+diffuse time=5 temp=900 nitrogen continue
+diffuse time=7.5 temp=875 nitrogen continue
+diffuse time=7.5 temp=825 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+implant boron dose=7e+11 energy=60 dualpearson angle=7 rotation=30
+# PMOS VT adjust (n-well opening): B 2.6e12 35 keV.
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=NWELL
+implant boron dose=2.6e+12 energy=35 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=threshold.str
+etch oxide dry thick=0.11
+# PDF p.81: 215 gate oxide; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 dryo2
+diffuse time=5 temp=875 dryo2 continue
+diffuse time=40 temp=900 dryo2 continue
+diffuse time=10 temp=875 nitrogen continue
+diffuse time=10 temp=825 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+structure outfile=gate_oxide.str
+deposit poly thick=0.5 divisions=10 space=0.01
+implant phosphorus dose=2e+16 energy=50 dualpearson angle=7 rotation=30
+structure outfile=poly_implanted.str
+# PDF p.88: 120 poly activation; ramps discretized in <=50 C intervals.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=5 temp=825 nitrogen continue
+diffuse time=5 temp=875 nitrogen continue
+diffuse time=5 temp=925 nitrogen continue
+diffuse time=5 temp=975 nitrogen continue
+diffuse time=15 temp=1000 nitrogen continue
+diffuse time=10 temp=975 nitrogen continue
+diffuse time=10 temp=925 nitrogen continue
+diffuse time=10 temp=875 nitrogen continue
+diffuse time=10 temp=825 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+structure outfile=poly_doped.str
+etch poly mask=POLY invert
+structure outfile=gate.str
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=NLDD
+implant phosphorus dose=2.5e+13 energy=60 dualpearson angle=7 rotation=30
+etch photoresist all
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=PLDD
+implant boron dose=4e+13 energy=50 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=ldd.str
+deposit oxide thick=0.5 divisions=10 space=0.04
+etch oxide dry thick=0.5
+structure outfile=spacers.str
+deposit photoresist file=resist_top.dat divisions=8
+etch photoresist mask=NSELECT
+implant phosphorus dose=2e+15 energy=60 dualpearson angle=7 rotation=30
+etch photoresist all
+deposit photoresist file=resist_top.dat divisions=8
+etch photoresist mask=PSELECT
+implant boron dose=2e+15 energy=50 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=source_drain.str
+# PDF p.116: 280 source/drain activation; ramps discretized in <=50 C intervals.
+method fermi vertical grid.oxide=0.04 max.nodes=18000
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=20 temp=800 t.final=1000 dryo2 continue
+diffuse time=20 temp=1000 dryo2 continue
+diffuse time=5 temp=1000 nitrogen continue
+diffuse time=40 temp=1000 t.final=800 nitrogen continue
+diffuse time=15 temp=800 nitrogen continue
+structure outfile=annealed.str
+# PDF p.117/118: use 0.5 um ILD, despite p.17 summary 0.4 um.
+deposit oxide thick=0.5 divisions=10 space=0.06
+deposit photoresist file=resist_top.dat divisions=8
+etch photoresist mask=CONTACT
+etch oxide dry thick=1.5
+etch photoresist all
+structure outfile=contacts.str
+deposit aluminum thick=0.75 divisions=10 space=0.06
+etch aluminum mask=METAL1 invert top=-6
+structure outfile=metal1.str
+structure outfile=device.str
+#| # Results
+#| ## Process checks
+#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=nmos ref=reference/subcmos2014.json#tox unit=µm
+#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=pmos ref=reference/subcmos2014.json#tox unit=µm
+#| @check "LOCOS field oxide" locos.str '{"kind":"Film thickness","settings":["2.5","SiO2"]}' device=nmos ref=reference/subcmos2014.json#field_oxide unit=µm
+#| @check "P-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","BoronActive"]}' device=nmos ref=reference/subcmos2014.json#pwell_doping unit=cm⁻³
+#| @check "N-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","PhosphorusActive"]}' device=pmos ref=reference/subcmos2014.json#nwell_doping unit=cm⁻³
+#| @check "N-well junction depth" wells.str '{"kind":"Junction depth","settings":["6.0","0","6"]}' device=pmos ref=reference/subcmos2014.json#nwell_xj unit=µm
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/subcmos2014.json#vt_target_n unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/subcmos2014.json#vt_target_p unit=V
+#|
+#| ## Wells and channels
+#| @pdfpage process_flows/RIT/SubCmos2014_0p5um.pdf 54 crop=0,0.1,1,0.9 title="RIT Silvaco well simulation, old and new p-well implant (p. 54)"
+#| @profile wells.str 6.0 0 6.0 5 start=silicon field=NetDoping device=nmos,pmos title="Wells after the drive (|net doping| at the device centre)"
+#| @profile device.str 6.0 0 6.0 1.0 start=silicon field=NetDoping device=nmos,pmos title="Channel doping after the full process"
+#| @structure device.str device=nmos field=NetDoping scale=log window=2,10,-1,1.5 title="NMOS after metal 1"
+#| @structure device.str device=pmos field=NetDoping scale=log window=2,10,-1,1.5 title="PMOS after metal 1"
+#|
+#| ## Electrical
+#| @pdfpage process_flows/RIT/SubCmos2014_0p5um.pdf 74 crop=0,0.1,1,0.95 title="RIT threshold-voltage spreadsheet (p. 74)"
+#| @curve transfer device=nmos,pmos scale=log abs=xy title="|ID| against |VGS| at |VDS| = 0.05 and 3.3 V"
+#| @curve transfer device=nmos,pmos role=linear scale=linear abs=xy title="Linear region, |VDS| = 0.05 V"
+#| @curve output device=nmos scale=linear abs=none title="NMOS ID–VDS"
+#| @curve output device=pmos scale=linear abs=none title="PMOS ID–VDS"
+#| @value transfer.measurement.json result.SS_mV_dec device=nmos title="NMOS subthreshold swing" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=nmos title="NMOS DIBL" unit=mV/V
+#| @value transfer.measurement.json result.SS_mV_dec device=pmos title="PMOS subthreshold swing" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=pmos title="PMOS DIBL" unit=mV/V
+#|
+#| ## Differences from the slides and limitations
+#| - **References are targets.** p.11 states design goals ("VT's = ±0.75 V"); the slides contain no
+#|   measured profiles or transistor curves for this process.
+#| - **LOCOS oxidation.** The field oxide grows with viscous flow but without stress-dependent oxidation
+#|   rate and viscosity (`oxide stress.dep=false`): with stress dependence on, this flow's LOCOS step does
+#|   not complete in this release. The bird's beak is therefore an approximation.
+#| - **Second aluminum level** and passivation are not modeled; the transistors need only metal 1.
+#| - **Mask geometry** is assumed (`layout/make_layout.py`).
+quit

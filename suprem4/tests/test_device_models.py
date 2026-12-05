@@ -78,6 +78,11 @@ def main():
             assert deck_environment(text) == {'GENIUS_VANDORT': '1'}
             assert 'Model=IALM' in text and 'ID=gate WorkFunction=5.29' in text, text
             assert 'QF=1e+10' in text
+            # with a contact resistance, source and drain get it and the gate does not
+            deck, _ = export_device(Path(tmp), final, *mesh, contacts,
+                                    DeviceModels.from_dict(models.to_dict(), poly_depletion=False, contact_res=198))
+            text = deck.read_text()
+            assert 'ID=source Res=198' in text and 'ID=drain Res=198' in text and 'ID=gate WorkFunction' in text
         else:
             print('SKIP real export: no stored advcmos2014 NMOS structure')
     # One test definition for NMOS and PMOS: a "type": "pmos" device mirrors every bias.
@@ -96,6 +101,27 @@ def main():
         project = {'layout': str(layout)}
         assert device_polarity(project, 'n') == 1 and device_polarity(project, 'p') == -1
         expect_error(lambda: device_polarity(project, 'x'), 'type')
+
+        # per-device test selection and overrides
+        from implant_study import device_tests
+        layout.write_text(json.dumps({'devices': {
+            'n': {}, 'p': {'type': 'pmos', 'test_values': {'tr': {'phi_b': '0.80'}}},
+            'cap': {'tests': ['cv']}, 'mon': {'tests': []}, 'bad': {'tests': ['nope']}}}))
+        project = {'version': 2, 'layout': str(layout), 'tests': [
+            {'kind': MEASUREMENTS[1], 'values': dict(transfer, prefix='tr', phi_b='')},
+            {'kind': MEASUREMENTS[3], 'values': {'prefix': 'cv', 'gate': 'gate', 'body': 'body',
+                                                 'start': '-3', 'stop': '{{vmax=3}}'}}]}
+        assert [v['prefix'] for _, v in device_tests(project, 'n', {'vmax': '3'})] == ['tr', 'cv']
+        (_, tr), _ = device_tests(project, 'p', {'vmax': '3'})
+        assert tr['phi_b'] == '0.80' and tr['drain_bias'] == '-0.05'
+        (kind, cv), = device_tests(project, 'cap', {'vmax': '2.5'})
+        assert kind == MEASUREMENTS[3] and cv['stop'] == '2.5'
+        assert device_tests(project, 'mon', {'vmax': '3'}) == []
+        expect_error(lambda: device_tests(project, 'bad', {'vmax': '3'}), 'test prefixes')
+
+    # lumped source/drain contact resistance on ohmic region contacts, never on the gate
+    assert DeviceModels.from_dict({'contact_res': 198}).contact_res == 198
+    expect_error(lambda: DeviceModels.from_dict({'contact_res': -1}), 'contact resistance')
     print('PASS device models: IALM, van Dort env line, per-device gate work function, overrides, polarity')
 
 

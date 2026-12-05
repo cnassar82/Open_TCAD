@@ -1,0 +1,59 @@
+{
+  "gds": "rit_pmos150.gds",
+  "layers": {
+    "DIFF": "1/0",
+    "OXIDE": "2/0",
+    "CONTACT": "3/0",
+    "METAL": "4/0"
+  },
+  "devices": {
+    "pmos_l20": {
+      "cell": "PMOS_L20",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          150.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 20.0,
+      "description": "Metal-gate PMOS, W/L = 200/20 \u00b5m (the measured test device)"
+    },
+    "pmos_l10": {
+      "cell": "PMOS_L10",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          140.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 10.0,
+      "description": "Metal-gate PMOS, W/L = 200/10 \u00b5m"
+    },
+    "pmos_l40": {
+      "cell": "PMOS_L40",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          170.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 40.0,
+      "description": "Metal-gate PMOS, W/L = 200/40 \u00b5m"
+    }
+  }
+}

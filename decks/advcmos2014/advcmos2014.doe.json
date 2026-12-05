@@ -1,0 +1,103 @@
+{
+  "version": 2,
+  "title": "RIT AdvCmos 2014 (0.25 µm, dual poly)",
+  "process_file": "process.in",
+  "checkpoint": "",
+  "levels": {},
+  "device_cards": "",
+  "device_models": {
+    "mobility": "IALM",
+    "qf": 10000000000.0,
+    "fermi": false,
+    "damping": true,
+    "poly_depletion": false,
+    "poly_active_max": 0.0,
+    "vandort": true
+  },
+  "contact_map": {
+    "version": 1,
+    "contacts": [
+      {
+        "name": "body",
+        "kind": "ohmic",
+        "target": "region",
+        "label": "body",
+        "material": 6,
+        "work_function": 4.17
+      },
+      {
+        "name": "drain",
+        "kind": "ohmic",
+        "target": "region",
+        "label": "drain",
+        "material": 6,
+        "work_function": 4.17
+      },
+      {
+        "name": "gate",
+        "kind": "gate",
+        "target": "region",
+        "label": "gate",
+        "material": 6,
+        "work_function": 4.17
+      },
+      {
+        "name": "source",
+        "kind": "ohmic",
+        "target": "region",
+        "label": "source",
+        "material": 6,
+        "work_function": 4.17
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "relative": "resist_top.dat",
+      "source": "resist_top.dat"
+    }
+  ],
+  "tests": [
+    {
+      "kind": "ID–VGS transfer",
+      "values": {
+        "drain": "drain",
+        "gate": "gate",
+        "source": "source",
+        "prefix": "transfer",
+        "drain_bias": "0.05",
+        "drain_bias_high": "3.3",
+        "start": "0",
+        "stop": "3.3",
+        "criterion": "1e-7",
+        "body": "",
+        "body_biases": "",
+        "phi_b": "",
+        "sweep_step": "0.05",
+        "ramp_step": "0.1"
+      }
+    },
+    {
+      "kind": "ID–VDS family",
+      "values": {
+        "drain": "drain",
+        "gate": "gate",
+        "source": "source",
+        "prefix": "output",
+        "levels": "1.1, 2.2, 3.3",
+        "stop": "3.3",
+        "sweep_step": "0.1",
+        "ramp_step": "0.1"
+      }
+    }
+  ],
+  "measurements": [],
+  "layout": "layout/devices.json",
+  "devices": [
+    "nmos",
+    "pmos"
+  ],
+  "design": "Full factorial",
+  "samples": "",
+  "seed": "0"
+}

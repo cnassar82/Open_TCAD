@@ -1,0 +1,503 @@
+{
+ "sources": {
+  "advcmos": {
+   "citation": "L. Fuller, RIT Advanced CMOS Process (0.25 µm), 2014 — AdvCmos2014_0p25um.pdf",
+   "file": "process_flows/RIT/AdvCmos2014_0p25um.pdf"
+  }
+ },
+ "figures": [
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 47,
+   "image": 4,
+   "x_cal": [
+    [
+     531,
+     0.2
+    ],
+    [
+     827,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     13,
+     21
+    ],
+    [
+     544,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "nmos_noadj_boron",
+     "label": "NMOS channel boron, no VT adjust (Athena)",
+     "color": [
+      40,
+      200,
+      150
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "NMOS simulations, top: doping cut through the gate",
+     "x_range": [
+      0.512,
+      1.04
+     ],
+     "x_shift": -0.508,
+     "step": 0.01
+    },
+    {
+     "id": "nmos_noadj_phos",
+     "label": "NMOS channel phosphorus, no VT adjust (Athena)",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "NMOS simulations, top: doping cut through the gate",
+     "x_range": [
+      0.512,
+      1.04
+     ],
+     "x_shift": -0.508,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 47,
+   "image": 5,
+   "x_cal": [
+    [
+     180,
+     0
+    ],
+    [
+     647,
+     3
+    ]
+   ],
+   "y_cal": [
+    [
+     519,
+     0
+    ],
+    [
+     139,
+     6e-06
+    ]
+   ],
+   "exclude": [],
+   "units": {
+    "x": "V",
+    "y": "A (per um width, Atlas default)"
+   },
+   "curves": [
+    {
+     "id": "nmos_noadj_idvg",
+     "label": "NMOS Id-Vg, no VT adjust (Atlas, VT = 0.61 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "NMOS simulations, top: Id-Vg",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "step": 0.05
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 47,
+   "image": 6,
+   "x_cal": [
+    [
+     550,
+     0.1
+    ],
+    [
+     814,
+     0.6
+    ]
+   ],
+   "y_cal": [
+    [
+     140,
+     18
+    ],
+    [
+     540.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "nmos_boron",
+     "label": "NMOS channel boron, B 3e12 30 keV VT adjust (Athena)",
+     "color": [
+      40,
+      200,
+      150
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "NMOS simulations, bottom: doping cut through the gate",
+     "x_range": [
+      0.19870000000000002,
+      0.68
+     ],
+     "x_shift": -0.1947,
+     "step": 0.01
+    },
+    {
+     "id": "nmos_phos",
+     "label": "NMOS channel phosphorus, with VT adjust (Athena)",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "NMOS simulations, bottom: doping cut through the gate",
+     "x_range": [
+      0.19870000000000002,
+      0.68
+     ],
+     "x_shift": -0.1947,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 47,
+   "image": 7,
+   "x_cal": [
+    [
+     68,
+     0
+    ],
+    [
+     761,
+     3.5
+    ]
+   ],
+   "y_cal": [
+    [
+     538.5,
+     0
+    ],
+    [
+     72,
+     7e-06
+    ]
+   ],
+   "exclude": [
+    [
+     538,
+     17,
+     740,
+     58
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A (per um width, Atlas default)"
+   },
+   "curves": [
+    {
+     "id": "nmos_idvg",
+     "label": "NMOS Id-Vg, with VT adjust (Atlas, VT = 0.73 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "NMOS simulations, bottom: Id-Vg",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "step": 0.05
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 48,
+   "image": 4,
+   "x_cal": [
+    [
+     496,
+     0.2
+    ],
+    [
+     779.5,
+     1.2
+    ]
+   ],
+   "y_cal": [
+    [
+     9,
+     22
+    ],
+    [
+     512,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "pmos_noadj_phos",
+     "label": "PMOS channel phosphorus, no VT adjust (Athena)",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "PMOS simulations, top: doping cut through the gate",
+     "x_range": [
+      0.518,
+      1.27
+     ],
+     "x_shift": -0.514,
+     "step": 0.01
+    },
+    {
+     "id": "pmos_noadj_boron",
+     "label": "PMOS channel boron, no VT adjust (Athena)",
+     "color": [
+      90,
+      220,
+      90
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "PMOS simulations, top: doping cut through the gate",
+     "x_range": [
+      0.518,
+      1.27
+     ],
+     "x_shift": -0.514,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 48,
+   "image": 5,
+   "x_cal": [
+    [
+     136,
+     -5
+    ],
+    [
+     735,
+     0
+    ]
+   ],
+   "y_cal": [
+    [
+     61,
+     0
+    ],
+    [
+     502,
+     -8e-06
+    ]
+   ],
+   "exclude": [
+    [
+     568,
+     20,
+     778,
+     66
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A (per um width, Atlas default)"
+   },
+   "curves": [
+    {
+     "id": "pmos_noadj_idvg",
+     "label": "PMOS Id-Vg, no VT adjust (Atlas, VT = -0.31 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "PMOS simulations, top: Id-Vg",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "step": 0.05
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 48,
+   "image": 6,
+   "x_cal": [
+    [
+     499.5,
+     0.1
+    ],
+    [
+     782,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     112,
+     18
+    ],
+    [
+     517.5,
+     14
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "pmos_phos",
+     "label": "PMOS channel phosphorus, P 3.5e12 60 keV VT adjust (Athena)",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "PMOS simulations, bottom: doping cut through the gate",
+     "x_range": [
+      0.4306,
+      1.07
+     ],
+     "x_shift": -0.4266,
+     "step": 0.01
+    },
+    {
+     "id": "pmos_boron",
+     "label": "PMOS channel boron, with VT adjust (Athena)",
+     "color": [
+      90,
+      220,
+      90
+     ],
+     "tol": 70,
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "PMOS simulations, bottom: doping cut through the gate",
+     "x_range": [
+      0.4306,
+      1.07
+     ],
+     "x_shift": -0.4266,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "source": "advcmos",
+   "page": 48,
+   "image": 7,
+   "x_cal": [
+    [
+     83,
+     -3.5
+    ],
+    [
+     794,
+     0
+    ]
+   ],
+   "y_cal": [
+    [
+     67,
+     -2e-07
+    ],
+    [
+     506,
+     -1.8e-06
+    ]
+   ],
+   "exclude": [
+    [
+     564,
+     20,
+     772,
+     66
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A (per um width, Atlas default)"
+   },
+   "curves": [
+    {
+     "id": "pmos_idvg",
+     "label": "PMOS Id-Vg, with VT adjust (Atlas, VT = -0.74 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "PMOS simulations, bottom: Id-Vg",
+     "color": [
+      180,
+      60,
+      60
+     ],
+     "tol": 70,
+     "step": 0.05
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+  "gds": "subcmos2014.gds",
+  "layers": {
+    "NWELL": "1/0",
+    "ACTIVE": "3/0",
+    "POLY": "4/0",
+    "NLDD": "5/0",
+    "PLDD": "6/0",
+    "NSELECT": "7/0",
+    "PSELECT": "8/0",
+    "CONTACT": "9/0",
+    "METAL1": "10/0",
+    "CHSTOP": "11/0"
+  },
+  "devices": {
+    "nmos": {
+      "cell": "NMOS",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          10.0,
+          0
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 1.0,
+      "description": "NMOS, n+ poly gate, drawn length 1 \u00b5m"
+    },
+    "pmos": {
+      "cell": "PMOS",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          10.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 1.0,
+      "description": "PMOS, n+ poly gate, drawn length 1 \u00b5m"
+    },
+    "nmos_l2": {
+      "cell": "NMOS_L2",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          10.0,
+          0
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 2.0,
+      "description": "NMOS, n+ poly gate, drawn length 2 \u00b5m"
+    },
+    "pmos_l2": {
+      "cell": "PMOS_L2",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          10.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 2.0,
+      "description": "PMOS, n+ poly gate, drawn length 2 \u00b5m"
+    }
+  }
+}

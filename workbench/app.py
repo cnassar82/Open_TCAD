@@ -1326,14 +1326,18 @@ class Workbench:
             self.status.set("The project has no finished case yet.")
             return
         try:
-            from project_report import write_project_report
+            from project_report import project_cases_from_runs, write_project_report
 
             project = json.loads((folder / "study-project.json").read_text(encoding="utf-8"))
             title = batch.get("title", key)
-            done = sum(case.get("status") == "Completed" for case in batch["cases"])
+            # every run of the same project file, oldest first: each device from its newest finished run
+            runs = [(RUNS / other, self.batches[other]) for other in sorted(self.batches)
+                    if self.batches[other].get("flow") and self.batches[other].get("source") == batch.get("source")]
+            cases = project_cases_from_runs(runs)
             output = folder / "project-report.html"
             warnings = write_project_report(output, project, batch, folder, title=f"{title} · Project report",
-                                            metadata=(title, f"{done} of {len(batch['cases'])} cases finished"))
+                                            metadata=(title, f"{len(cases)} device(s) from {len(runs)} run(s)"),
+                                            cases=cases)
         except ImportError as error:
             self.error(f"Project reports need {error.name or 'an optional package'} "
                        "(see INSTALL.md for the Python packages).")

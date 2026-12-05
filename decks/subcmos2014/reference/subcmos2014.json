@@ -1,0 +1,114 @@
+{
+ "sources": {
+  "subcmos": {
+   "citation": "L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",
+   "file": "process_flows/RIT/SubCmos2014_0p5um.pdf"
+  }
+ },
+ "items": [
+  {
+   "id": "vt_target_n",
+   "kind": "scalar",
+   "label": "NMOS threshold voltage target",
+   "value": 0.75,
+   "units": "V",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "vt_target_p",
+   "kind": "scalar",
+   "label": "PMOS threshold voltage target",
+   "value": -0.75,
+   "units": "V",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "tox",
+   "kind": "scalar",
+   "label": "Gate oxide (Xox)",
+   "value": 0.015,
+   "units": "um",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "field_oxide",
+   "kind": "scalar",
+   "label": "LOCOS field oxide",
+   "value": 0.6,
+   "units": "um",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "nwell_doping",
+   "kind": "scalar",
+   "label": "N-well doping",
+   "value": 3e+16,
+   "units": "cm-3",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "nwell_xj",
+   "kind": "scalar",
+   "label": "N-well junction depth",
+   "value": 2.5,
+   "units": "um",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "pwell_doping",
+   "kind": "scalar",
+   "label": "P-well doping",
+   "value": 1e+16,
+   "units": "cm-3",
+   "provenance": "target",
+   "source": {
+    "pdf": "subcmos",
+    "page": 11,
+    "figure": "RIT Subµ CMOS summary"
+   }
+  },
+  {
+   "id": "vt_pmos_noadj",
+   "kind": "scalar",
+   "label": "PMOS VT without the adjust implant (n+ poly, Nd 1e17, Nss 3e11, 150 Å)",
+   "value": -1.92,
+   "units": "V",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "subcmos",
+    "page": 74,
+    "figure": "Threshold voltage adjust implant dose"
+   }
+  }
+ ]
+}
