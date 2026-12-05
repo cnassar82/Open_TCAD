@@ -238,7 +238,7 @@ class ProjectReportRenderer(ReportRenderer):
         if len(args) != 1:
             raise ValueError("Use @curve PREFIX (the output prefix of an electrical test).")
         from curves import read_table
-        from electrical import column_index
+        from electrical import table_column
 
         scale = opts.get("scale", "log")
         absolute = opts.get("abs", "y" if scale == "log" else "none")
@@ -257,8 +257,8 @@ class ProjectReportRenderer(ReportRenderer):
                 if not table.is_file():
                     continue
                 columns, data = read_table(table)
-                x = list(data[column_index(columns, meta["x"])])
-                y = list(data[column_index(columns, meta["y"])])
+                x = list(table_column(columns, data, meta["x"]))
+                y = list(table_column(columns, data, meta["y"]))
                 if meta["y"].startswith("I("):
                     y = [value * width for value in y]
                 if "x" in absolute:

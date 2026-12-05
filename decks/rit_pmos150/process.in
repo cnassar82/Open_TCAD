@@ -48,9 +48,9 @@ mask name=OXIDE gds=2/0 edge.spac=0.5
 mask name=CONTACT gds=3/0 edge.spac=1
 mask name=METAL gds=4/0
 maskgrid spac=2.5
-line y loc=0 spac=0.002 tag=top
-line y loc=0.1 spac=0.02
-line y loc=1 spac=0.1
+line y loc=0 spac=0.015 tag=top
+line y loc=0.6 spac=0.025
+line y loc=1.2 spac=0.08
 line y loc=3 spac=0.15
 line y loc=10 spac=2 tag=bottom
 region silicon xlo=left xhi=right ylo=top yhi=bottom

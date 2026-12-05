@@ -560,7 +560,7 @@ class StudyJob:
                 destination = current / "electrical"
             folder, job_batch = prepare_batch(deck, content, "Genius", [{}], [tif],
                                               destination=destination)
-            queue.append((entry["kind"], values["prefix"], Job(folder, job_batch)))
+            queue.append((kind, values["prefix"], Job(folder, job_batch)))
         self.device_case = case
         self.device_queue = queue
         self.next_test()

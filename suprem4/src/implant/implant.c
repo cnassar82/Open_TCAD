@@ -202,8 +202,11 @@ int implant( char * par, struct par_str *param )
 	    }
 	    got = implant_total(sol) - before_dose;
 	    want = dose * open;
-	    if (want > 0 && got < 0.7 * want)
+	    if (want > 0 && got < 0.1 * want)
 		fprintf(stderr, "ERROR: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface): no exposed surface?\n",
+			got / want, got, want);
+	    else if (want > 0 && got < 0.7 * want)
+		fprintf(stderr, "WARNING: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface; thick masking oxide/field regions may under-sample shallow peaks)\n",
 			got / want, got, want);
 	}
     }

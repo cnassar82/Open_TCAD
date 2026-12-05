@@ -247,24 +247,34 @@ def current_crossing(volts, currents, criterion, *, low_drive_first=False):
     return dict(result, status=status)
 
 
-def column_index(columns, name):
+def column_indices(columns, name):
     names = [column.casefold() for column in columns]
     key = name.casefold()
     if key in names:
-        return names.index(key)
+        return [names.index(key)]
     # Imported Genius contacts can be reported as Electrode[boundary].
     terminal, separator, unit = key.rpartition(")")
     matches = [i for i, column in enumerate(names)
                if separator and column.startswith(terminal + "[") and column.endswith("])" + unit)]
-    if len(matches) == 1:
-        return matches[0]
     if matches:
-        raise ValueError(f"Multiple boundary columns match {name}. Choose the intended curve columns.")
+        return matches
     raise ValueError(f"Missing column {name}.")
 
 
+def column_index(columns, name):
+    matches = column_indices(columns, name)
+    if len(matches) == 1 or name.casefold().startswith(("vapp(", "p(")):
+        return matches[0]
+    raise ValueError(f"Multiple boundary columns match {name}. Choose the intended curve columns.")
+
+
 def table_column(columns, data, name):
-    return data[column_index(columns, name)]
+    matches = column_indices(columns, name)
+    if len(matches) == 1 or name.casefold().startswith(("vapp(", "p(")):
+        return data[matches[0]]
+    if name.casefold().startswith(("i(", "ie(", "ih(")):
+        return [sum(values) for values in zip(*(data[i] for i in matches))]
+    raise ValueError(f"Multiple boundary columns match {name}. Choose the intended curve columns.")
 
 
 def terminal_voltages(columns, data, measurement):
