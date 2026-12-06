@@ -108,6 +108,30 @@ def scrollable(parent, widget, horizontal=False):
         widget.configure(xscrollcommand=bar.set)
 
 
+class EditorTab:
+    """One open file tab in the Deck editor, keeping its own widget, undo stack and deck state."""
+
+    def __init__(self, frame, gutter, editor, *, path=None, saved="", engine="SUPREM4",
+                 inputs=None, layout=None, devices=None):
+        self.frame = frame
+        self.gutter = gutter
+        self.editor = editor
+        self.path = path
+        self.saved = saved
+        self.engine = engine
+        self.inputs = list(inputs or [])
+        self.layout = layout
+        self.devices = list(devices or [])
+
+    @property
+    def text(self):
+        return self.editor.get("1.0", "end-1c")
+
+    @property
+    def dirty(self):
+        return self.text != self.saved
+
+
 class Workbench:
     def __init__(self, root):
         self.root = root
@@ -119,6 +143,10 @@ class Workbench:
         self.inputs = []
         self.layout = None
         self.devices = []
+        self.tabs = []
+        self.active_tab = None
+        self.editor = None
+        self.gutter = None
         self.jobs = {}
         self.batches = {}
         self.batch_dirs = {}
@@ -142,10 +170,19 @@ class Workbench:
             pass
         self.load_history()
         self.populate_library()
-        self.set_deck(None, SAMPLE.read_text(encoding="utf-8"), engine="SUPREM4")   # untitled: save asks where
+        self.create_tab(None, "", engine="SUPREM4")   # start with a blank untitled tab
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.bind("<Control-o>", lambda _: self.open_deck())
         self.root.bind("<Control-s>", lambda _: self.save_deck())
+        self.root.bind("<Control-w>", lambda _: (self.close_tab(), "break")[1])
+        self.root.bind("<Control-W>", lambda _: (self.close_tab(), "break")[1])
+        self.root.bind("<Control-Tab>", lambda _: (self.cycle_tab(1), "break")[1])
+        self.root.bind("<Control-ISO_Left_Tab>", lambda _: (self.cycle_tab(-1), "break")[1])
+        self.root.bind("<Control-Shift-Tab>", lambda _: (self.cycle_tab(-1), "break")[1])
+        self.root.bind("<Control-f>", self.open_find)
+        self.root.bind("<Control-F>", self.open_find)
+        self.root.bind("<F3>", lambda _: self.find_step(1))
+        self.root.bind("<Shift-F3>", lambda _: self.find_step(-1))
         self.root.bind("<F5>", lambda _: self.submit())
         self.root.bind("<Shift-F5>", lambda _: self.stop_latest())
         self.root.bind("<F6>", lambda _: self.run_to_cursor())
@@ -292,36 +329,66 @@ class Workbench:
         ttk.Label(tools, textvariable=self.device_label, style="Toolbar.TLabel").pack(side="left", padx=px(8))
         ttk.Label(tools, textvariable=self.cursor_label, style="Toolbar.TLabel").pack(side="right", padx=px(6, 0))
 
-        frame = ttk.Frame(parent)
-        frame.pack(fill="both", expand=True)
-        frame.rowconfigure(0, weight=1)
-        frame.columnconfigure(1, weight=1)
-        self.gutter = tk.Canvas(frame, width=px(52), bg=CODE_GUTTER, highlightthickness=0)
-        self.gutter.grid(row=0, column=0, sticky="ns")
-        self.editor = code_widget(frame, undo=True, padx=px(12), pady=px(8))
-        self.editor.grid(row=0, column=1, sticky="nsew")
-        vertical = ttk.Scrollbar(frame, command=self.editor.yview)
-        vertical.grid(row=0, column=2, sticky="ns")
-        horizontal = ttk.Scrollbar(frame, orient="horizontal", command=self.editor.xview)
-        horizontal.grid(row=1, column=1, sticky="ew")
+        self.tab_bar = tk.Frame(parent, bg=BG)
+        self.tab_bar.pack(fill="x", pady=px(0, 4))
 
-        def yscroll(first, last):
-            vertical.set(first, last)
-            self.draw_lines()
-        self.editor.configure(yscrollcommand=yscroll, xscrollcommand=horizontal.set)
-        for tag, color in SYNTAX.items():
-            self.editor.tag_configure(tag, foreground=color)
-        self.editor.tag_raise("sel")
-        self.editor.bind("<<Modified>>", self.modified)
-        self.editor.bind("<Configure>", lambda _: self.draw_lines())
-        self.editor.bind("<KeyRelease>", self.show_cursor)
-        self.editor.bind("<ButtonRelease-1>", self.show_cursor)
-        self.run_menu = menu_widget(self.editor)
+        self.find_bar = ttk.Frame(parent, style="Toolbar.TFrame", padding=px(10, 6))
+        self.find_var = tk.StringVar(self.root)
+        self.find_case = tk.BooleanVar(self.root, value=False)
+        self.find_count = tk.StringVar(self.root, value="")
+        self.find_matches = []
+        self.find_index = -1
+        ttk.Label(self.find_bar, text="Find:", style="Toolbar.TLabel").pack(side="left", padx=px(0, 6))
+        self.find_entry = ttk.Entry(self.find_bar, textvariable=self.find_var, width=28)
+        self.find_entry.pack(side="left", padx=px(0, 6))
+        ttk.Button(self.find_bar, text="Prev", command=lambda: self.find_step(-1)).pack(side="left")
+        ttk.Button(self.find_bar, text="Next", command=lambda: self.find_step(1)).pack(side="left", padx=px(4, 8))
+        ttk.Checkbutton(self.find_bar, text="Match case", variable=self.find_case,
+                        command=self.update_find).pack(side="left", padx=px(0, 10))
+        ttk.Label(self.find_bar, textvariable=self.find_count, style="Toolbar.TLabel").pack(side="left")
+        ttk.Button(self.find_bar, text="×", width=3, command=self.close_find).pack(side="right")
+        self.find_var.trace_add("write", lambda *_: self.update_find())
+        self.find_entry.bind("<Return>", lambda _: (self.find_step(1), "break")[1])
+        self.find_entry.bind("<Shift-Return>", lambda _: (self.find_step(-1), "break")[1])
+        self.find_entry.bind("<Escape>", lambda _: (self.close_find(), "break")[1])
+
+        self.editor_frame = ttk.Frame(parent)
+        self.editor_frame.pack(fill="both", expand=True)
+        self.run_menu = menu_widget(self.root)
         self.run_menu.add_command(label="Run to this line", command=self.run_to_cursor)
         self.run_menu.add_command(label="Restart from a checkpoint before this line", command=self.open_restart)
         self.run_menu.add_separator()
         self.run_menu.add_command(label="Stop the latest run", command=self.stop_latest)
-        self.editor.bind("<Button-3>", self.show_run_menu)
+
+    def _make_editor_pane(self):
+        frame = ttk.Frame(self.editor_frame)
+        frame.rowconfigure(0, weight=1)
+        frame.columnconfigure(1, weight=1)
+        gutter = tk.Canvas(frame, width=px(52), bg=CODE_GUTTER, highlightthickness=0)
+        gutter.grid(row=0, column=0, sticky="ns")
+        editor = code_widget(frame, undo=True, padx=px(12), pady=px(8))
+        editor.grid(row=0, column=1, sticky="nsew")
+        vertical = ttk.Scrollbar(frame, command=editor.yview)
+        vertical.grid(row=0, column=2, sticky="ns")
+        horizontal = ttk.Scrollbar(frame, orient="horizontal", command=editor.xview)
+        horizontal.grid(row=1, column=1, sticky="ew")
+
+        def yscroll(first, last):
+            vertical.set(first, last)
+            if editor is self.editor:
+                self.draw_lines()
+        editor.configure(yscrollcommand=yscroll, xscrollcommand=horizontal.set)
+        for tag, color in SYNTAX.items():
+            editor.tag_configure(tag, foreground=color)
+        editor.tag_configure("find_match", background="#4a3f1f", foreground="#ffffff")
+        editor.tag_configure("find_current", background="#d69e2e", foreground="#101b2b")
+        editor.tag_raise("sel")
+        editor.bind("<<Modified>>", self.modified)
+        editor.bind("<Configure>", lambda _: self.draw_lines() if editor is self.editor else None)
+        editor.bind("<KeyRelease>", self.show_cursor)
+        editor.bind("<ButtonRelease-1>", self.show_cursor)
+        editor.bind("<Button-3>", self.show_run_menu)
+        return frame, gutter, editor
 
     def build_results(self):
         head = ttk.Frame(self.results)
@@ -523,12 +590,11 @@ class Workbench:
         except ValueError as error:
             self.error(error)
             return
-        if self.confirm_save():
-            self.set_deck(None, f"# Reapply custom model and method cards before loading.\n{card}\n\n",
-                          engine="SUPREM4")
-            self.editor.mark_set("insert", "end-1c")
-            self.show_cursor()
-            self.status.set(f"Add the next process step after loading {path.name}.")
+        self.create_tab(None, f"# Reapply custom model and method cards before loading.\n{card}\n\n",
+                        engine="SUPREM4")
+        self.editor.mark_set("insert", "end-1c")
+        self.show_cursor()
+        self.status.set(f"Add the next process step after loading {path.name}.")
 
     def inspect_process(self, result=False):
         try:
@@ -579,8 +645,6 @@ class Workbench:
 
     def open_example(self, deck):
         """Copy a shipped example into the user's projects folder (if not already there) and open it."""
-        if not self.confirm_save():
-            return
         try:
             working_deck, copied = new_project.ensure_example_project(deck.parent, PROJECTS)
         except (OSError, ValueError) as error:
@@ -681,7 +745,128 @@ class Workbench:
     def deck_text(self):
         return self.editor.get("1.0", "end-1c")
 
+    def _sync_from_active(self):
+        if self.active_tab is None:
+            return
+        self.active_tab.path = self.path
+        self.active_tab.saved = self.saved
+        self.active_tab.inputs = list(self.inputs)
+        self.active_tab.layout = self.layout
+        self.active_tab.devices = list(self.devices)
+        self.active_tab.engine = self.engine.get()
+
+    def create_tab(self, path=None, body="", engine=None):
+        frame, gutter, editor = self._make_editor_pane()
+        resolved_engine = engine or (infer_engine(path, body) if path is not None else "SUPREM4")
+        layout = find_devices_file(path) if uses_masks(body) else None
+        devices = first_device(layout) if layout else []
+        tab = EditorTab(frame, gutter, editor, path=path, saved=body, engine=resolved_engine,
+                        layout=layout, devices=devices)
+        editor.insert("1.0", body)
+        editor.edit_reset()
+        editor.edit_modified(False)
+        editor.mark_set("insert", "1.0")
+        self.tabs.append(tab)
+        self.select_tab(tab)
+        self.highlight()
+        return tab
+
+    def select_tab(self, tab):
+        if tab is self.active_tab:
+            self.workspace.select(0)
+            self.editor.focus_set()
+            return
+        self._sync_from_active()
+        if self.highlight_pending:
+            self.root.after_cancel(self.highlight_pending)
+            self.highlight_pending = None
+        if self.active_tab is not None:
+            self.active_tab.editor.tag_remove("find_match", "1.0", "end")
+            self.active_tab.editor.tag_remove("find_current", "1.0", "end")
+            self.active_tab.frame.pack_forget()
+        self.active_tab = tab
+        self.editor = tab.editor
+        self.gutter = tab.gutter
+        self.path = tab.path
+        self.saved = tab.saved
+        self.inputs = list(tab.inputs)
+        self.layout = tab.layout
+        self.devices = list(tab.devices)
+        self.engine.set(tab.engine)
+        tab.frame.pack(fill="both", expand=True)
+        self.workspace.select(0)
+        self.refresh_editor()
+        self.draw_lines()
+        if self.find_bar.winfo_ismapped():
+            self.update_find(jump=False)
+        self.editor.focus_set()
+
+    def close_tab(self, tab=None):
+        tab = tab or self.active_tab
+        if tab is None:
+            return
+        self._sync_from_active()
+        if tab.dirty:
+            self.select_tab(tab)
+            if not self.confirm_save():
+                return
+        index = self.tabs.index(tab)
+        was_active = tab is self.active_tab
+        tab.frame.destroy()
+        self.tabs.pop(index)
+        if was_active:
+            self.active_tab = None
+            if self.tabs:
+                self.select_tab(self.tabs[min(index, len(self.tabs) - 1)])
+            else:
+                self.create_tab(None, "", engine="SUPREM4")
+        else:
+            self.refresh_tabs()
+
+    def cycle_tab(self, delta):
+        if len(self.tabs) > 1 and self.active_tab in self.tabs:
+            index = (self.tabs.index(self.active_tab) + delta) % len(self.tabs)
+            self.select_tab(self.tabs[index])
+
+    def refresh_tabs(self):
+        self._sync_from_active()
+        for child in self.tab_bar.winfo_children():
+            child.destroy()
+        names = [tab.path.name for tab in self.tabs if tab.path is not None]
+        for tab in self.tabs:
+            active = tab is self.active_tab
+            bg = PANEL if active else TINT
+            fg = FG if active else MUTED
+            if tab.path is None:
+                title = "Untitled"
+            elif names.count(tab.path.name) > 1:
+                title = f"{tab.path.parent.name}/{tab.path.name}"
+            else:
+                title = tab.path.name
+            if tab.dirty:
+                title += "  •"
+            pill = tk.Frame(self.tab_bar, bg=bg, highlightbackground=EDGE, highlightthickness=1)
+            pill.pack(side="left", padx=px(0, 3))
+            label = tk.Label(pill, text=title, bg=bg, fg=fg, padx=px(8), pady=px(3), cursor="hand2")
+            label.pack(side="left")
+            close_btn = tk.Label(pill, text="×", bg=bg, fg=MUTED, padx=px(5), pady=px(3), cursor="hand2")
+            close_btn.pack(side="left")
+            label.bind("<Button-1>", lambda _, t=tab: self.select_tab(t))
+            pill.bind("<Button-1>", lambda _, t=tab: self.select_tab(t))
+            label.bind("<Button-2>", lambda _, t=tab: self.close_tab(t))
+            close_btn.bind("<Button-1>", lambda _, t=tab: self.close_tab(t))
+            close_btn.bind("<Enter>", lambda _, b=close_btn: b.configure(fg=ERROR))
+            close_btn.bind("<Leave>", lambda _, b=close_btn: b.configure(fg=MUTED))
+        add_btn = tk.Label(self.tab_bar, text="+", bg=BG, fg=MUTED, padx=px(7), pady=px(3), cursor="hand2")
+        add_btn.pack(side="left", padx=px(2, 0))
+        add_btn.bind("<Button-1>", lambda _: self.new_deck())
+        add_btn.bind("<Enter>", lambda _: add_btn.configure(fg=FG))
+        add_btn.bind("<Leave>", lambda _: add_btn.configure(fg=MUTED))
+
     def set_deck(self, path, body, engine=None):
+        if self.active_tab is None:
+            self.create_tab(path, body, engine)
+            return
         self.path = path
         self.saved = body
         self.inputs = []
@@ -691,9 +876,11 @@ class Workbench:
         self.editor.delete("1.0", "end")
         self.editor.insert("1.0", body)
         self.editor.edit_reset()
+        self.editor.edit_modified(False)
         self.editor.mark_set("insert", "1.0")
         self.editor.xview_moveto(0)
         self.editor.yview_moveto(0)
+        self.highlight()
         self.refresh_editor()
         self.workspace.select(0)
         self.editor.focus_set()
@@ -704,6 +891,7 @@ class Workbench:
         self.device_label.set(", ".join(self.devices[:3]) + (f" +{len(self.devices) - 3}" if len(self.devices) > 3 else "")
                               if self.devices else "")
         self.show_cursor()
+        self.refresh_tabs()
 
     @property
     def dirty(self):
@@ -740,6 +928,79 @@ class Workbench:
         line, col = self.editor.index("insert").split(".")
         self.cursor_label.set(f"Ln {line}   Col {int(col) + 1}")
 
+    def open_find(self, _=None):
+        self.workspace.select(0)
+        if not self.find_bar.winfo_ismapped():
+            self.find_bar.pack(fill="x", pady=px(0, 6), before=self.editor_frame)
+        try:
+            selected = self.editor.get("sel.first", "sel.last")
+        except tk.TclError:
+            selected = ""
+        if selected and "\n" not in selected:
+            self.find_var.set(selected)
+        self.find_entry.focus_set()
+        self.find_entry.selection_range(0, "end")
+        self.update_find()
+        return "break"
+
+    def close_find(self):
+        self.editor.tag_remove("find_match", "1.0", "end")
+        self.editor.tag_remove("find_current", "1.0", "end")
+        self.find_matches = []
+        self.find_index = -1
+        self.find_count.set("")
+        if self.find_bar.winfo_ismapped():
+            self.find_bar.pack_forget()
+        self.editor.focus_set()
+
+    def update_find(self, *, jump=True):
+        self.editor.tag_remove("find_match", "1.0", "end")
+        self.editor.tag_remove("find_current", "1.0", "end")
+        self.find_matches = []
+        self.find_index = -1
+        query = self.find_var.get()
+        if not query or not self.find_bar.winfo_ismapped():
+            self.find_count.set("")
+            return
+        start = "1.0"
+        nocase = not self.find_case.get()
+        while True:
+            pos = self.editor.search(query, start, stopindex="end", nocase=nocase)
+            if not pos:
+                break
+            end = f"{pos}+{len(query)}c"
+            self.find_matches.append((pos, end))
+            self.editor.tag_add("find_match", pos, end)
+            start = end
+        if not self.find_matches:
+            self.find_count.set("No matches")
+            return
+        cursor = self.editor.index("insert")
+        idx = next((i for i, (pos, _) in enumerate(self.find_matches)
+                    if self.editor.compare(pos, ">=", cursor)), 0)
+        self._select_find(idx, move_cursor=jump)
+
+    def _select_find(self, index, *, move_cursor=True):
+        self.editor.tag_remove("find_current", "1.0", "end")
+        self.find_index = index % len(self.find_matches)
+        pos, end = self.find_matches[self.find_index]
+        self.editor.tag_add("find_current", pos, end)
+        self.editor.see(pos)
+        if move_cursor:
+            self.editor.mark_set("insert", pos)
+            self.show_cursor()
+        self.draw_lines()
+        self.find_count.set(f"{self.find_index + 1} / {len(self.find_matches)}")
+
+    def find_step(self, delta):
+        if not self.find_bar.winfo_ismapped():
+            self.open_find()
+            return
+        if not self.find_matches:
+            self.update_find(jump=True)
+            return
+        self._select_find(self.find_index + delta, move_cursor=True)
+
     def confirm_save(self):
         if not self.dirty:
             return True
@@ -749,13 +1010,10 @@ class Workbench:
         return answer is False or (answer is True and self.save_deck())
 
     def new_deck(self):
-        if self.confirm_save():
-            self.set_deck(None, "", self.engine.get())
+        self.create_tab(None, "", engine=self.engine.get())
 
     def new_project(self):
         """Create a project folder (process.in, layout/ with the GDS and devices.json, genius/) and open it."""
-        if not self.confirm_save():
-            return
         dialog = tk.Toplevel(self.root)
         dialog.title("New project")
         dialog.transient(self.root)
@@ -834,17 +1092,24 @@ class Workbench:
             self.open_deck(self.deck_files[selection[0]])
 
     def open_deck(self, path=None):
-        if not self.confirm_save():
-            return
         chosen = path or filedialog.askopenfilename(
             parent=self.root, initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[("Simulator decks", "*.in *.inp *.deck"), ("All files", "*")],
         )
         if chosen:
             path = Path(chosen).absolute()
+            self._sync_from_active()
+            existing = next((tab for tab in self.tabs if tab.path and tab.path.absolute() == path), None)
+            if existing is not None:
+                self.select_tab(existing)
+                self.status.set(str(path))
+                return
             try:
                 body = path.read_text(encoding="utf-8")
-                self.set_deck(path, body)
+                if self.active_tab is not None and self.path is None and not self.dirty and not self.deck_text():
+                    self.set_deck(path, body)
+                else:
+                    self.create_tab(path, body)
                 self.inputs = (local_tif_inputs if self.engine.get() == "Genius" else local_suprem_inputs)(path, body)
                 self.load_project_history(tcad_paths.project_dir(path))
                 self.refresh_editor()
@@ -2144,8 +2409,12 @@ class Workbench:
         messagebox.showerror("Open TCAD Workbench", str(error), parent=parent or self.root)
 
     def close(self):
-        if not self.confirm_save():
-            return
+        self._sync_from_active()
+        for tab in list(self.tabs):
+            if tab.dirty:
+                self.select_tab(tab)
+                if not self.confirm_save():
+                    return
         if self.jobs:
             if not messagebox.askyesno("Active runs", "Cancel the active batches and close the workbench?",
                                        parent=self.root):
