@@ -455,6 +455,7 @@ class Workbench:
         measure_menu.add_command(label="Reusable measurements", command=self.open_measurements)
         measurement.configure(menu=measure_menu)
         ttk.Button(controls, text="Assign contacts", command=self.assign_artifact_contacts).pack(side="left")
+        ttk.Button(controls, text="Refresh", command=self.refresh_artifacts).pack(side="right")
         file_table = ttk.Frame(self.artifact_tab)
         file_table.pack(fill="both", expand=True)
         self.artifacts = ttk.Treeview(file_table, columns=("type",), show="tree headings", height=6)
@@ -490,7 +491,12 @@ class Workbench:
         scrollable(result_table, self.extracted, horizontal=True)
         self.extracted_rows, self.extracted_signature, self.extracted_serial = [], None, 0
         self.extracted_results = queue.Queue()   # (serial, rows, problem) from the worker thread
-        details.bind("<<NotebookTabChanged>>", lambda _: self.refresh_extracted())
+        def details_tab_changed(_=None):
+            if details.select() == str(self.artifact_tab):
+                self.refresh_artifacts()
+            elif details.select() == str(self.extracted_tab):
+                self.refresh_extracted()
+        details.bind("<<NotebookTabChanged>>", details_tab_changed)
 
     def populate_library(self):
         expanded = {directory for directory, iid in self.library_folders.items()
