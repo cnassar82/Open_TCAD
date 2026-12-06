@@ -160,7 +160,10 @@ def main():
 def git_state(root):
     """(commit, dirty) of the source tree; dirty = uncommitted changes under src/, core/ or data/"""
     def git(*a):
-        r = subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+        try:
+            r = subprocess.run(["git", *a], cwd=root, capture_output=True, text=True)
+        except OSError:
+            return None
         return r.stdout.strip() if r.returncode == 0 else None
     commit = git("rev-parse", "--short", "HEAD")
     status = git("status", "--porcelain", "--untracked-files=no", "--", "src", "core", "data")
