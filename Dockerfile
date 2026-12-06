@@ -46,8 +46,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-venv python3-tk \
         libgfortran5 libgomp1 libsuitesparse-dev \
-        openmpi-bin libopenmpi3t64 libpetsc-real3.19 \
-        libcgns4.4 libhdf5-openmpi-103-1t64 \
+        openmpi-bin libopenmpi3t64 libpetsc-real3.19t64 \
+        libcgns3.4 libhdf5-openmpi-103-1t64 \
         poppler-utils fonts-dejavu-core \
         xvfb x11vnc openbox novnc websockify \
     && rm -rf /var/lib/apt/lists/*
