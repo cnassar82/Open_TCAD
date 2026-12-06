@@ -1762,14 +1762,19 @@ class Workbench:
             f" {len(busy)} running batch{'es are' if len(busy) != 1 else ' is'} not included." if busy else ""))
         ttk.Label(body, text=note, style="Muted.TLabel", wraplength=px(600), justify="left").pack(
             anchor="w", pady=px(2, 12))
-        delete_files = tk.BooleanVar(value=False)
+        delete_files = tk.BooleanVar(value=True)
         ttk.Checkbutton(body, variable=delete_files,
                         text=f"Also delete their result files ({size / 1e6:,.1f} MB). This cannot be undone.").pack(
             anchor="w")
         footer = ttk.Frame(body)
         footer.pack(side="bottom", fill="x")
-        confirm = ttk.Button(footer, text="Remove", style="Primary.TButton",
-                             command=lambda: (dialog.destroy(), self.remove_runs(keys, delete_files.get())))
+
+        def finish():
+            erase = delete_files.get()
+            dialog.destroy()
+            self.remove_runs(keys, erase)
+
+        confirm = ttk.Button(footer, text="Delete", style="Primary.TButton", command=finish)
         confirm.pack(side="right")
         ttk.Button(footer, text="Cancel", command=dialog.destroy).pack(side="right", padx=px(6))
         delete_files.trace_add("write", lambda *_: confirm.configure(text="Delete" if delete_files.get() else "Remove"))
