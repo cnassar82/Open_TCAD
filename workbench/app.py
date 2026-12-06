@@ -122,6 +122,7 @@ class EditorTab:
         self.inputs = list(inputs or [])
         self.layout = layout
         self.devices = list(devices or [])
+        self._dirty = False
 
     @property
     def text(self):
@@ -129,7 +130,8 @@ class EditorTab:
 
     @property
     def dirty(self):
-        return self.text != self.saved
+        self._dirty = self.text != self.saved
+        return self._dirty
 
 
 class Workbench:
@@ -145,6 +147,7 @@ class Workbench:
         self.devices = []
         self.tabs = []
         self.active_tab = None
+        self._tab_signature = None
         self.editor = None
         self.gutter = None
         self.jobs = {}
@@ -754,6 +757,7 @@ class Workbench:
         self.active_tab.layout = self.layout
         self.active_tab.devices = list(self.devices)
         self.active_tab.engine = self.engine.get()
+        self.active_tab._dirty = self.dirty
 
     def create_tab(self, path=None, body="", engine=None):
         frame, gutter, editor = self._make_editor_pane()
@@ -828,23 +832,30 @@ class Workbench:
             index = (self.tabs.index(self.active_tab) + delta) % len(self.tabs)
             self.select_tab(self.tabs[index])
 
-    def refresh_tabs(self):
+    def refresh_tabs(self, *, force=False):
         self._sync_from_active()
-        for child in self.tab_bar.winfo_children():
-            child.destroy()
         names = [tab.path.name for tab in self.tabs if tab.path is not None]
+        items = []
         for tab in self.tabs:
             active = tab is self.active_tab
-            bg = PANEL if active else TINT
-            fg = FG if active else MUTED
             if tab.path is None:
                 title = "Untitled"
             elif names.count(tab.path.name) > 1:
                 title = f"{tab.path.parent.name}/{tab.path.name}"
             else:
                 title = tab.path.name
-            if tab.dirty:
+            if tab._dirty:
                 title += "  •"
+            items.append((tab, active, title))
+        signature = tuple((id(tab), active, title) for tab, active, title in items)
+        if not force and signature == self._tab_signature:
+            return
+        self._tab_signature = signature
+        for child in self.tab_bar.winfo_children():
+            child.destroy()
+        for tab, active, title in items:
+            bg = PANEL if active else TINT
+            fg = FG if active else MUTED
             pill = tk.Frame(self.tab_bar, bg=bg, highlightbackground=EDGE, highlightthickness=1)
             pill.pack(side="left", padx=px(0, 3))
             label = tk.Label(pill, text=title, bg=bg, fg=fg, padx=px(8), pady=px(3), cursor="hand2")
