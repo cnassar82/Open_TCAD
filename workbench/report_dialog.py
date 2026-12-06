@@ -10,7 +10,9 @@ from ui_theme import code_widget, fit_window, px
 
 KINDS = {
     "Structure image": ("structure", (("file", "Structure file", "final.str"),
-                                      ("field", "Field", "Material"), ("scale", "Scale", "linear"))),
+                                      ("field", "Field", "Material"), ("scale", "Scale", "linear"),
+                                      ("xmin", "X min (µm, optional)", ""), ("xmax", "X max (µm, optional)", ""),
+                                      ("ymin", "Y min (µm, optional)", ""), ("ymax", "Y max (µm, optional)", ""))),
     "Doping profile": ("profile", (("file", "Structure file", "final.str"),
                                    ("x0", "Start X (µm)", "1"), ("y0", "Start Y (µm)", "0"),
                                    ("x1", "End X (µm)", "1"), ("y1", "End Y (µm)", "1"),
@@ -23,7 +25,7 @@ KINDS = {
     "Image file": ("image", (("file", "Image file", ""),)),
     "DOE factor": ("factor", (("name", "Factor name", "dose"), ("unit", "Unit", ""))),
 }
-OPTIONS = {"field", "scale", "unit", "title"}
+OPTIONS = {"field", "scale", "unit", "title", "xmin", "xmax", "ymin", "ymax"}
 
 
 class ReportDialog:
@@ -48,7 +50,7 @@ class ReportDialog:
             self.new_slide = tk.BooleanVar(win)
             ttk.Checkbutton(self.panel, text="Start a new slide here", variable=self.new_slide).pack(anchor="w", pady=px(7, 3))
         else:
-            fit_window(win, 670, 470)
+            fit_window(win, 670, 560)
             chooser = ttk.Frame(self.panel)
             chooser.pack(fill="x", pady=px(10))
             ttk.Label(chooser, text="Include").pack(side="left")

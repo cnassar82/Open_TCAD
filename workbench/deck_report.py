@@ -72,7 +72,8 @@ def annotated_blocks(deck):
 
 class ReportRenderer:
     # Directive options given as key=value (anything else is a positional argument).
-    OPTIONS = {"field", "scale", "samples", "title", "unit", "mesh", "window", "device"}
+    OPTIONS = {"field", "scale", "samples", "title", "unit", "mesh", "window", "device",
+               "xmin", "xmax", "ymin", "ymax"}
 
     def __init__(self, case_dir=None, deck_dir=None, factors=None):
         self.case_dir = Path(case_dir).resolve() if case_dir is not None else None
@@ -168,6 +169,17 @@ class ReportRenderer:
             x0, x1, y0, y1 = self.coordinates(opts["window"].split(","))
             ax.set_xlim(x0, x1)
             ax.set_ylim(y0, y1)
+        if any(key in opts for key in ("xmin", "xmax", "ymin", "ymax")):
+            cur_x0, cur_x1 = ax.get_xlim()
+            cur_y0, cur_y1 = ax.get_ylim()
+            x0 = self.coordinates([opts["xmin"]])[0] if "xmin" in opts else cur_x0
+            x1 = self.coordinates([opts["xmax"]])[0] if "xmax" in opts else cur_x1
+            y0 = self.coordinates([opts["ymin"]])[0] if "ymin" in opts else cur_y0
+            y1 = self.coordinates([opts["ymax"]])[0] if "ymax" in opts else cur_y1
+            if x0 == x1 or y0 == y1:
+                raise ValueError("X and Y bounds must have non-zero width.")
+            ax.set_xlim(min(x0, x1), max(x0, x1))
+            ax.set_ylim(min(y0, y1), max(y0, y1))
         ax.invert_yaxis()
         return self.figure(figure, opts.get("title", f"{structure.path.name} · {label}"))
 
