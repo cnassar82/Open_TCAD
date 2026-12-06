@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Build Open TCAD Docker image (includes tcad-selftest)
         run: docker build --build-arg JOBS=4 -t open-tcad:ci .
@@ -19,5 +21,6 @@ jobs:
       - name: Run quick verification suite inside container
         run: |
           docker run --rm --entrypoint bash -v "${{ github.workspace }}:/src" open-tcad:ci -lc '
+            git config --global --add safe.directory /src
             /src/tests/run_all.sh --quick --prefix /opt/open-tcad
           '
