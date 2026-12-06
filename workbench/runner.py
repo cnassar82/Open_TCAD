@@ -268,13 +268,15 @@ def restart_options(path: Path, deck: str, batches: dict, *, busy=(), runs: Path
     masked = uses_masks(deck)
     environment = tcad_paths.suprem_environment()
     keys = sorted((key for key, batch in batches.items()
-                   if batch.get("engine") == "SUPREM4" and key not in busy
+                   if batch.get("engine") == "SUPREM4"
                    and Path(batch.get("source", "")) == path), reverse=True)[:limit]
     options, skipped, rendered, layouts = {}, 0, {}, {}
     for key in keys:
         batch = batches[key]
         layout = Path(batch["layout"]) if batch.get("layout") else None
         for case in batch["cases"]:
+            if key in busy and case.get("status") in {"Queued", "Running"} and not case.get("process_completed"):
+                continue
             device = case["values"].get("device")
             if masked != (device is not None) or (masked and layout is None):
                 continue

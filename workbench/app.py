@@ -1359,7 +1359,7 @@ class Workbench:
                                  "file its devices.json entry names with \"genius\": \"<file>\".")
             deck = process.read_text(encoding="utf-8")
             inputs = local_suprem_inputs(process, deck)
-            options, _ = restart_options(process, deck, self.batches, busy=self.jobs, batch_dirs=self.batch_dirs)
+            options, skipped = restart_options(process, deck, self.batches, busy=self.jobs, batch_dirs=self.batch_dirs)
         except (OSError, ValueError, KeyError, ImportError) as error:
             self.error(f"{path.name}: {error}", parent)
             return False
@@ -1374,9 +1374,22 @@ class Workbench:
         missing = [device for device in devices if device not in latest]
         texts = {path: self.deck_text()}
         if not ready:
-            if not messagebox.askyesno("Run Genius file", f"No process structure of {process.name} matches the deck "
-                                       f"for {', '.join(missing)}. Run the process and then {path.name}?",
-                                       parent=parent or self.root):
+            active = [device for device in missing if any(
+                key in self.jobs and Path(self.batches[key].get("source", "")) == process
+                and any(case["values"].get("device") == device and case.get("status") in {"Queued", "Running"}
+                        for case in self.batches[key]["cases"])
+                for key in self.batches
+            )]
+            if active:
+                reason = (f"A run of {process.name} is still running the process for {', '.join(active)}. "
+                          f"Wait for it to finish, or start a new process run and then {path.name}?")
+            elif skipped:
+                reason = (f"Earlier runs of {process.name} no longer match the current deck for {', '.join(missing)} "
+                          f"({process.name} changed since they ran). Run the process and then {path.name}?")
+            else:
+                reason = (f"No earlier run of {process.name} has produced a final structure for {', '.join(missing)}. "
+                          f"Run the process and then {path.name}?")
+            if not messagebox.askyesno("Run Genius file", reason, parent=parent or self.root):
                 return False
             saved = self.inputs
             self.inputs = inputs
