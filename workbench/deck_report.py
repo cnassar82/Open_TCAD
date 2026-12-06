@@ -73,7 +73,7 @@ def annotated_blocks(deck):
 class ReportRenderer:
     # Directive options given as key=value (anything else is a positional argument).
     OPTIONS = {"field", "scale", "samples", "title", "unit", "mesh", "window", "device",
-               "xmin", "xmax", "ymin", "ymax"}
+               "xmin", "xmax", "ymin", "ymax", "csv"}
 
     def __init__(self, case_dir=None, deck_dir=None, factors=None):
         self.case_dir = Path(case_dir).resolve() if case_dir is not None else None
@@ -189,6 +189,27 @@ class ReportRenderer:
         figure = checkpoint_figure([self.structure(name) for name in args])
         return self.figure(figure, opts.get("title", "Checkpoint comparison"))
 
+    def load_csv_profile(self, spec):
+        """Load a 2-column (x, y) CSV/TSV/DAT overlay relative to the deck/case folder (or absolute)."""
+        import numpy as np
+        from curves import read_table
+
+        candidate = Path(spec).expanduser()
+        if candidate.is_absolute():
+            if not candidate.is_file():
+                raise FileNotFoundError(f"Could not find {spec}.")
+            path = candidate
+        else:
+            path = self.file(spec, authored=True)
+        columns, data = read_table(path)
+        x = np.asarray(data[0], dtype=float)
+        y = np.asarray(data[1], dtype=float)
+        mask = np.isfinite(x) & np.isfinite(y)
+        if not mask.any():
+            raise ValueError(f"{path.name} has no finite numeric (x, y) rows.")
+        label = columns[1] if len(columns) > 1 and not columns[1].startswith("Column ") else path.stem
+        return path, x[mask], y[mask], label
+
     def profile_figure(self, args, opts):
         if len(args) != 5:
             raise ValueError("Use @profile FILE X0 Y0 X1 Y1.")
@@ -206,12 +227,22 @@ class ReportRenderer:
         samples = int(opts.get("samples", "200"))
         if not 2 <= samples <= 2000:
             raise ValueError("Use between 2 and 2000 profile samples.")
-        dist, values, _, _, label = sample_line_profile(structure, field, scale_log(opts), *coords, samples)
+        use_log = scale_log(opts)
+        dist, values, _, _, label = sample_line_profile(structure, field, use_log, *coords, samples)
         if not np.isfinite(values).any():
             raise ValueError("The line has no finite field samples. Check the cut coordinates and field.")
         figure = Figure(figsize=(8, 3.75), layout="constrained")
         ax = figure.subplots()
-        ax.plot(dist, values, color="#2356a8", lw=1.7)
+        has_csv = bool(opts.get("csv"))
+        ax.plot(dist, values, color="#2356a8", lw=1.7, label="Simulated" if has_csv else None)
+        if has_csv:
+            path, cx, cy, clabel = self.load_csv_profile(opts["csv"])
+            if use_log:
+                pos = np.abs(cy) > 0
+                cx, cy = cx[pos], np.log10(np.abs(cy[pos]))
+            ax.plot(cx, cy, color="#b43a62", lw=1.2, ls="--", marker="o", markersize=3.5,
+                    label=f"{path.stem} ({clabel})" if clabel != path.stem else path.stem)
+            ax.legend(fontsize=8)
         ax.set_xlabel("Distance along cut (µm)")
         ax.set_ylabel(label)
         ax.grid(alpha=.27)

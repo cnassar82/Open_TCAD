@@ -231,6 +231,11 @@ class ProjectReportRenderer(ReportRenderer):
         references = self.reference_items(opts["ref"]) if "ref" in opts else []
         for index, (item, _) in enumerate(references):
             self.plot_reference(ax, item, REF_COLORS[index % len(REF_COLORS)])
+        if opts.get("csv"):
+            path, cx, cy, clabel = self.load_csv_profile(opts["csv"])
+            cy = np.abs(cy) if absolute else cy
+            ax.plot(cx, cy, color="#b43a62", lw=1.2, ls="--", marker="o", markersize=3.5,
+                    label=f"{path.stem} ({clabel})" if clabel != path.stem else path.stem)
         ax.set_xlabel(opts.get("xlabel", {"silicon": "Depth below the silicon surface (µm)",
                                           "top": "Depth below the top surface (µm)"}.get(opts.get("start"),
                                                                                        "Distance along cut (µm)")))
