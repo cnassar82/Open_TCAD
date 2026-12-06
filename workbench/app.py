@@ -222,11 +222,11 @@ class Workbench:
         report_menu.add_command(label="Insert report data", command=self.insert_report_notes)
         report_menu.add_command(label="Reusable measurements", command=self.open_measurements)
         report_menu.add_separator()
-        report_menu.add_command(label="Preview editor layout", command=self.preview_report)
-        report_menu.add_command(label="Build project report", command=self.build_project_report)
-        report_menu.add_command(label="Build report from selected case", command=self.build_case_report)
-        report_menu.add_command(label="Build editor report with selected case",
+        report_menu.add_command(label="Preview report (no run data)", command=self.preview_report)
+        report_menu.add_command(label="Build project report (all devices)", command=self.build_project_report)
+        report_menu.add_command(label="Build case report (from current editor)",
                                 command=lambda: self.build_case_report(editor=True))
+        report_menu.add_command(label="Build case report (from saved run snapshot)", command=self.build_case_report)
         report.configure(menu=report_menu)
         ttk.Combobox(top, textvariable=self.engine, values=tuple(CARDS), state="readonly",
                      width=10).pack(side="right", padx=px(12))

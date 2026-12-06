@@ -1,5 +1,6 @@
 """Guided SUPREM4 process cards with a live deck preview."""
 
+import re
 import tkinter as tk
 from tkinter import ttk
 
@@ -13,9 +14,10 @@ MODEL_CARDS = (
     "carbon", "germanium", "magnesium", "selenium", "isilicon", "tin", "zinc", "generic",
 )
 ETCH_MODES = {
-    "all": "Remove all", "dry": "Directional depth", "left": "Left of a line",
-    "right": "Right of a line", "physical": "Material rates", "polygon": "Polygon",
-    "file": "Contour file",
+    "all": "Remove all", "mask": "Mask (GDS layer)", "dry": "Directional depth",
+    "isotropic": "Isotropic (wet) depth", "cmp": "CMP planarize",
+    "left": "Left of a line", "right": "Right of a line",
+    "physical": "Material rates", "polygon": "Polygon", "file": "Contour file",
 }
 LABELS = {
     "thick": "Thickness (µm)", "concentrati": "Dopant concentration (cm⁻³)",
@@ -244,8 +246,29 @@ class ProcessWizard:
                 options.discard("gaas")  # The validated key rejects GaAs with the all flag.
             if form.choice("material") and form.choice("material") not in options:
                 form.values["material"].set("")
-            form.parameter(material, options=options, default="oxide")
+            form.parameter(material, options=options,
+                           default="" if mode == "cmp" else ("photoresist" if mode == "mask" else "oxide"),
+                           label="Stop material (optional)" if mode == "cmp" else None,
+                           hint="Stop on the top of this material, or leave blank and enter Y (µm)." if mode == "cmp" else None)
             self.etch_fields.append(material)
+        if mode == "mask":
+            deck_masks = list(dict.fromkeys(
+                re.findall(r"(?im)^\s*mask\b.*?\bname\s*=\s*([A-Za-z0-9_]+)", self.app.deck_text())
+            ))
+            form.field("mask", "Mask name", "GDS mask name defined by a `mask name=...` card.",
+                       choices=tuple(deck_masks) if deck_masks else None,
+                       default=deck_masks[0] if deck_masks else "")
+            if deck_masks:   # allow typing a custom mask name too
+                for child in form.frame.grid_slaves(row=form.row - 1, column=1):
+                    if isinstance(child, ttk.Combobox):
+                        child.configure(state="normal")
+            form.field("invert", "Invert mask", "Etch where the mask layer is NOT drawn.",
+                       choices=("Off", "On"), default="Off")
+            form.field("bias", "Bias (µm, optional)", "Move each opening edge outward (negative shrinks).")
+            form.field("top", "Top Y (µm, optional)", "Upper Y of interior etch boxes (default -5).")
+            form.field("bottom", "Bottom Y (µm, optional)", "Lower Y of interior etch boxes (default 1).")
+            self.update_preview()
+            return
         if mode == "polygon":
             ttk.Label(form.frame, text="Vertices (µm)").grid(row=form.row, column=0, sticky="nw", pady=px(5))
             self.polygon = code_widget(form.frame, height=5, width=25, padx=px(8), pady=px(6))
@@ -258,13 +281,17 @@ class ProcessWizard:
             form.row += 1
         modes = self.card["type_etch"]
         fields = {
+            "dry": ["thick"], "isotropic": ["thick"], "cmp": ["y", "overpolish", "selectivity"],
             "file": ["file"], "left": ["p1.x", "p1.y", "p2.x", "p2.y", "spacing"],
             "right": ["p1.x", "p1.y", "p2.x", "p2.y", "spacing"], "polygon": ["spacing"],
         }
         for item in modes.children:
             if item.name == mode:
                 self.etch_fields.extend(item.children)
-        self.etch_fields.extend(self.card[name] for name in fields.get(mode, ()))
+        seen = {item.name for item in self.etch_fields}
+        available = {item.name for item in self.card.children}
+        self.etch_fields.extend(self.card[name] for name in fields.get(mode, ())
+                                if name not in seen and name in available)
         for item in self.etch_fields:
             if item.name == "material":
                 continue
@@ -333,11 +360,29 @@ class ProcessWizard:
             mode = self.etch_mode()
             form = self.etch_body
             material = form.choice("material")
-            required = {"dry": "thick", "physical": "time", "left": "p1.x", "right": "p1.x", "file": "file"}
+            required = {"dry": "thick", "isotropic": "thick", "physical": "time",
+                        "left": "p1.x", "right": "p1.x", "file": "file"}
             if mode == "all" and not material:
                 raise ValueError("Choose which material to remove.")
+            if mode == "cmp" and not material and not form.get("y"):
+                raise ValueError("Choose a stop material or enter the polish plane y (µm).")
             if mode in required and not form.get(required[mode]):
                 raise ValueError(f"Enter {required[mode]} for this etch.")
+            if mode == "mask":
+                mask_name = form.get("mask")
+                if not material:
+                    raise ValueError("Choose which material to etch.")
+                if not mask_name or not re.fullmatch(r"[A-Za-z0-9_]+", mask_name):
+                    raise ValueError("Enter a valid mask name (letters, digits, or '_').")
+                parts = ["etch", material, f"mask={mask_name}"]
+                if form.get("invert") == "On":
+                    parts.append("invert")
+                for opt in ("bias", "top", "bottom"):
+                    if val := form.get(opt):
+                        if numeric_literal(val) is None:
+                            raise ValueError(f"Enter a number for {opt}.")
+                        parts.append(f"{opt}={val}")
+                return " ".join(parts)
             if mode == "polygon":
                 return polygon_cards(material, self.polygon.get("1.0", "end-1c"), form.get("spacing"))
             tokens = form.tokens(self.etch_fields)
@@ -348,8 +393,11 @@ class ProcessWizard:
                     raise ValueError("Enter at least one positive material etch rate.")
                 for value in rates:
                     check_positive(value, "Etch rate", allow_zero=True)
-            elif mode == "dry":
+            elif mode in {"dry", "isotropic"}:
                 check_positive(form.get("thick"), "Etch depth")
+            elif mode == "cmp":
+                check_positive(form.get("overpolish"), "Over-polish", allow_zero=True)
+                check_positive(form.get("selectivity"), "Selectivity", allow_zero=True)
             return " ".join(("etch", *((mode,) if mode != "file" else ()), *tokens))
         else:
             for name in ("temp", "time"):
