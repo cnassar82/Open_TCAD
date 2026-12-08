@@ -60,11 +60,14 @@ static double rezone_loss_step(float temp);
  ************************************************************************/
 static void ramp_track_defects(float old_temp, float new_temp)
 {
-    int k, i, imps[2] = { I, V };
+    int k, i, m, imps[2] = { I, V };
     double *eq_old[2] = { NULL, NULL }, *eq_new, *deq;
+    double told[MAXMAT], tnew[MAXMAT];
     if (fabs((double)new_temp - (double)old_temp) < 0.05) return;
     deq = salloc(double, nn);
     comp_mat(old_temp);
+    init_pseudo(old_temp);
+    for (m = 0; m < MAXMAT; m++) told[m] = Tfrac(m);
     for (k = 0; k < 2; k++) {
         int sl = imptosol[imps[k]];
         if (sl < 0 || IS_PSEUDO(imps[k])) continue;
@@ -73,13 +76,14 @@ static void ramp_track_defects(float old_temp, float new_temp)
     }
     comp_mat(new_temp);
     init_pseudo(new_temp);
+    for (m = 0; m < MAXMAT; m++) tnew[m] = Tfrac(m);
     eq_new = salloc(double, nn);
     for (k = 0; k < 2; k++) {
         int sl = imptosol[imps[k]];
         if (!eq_old[k]) continue;
         get_Cstar(imps[k], nn, new_temp, noni, eq_new, deq);
         for (i = 0; i < nn; i++) {
-            double c = new[sl][i];
+            double c = nd[i]->sol[sl];
             if ((nd[i]->mater != Si && nd[i]->mater != Poly) || eq_old[k][i] <= 0.0 || eq_new[i] <= 0.0) continue;
             if (c <= eq_old[k][i])
                 c = c * (eq_new[i] / eq_old[k][i]);
@@ -89,6 +93,21 @@ static void ramp_track_defects(float old_temp, float new_temp)
             nd[i]->sol[sl] = c;
         }
         free(eq_old[k]);
+    }
+    /* Track equilibrium trap occupancy Tfrac(T) across temperature ramps so
+     * bulk traps do not dump spurious interstitials during ramp-up. */
+    if (imptosol[T] >= 0) {
+        int st = imptosol[T];
+        for (i = 0; i < nn; i++) {
+            int mat = nd[i]->mater;
+            double c = nd[i]->sol[st];
+            if ((mat != Si && mat != Poly) || told[mat] <= 0.0 || tnew[mat] <= 0.0) continue;
+            c = c * (tnew[mat] / told[mat]);
+            if (c > 1.0) c = 1.0;
+            if (c < 0.0) c = 0.0;
+            new[st][i] = c;
+            nd[i]->sol[st] = c;
+        }
     }
     free(eq_new);
     free(deq);
