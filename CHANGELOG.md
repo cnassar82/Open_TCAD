@@ -20,6 +20,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Epitaxial deposition on narrow 1D/2D columns (`core/src/etch.cpp`):** `polygon_deposit` now subdivides reflecting side-wall edges at `thick / divisions` for high-aspect-ratio films (`thick > 0.5 * width`), preventing thick epi depositions from collapsing into 2 triangles and smearing substrate dopants across the epi layer during same-material region merging.
 - **High-energy implant tables (`data/sup4gs.imp`, `data/sup4gs.dual`):** Replaced 1975 GJM Si/Poly moments at 100–750 keV for B, P, and As with SRIM-2013 moments, and extended `sup4gs.dual` with high-energy B (100–500 keV), P (300–750 keV), and As (300 keV) channeling entries on the existing `(tilt, rot)` grids.
 - **Continuous temperature-ramp defect tracking (`src/diffuse/solve_time.c`):** Added `ramp_track_defects()` so `I`/`V` track equilibrium across `t.final` ramp steps while conserving excess TED/OED interstitials.
+- **Furnace gas-flow partial pressures (`src/diffuse/diffuse.c`, `src/data/suprem.key`):** Added optional `f.n2`, `f.ar`, `f.o2`, `f.h2`, `f.steam`, and `f.hcl` flow parameters to `diffuse`, automatically computing partial pressure of the active oxidant (including pyrogenic `2 H2 + O2 -> 2 H2O` stoichiometry) and temporary `ClPct` for HCl-enhanced oxidation.
 
 ## [0.1.0] — 2026-12-04
 

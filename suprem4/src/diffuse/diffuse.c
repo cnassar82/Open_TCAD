@@ -193,6 +193,46 @@ int diffuse( char *par, struct par_str *param )
 	gas_conc = get_float( param, "gas.conc" );
     pressure = get_float( param, "pressure");
 
+    /* Optional gas flow rates (f.n2, f.ar, f.o2, f.h2, f.h2o, f.hcl): compute
+     * partial pressure of active oxidant (with pyrogenic 2 H2 + O2 -> 2 H2O)
+     * and temporary ClPct for HCl-enhanced oxidation. */
+    float saved_clpct = ClPct;
+    int restore_clpct = 0;
+    {
+	int has_flows = is_specified(param, "f.n2") || is_specified(param, "f.ar") ||
+			is_specified(param, "f.o2") || is_specified(param, "f.h2") ||
+			is_specified(param, "f.steam") || is_specified(param, "f.hcl");
+	if (has_flows) {
+	    double fn2  = get_float(param, "f.n2");
+	    double far  = get_float(param, "f.ar");
+	    double fo2  = get_float(param, "f.o2");
+	    double fh2  = get_float(param, "f.h2");
+	    double fh2o = get_float(param, "f.steam");
+	    double fhcl = get_float(param, "f.hcl");
+	    double h2o_pyro = (fh2 > 0.0 && fo2 > 0.0) ? ((fh2 < 2.0 * fo2) ? fh2 : 2.0 * fo2) : 0.0;
+	    double o2_rem  = fo2 - 0.5 * h2o_pyro;
+	    double h2_rem  = fh2 - h2o_pyro;
+	    double h2o_tot = fh2o + h2o_pyro;
+	    double ftot = fn2 + far + o2_rem + h2_rem + h2o_tot + fhcl;
+	    if (ftot > 0.0) {
+		double p_tot = (double)pressure;
+		if (h2o_tot > 0.0) {
+		    gas_type = GAS_WETO2;
+		    pressure = (float)(p_tot * (h2o_tot / ftot));
+		} else if (o2_rem > 0.0) {
+		    gas_type = GAS_DRYO2;
+		    pressure = (float)(p_tot * (o2_rem / ftot));
+		} else {
+		    gas_type = GAS_ARGON;
+		}
+		if (fhcl > 0.0) {
+		    ClPct = (float)(100.0 * (fhcl / ftot));
+		    restore_clpct = 1;
+		}
+	    }
+	}
+    }
+
     dump = get_int (param, "dump");
     movie = get_string( param, "movie" );
 
@@ -216,6 +256,7 @@ int diffuse( char *par, struct par_str *param )
 		    t_start_c, t_end_c, tmin, time / 60);
 	    total += time;
 	    last_temp = final_end_k;
+	    if (restore_clpct) ClPct = saved_clpct;
 	    return(0);
 	} else if (tmin > 0 && t_start_c < tmin && t_end_c >= tmin) {
 	    double frac = (tmin - t_start_c) / (t_end_c - t_start_c);
@@ -410,6 +451,7 @@ int diffuse( char *par, struct par_str *param )
 	extern void geometry_core_auto_regrid(const char *, double);
 	geometry_core_auto_regrid("auto regrid (diffusion)", 2.0);
     }
+    if (restore_clpct) ClPct = saved_clpct;
     return(0);
 }
 
