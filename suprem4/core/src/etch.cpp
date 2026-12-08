@@ -1232,6 +1232,36 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
                         }
                 }
     }
+    // Subdivide reflecting side-wall edges of the coat (x == xmin or x == xmax) at
+    // thick_um / divisions on narrow columns (thick_um > 0.5 * width) where interior
+    // point placement is blocked by wall clearance, so thick epitaxial films get the
+    // requested vertical layers instead of 2 giant triangles that smear substrate dopants
+    // across the entire film when same-material regions merge.
+    if (layers > 1 && thick_um > 0.5 * (xmax - xmin)) {
+        const double step = thick_um / std::max(1, layers);
+        const double xtol = 1e-5;
+        for (Shape &sh : shapes) {
+            for (auto &loop : sh.loops) {
+                std::vector<Point> sub;
+                sub.reserve(loop.size() + 2 * (size_t)layers);
+                for (size_t i = 0; i < loop.size(); ++i) {
+                    const Point &a = loop[i], &b = loop[(i + 1) % loop.size()];
+                    sub.push_back(a);
+                    const bool on_left  = std::fabs(a.x - xmin) < xtol && std::fabs(b.x - xmin) < xtol;
+                    const bool on_right = std::fabs(a.x - xmax) < xtol && std::fabs(b.x - xmax) < xtol;
+                    const double len = std::fabs(b.y - a.y);
+                    if ((on_left || on_right) && len > 1.5 * step) {
+                        const int n = std::max(2, (int)std::round(len / step));
+                        for (int k = 1; k < n; ++k) {
+                            const double f = (double)k / (double)n;
+                            sub.push_back(Point{a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f});
+                        }
+                    }
+                }
+                loop = std::move(sub);
+            }
+        }
+    }
     // interior points (2026-11-28): layers at thickness / divisions from the surface, points
     // `space` apart along each, strictly inside the coat (at least 0.3 of the smaller of the
     // two spacings from its outline).  The outline stays exactly as built, so the stitch is

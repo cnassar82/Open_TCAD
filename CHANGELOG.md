@@ -16,6 +16,11 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **New project…** (deck library) creates the folder a mask deck needs: `process.in`, `layout/` with the GDS (and `.lyp`) and `devices.json`, and `genius/`. The starter deck has a `mask` card per GDS layer and runs as written once a device cut is added.
 - **Restart…** resumes a SUPREM4 deck from a structure an earlier run of it saved. It lists only checkpoints whose earlier steps match the current deck, replays the `method`/`option`/model cards before the checkpoint, and refuses a restart inside a `diffuse … continue` sequence.
 
+### SUPREM-IV
+- **Epitaxial deposition on narrow 1D/2D columns (`core/src/etch.cpp`):** `polygon_deposit` now subdivides reflecting side-wall edges at `thick / divisions` for high-aspect-ratio films (`thick > 0.5 * width`), preventing thick epi depositions from collapsing into 2 triangles and smearing substrate dopants across the epi layer during same-material region merging.
+- **High-energy implant tables (`data/sup4gs.imp`, `data/sup4gs.dual`):** Replaced 1975 GJM Si/Poly moments at 100–750 keV for B, P, and As with SRIM-2013 moments, and extended `sup4gs.dual` with high-energy B (100–500 keV), P (300–750 keV), and As (300 keV) channeling entries on the existing `(tilt, rot)` grids.
+- **Continuous temperature-ramp defect tracking (`src/diffuse/solve_time.c`):** Added `ramp_track_defects()` so `I`/`V` track equilibrium across `t.final` ramp steps while conserving excess TED/OED interstitials.
+
 ## [0.1.0] — 2026-12-04
 
 ### Open TCAD Workbench (New)

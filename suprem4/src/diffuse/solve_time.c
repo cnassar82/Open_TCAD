@@ -58,6 +58,42 @@ static double rezone_loss_step(float temp);
  *  Original:	MEL	12/84						*
  *									*
  ************************************************************************/
+static void ramp_track_defects(float old_temp, float new_temp)
+{
+    int k, i, imps[2] = { I, V };
+    double *eq_old[2] = { NULL, NULL }, *eq_new, *deq;
+    if (fabs((double)new_temp - (double)old_temp) < 0.05) return;
+    deq = salloc(double, nn);
+    comp_mat(old_temp);
+    for (k = 0; k < 2; k++) {
+        int sl = imptosol[imps[k]];
+        if (sl < 0 || IS_PSEUDO(imps[k])) continue;
+        eq_old[k] = salloc(double, nn);
+        get_Cstar(imps[k], nn, old_temp, noni, eq_old[k], deq);
+    }
+    comp_mat(new_temp);
+    init_pseudo(new_temp);
+    eq_new = salloc(double, nn);
+    for (k = 0; k < 2; k++) {
+        int sl = imptosol[imps[k]];
+        if (!eq_old[k]) continue;
+        get_Cstar(imps[k], nn, new_temp, noni, eq_new, deq);
+        for (i = 0; i < nn; i++) {
+            double c = new[sl][i];
+            if ((nd[i]->mater != Si && nd[i]->mater != Poly) || eq_old[k][i] <= 0.0 || eq_new[i] <= 0.0) continue;
+            if (c <= eq_old[k][i])
+                c = c * (eq_new[i] / eq_old[k][i]);
+            else
+                c = eq_new[i] + (c - eq_old[k][i]);
+            new[sl][i] = c;
+            nd[i]->sol[sl] = c;
+        }
+        free(eq_old[k]);
+    }
+    free(eq_new);
+    free(deq);
+}
+
 solve_time( time, temp, temp_end, ramp_dt, itime, timemeth, dump, movie, cont )
 float time;		/*the length of time to take this diffusion/oxidation*/
 float temp;		/*the starting temperature (K)*/
@@ -157,9 +193,9 @@ int cont;
 	if ( (t + del_df) > time) del_df = time - t;
 
 	if ( ramping ) {
+	    float prev_cur = cur_temp;
 	    cur_temp = (float)(temp + dTdt * (t + 0.5 * del_df));
-	    comp_mat( cur_temp );
-	    init_pseudo( cur_temp );
+	    ramp_track_defects( prev_cur, cur_temp );
 	    last_temp = cur_temp;
 	} else {
 	    cur_temp = temp;
@@ -206,9 +242,9 @@ int cont;
 
 	/* Re-center ramp midpoint temperature if oxidation/poly cut back del_df */
 	if ( ramping && del_df < want_df ) {
+	    float prev_cur = cur_temp;
 	    cur_temp = (float)(temp + dTdt * (t + 0.5 * del_df));
-	    comp_mat( cur_temp );
-	    init_pseudo( cur_temp );
+	    ramp_track_defects( prev_cur, cur_temp );
 	    last_temp = cur_temp;
 	}
 
