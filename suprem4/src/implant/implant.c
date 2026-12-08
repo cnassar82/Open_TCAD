@@ -118,17 +118,21 @@ int implant( char * par, struct par_str *param )
 	damage = FALSE;
 
     /*check out the angle of the implant*/
+    double ang_in = 0.0;
+    double base_rot = 0.0;
+    int mult_rot = 1;
     if ( is_specified( param, "angle" ) )
-	ang = get_float( param, "angle" ) * PI / 180.0;
-    else
-	ang = 0.0;
-    imp_tilt_deg = ang * 180.0 / PI;
-    imp_rot_deg = is_specified( param, "rotation" ) ? get_float( param, "rotation" ) : 0.0;
+	ang_in = get_float( param, "angle" ) * PI / 180.0;
+    imp_tilt_deg = fabs(ang_in * 180.0 / PI);
+    base_rot = is_specified( param, "rotation" ) ? get_float( param, "rotation" ) : 0.0;
+    imp_rot_deg = base_rot;
+    if ( is_specified( param, "mult.rot" ) )
+	mult_rot = get_int( param, "mult.rot" );
+    if ( mult_rot < 1 ) mult_rot = 1;
     /* rotation: azimuth of the beam from the simulation x axis (the device cut,
      * conventionally along <110>, so the same angle is the twist from the flat used by
      * the channeling tables).  The mesh is turned by the beam's in-plane angle. */
-    if ( imp_rot_deg != 0.0 )
-	ang = atan( tan(ang) * cos(imp_rot_deg * PI / 180.0) );
+    ang = (base_rot != 0.0) ? atan( tan(ang_in) * cos(base_rot * PI / 180.0) ) : ang_in;
 
     /*get defects created*/
     if ( damage ) {
@@ -162,8 +166,22 @@ int implant( char * par, struct par_str *param )
 	    snap = salloc( double, nn );
 	    for ( k = 0; k < nn; k++ ) snap[k] = nd[k]->sol[sol];
 	}
-	if (do_implant( ion, ang, dose, energy, damage, sol, isol, vsol ) < 0)
-	    return -1;
+	{
+	    int r;
+	    double sub_dose = dose / (double)mult_rot;
+	    for ( r = 0; r < mult_rot; r++ ) {
+		double rot_r = base_rot + r * (360.0 / (double)mult_rot);
+		double ang_r = (rot_r != 0.0) ? atan( tan(ang_in) * cos(rot_r * PI / 180.0) ) : ang_in;
+		int ii, jj;
+		ang = ang_r;
+		imp_rot_deg = base_rot;
+		if (do_implant( ion, ang_r, sub_dose, energy, damage, sol, isol, vsol ) < 0)
+		    return -1;
+		for ( ii = 0; ii < np; ii++ )
+		    for ( jj = 0; jj < mode; jj++ )
+			pt[ii]->cord[jj] = pt[ii]->cordo[jj];
+	    }
+	}
 	if ( snap ) {
 	    int k, ts;
 	    if ( nn != nn0 ) {
