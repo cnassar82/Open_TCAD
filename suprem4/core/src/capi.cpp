@@ -605,10 +605,17 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 const double max_pts = max_points_limit(st);   // 0: off
                 double budget = factor > 0 ? factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0) : 1e300;
                 if (max_pts > 0) budget = std::min(budget, max_pts);
+                // Temporary photoresist masks are stripped right after implant/etch; do not
+                // trigger a global Silicon remesh (which smears deep profiles) just because
+                // temporary resist nodes pushed the mesh over max.points.
+                bool has_resist = false;
+                for (int mat : fresh.region_material)
+                    if (mat == PHRS) { has_resist = true; break; }
+                const bool resist_suppress = has_resist && (double)fresh.point.size() <= 3.0 * budget;
                 if ((double)fresh.point.size() <= budget) st.budget_regen_failed_pts = 0;
                 const bool budget_suppressed = !geometry && st.budget_regen_failed_pts > 0 &&
                                                fresh.point.size() < st.budget_regen_failed_pts + 500;
-                bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed &&
+                bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed && !resist_suppress &&
                             (double)fresh.point.size() > 1.10 * budget;
                 update_failure = finish(fresh, flips);
                 if (update_failure.empty() && over) {

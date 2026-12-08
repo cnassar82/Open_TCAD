@@ -22,6 +22,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Continuous temperature-ramp defect tracking (`src/diffuse/solve_time.c`):** Added `ramp_track_defects()` so `I`, `V`, and bulk interstitial trap occupancy `T` (`Tfrac(T)`) track equilibrium across `t.final` ramp steps (reading `nd[i]->sol[]` directly) while conserving excess TED/OED interstitials — eliminating the spurious ~17× interstitial flood during `700 → 1100 °C` ramp-ups.
 - **Furnace gas-flow partial pressures (`src/diffuse/diffuse.c`, `src/data/suprem.key`):** Added optional `f.n2`, `f.ar`, `f.o2`, `f.h2`, `f.steam`, and `f.hcl` flow parameters to `diffuse`, automatically computing partial pressure of the active oxidant (including pyrogenic `2 H2 + O2 -> 2 H2O` stoichiometry) and temporary `ClPct` for HCl-enhanced oxidation.
 - **Multi-rotation symmetric implants (`src/implant/implant.c`, `src/data/suprem.key`):** Added `mult.rot=` to `implant` (splitting dose equally over `rotation + k · 360° / mult.rot` while preserving crystal channeling lookup at `|angle|`, `rotation`), and fixed `imp_tilt_deg = fabs(...)` so negative angles never corrupt `sup4gs.dual` table lookups.
+- **No point-budget Silicon remesh during temporary photoresist masks (`core/src/capi.cpp`):** Suppresses `[point-budget]` global remeshing while a temporary `Photoresist` (`PHRS`) mask is on the wafer (up to `3×` budget), preventing repeated numerical blurring of deep Silicon dopant profiles across masked implant/etch steps.
 
 ## [0.1.0] — 2026-12-04
 
