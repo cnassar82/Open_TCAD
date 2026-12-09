@@ -74,7 +74,8 @@ def measurement_cards(kind, values):
         region = values["region"]
         if not IDENTIFIER.fullmatch(region):
             raise ValueError("Enter the Genius semiconductor region label for the impact model.")
-        cards.append(f"MODEL Region={region} II={values['impact']} II.Force=EVector")
+        cards.append(f"PMI Region={region} Type=Impact Model=Valdinoci")
+        cards.append(f"MODEL Region={region} II={values['impact']} II.Force=GradQf")
     cards.append("SOLVE Type=Equilibrium")
     if kind == MEASUREMENTS[0]:
         if stop == 0:
@@ -142,10 +143,20 @@ def measurement_cards(kind, values):
     else:
         if stop == 0:
             raise ValueError("BVDSS requires a nonzero drain sweep.")
-        meta["criterion_A"] = magnitude("criterion")
+        criterion = magnitude("criterion")
+        meta["criterion_A"] = criterion
         meta["target_V"] = stop
+        meta["x"] = f"P({drain}) [V]"
         meta["curves"].append({"name": "VGS = 0 V", "file": prefix + ".dat"})
-        sweep(drain, 0, stop, step, prefix)
+        istop = max(criterion * 20.0, 1e-4)
+        istepmax = istop / 10.0
+        increment = copysign(min(step, abs(stop)), stop)
+        cards.append(
+            f"SOLVE Type=TRACE VScan={drain} VStart=0 VStep={fmt(increment)} "
+            f"VStepMax={fmt(step)} VStop={fmt(stop)} IStop={fmt(istop)} "
+            f"IStepMax={fmt(istepmax)} out.prefix={prefix}"
+        )
+        cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
     return "\n".join([MARKER + json.dumps(meta, separators=(",", ":")), *cards])
 
 

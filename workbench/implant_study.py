@@ -634,8 +634,12 @@ def device_runs(project, current, values, flow=True):
     if spec.method_card:
         head = re.sub(r"^METHOD\b.*$", lambda _: spec.method_card, head, count=1, flags=re.M)
     options = spec.options.strip()
+    si_region = next((toks[3] for line in tif.splitlines()
+                      if (toks := line.split()) and len(toks) >= 4 and toks[0] == "r" and toks[2] == "Si"), None)
     runs = []
     for kind, item, cards in spec.tests:
+        if kind == "BVDSS" and si_region and item.get("region") in (None, "", "Silicon", "region_0"):
+            item = {**item, "region": si_region}
         test = ("SOLVE Type=Equilibrium" if kind == device_deck.CUSTOM else measurement_cards(kind, item))
         if cards:
             test += "\n" + "\n".join(cards)
