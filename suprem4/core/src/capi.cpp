@@ -605,18 +605,22 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 const double max_pts = max_points_limit(st);   // 0: off
                 double budget = factor > 0 ? factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0) : 1e300;
                 if (max_pts > 0) budget = std::min(budget, max_pts);
-                // Temporary photoresist masks are stripped right after implant/etch; do not
-                // trigger a global Silicon remesh (which smears deep profiles) just because
-                // temporary resist nodes pushed the mesh over max.points.
-                bool has_resist = false;
+                // Temporary photoresist / sacrificial Ti masks are stripped right after
+                // implant/etch/silicide, and routine geometry ops (deposit/etch/silicide)
+                // should not trigger repeated global Silicon remeshes (which numerically
+                // smear junctions) unless points genuinely blow up; pre-diffusion regrid
+                // enforces max.points once before solving PDEs.
+                bool has_temp_film = false;
                 for (int mat : fresh.region_material)
-                    if (mat == PHRS) { has_resist = true; break; }
-                const bool resist_suppress = has_resist && (double)fresh.point.size() <= 3.0 * budget;
-                if ((double)fresh.point.size() <= budget) st.budget_regen_failed_pts = 0;
+                    if (mat == PHRS || mat == TI) { has_temp_film = true; break; }
+                const double geom_cap = max_pts > 0 ? (has_temp_film ? 3.0 * max_pts : 2.0 * max_pts) : 1e300;
+                const double rel_cap = factor > 0 ? factor * (double)m.point.size() + (factor > 1.05 ? 2000 : 0) : 1e300;
+                const double geom_budget = std::min(rel_cap, geom_cap);
+                if ((double)fresh.point.size() <= geom_budget) st.budget_regen_failed_pts = 0;
                 const bool budget_suppressed = !geometry && st.budget_regen_failed_pts > 0 &&
                                                fresh.point.size() < st.budget_regen_failed_pts + 500;
-                bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed && !resist_suppress &&
-                            (double)fresh.point.size() > 1.10 * budget;
+                bool over = (factor > 0 || max_pts > 0) && depth == 0 && !budget_suppressed &&
+                            (double)fresh.point.size() > 1.10 * geom_budget;
                 update_failure = finish(fresh, flips);
                 if (update_failure.empty() && over) {
                     // Try safe material-aware Mmg2d remesh first (preserves interfaces and

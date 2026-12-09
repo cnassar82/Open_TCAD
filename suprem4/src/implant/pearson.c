@@ -317,9 +317,18 @@ int vs;		/*storage location of V defects*/
 		y = pt[ nd[i]->pt ]->cord[id];
 		/* the column's stack belongs to its entry point; beside the column it
 		 * is moved along the column's surface (slope m in the beam frame), which
-		 * is exact for layers parallel to the surface */
+		 * is exact for layers parallel to the surface.  On a steep sidewall
+		 * (|dy| > |dx| in the wafer frame, e.g. a photoresist or gate wall),
+		 * the underlying layers are not parallel to the wall and |m| can reach
+		 * cot(angle) >> 1, which would shift nearby nodes by microns along the
+		 * beam; fall back to the horizontal wafer slope -tan(angle) there. */
 		if ( mode == TWOD && cur->rht[0] > cur->lft[0] ) {
-		    double m = (cur->rht[1] - cur->lft[1]) / (cur->rht[0] - cur->lft[0]);
+		    double du = cur->rht[0] - cur->lft[0];
+		    double dv = cur->rht[1] - cur->lft[1];
+		    double ca = cos(angle), sa = sin(angle);
+		    double dx_w = du * ca - dv * sa;
+		    double dy_w = du * sa + dv * ca;
+		    double m = (fabs(dy_w) > fabs(dx_w)) ? -tan(angle) : (dv / du);
 		    ysel = y - m * (pt[ nd[i]->pt ]->cord[il] - 0.5 * (cur->lft[0] + cur->rht[0]));
 		}
 		else ysel = y;
