@@ -533,6 +533,8 @@ public:
   virtual double mole_x(unsigned int index) const;
   /// return the mole_y in sol_data
   virtual double mole_y(unsigned int index) const;
+  /// return the interface_charge (cm^-2) in sol_data
+  virtual double interface_charge(unsigned int index) const;
 
 
   /// return the acceptor in sol_data by region index and node index
@@ -544,6 +546,8 @@ public:
   virtual double mole_x(unsigned int r, unsigned int n) const;
   /// return the mole_y in sol_data by region index and node index
   virtual double mole_y(unsigned int r, unsigned int n) const;
+  /// return the interface_charge (cm^-2) in sol_data by region index and node index
+  virtual double interface_charge(unsigned int r, unsigned int n) const;
 
 protected:
 

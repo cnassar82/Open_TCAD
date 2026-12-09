@@ -511,7 +511,11 @@ def write_tif(
             )
 
         if sol_rows:
-            fout.write("s 2 Accept Donor\n")
+            btrp_idx = sol_codes.index(49) if 49 in sol_codes else None
+            if btrp_idx is not None:
+                fout.write("s 3 Accept Donor InterfaceCharge\n")
+            else:
+                fout.write("s 2 Accept Donor\n")
             for row in sol_rows:
                 accept, donor = acceptor_donor(row, name_to_index)
                 cap = caps.get(row.material_id)
@@ -519,10 +523,18 @@ def write_tif(
                     accept, donor = accept * cap / (accept + donor), donor * cap / (accept + donor)
                 medici_node_index = node_id[row.node_index_zero_based + 1]
                 mat = material_name.get(row.material_id, "Vacuum")
-                fout.write(
-                    f"n {medici_node_index:8d} {mat:<14s}"
-                    f" {accept: .12e} {donor: .12e}\n"
-                )
+                if btrp_idx is not None:
+                    btrp = max(0.0, row.values[btrp_idx]) if (row.material_id == 3 and btrp_idx < len(row.values)) else 0.0
+                    ic = -btrp
+                    fout.write(
+                        f"n {medici_node_index:8d} {mat:<14s}"
+                        f" {accept: .12e} {donor: .12e} {ic: .12e}\n"
+                    )
+                else:
+                    fout.write(
+                        f"n {medici_node_index:8d} {mat:<14s}"
+                        f" {accept: .12e} {donor: .12e}\n"
+                    )
 
     counts = {
         "nodes": len(nodes),

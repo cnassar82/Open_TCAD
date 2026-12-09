@@ -200,6 +200,14 @@ double StanfordTIF::mole_y(unsigned int data_index) const
   return 0.0;
 }
 
+double StanfordTIF::interface_charge(unsigned int data_index) const
+{
+  assert(data_index < _sol_data.size());
+  if( _solution_index_map.find("interface_charge_index") != _solution_index_map.end() )
+    return _sol_data[data_index].data_array[_solution_index_map.find("interface_charge_index")->second];
+  return 0.0;
+}
+
 
 double StanfordTIF::acceptor(unsigned int r, unsigned int n) const
 {
@@ -226,6 +234,19 @@ double StanfordTIF::donor(unsigned int r, unsigned int n) const
 
   unsigned int data_index = _solution_map.find(key)->second;
   return donor(data_index);
+}
+
+double StanfordTIF::interface_charge(unsigned int r, unsigned int n) const
+{
+  if(_region_material.find(r)==_region_material.end()) return 0.0;
+
+  std::string material = _region_material.find(r)->second;
+  std::pair<unsigned int, std::string> key = std::make_pair(n, material);
+  if(_solution_map.find(key) == _solution_map.end())
+    return 0.0;
+
+  unsigned int data_index = _solution_map.find(key)->second;
+  return interface_charge(data_index);
 }
 
 

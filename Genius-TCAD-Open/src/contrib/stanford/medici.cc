@@ -405,6 +405,9 @@ bool MediciTIF::read(std::string &err)
   if(_sol_head.has_solution("mole_y"))
     _solution_index_map.insert(std::make_pair("mole_y_index", _sol_head.solution_index("mole_y")));
 
+  if(_sol_head.has_solution("InterfaceCharge"))
+    _solution_index_map.insert(std::make_pair("interface_charge_index", _sol_head.solution_index("InterfaceCharge")));
+
   return true;
 
 }

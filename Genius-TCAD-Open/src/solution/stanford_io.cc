@@ -493,10 +493,11 @@ void STIFIO::_import_2d (StanfordTIF * tif_reader)
           // tif_node_index is the index in TIF file that this FVM node has
           int tif_node_index = node_id_to_tif_index_map[fvm_node->root_node()->id()];
 
-          // doping
+          // doping & interfacial trapped charge
           {
             node_data->Na()   = tif_reader->acceptor(tif_region_index, tif_node_index) * pow(cm, -3);
             node_data->Nd()   = tif_reader->donor(tif_region_index, tif_node_index) * pow(cm, -3);
+            node_data->interface_charge() = tif_reader->interface_charge(tif_region_index, tif_node_index) * pow(cm, -2);
           }
 
           // mole fraction
@@ -853,10 +854,11 @@ void STIFIO::_import_3d_silvaco (StanfordTIF * tif_reader)
           {
             unsigned int data_index = solution_map.find(key)->second;
 
-            // doping
+            // doping & interfacial trapped charge
             {
               node_data->Na()   = tif_reader->acceptor(data_index) * concentration_scale;
               node_data->Nd()   = tif_reader->donor(data_index) * concentration_scale;
+              node_data->interface_charge() = tif_reader->interface_charge(data_index) * pow(cm, -2);
             }
 
             // mole fraction
