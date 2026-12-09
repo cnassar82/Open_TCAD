@@ -18,10 +18,14 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef convexvc
 #include <fastmath.h>
 #else
 #include <math.h>
+#endif
+#ifdef SUPREM_FE_UMFPACK
+#include <suitesparse/umfpack.h>
 #endif
 #include "global.h"
 #include "constant.h"
@@ -32,6 +36,200 @@
 extern double norm2();
 
 #define BLKERR 1.0e-2
+
+#ifdef SUPREM_FE_UMFPACK
+static void *umf_sym = NULL;
+static void *umf_num = NULL;
+static int *umf_Ap = NULL;
+static int *umf_Ai = NULL;
+static double *umf_Ax = NULL;
+static int umf_N = 0;
+static int umf_nnz = 0;
+
+static void umf_free_cache(void)
+{
+    if (umf_num) { umfpack_di_free_numeric(&umf_num); umf_num = NULL; }
+    if (umf_sym) { umfpack_di_free_symbolic(&umf_sym); umf_sym = NULL; }
+    free(umf_Ap); umf_Ap = NULL;
+    free(umf_Ai); umf_Ai = NULL;
+    free(umf_Ax); umf_Ax = NULL;
+    umf_N = 0;
+    umf_nnz = 0;
+}
+
+static int umfpack_solve_blocks(int nv, int lnsol, int *lsol, double *wrkspc[], int factor)
+{
+    const char *env = getenv("SUPREM4_DIFF_SOLVER");
+    if (env && strcmp(env, "blklu") == 0) return 0;
+
+    int neq = nv * lnsol;
+    if (neq <= 0) return 1;
+
+    double Control[UMFPACK_CONTROL], Info[UMFPACK_INFO];
+    umfpack_di_defaults(Control);
+    /* Disable iterative refinement overhead when already at machine precision */
+    Control[UMFPACK_IRSTEP] = 2;
+
+    if (factor || umf_num == NULL || neq != umf_N) {
+        int *row_cnt = (int *)calloc((size_t)(neq + 1), sizeof(int));
+        int *Ap = (int *)malloc((size_t)(neq + 1) * sizeof(int));
+        int *cursor = NULL;
+        int *Ai = NULL;
+        double *Ax = NULL;
+        int bi, bj, vi, j, nnz, r, same_pat = 0;
+        int status;
+
+        if (!row_cnt || !Ap) { free(row_cnt); free(Ap); return 0; }
+
+        /* Pass 1: count nonzeros per row */
+        for (bi = 0; bi < lnsol; bi++) {
+            int si = lsol[bi];
+            for (bj = 0; bj < lnsol; bj++) {
+                int sj = lsol[bj];
+                int bt = blktype[si][sj];
+                if (bt == B_NONE) continue;
+                if (bt == B_DIAG || bia[si][sj] == NULL) {
+                    for (vi = 0; vi < nv; vi++) row_cnt[vi * lnsol + bi]++;
+                } else {
+                    int *tia = bia[si][sj];
+                    for (vi = 0; vi < nv; vi++) {
+                        int end = tia[vi + 1];
+                        row_cnt[vi * lnsol + bi] += 1 + (end - tia[vi]);
+                        for (j = tia[vi]; j < end; j++)
+                            row_cnt[tia[j] * lnsol + bi]++;
+                    }
+                }
+            }
+        }
+
+        Ap[0] = 0;
+        for (r = 0; r < neq; r++) Ap[r + 1] = Ap[r] + row_cnt[r];
+        nnz = Ap[neq];
+
+        Ai = (int *)malloc((size_t)(nnz > 0 ? nnz : 1) * sizeof(int));
+        Ax = (double *)malloc((size_t)(nnz > 0 ? nnz : 1) * sizeof(double));
+        cursor = (int *)malloc((size_t)neq * sizeof(int));
+        if (!Ai || !Ax || !cursor) {
+            free(row_cnt); free(Ap); free(Ai); free(Ax); free(cursor);
+            return 0;
+        }
+        memcpy(cursor, Ap, (size_t)neq * sizeof(int));
+
+        /* Pass 2: scatter CSR entries (A^T in CSC for UMFPACK_At) */
+        for (bi = 0; bi < lnsol; bi++) {
+            int si = lsol[bi];
+            for (bj = 0; bj < lnsol; bj++) {
+                int sj = lsol[bj];
+                int bt = blktype[si][sj];
+                double *ab = a[si][sj];
+                if (bt == B_NONE) continue;
+                if (bt == B_DIAG || bia[si][sj] == NULL) {
+                    for (vi = 0; vi < nv; vi++) {
+                        int rr = vi * lnsol + bi;
+                        int pos = cursor[rr]++;
+                        Ai[pos] = vi * lnsol + bj;
+                        Ax[pos] = ab[vi];
+                    }
+                } else {
+                    int *tia = bia[si][sj];
+                    int tao = baoff[si][sj];
+                    for (vi = 0; vi < nv; vi++) {
+                        int rr = vi * lnsol + bi;
+                        int pos = cursor[rr]++;
+                        int end = tia[vi + 1];
+                        Ai[pos] = vi * lnsol + bj;
+                        Ax[pos] = ab[vi];
+                        for (j = tia[vi]; j < end; j++) {
+                            int vj = tia[j];
+                            int p1 = cursor[rr]++;
+                            int p2 = cursor[vj * lnsol + bi]++;
+                            Ai[p1] = vj * lnsol + bj;
+                            Ax[p1] = ab[j + tao];
+                            Ai[p2] = vi * lnsol + bj;
+                            Ax[p2] = ab[j];
+                        }
+                    }
+                }
+            }
+        }
+        free(row_cnt);
+        free(cursor);
+
+        /* Sort column indices within each row (parallelized with OpenMP) */
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (r = 0; r < neq; r++) {
+            int p, q, lo = Ap[r], hi = Ap[r + 1];
+            for (p = lo + 1; p < hi; p++) {
+                int ci = Ai[p];
+                double cv = Ax[p];
+                q = p - 1;
+                while (q >= lo && Ai[q] > ci) {
+                    Ai[q + 1] = Ai[q];
+                    Ax[q + 1] = Ax[q];
+                    q--;
+                }
+                Ai[q + 1] = ci;
+                Ax[q + 1] = cv;
+            }
+        }
+
+        if (umf_sym != NULL && neq == umf_N && nnz == umf_nnz &&
+            memcmp(Ap, umf_Ap, (size_t)(neq + 1) * sizeof(int)) == 0 &&
+            memcmp(Ai, umf_Ai, (size_t)nnz * sizeof(int)) == 0) {
+            same_pat = 1;
+        }
+
+        if (!same_pat) {
+            umf_free_cache();
+            status = umfpack_di_symbolic(neq, neq, Ap, Ai, Ax, &umf_sym, Control, Info);
+            if (status != UMFPACK_OK) {
+                free(Ap); free(Ai); free(Ax);
+                return 0;
+            }
+            umf_Ap = Ap;
+            umf_Ai = Ai;
+            umf_Ax = Ax;
+            umf_N = neq;
+            umf_nnz = nnz;
+        } else {
+            free(Ap);
+            free(Ai);
+            free(umf_Ax);
+            umf_Ax = Ax;
+            if (umf_num) { umfpack_di_free_numeric(&umf_num); umf_num = NULL; }
+        }
+
+        status = umfpack_di_numeric(umf_Ap, umf_Ai, umf_Ax, umf_sym, &umf_num, Control, Info);
+        if (status != UMFPACK_OK) {
+            if (umf_num) { umfpack_di_free_numeric(&umf_num); umf_num = NULL; }
+            return 0;
+        }
+    }
+
+    {
+        double *b = (double *)malloc((size_t)neq * sizeof(double));
+        double *x = (double *)malloc((size_t)neq * sizeof(double));
+        int vi, bi, status;
+        if (!b || !x) { free(b); free(x); return 0; }
+        for (bi = 0; bi < lnsol; bi++) {
+            double *ri = rhs[lsol[bi]];
+            for (vi = 0; vi < nv; vi++) b[vi * lnsol + bi] = ri[vi];
+        }
+        status = umfpack_di_solve(UMFPACK_At, umf_Ap, umf_Ai, umf_Ax, x, b, umf_num, Control, Info);
+        if (status == UMFPACK_OK) {
+            for (bi = 0; bi < lnsol; bi++) {
+                double *wi = wrkspc[lsol[bi]];
+                for (vi = 0; vi < nv; vi++) wi[vi] = x[vi * lnsol + bi];
+            }
+        }
+        free(b);
+        free(x);
+        return (status == UMFPACK_OK) ? 1 : 0;
+    }
+}
+#endif
 
 /************************************************************************
  *									*
@@ -96,12 +294,17 @@ int factor;
     }
 
     if ( lnsol > 0 ) {
-	/*noactor anything that needs it*/
-	if ( factor )
-	    blkfac( nv, lnsol, lsol, il, l, loff );
+#ifdef SUPREM_FE_UMFPACK
+	if ( !umfpack_solve_blocks( nv, lnsol, lsol, wrkspc, factor ) )
+#endif
+	{
+	    /*noactor anything that needs it*/
+	    if ( factor )
+		blkfac( nv, lnsol, lsol, il, l, loff );
 
-	/*solve the blocks appropriately*/
-	cg_block(nv, lnsol, lsol, il, loff, l, wrkspc, factor);
+	    /*solve the blocks appropriately*/
+	    cg_block(nv, lnsol, lsol, il, loff, l, wrkspc, factor);
+	}
     }
 
 

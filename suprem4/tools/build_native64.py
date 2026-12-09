@@ -56,7 +56,7 @@ def main():
             return 1
     work = build_dir(root, args.build_root.resolve(), args, production)
     print(f"Build directory: {work}", flush=True)
-    flags = ("-m64 -g -O1 -fcommon -std=gnu89 -Werror=pointer-to-int-cast "
+    flags = ("-m64 -g -O2 -fopenmp -fcommon -std=gnu89 -Werror=pointer-to-int-cast "
              "-Werror=int-to-pointer-cast -Werror=int-conversion "
              "-Werror=incompatible-pointer-types")
     if args.ordering == "amd":
@@ -84,6 +84,7 @@ def main():
     libraries = ["-lamd"] if args.ordering == "amd" else []
     if args.fe_solver == "umfpack":
         libraries += ["-lumfpack"]
+    libraries += ["-lgomp"]
     offset_commands = []
     if args.domain_offset:
         vendor = work / 'src/third_party/clipper2'

@@ -48,6 +48,14 @@ int total_of_active(int imp)
     return -1;
 }
 
+bool log_interp_species(int imp)
+{
+    if (conserved_species(imp) || total_of_active(imp) >= 0) return true;
+    // Point defects, carriers, and clusters (strictly positive cm^-3 concentrations):
+    // 0=V, 1=I, 6=N, 7=H, 27=I311, 29=BCLI, 30=PTRP.
+    return imp == 0 || imp == 1 || imp == 6 || imp == 7 || imp == 27 || imp == 29 || imp == 30;
+}
+
 std::vector<double> node_volumes(const Mesh &m, bool p1)
 {
     std::vector<double> vol(m.node.size(), 0.0);
@@ -105,6 +113,11 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
     // node's own value (2026-12-02, audit C7: the weight was the absolute spread, so a 1e13 tail
     // node interpolated next to a 1e18 node took a share of the correction scaled by 1e18 and
     // jumped by orders of magnitude; now every node changes by at most its relative uncertainty)
+    const char *log_env = std::getenv("SUPREM4_TRANSFER_LOG");
+    const bool log_enabled = !(log_env && std::strcmp(log_env, "0") == 0);
+    std::vector<char> use_log(ns, 0);
+    if (log_enabled)
+        for (size_t s = 0; s < ns; ++s) use_log[s] = log_interp_species(old.species[s]) ? 1 : 0;
     std::vector<std::vector<double>> spread(neu.node.size(), std::vector<double>(ns, 0.0));
     for (size_t ni = 0; ni < neu.node.size(); ++ni) {
         Node &nd = neu.node[ni];
@@ -146,13 +159,34 @@ void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool resto
             if (std::min({raw[0], raw[1], raw[2]}) < -1e-6) rep.outside++;
         }
         std::vector<double> lo(ns, 1e300), hi(ns, -1e300);
-        for (int k = 0; k < 3; ++k) {
-            int on = old.node_at(old.triangle[t].v[k], nd.material);
-            if (on < 0) continue;   // cannot happen for a valid mesh
-            for (size_t s = 0; s < ns; ++s) {
-                double v = old.node[on].value[s];
-                nd.value[s] += b[k] * v;
-                lo[s] = std::min(lo[s], v); hi[s] = std::max(hi[s], v);
+        int on[3];
+        for (int k = 0; k < 3; ++k) on[k] = old.node_at(old.triangle[t].v[k], nd.material);
+        for (size_t s = 0; s < ns; ++s) {
+            double v[3] = {0.0, 0.0, 0.0};
+            double lin = 0.0;
+            bool all_pos = true;
+            double wsum = 0.0;
+            for (int k = 0; k < 3; ++k) {
+                if (on[k] < 0) continue;
+                v[k] = old.node[on[k]].value[s];
+                lin += b[k] * v[k];
+                lo[s] = std::min(lo[s], v[k]);
+                hi[s] = std::max(hi[s], v[k]);
+                if (b[k] > 0.0) {
+                    wsum += b[k];
+                    if (!(v[k] > 0.0)) all_pos = false;
+                }
+            }
+            if (use_log[s] && wsum > 0.0 && hi[s] > 0.0 && (all_pos || hi[s] > 1e6)) {
+                double logv = 0.0;
+                for (int k = 0; k < 3; ++k) {
+                    if (on[k] < 0 || !(b[k] > 0.0)) continue;
+                    const double vk = all_pos ? v[k] : std::max(v[k], 1.0);
+                    logv += (b[k] / wsum) * std::log(vk);
+                }
+                nd.value[s] = std::exp(logv);
+            } else {
+                nd.value[s] = lin;
             }
         }
         for (size_t s = 0; s < ns; ++s) spread[ni][s] = hi[s] > lo[s] && hi[s] > 0 ? std::min(1.0, (hi[s] - lo[s]) / hi[s]) : 0.0;
