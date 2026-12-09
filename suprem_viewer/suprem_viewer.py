@@ -1250,11 +1250,12 @@ def _tk_figure_canvas(figure, master):
 
 
 def launch_gui(
-    path: str | Path,
+    path: str | Path | None = None,
     initial_vmin: float | None = None,
     initial_vmax: float | None = None,
     initial_y_stretch: float = 1.0,
     initial_mesh: bool = False,
+    initial_dir: str | Path | None = None,
 ):
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -1266,12 +1267,36 @@ def launch_gui(
     from matplotlib.figure import Figure
     import matplotlib.tri as mtri
 
-    structure = read_structure(path)
+    structure_filetypes = [
+        ("TCAD structures", "*.str *.vtu *.tif"),
+        ("SUPREM structure", "*.str"),
+        ("VTK unstructured grid", "*.vtu"),
+        ("Medici/Genius TIF", "*.tif"),
+        ("All files", "*.*"),
+    ]
 
     root = tk.Tk()
-    root.title(f"SUPREM Structure Viewer - {structure.path.name}")
     px, fit_window = _apply_viewer_theme(root)
     fit_window(root, 1280, 900)
+
+    last_dir = str(Path(initial_dir)) if initial_dir else str(Path.cwd())
+    if path is None:
+        root.withdraw()
+        chosen = filedialog.askopenfilename(
+            parent=root,
+            title="Open Structure File",
+            initialdir=last_dir,
+            filetypes=structure_filetypes,
+        )
+        if not chosen:
+            root.destroy()
+            return
+        path = Path(chosen)
+        root.deiconify()
+
+    structure = read_structure(path)
+    last_dir = str(structure.path.parent)
+    root.title(f"SUPREM Structure Viewer - {structure.path.name}")
 
     field_controls = ttk.Frame(root, padding=px(8, 8, 8, 6))
     field_controls.pack(side=tk.TOP, fill=tk.X)
@@ -1490,6 +1515,43 @@ def launch_gui(
         if filename:
             fig.savefig(filename, dpi=180)
 
+    def open_file(*_):
+        nonlocal structure, triangulation, last_dir
+        chosen = filedialog.askopenfilename(
+            parent=root,
+            title="Open Structure File",
+            initialdir=last_dir,
+            filetypes=structure_filetypes,
+        )
+        if not chosen:
+            return
+        try:
+            new_structure = read_structure(chosen)
+        except Exception as exc:
+            messagebox.showerror("Open Structure Failed", str(exc), parent=root)
+            return
+        structure = new_structure
+        last_dir = str(structure.path.parent)
+        root.title(f"SUPREM Structure Viewer - {structure.path.name}")
+        triangulation = mtri.Triangulation(
+            structure.points[:, 0], structure.points[:, 1], structure.triangles
+        )
+        field_box["values"] = structure.fields
+        if field_var.get() not in structure.fields:
+            field_var.set("Material" if "Material" in structure.fields else structure.fields[0])
+        x0 = float(np.nanmin(structure.points[:, 0]))
+        x1 = float(np.nanmax(structure.points[:, 0]))
+        y0 = float(np.nanmin(structure.points[:, 1]))
+        y1 = float(np.nanmax(structure.points[:, 1]))
+        xm = 0.5 * (x0 + x1)
+        line_x0_var.set(f"{xm:.6g}")
+        line_y0_var.set(f"{y0:.6g}")
+        line_x1_var.set(f"{xm:.6g}")
+        line_y1_var.set(f"{y1:.6g}")
+        thickness_x0_var.set(f"{x0:.6g}")
+        thickness_x1_var.set(f"{x1:.6g}")
+        redraw()
+
     def read_line_inputs() -> tuple[float, float, float, float, int]:
         x0 = float(line_x0_var.get())
         y0 = float(line_y0_var.get())
@@ -1680,10 +1742,12 @@ def launch_gui(
         )
 
     ttk.Button(controls, text="Apply Scale", command=redraw).pack(side=tk.LEFT, padx=px(8, 0))
+    ttk.Button(field_controls, text="Open…", command=open_file).pack(side=tk.RIGHT, padx=px(6, 0))
     ttk.Button(field_controls, text="Save PNG", command=save_png).pack(side=tk.RIGHT)
     ttk.Button(field_controls, text="Redraw", style="Primary.TButton", command=redraw).pack(
         side=tk.RIGHT, padx=px(0, 6)
     )
+    root.bind("<Control-o>", open_file)
     ttk.Button(line_controls, text="Plot Line", command=open_line_profile).pack(
         side=tk.LEFT, padx=px(8, 0)
     )
@@ -1705,7 +1769,17 @@ def launch_gui(
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("structure", help="SUPREM .str or VTK .vtu structure file")
+    parser.add_argument(
+        "structure",
+        nargs="?",
+        default=None,
+        help="SUPREM .str, TIF .tif, or VTK .vtu structure file (opens file dialog if omitted)",
+    )
+    parser.add_argument(
+        "--initial-dir",
+        default=None,
+        help="initial directory for the Open File dialog when no structure is passed",
+    )
     parser.add_argument("--field", default="Material", help="field to plot")
     parser.add_argument("--log10", action="store_true", help="plot log10(field)")
     parser.add_argument("--abs", action="store_true", dest="abs_first",
@@ -1771,9 +1845,12 @@ def main(argv: list[str]) -> int:
             initial_vmax=args.vmax,
             initial_y_stretch=args.y_stretch,
             initial_mesh=args.mesh,
+            initial_dir=args.initial_dir,
         )
         return 0
 
+    if args.structure is None:
+        raise ValueError("A structure file argument is required for non-GUI mode.")
     structure = read_structure(args.structure)
     if args.list:
         print("Fields:")

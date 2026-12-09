@@ -9,11 +9,15 @@ the result runs on any SUPREM-IV binary.
 Directives (all other lines pass through unchanged):
 
   mask name=POLY gds=4/0 [edge.spac=0.01] [halo=0.35 halo.spac=0.02]
+       [grow=G] [shrink=S] [shift=X] [shift.left=L] [shift.right=R]
       Map a mask name to a GDS layer/datatype. With edge.spac, maskgrid puts
       an X mesh line at each of the layer's edges in the cut (drawn and as
       etched). halo adds lines halo um outside each drawn shape and at its
       center, at spacing halo.spac (for example, the LDD and channel around a
-      gate). Layers without edge.spac add no mesh lines.
+      gate). Layers without edge.spac add no mesh lines. Optional grow/shrink
+      (um per side) and shift / shift.left / shift.right (um; positive shift
+      moves right, negative moves left) transform the drawn shapes before
+      meshing and etching — ideal for DOE factors (e.g. grow=@gate_grow=0@).
 
   maskgrid spac=0.1
       Emit the X mesh: tagged lines `left` and `right` at the cut ends, mask
@@ -21,10 +25,13 @@ Directives (all other lines pass through unchanged):
       gap ten times wider than its end spacings. Put it where the `line x`
       cards would go, before `initialize`.
 
-  etch MATERIAL mask=NAME [invert] [bias=B] [top=Y] [bottom=Y]
+  etch MATERIAL mask=NAME [invert] [grow=G] [shrink=S] [shift=X]
+       [shift.left=L] [shift.right=R] [bias=B] [top=Y] [bottom=Y]
       Etch MATERIAL in the openings of mask NAME: where the layer is drawn, or
-      where it is not drawn with `invert`. bias (um) moves each opening edge
-      outward (negative shrinks). An opening that reaches a cut end becomes an
+      where it is not drawn with `invert`. grow/shrink (um per side) and
+      shift/shift.left/shift.right (um) transform the drawn mask shapes before
+      `invert`. bias (um) moves each opening edge outward after `invert`
+      (negative shrinks openings). An opening that reaches a cut end becomes an
       `etch left`/`etch right`, an interior one a polygon from y=top (default
       -5) to y=bottom (default 1), and a full-width opening `etch all`.
 
@@ -84,6 +91,22 @@ def invert_intervals(intervals, length, tolerance=TOLERANCE):
     starts = [0.0, *(hi for _, hi in intervals)]
     ends = [*(lo for lo, _ in intervals), length]
     return [(lo, hi) for lo, hi in zip(starts, ends) if hi - lo > tolerance]
+
+
+def transform_intervals(intervals, length, *, grow=0.0, shrink=0.0, shift=0.0,
+                        shift_left=0.0, shift_right=0.0, tolerance=TOLERANCE):
+    """Grow/shrink each drawn interval per side and shift it horizontally, clipped to [0, length]."""
+    delta = grow - shrink
+    dx = shift + shift_right - shift_left
+    if abs(delta) <= 1e-15 and abs(dx) <= 1e-15:
+        return list(intervals)
+    moved = []
+    for lo, hi in intervals:
+        nlo = max(0.0, lo + dx - delta)
+        nhi = min(length, hi + dx + delta)
+        if nhi - nlo > tolerance:
+            moved.append((nlo, nhi))
+    return merge_intervals(moved, tolerance)
 
 
 def _project(start, end, tolerance):
@@ -235,6 +258,11 @@ class MaskLayer:
     edge_spacing: float | None
     halo: float | None = None
     halo_spacing: float | None = None
+    grow: float = 0.0
+    shrink: float = 0.0
+    shift: float = 0.0
+    shift_left: float = 0.0
+    shift_right: float = 0.0
 
 
 def parse_layers(deck):
@@ -247,19 +275,40 @@ def parse_layers(deck):
         pair = params.get("gds")
         if not isinstance(name, str) or not isinstance(pair, str) or not re.fullmatch(r"\d+/\d+", pair):
             raise ValueError(f"use `mask name=NAME gds=LAYER/DATATYPE`: {line.strip()}")
+        allowed = {"name", "gds", "edge.spac", "halo", "halo.spac",
+                   "grow", "shrink", "shift", "shift.left", "shift.right"}
+        unknown = sorted(set(params) - allowed)
+        if unknown:
+            raise ValueError(f"mask does not take {', '.join(unknown)}: {line.strip()}")
         spacing = number(params, "edge.spac", None, line) if "edge.spac" in params else None
         halo = number(params, "halo", None, line) if "halo" in params else None
         halo_spacing = number(params, "halo.spac", None, line) if halo is not None else None
         if halo is not None and spacing is None:
             raise ValueError(f"halo= needs edge.spac= too: {line.strip()}")
+        grow = number(params, "grow", 0.0, line)
+        shrink = number(params, "shrink", 0.0, line)
+        shift = number(params, "shift", 0.0, line)
+        shift_left = number(params, "shift.left", 0.0, line)
+        shift_right = number(params, "shift.right", 0.0, line)
         layer, datatype = (int(v) for v in pair.split("/"))
-        layers[name.upper()] = MaskLayer(name.upper(), (layer, datatype), spacing, halo, halo_spacing)
+        layers[name.upper()] = MaskLayer(
+            name.upper(), (layer, datatype), spacing, halo, halo_spacing,
+            grow=grow, shrink=shrink, shift=shift, shift_left=shift_left, shift_right=shift_right,
+        )
     return layers
 
 
 def openings(layout, params, line):
     name = str(params["mask"]).upper()
-    drawn = layout.drawn(name)
+    drawn = transform_intervals(
+        layout.drawn(name),
+        layout.length,
+        grow=number(params, "grow", 0.0, line),
+        shrink=number(params, "shrink", 0.0, line),
+        shift=number(params, "shift", 0.0, line),
+        shift_left=number(params, "shift.left", 0.0, line),
+        shift_right=number(params, "shift.right", 0.0, line),
+    )
     clear = invert_intervals(drawn, layout.length) if params.get("invert") is True else list(drawn)
     bias = number(params, "bias", 0.0, line)
     biased = [(max(0.0, lo - bias), min(layout.length, hi + bias)) for lo, hi in clear]
@@ -272,7 +321,8 @@ def etch_cards(layout, line):
     material = words[1] if len(words) > 1 and "=" not in words[1] else None
     if not material:
         raise ValueError(f"etch with mask= needs a material: {line.strip()}")
-    allowed = {material.lower(), "mask", "invert", "bias", "top", "bottom"}
+    allowed = {material.lower(), "mask", "invert", "bias", "top", "bottom",
+               "grow", "shrink", "shift", "shift.left", "shift.right"}
     unknown = sorted(set(params) - allowed)
     if unknown:
         raise ValueError(f"etch mask= does not take {', '.join(unknown)}: {line.strip()}")
@@ -383,8 +433,27 @@ def elide_blocks(lines, layout):
 def render(deck, layout, *, elide=True):
     """Return (rendered deck, report) for one layout."""
     layers = parse_layers(deck)
-    for name in layers:
-        layout.layers.setdefault(name, [])
+    eff_layers = {}
+    for name, ivs in layout.layers.items():
+        eff_layers[name] = list(ivs)
+    for name, ml in layers.items():
+        base = eff_layers.get(name, [])
+        eff_layers[name] = transform_intervals(
+            base,
+            layout.length,
+            grow=ml.grow,
+            shrink=ml.shrink,
+            shift=ml.shift,
+            shift_left=ml.shift_left,
+            shift_right=ml.shift_right,
+        )
+    layout = Layout(
+        length=layout.length,
+        layers=eff_layers,
+        labels=dict(layout.labels),
+        origin=layout.origin,
+        source=layout.source,
+    )
     lines = deck.splitlines()
     notes = []
     if elide:

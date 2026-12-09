@@ -198,7 +198,9 @@ class Workbench:
         ttk.Button(top, text="Settings", style="Header.TButton",
                    command=self.open_settings).pack(side="right", padx=px(8, 0))
         ttk.Button(top, text="Open result", style="Header.TButton",
-                   command=self.open_result).pack(side="right")
+                   command=self.open_result).pack(side="right", padx=px(8, 0))
+        ttk.Button(top, text="Structure viewer", style="Header.TButton",
+                   command=self.open_viewer).pack(side="right")
         examples = ttk.Menubutton(top, text="Examples")
         examples.pack(side="right", padx=px(8, 0))
         example_menu = menu_widget(examples)
@@ -2051,6 +2053,17 @@ class Workbench:
         detail = f" · {len(warnings)} source issue(s) shown in the report" if warnings else ""
         self.status.set(f"Report saved to {output}{detail}")
         return True
+
+    def open_viewer(self):
+        chosen = self.artifacts.selection()
+        directory = self.directory()
+        if chosen and directory is not None:
+            candidate = directory / chosen[0]
+            if candidate.is_file() and candidate.suffix.lower() in (MESH_FILES | {".tif"}):
+                self.launch([sys.executable, str(VIEWER), str(candidate)])
+                return
+        initial_dir = directory if directory is not None else (self.path.parent if self.path else PROJECTS)
+        self.launch([sys.executable, str(VIEWER), "--initial-dir", str(initial_dir)])
 
     def open_result(self):
         name = filedialog.askopenfilename(
