@@ -99,7 +99,7 @@ diffuse_init()
 	case Sxx: case Syy: case Sxy: case GRN:
 	case iBea: case iMga: case iSea: case iSia: case iSna:
 	case iGea: case iZna: case iCa: case iGa:
-	case V: case I: case O2: case H2O: case T: case I311: case BCL: case BCLI: case PTRP: case Psi:
+	case V: case I: case O2: case H2O: case T: case I311: case BCL: case BCLI: case PTRP: case BTRP: case Psi:
 		break;
 
 	/*the rest are mobile diffusers*/
@@ -357,6 +357,15 @@ diffuse_init()
     impur[PTRP].algebc = NULL;
     impur[PTRP].time_val = NULL;
     impur[PTRP].block_set = IVblock_set;
+    /*boron trapped at the Si/SiO2 interface: pseudo variable, updated in diffuse/Boron.c B_trap_time*/
+    impur[BTRP].diff_coeff = NULL;
+    impur[BTRP].boundary = NULL;
+    impur[BTRP].coupling = NULL;
+    impur[BTRP].active = NULL;
+    SET_FLAGS(BTRP, PSEUDO);
+    impur[BTRP].algebc = NULL;
+    impur[BTRP].time_val = NULL;
+    impur[BTRP].block_set = IVblock_set;
 
     /*Gold*/
     impur[Au].diff_coeff = Audiff_coeff;

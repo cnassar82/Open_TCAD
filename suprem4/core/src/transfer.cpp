@@ -52,8 +52,8 @@ bool log_interp_species(int imp)
 {
     if (conserved_species(imp) || total_of_active(imp) >= 0) return true;
     // Point defects, carriers, and clusters (strictly positive cm^-3 concentrations):
-    // 0=V, 1=I, 6=N, 7=H, 27=I311, 29=BCLI, 30=PTRP.
-    return imp == 0 || imp == 1 || imp == 6 || imp == 7 || imp == 27 || imp == 29 || imp == 30;
+    // 0=V, 1=I, 6=N, 7=H, 27=I311, 29=BCLI, 30=PTRP, 49=BTRP.
+    return imp == 0 || imp == 1 || imp == 6 || imp == 7 || imp == 27 || imp == 29 || imp == 30 || imp == 49;
 }
 
 std::vector<double> node_volumes(const Mesh &m, bool p1)

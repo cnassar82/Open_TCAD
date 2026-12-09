@@ -110,6 +110,79 @@ double *vprt;		/*the partial of the vacancy diffusivity*/
 
 
 
+/* Three-phase boron interface trapping at Si/SiO2 (mirrors Phosphorus.c P_trap_time):
+ *   Oh & Ward, IEDM 1998, 509 (enhanced Lau model), on when trap.h.0 > 0:
+ *     d sigma/dt = h [ C (1 - (1 - r) sigma/smax) - r (Cmax/smax) sigma ],
+ *     h = trap.h.0 exp(-trap.h.E/kT), r = trap.r.0 exp(+trap.r.E/kT),
+ *     Cmax = trap.cmax.0 exp(-trap.cmax.E/kT).
+ *   Langmuir equilibrium / relaxation form when trap.h.0 == 0:
+ *     sigma_eq = smax * C / (C + ch), ch = trap.ch.0 exp(-trap.ch.E/kT). */
+double b_trap_max = 0.0, b_trap_ch0 = 1.0e17, b_trap_chE = 0.0, b_trap_k = 0.0;
+double b_trap_h0 = 0.0, b_trap_hE = 1.75, b_trap_r0 = 4.0e-3, b_trap_rE = 0.37, b_trap_cmax0 = 3.0e18, b_trap_cmaxE = 1.0;
+
+void B_trap_time( sol, rhsnm, cs )
+int sol;
+double *rhsnm;
+struct call_str *cs;
+{
+    int i, k, bt = imptosol[BTRP];
+    double *L, ch, e, c1, c2 = 0.0, c3 = 0.0, gam;
+    if ( bt < 0 ) return;
+    L = (double *) calloc( nn, sizeof(double) );
+    for ( k = 0; k < bcnum; k++ ) {
+	int m0 = bval[k].mat[0], m1 = bval[k].mat[1];
+	if ( m0 == Si && m1 == SiO2 ) L[bval[k].nx[0]] += bval[k].cpl;
+	else if ( m1 == Si && m0 == SiO2 ) L[bval[k].nx[1]] += bval[k].cpl;
+    }
+    ch = b_trap_ch0 * exp( -b_trap_chE / (kb * cs->temp) );
+    e = b_trap_k > 0.0 ? exp( -b_trap_k * cs->new_del ) : 0.0;
+    if ( cs->type == TR ) c1 = 2.0 / cs->new_del;
+    else if ( cs->type == BE ) c1 = 1.0 / cs->new_del;
+    else {
+	gam = cs->old_del / ( cs->new_del + cs->old_del );
+	c1 = (2.0 - gam) / cs->new_del;
+	c2 = (1.0 / gam) / cs->new_del;
+	c3 = ((1.0 - gam) * (1.0 - gam) / gam) / cs->new_del;
+    }
+    for ( i = 0; i < nn; i++ ) {
+	double C, seq, dseq, s0, sn, ds;
+	if ( L[i] <= 0.0 || nd[i]->mater != Si ) { cs->new[bt][i] = 0.0; continue; }
+	C = cs->new[sol][i] > 0.0 ? cs->new[sol][i] : 0.0;
+	s0 = (cs->type == BDF) ? cs->mid[bt][i] : cs->old[bt][i];
+	if ( b_trap_h0 > 0.0 ) {
+	    double kT = kb * cs->temp, h = b_trap_h0 * exp( -b_trap_hE / kT ), r = b_trap_r0 * exp( b_trap_rE / kT );
+	    double cmax = b_trap_cmax0 * exp( -b_trap_cmaxE / kT ), den, Bk, eb, dt = cs->new_del;
+	    if ( r > 1.0 ) r = 1.0;
+	    den = (1.0 - r) * C + r * cmax;
+	    Bk = h * den / b_trap_max; eb = exp( -Bk * dt );
+	    seq = b_trap_max * C / den;
+	    dseq = b_trap_max * r * cmax / (den * den);
+	    sn = seq + (s0 - seq) * eb;
+	    ds = (1.0 - eb) * dseq + (s0 - seq) * (-dt * eb) * h * (1.0 - r) / b_trap_max;
+	}
+	else {
+	    seq = b_trap_max * C / (C + ch);
+	    dseq = b_trap_max * ch / ((C + ch) * (C + ch));
+	    sn = seq + (s0 - seq) * e;
+	    ds = (1.0 - e) * dseq;
+	}
+	cs->new[bt][i] = sn;
+	a[sol][sol][i] += c1 * L[i] * ds;
+	if ( cs->type == BDF )
+	    rhs[sol][i] -= c1 * L[i] * sn - c2 * L[i] * cs->mid[bt][i] + c3 * L[i] * cs->old[bt][i];
+	else
+	    rhs[sol][i] -= c1 * L[i] * ( sn - cs->old[bt][i] );
+    }
+    for ( rhsnm[sol] = 0.0, i = 0; i < nn; i++ ) rhsnm[sol] += rhs[sol][i] * rhs[sol][i];
+    if ( getenv("SUPREM4_TRAP_DIAG") ) {
+	int nl = 0; double sl = 0, dose = 0, smax = 0;
+	for ( i = 0; i < nn; i++ ) if ( L[i] > 0 && nd[i]->mater == Si ) { nl++; sl += L[i]; dose += L[i] * cs->new[bt][i]; if ( cs->new[bt][i] > smax ) smax = cs->new[bt][i]; }
+	fprintf( stderr, "[btrap] type %d dt %.3g T %.1f bcnum %d Si/SiO2 nodes %d length %.4g cm trapped %.4g per cm (max sigma %.3g) C_h %.3g\n",
+		 cs->type, cs->new_del, cs->temp - 273.15, bcnum, nl, sl, dose, smax, ch );
+    }
+    free( L );
+}
+
 Bboundary( bval )
 struct bound_str *bval;
 {
@@ -405,6 +478,17 @@ struct par_str *param;
 	extern double poly_act_limit[];
 	poly_act_limit[B] = get_float( param, "act.poly" );
     }
+    /* three-phase boron interface trapping at Si/SiO2 (B_trap_time) */
+    if ( is_specified( param, "trap.max" ) ) b_trap_max = get_float( param, "trap.max" );
+    if ( is_specified( param, "trap.ch.0" ) ) b_trap_ch0 = get_float( param, "trap.ch.0" );
+    if ( is_specified( param, "trap.ch.E" ) ) b_trap_chE = get_float( param, "trap.ch.E" );
+    if ( is_specified( param, "trap.k" ) ) b_trap_k = get_float( param, "trap.k" );
+    if ( is_specified( param, "trap.h.0" ) ) b_trap_h0 = get_float( param, "trap.h.0" );
+    if ( is_specified( param, "trap.h.E" ) ) b_trap_hE = get_float( param, "trap.h.E" );
+    if ( is_specified( param, "trap.r.0" ) ) b_trap_r0 = get_float( param, "trap.r.0" );
+    if ( is_specified( param, "trap.r.E" ) ) b_trap_rE = get_float( param, "trap.r.E" );
+    if ( is_specified( param, "trap.cmax.0" ) ) b_trap_cmax0 = get_float( param, "trap.cmax.0" );
+    if ( is_specified( param, "trap.cmax.E" ) ) b_trap_cmaxE = get_float( param, "trap.cmax.E" );
 
     /*deal with the solid solubility numbers*/
     if ( get_bool( param, "ss.clear") && is_specified( param, "ss.clear" )) {

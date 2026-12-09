@@ -59,6 +59,7 @@ typedef double (* PTR_DBLFNC)();
 #define Ga 25		/*p-type tracer to help model miyake*/
 #define BCL 28		/*clustered (immobile, inactive) boron from TED clustering (cm-3)*/
 #define PTRP 30		/*phosphorus trapped at the Si/SiO2 interface (cm-2 on the Si interface nodes; three-phase segregation, 2026-12-01)*/
+#define BTRP 49		/*boron trapped at the Si/SiO2 interface (cm-2 on the Si interface nodes; three-phase segregation)*/
 #define BCLI 29		/*interstitials bound in boron clusters (cm-3; S-dependent buffer, 2026-12-01)*/
 #define I311 27		/*interstitials stored in {311} defects (cm-3; TED source, 2026-12-01)*/
 #ifdef DEVICE

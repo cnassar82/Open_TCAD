@@ -75,6 +75,8 @@ int diffuse( char *par, struct par_str *param )
 	    if ( cl_ac > 0.0 && imptosol[B] != -1 && imptosol[BCL] == -1 ) add_impurity( BCL, 0.0, -1 );
 	    {   extern double p_trap_max;   /* phosphorus trapped at Si/SiO2 (diffuse/Phosphorus.c) */
 		if ( p_trap_max > 0.0 && imptosol[P] != -1 && imptosol[PTRP] == -1 ) add_impurity( PTRP, 0.0, -1 ); }
+	    {   extern double b_trap_max;   /* boron trapped at Si/SiO2 (diffuse/Boron.c) */
+		if ( b_trap_max > 0.0 && imptosol[B] != -1 && imptosol[BTRP] == -1 ) add_impurity( BTRP, 0.0, -1 ); }
 	    {   extern double cl_mmax;   /* interstitials bound in the clusters (S-dependent buffer, diffuse/Interst.c) */
 		if ( cl_ac > 0.0 && cl_mmax > 0.0 && imptosol[BCL] != -1 && imptosol[BCLI] == -1 ) add_impurity( BCLI, 0.0, -1 ); }
 	}
