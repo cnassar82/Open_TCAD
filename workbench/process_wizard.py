@@ -264,7 +264,12 @@ class ProcessWizard:
                         child.configure(state="normal")
             form.field("invert", "Invert mask", "Etch where the mask layer is NOT drawn.",
                        choices=("Off", "On"), default="Off")
-            form.field("bias", "Bias (µm, optional)", "Move each opening edge outward (negative shrinks).")
+            form.field("grow", "Grow (µm, optional)", "Expand drawn mask edges outward per side (or DOE factor {{name=0}}).")
+            form.field("shrink", "Shrink (µm, optional)", "Shrink drawn mask edges inward per side (or DOE factor {{name=0}}).")
+            form.field("shift", "Shift X (µm, optional)", "Shift drawn mask horizontally (+ right, - left; or {{name=0}}).")
+            form.field("shift.left", "Shift left (µm, optional)", "Shift drawn mask left by this distance (or {{name=0}}).")
+            form.field("shift.right", "Shift right (µm, optional)", "Shift drawn mask right by this distance (or {{name=0}}).")
+            form.field("bias", "Opening bias (µm, optional)", "Move each opening edge outward after invert (negative shrinks).")
             form.field("top", "Top Y (µm, optional)", "Upper Y of interior etch boxes (default -5).")
             form.field("bottom", "Bottom Y (µm, optional)", "Lower Y of interior etch boxes (default 1).")
             self.update_preview()
@@ -377,10 +382,11 @@ class ProcessWizard:
                 parts = ["etch", material, f"mask={mask_name}"]
                 if form.get("invert") == "On":
                     parts.append("invert")
-                for opt in ("bias", "top", "bottom"):
+                for opt in ("grow", "shrink", "shift", "shift.left", "shift.right", "bias", "top", "bottom"):
                     if val := form.get(opt):
-                        if numeric_literal(val) is None:
-                            raise ValueError(f"Enter a number for {opt}.")
+                        is_factor = bool(re.fullmatch(r"\{\{[A-Za-z_][A-Za-z_0-9]*=[^}]+\}\}", val))
+                        if not is_factor and numeric_literal(val) is None:
+                            raise ValueError(f"Enter a number or DOE factor ({{{{name=0}}}}) for {opt}.")
                         parts.append(f"{opt}={val}")
                 return " ".join(parts)
             if mode == "polygon":

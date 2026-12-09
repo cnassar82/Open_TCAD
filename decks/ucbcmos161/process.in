@@ -51,7 +51,7 @@
 #| - **Spacers** (App. B 34–35): 4250 Å TEOS etched to endpoint, which clears the gate oxide over
 #|   source and drain. **Flow end**: TiSi₂ (App. B 42); PSG, contacts and metal are not simulated.
 option quiet
-method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02
+method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=6000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # calibrated model set (calibrated_2026.mod)
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
