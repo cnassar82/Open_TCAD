@@ -1620,6 +1620,13 @@ int DDMSolverBase::solve_iv_trace()
         slope = atan(Rload);
       }
 
+      if (std::abs(I) < 1e-9 * PhysicalUnit::A && Rload_new < 0.0)
+      {
+        // Off-state leakage noise can momentarily make dI/dV negative without a real turning point.
+        Rload_new = std::abs(Rload_new);
+        slope_new = atan(Rload_new);
+      }
+
       /*
       MESSAGE<<"I="<<std::abs(I)/PhysicalUnit::A << " " <<"V="<< std::abs(Potential) <<std::endl;
       RECORD();
@@ -1652,10 +1659,8 @@ int DDMSolverBase::solve_iv_trace()
       }
     }
 
-    // ok, update solutions
-    this->post_solve_process();
-
-    //resolve turning point
+    //resolve turning point before committing solution so sharp knees can cleanly halve VStep
+    bool flip_vstep = false;
     if(Rload*Rload_new<0) //the sign is changed
     {
       PetscScalar chord = (bc_trace->ext_circuit()->potential()-bc_trace->ext_circuit()->potential_old())/
@@ -1667,7 +1672,7 @@ int DDMSolverBase::solve_iv_trace()
           ((slope_chord*slope>0 && fabs(slope_chord)>fabs(slope)) || (slope_chord*slope_new>0 && fabs(slope_chord)>fabs(slope_new))))
       {
         //MESSAGE<<"vertical turning point"<<std::endl;
-        VStep = - VStep;
+        flip_vstep = true;
       }
       //for horizontal turning point
       else if(fabs(slope)<30*degree && fabs(slope_new)<30*degree &&
@@ -1677,10 +1682,19 @@ int DDMSolverBase::solve_iv_trace()
       }
       else
       {
-        MESSAGE<<"Trace Internal Error"<<std::endl; RECORD();
-        genius_error();
+        MESSAGE<<"Trace slope sign changed sharply, do recovery...\n\n"; RECORD();
+        this->diverged_recovery();
+        V -= VStep;
+        VStep /= 2;
+        Potential = 0.0;
+        continue;
       }
     }
+
+    // ok, update solutions
+    this->post_solve_process();
+    if (flip_vstep)
+      VStep = -VStep;
 
     VStep *= VStepFactor;
 
@@ -1694,17 +1708,21 @@ int DDMSolverBase::solve_iv_trace()
     r     = r_new;
 
 
-    // limit the VStep
+    // limit the VStep so neither |dV_dev| nor |dI| exceeds VStepMax / IStepMax
     {
-      /*
-      double theta = atan(dI_dV);
-      if( std::abs(VStep)*cos(theta)*cos(theta) > SolverSpecify::VStepMax )
+      const double denom = 1.0 + std::abs(Rload * dI_dV);
+      if (SolverSpecify::VStepMax > 0.0)
       {
-        MESSAGE<<"VStep="<<VStep<<std::endl; RECORD();
-        VStep = std::sign(VStep)*SolverSpecify::VStepMax/cos(theta)/cos(theta);
+        const double max_vstep = SolverSpecify::VStepMax * denom;
+        if (std::abs(VStep) > max_vstep)
+          VStep = (VStep >= 0.0 ? 1.0 : -1.0) * max_vstep;
       }
-      MESSAGE<<"VStep="<<VStep<<std::endl; RECORD();
-     */
+      if (SolverSpecify::IStepMax > 0.0 && std::abs(dI_dV) > 1e-30)
+      {
+        const double max_vstep_i = SolverSpecify::IStepMax * denom / std::abs(dI_dV);
+        if (std::abs(VStep) > max_vstep_i)
+          VStep = (VStep >= 0.0 ? 1.0 : -1.0) * max_vstep_i;
+      }
     }
 
     first_step=0;
