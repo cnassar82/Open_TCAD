@@ -1680,7 +1680,7 @@ int DDMSolverBase::solve_iv_trace()
       {
         //MESSAGE<<"horizontal turning point"<<std::endl;
       }
-      else
+      else if (std::abs(VStep) > 1e-3 * PhysicalUnit::V && std::abs(I) >= 1e-8 * PhysicalUnit::A)
       {
         MESSAGE<<"Trace slope sign changed sharply, do recovery...\n\n"; RECORD();
         this->diverged_recovery();
@@ -1688,6 +1688,11 @@ int DDMSolverBase::solve_iv_trace()
         VStep /= 2;
         Potential = 0.0;
         continue;
+      }
+      else
+      {
+        Rload_new = std::abs(Rload_new);
+        slope_new = atan(Rload_new);
       }
     }
 
