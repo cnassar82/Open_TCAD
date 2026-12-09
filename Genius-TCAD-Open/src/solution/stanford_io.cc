@@ -941,6 +941,10 @@ void STIFIO::write (const std::string& filename)
     region->get_variable_data("Nd", POINT_CENTER, region_solution_map[region->name()]["Nd"]) ;
     region->get_variable_data("mole_x", POINT_CENTER, region_solution_map[region->name()]["mole_x"]);
     region->get_variable_data("mole_y", POINT_CENTER, region_solution_map[region->name()]["mole_y"]);
+    region->get_variable_data("potential", POINT_CENTER, region_solution_map[region->name()]["potential"]);
+    region->get_variable_data("electron", POINT_CENTER, region_solution_map[region->name()]["electron"]);
+    region->get_variable_data("hole", POINT_CENTER, region_solution_map[region->name()]["hole"]);
+    region->get_variable_data("impact_ionization", POINT_CENTER, region_solution_map[region->name()]["impact_ionization"]);
   }
 
 
@@ -1103,15 +1107,23 @@ void STIFIO::write (const std::string& filename)
     }
 
     StanfordTIF::SolHead_t & sol_head = tif_writer->sol_head();
-    sol_head.sol_num = 4;
+    sol_head.sol_num = 8;
     sol_head.sol_name_array.push_back("Net");
     sol_head.sol_name_array.push_back("Total");
     sol_head.sol_name_array.push_back("mole_x");
     sol_head.sol_name_array.push_back("mole_y");
+    sol_head.sol_name_array.push_back("Potential");
+    sol_head.sol_name_array.push_back("Electron");
+    sol_head.sol_name_array.push_back("Hole");
+    sol_head.sol_name_array.push_back("ImpactIonization");
     sol_head.sol_unit_array.push_back("cm^-3");
     sol_head.sol_unit_array.push_back("cm^-3");
     sol_head.sol_unit_array.push_back("1");
     sol_head.sol_unit_array.push_back("1");
+    sol_head.sol_unit_array.push_back("V");
+    sol_head.sol_unit_array.push_back("cm^-3");
+    sol_head.sol_unit_array.push_back("cm^-3");
+    sol_head.sol_unit_array.push_back("cm^-3/s");
 
     for(unsigned int r=0; r<system.n_regions(); r++)
     {
@@ -1123,6 +1135,10 @@ void STIFIO::write (const std::string& filename)
       const std::vector<PetscScalar> & nd = region_solution_map[region->name()]["Nd"];
       const std::vector<PetscScalar> & mx = region_solution_map[region->name()]["mole_x"];
       const std::vector<PetscScalar> & my = region_solution_map[region->name()]["mole_y"];
+      const std::vector<PetscScalar> & psi = region_solution_map[region->name()]["potential"];
+      const std::vector<PetscScalar> & elec = region_solution_map[region->name()]["electron"];
+      const std::vector<PetscScalar> & hole = region_solution_map[region->name()]["hole"];
+      const std::vector<PetscScalar> & ii = region_solution_map[region->name()]["impact_ionization"];
 
       for(unsigned int n=0; n<nodes.size(); ++n)
       {
@@ -1133,6 +1149,10 @@ void STIFIO::write (const std::string& filename)
         sol.data_array.push_back(nd[n]+na[n]);
         sol.data_array.push_back(mx[n]);
         sol.data_array.push_back(my[n]);
+        sol.data_array.push_back(n < psi.size() ? psi[n] : 0.0);
+        sol.data_array.push_back(n < elec.size() ? elec[n] : 0.0);
+        sol.data_array.push_back(n < hole.size() ? hole[n] : 0.0);
+        sol.data_array.push_back(n < ii.size() ? ii[n] : 0.0);
 
         tif_writer->sol_data_array().push_back(sol);
       }
