@@ -121,6 +121,8 @@ Double-click any `.str` or `.vtu` file in **Run results → Output Files** to op
 
 - Switch between materials, net doping, individual dopants, electrostatic potential, electric field, and carrier densities.
 - Adjust Y-axis stretch, zoom into gate/spacer regions, overlay the triangular mesh, extract 1D line cuts to PNG or CSV, and measure layer thicknesses interactively.
+- In a line profile window, **Overlay CSV…** adds measured or literature profiles (for example an example's `reference/csv/*.csv`). The first column is depth and every other column is one series. On a vertical cut, **overlay x shift** starts at the point where the cut enters silicon, so depths measured below the silicon surface line up.
+- The viewer also opens electrical results: a Genius `.dat` table, a CSV/TSV table, or a whole workbench test (`*.measurement.json`, with all of its curves). Select one in **Output Files** and press **Structure viewer**, or use **Open**. Choose the X and Y terminals and **Log |Y|**. Set the device width to scale 2D currents (A/µm) to a real device. Use **Overlay CSV…** to compare measured I-V curves.
 
 ## Settings
 

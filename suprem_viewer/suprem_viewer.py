@@ -1176,6 +1176,129 @@ def save_line_profile_csv(
             writer.writerow([distance, x, y, value])
 
 
+# --- Electrical results and CSV overlays -------------------------------------
+#
+# The viewer also plots electrical results: a Genius gnuplot table (.dat), a CSV
+# or TSV table, or a workbench test (*.measurement.json, all of its curves). Any
+# CSV (a measured curve or doping profile, e.g. decks/<flow>/reference/csv) can
+# be overlaid on those plots and on a line profile: its first column is x, each
+# other column one overlaid series.
+
+CURVE_SUFFIXES = {".dat", ".csv", ".tsv"}
+OVERLAY_COLOURS = ("#111111", "#b43a62", "#2f7d32", "#7a4fb5", "#c77700", "#00838f")
+
+
+def is_curve_file(path: str | Path) -> bool:
+    path = Path(path)
+    return path.suffix.lower() in CURVE_SUFFIXES or path.name.endswith(".measurement.json")
+
+
+def _workbench_module(name: str):
+    """A module of the workbench (curves, electrical): the one table reader for both programs."""
+    import importlib
+
+    workbench = Path(__file__).resolve().parent.parent / "workbench"
+    if str(workbench) not in sys.path:
+        sys.path.append(str(workbench))
+    return importlib.import_module(name)
+
+
+def terminal_column(name: str) -> str:
+    """I(drain[drain_to_region_1]) [A] -> I(drain) [A]: one column per terminal."""
+    import re
+
+    return re.sub(r"\(([^()\[\]]+)\[[^\]]*\]\)", r"(\1)", name)
+
+
+@dataclass
+class CurveSource:
+    label: str
+    columns: list[str]
+    data: list
+    y: str | None = None          # the test's own Y column for this curve (a Gummel plot: IC, IB)
+
+
+def load_curve_sources(path: str | Path) -> tuple[list[CurveSource], tuple[str, str] | None]:
+    """The curves of a table or a workbench test, and the test's (X, Y) columns."""
+    path = Path(path)
+    read_table = _workbench_module("curves").read_table
+    if path.name.endswith(".measurement.json"):
+        import json
+
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        sources = []
+        for curve in meta.get("curves", []):
+            table = path.parent / curve["file"]
+            if table.is_file():
+                columns, data = read_table(table)
+                sources.append(CurveSource(curve.get("name", table.stem), columns, data, curve.get("y")))
+        if not sources:
+            raise ValueError(f"{path.name}: none of its curve files exist yet (has the test run?).")
+        return sources, (meta.get("x"), meta.get("y"))
+    columns, data = read_table(path)
+    return [CurveSource(path.stem, columns, data)], None
+
+
+def curve_column_names(sources: list[CurveSource]) -> list[str]:
+    """Terminal-level column names present in any of the sources, in table order."""
+    names: list[str] = []
+    for source in sources:
+        for column in source.columns:
+            name = terminal_column(column)
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def curve_values(source: CurveSource, name: str) -> np.ndarray | None:
+    """A terminal column of one curve (summed over its boundaries); None if the table lacks it."""
+    electrical = _workbench_module("electrical")
+    try:
+        return np.asarray(electrical.table_column(source.columns, source.data, name), dtype=float)
+    except ValueError:
+        return None
+
+
+def read_overlay_csv(path: str | Path) -> list[tuple[str, str, str, np.ndarray, np.ndarray]]:
+    """(label, x name, y name, x, y) per series: the first column against each other column."""
+    path = Path(path)
+    columns, data = _workbench_module("curves").read_table(path)
+    x = np.asarray(data[0], dtype=float)
+    series = []
+    for index in range(1, len(columns)):
+        label = path.stem if len(columns) == 2 else f"{path.stem} · {columns[index]}"
+        series.append((label, columns[0], columns[index], x, np.asarray(data[index], dtype=float)))
+    return series
+
+
+def reference_csv_dir(path: str | Path) -> Path | None:
+    """The nearest reference/csv folder above a result (a deck's measured data)."""
+    for folder in Path(path).resolve().parents:
+        if (folder / "reference" / "csv").is_dir():
+            return folder / "reference" / "csv"
+    return None
+
+
+def overlay_profile_values(values: np.ndarray, log10: bool, abs_first: bool) -> np.ndarray:
+    """An overlaid profile on the line profile's scale (transform_values for measured data)."""
+    values = np.asarray(values, dtype=float)
+    if log10:
+        return np.log10(np.maximum(np.abs(values), 1.0))
+    return np.abs(values) if abs_first else values
+
+
+def silicon_start_distance(
+    structure: SupremStructure, x0: float, y0: float, x1: float, y1: float
+) -> float | None:
+    """Distance along a vertical cut to the silicon surface: depth 0 of a measured profile."""
+    if abs(x1 - x0) > 1e-9 or y1 <= y0:
+        return None
+    tops = [row["top_y_um"] for row in material_thickness_rows(structure, [x0])
+            if row["material_id"] == 3 or str(row["material"]).casefold() == "silicon"]
+    tops = [top for top in tops if y0 - 1e-9 <= top <= y1]
+    return min(tops) - y0 if tops else None
+
+
 def _merged_intervals(
     intervals: list[tuple[float, float]], tolerance: float = 1e-9
 ) -> list[tuple[float, float]]:
@@ -1626,6 +1749,174 @@ def _tk_figure_canvas(figure, master):
     return canvas
 
 
+def _add_overlay_controls(parent, window, px, start_dir, on_change, status=None):
+    """Overlay CSV... / Clear overlays buttons; returns the list of overlaid series."""
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    overlays: list[tuple[str, str, str, np.ndarray, np.ndarray]] = []
+    last = {"dir": str(start_dir) if start_dir else str(Path.cwd())}
+
+    def add():
+        chosen = filedialog.askopenfilenames(
+            parent=window, title="Overlay CSV", initialdir=last["dir"],
+            filetypes=[("Tables", "*.csv *.tsv *.dat *.txt"), ("All files", "*.*")])
+        for name in chosen:
+            try:
+                overlays.extend(read_overlay_csv(name))
+            except (OSError, ValueError) as exc:
+                messagebox.showerror("Overlay CSV", f"{Path(name).name}: {exc}", parent=window)
+            last["dir"] = str(Path(name).parent)
+        if chosen:
+            on_change()
+
+    def clear():
+        overlays.clear()
+        on_change()
+
+    ttk.Button(parent, text="Overlay CSV…", command=add).pack(side=tk.LEFT, padx=px(8, 0))
+    ttk.Button(parent, text="Clear overlays", command=clear).pack(side=tk.LEFT, padx=px(4, 0))
+    return overlays
+
+
+def build_curve_window(window, path: str | Path, px, fit_window, background=None) -> None:
+    """Plot an electrical result (Genius .dat, CSV/TSV, or a *.measurement.json test) in `window`."""
+    import tkinter as tk
+    from tkinter import filedialog, ttk
+
+    from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
+    from matplotlib.figure import Figure
+
+    path = Path(path)
+    sources, preferred = load_curve_sources(path)
+    names = curve_column_names(sources)
+    per_curve = any(source.y for source in sources)
+    TEST_Y = "Each curve's own (from the test)"
+    y_names = ([TEST_Y] if per_curve else []) + names
+    window.title(f"Electrical result - {path.name}")
+    fit_window(window, 1000, 700)
+
+    controls = ttk.Frame(window, padding=px(8, 8, 8, 4))
+    controls.pack(side=tk.TOP, fill=tk.X)
+    overlay_row = ttk.Frame(window, padding=px(8, 0, 8, 6))
+    overlay_row.pack(side=tk.TOP, fill=tk.X)
+    x_var, y_var = tk.StringVar(), tk.StringVar()
+    log_var, abs_x_var = tk.BooleanVar(value=False), tk.BooleanVar(value=False)
+    width_var = tk.StringVar(value="1")
+    status = tk.StringVar()
+
+    def default_axes():
+        x, y = (preferred or (None, None))
+        if x not in names:
+            # the swept terminal voltage, then its current
+            x = next((n for n in names if n.startswith("Vapp(")
+                      and len(set(curve_values(sources[0], n) if curve_values(sources[0], n) is not None
+                                  else [])) > 1), names[0])
+        if per_curve:
+            y = TEST_Y
+        elif y not in names:
+            current = "I(" + x.split("(", 1)[1] if x.startswith("Vapp(") else None
+            y = current if current in names else names[min(1, len(names) - 1)]
+        return x, y
+
+    x0, y0 = default_axes()
+    x_var.set(x0)
+    y_var.set(y0)
+    ttk.Label(controls, text="X").pack(side=tk.LEFT)
+    x_box = ttk.Combobox(controls, textvariable=x_var, values=names, state="readonly", width=28)
+    x_box.pack(side=tk.LEFT, padx=px(4, 10))
+    ttk.Label(controls, text="Y").pack(side=tk.LEFT)
+    y_box = ttk.Combobox(controls, textvariable=y_var, values=y_names, state="readonly", width=30)
+    y_box.pack(side=tk.LEFT, padx=px(4, 10))
+    ttk.Checkbutton(controls, text="Log |Y|", variable=log_var).pack(side=tk.LEFT)
+    ttk.Checkbutton(controls, text="|X|", variable=abs_x_var).pack(side=tk.LEFT, padx=px(6, 0))
+    ttk.Label(overlay_row, text="Device width (µm, scales simulated currents)").pack(side=tk.LEFT)
+    width_entry = ttk.Entry(overlay_row, textvariable=width_var, width=8)
+    width_entry.pack(side=tk.LEFT, padx=px(4, 0))
+
+    fig = Figure(figsize=(8, 5), dpi=100, layout="constrained")
+    ax = fig.add_subplot(111)
+    canvas = _tk_figure_canvas(fig, window)
+    toolbar = NavigationToolbar2Tk(canvas, window, pack_toolbar=False)
+    toolbar.update()
+    ttk.Label(window, textvariable=status, padding=px(8, 2)).pack(side=tk.BOTTOM, fill=tk.X)
+    toolbar.pack(side=tk.BOTTOM, fill=tk.X)
+    if background:
+        _match_toolbar(toolbar, background)
+    canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+
+    def render(*_):
+        try:
+            width = float(width_var.get())
+        except ValueError:
+            status.set("Device width must be a number.")
+            return
+        x_name, y_name = x_var.get(), y_var.get()
+        ax.clear()
+        drawn = 0
+        styles = ("-", "--", "-.", ":")
+        for index, source in enumerate(sources):
+            column = source.y if y_name == TEST_Y else y_name
+            xs, ys = curve_values(source, x_name), curve_values(source, column) if column else None
+            if xs is None or ys is None:
+                continue
+            if column.casefold().startswith(("i(", "ie(", "ih(")):
+                ys = ys * width
+            xs = np.abs(xs) if abs_x_var.get() else xs
+            ys = np.abs(ys) if log_var.get() else ys
+            label = source.label if y_name == TEST_Y or len(sources) > 1 else terminal_column(column)
+            ax.plot(xs, ys, lw=1.6, ls=styles[(index // 10) % 4], label=f"Simulated · {label}")
+            drawn += 1
+        for index, (label, _, _, xs, ys) in enumerate(overlays):
+            xs = np.abs(xs) if abs_x_var.get() else xs
+            ys = np.abs(ys) if log_var.get() else ys
+            ax.plot(xs, ys, ls="none", marker="o", ms=4, mfc="none",
+                    color=OVERLAY_COLOURS[index % len(OVERLAY_COLOURS)], label=label)
+        if log_var.get():
+            ax.set_yscale("log", nonpositive="mask")
+        y_label = "Y (each curve's test column)" if y_name == TEST_Y else y_name
+        ax.set_xlabel(f"|{x_name}|" if abs_x_var.get() else x_name)
+        ax.set_ylabel(f"|{y_label}|" if log_var.get() else y_label)
+        ax.set_title(path.name, loc="left")
+        ax.grid(True, alpha=0.3, which="both")
+        if drawn + len(overlays) > 1:
+            ax.legend(fontsize=8)
+        status.set(f"{drawn} simulated curve(s), {len(overlays)} overlaid series"
+                   + (f"; currents × {width:g} µm" if width != 1 else ""))
+        canvas.draw_idle()
+        toolbar.update()
+
+    overlays = _add_overlay_controls(overlay_row, window, px, reference_csv_dir(path) or path.parent, render)
+
+    def save_png():
+        filename = filedialog.asksaveasfilename(parent=window, defaultextension=".png",
+                                                filetypes=[("PNG image", "*.png"), ("All files", "*.*")])
+        if filename:
+            fig.savefig(filename, dpi=180)
+
+    ttk.Button(overlay_row, text="Save PNG", command=save_png).pack(side=tk.RIGHT)
+    for widget in (x_box, y_box):
+        widget.bind("<<ComboboxSelected>>", render)
+    width_entry.bind("<Return>", render)
+    width_entry.bind("<FocusOut>", render)
+    log_var.trace_add("write", render)
+    abs_x_var.trace_add("write", render)
+    render()
+
+
+def launch_curves(path: str | Path) -> None:
+    """The viewer for an electrical result on its own (suprem_viewer.py result.dat)."""
+    import tkinter as tk
+
+    import matplotlib
+
+    matplotlib.use("TkAgg")
+    root = tk.Tk()
+    px, fit_window = _apply_viewer_theme(root)
+    build_curve_window(root, path, px, fit_window, root.cget("background"))
+    root.mainloop()
+
+
 def launch_gui(
     path: str | Path | None = None,
     initial_vmin: float | None = None,
@@ -1645,13 +1936,18 @@ def launch_gui(
     import matplotlib.tri as mtri
 
     structure_filetypes = [
+        ("Structures and electrical results", "*.str *.vtu *.tif *.dat *.csv *.tsv *.measurement.json"),
         ("TCAD structures", "*.str *.vtu *.tif"),
+        ("Electrical results (Genius .dat, CSV, workbench test)", "*.dat *.csv *.tsv *.measurement.json"),
         ("SUPREM structure", "*.str"),
         ("VTK unstructured grid", "*.vtu"),
         ("Medici/Genius TIF", "*.tif"),
         ("All files", "*.*"),
     ]
 
+    if path is not None and is_curve_file(path):
+        launch_curves(path)
+        return
     root = tk.Tk()
     px, fit_window = _apply_viewer_theme(root)
     fit_window(root, 1280, 900)
@@ -1669,6 +1965,11 @@ def launch_gui(
             root.destroy()
             return
         path = Path(chosen)
+        if is_curve_file(path):
+            build_curve_window(root, path, px, fit_window, root.cget("background"))
+            root.deiconify()
+            root.mainloop()
+            return
         root.deiconify()
 
     structure = read_structure(path)
@@ -1925,6 +2226,15 @@ def launch_gui(
         )
         if not chosen:
             return
+        if is_curve_file(chosen):
+            last_dir = str(Path(chosen).parent)
+            window = tk.Toplevel(root)
+            try:
+                build_curve_window(window, chosen, px, fit_window, root.cget("background"))
+            except Exception as exc:
+                window.destroy()
+                messagebox.showerror("Open Electrical Result Failed", str(exc), parent=root)
+            return
         try:
             new_structure = read_structure(chosen)
         except Exception as exc:
@@ -2001,13 +2311,33 @@ def launch_gui(
         profile_controls.pack(side=tk.TOP, fill=tk.X)
         profile_fig = Figure(figsize=(8, 5), dpi=100, layout="constrained")
         profile_ax = profile_fig.add_subplot(111)
-        profile_ax.scatter(distances[finite], values[finite], s=18)
-        profile_ax.plot(distances[finite], values[finite], linewidth=0.8, alpha=0.6)
-        profile_ax.set_title(f"{structure.path.name}: {title_field} line profile")
-        profile_ax.set_xlabel("distance along line [um]")
-        profile_ax.set_ylabel(title_field)
-        profile_ax.grid(True, alpha=0.3)
         profile_canvas = _tk_figure_canvas(profile_fig, profile)
+        overlay_log, overlay_abs = log_var.get(), abs_var.get()
+        silicon = silicon_start_distance(structure, x0, y0, x1, y1)
+        # measured profiles are depths below the silicon surface: shift them to where the cut enters silicon
+        shift_var = tk.StringVar(value=f"{silicon:.6g}" if silicon is not None else "0")
+
+        def draw_profile(*_):
+            try:
+                shift = float(shift_var.get())
+            except ValueError:
+                status.set("The overlay x shift must be a number.")
+                return
+            profile_ax.clear()
+            profile_ax.scatter(distances[finite], values[finite], s=18)
+            profile_ax.plot(distances[finite], values[finite], linewidth=0.8, alpha=0.6,
+                            label=structure.path.name)
+            for index, (label, _, _, ox, oy) in enumerate(overlays):
+                profile_ax.plot(ox + shift, overlay_profile_values(oy, overlay_log, overlay_abs),
+                                ls="none", marker="o", ms=4, mfc="none",
+                                color=OVERLAY_COLOURS[index % len(OVERLAY_COLOURS)], label=label)
+            profile_ax.set_title(f"{structure.path.name}: {title_field} line profile")
+            profile_ax.set_xlabel("distance along line [um]")
+            profile_ax.set_ylabel(title_field)
+            profile_ax.grid(True, alpha=0.3)
+            if overlays:
+                profile_ax.legend(fontsize=8)
+            profile_canvas.draw_idle()
         profile_toolbar = NavigationToolbar2Tk(profile_canvas, profile, pack_toolbar=False)
         profile_toolbar.update()
         profile_toolbar.pack(side=tk.BOTTOM, fill=tk.X)
@@ -2038,6 +2368,15 @@ def launch_gui(
         ttk.Button(profile_controls, text="Save CSV", command=save_profile_csv).pack(
             side=tk.LEFT, padx=px(8, 0)
         )
+        overlays = _add_overlay_controls(profile_controls, profile, px,
+                                         reference_csv_dir(structure.path) or structure.path.parent,
+                                         draw_profile)
+        ttk.Label(profile_controls, text="overlay x shift (µm)").pack(side=tk.LEFT, padx=px(10, 4))
+        shift_entry = ttk.Entry(profile_controls, textvariable=shift_var, width=8)
+        shift_entry.pack(side=tk.LEFT)
+        shift_entry.bind("<Return>", draw_profile)
+        shift_entry.bind("<FocusOut>", draw_profile)
+        draw_profile()
         status.set(
             f"Line profile: {np.count_nonzero(finite)} finite samples of {samples}."
         )
@@ -2175,7 +2514,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "structure",
         nargs="?",
         default=None,
-        help="SUPREM .str, TIF .tif, or VTK .vtu structure file (opens file dialog if omitted)",
+        help="SUPREM .str, TIF .tif, or VTK .vtu structure file, or an electrical result "
+             "(Genius .dat, CSV/TSV, *.measurement.json); opens a file dialog if omitted",
     )
     parser.add_argument(
         "--initial-dir",

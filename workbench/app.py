@@ -2059,7 +2059,8 @@ class Workbench:
         directory = self.directory()
         if chosen and directory is not None:
             candidate = directory / chosen[0]
-            if candidate.is_file() and candidate.suffix.lower() in (MESH_FILES | {".tif"}):
+            if candidate.is_file() and (candidate.suffix.lower() in (MESH_FILES | {".tif", ".dat", ".csv", ".tsv"})
+                                        or candidate.name.endswith(".measurement.json")):
                 self.launch([sys.executable, str(VIEWER), str(candidate)])
                 return
         initial_dir = directory if directory is not None else (self.path.parent if self.path else PROJECTS)
