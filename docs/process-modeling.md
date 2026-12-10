@@ -13,7 +13,7 @@ SUPREM-IV decks are plain text files executed line by line:
 ## Mesh and Geometry Core
 
 - **Initial grid:** `line x loc=... spac=... tag=...`, `line y ...`, and `region silicon xlo=... xhi=... ylo=... yhi=...` create the initial 2D tensor grid.
-- **Geometry core:** Enabled by default (`SUPREM4_GEOMETRY_CORE=1`). Deposition, etching, planarization, and oxidation update an exact B-rep material polygon model and rebuild/adapt the solver triangulation with **CDT** and **Mmg2d**.
+- **Geometry core:** Always on. Deposition, etching, planarization, and oxidation update an exact B-rep material polygon model and rebuild/adapt the solver triangulation with **CDT** and **Mmg2d**.
 - **Adaptive remeshing:** `regrid` and `remesh` adapt mesh resolution to doping gradients or material interfaces.
 - **Mesh point budget (`method max.points=N` / `method max.nodes=N`):** Limits 2D mesh growth during long CMOS flows via material-aware Mmg2d coarsening, guarded by strict dopant-inventory ($\le 10^{-3}$) and silicon-area ($\le 0.1\%$) conservation checks. Setting `max.points=0` disables the cap.
 - **Thin-film layering:** Before each non-oxidizing diffusion, thin dielectric layers (such as gate oxide) are refined to at least `SUPREM4_THIN_FILM_LAYERS` (default `4`) element layers to prevent numerical dopant leakage across the gate dielectric.

@@ -33,6 +33,7 @@
 #include "poly.h"
 #include "process_surface.h"
 #include "matrix.h"
+extern int geometry_core_on(void);   /* oxide/geometry_core.c */
 
 /* Boundary subdivisions alone do not constrain interior elements.  A size
  * queue drives conforming longest-edge bisection of the new film, with an
@@ -300,9 +301,8 @@ struct par_str *param;
      * string deposit triangulated the region under the line itself and failed on
      * post-etch surfaces ("Region has malformed boundary", RIT resist masks). */
     {
-        const char *core_on = getenv("SUPREM4_GEOMETRY_CORE");
         static int planar_depth = 0;
-        if (sfile && mode == TWOD && planar_depth == 0 && core_on && *core_on && strcmp(core_on, "0") != 0 &&
+        if (sfile && mode == TWOD && planar_depth == 0 && geometry_core_on() &&
             suprem_option("SUPREM4_PLANAR_DEPOSIT")) {
             struct line *ln = NULL, *sf = NULL;
             int nl = string_offset(sfile, &ln), ns = find_surf(&sf), i, j;
@@ -547,8 +547,7 @@ film_built:
     {   /* the geometry core rebuilds the new film in layers (its region, material, thickness, divisions) */
 	extern void suprem_core_set_param(const char *, double) __attribute__((weak));
 	extern int geometry_core_after_geometry(const char *);
-	const char *core_on = getenv("SUPREM4_GEOMETRY_CORE");
-	if (suprem_core_set_param && !sfile && core_on && *core_on && strcmp(core_on, "0") != 0) {
+	if (suprem_core_set_param && !sfile && geometry_core_on()) {
 	    suprem_core_set_param("deposit_region", (double)r);
 	    suprem_core_set_param("deposit_material", (double)mater);
 	    suprem_core_set_param("deposit_layers", (double)ndiv);

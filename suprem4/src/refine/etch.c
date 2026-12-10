@@ -386,7 +386,7 @@ user_etch( par, param)
 	rect[0] = rx; rect[1] = ry;
 	fprintf(stderr, "[cmp] polishing to y = %.5f um%s\n", yplane * 1e4, have_stop ? " (stop material top, less the over-polish loss)" : "");
 	if ( geometry_core_polygon_etch( rect, 4, -1 ) < 0 ) {
-	    fprintf(stderr, "ERROR: cmp failed or needs the geometry core (SUPREM4_GEOMETRY_CORE=1)\n");
+	    fprintf(stderr, "ERROR: cmp failed or needs the geometry core (a build without it)\n");
 	    return(-1);
 	}
     }
@@ -400,7 +400,7 @@ user_etch( par, param)
 	    return(-1);
 	}
 	if ( geometry_core_isotropic_etch( mater, thick ) < 0 ) {
-	    fprintf(stderr, "ERROR: isotropic etch failed or needs the geometry core (SUPREM4_GEOMETRY_CORE=1)\n");
+	    fprintf(stderr, "ERROR: isotropic etch failed or needs the geometry core (a build without it)\n");
 	    return(-1);
 	}
     }

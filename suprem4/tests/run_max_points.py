@@ -14,7 +14,6 @@ def run_deck(binary: Path, data: Path, work: Path, name: str, deck: str):
     log_path = work / f"{name}.log"
     in_path.write_text(deck)
     env = os.environ.copy()
-    env["SUPREM4_GEOMETRY_CORE"] = "1"
     env.pop("SUPREM4_MAX_POINTS", None)
     for k, fn in [
         ("KEYFILE", "suprem.uk"),

@@ -1,10 +1,9 @@
 /*
  * Geometry core hook (M0 WP6, suprem4/doc/plan_m0_geometry_core.md).
  *
- * Active only when the environment variable SUPREM4_GEOMETRY_CORE is set
- * (and not "0") AND the executable was linked with the core library
- * (build_native64.py --geometry-core); otherwise this is a no-op, so builds
- * and runs without it are unchanged.
+ * Always active when the executable was linked with the core library
+ * (build_native64.py, the default); in a build without it (--no-geometry-core,
+ * --legacy) this is a no-op.
  *
  * While active the core owns the topology: oxgrow skips SUPREM's DetectLoop,
  * grid_add and ChooseKillNodes; SUPREM still moves the points inside its
@@ -111,11 +110,19 @@ double prof_now(void)
     return ts.tv_sec + 1e-9 * ts.tv_nsec;
 }
 
+/* The geometry core is always on when the build has it (2026-12-10).  SUPREM4_GEOMETRY_CORE is no
+ * longer read: the legacy mesh path it switched off was unmaintained (implants crashed in
+ * find_surf).  Only a build without the core (build_native64.py --no-geometry-core / --legacy,
+ * the pre-core reference) runs the legacy path. */
+int geometry_core_on(void)
+{
+    return suprem_core_oxidation_check != NULL;
+}
+
 int geometry_core_enabled(void)
 {
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     const char *all = getenv("SUPREM4_CORE_ALL_MODELS");
-    if (mode != TWOD || !(e && *e && strcmp(e, "0") != 0)) return 0;
+    if (mode != TWOD || !geometry_core_on()) return 0;
     /* Only the oxidation models the core was validated for (M0: compress,
      * viscous).  Under the vertical model it replaced SUPREM's grid_add and
      * node removal unvalidated and changed the RIT devices (Vt by 60-90 mV,
@@ -152,7 +159,6 @@ int geometry_core_step(void)
 
     if (!geometry_core_enabled()) return 0;
     if (!suprem_core_oxidation_check) {
-	if (!warned++) fprintf(stderr, "[geometry-core] SUPREM4_GEOMETRY_CORE is set but this build has no geometry core\n");
 	return 0;
     }
     dir = getenv("SUPREM4_CORE_TMP");
@@ -382,11 +388,10 @@ int geometry_core_after_geometry(const char *what)
 {
     static int calls = 0;
     char in[1024], out[1024], msg[4096];
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     const char *dir;
     int rc;
 
-    if (!(e && *e && strcmp(e, "0") != 0)) return 0;
+    if (!geometry_core_on()) return 0;
     /* (2026-12-02, audit C2) deposit.c sets the film's metadata for this call; when the call is
      * skipped it must not reach a later, unrelated geometry call */
     if (env_double("SUPREM4_CORE_ETCH_DEPOSIT", 1) == 0 || !suprem_core_geometry_check || nn == 0 || ne == 0) {
@@ -442,8 +447,7 @@ static double rg_hmax = 0.5, rg_scale = 1.0, rg_decades = 0.25, rg_hgrad = 1.3, 
  * diffusions (>= 30 min; flat profiles coarsen by up to 2x). */
 void geometry_core_auto_regrid(const char *why, double coarsen)
 {
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
-    if (mode != TWOD || !(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
+    if (mode != TWOD || !geometry_core_on() || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     regrid_now(coarsen, why);
 }
 /* Material-aware regrid after thin-film barrier layering: replaces the legacy
@@ -452,17 +456,15 @@ void geometry_core_auto_regrid(const char *why, double coarsen)
  * smoothly graded silicon triangles. */
 void geometry_core_thin_film_regrid(void)
 {
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
-    if (mode != TWOD || !(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_AUTO_REGRID")) return;
+    if (mode != TWOD || !geometry_core_on() || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(1);
     (void)regrid_now(0.0, "auto regrid (thin film)");
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);
 }
 void geometry_core_budget_regrid(const char *why)
 {
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     int max_pts;
-    if (!(e && *e && strcmp(e, "0") != 0) || mode != TWOD || nn == 0 || ne == 0) return;
+    if (!geometry_core_on() || mode != TWOD || nn == 0 || ne == 0) return;
     max_pts = geometry_core_get_max_points();
     if (max_pts <= 0 || np <= (int)(1.10 * max_pts)) return;
     fprintf(stderr, "[point-budget] %s: %d points exceeds budget %d; running material-aware regrid\n",
@@ -532,12 +534,11 @@ extern int suprem_core_etch(const char *in_path, const char *out_path, const dou
 int geometry_core_polygon_etch(float **p, int nump, int mater)
 {
     static int calls = 0;
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     char in[1024], out[1024], msg[4096];
     const char *dir;
     double *xy;
     int rc, i;
-    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_POLYGON_ETCH")) return -1;
+    if (!geometry_core_on() || !suprem_option("SUPREM4_POLYGON_ETCH")) return -1;
     if (!suprem_core_etch || mode != TWOD || nn == 0 || nump < 3) return -1;
     dir = getenv("SUPREM4_CORE_TMP");
     if (!dir || !*dir) dir = ".";
@@ -589,11 +590,10 @@ extern int suprem_core_isotropic_etch(const char *in_path, const char *out_path,
 int geometry_core_isotropic_etch(int mater, double thick_cm)
 {
     static int calls = 0;
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     char in[1024], out[1024], msg[4096];
     const char *dir;
     int rc;
-    if (!(e && *e && strcmp(e, "0") != 0)) return -1;
+    if (!geometry_core_on()) return -1;
     if (!suprem_core_isotropic_etch || mode != TWOD || nn == 0) return -1;
     dir = getenv("SUPREM4_CORE_TMP");
     if (!dir || !*dir) dir = ".";
@@ -629,12 +629,11 @@ extern int suprem_core_silicide(const char *in_path, const char *out_path, doubl
 void geometry_core_silicide_titanium(double thick_um) { silicide_ti_left_um = thick_um > 0 ? thick_um : 0; }
 static int silicide_call(int init, double t0_C, double t1_C, double time_s)
 {
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     char in[1024], out[1024], msg[4096];
     const char *dir;
     double used = 0;
     int rc;
-    if (!(e && *e && strcmp(e, "0") != 0) || mode != TWOD || nn == 0) return -1;
+    if (!geometry_core_on() || mode != TWOD || nn == 0) return -1;
     if (init ? !suprem_core_silicide_init : !suprem_core_silicide) return -1;
     dir = getenv("SUPREM4_CORE_TMP");
     if (!dir || !*dir) dir = ".";
@@ -678,11 +677,10 @@ extern int suprem_core_deposit(const char *in_path, const char *out_path, int ma
 int geometry_core_polygon_deposit(int mater, double thick_cm, double space_cm, int layers)
 {
     static int calls = 0;
-    const char *e = getenv("SUPREM4_GEOMETRY_CORE");
     char in[1024], out[1024], msg[4096];
     const char *dir;
     int rc;
-    if (!(e && *e && strcmp(e, "0") != 0) || !suprem_option("SUPREM4_POLYGON_DEPOSIT")) return -1;
+    if (!geometry_core_on() || !suprem_option("SUPREM4_POLYGON_DEPOSIT")) return -1;
     if (!suprem_core_deposit || mode != TWOD || nn == 0) return -1;
     dir = getenv("SUPREM4_CORE_TMP");
     if (!dir || !*dir) dir = ".";

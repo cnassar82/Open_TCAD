@@ -36,8 +36,7 @@ def main():
                         help="scaled pivoted finite-element LU; requires SuiteSparse UMFPACK")
     parser.add_argument("--geometry-core", type=Path, default=root / "build/core_release",
                         help="CMake build directory of suprem4/core, configured (Release) and rebuilt "
-                             "before linking; the core is active at run time with "
-                             "SUPREM4_GEOMETRY_CORE=1 (set by tools/launch_suprem4.sh)")
+                             "before linking; a build linked with the core always uses it")
     parser.add_argument("--no-geometry-core", dest="geometry_core", action="store_const", const=None,
                         help="build without the geometry core")
     parser.add_argument("--no-core-rebuild", action="store_true",

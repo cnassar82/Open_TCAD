@@ -4,7 +4,7 @@
 
 ## Running SUPREM-IV
 
-An installation under `PREFIX` provides a self-contained wrapper `PREFIX/bin/suprem4` that configures `SUP4KEYFILE`, `SUP4MODELRC`, `SUP4IMPDATA`, `SUP4MANDIR`, and `SUPREM4_GEOMETRY_CORE=1`:
+An installation under `PREFIX` provides a self-contained wrapper `PREFIX/bin/suprem4` that configures `SUP4KEYFILE`, `SUP4MODELRC`, `SUP4IMPDATA`, and `SUP4MANDIR`:
 
 ```bash
 "$PREFIX/bin/suprem4" < my_deck.in

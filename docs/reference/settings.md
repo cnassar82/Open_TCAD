@@ -8,7 +8,6 @@ These options map directly to the validated defaults in `suprem4/src/include/sup
 
 | Setting in Workbench | Internal Option | Default | Effect |
 |---|---|---|---|
-| **Geometry core** | `SUPREM4_GEOMETRY_CORE` | `1` (On) | Enables the C++ B-rep / CDT / Mmg2d geometry and meshing engine. |
 | **Mesh point limit** | `SUPREM4_MAX_POINTS` | `25000` | Soft point-count limit used by the geometry core (also settable per deck via `method max.points=N`). |
 | **Point budget factor** | `SUPREM4_POINT_BUDGET` | `1.5` | Multiplicative node-growth budget before adaptive coarsening triggers. |
 | **Thin-film layers** | `SUPREM4_THIN_FILM_LAYERS` | `4` | Minimum number of triangle layers enforced across thin dielectric films before non-oxidizing diffusions. |

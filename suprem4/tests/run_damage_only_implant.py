@@ -37,7 +37,6 @@ env = os.environ.copy()
 for key, name in [('KEYFILE', 'suprem.uk'), ('SUP4KEYFILE', 'suprem.uk'), ('SUP4MODELRC', 'modelrc'),
                   ('IMPFILE', 'sup4gs.imp'), ('DAMFILE', 'sup4gs.dam')]:
     env[key] = str(data / name)
-env['SUPREM4_GEOMETRY_CORE'] = '1'   # as tools/launch_suprem4.sh; the core-off path crashes in find_surf (separate bug)
 for key in ():
     env[key] = str(data / name)
 r = subprocess.run([str(binary)], input=text, text=True, cwd=work, env=env,

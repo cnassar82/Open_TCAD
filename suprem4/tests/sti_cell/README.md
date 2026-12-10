@@ -1,6 +1,6 @@
 # STI and wet-etch test cells (2026-11-29)
 
-Run with the geometry core (`SUPREM4_GEOMETRY_CORE=1`, `SUPREM4_CORE_TMP=<dir>`).
+Core scratch files go to `SUPREM4_CORE_TMP=<dir>` when it is set.
 
 | deck | content | check |
 |---|---|---|

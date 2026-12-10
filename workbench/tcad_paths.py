@@ -191,7 +191,6 @@ def examples_dir() -> Path:
 # The defaults restate src/include/suprem_options.h and launch_suprem4.sh; a saved value
 # overrides them for every SUPREM-IV job the workbench starts.
 SUPREM_OPTIONS = {
-    "SUPREM4_GEOMETRY_CORE": ("Geometry core (robust mesh/geometry engine)", "1"),
     "SUPREM4_MAX_POINTS": ("Mesh point limit", "25000"),
     "SUPREM4_POINT_BUDGET": ("Point budget factor", "1.5"),
     "SUPREM4_THIN_FILM_LAYERS": ("Minimum element layers across thin dielectric films", "4"),

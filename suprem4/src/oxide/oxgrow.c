@@ -52,8 +52,8 @@ oxgrow (temp, ornt, oxhow, dt )
     mesh_embedding_trace("oxide entry");
 
     /* Geometry core (M0 WP6): events, repair, regeneration and field
-     * transfer for the whole structure; no-op unless SUPREM4_GEOMETRY_CORE
-     * is set in a build linked with the core (oxide/geometry_core.c). */
+     * transfer for the whole structure; no-op only in a build without
+     * the core (oxide/geometry_core.c). */
     { extern void geometry_core_set_step(double); geometry_core_set_step(*dt); }
     { extern int geometry_core_step(void); if (geometry_core_step()) UpdateSymbolic++; }
     OXT("after core");

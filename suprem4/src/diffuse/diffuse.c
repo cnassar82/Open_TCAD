@@ -305,11 +305,11 @@ int diffuse( char *par, struct par_str *param )
 	     * self-intersected (panic) or left sub-resolution cap elements in
 	     * which the dopant solve diverged (RIT PMOS gate oxidation). */
 	    {
-		const char *core = getenv("SUPREM4_GEOMETRY_CORE");
 		char cmd[200];
 		/* any oxide model: etch and deposit use the core whenever it is on */
 		const char *mode_nd = suprem_option("SUPREM4_NATIVE_DEPOSIT");
-		const int core_on = (mode == TWOD) && core && *core && strcmp(core, "0") != 0;
+		extern int geometry_core_on(void);
+		const int core_on = (mode == TWOD) && geometry_core_on();
 		/* native film no thinner than twice the core's event size (2026-11-29,
 		 * SUPREM4_NATIVE_MIN_UM, default 0.002 um with the core): a 10 A film (the
 		 * modelrc "initial") equals the event size, so the core saw pinches and
