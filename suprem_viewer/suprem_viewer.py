@@ -1259,11 +1259,33 @@ def curve_values(source: CurveSource, name: str) -> np.ndarray | None:
         return None
 
 
+def is_terminal_table(columns: list[str]) -> bool:
+    """A Genius table (or its CSV copy): terminal columns such as Vapp(gate) [V] and I(drain) [A]."""
+    return any(terminal_column(column).startswith(("Vapp(", "I(")) for column in columns)
+
+
+def result_label(path: str | Path) -> str:
+    """Short legend name of a result file: '<case> · <test>' inside a workbench case."""
+    path = Path(path)
+    stem = path.name.removesuffix(".measurement.json") if path.name.endswith(".measurement.json") else path.stem
+    parts = path.resolve().parts
+    if "electrical" in parts[:-1]:
+        index = len(parts) - 1 - parts[::-1].index("electrical")
+        if index > 0:
+            return f"{parts[index - 1]} · {stem}"
+    return stem
+
+
 def read_overlay_csv(path: str | Path) -> list[tuple[str, str, str, np.ndarray, np.ndarray]]:
-    """(label, x name, y name, x, y) per series: the first column against each other column."""
+    """(label, x name, y name, x, y) per series: the first column against each other column.
+
+    A line profile saved by the viewer (distance_um, x_um, y_um, value) gives one series, value
+    against distance."""
     path = Path(path)
     columns, data = _workbench_module("curves").read_table(path)
     x = np.asarray(data[0], dtype=float)
+    if columns[:3] == ["distance_um", "x_um", "y_um"] and len(columns) == 4:
+        return [(path.stem, columns[0], columns[3], x, np.asarray(data[3], dtype=float))]
     series = []
     for index in range(1, len(columns)):
         label = path.stem if len(columns) == 2 else f"{path.stem} · {columns[index]}"
@@ -1749,8 +1771,11 @@ def _tk_figure_canvas(figure, master):
     return canvas
 
 
-def _add_overlay_controls(parent, window, px, start_dir, on_change, status=None):
-    """Overlay CSV... / Clear overlays buttons; returns the list of overlaid series."""
+def _add_overlay_controls(parent, window, px, start_dir, on_change, add_result=None, on_clear=None):
+    """Overlay... / Clear overlays buttons; returns the list of overlaid series.
+
+    With add_result (the I-V window), Genius tables and workbench tests are handed to it and
+    drawn like the opened result; plain tables (measured data) become overlaid series."""
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
 
@@ -1758,23 +1783,31 @@ def _add_overlay_controls(parent, window, px, start_dir, on_change, status=None)
     last = {"dir": str(start_dir) if start_dir else str(Path.cwd())}
 
     def add():
+        kinds = "*.csv *.tsv *.dat *.txt" + (" *.measurement.json" if add_result else "")
         chosen = filedialog.askopenfilenames(
-            parent=window, title="Overlay CSV", initialdir=last["dir"],
-            filetypes=[("Tables", "*.csv *.tsv *.dat *.txt"), ("All files", "*.*")])
+            parent=window, title="Overlay files", initialdir=last["dir"],
+            filetypes=[("Tables and results" if add_result else "Tables", kinds), ("All files", "*.*")])
         for name in chosen:
             try:
-                overlays.extend(read_overlay_csv(name))
-            except (OSError, ValueError) as exc:
-                messagebox.showerror("Overlay CSV", f"{Path(name).name}: {exc}", parent=window)
+                if add_result and (name.endswith(".measurement.json")
+                                   or is_terminal_table(_workbench_module("curves").read_table(Path(name))[0])):
+                    add_result(Path(name))
+                else:
+                    overlays.extend(read_overlay_csv(name))
+            except (OSError, ValueError, KeyError) as exc:
+                messagebox.showerror("Overlay", f"{Path(name).name}: {exc}", parent=window)
             last["dir"] = str(Path(name).parent)
         if chosen:
             on_change()
 
     def clear():
         overlays.clear()
+        if on_clear:
+            on_clear()
         on_change()
 
-    ttk.Button(parent, text="Overlay CSV…", command=add).pack(side=tk.LEFT, padx=px(8, 0))
+    ttk.Button(parent, text="Overlay files…" if add_result else "Overlay CSV…",
+               command=add).pack(side=tk.LEFT, padx=px(8, 0))
     ttk.Button(parent, text="Clear overlays", command=clear).pack(side=tk.LEFT, padx=px(4, 0))
     return overlays
 
@@ -1784,11 +1817,16 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
     import tkinter as tk
     from tkinter import filedialog, ttk
 
+    import matplotlib
     from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
     from matplotlib.figure import Figure
 
     path = Path(path)
     sources, preferred = load_curve_sources(path)
+    groups = [(result_label(path), sources)]     # the opened result, then any overlaid results
+    preferred_y: dict[int, str] = {}              # a test's Y for curves without their own
+    if preferred and preferred[1]:
+        preferred_y.update((id(source), preferred[1]) for source in sources if not source.y)
     names = curve_column_names(sources)
     per_curve = any(source.y for source in sources)
     TEST_Y = "Each curve's own (from the test)"
@@ -1815,8 +1853,12 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
         if per_curve:
             y = TEST_Y
         elif y not in names:
-            current = "I(" + x.split("(", 1)[1] if x.startswith("Vapp(") else None
-            y = current if current in names else names[min(1, len(names) - 1)]
+            # the terminal current that is largest over the sweep (the drain for a gate sweep)
+            def size(name):
+                values = curve_values(sources[0], name)
+                return float(np.nanmax(np.abs(values))) if values is not None and len(values) else 0.0
+            currents = [n for n in names if n.startswith("I(") and not n.startswith("I(region_")]
+            y = max(currents, key=size) if currents else names[min(1, len(names) - 1)]
         return x, y
 
     x0, y0 = default_axes()
@@ -1855,8 +1897,12 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
         ax.clear()
         drawn = 0
         styles = ("-", "--", "-.", ":")
-        for index, source in enumerate(sources):
-            column = source.y if y_name == TEST_Y else y_name
+        cycle = matplotlib.rcParams["axes.prop_cycle"].by_key()["color"]
+        several = len(groups) > 1
+        plotted = [(g, i, source, group_label) for g, (group_label, group) in enumerate(groups)
+                   for i, source in enumerate(group)]
+        for index, (g, i, source, group_label) in enumerate(plotted):
+            column = (source.y or preferred_y.get(id(source))) if y_name == TEST_Y else y_name
             xs, ys = curve_values(source, x_name), curve_values(source, column) if column else None
             if xs is None or ys is None:
                 continue
@@ -1865,7 +1911,12 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
             xs = np.abs(xs) if abs_x_var.get() else xs
             ys = np.abs(ys) if log_var.get() else ys
             label = source.label if y_name == TEST_Y or len(sources) > 1 else terminal_column(column)
-            ax.plot(xs, ys, lw=1.6, ls=styles[(index // 10) % 4], label=f"Simulated · {label}")
+            if several:
+                # one colour per result file, one line style per curve in it
+                label = f"{group_label} · {source.label}" if len(groups[g][1]) > 1 else group_label
+                ax.plot(xs, ys, lw=1.6, color=cycle[g % len(cycle)], ls=styles[i % 4], label=label)
+            else:
+                ax.plot(xs, ys, lw=1.6, ls=styles[(index // 10) % 4], label=f"Simulated · {label}")
             drawn += 1
         for index, (label, _, _, xs, ys) in enumerate(overlays):
             xs = np.abs(xs) if abs_x_var.get() else xs
@@ -1877,7 +1928,7 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
         y_label = "Y (each curve's test column)" if y_name == TEST_Y else y_name
         ax.set_xlabel(f"|{x_name}|" if abs_x_var.get() else x_name)
         ax.set_ylabel(f"|{y_label}|" if log_var.get() else y_label)
-        ax.set_title(path.name, loc="left")
+        ax.set_title(path.name + (f" + {len(groups) - 1} more" if len(groups) > 1 else ""), loc="left")
         ax.grid(True, alpha=0.3, which="both")
         if drawn + len(overlays) > 1:
             ax.legend(fontsize=8)
@@ -1886,7 +1937,22 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
         canvas.draw_idle()
         toolbar.update()
 
-    overlays = _add_overlay_controls(overlay_row, window, px, reference_csv_dir(path) or path.parent, render)
+    def add_result(extra: Path):
+        nonlocal names, y_names
+        added, extra_axes = load_curve_sources(extra)
+        if extra_axes and extra_axes[1]:
+            preferred_y.update((id(source), extra_axes[1]) for source in added if not source.y)
+        groups.append((result_label(extra), added))
+        names = curve_column_names([s for _, group in groups for s in group])
+        y_names = ([TEST_Y] if any(s.y or id(s) in preferred_y for _, g in groups for s in g) else []) + names
+        x_box.configure(values=names)
+        y_box.configure(values=y_names)
+
+    def drop_results():
+        del groups[1:]
+
+    overlays = _add_overlay_controls(overlay_row, window, px, reference_csv_dir(path) or path.parent, render,
+                                     add_result=add_result, on_clear=drop_results)
 
     def save_png():
         filename = filedialog.asksaveasfilename(parent=window, defaultextension=".png",

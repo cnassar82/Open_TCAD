@@ -57,6 +57,16 @@ def main():
     series = v.read_overlay_csv(reference / "two.csv")
     assert [s[0] for s in series] == ["two · B", "two · P"] and np.isnan(series[1][4][1])
 
+    (reference / "cut.csv").write_text("distance_um,x_um,y_um,log10(NetDoping)\n0,1,0,18\n0.1,1,0.1,17\n")
+    [(label, _, y_name, x, y)] = v.read_overlay_csv(reference / "cut.csv")   # a saved line profile
+    assert y_name == "log10(NetDoping)" and np.allclose(y, [18, 17])
+
+    columns = v._workbench_module("curves").read_table(case / "gummel.dat")[0]
+    assert v.is_terminal_table(columns) and not v.is_terminal_table(["x (V)", "y (A)"])
+    assert v.result_label(case / "gummel.measurement.json") == "case · gummel"
+    assert v.result_label(case / "gummel.dat") == "case · gummel"
+    assert v.result_label(reference / "ic.csv") == "ic"
+
     assert v.reference_csv_dir(case / "gummel.dat") == reference.resolve()
     assert v.reference_csv_dir(Path("/")) is None
     assert np.allclose(v.overlay_profile_values(np.array([-1e18, 1e16]), True, False), [18, 16])
