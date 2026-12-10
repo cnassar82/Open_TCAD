@@ -1,0 +1,12 @@
+{
+ "_note": "The example flows that ship: the install, the workbench Examples menu, tests/run_all.sh and tests/validate_references.py read this list. A folder of decks/ that is not listed here is a working deck and does not ship.",
+ "examples": [
+  "rit_pmos150",
+  "subcmos2014",
+  "advcmos2014",
+  "advcmos100",
+  "rit_npn1991",
+  "siog_tft",
+  "ucbcmos161"
+ ]
+}

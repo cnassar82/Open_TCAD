@@ -26,6 +26,7 @@ Makefile.in
 *.dat
 !decks/*/resist_top.dat
 *.csv
+!decks/*/reference/csv/*.csv
 *.bin
 *.tif
 *.pyc

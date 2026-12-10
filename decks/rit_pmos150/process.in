@@ -126,12 +126,13 @@ structure outfile=device.str
 #| ## Source/drain profile against RIT's Athena simulation
 #| @pdfpage process_flows/RIT/PMOS150.pdf 56 crop=0.05,0.12,0.95,0.92 title="RIT Athena: boron after all high-temperature steps (p. 56)"
 #| @profile study-device.str 35 0 35 3.0 start=silicon field=Boron device=pmos_l20 ref=reference/rit_pmos150.json#sd_boron title="Source/drain boron at x = 35 µm"
+#| @profile study-device.str 35 0 35 3.0 start=silicon field=Phosphorus device=pmos_l20 ref=reference/rit_pmos150.json#sd_phos title="Substrate phosphorus at x = 35 µm"
 #|
 #| ## Electrical, 200 × 20 µm device against RIT's measurement
 #| @pdfpage process_flows/RIT/PMOS150.pdf 76 crop=0.45,0.08,1,0.82 title="RIT test results (p. 76)"
 #| @curve transfer device=pmos_l20 role=linear scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvg title="ID–VG at VD = −0.1 V"
 #| @curve transfer device=pmos_l20,pmos_l10,pmos_l40 scale=log abs=xy title="Subthreshold, all gate lengths (per µm of width)"
-#| @curve output device=pmos_l20 scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvd_vg2,idvd_vg4,idvd_vg6,idvd_vg8,idvd_vg10 title="ID–VD, VG = −2 … −10 V"
+#| @curve output device=pmos_l20 scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvd_vg2,idvd_vg3,idvd_vg4,idvd_vg5,idvd_vg6,idvd_vg7,idvd_vg8,idvd_vg9,idvd_vg10 title="ID–VD, VG = −2 … −10 V"
 #| @trend transfer.VT_lin_V device=pmos_l10,pmos_l20,pmos_l40 x=gate_length_um ref=reference/rit_pmos150.json#vt_lin xlabel="Gate length (µm)" ylabel="VT, linear extrapolation (V)" title="VT against gate length"
 #| @value transfer.measurement.json result.SS_mV_dec device=pmos_l20 title="Subthreshold swing" unit=mV/dec
 #|

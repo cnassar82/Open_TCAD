@@ -11,9 +11,9 @@ A project report renders the `#|` notes of the project's process deck against al
       The curves of an electrical test (ID–VGS, ID–VDS, BVDSS, C–V, Gummel, IC–VCE). width multiplies the
       simulated current per µm (Genius Z.Width = 1 µm) to compare with a measured device;
       role=linear or role=high keeps only the low- or high-VDS transfer curves.
-  @trend PREFIX.KEY [device=a,b,c] [x=META] [ref=REF#id] [scale=…]
+  @trend PREFIX.KEY [device=a,b,c] [x=META] [vbs=0,1,…] [ref=REF#id,…] [scale=…]
       One result value per device against a devices.json metadata value (for example VT against
-      "gate_length_um").
+      "gate_length_um"). vbs= draws one series per |VBS| from a transfer result's linear curves.
   @check LABEL ARTIFACT RECIPE [device=] [nominal=] [ref=REF#id] [unit=] [factor=] [tol=0.1,0.25]
       A scorecard row: a measurement recipe (measurements.py) on a case artifact against a
       nominal value or a scalar reference. Consecutive rows form one table.
@@ -68,7 +68,7 @@ def provenance_style(provenance):
 
 class ProjectReportRenderer(ReportRenderer):
     OPTIONS = ReportRenderer.OPTIONS | {"ref", "start", "abs", "width", "x", "y", "nominal", "factor",
-                                        "tol", "crop", "xlabel", "ylabel", "role"}
+                                        "tol", "crop", "xlabel", "ylabel", "role", "vbs"}
 
     def __init__(self, cases, deck_dir, *, layout=None, project=None, allow_empty=False):
         """cases: {device or "": (case folder, factor values)}, the first being the default."""
@@ -301,19 +301,36 @@ class ProjectReportRenderer(ReportRenderer):
             raise ValueError("Use @trend PREFIX.KEY device=a,b,c x=METADATA.")
         prefix, key = args[0].split(".", 1)
         x_key = opts.get("x", "gate_length_um")
-        points = []
+        try:   # vbs=0,1,2: one series per |VBS|, from the linear curves of a transfer result
+            biases = [float(v) for v in opts["vbs"].split(",")] if "vbs" in opts else [None]
+        except ValueError:
+            raise ValueError("@trend vbs= takes |VBS| values in volts, e.g. vbs=0,1,2,3.") from None
+
+        def value_at(result, bias):
+            if bias is None:
+                return result.get(key)
+            curves = result.get("per_curve") or [dict(result, role="linear")]   # one curve: a flat result
+            for curve in curves:
+                if curve.get("role") == "linear" and abs(abs(curve.get("Vbs_V", 0.0)) - bias) < 1e-6:
+                    return curve.get(key)
+            return None
+
+        series = {bias: [] for bias in biases}
         for device in self.devices(opts):
             self.select_device(device)
             _, meta = self.measurement(prefix)
-            value = (meta.get("result") or {}).get(key)
-            if isinstance(value, (int, float)) and math.isfinite(value):
-                points.append((self.device_metadata(device, x_key), value, device))
-        if not points:
+            for bias in biases:
+                value = value_at(meta.get("result") or {}, bias)
+                if isinstance(value, (int, float)) and math.isfinite(value):
+                    series[bias].append((self.device_metadata(device, x_key), value, device))
+        if not any(series.values()):
             raise ValueError(f"No device has {key} in its {prefix} result.")
-        points.sort()
         figure, ax = self.new_axes(7, 3.8)
-        ax.plot([p[0] for p in points], [p[1] for p in points], "-o", color=SIM_COLORS[0], lw=1.7, ms=4.5,
-                label="This work")
+        for index, (bias, points) in enumerate(series.items()):
+            points.sort()
+            label = "This work" if bias is None else f"This work, |VBS| = {bias:g} V"
+            ax.plot([p[0] for p in points], [p[1] for p in points], "-o", color=SIM_COLORS[index % len(SIM_COLORS)],
+                    lw=1.7, ms=4.5, label=label)
         references = self.reference_items(opts["ref"]) if "ref" in opts else []
         for index, (item, _) in enumerate(references):
             self.plot_reference(ax, item, REF_COLORS[index % len(REF_COLORS)])

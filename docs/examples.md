@@ -1,8 +1,8 @@
 # Example Flows
 
-Open TCAD ships with **five complete mask-driven technology projects** under `decks/`. Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **seven mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
-All five flows are run entirely inside **Open TCAD Workbench**:
+All of them run entirely inside **Open TCAD Workbench**:
 
 1. Launch **Open TCAD Workbench**.
 2. Choose **Examples** and select a flow. Its `process.in` opens with the layout's default devices selected.
@@ -53,3 +53,19 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 - **Devices:** inversion-mode NFETs and accumulation-mode PFETs (p+ source/drain in the p-type film), $W = 24\,\mu\text{m}$, $L = 4, 6, 12, 24\,\mu\text{m}$; Kelvin force/sense fingers tied with `Label=a+b`
 - **Highlights:** 200 nm silicon film on glass with no step above 600 °C: deposited 50 nm gate oxide, molybdenum gate, P and F + B source/drain implants activated by solid-phase epitaxial regrowth (implant damage from SRIM, Olson–Roth regrowth), and interface traps (`physics dit=1e12`). Compared against the dissertation's **measured** PFET $I_D$–$V_G$ at $V_D = -0.1$ and $-5$ V and $I_D$–$V_D$ at $V_G = -1 \ldots -5$ V (Figs. 4.13, 4.14).
 - **Shipped HTML Report:** [RIT SiOG Report](examples/RIT_SiOG.html)
+
+## 6. RIT 100 nm Advanced CMOS
+
+- **Deck:** `decks/advcmos100/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
+- **Source:** `process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf` (L. Fuller, C. Amareshbabu, S. Parikh, RIT 2014) with the Bruce furnace recipes of `process_flows/RIT/Bruce_Furnace.pdf`
+- **Devices:** `nmos`, `pmos` (125 nm drawn poly, 100 nm after the poly re-oxidation) and the long-channel `nmos_l1`, `pmos_l1` (1 µm)
+- **Highlights:** Retrograde wells, 3 nm gate dielectric, As/BF2 extensions, nitride spacers, a spike anneal and titanium salicide, compared against the slides' Athena net-doping cuts and Atlas $I_D$–$V_G$, DIBL and output curves (RIT simulation, not measurement).
+- **Status:** work in progress. The poly re-oxidation still thickens and lifts the thin gate dielectric, so the short NMOS does not turn on yet.
+
+## 7. RIT 1991 N-well Bipolar NPN
+
+- **Deck:** `decks/rit_npn1991/process.in`; **Genius file:** `genius/npn.inp` (Gummel plot and IC–VCE family)
+- **Source:** `process_flows/RIT/RIT_1991_NPN_Process'.pdf` (A. R. La Pietra, M.S. thesis, RIT 1991)
+- **Devices:** `npn`, the 30 µm × 30 µm-emitter transistor as a symmetric half-cell (mirrored through the emitter centre, currents × 60)
+- **Highlights:** Triple-diffused NPN with no buried layer or epitaxy: a 48 h N-well drive, boron-nitride and phosphorus planar solid sources (`diffuse … solid.sol`, `gas.conc=`), and a wet-O2 emitter drive. Compared against the thesis's **measured** sheet resistances, gain, Early voltage and BVCEO, the measured $I_C$–$V_{CE}$ family (Fig. 5.3) and $I_C$, $I_B$–$V_{BE}$, and the author's SUPREM-III profile.
+- **Status:** work in progress. The Fermi diffusion model leaves the base-collector junction shallow (1.4 µm against 2.6 µm), and the HTML report is not built yet.

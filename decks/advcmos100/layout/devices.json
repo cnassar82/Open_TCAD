@@ -1,0 +1,86 @@
+{
+  "gds": "advcmos100.gds",
+  "layers": {
+    "NWELL": "1/0",
+    "PWELL": "2/0",
+    "POLY": "4/0",
+    "NSELECT": "7/0",
+    "PSELECT": "8/0",
+    "CONTACT": "9/0",
+    "METAL1": "10/0"
+  },
+  "default_devices": [
+    "nmos",
+    "pmos"
+  ],
+  "devices": {
+    "nmos": {
+      "cell": "NMOS",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          2.325,
+          0
+        ]
+      ],
+      "description": "NMOS, drawn poly 0.125 um",
+      "type": "nmos",
+      "gate_length_um": 0.125,
+      "genius": "nmos.inp"
+    },
+    "pmos": {
+      "cell": "PMOS",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          2.325,
+          0
+        ]
+      ],
+      "description": "PMOS, drawn poly 0.125 um",
+      "type": "pmos",
+      "gate_length_um": 0.125,
+      "genius": "pmos.inp"
+    },
+    "nmos_l1": {
+      "cell": "NMOS_L1",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          3.2,
+          0
+        ]
+      ],
+      "description": "NMOS, drawn poly 1 um",
+      "type": "nmos",
+      "gate_length_um": 1.0,
+      "genius": "nmos.inp"
+    },
+    "pmos_l1": {
+      "cell": "PMOS_L1",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          3.2,
+          0
+        ]
+      ],
+      "description": "PMOS, drawn poly 1 um",
+      "type": "pmos",
+      "gate_length_um": 1.0,
+      "genius": "pmos.inp"
+    }
+  }
+}

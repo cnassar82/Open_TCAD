@@ -1,0 +1,33 @@
+{
+  "gds": "rit_npn1991.gds",
+  "layers": {
+    "NWELL": "1/0",
+    "BASE": "2/0",
+    "EMITTER": "3/0",
+    "CC": "4/0",
+    "METAL": "5/0"
+  },
+  "default_devices": [
+    "npn"
+  ],
+  "devices": {
+    "npn": {
+      "cell": "NPN",
+      "cut": [
+        [
+          0.0,
+          0
+        ],
+        [
+          110.0,
+          0
+        ]
+      ],
+      "description": "Vertical NPN, 30 um x 30 um emitter (thesis Figure 4.3), symmetric version: right half from the emitter centre",
+      "type": "npn",
+      "emitter_width_um": 30.0,
+      "mirror": "left",
+      "genius": "npn.inp"
+    }
+  }
+}

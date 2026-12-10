@@ -1,0 +1,13 @@
+# Genius input for the PMOS devices of advcmos100: runs on the device's final process structure.
+# CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's cut. The well
+# tap is butted against the source, so the source contact also holds the n-well. Biases are in this
+# device's own polarity; currents are per um of width, as the slides' Atlas plots give them.
+
+physics mobility=IALM qf=1e10 vandort=on
+
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=GateContact  ID=gate WorkFunction=5.29
+CONTACT Type=OhmicContact ID=source
+
+test transfer vds=-0.1 vds.high=-1.5 vgs.stop=-1.5 criterion=1e-7 vgs.step=0.025 ramp=0.1
+test output vgs=-0.3,-0.6,-0.9,-1.2,-1.5 vds.stop=-1.5 vds.step=0.05 ramp=0.1

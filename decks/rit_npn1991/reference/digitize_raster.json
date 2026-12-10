@@ -1,0 +1,227 @@
+{
+ "figures": [
+  {
+   "pdf": "process_flows/RIT/RIT_1991_NPN_Process'.pdf",
+   "page": 147,
+   "image": 0,
+   "source": "lapietra1991",
+   "note": "SUPREM-III line-printer plot (Appendix 3.1). The printed scale labels are shifted by the title; the author's handwritten 1E17 and 8E15 marks fix the gridline at x = 1090 px as 1e17, one decade per gridline. Depth gridlines 2, 4, 6, 8 um.",
+   "axes": "swapped",
+   "x_cal": [
+    [
+     692,
+     2.0
+    ],
+    [
+     2352,
+     8.0
+    ]
+   ],
+   "y_cal": [
+    [
+     1090,
+     17.0
+    ],
+    [
+     2300,
+     21.0
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "units": {
+    "x": "um below the silicon surface",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "suprem3_net_profile",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "label": "|Net| chemical impurity under the emitter, author's SUPREM-III (Appendix 3.1)",
+     "figure": "Appendix 3.1, net chemical impurity profile",
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 100,
+     "glyph": {
+      "w": [
+       17,
+       20
+      ],
+      "h": [
+       21,
+       23
+      ],
+      "area": [
+       265,
+       310
+      ]
+     },
+     "y_drop": [
+      0,
+      14.05
+     ],
+     "x_range": [
+      0.05,
+      9.2
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_1991_NPN_Process'.pdf",
+   "page": 91,
+   "image": 0,
+   "source": "lapietra1991",
+   "note": "HP 4145 plot, one-colour scan: gridlines removed. IB = 0 lies on the axis and is not taken. LINE1 (the Early-voltage fit) is drawn along the IB = 4 uA curve up to 8 V, where the curve leaves it; LINE2 (dashed) covers saturation, so the curves start at 0.8 V.",
+   "remove_lines": 0.7,
+   "x_cal": [
+    [
+     5,
+     0.0
+    ],
+    [
+     1079,
+     10.0
+    ]
+   ],
+   "y_cal": [
+    [
+     802,
+     0.0
+    ],
+    [
+     5,
+     0.0005518
+    ]
+   ],
+   "units": {
+    "x": "V (VCE)",
+    "y": "A (IC, 30 um x 30 um emitter)"
+   },
+   "curves": [
+    {
+     "id": "icvce_run2_ib1",
+     "kind": "icvce",
+     "provenance": "measured",
+     "label": "NPN IC–VCE, IB = 1 µA, measured (second run)",
+     "figure": "Figure 5.3",
+     "conditions": {
+      "IB_A": 1e-06,
+      "run": 2,
+      "emitter_um": "30 x 30"
+     },
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 100,
+     "track": [
+      160,
+      675
+     ],
+     "max_jump": 6,
+     "x_range": [
+      0.8,
+      10.0
+     ],
+     "step": 0.1
+    },
+    {
+     "id": "icvce_run2_ib2",
+     "kind": "icvce",
+     "provenance": "measured",
+     "label": "NPN IC–VCE, IB = 2 µA, measured (second run)",
+     "figure": "Figure 5.3",
+     "conditions": {
+      "IB_A": 2e-06,
+      "run": 2,
+      "emitter_um": "30 x 30"
+     },
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 100,
+     "track": [
+      160,
+      496
+     ],
+     "max_jump": 6,
+     "x_range": [
+      0.8,
+      10.0
+     ],
+     "step": 0.1
+    },
+    {
+     "id": "icvce_run2_ib3",
+     "kind": "icvce",
+     "provenance": "measured",
+     "label": "NPN IC–VCE, IB = 3 µA, measured (second run)",
+     "figure": "Figure 5.3",
+     "conditions": {
+      "IB_A": 3e-06,
+      "run": 2,
+      "emitter_um": "30 x 30"
+     },
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 100,
+     "track": [
+      160,
+      296
+     ],
+     "max_jump": 6,
+     "x_range": [
+      0.8,
+      10.0
+     ],
+     "step": 0.1
+    },
+    {
+     "id": "icvce_run2_ib4",
+     "kind": "icvce",
+     "provenance": "measured",
+     "label": "NPN IC–VCE, IB = 4 µA, measured (second run)",
+     "figure": "Figure 5.3",
+     "conditions": {
+      "IB_A": 4e-06,
+      "run": 2,
+      "emitter_um": "30 x 30"
+     },
+     "color": [
+      0,
+      0,
+      0
+     ],
+     "tol": 100,
+     "track": [
+      160,
+      82
+     ],
+     "max_jump": 6,
+     "x_range": [
+      0.8,
+      8.0
+     ],
+     "step": 0.1
+    }
+   ],
+   "line_width": 6,
+   "crop": [
+    340,
+    395,
+    1425,
+    1203
+   ]
+  }
+ ]
+}

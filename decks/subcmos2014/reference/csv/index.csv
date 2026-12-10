@@ -1,0 +1,9 @@
+id,kind,provenance,label,value,x_units,y_units,points,file,conditions,source,source_file,page,figure,notes
+vt_target_n,scalar,target,NMOS threshold voltage target,0.75,,V,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+vt_target_p,scalar,target,PMOS threshold voltage target,-0.75,,V,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+tox,scalar,target,Gate oxide (Xox),0.015,,um,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+field_oxide,scalar,target,LOCOS field oxide,0.6,,um,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+nwell_doping,scalar,target,N-well doping,3e+16,,cm-3,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+nwell_xj,scalar,target,N-well junction depth,2.5,,um,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+pwell_doping,scalar,target,P-well doping,1e+16,,cm-3,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,11,RIT Subµ CMOS summary,
+vt_pmos_noadj,scalar,hand_calc,"PMOS VT without the adjust implant (n+ poly, Nd 1e17, Nss 3e11, 150 Å)",-1.92,,V,,,,"L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",process_flows/RIT/SubCmos2014_0p5um.pdf,74,Threshold voltage adjust implant dose,

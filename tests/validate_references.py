@@ -9,9 +9,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 LITERATURE = ROOT / "suprem4/doc/literature.md"
-VALID_KINDS = {"profile", "idvg", "idvd", "cv", "vt_vs_l", "scalar"}
+VALID_KINDS = {"profile", "idvg", "idvd", "cv", "vt_vs_l", "gummel", "icvce", "scalar"}
 VALID_PROVENANCE = {"measured", "rit_simulation", "ucb_simulation", "target", "hand_calc"}
-FLOWS = ("rit_pmos150", "subcmos2014", "advcmos2014", "ucbcmos161", "siog_tft")
+FLOWS = tuple(json.loads((Path(__file__).resolve().parents[1] / "decks/examples.json").read_text())["examples"])
 
 
 def validate_file(path: Path) -> list[str]:
@@ -81,11 +81,24 @@ def main() -> int:
             n = len(json.loads(path.read_text(encoding="utf-8"))["items"])
             total_items += n
             print(f"  ok    {path.relative_to(ROOT)} ({n} items)")
+    # The CSV copies (reference/csv) must match the JSON: suprem4/tools/reference_csv.py writes them.
+    sys.path.insert(0, str(ROOT / "suprem4" / "tools"))
+    from reference_csv import flow_csv
+    for flow in FLOWS:
+        folder = ROOT / "decks" / flow / "reference" / "csv"
+        wanted = flow_csv(ROOT / "decks" / flow)
+        present = {p.name for p in folder.glob("*.csv")} if folder.is_dir() else set()
+        for name, text in wanted.items():
+            target = folder / name
+            if not target.is_file() or target.read_text(encoding="utf-8") != text:
+                all_errors.append(f"Stale or missing {target.relative_to(ROOT)}: run suprem4/tools/reference_csv.py decks/{flow}")
+        for name in sorted(present - set(wanted)):
+            all_errors.append(f"{(folder / name).relative_to(ROOT)} is not in the reference data: run suprem4/tools/reference_csv.py decks/{flow}")
     if all_errors:
         for e in all_errors:
             print(f"  FAIL  {e}", file=sys.stderr)
         return 1
-    print(f"PASS reference schema validation: {len(FLOWS)} flows, {total_items} items.")
+    print(f"PASS reference schema validation: {len(FLOWS)} flows, {total_items} items, CSV copies current.")
     return 0
 
 

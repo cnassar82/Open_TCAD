@@ -1,0 +1,17 @@
+# Genius input for the RIT 1991 vertical NPN: runs on the device's final process structure.
+# Electrodes sit on the aluminum under the GDS labels emitter, base and collector; the substrate is the
+# wafer backside. The cell is the right half of the symmetric transistor (mirrored through the emitter
+# centre) over 1 um of emitter length; the measured emitter is 30 um x 30 um, so the base currents below
+# are the thesis's (1-4 uA, Figure 5.3) divided by 60 and the report multiplies the currents by 60.
+
+physics mobility=IALM qf=1e10
+
+CONTACT Type=OhmicContact ID=emitter
+CONTACT Type=OhmicContact ID=base
+CONTACT Type=OhmicContact ID=collector
+CONTACT Type=OhmicContact ID=substrate Label=backside
+
+# Gummel plot at VCE = 2 V (thesis Table 6.2, Figure 6.1).
+test gummel vce=2 vbe.stop=0.9
+# Family of curves, IB = 1, 2, 3, 4 uA per 60 um (two halves, 30 um long), VCE to 10 V (thesis Figure 5.3).
+test icvce ib=1.667e-8,3.333e-8,5e-8,6.667e-8 vce.stop=10

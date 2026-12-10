@@ -188,9 +188,12 @@ for part in workbench suprem_viewer process_flows Manuals docs; do
 done
 rm -rf "${SHARE:?}/decks"
 mkdir -p "$SHARE/decks"
-for flow in "$SRC"/decks/*; do
-    [ -f "$flow/process.in" ] || continue
-    name=$(basename "$flow")
+cp "$SRC/decks/examples.json" "$SHARE/decks/"
+# only the example flows of decks/examples.json ship; other folders of decks/ are working decks
+for name in $("$WPY" -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1]))["examples"]))' \
+                  "$SRC/decks/examples.json"); do
+    flow="$SRC/decks/$name"
+    [ -f "$flow/process.in" ] || fail "decks/examples.json lists $name, which has no process.in."
     mkdir -p "$SHARE/decks/$name"
     (cd "$flow" && tar --exclude='__pycache__' --exclude='*.pyc' --exclude='results' --exclude='variants' -cf - .) |
         (cd "$SHARE/decks/$name" && tar -xf -)

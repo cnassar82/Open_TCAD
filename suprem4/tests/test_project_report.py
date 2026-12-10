@@ -27,6 +27,7 @@ NOTES = f'''#| # Project report test
 #| @profile study-device.str 5.0 0 5.0 1.0 start=silicon device=nmos,pmos ref=reference/test.json#chan
 #| @curve tr device=nmos,pmos ref=reference/test.json#idvg scale=log
 #| @trend tr.VT_lin_V device=nmos,pmos x=gate_length_um ref=reference/test.json#vtl
+#| @trend tr.VT_lin_V device=nmos,pmos x=gate_length_um vbs=0 ref=reference/test.json#vtl
 #| @check "Gate oxide" study-device.str '{{"kind":"Film thickness","settings":["5.0","SiO2"]}}' device=nmos nominal=0.0100 unit=µm
 #| @check "VT (linear)" tr.measurement.json '{{"kind":"Transfer metric","settings":["VT_lin_V"]}}' device=nmos ref=reference/test.json#vt unit=V
 #| @check "Source Rs" study-device.str '{{"kind":"Sheet resistance","settings":["3.9","Si","n","junction"]}}' device=pmos nominal=25 unit=ohm/sq
@@ -89,7 +90,7 @@ def main():
     assert warnings == [], warnings
     assert html.count('<table class="checks">') == 1 and html.count('<tr class="') == 3, 'one scorecard, 3 rows'
     assert 'class="agrees"' in html and 'RIT simulation: L. Fuller' in html
-    assert html.count('<figure>') == 5, html.count('<figure>')   # layout, pdf page, profile, curve, trend
+    assert html.count('<figure>') == 6, html.count('<figure>')   # layout, pdf page, profile, curve, 2 trends
     assert 'boron Dip.0=0.41' in html and 'IALM' in html
     print('PASS project report: layout, PDF page, profiles, curves, trend, scorecard, models across devices')
 

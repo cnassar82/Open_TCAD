@@ -285,8 +285,8 @@ structure outfile=silicide.str
 #| @curve transfer device=pmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 15: PMOS linear ID–VG at VBS = 0, 1, 2, 3 V"
 #| @curve output device=nmos_l04 scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#nmos_idvd_vg1,nmos_idvd_vg2,nmos_idvd_vg3,nmos_idvd_vg4 title="Fig. 17: NMOS ID–VD at VG = 1 … 4 V"
 #| @curve output device=pmos_l04 scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_idvd_vg1,pmos_idvd_vg2,pmos_idvd_vg3,pmos_idvd_vg4 title="Fig. 17: PMOS ID–VD at VG = −1 … −4 V"
-#| @trend transfer.VT_lin_V device=nmos_l04,nmos_l1,nmos_l2 x=gate_length_um ref=reference/ucbcmos161.json#nmos_vt_vs_l_vbs0 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18a: NMOS VT against gate length (VBS = 0)"
-#| @trend transfer.VT_lin_V device=pmos_l04,pmos_l1,pmos_l2 x=gate_length_um ref=reference/ucbcmos161.json#pmos_vt_vs_l_vbs0 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18b: PMOS VT against gate length (VBS = 0)"
+#| @trend transfer.VT_lin_V device=nmos_l04,nmos_l1,nmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#nmos_vt_vs_l_vbs0,nmos_vt_vs_l_vbs1,nmos_vt_vs_l_vbs2,nmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18a: NMOS VT against gate length, |VBS| = 0 to 3 V"
+#| @trend transfer.VT_lin_V device=pmos_l04,pmos_l1,pmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#pmos_vt_vs_l_vbs0,pmos_vt_vs_l_vbs1,pmos_vt_vs_l_vbs2,pmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18b: PMOS VT against gate length, |VBS| = 0 to 3 V"
 #|
 #| ## Known differences
 #| - **Short-channel roll-off.** At L = 0.4 µm the simulated VT roll-off is larger than measured, from

@@ -6,7 +6,7 @@
 # Runs the fast verification suite:
 #   1. Workbench unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, transfer metrics)
 #   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
-#   3. Mask-deck rendering check for every device of all five shipped example flows
+#   3. Mask-deck rendering check for every device of the shipped example flows (decks/examples.json)
 #   4. Reference JSON schema validation
 #   5. Command reference & help/ man-page coverage check (plus mkdocs --strict if installed)
 #   6. Repo hygiene checks (no /home/chris paths, no excluded simulator name, upstream licenses untouched)
@@ -34,6 +34,7 @@ step() { printf '\n==> %s\n' "$*"; }
 
 step "1. Workbench unit tests"
 for t in \
+    suprem4/tests/test_bipolar_tests.py \
     suprem4/tests/test_cv_measurement.py \
     suprem4/tests/test_device_models.py \
     suprem4/tests/test_device_deck.py \
@@ -41,8 +42,8 @@ for t in \
     suprem4/tests/test_extracted.py \
     suprem4/tests/test_measurement_recipes.py \
     suprem4/tests/test_project_report.py \
-    suprem4/tests/test_run_guard.py \
     suprem4/tests/test_viewer_curves.py \
+    suprem4/tests/test_run_guard.py \
     suprem4/tests/test_transfer_metrics.py
 do
     echo "  run  $t"
@@ -58,6 +59,7 @@ if [ -n "$SUPREM_BIN" ]; then
     "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py" --binary "$SUPREM_BIN"
     "$PY" "$ROOT/suprem4/tests/run_max_points.py" --binary "$SUPREM_BIN"
     "$PY" "$ROOT/suprem4/tests/run_damage_only_implant.py" --binary "$SUPREM_BIN"
+    "$PY" "$ROOT/suprem4/tests/run_predep_solid.py" --binary "$SUPREM_BIN"
 else
     "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py"
     "$PY" "$ROOT/suprem4/tests/run_max_points.py"
@@ -65,7 +67,7 @@ fi
 echo "  run  suprem4/tests/test_deck_points.py (workbench run to line, restart from checkpoint)"
 TCAD_SUPREM4="${SUPREM_BIN:-${TCAD_SUPREM4:-}}" "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
 
-step "3. Mask-deck rendering check across all five shipped flows"
+step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'
 import json, sys
 from pathlib import Path
@@ -73,7 +75,7 @@ root = Path(sys.argv[1])
 sys.path.insert(0, str(root / "suprem4/tools"))
 import maskdeck
 
-flows = ("rit_pmos150", "subcmos2014", "advcmos2014", "ucbcmos161", "siog_tft")
+flows = json.loads((root / "decks/examples.json").read_text())["examples"]
 count = 0
 for flow in flows:
     fdir = root / "decks" / flow

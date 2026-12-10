@@ -1,0 +1,176 @@
+# RIT 1991 N-well bipolar process: the vertical NPN of the RIT bipolar fabrication service.
+# Source: process_flows/RIT/RIT_1991_NPN_Process'.pdf (A. La Pietra, "Establishing a bipolar fabrication
+# service for analog circuit realization at the Rochester Institute of Technology", RIT M.S. thesis,
+# March 1991): Chapter 2 (process), Appendix 2.1 (factory process), Appendix 3.1 (the author's
+# SUPREM-III input, 28 June 1990), Chapter 5 (measurements). Mask steps name layers; the workbench
+# renders the deck for each device of layout/devices.json.
+#| # RIT 1991 N-well bipolar NPN
+#| RIT's first bipolar process (1990-91): a triple-diffused vertical NPN in an implanted N-well,
+#| five masks, 10 µm design rules, no buried layer and no epitaxy. Phosphorus implanted into a p-type
+#| substrate and driven 48 hours at 1150 °C makes the collector well; boron-nitride and phosphorus
+#| planar solid sources deposit the base and the emitter; the emitter drive-in was chosen from a beta
+#| test after the emitter deposition. The source is La Pietra's M.S. thesis: the factory process, the
+#| author's own SUPREM-III deck, and measurements of three fabrication runs.
+#|
+#| **Reference data.** Measured: sheet resistances (base 225 Ω/sq and emitter 7 Ω/sq, second run;
+#| pinch resistor 23.4 kΩ/sq, third run), NPN gain, Early voltage and BVCEO (Tables 5.2 and 5.4). The
+#| author's SUPREM-III junction depths, Gummel numbers and sheet resistances (Appendix 3.1) and
+#| hand-calculated device parameters (Table 3.3).
+#| @layout device=npn
+#|
+#| ## Process flow
+#| | Step | Source | This deck |
+#| |---|---|---|
+#| | Substrate | p-type (100); boron 3e15 cm⁻³ in the SUPREM-III deck | boron 3e15 cm⁻³ |
+#| | N-well oxide | 1100 °C, 25 min wet O2, 3500 Å | the same |
+#| | N-well | window, P 8e12 cm⁻² 110 keV through the resist | the same |
+#| | Well drive | 8 h 1150 °C O2 (7500 Å), then 40 h 1150 °C N2 | 8 h dry O2 (the SUPREM-III deck; dry O2 grows the 7500 Å), 40 h N2 |
+#| | Base deposition | BN planar source, 800→950 °C at 5 °C/min, 10 min at 950 °C, ramp down | the same ramps; surface boron 2.5e20 cm⁻³ (calibrated) |
+#| | BSG removal | HF, 25 min 750 °C wet O2 (LTO), 130 Å etch | the same |
+#| | Base drive | 30 min 1100 °C wet O2, 20 min 1150 °C dry O2 | the same |
+#| | Emitter deposition | phosphorus planar source, 800→975 °C, 20 min at 975 °C, ramp down | the same; phosphorus at its solid solubility (`solid.sol`, as the SUPREM-III deck) |
+#| | Oxide strip | all oxide off; beta test | the same |
+#| | Emitter drive | 1050 °C wet O2, 15 min (factory process), set by a gain test | the same |
+#| | Contacts, metal | contact cuts, aluminum, sinter 450 °C 20 min forming gas | contact etch, 0.75 µm aluminum, 450 °C 20 min N2 |
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV).** The calibrated model set of the 2026 release with the Fermi diffusion model
+#| (`method fermi`), the model class of the author's SUPREM-III deck. The planar sources hold the exposed
+#| silicon at a fixed surface concentration (the thesis's appendix on the sources: "rapid attainment of
+#| the impurity solid solubility limit"). Phosphorus is at its solid solubility (`solid.sol`, as in the
+#| SUPREM-III deck) and gives an emitter of about 11 Ω/sq (measured 7) without fitting. Boron at its solid
+#| solubility gives a base of about 360 Ω/sq; 2.5e20 cm⁻³, the one fitted value, reproduces the measured
+#| 225 Ω/sq after the full process (in a mesh-converged 1D column). Every time and temperature is the
+#| factory process's, including the 15 min emitter drive.
+#|
+#| The point-defect models (`two.d`, `full.cpl`) fail in this deck: the Newton solve breaks down in the
+#| first second of the wet-O2 emitter drive on the phosphorus-saturated surface (an open solver item).
+#| Without them the base has no emitter push and no oxidation-enhanced diffusion: the base-collector
+#| junction under the emitter is 1.4 µm against the SUPREM-III deck's 2.6 µm, and the base under the
+#| emitter is 0.75 µm wide: the pinch resistor reads about 2 kΩ/sq against the measured 23.4 kΩ/sq
+#| (the SUPREM-III deck gave 1.0 kΩ/sq). The measured devices had a much narrower base than either
+#| simulation.
+#|
+#| **Device (Genius).** Contacts on aluminum at the emitter, base and collector cuts, and the substrate
+#| on the wafer backside. Genius solves the right half of the symmetric cell over 1 µm of emitter
+#| length; the report scales the currents by 60 (two halves, 30 µm long).
+#|
+#| **Cell.** The thesis's transistor (Figure 4.3) is asymmetric: the emitter sits at one end of the
+#| base, with one base contact and the collector on the other side. This deck simulates its symmetric
+#| version, mirrored through the emitter centre: the same 30 µm × 30 µm emitter, base, well and plug
+#| widths, but a base contact and a collector on each side, so only the right half (110 µm) is
+#| simulated. The p guard ring is left out and the substrate is contacted at the backside. Vertical
+#| profiles are unchanged; the base and collector resistances are lower than the measured device's.
+#| @models
+option quiet
+method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=12000
+# calibrated model set (calibrated_2026.mod)
+interst silicon /oxide theta.0=0.35 theta.E=0.5481
+phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
+phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
+boron silicon /oxide Seg.0=875 Seg.E=0.91
+boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
+# Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
+mask name=NWELL gds=1/0 edge.spac=0.5
+mask name=BASE gds=2/0 edge.spac=0.25
+mask name=EMITTER gds=3/0 edge.spac=0.25
+mask name=CC gds=4/0 edge.spac=1.0
+mask name=METAL gds=5/0
+maskgrid spac=2.0
+line y loc=0 spac=0.02 tag=top
+line y loc=0.6 spac=0.04
+line y loc=2.5 spac=0.06
+line y loc=5 spac=0.4
+line y loc=9 spac=0.6
+line y loc=16 spac=2 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+# Substrate: p-type (100); the SUPREM-III deck's 3e15 cm-3 (the second run's lowered substrate doping).
+initialize boron conc=3e15 orient=100
+# Step 03: N-well oxide, 1100 C 25 min wet O2 (3500 A).
+diffuse time=25 temp=1100 weto2
+structure outfile=field_oxide.str
+# Steps 06-09: N-well lithography, oxide etch, P 8e12 cm-2 110 keV with the resist left on, resist strip.
+deposit photoresist thick=1.5 divisions=4
+etch photoresist mask=NWELL
+etch oxide dry thick=0.4
+implant phosphorus dose=8e+12 energy=110
+etch photoresist all
+# Steps 11-12: 8 h 1150 C oxidation (7500 A), 40 h 1150 C N2 drive.
+diffuse time=480 temp=1150 dryo2
+diffuse time=2400 temp=1150 nitrogen
+structure outfile=nwell.str
+# Steps 18-20: base and guard-ring windows in the 7500 A oxide.
+deposit photoresist thick=1.5 divisions=4
+etch photoresist mask=BASE
+etch oxide dry thick=0.85
+etch photoresist all
+# Step 22: BN planar source, push 800 C, ramp to 950 C at 5 C/min, 10 min soak, ramp down.
+diffuse time=30 temp=800 t.final=950 boron gas.conc=2.5e20
+diffuse time=10 temp=950 boron gas.conc=2.5e20
+diffuse time=30 temp=950 t.final=800 boron gas.conc=2.5e20
+structure outfile=base_dep.str
+# Steps 24-26: low-temperature oxide (750 C 25 min wet O2) loosens the BSG; 130 A etch.
+diffuse time=25 temp=750 weto2
+etch oxide dry thick=0.013
+# Steps 28-29: base drive, 30 min 1100 C wet O2 and 20 min 1150 C dry O2.
+diffuse time=30 temp=1100 weto2
+diffuse time=20 temp=1150 dryo2
+structure outfile=base.str
+# Steps 32-36: emitter and collector-plug windows.
+deposit photoresist thick=1.5 divisions=4
+etch photoresist mask=EMITTER
+etch oxide dry thick=0.6
+etch photoresist all
+# Step 38: phosphorus planar source, ramp 800 -> 975 C, 20 min at 975 C, ramp down.
+diffuse time=35 temp=800 t.final=975 phosphorus solid.sol
+diffuse time=20 temp=975 phosphorus solid.sol
+diffuse time=35 temp=975 t.final=800 phosphorus solid.sol
+structure outfile=emitter_dep.str
+# Step 39: all oxide off (the beta test comes here).
+etch oxide all
+# Step 42: emitter drive, 1050 C wet O2, 15 min (the factory process).
+diffuse time=15 temp=1050 weto2
+structure outfile=emitter.str
+# Steps 45-47: contact cuts through the drive-in oxide.
+deposit photoresist thick=1.5 divisions=4
+etch photoresist mask=CC
+etch oxide dry thick=0.3
+etch photoresist all
+# Steps 49-53: aluminum, metal pattern, sinter 450 C 20 min.
+deposit aluminum thick=0.75 divisions=3
+etch aluminum mask=METAL invert
+diffuse time=20 temp=450 nitrogen
+structure outfile=device.str
+#| ## Results
+#| @check "N-well oxide" field_oxide.str '{"kind":"Film thickness","settings":["100.0","SiO2"]}' device=npn ref=reference/rit_npn1991.json#field_oxide unit=µm
+#| @check "Well-drive oxide" nwell.str '{"kind":"Film thickness","settings":["100.0","SiO2"]}' device=npn ref=reference/rit_npn1991.json#well_oxide unit=µm
+#| @check "N-well junction depth" nwell.str '{"kind":"Junction depth","settings":["30.0","0","14"]}' device=npn ref=reference/rit_npn1991.json#xj_nwell unit=µm
+#| @check "Base sheet resistance (base contact)" device.str '{"kind":"Sheet resistance","settings":["35.0","Si","p","junction"]}' device=npn ref=reference/rit_npn1991.json#rs_base unit=Ω/sq
+#| @check "Emitter sheet resistance" device.str '{"kind":"Sheet resistance","settings":["5.0","Si","n","junction"]}' device=npn ref=reference/rit_npn1991.json#rs_emitter unit=Ω/sq
+#| @check "Pinch resistor (base under the emitter)" device.str '{"kind":"Sheet resistance","settings":["5.0","Si","p","buried"]}' device=npn ref=reference/rit_npn1991.json#rs_pinch unit=Ω/sq
+#| @check "NPN peak gain (Gummel plot)" gummel.measurement.json '{"kind":"Bipolar metric","settings":["beta_max"]}' device=npn ref=reference/rit_npn1991.json#beta_run3
+#| @check "NPN Early voltage (IC–VCE family)" icvce.measurement.json '{"kind":"Bipolar metric","settings":["VA_V"]}' device=npn ref=reference/rit_npn1991.json#va_run3 unit=V
+#|
+#| ### Electrical
+#| Genius solves the right half of the symmetric cell over 1 µm of emitter length; `width=60` (two halves,
+#| 30 µm long) scales the currents to the measured 30 µm × 30 µm emitter.
+#| @curve gummel device=npn scale=log abs=y width=60 ref=reference/rit_npn1991.json#gummel_ic_measured,gummel_ib_measured title="Gummel plot at VCE = 2 V (Table 6.2)"
+#| @curve icvce device=npn scale=linear abs=none width=60 ref=reference/rit_npn1991.json#icvce_run2_ib1,icvce_run2_ib2,icvce_run2_ib3,icvce_run2_ib4 title="IC–VCE at IB = 1, 2, 3 and 4 µA"
+#|
+#| ### Doping
+#| @profile device.str 5.0 0 5.0 9 start=silicon field=NetDoping abs=y device=npn ref=reference/rit_npn1991.json#suprem3_net_profile title="Emitter, base, collector and substrate under the emitter"
+#| @profile device.str 95.0 0 95.0 9 start=silicon field=NetDoping abs=y device=npn title="Base contact region"
+#|
+#| ## Differences from the source and limitations
+#| - **One calibrated value.** The base surface concentration (see Model choices); every time and
+#|   temperature is the factory process's.
+#| - **Fermi diffusion model.** No emitter push or oxidation-enhanced diffusion: the base is shallower
+#|   than the SUPREM-III deck's (1.4 against 2.6 µm under the emitter) and the pinch resistor about ten
+#|   times below the measured one; gain follows the base Gummel number.
+#| - **Well-drive ambient.** The thesis text says steam, the factory process and the SUPREM-III deck dry O2;
+#|   dry O2 grows the factory's 7500 Å.
+#| - **No surface states, no gettering.** The measured devices had surface leakage the simulation omits.
+quit

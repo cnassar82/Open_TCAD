@@ -55,8 +55,14 @@ STUDY_DECK = "process.in"   # the case deck name of a process-to-device run (imp
 
 
 def example_projects():
-    """The shipped example flows: decks/<flow>/process.in with per-device Genius files in genius/."""
-    return sorted(path for path in EXAMPLES.glob("*/process.in") if (path.parent / device_deck.FOLDER).is_dir())
+    """The shipped example flows, in the order of decks/examples.json: decks/<flow>/process.in with
+    per-device Genius files in genius/. Without the list, every such folder."""
+    manifest = EXAMPLES / "examples.json"
+    if manifest.is_file():
+        decks = [EXAMPLES / flow / "process.in" for flow in json.loads(manifest.read_text(encoding="utf-8"))["examples"]]
+    else:
+        decks = sorted(EXAMPLES.glob("*/process.in"))
+    return [path for path in decks if path.is_file() and (path.parent / device_deck.FOLDER).is_dir()]
 
 
 def project_title(path):

@@ -1,0 +1,694 @@
+{
+ "sources": {
+  "rit100": {
+   "citation": "L. Fuller, C. Amareshbabu, S. Parikh, Modeling and simulation of 100 nm PMOS and NMOS devices on ATHENA and ATLAS, RIT Microelectronic Engineering, March 2014",
+   "file": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf"
+  }
+ },
+ "figures": [
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 6,
+   "image": 0,
+   "crop": [
+    610,
+    0,
+    1239,
+    589
+   ],
+   "x_cal": [
+    [
+     220.5,
+     0.1
+    ],
+    [
+     551.5,
+     0.4
+    ]
+   ],
+   "y_cal": [
+    [
+     110.5,
+     19
+    ],
+    [
+     534.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     440,
+     5,
+     610,
+     60
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "nmos_well_drive_net",
+     "label": "NMOS p-well after the drive-in, |net doping| (Athena)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Slide 6, NMOS: net doping after the well drive-in",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "x_range": [
+      0.048,
+      0.45
+     ],
+     "step": 0.01,
+     "x_shift": -0.0415
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 6,
+   "image": 1,
+   "crop": [
+    610,
+    0,
+    1232,
+    571
+   ],
+   "x_cal": [
+    [
+     202.5,
+     0.1
+    ],
+    [
+     575.5,
+     0.5
+    ]
+   ],
+   "y_cal": [
+    [
+     2.5,
+     19
+    ],
+    [
+     532.5,
+     16
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     440,
+     5,
+     610,
+     60
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "pmos_well_drive_net",
+     "label": "PMOS n-well after the drive-in, |net doping| (Athena)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Slide 6, PMOS: net doping after the well drive-in",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "x_range": [
+      0.048,
+      0.54
+     ],
+     "step": 0.01,
+     "x_shift": -0.0416
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 12,
+   "image": 0,
+   "crop": [
+    610,
+    0,
+    1231,
+    572
+   ],
+   "x_cal": [
+    [
+     176.5,
+     0.1
+    ],
+    [
+     554.5,
+     0.6
+    ]
+   ],
+   "y_cal": [
+    [
+     132.5,
+     19
+    ],
+    [
+     532.5,
+     16
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     440,
+     5,
+     610,
+     60
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "nmos_retrograde_net",
+     "label": "NMOS retrograde p-well after the poly re-oxidation, |net doping| (Athena)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Slide 12: net doping cut, retrograde well",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "x_range": [
+      0.203,
+      0.62
+     ],
+     "step": 0.01,
+     "x_shift": -0.2
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 28,
+   "image": 0,
+   "x_cal": [
+    [
+     164.5,
+     0.0
+    ],
+    [
+     1001.5,
+     2.0
+    ]
+   ],
+   "y_cal": [
+    [
+     487.5,
+     0.0
+    ],
+    [
+     16.5,
+     0.00024
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     830,
+     10,
+     1062,
+     55
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "nmos_idvg_vd0.1",
+     "label": "NMOS ID-VG (Atlas, VT = 0.567 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Slide 28, NMOS: threshold voltage curve",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VD_V": 0.1
+     },
+     "step": 0.025
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 28,
+   "image": 1,
+   "x_cal": [
+    [
+     109.5,
+     -1.6
+    ],
+    [
+     1002.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     53.5,
+     0.0
+    ],
+    [
+     478.5,
+     -3e-05
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     830,
+     14,
+     1062,
+     58
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "pmos_idvg_vd0.1",
+     "label": "PMOS ID-VG (Atlas, VT = -0.67 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Slide 28, PMOS: threshold voltage curve",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VD_V": -0.1
+     },
+     "step": 0.025
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 29,
+   "image": 0,
+   "x_cal": [
+    [
+     147.5,
+     0.0
+    ],
+    [
+     984.5,
+     2.0
+    ]
+   ],
+   "y_cal": [
+    [
+     8.5,
+     -2
+    ],
+    [
+     538.5,
+     -12
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     812,
+     18,
+     1045,
+     62
+    ],
+    [
+     95,
+     240,
+     282,
+     305
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "nmos_idvg_log_vd0.1",
+     "label": "NMOS ID-VG, low VD (Atlas)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Slide 29, NMOS: DIBL curves (red)",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VD_V": 0.1
+     },
+     "step": 0.025
+    },
+    {
+     "id": "nmos_idvg_log_vd1.5",
+     "label": "NMOS ID-VG, high VD (Atlas)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Slide 29, NMOS: DIBL curves (green)",
+     "color": [
+      50,
+      255,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VD_V": 1.5
+     },
+     "step": 0.025
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 29,
+   "image": 1,
+   "x_cal": [
+    [
+     138.5,
+     -1.4
+    ],
+    [
+     937.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     4.5,
+     -2
+    ],
+    [
+     534.5,
+     -15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     768,
+     14,
+     995,
+     58
+    ],
+    [
+     90,
+     238,
+     318,
+     302
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "pmos_idvg_log_vd0.1",
+     "label": "PMOS ID-VG, low VD (Atlas)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Slide 29, PMOS: DIBL curves (red)",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VD_V": -0.1
+     },
+     "step": 0.025
+    },
+    {
+     "id": "pmos_idvg_log_vd1.5",
+     "label": "PMOS ID-VG, high VD (Atlas)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Slide 29, PMOS: DIBL curves (green)",
+     "color": [
+      50,
+      255,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VD_V": -1.5
+     },
+     "step": 0.025
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 30,
+   "image": 0,
+   "x_cal": [
+    [
+     163.5,
+     0.0
+    ],
+    [
+     1015.5,
+     1.6
+    ]
+   ],
+   "y_cal": [
+    [
+     492.5,
+     0.0
+    ],
+    [
+     74.5,
+     0.0006
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     795,
+     15,
+     1020,
+     60
+    ],
+    [
+     116,
+     208,
+     342,
+     336
+    ],
+    [
+     960,
+     50,
+     1054,
+     520
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "nmos_idvd_vg0.9",
+     "label": "NMOS ID-VD, VG = 0.9 V (Atlas)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Slide 30, NMOS: family of curves",
+     "color": [
+      0,
+      0,
+      255
+     ],
+     "tol": 70,
+     "conditions": {
+      "VG_V": 0.9
+     },
+     "step": 0.05
+    },
+    {
+     "id": "nmos_idvd_vg1.2",
+     "label": "NMOS ID-VD, VG = 1.2 V (Atlas)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Slide 30, NMOS: family of curves",
+     "color": [
+      0,
+      255,
+      255
+     ],
+     "tol": 70,
+     "conditions": {
+      "VG_V": 1.2
+     },
+     "step": 0.05
+    },
+    {
+     "id": "nmos_idvd_vg1.5",
+     "label": "NMOS ID-VD, VG = 1.5 V (Atlas)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Slide 30, NMOS: family of curves",
+     "color": [
+      255,
+      180,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VG_V": 1.5
+     },
+     "step": 0.05
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf",
+   "source": "rit100",
+   "page": 30,
+   "image": 1,
+   "x_cal": [
+    [
+     104.5,
+     -1.6
+    ],
+    [
+     956.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     53.5,
+     0.0
+    ],
+    [
+     506.5,
+     -0.00012
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     788,
+     15,
+     1014,
+     58
+    ],
+    [
+     110,
+     208,
+     336,
+     333
+    ],
+    [
+     0,
+     30,
+     150,
+     520
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "pmos_idvd_vg0.9",
+     "label": "PMOS ID-VD, VG = -0.9 V (Atlas)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Slide 30, PMOS: family of curves",
+     "color": [
+      0,
+      0,
+      255
+     ],
+     "tol": 70,
+     "conditions": {
+      "VG_V": -0.9
+     },
+     "step": 0.05
+    },
+    {
+     "id": "pmos_idvd_vg1.2",
+     "label": "PMOS ID-VD, VG = -1.2 V (Atlas)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Slide 30, PMOS: family of curves",
+     "color": [
+      0,
+      255,
+      255
+     ],
+     "tol": 70,
+     "conditions": {
+      "VG_V": -1.2
+     },
+     "step": 0.05
+    },
+    {
+     "id": "pmos_idvd_vg1.5",
+     "label": "PMOS ID-VD, VG = -1.5 V (Atlas)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Slide 30, PMOS: family of curves",
+     "color": [
+      255,
+      180,
+      0
+     ],
+     "tol": 70,
+     "conditions": {
+      "VG_V": -1.5
+     },
+     "step": 0.05
+    }
+   ]
+  }
+ ]
+}

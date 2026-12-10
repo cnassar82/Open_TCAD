@@ -1,0 +1,230 @@
+# RIT 100 nm Advanced CMOS, one deck for every device of the layout.
+# Source: process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf (Fuller, Amareshbabu, Parikh, RIT 2014:
+# Athena/Atlas simulation of 100 nm NMOS and PMOS); furnace recipes from process_flows/RIT/Bruce_Furnace.pdf
+# as the RIT Advanced CMOS flow (decks/advcmos2014) runs them. Mask steps name layers; the workbench renders
+# the deck for each device of layout/devices.json.
+#| # RIT 100 nm Advanced CMOS
+#| A 100 nm gate-length CMOS process that RIT's Advanced CMOS flow was to move to: retrograde wells,
+#| a 3 nm gate dielectric, a 125 nm poly line (double exposure) narrowed to 100 nm by the poly
+#| re-oxidation, heavily doped shallow extensions, nitride spacers, a spike anneal, titanium salicide,
+#| TEOS and aluminum. The source is a slide set of RIT's Athena and Atlas simulations of the NMOS and the
+#| PMOS, each a separate 2D structure without lithography or field oxide; one mask deck builds both here.
+#| The furnace steps the slides name by recipe (500 Å pad oxide, well drive) run as RIT's Bruce furnace
+#| recipes do in the Advanced CMOS 2014 flow.
+#|
+#| **Reference data.** The slides' Athena net-doping cuts (well drive-in, retrograde well) and Atlas
+#| curves (ID–VG, DIBL pair, family of curves), digitized from the slide images, and their numbers
+#| (VT, DIBL, subthreshold slope, drive current, junction depths). All are RIT simulations, not
+#| measurements.
+#| @layout device=nmos,pmos
+#|
+#| ## Process flow
+#| | Step | Source | This deck |
+#| |---|---|---|
+#| | Substrate | p-type, 20 Ω·cm (slide 4) | boron 6.7e14 cm⁻³ |
+#| | Pad oxide | 500 Å (slide 4) | Bruce recipe 250: 1000 °C dry O2, 56 min soak, with its ramps |
+#| | Wells | p-well B 7e13 cm⁻² 100 keV, n-well P 5e13 cm⁻² 170 keV (slide 5) | resist-masked, through the pad oxide |
+#| | Well drive | 1000 °C, 4 h, N2 (slide 6; "5 h to 4 h", slide 31) | recipe 11's ramps around a 4 h soak at 1000 °C |
+#| | Retrograde wells | B 1e14 cm⁻² 45 keV, P 9e13 cm⁻² 70 keV (slide 7) | resist-masked, through the pad oxide |
+#| | Pad oxide etch | BOE (slide 8) | oxide removed |
+#| | Gate dielectric | 30 Å; deposited oxynitride in Athena (slide 9) | `deposit oxide 0.003` |
+#| | Poly | 2000 Å (slide 10), 125 nm mask length (slide 11) | `deposit poly 0.2`, removed outside POLY |
+#| | Poly re-oxidation | 250 Å; 125 nm poly becomes 100 nm (slide 12) | recipe 252 (variable dry oxide), 15 min soak at 1000 °C: 250 Å on silicon |
+#| | Extensions | NMOS As 5e15 cm⁻² 20 keV, PMOS BF2 9e14 cm⁻² 20 keV (slide 13) | in NSELECT / PSELECT |
+#| | Spacers | 1500 Å nitride, etched back (slides 14-15) | `deposit nitride 0.15`, anisotropic etch |
+#| | Source/drain | NMOS P 1e15 cm⁻² 25 keV, PMOS BF2 5e15 cm⁻² 27 keV (slide 16) | in NSELECT / PSELECT |
+#| | Spike anneal | 700→1050 °C 3 s, 5 s at 1050 °C, 1050→700 °C 6 s, N2 (slide 17) | the same ramps |
+#| | Oxide etch | 250 Å (slide 18) | anisotropic, 300 Å |
+#| | Salicide | 300 Å Ti; 650 °C 5 s; Ti strip; 700 °C 5 s (slides 19-22) | the same |
+#| | ILD, contacts | 2000 Å TEOS, contact cuts (slide 23) | `deposit oxide 0.2`, etched in CONTACT |
+#| | Metal | 3000 Å aluminum (slides 24-25) | `deposit aluminum 0.3`, removed outside METAL1 |
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV).** The calibrated model set of the 2026 release (`calibrated_2026.mod`: Fermi
+#| diffusion with the {311} transient-enhanced-diffusion model, the poly activation limits). Implants are
+#| dual Pearson at 7° tilt and 30° rotation (RIT's implanter; the slides used Monte Carlo); each implant
+#| adds its damage, and silicon it amorphizes regrows in the anneal that follows.
+#|
+#| **Device (Genius).** IALM mobility, van Dort quantum correction, interface charge 1e10 cm⁻², n+ poly
+#| (4.17 eV) NMOS and p+ poly (5.29 eV) PMOS gates (dual poly: the gate is open in the source/drain
+#| windows). The well tap is butted against the source, so the silicide ties body and source. Genius
+#| solves 1 µm of width; currents are per µm, as Atlas reports them.
+#| @models
+option quiet
+method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=9000
+phosphorus oxide Dix.0=7.23 Dix.E=4.44
+# calibrated model set (calibrated_2026.mod)
+interst silicon /oxide theta.0=0.35 theta.E=0.5481
+interst poly /oxide theta.0=0.35 theta.E=0.5481
+phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
+phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
+phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
+boron silicon /oxide Seg.0=875 Seg.E=0.91
+boron poly /oxide Seg.0=875 Seg.E=0.91
+boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
+phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
+boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
+phosphorus poly act.poly=1.35e+19
+boron poly act.poly=4e+19
+# Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
+mask name=NWELL gds=1/0
+mask name=PWELL gds=2/0
+mask name=POLY gds=4/0 edge.spac=0.005 halo=0.3 halo.spac=0.01
+mask name=NSELECT gds=7/0 edge.spac=0.02
+mask name=PSELECT gds=8/0 edge.spac=0.02
+mask name=CONTACT gds=9/0 edge.spac=0.05
+mask name=METAL1 gds=10/0
+maskgrid spac=0.05
+line y loc=0 spac=0.002 tag=top
+line y loc=0.03 spac=0.004
+line y loc=0.15 spac=0.01
+line y loc=0.5 spac=0.04
+line y loc=1.5 spac=0.15
+line y loc=4 spac=0.5 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
+# Slide 4: p-type 20 ohm-cm (100) substrate.
+initialize boron conc=6.7e14 orient=100
+structure outfile=initial.str
+# Slide 4: 500 A pad oxide, Bruce recipe 250 (push, stabilize, ramp in O2, 56 min dry O2 soak at 1000 C,
+# N2 anneal, ramp down, pull).
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=20 temp=800 t.final=1000 dryo2
+diffuse time=56 temp=1000 dryo2 continue
+diffuse time=5 temp=1000 nitrogen
+diffuse time=40 temp=1000 t.final=800 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+structure outfile=pad.str
+# Slide 5: well implants through the pad oxide.
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=PWELL
+implant boron dose=7e+13 energy=100 dualpearson angle=7 rotation=30
+etch photoresist all
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=NWELL
+implant phosphorus dose=5e+13 energy=170 dualpearson angle=7 rotation=30
+etch photoresist all
+# Slide 6: well drive, 4 h at 1000 C in N2 (recipe 11's push, stabilize, 30 min ramp, anneal, 60 min
+# ramp down and pull around the slides' soak).
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=30 temp=800 t.final=1000 nitrogen continue
+diffuse time=240 temp=1000 nitrogen continue
+diffuse time=5 temp=1000 nitrogen continue
+diffuse time=60 temp=1000 t.final=800 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+structure outfile=wells.str
+# Slide 7: retrograde well implants through the pad oxide.
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=PWELL
+implant boron dose=1e+14 energy=45 dualpearson angle=7 rotation=30
+etch photoresist all
+deposit photoresist thick=1.5 divisions=6
+etch photoresist mask=NWELL
+implant phosphorus dose=9e+13 energy=70 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=retrograde.str
+# Slide 8: pad oxide off (BOE).
+etch oxide isotropic thick=0.06
+# Slide 9: 30 A gate dielectric (deposited, as in the slides' Athena model).
+deposit oxide thick=0.003 divisions=2
+structure outfile=gate_oxide.str
+# Slides 10-11: 2000 A poly, 125 nm mask length.
+deposit poly thick=0.2 divisions=8
+etch poly mask=POLY invert
+structure outfile=gate.str
+# Slide 12: 250 A poly re-oxidation, Bruce recipe 252 (variable dry oxide) with a 15 min soak at 1000 C.
+diffuse time=12 temp=800 nitrogen
+diffuse time=15 temp=800 nitrogen continue
+diffuse time=20 temp=800 t.final=1000 dryo2
+diffuse time=15 temp=1000 dryo2 continue
+diffuse time=5 temp=1000 nitrogen
+diffuse time=40 temp=1000 t.final=800 nitrogen continue
+diffuse time=12 temp=800 nitrogen continue
+structure outfile=reox.str
+# Slide 13: source/drain extensions.
+deposit photoresist thick=1.0 divisions=4
+etch photoresist mask=NSELECT
+implant arsenic dose=5e+15 energy=20 dualpearson angle=7 rotation=30
+etch photoresist all
+deposit photoresist thick=1.0 divisions=4
+etch photoresist mask=PSELECT
+implant bf2 dose=9e+14 energy=20 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=extensions.str
+# Slides 14-15: 1500 A nitride, spacer etch.
+deposit nitride thick=0.15 divisions=6
+etch nitride dry thick=0.16
+structure outfile=spacers.str
+# Slide 16: source/drain implants.
+deposit photoresist thick=1.0 divisions=4
+etch photoresist mask=NSELECT
+implant phosphorus dose=1e+15 energy=25 dualpearson angle=7 rotation=30
+etch photoresist all
+deposit photoresist thick=1.0 divisions=4
+etch photoresist mask=PSELECT
+implant bf2 dose=5e+15 energy=27 dualpearson angle=7 rotation=30
+etch photoresist all
+structure outfile=source_drain.str
+# Slide 17: spike anneal, 700 -> 1050 C in 3 s, 5 s at 1050 C, 1050 -> 700 C in 6 s, N2.
+diffuse time=0.05 temp=700 t.final=1050 nitrogen
+diffuse time=0.08333333333 temp=1050 nitrogen continue
+diffuse time=0.1 temp=1050 t.final=700 nitrogen continue
+structure outfile=anneal.str
+# Slide 18: re-oxidation oxide off the source, drain and gate.
+etch oxide dry thick=0.03
+# Slides 19-22: 300 A Ti, 650 C 5 s, unreacted Ti off, 700 C 5 s (TiSi2).
+deposit titanium thick=0.03 divisions=3
+diffuse time=0.08333333333 temp=650 nitrogen
+etch titanium all
+diffuse time=0.08333333333 temp=700 nitrogen
+structure outfile=silicide.str
+# Slide 23: 2000 A TEOS, contact cuts.
+deposit oxide thick=0.2 divisions=5
+deposit photoresist thick=1.0 divisions=4
+etch photoresist mask=CONTACT
+etch oxide dry thick=0.25
+etch photoresist all
+structure outfile=contacts.str
+# Slides 24-25: 3000 A aluminum.
+deposit aluminum thick=0.3 divisions=5
+etch aluminum mask=METAL1 invert
+structure outfile=device.str
+#| ## Results
+#| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["1.0","SiO2"]}' device=nmos ref=reference/advcmos100.json#pad_oxide unit=µm
+#| @check "Poly re-oxidation oxide (source side)" reox.str '{"kind":"Film thickness","settings":["0.8","SiO2"]}' device=nmos ref=reference/advcmos100.json#reox unit=µm
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/advcmos100.json#vt_nmos unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/advcmos100.json#vt_pmos unit=V
+#| @check "NMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=nmos ref=reference/advcmos100.json#dibl_nmos unit=mV/V
+#| @check "PMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=pmos ref=reference/advcmos100.json#dibl_pmos unit=mV/V
+#| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos ref=reference/advcmos100.json#ss_nmos unit=mV/dec
+#| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos ref=reference/advcmos100.json#ss_pmos unit=mV/dec
+#|
+#| ### Doping
+#| @profile wells.str 1.0 0 1.0 0.5 start=silicon field=NetDoping abs=y device=nmos ref=reference/advcmos100.json#nmos_well_drive_net title="NMOS p-well after the drive-in (slide 6)"
+#| @profile wells.str 1.0 0 1.0 0.55 start=silicon field=NetDoping abs=y device=pmos ref=reference/advcmos100.json#pmos_well_drive_net title="PMOS n-well after the drive-in (slide 6)"
+#| @profile reox.str 0.8 0 0.8 0.45 start=silicon field=NetDoping abs=y device=nmos ref=reference/advcmos100.json#nmos_retrograde_net title="NMOS retrograde well after the poly re-oxidation (slide 12)"
+#| @profile device.str 1.26 0 1.26 0.5 start=silicon field=NetDoping abs=y device=nmos,pmos title="Channel: |net doping| at the gate centre"
+#|
+#| ### Electrical
+#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/advcmos100.json#nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V (slide 28)"
+#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/advcmos100.json#pmos_idvg_vd0.1 title="PMOS ID–VG at VD = −0.1 V (slide 28)"
+#| @curve transfer device=nmos scale=log abs=y ref=reference/advcmos100.json#nmos_idvg_log_vd0.1,nmos_idvg_log_vd1.5 title="NMOS ID–VG at VD = 0.1 and 1.5 V (slide 29)"
+#| @curve transfer device=pmos scale=log abs=y ref=reference/advcmos100.json#pmos_idvg_log_vd0.1,pmos_idvg_log_vd1.5 title="PMOS ID–VG at VD = −0.1 and −1.5 V (slide 29)"
+#| @curve output device=nmos scale=linear abs=none ref=reference/advcmos100.json#nmos_idvd_vg0.9,nmos_idvd_vg1.2,nmos_idvd_vg1.5 title="NMOS ID–VD (slide 30)"
+#| @curve output device=pmos scale=linear abs=none ref=reference/advcmos100.json#pmos_idvd_vg0.9,pmos_idvd_vg1.2,pmos_idvd_vg1.5 title="PMOS ID–VD (slide 30)"
+#|
+#| ## Differences from the source and limitations
+#| - **Drain biases of the reference curves.** The slides do not state them: the VT curves and the red DIBL
+#|   curves are taken as |VD| = 0.1 V and the green DIBL curves as |VD| = 1.5 V, which agrees with the
+#|   family of curves.
+#| - **Gate dielectric.** 30 Å of deposited oxide, as the slides' Athena model deposits oxynitride; no
+#|   nitrogen in the film.
+#| - **Re-oxidation soak.** Recipe 252 has a variable soak; 15 min grows the slides' 250 Å on silicon. Poly
+#|   oxidizes faster, so the gate narrows by about its own oxide consumption on each side.
+#| - **Implants.** Dual Pearson (RIT implanter, 7° tilt), not the slides' Monte Carlo.
+#| - **Silicide.** The slides' two-step Ti anneal as written (5 s at 650 °C, 5 s at 700 °C); no TiN.
+quit
