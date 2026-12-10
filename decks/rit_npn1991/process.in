@@ -134,10 +134,11 @@ etch oxide all
 # Step 42: emitter drive, 1050 C wet O2, 15 min (the factory process).
 diffuse time=15 temp=1050 weto2
 structure outfile=emitter.str
-# Steps 45-47: contact cuts through the drive-in oxide.
+# Steps 45-47: contact cuts through the drive-in oxide, etched until clear: the wet emitter drive
+# grows about 330 nm on the phosphorus-rich emitter against 230 nm elsewhere, so 0.5 um over-etches.
 deposit photoresist thick=1.5 divisions=4
 etch photoresist mask=CC
-etch oxide dry thick=0.3
+etch oxide dry thick=0.5
 etch photoresist all
 # Steps 49-53: aluminum, metal pattern, sinter 450 C 20 min.
 deposit aluminum thick=0.75 divisions=3
