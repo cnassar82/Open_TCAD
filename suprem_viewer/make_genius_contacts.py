@@ -26,6 +26,7 @@ SUPREM_MATERIAL_TO_TIF = {
     6: "Elec",
     9: "Elec",    # Ti (normally stripped before export)
     10: "Elec",   # TiSi2: merged into the Al / poly electrode it touches (workbench/contact_export.py)
+    11: "Elec",   # Mo gate metal
 }
 
 # Match suprem4/src/include/impurity.h: 7/8 are holes/X velocity,
@@ -88,6 +89,7 @@ class ContactSpec:
     region: int | None = None
     edges: list[int] | None = None
     work_function: float = 5.25
+    tied: list[int] | None = None   # further conductor regions wired to this electrode (Kelvin pairs)
 
     @property
     def genius_type(self) -> str:

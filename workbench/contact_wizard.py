@@ -28,6 +28,7 @@ class DeviceModelPanel:
         self.poly_max = tk.StringVar(root)
         self.vandort = tk.BooleanVar(root)
         self.contact_res = tk.StringVar(root)
+        self.dit = tk.StringVar(root)
         self.frame = panel = ttk.LabelFrame(parent, text="Device models", padding=px(8, 4))
         rows = (("Mobility", ttk.Combobox(panel, textvariable=self.mobility, values=MOBILITY_MODELS,
                                           state="readonly", width=15)),
@@ -49,8 +50,11 @@ class DeviceModelPanel:
         ttk.Label(panel, text="S/D contact resistance (Ω·µm)").grid(row=7, column=0, sticky="w", pady=px(2))
         ttk.Entry(panel, textvariable=self.contact_res, width=10).grid(row=7, column=1, sticky="ew",
                                                                        padx=px(6, 0), pady=px(2))
+        ttk.Label(panel, text="Interface traps Dit (cm⁻² eV⁻¹)").grid(row=8, column=0, sticky="w", pady=px(2))
+        ttk.Entry(panel, textvariable=self.dit, width=10).grid(row=8, column=1, sticky="ew",
+                                                               padx=px(6, 0), pady=px(2))
         presets = ttk.Frame(panel)
-        presets.grid(row=8, column=0, columnspan=2, sticky="ew", pady=px(4, 2))
+        presets.grid(row=9, column=0, columnspan=2, sticky="ew", pady=px(4, 2))
         ttk.Button(presets, text="Calibrated 2026", command=lambda: self.set_models(CALIBRATED_2026)).pack(
             side="left", fill="x", expand=True)
         ttk.Button(presets, text="UCB CMOS180", command=lambda: self.set_models(CMOS180)).pack(
@@ -67,6 +71,7 @@ class DeviceModelPanel:
         self.poly_max.set(f"{models.poly_active_max:g}")
         self.vandort.set(models.vandort)
         self.contact_res.set(f"{models.contact_res:g}")
+        self.dit.set(f"{models.dit:g}")
 
     def models(self):
         try:
@@ -81,8 +86,12 @@ class DeviceModelPanel:
             contact_res = float(self.contact_res.get() or 0)
         except ValueError:
             raise ValueError("Enter the contact resistance as a number of ohm um (0 = none).") from None
+        try:
+            dit = float(self.dit.get() or 0)
+        except ValueError:
+            raise ValueError("Enter the interface trap density as a number, e.g. 1e12 (0 = none).") from None
         models = DeviceModels(self.mobility.get(), qf, self.statistics.get() == "Fermi", self.damping.get(),
-                              self.depletion.get(), poly_max, self.vandort.get(), contact_res)
+                              self.depletion.get(), poly_max, self.vandort.get(), contact_res, dit)
         models.check()
         return models
 

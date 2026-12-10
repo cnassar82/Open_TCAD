@@ -24,7 +24,7 @@ TERMINALS = {
     "BJT": (("Emitter", "ohmic"), ("Base", "ohmic"), ("Collector", "ohmic")),
     "Custom": (),
 }
-CONDUCTORS = {4, 6, 9, 10}   # poly, Al, Ti, TiSi2: touching ones form one electrode
+CONDUCTORS = {4, 6, 9, 10, 11}   # poly, Al, Ti, TiSi2, Mo: touching ones form one electrode
 
 
 MOBILITY_MODELS = ("Genius default", "IALM", "Lucent", "Philips", "Lombardi", "HP", "Constant")
@@ -55,6 +55,10 @@ class DeviceModels:
     # Lumped resistance of each source/drain contact (ohm x um of width; Genius CONTACT Res for its
     # Z.Width = 1 um). For example CMOS161 Table 8: Rc 79 / 16 ohm on W = 2.5 um -> 198 / 40 ohm um.
     contact_res: float = 0.0
+    # Interface trap density (cm^-2 eV^-1) on every Si / insulator interface, uniform over the gap:
+    # acceptor-like above midgap, donor-like below, as 12 Genius trap levels 0.1 eV apart (2026-12-10).
+    # Low-temperature films need it: the SiOG PFET (Nassar 2011, 50 nm LPCVD oxide, 600 C) fits 1e12.
+    dit: float = 0.0
 
     def check(self):
         if self.mobility not in MOBILITY_MODELS:
@@ -65,6 +69,8 @@ class DeviceModels:
             raise ValueError("Enter an active poly limit between 0 (none) and 1e22 cm^-3.")
         if not isfinite(self.contact_res) or not 0 <= self.contact_res <= 1e6:
             raise ValueError("Enter a contact resistance between 0 and 1e6 ohm um.")
+        if not isfinite(self.dit) or not 0 <= self.dit <= 1e14:
+            raise ValueError("Enter an interface trap density between 0 and 1e14 cm^-2 eV^-1.")
 
 
     def to_dict(self):
@@ -107,6 +113,13 @@ def contact_mesh(triangles, regions, contacts, conductors=CONDUCTORS):
         conductive = shared & links.keys()
         for index in conductive:
             links[index].update(conductive - {index})
+
+    # a contact wired to several conductors (Label=a+b: force and sense fingers) is one electrode
+    for contact in contacts:
+        for other in contact.tied or ():
+            if contact.region in links and other in links:
+                links[contact.region].add(other)
+                links[other].add(contact.region)
 
     group_of = {}
     for index in links:
@@ -184,6 +197,28 @@ def tif_region_names(tif):
     return names
 
 
+TRAP_LEVELS = 12   # 0.1 eV apart over the Si gap, the midgap at the boundary between them
+
+
+def trap_lines(region, interfaces, dit):
+    """Genius PMI trap cards for a uniform Dit (cm^-2 eV^-1) on each insulator interface of a Si region.
+    Energies are from midgap (Genius Et); the upper half is acceptor-like, the lower half donor-like, so
+    the interface is neutral with the Fermi level at midgap."""
+    if not dit > 0:
+        return []
+    step = 1.12 / TRAP_LEVELS
+    own = [name for name in interfaces if name.startswith(f"{region}_to_") or name.endswith(f"_to_{region}")]
+    lines = []
+    for name in own:
+        for k in range(TRAP_LEVELS):
+            energy = -0.56 + (k + 0.5) * step
+            kind = "Acceptor" if energy > 0 else "Donor"
+            lines.append(f"PMI Region={region} Type=Trap string<Type>=Interface string<interface>={name} "
+                         f"string<chargetype>={kind} double<energy>={energy:.4f} "
+                         f"double<IF.Density>={dit * step:.4g} double<sigman>=1e-15 double<sigmap>=1e-15")
+    return lines
+
+
 def write_model_deck(deck, tif, triangles, contacts, models):
     """the equilibrium deck with the chosen models (Genius interface IDs are the sorted region names)"""
     models.check()
@@ -212,7 +247,9 @@ def write_model_deck(deck, tif, triangles, contacts, models):
     for region in silicon:
         if models.mobility != "Genius default":
             lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
-        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}")
+        lines += trap_lines(region, interfaces, models.dit)
+        trap = " Trap=true" if models.dit > 0 else ""
+        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}{trap}")
     for region in poly:
         lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}")
     method = "MaxIteration=80 Damping=Potential" if models.damping else "MaxIt=30"

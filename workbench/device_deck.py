@@ -6,8 +6,10 @@ process. The file is Genius input. Two workbench cards stand in for what depends
 makes, and `test` cards write the standard measurements:
 
     physics mobility=IALM qf=1e10 vandort=on        BOUNDARY / PMI / MODEL for every interface and region
+            dit=1e12 adds interface traps (cm-2 eV-1, uniform over the gap) on every Si/insulator interface
     CONTACT Type=GateContact ID=gate WorkFunction=5.29   placed on the conductor under GDS label "gate";
-            Label=<label> names another label, Label=backside the wafer backside; Material= picks a conductor
+            Label=<label> names another label, Label=backside the wafer backside; Material= picks a conductor;
+            Label=a+b wires the conductors under several labels to one electrode (Kelvin force and sense)
     METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80
     test transfer vds=0.05 vds.high=3.3 vgs.stop=3.3 criterion=1e-7
     SOLVE Type=DCSWEEP ...                           Genius cards after a test run within that test
@@ -24,7 +26,7 @@ import json
 from pathlib import Path
 import re
 
-from contact_export import MOBILITY_MODELS, DeviceModels
+from contact_export import CONDUCTORS, MOBILITY_MODELS, DeviceModels
 from electrical import MEASUREMENTS
 
 FOLDER = "genius"
@@ -62,7 +64,7 @@ REQUIRED = {"transfer": ("vds", "vgs.stop"), "output": ("vgs", "vds.stop"), "bvd
             "cv": ("vg.start", "vg.stop"), "custom": ("prefix",)}
 IMPACT = {"local": "Local", "nonlocal": "Nonlocal", "existing": "Existing model"}
 MATERIALS = {"poly": 4, "polysilicon": 4, "aluminum": 6, "aluminium": 6, "al": 6, "titanium": 9, "ti": 9,
-             "tisi2": 10, "silicide": 10}
+             "tisi2": 10, "silicide": 10, "molybdenum": 11, "mo": 11}
 CONTACT_TYPES = {"gatecontact": "gate", "ohmiccontact": "ohmic"}
 SUPPLIED = {"import", "end"}   # the workbench writes these
 ENV_LINE = re.compile(r"^\s*#\s*@env\s")
@@ -187,12 +189,14 @@ def contact(params: dict[str, str], line: int) -> dict:
     if label.casefold() == "backside":
         item["target"] = "backside"
         return item
+    if any(not part for part in label.split("+")):
+        raise ValueError(f"Line {line}: Label= is a GDS label, or labels joined by + (Label=source+source_k).")
     item.update(target="region", label=label, material=None)   # None: any conductor under the label
     if "material" in known:
         material = known["material"].casefold()
         number = MATERIALS.get(material) or (int(material) if material.isdigit() else None)
-        if number not in {4, 6, 9, 10}:
-            raise ValueError(f"Line {line}: Material= is poly, aluminum, titanium or tisi2.")
+        if number not in CONDUCTORS:
+            raise ValueError(f"Line {line}: Material= is poly, aluminum, titanium, tisi2 or molybdenum.")
         item["material"] = number
     return item
 

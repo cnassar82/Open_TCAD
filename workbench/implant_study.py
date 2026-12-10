@@ -274,7 +274,10 @@ def resolve_contacts(nodes, triangles, regions, recipe, labels=None, conductors=
             continue
         spec = ContactSpec(item["name"], item["kind"], item["target"], work_function=float(item["work_function"]))
         if "label" in item:
-            spec.region = label_region(nodes, triangles, regions, item, labels, conductors)
+            # Label=a+b wires the conductors under several labels to one electrode (Kelvin pairs)
+            found = [label_region(nodes, triangles, regions, {**item, "label": text}, labels, conductors)
+                     for text in item["label"].split("+")]
+            spec.region, spec.tied = found[0], found[1:]
         elif spec.target == "region":
             candidates = [t for t in triangles if regions[t.region].mat_id == item["material"]]
             hits = {t.region for x, y in item["anchors"] for t in candidates
@@ -509,7 +512,8 @@ def check_labels(project, labelled):
         if project.get("electrical") is None:
             used = {item["name"] for item in own}
             own = [item for item in labelled if item["name"] in used]
-        missing = [item["label"] for item in own if "label" in item and item["label"] not in labels]
+        missing = [part for item in own if "label" in item
+                   for part in item["label"].split("+") if part not in labels]
         if missing:
             raise ValueError(f"Device {device} has no layout label {', '.join(map(repr, missing))} "
                              f"on a mask layer of the deck.")
@@ -634,7 +638,7 @@ def device_runs(project, current, values, flow=True):
     if spec.method_card:
         head = re.sub(r"^METHOD\b.*$", lambda _: spec.method_card, head, count=1, flags=re.M)
     options = spec.options.strip()
-    si_region = next((toks[3] for line in tif.splitlines()
+    si_region = next((toks[3] for line in Path(tif).read_text(encoding="utf-8", errors="replace").splitlines()
                       if (toks := line.split()) and len(toks) >= 4 and toks[0] == "r" and toks[2] == "Si"), None)
     runs = []
     for kind, item, cards in spec.tests:

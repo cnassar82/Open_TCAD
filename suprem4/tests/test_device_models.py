@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'workbench'), str(ROOT / 'suprem_viewer')]
-from contact_export import CALIBRATED_2026, MOBILITY_MODELS, DeviceModels  # noqa: E402
+from contact_export import CALIBRATED_2026, MOBILITY_MODELS, DeviceModels, trap_lines  # noqa: E402
 from implant_study import device_settings  # noqa: E402
 from runner import deck_environment  # noqa: E402
 
@@ -127,7 +127,18 @@ def main():
     # lumped source/drain contact resistance on ohmic region contacts, never on the gate
     assert DeviceModels.from_dict({'contact_res': 198}).contact_res == 198
     expect_error(lambda: DeviceModels.from_dict({'contact_res': -1}), 'contact resistance')
-    print('PASS device models: IALM, van Dort env line, per-device gate work function, overrides, polarity')
+    # interface traps: a uniform Dit as acceptor (upper half) and donor (lower half) levels on each
+    # insulator interface of the Si region only, total density Dit x 1.12 eV
+    assert DeviceModels.from_dict({'dit': 1e12}).dit == 1e12
+    expect_error(lambda: DeviceModels.from_dict({'dit': -1}), 'interface trap density')
+    assert trap_lines('region_0', ['region_0_to_region_1'], 0) == []
+    lines = trap_lines('region_0', ['region_0_to_region_1', 'region_2_to_region_3', 'gate_to_region_0'], 1e12)
+    assert len(lines) == 24 and not any('region_2_to_region_3' in line for line in lines)
+    acceptors = [line for line in lines if 'Acceptor' in line]
+    assert len(acceptors) == 12 and all('double<energy>=-' not in line for line in acceptors)
+    total = sum(float(line.split('double<IF.Density>=')[1].split()[0]) for line in lines)
+    assert abs(total - 2 * 1.12e12) < 1e8, total
+    print('PASS device models: IALM, van Dort env line, per-device gate work function, overrides, polarity, Dit')
 
 
 if __name__ == '__main__':
