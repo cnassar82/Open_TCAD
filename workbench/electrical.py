@@ -7,8 +7,12 @@ import re
 
 from curves import read_table
 
-MEASUREMENTS = ("ID–VDS family", "ID–VGS transfer", "BVDSS", "C–V (quasi-static)")
+MEASUREMENTS = ("ID–VDS family", "ID–VGS transfer", "BVDSS", "C–V (quasi-static)", "Gummel (IC, IB–VBE)",
+                "IC–VCE family")
 CV = MEASUREMENTS[3]
+GUMMEL, FAMILY = MEASUREMENTS[4], MEASUREMENTS[5]
+BIPOLAR = (GUMMEL, FAMILY)
+VT_300K = 0.025852   # kT/q at 300 K (V)
 MARKER = "# workbench-measurement "
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_.:-]*")
 PREFIX = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
@@ -56,6 +60,8 @@ def measurement_cards(kind, values):
 
     if kind == CV:
         return cv_cards(values, number, magnitude, fmt)
+    if kind in BIPOLAR:
+        return bipolar_cards(kind, values, number, magnitude, fmt)
     drain, gate, source = (values[name] for name in ("drain", "gate", "source"))
     if any(not IDENTIFIER.fullmatch(name) for name in (drain, gate, source)):
         raise ValueError("Enter the existing Genius drain, gate, and source electrode labels.")
@@ -158,6 +164,127 @@ def measurement_cards(kind, values):
         )
         cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
     return "\n".join([MARKER + json.dumps(meta, separators=(",", ":")), *cards])
+
+
+def bipolar_cards(kind, values, number, magnitude, fmt):
+    """Gummel plot (VBE sweep at a fixed VCE) or IC-VCE family (fixed base currents) of a bipolar transistor.
+
+    Biases follow the device's polarity: an NPN takes positive VCE, VBE and IB, a PNP negative ones. The
+    family drives the base with a current: an IScan to each level, which keeps the base current-driven
+    through the collector sweep that follows, then the collector back to 0 V before the next level."""
+    emitter, base, collector = (values[name] for name in ("emitter", "base", "collector"))
+    if any(not IDENTIFIER.fullmatch(name) for name in (emitter, base, collector)):
+        raise ValueError("Enter the existing Genius emitter, base, and collector electrode labels.")
+    if len({name.casefold() for name in (emitter, base, collector)}) != 3:
+        raise ValueError("The emitter, base, and collector labels must be distinct.")
+    prefix = values["prefix"]
+    if not PREFIX.fullmatch(prefix):
+        raise ValueError("Use a filename prefix starting with a letter or underscore.")
+    cards = ["SOLVE Type=Equilibrium"]
+
+    def sweep(contact, start, stop, step, output):
+        if start == stop:
+            return
+        increment = copysign(min(step, abs(stop - start)), stop - start)
+        cards.append(f"SOLVE Type=DCSWEEP VScan={contact} VStart={fmt(start)} "
+                     f"VStep={fmt(increment)} VStop={fmt(stop)} out.prefix={output}")
+
+    meta = {"kind": kind, "prefix": prefix, "emitter": emitter, "base": base, "collector": collector}
+    stop, step = number("stop"), magnitude("sweep_step")
+    if kind == GUMMEL:
+        start, vce, ramp = number("start"), number("collector_bias"), magnitude("ramp_step")
+        if start == stop:
+            raise ValueError("The VBE start and stop must differ.")
+        sweep(collector, 0, vce, ramp, prefix + "_vce")
+        sweep(base, 0, start, ramp, prefix + "_start")
+        sweep(base, start, stop, step, prefix)
+        meta.update(x=f"Vapp({base}) [V]", y=f"I({collector}) [A]", vce_V=vce, curves=[
+            {"name": f"IC, VCE = {fmt(vce)} V", "file": prefix + ".dat", "y": f"I({collector}) [A]", "role": "ic"},
+            {"name": "IB", "file": prefix + ".dat", "y": f"I({base}) [A]", "role": "ib"}])
+    else:
+        if stop == 0:
+            raise ValueError("VCE stop must differ from zero.")
+        levels = number_list(values.get("levels"), "base currents", 12)
+        if not levels or any(level == 0 for level in levels) or len({level > 0 for level in levels}) != 1:
+            raise ValueError("Enter nonzero base currents of one sign (A), for example 1e-6, 2e-6.")
+        meta.update(x=f"Vapp({collector}) [V]", y=f"I({collector}) [A]", curves=[])
+        previous = 0.0
+        for index, level in enumerate(levels, start=1):
+            name = f"{prefix}_ib{index:02}"
+            # IScan steps up from the previous level in five steps (its step grows by 1.1 per step)
+            cards.append(f"SOLVE Type=DCSWEEP IScan={base} IStart={fmt(previous)} IStep={fmt((level - previous) / 5)} "
+                         f"IStop={fmt(level)} out.prefix={name}_base")
+            sweep(collector, 0, stop, step, name)
+            if index < len(levels):
+                sweep(collector, stop, 0, step, name + "_return")
+            meta["curves"].append({"name": f"IB = {fmt(level)} A", "file": name + ".dat", "ib_A": level})
+            previous = level
+    return "\n".join([MARKER + json.dumps(meta, separators=(",", ":")), *cards])
+
+
+def _fit_line(xs, ys):
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    if sxx == 0:
+        raise ValueError("degenerate fit")
+    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
+    return slope, my - slope * mx
+
+
+def gummel_result(directory, measurement):
+    """Peak gain, collector and base ideality factors and saturation current from a Gummel plot. Currents
+    are per µm of emitter length (Genius Z.Width), like the curves."""
+    import math
+    columns, data = read_table(directory / measurement["curves"][0]["file"])
+    vbe = [abs(v) for v in table_column(columns, data, f"Vapp({measurement['base']}) [V]")]
+    ic = [abs(v) for v in table_column(columns, data, f"I({measurement['collector']}) [A]")]
+    ib = [abs(v) for v in table_column(columns, data, f"I({measurement['base']}) [A]")]
+    result = {"status": "ok"}
+    gain = [(c / b, c, v) for v, c, b in zip(vbe, ic, ib) if b > 1e-18 and c > 1e-16]
+    if gain:
+        beta, current, voltage = max(gain)
+        result.update(beta_max=beta, beta_max_IC_A=current, beta_max_VBE_V=voltage)
+    for name, series in (("NF", ic), ("NE", ib)):
+        # ideality from the exponential range: 1e-12 .. 1e-7 A per um, where series resistance is negligible
+        points = [(v, math.log(c)) for v, c in zip(vbe, series) if 1e-12 <= c <= 1e-7]
+        if len(points) >= 3:
+            slope, intercept = _fit_line(*zip(*points))
+            if slope > 0:
+                result[name] = 1 / (VT_300K * slope)
+                result["IS_A" if name == "NF" else "ISE_A"] = math.exp(intercept)
+    if "beta_max" not in result:
+        result["status"] = "no_gain"
+    return result
+
+
+def family_result(directory, measurement):
+    """Gain and Early voltage of each IC-VCE curve: VA is the VCE-axis intercept of a line fitted to the
+    forward-active part (VCE from 40 % to 90 % of the sweep), negative for an NPN as SPICE quotes it."""
+    per_curve = []
+    for curve in measurement["curves"]:
+        try:
+            columns, data = read_table(directory / curve["file"])
+            vce = table_column(columns, data, measurement["x"])
+            ic = table_column(columns, data, measurement["y"])
+            stop = max(vce, key=abs)
+            window = [(v, i) for v, i in zip(vce, ic) if 0.4 * abs(stop) <= abs(v) <= 0.9 * abs(stop)]
+            slope, intercept = _fit_line(*zip(*window))
+            item = {"curve": curve["name"], "IB_A": curve["ib_A"], "IC_A": ic[vce.index(stop)],
+                    "beta": abs(ic[vce.index(stop)] / curve["ib_A"]), "VCE_V": stop}
+            if slope != 0:
+                item["VA_V"] = -intercept / slope
+            per_curve.append(item)
+        except (OSError, ValueError, KeyError, IndexError) as error:
+            per_curve.append({"curve": curve["name"], "status": "unavailable", "detail": str(error)})
+    good = [item for item in per_curve if "beta" in item]
+    if not good:
+        return {"status": "no_curve", "per_curve": per_curve}
+    result = {"status": "ok", "per_curve": per_curve, "beta": good[-1]["beta"], "IC_A": good[-1]["IC_A"]}
+    early = [item["VA_V"] for item in good if "VA_V" in item]
+    if early:
+        result["VA_V"] = sorted(early)[len(early) // 2]   # the median over the curves
+    return result
 
 
 def cv_cards(values, number, magnitude, fmt):
@@ -471,6 +598,13 @@ def collect_measurements(directory, deck, simulation_status):
                 if measurement["kind"] == MEASUREMENTS[1]:
                     measurement["result"] = (transfer_result(directory, curves, measurement) if curves
                                              else {"status": "no_curve"})
+                elif measurement["kind"] in BIPOLAR:
+                    extract = gummel_result if measurement["kind"] == GUMMEL else family_result
+                    try:
+                        measurement["result"] = (extract(directory, {**measurement, "curves": curves}) if curves
+                                                 else {"status": "no_curve"})
+                    except (OSError, ValueError, KeyError) as error:
+                        measurement["result"] = {"status": "unavailable", "detail": str(error)}
                 elif "criterion_A" in measurement and measurement["kind"] == "BVDSS":
                     if curves:
                         try:

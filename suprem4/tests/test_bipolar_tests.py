@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Bipolar test cards (test gummel, test icvce): parsing, Genius cards, and extraction on known data."""
+import json
+import math
+from pathlib import Path
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / 'workbench')]
+import device_deck  # noqa: E402
+from electrical import FAMILY, GUMMEL, MARKER, collect_measurements, measurement_cards  # noqa: E402
+
+VT = 0.025852
+
+
+def main():
+    deck = device_deck.parse("""CONTACT Type=OhmicContact ID=emitter
+CONTACT Type=OhmicContact ID=base
+CONTACT Type=OhmicContact ID=collector
+test gummel vce=2 vbe.stop=0.9
+test icvce ib=1e-7,2e-7 vce.stop=5
+""")
+    (gk, gv, _), (fk, fv, _) = [(t["kind"], t["values"], t["cards"]) for t in deck.tests]
+    assert (gk, fk) == (GUMMEL, FAMILY)
+    gummel, family = measurement_cards(gk, gv), measurement_cards(fk, fv)
+    assert "VScan=collector VStart=0 VStep=0.1 VStop=2 out.prefix=gummel_vce" in gummel
+    assert "VScan=base VStart=0 VStep=0.02 VStop=0.9 out.prefix=gummel" in gummel
+    assert "IScan=base IStart=0 IStep=2e-08 IStop=1e-07" in family
+    assert "IScan=base IStart=1e-07 IStep=2e-08 IStop=2e-07" in family
+    assert device_deck.test_card(fk, fv) == "test icvce ib=1e-7,2e-7 vce.stop=5"
+    for bad in ("test icvce ib=1e-7,-1e-7 vce.stop=5", "test gummel vce=2"):
+        try:
+            kind, values = (lambda t: (t["kind"], t["values"]))(device_deck.test(device_deck.tokens(bad)[1], 1))
+            measurement_cards(kind, values)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted: {bad}")
+
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        # IC = 1e-17 exp(V/Vt), IB with ideality 1.5; IC = 100 IB (1 + VCE/50) on the family
+        rows = [(v, 1e-17 * math.exp(v / VT), 1e-19 * math.exp(v / (1.5 * VT))) for v in [i * 0.02 for i in range(46)]]
+        (folder / "gummel.dat").write_text("# \t1\tVapp(base) [V]\n# \t2\tI(collector) [A]\n# \t3\tI(base) [A]\n"
+                                           + "".join(f"{v} {c} {b}\n" for v, c, b in rows))
+        for index, ib in ((1, 1e-7), (2, 2e-7)):
+            (folder / f"icvce_ib{index:02}.dat").write_text(
+                "# \t1\tVapp(collector) [V]\n# \t2\tI(collector) [A]\n"
+                + "".join(f"{v} {100 * ib * (1 + v / 50)}\n" for v in [i * 0.1 for i in range(51)]))
+        deck_file = folder / "deck.inp"
+        deck_file.write_text(gummel.splitlines()[0] + "\n" + family.splitlines()[0] + "\n")
+        assert not collect_measurements(folder, deck_file, "Completed")
+        g = json.loads((folder / "gummel.measurement.json").read_text())["result"]
+        f = json.loads((folder / "icvce.measurement.json").read_text())["result"]
+        assert abs(g["NF"] - 1) < 1e-6 and abs(g["NE"] - 1.5) < 1e-6, g
+        assert abs(g["IS_A"] / 1e-17 - 1) < 1e-6, g
+        assert abs(f["beta"] - 110) < 1e-6 and abs(f["VA_V"] + 50) < 1e-6, f
+    assert gummel.startswith(MARKER)
+    print("PASS bipolar tests: gummel and icvce cards, NF/NE/IS, gain and Early voltage")
+
+
+if __name__ == "__main__":
+    main()

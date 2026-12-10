@@ -81,8 +81,10 @@ SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdow
     - `output`: `vgs` (gate biases, comma-separated), `vds.stop`, and optionally `vds.step` and `ramp`.
     - `bvdss`: `vds.stop`, and optionally `criterion`, `impact` (local/nonlocal) and `region`.
     - `cv`: `vg.start`, `vg.stop`, and optionally `vg.step`, `x_center` and `half_width`.
+    - `gummel` (bipolar): `vce` (fixed VCE), `vbe.stop`, and optionally `vbe.start`, `vbe.step` and `ramp`. Extracts the peak gain, the IC and IB ideality factors (NF, NE) and IS.
+    - `icvce` (bipolar): `ib` (base currents in A, comma-separated), `vce.stop`, and optionally `vce.step`. The base is current-driven; extracts the gain and the Early voltage (the VCE-axis intercept, negative for an NPN).
     - `custom`: `prefix=`, followed by your own Genius cards (no extraction).
-    - Every test takes `prefix=` (output file names; defaults `transfer`, `output`, `bvdss`, `cv`) and electrode names (`drain`, `gate`, `source`, `body`; defaults are those names).
+    - Every test takes `prefix=` (output file names; defaults `transfer`, `output`, `bvdss`, `cv`, `gummel`, `icvce`) and electrode names (`drain`, `gate`, `source`, `body`, or for the bipolar tests `emitter`, `base`, `collector`; defaults are those names).
 - Genius cards after a `test` card are added to that test's run. Genius cards before the first test (`MODEL`, `PMI`, …) go into every run before equilibrium. `{{name=value}}` factors work as in the process deck, and **Design DOE** includes them.
 - Write biases in the device's own polarity: a PMOS file has negative voltages.
 
@@ -90,7 +92,7 @@ SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdow
 
 - **Assign contacts:** Interactively map electrodes on a final `.str` structure, or choose **Contacts from GDS labels** in a DOE project so contacts (`source`, `drain`, `gate`, `body`, or backside) are automatically placed on each device's aluminum pads.
 - **Device models:** Select **IALM** mobility (or Lombardi/Lucet/Philips), toggle **van Dort QM** correction, set fixed oxide charge ($Q_f$), interface trap density ($D_{it}$), per-device gate work functions (for dual-poly CMOS) or semiconducting polysilicon gates, and contact resistances.
-- **Electrical wizards:** Configure $I_D$–$V_{GS}$ (with optional multi-$V_{BS}$ body-bias sweeps), $I_D$–$V_{DS}$ output families, $BV_{DSS}$ breakdown, and quasi-static $C$–$V$ sweeps.
+- **Electrical wizards:** Configure $I_D$–$V_{GS}$ (with optional multi-$V_{BS}$ body-bias sweeps), $I_D$–$V_{DS}$ output families, $BV_{DSS}$ breakdown, quasi-static $C$–$V$ sweeps, and for bipolar transistors Gummel plots and $I_C$–$V_{CE}$ families at fixed base currents.
 
 ## Measurements
 

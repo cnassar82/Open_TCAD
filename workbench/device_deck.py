@@ -33,7 +33,7 @@ FOLDER = "genius"
 COMMENT = re.compile(r"""("[^"]*"|'[^']*')|#.*$""")
 TOKEN = re.compile(r"""[^\s=]+\s*=\s*(?:"[^"]*"|'[^']*'|\S+)|\S+""")
 KINDS = {"transfer": MEASUREMENTS[1], "output": MEASUREMENTS[0], "bvdss": MEASUREMENTS[2], "cv": MEASUREMENTS[3],
-         "custom": "custom"}
+         "gummel": MEASUREMENTS[4], "icvce": MEASUREMENTS[5], "custom": "custom"}
 CUSTOM = "custom"
 # test card keyword -> measurement_cards field, per test
 KEYS = {
@@ -47,6 +47,11 @@ KEYS = {
               "vds.step": "sweep_step", "criterion": "criterion", "impact": "impact", "region": "region"},
     "cv": {"gate": "gate", "body": "body", "prefix": "prefix", "vg.start": "start", "vg.stop": "stop",
            "vg.step": "sweep_step", "x_center": "x_center", "half_width": "half_width"},
+    "gummel": {"emitter": "emitter", "base": "base", "collector": "collector", "prefix": "prefix",
+               "vce": "collector_bias", "vbe.start": "start", "vbe.stop": "stop", "vbe.step": "sweep_step",
+               "ramp": "ramp_step"},
+    "icvce": {"emitter": "emitter", "base": "base", "collector": "collector", "prefix": "prefix", "ib": "levels",
+              "vce.stop": "stop", "vce.step": "sweep_step"},
     "custom": {"prefix": "prefix"},
 }
 DEFAULTS = {
@@ -58,10 +63,14 @@ DEFAULTS = {
     "bvdss": {"drain": "drain", "gate": "gate", "source": "source", "prefix": "bvdss", "sweep_step": "0.1",
               "criterion": "2.5e-4", "impact": "Existing model", "region": "Silicon"},
     "cv": {"gate": "gate", "body": "body", "prefix": "cv", "sweep_step": "0.1", "x_center": "", "half_width": "0.2"},
+    "gummel": {"emitter": "emitter", "base": "base", "collector": "collector", "prefix": "gummel", "start": "0",
+               "sweep_step": "0.02", "ramp_step": "0.1"},
+    "icvce": {"emitter": "emitter", "base": "base", "collector": "collector", "prefix": "icvce", "sweep_step": "0.1"},
     "custom": {"prefix": "custom"},
 }
 REQUIRED = {"transfer": ("vds", "vgs.stop"), "output": ("vgs", "vds.stop"), "bvdss": ("vds.stop",),
-            "cv": ("vg.start", "vg.stop"), "custom": ("prefix",)}
+            "cv": ("vg.start", "vg.stop"), "gummel": ("vce", "vbe.stop"), "icvce": ("ib", "vce.stop"),
+            "custom": ("prefix",)}
 IMPACT = {"local": "Local", "nonlocal": "Nonlocal", "existing": "Existing model"}
 MATERIALS = {"poly": 4, "polysilicon": 4, "aluminum": 6, "aluminium": 6, "al": 6, "titanium": 9, "ti": 9,
              "tisi2": 10, "silicide": 10, "molybdenum": 11, "mo": 11}
@@ -203,10 +212,10 @@ def contact(params: dict[str, str], line: int) -> dict:
 
 def test(params: dict[str, str], line: int) -> dict:
     if not params:
-        raise ValueError(f"Line {line}: write `test transfer|output|bvdss|cv|custom key=value ...`.")
+        raise ValueError(f"Line {line}: write `test transfer|output|bvdss|cv|gummel|icvce|custom key=value ...`.")
     name = next(iter(params))
     if params[name] != "" or name.casefold() not in KINDS:
-        raise ValueError(f"Line {line}: the test kind is transfer, output, bvdss, cv or custom.")
+        raise ValueError(f"Line {line}: the test kind is transfer, output, bvdss, cv, gummel, icvce or custom.")
     name = name.casefold()
     keys = KEYS[name]
     given = {key.casefold(): value for key, value in list(params.items())[1:]}

@@ -3,7 +3,7 @@
 import re
 
 import device_deck
-from electrical import MEASUREMENTS, measurement_cards
+from electrical import BIPOLAR, MEASUREMENTS, measurement_cards
 from process_wizard import CardForm, ProcessWizard
 from setup_wizard import SetupDialog
 from runner import factors, render_deck
@@ -29,12 +29,23 @@ class ElectricalWizard(SetupDialog):
             matches = [label for label in names if name.lower() in label.lower()]
             return matches[0] if len(matches) == 1 else name
 
-        terminals = ("Gate", "Body") if kind == MEASUREMENTS[3] else ("Drain", "Gate", "Source")
+        terminals = (("Gate", "Body") if kind == MEASUREMENTS[3] else ("Emitter", "Base", "Collector")
+                     if kind in BIPOLAR else ("Drain", "Gate", "Source"))
         for name in terminals:
             self.form.field(name.lower(), f"{name} electrode", default=contact(name))
-        defaults = ("id_vds", "id_vgs", "bvdss", "cv")
+        defaults = ("id_vds", "id_vgs", "bvdss", "cv", "gummel", "icvce")
         self.form.field("prefix", "Output prefix", default=defaults[MEASUREMENTS.index(kind)])
-        if kind == MEASUREMENTS[3]:
+        if kind == MEASUREMENTS[4]:
+            self.form.field("collector_bias", "Fixed VCE (V)", "Negative for a PNP.", default="2")
+            self.form.field("start", "VBE start (V)", default="0")
+            self.form.field("stop", "VBE stop (V)", "Gives peak gain, the IC and IB ideality factors and IS.",
+                            default="0.9")
+        elif kind == MEASUREMENTS[5]:
+            self.form.field("levels", "Base currents (A)", "One IC–VCE curve per fixed base current, for example "
+                            "1e-6, 2e-6, 3e-6 (negative for a PNP).", default="1e-6, 2e-6, 3e-6, 4e-6")
+            self.form.field("stop", "VCE stop (V)", "Sweep starts at 0 V. Gives the gain and the Early voltage.",
+                            default="10")
+        elif kind == MEASUREMENTS[3]:
             self.form.field("start", "VG start (V)", "Negative end of the sweep (accumulation for an NMOS).",
                             default="-3")
             self.form.field("stop", "VG stop (V)", "Positive end of the sweep.", default="3")
@@ -69,8 +80,8 @@ class ElectricalWizard(SetupDialog):
                             default="Existing model")
             self.form.field("region", "Semiconductor region", "Required when setting an impact model.",
                             default="Silicon")
-        self.form.field("sweep_step", "Sweep step magnitude (V)", default="0.1")
-        if kind not in {"BVDSS", MEASUREMENTS[3]}:
+        self.form.field("sweep_step", "Sweep step magnitude (V)", default="0.02" if kind == MEASUREMENTS[4] else "0.1")
+        if kind not in {"BVDSS", MEASUREMENTS[3], MEASUREMENTS[5]}:
             self.form.field("ramp_step", "Bias ramp step magnitude (V)", default="0.1")
         self.preview_box()
         self.footer("Save test" if self.on_save else "Insert into deck", self.insert)
@@ -109,6 +120,7 @@ class ElectricalWizard(SetupDialog):
                 defaults = factors("\n".join(args.values()))
                 args = {name: render_deck(value, defaults) for name, value in args.items()}
             self.show_preview(measurement_cards(self.kind, args),
+                              "The emitter and the substrate stay at 0 V." if self.kind in BIPOLAR else
                               "Set the source and body biases to 0 V in the device deck.")
         except ValueError as error:
             self.show_preview("", str(error))

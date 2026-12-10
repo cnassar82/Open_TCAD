@@ -15,7 +15,7 @@ from collections import namedtuple
 from deck_report import REPORT_FILES
 from contact_export import CONDUCTORS, DeviceModels, build_edges, contact_mesh, export_device
 import device_deck
-from electrical import MEASUREMENTS, PREFIX, measurement_cards
+from electrical import BIPOLAR, MEASUREMENTS, PREFIX, measurement_cards
 from make_genius_contacts import ContactSpec, find_body_edges, parse_suprem
 from measurements import evaluate_response, response_recipe
 from runner import (MAX_CASES, Job, artifact_paths, design, device_cases, factors, maskdeck, prepare_batch,
@@ -138,7 +138,8 @@ def resolve_project(project, path):
 
 # Test fields that hold terminal voltages; a "type": "pmos" device mirrors them (tests are written once,
 # in NMOS polarity, for every device of a project).
-VOLTAGE_FIELDS = ("drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases")
+# (the bipolar tests' "levels" are base currents, mirrored the same way for a PNP)
+VOLTAGE_FIELDS = ("drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases", "collector_bias")
 
 
 def device_entry(project, device):
@@ -419,7 +420,8 @@ def validate_flow_tests(project, cases):
         for kind, values, _ in spec.tests:
             if kind == device_deck.CUSTOM:
                 continue
-            roles = ("gate", "body") if kind == MEASUREMENTS[3] else ("drain", "gate", "source", "body")
+            roles = (("gate", "body") if kind == MEASUREMENTS[3] else ("emitter", "base", "collector")
+                     if kind in BIPOLAR else ("drain", "gate", "source", "body"))
             for role in roles:
                 if role == "body" and not (values.get("body") or "").strip():
                     continue
@@ -777,7 +779,8 @@ class StudyJob:
         temporary = target.with_suffix(".tmp")
         entries = test_entries(self.project)
         metrics = {MEASUREMENTS[0]: "curves", MEASUREMENTS[1]: "VT_V", MEASUREMENTS[2]: "BVDSS_V",
-                   MEASUREMENTS[3]: "C_min_fF_um2", device_deck.CUSTOM: "run_status"}
+                   MEASUREMENTS[3]: "C_min_fF_um2", MEASUREMENTS[4]: "beta_max", MEASUREMENTS[5]: "VA_V",
+                   device_deck.CUSTOM: "run_status"}
         columns = [(entry["values"]["prefix"], metrics[entry["kind"]]) for entry in entries]
         measurements = [entry["name"] for entry in self.project.get("measurements", [])]
         names = list(factors(factor_source(self.project))) if flow else ["dose"]

@@ -8,7 +8,7 @@ A project report renders the `#|` notes of the project's process deck against al
       A doping cut, optionally from the silicon surface (or the top of the stack, e.g. a silicide)
       at X0, for one or more devices, with reference series overlaid (depth in µm).
   @curve PREFIX [device=a,b] [ref=REF#id,...] [scale=log|linear] [abs=none|y|xy] [width=µm] [role=]
-      The curves of an electrical test (ID–VGS, ID–VDS, BVDSS, C–V). width multiplies the
+      The curves of an electrical test (ID–VGS, ID–VDS, BVDSS, C–V, Gummel, IC–VCE). width multiplies the
       simulated current per µm (Genius Z.Width = 1 µm) to compare with a measured device;
       role=linear or role=high keeps only the low- or high-VDS transfer curves.
   @trend PREFIX.KEY [device=a,b,c] [x=META] [ref=REF#id] [scale=…]
@@ -268,8 +268,9 @@ class ProjectReportRenderer(ReportRenderer):
                     continue
                 columns, data = read_table(table)
                 x = list(table_column(columns, data, meta["x"]))
-                y = list(table_column(columns, data, meta["y"]))
-                if meta["y"].startswith("I("):
+                y_name = curve.get("y", meta["y"])   # a Gummel plot draws IC and IB from one table
+                y = list(table_column(columns, data, y_name))
+                if y_name.startswith("I("):
                     y = [value * width for value in y]
                 if "x" in absolute:
                     x = [abs(value) for value in x]
