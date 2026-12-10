@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'workbench')]
 import device_deck  # noqa: E402
 from electrical import FAMILY, GUMMEL, MARKER, collect_measurements, measurement_cards  # noqa: E402
+from measurements import Measurement, evaluate  # noqa: E402
 
 VT = 0.025852
 
@@ -55,8 +56,19 @@ test icvce ib=1e-7,2e-7 vce.stop=5
         assert abs(g["NF"] - 1) < 1e-6 and abs(g["NE"] - 1.5) < 1e-6, g
         assert abs(g["IS_A"] / 1e-17 - 1) < 1e-6, g
         assert abs(f["beta"] - 110) < 1e-6 and abs(f["VA_V"] + 50) < 1e-6, f
+        # the report's @check / DOE response recipe reads both results
+        for name, key, want in (("gummel", "NF", 1.0), ("icvce", "VA_V", -50.0)):
+            spec = Measurement.from_dict({"kind": "Bipolar metric", "settings": [key]})
+            (_, rows) = evaluate(spec, folder / f"{name}.measurement.json")
+            assert rows[0][1] == "OK" and abs(rows[0][0] - want) < 1e-6, rows
+        try:
+            evaluate(Measurement.from_dict({"kind": "Transfer metric", "settings": ["VT_V"]}),
+                     folder / "gummel.measurement.json")
+            raise AssertionError("Transfer metric read a Gummel result")
+        except ValueError:
+            pass
     assert gummel.startswith(MARKER)
-    print("PASS bipolar tests: gummel and icvce cards, NF/NE/IS, gain and Early voltage")
+    print("PASS bipolar tests: gummel and icvce cards, NF/NE/IS, gain and Early voltage, Bipolar metric recipe")
 
 
 if __name__ == "__main__":

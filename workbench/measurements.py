@@ -12,10 +12,12 @@ import file_dialogs
 from ui_theme import fit_window, px
 
 KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "VT", "BVDSS",
-         "Sheet resistance", "Transfer metric")
+         "Sheet resistance", "Transfer metric", "Bipolar metric")
 # Scalars an ID–VGS transfer result holds (electrical.transfer_result), offered by "Transfer metric".
 TRANSFER_METRICS = ("VT_V", "VT_lin_V", "SS_mV_dec", "DIBL_mV_V", "beta_A_V2", "gm_max_S", "Ion_A", "Ioff_A",
                     "VT_high_V", "gamma_vbs1_V05", "gamma_vbs2_V05", "gamma_vbs3_V05")
+# Scalars of a Gummel result (electrical.gummel_result) and an IC–VCE family (electrical.family_result).
+BIPOLAR_METRICS = ("beta_max", "beta_max_IC_A", "NF", "IS_A", "NE", "ISE_A", "beta", "IC_A", "VA_V")
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class Measurement:
             numbers = {
                 "Doping point": 2, "Doping cutline": 4, "Junction depth": 3,
                 "Film thickness": 1, "VT": 1, "BVDSS": 1, "Sheet resistance": 1, "Transfer metric": 0,
+                "Bipolar metric": 0,
             }[self.kind]
             if not all(isfinite(float(value)) for value in settings[:numbers]):
                 raise ValueError
@@ -52,9 +55,11 @@ class Measurement:
             if self.kind == "Sheet resistance":
                 if settings[1] not in {"Si", "Poly"} or settings[2] not in {"n", "p"}:
                     raise ValueError
-                if settings[3].strip().casefold() != "junction" and not 0 < float(settings[3]) < 1e3:
+                if settings[3].strip().casefold() not in {"junction", "buried"} and not 0 < float(settings[3]) < 1e3:
                     raise ValueError
             if self.kind == "Transfer metric" and settings[0] not in TRANSFER_METRICS:
+                raise ValueError
+            if self.kind == "Bipolar metric" and settings[0] not in BIPOLAR_METRICS:
                 raise ValueError
             if self.kind == "Doping cutline":
                 if tuple(map(float, settings[:2])) == tuple(map(float, settings[2:4])):
@@ -85,8 +90,9 @@ FIELDS = {
     "VT": (("Threshold |ID| criterion (A)", "1e-7"),),
     "BVDSS": (("Breakdown |ID| criterion (A)", "2.5e-4"),),
     "Sheet resistance": (("X (µm)", "1"), ("Material (Si or Poly)", "Si"), ("Carrier type (n or p)", "n"),
-                         ("Depth (µm, or 'junction')", "junction")),
+                         ("Depth (µm, 'junction' or 'buried')", "junction")),
     "Transfer metric": (("Metric", "SS_mV_dec"),),
+    "Bipolar metric": (("Metric", "beta_max"),),
 }
 
 Q = 1.602e-19
@@ -99,23 +105,51 @@ def caughey_thomas(total, electrons):
     return 47.7 + 447.3 / (1 + (total / 6.3e16) ** 0.76)
 
 
+def vertical_spans(structure, x, material):
+    """[(y_top, y_bottom)] where the vertical line at x crosses each triangle of the material.
+
+    The material's top at x is the smallest of these, exactly on the line: the highest vertex of a
+    triangle that merely spans x lies off the line, and an interface that is not perfectly flat
+    (1e-5 um steps after a remesh) would put a sample "just below the top" in the layer above.
+    """
+    points, triangles = structure.points, structure.triangles
+    spans = []
+    for t, r in zip(triangles, structure.triangle_regions):
+        if structure.regions[int(r)].material != material:
+            continue
+        corners = points[t]
+        if not corners[:, 0].min() <= x <= corners[:, 0].max():
+            continue
+        ys = []
+        for i in range(3):
+            (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 3]
+            if x0 == x1:
+                if x0 == x:
+                    ys += [y0, y1]
+            elif min(x0, x1) <= x <= max(x0, x1):
+                ys.append(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+        if ys:
+            spans.append((min(ys), max(ys)))
+    return spans
+
+
 def sheet_resistance(structure, x, material, carrier, depth):
     """Rs (ohm/sq) = 1 / (q int N_net mu dy) of the layer of one carrier type at x, from the active doping.
 
     The layer starts at the top of the material at x and ends at depth (um below that top) or, with
-    depth "junction", at the first sign change of the net active doping.  Bulk Caughey-Thomas mobility,
-    so for poly it is a lower bound (no grain-boundary scattering).
+    depth "junction", at the first sign change of the net active doping.  With depth "buried" it is
+    the first layer of that carrier type below the top layer, between its two junctions (a bipolar
+    base under the emitter: the pinch resistor).  Bulk Caughey-Thomas mobility, so for poly it is a
+    lower bound (no grain-boundary scattering).
     """
     import numpy as np
     from suprem_viewer import sample_line_profile
 
-    points, triangles = structure.points, structure.triangles
-    spans = [points[t, 1] for t, r in zip(triangles, structure.triangle_regions)
-             if structure.regions[int(r)].material == material and points[t, 0].min() <= x <= points[t, 0].max()]
+    spans = vertical_spans(structure, x, material)
     if not spans:
         raise ValueError(f"No {material} at x = {x:g} um.")
-    top, bottom = min(v.min() for v in spans), max(v.max() for v in spans)
-    if depth != "junction":
+    top, bottom = min(a for a, _ in spans), max(b for _, b in spans)
+    if depth not in {"junction", "buried"}:
         bottom = min(bottom, top + float(depth))
     y = np.linspace(top + 1e-5, bottom - 1e-5, 4000)
 
@@ -129,7 +163,17 @@ def sheet_resistance(structure, x, material, carrier, depth):
     electrons = carrier == "n"
     net = donors - acceptors if electrons else acceptors - donors
     inside = net > 0
-    if depth == "junction":
+    if depth == "buried":
+        start = np.where(~inside)[0]   # the top layer is the other type; the buried layer follows it
+        start = np.where(inside[start[0]:])[0] + start[0] if len(start) else np.array([], dtype=int)
+        if not len(start) or start[0] == 0:
+            raise ValueError(f"No buried {carrier}-type layer in the {material} at x = {x:g} um.")
+        inside[:start[0]] = False
+        outside = np.where(~inside[start[0]:])[0] + start[0]
+        if len(outside):
+            inside[outside[0]:] = False
+        layer_top = float(y[start[0]])
+    elif depth == "junction":
         outside = np.where(~inside)[0]
         if len(outside):
             inside[outside[0]:] = False
@@ -137,7 +181,7 @@ def sheet_resistance(structure, x, material, carrier, depth):
         raise ValueError(f"No {carrier}-type layer at the top of the {material} at x = {x:g} um.")
     conductance = np.trapezoid(np.where(inside, Q * net * caughey_thomas(donors + acceptors, electrons), 0),
                                (y - top) * 1e-4)
-    return float(1 / conductance), float(top), float(y[inside][-1])
+    return float(1 / conductance), layer_top if depth == "buried" else float(top), float(y[inside][-1])
 
 
 def evaluate(spec, path, *, structure=None):
@@ -161,12 +205,13 @@ def evaluate(spec, path, *, structure=None):
             (result.get(kind + "_V", ""), meta["criterion_A"], result["status"])
         ]
 
-    if kind == "Transfer metric":
-        from electrical import MEASUREMENTS
+    if kind in {"Transfer metric", "Bipolar metric"}:
+        from electrical import BIPOLAR, MEASUREMENTS
 
         meta = json.loads(path.read_text(encoding="utf-8"))
-        if meta.get("kind") != MEASUREMENTS[1]:
-            raise ValueError(f"Choose a {MEASUREMENTS[1]} measurement JSON.")
+        accepted = (MEASUREMENTS[1],) if kind == "Transfer metric" else tuple(BIPOLAR)
+        if meta.get("kind") not in accepted:
+            raise ValueError(f"Choose a {' or '.join(accepted)} measurement JSON.")
         value = (meta.get("result") or {}).get(values[0])
         status = "OK" if isinstance(value, (int, float)) else "Not in this result"
         return (values[0], "Status"), [(value if status == "OK" else "", status)]
@@ -247,7 +292,7 @@ def evaluate(spec, path, *, structure=None):
 
 
 def matches_artifact(spec, path):
-    return path.name.endswith(".measurement.json") if spec.kind in {"VT", "BVDSS", "Transfer metric"} else (
+    return path.name.endswith(".measurement.json") if spec.kind in {"VT", "BVDSS", "Transfer metric", "Bipolar metric"} else (
         path.suffix.lower() in {".str", ".vtu"}
     )
 
@@ -259,7 +304,7 @@ def cell(value):
 
 
 SCALAR_INDEX = {"Doping point": 3, "Film thickness": 3, "Junction depth": 1, "VT": 0, "BVDSS": 0,
-                "Sheet resistance": 0, "Transfer metric": 0}
+                "Sheet resistance": 0, "Transfer metric": 0, "Bipolar metric": 0}
 
 
 def response_recipe(entry):

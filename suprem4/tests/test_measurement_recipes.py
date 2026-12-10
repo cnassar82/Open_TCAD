@@ -11,6 +11,26 @@ from electrical import MEASUREMENTS  # noqa: E402
 from measurements import Measurement, evaluate, evaluate_response  # noqa: E402
 
 
+def uneven_interface():
+    """Rs starts at the silicon top exactly on the cut line (2026-12-10): with a 1e-4 um step in the
+    oxide/silicon interface, the highest vertex of a triangle spanning x put the first sample in the
+    p-type oxide above, and an n layer read as "No n-type layer at the top"."""
+    import numpy as np
+    from measurements import Q, caughey_thomas, sheet_resistance
+    from suprem_viewer import Region, SupremStructure
+    points = np.array([(0, 0), (1, 0), (0, 0.1), (1, 0.1001), (0, 1), (1, 1)], dtype=float)
+    triangles = np.array([(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)])   # two oxide, two silicon
+    regions = {1: Region(1, 2, "SiO2"), 2: Region(2, 1, "Si")}
+    solutions = {(n, 2): np.array([0.0, 1e18]) for n in (0, 1, 2, 3)}             # oxide: boron only
+    solutions.update({(n, 1): np.array([1e18, 0.0]) for n in (2, 3, 4, 5)})       # silicon: n-type
+    structure = SupremStructure(Path("synthetic.str"), points, triangles, np.array([1, 1, 2, 2]), regions,
+                                [1, 2], ["PhosphorusActive", "BoronActive"], solutions)
+    rs, top, bottom = sheet_resistance(structure, 0.5, "Si", "n", "junction")
+    assert abs(top - 0.10005) < 1e-9, top
+    expected = 1 / (Q * 1e18 * caughey_thomas(np.array([1e18]), True)[0] * (1 - 0.10005) * 1e-4)
+    assert abs(rs / expected - 1) < 2e-3, (rs, expected)
+
+
 def main():
     for bad in (('1', 'SiO2', 'n', 'junction'), ('1', 'Si', 'x', 'junction'), ('1', 'Si', 'n', '-1')):
         try:
@@ -19,6 +39,7 @@ def main():
             pass
         else:
             raise AssertionError(f'accepted {bad}')
+    uneven_interface()
     # Transfer metric from a saved ID-VGS result, as a DOE response
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
