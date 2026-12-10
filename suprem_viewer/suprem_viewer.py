@@ -225,6 +225,109 @@ def _looks_like_alt_str(path: Path) -> bool:
     return False
 
 
+# Medici/Genius TIF material names -> MATERIALS ids (others get ids from 100 up).
+_TIF_MATERIAL_IDS = {
+    "vacuum": 0, "sio2": 1, "ox": 1, "oxide": 1, "si3n4": 2, "nitride": 2,
+    "si": 3, "silicon": 3, "poly": 4, "polysi": 4, "al": 6, "aluminum": 6,
+    "gaas": 8, "ti": 9, "tisi2": 10,
+}
+# TIF solution names -> viewer field names.
+_TIF_SOLUTION_NAMES = {"Accept": "Acceptor", "Net": "NetDoping"}
+
+
+def _looks_like_medici_tif(path: Path) -> bool:
+    with path.open("r", encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            if raw.strip():
+                return raw.split()[0] == "h" and "TIF" in raw
+    return False
+
+
+def read_medici_tif(path: str | Path) -> SupremStructure:
+    """Read a Medici-style TIF file (Genius TIFFile export, make_genius_contacts).
+
+    Records: c idx x y [h]; t idx region c1 c2 c3 ...; q idx region c1..c4 ...;
+    r idx material name; s count names...; n idx material values... (values
+    are kept per node and material, like SUPREM solutions). Genius writes
+    Net = Nd - Na and Total = Nd + Na; Donor/Acceptor are derived from them.
+    """
+    path = Path(path)
+    points: dict[int, tuple[float, float]] = {}
+    triangles: list[tuple[int, int, int]] = []
+    triangle_regions: list[int] = []
+    regions: dict[int, Region] = {}
+    solution_names: list[str] = []
+    solutions: dict[tuple[int, int], np.ndarray] = {}
+    extra_ids: dict[str, int] = {}
+
+    def material_id(name: str) -> int:
+        key = name.casefold()
+        if key in _TIF_MATERIAL_IDS:
+            return _TIF_MATERIAL_IDS[key]
+        return extra_ids.setdefault(key, 100 + len(extra_ids))
+
+    with path.open("r", encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            parts = raw.split()
+            if not parts:
+                continue
+            tag = parts[0]
+            if tag == "c" and len(parts) >= 4:
+                points[int(parts[1]) - 1] = (float(parts[2]), float(parts[3]))
+            elif tag == "t" and len(parts) >= 6:
+                region = int(parts[2]) - 1
+                triangles.append(tuple(int(v) - 1 for v in parts[3:6]))
+                triangle_regions.append(region)
+            elif tag == "q" and len(parts) >= 7:
+                region = int(parts[2]) - 1
+                c1, c2, c3, c4 = (int(v) - 1 for v in parts[3:7])
+                triangles.extend([(c1, c2, c3), (c1, c3, c4)])
+                triangle_regions.extend([region, region])
+            elif tag == "r" and len(parts) >= 3:
+                idx = int(parts[1]) - 1
+                mid = material_id(parts[2])
+                regions[idx] = Region(idx, mid, MATERIALS.get(mid, parts[2]))
+            elif tag == "s" and len(parts) >= 2:
+                count = int(parts[1])
+                solution_names = [_TIF_SOLUTION_NAMES.get(n, n) for n in parts[2 : 2 + count]]
+            elif tag == "n" and solution_names and len(parts) >= 3 + len(solution_names):
+                node = int(parts[1]) - 1
+                values = np.array(parts[3 : 3 + len(solution_names)], dtype=float)
+                solutions[(node, material_id(parts[2]))] = values
+
+    if not points:
+        raise ValueError(f"{path} has no TIF coordinate records")
+    if not triangles:
+        raise ValueError(f"{path} has no TIF triangle records")
+
+    if (
+        "NetDoping" in solution_names and "Total" in solution_names
+        and "Donor" not in solution_names and "Acceptor" not in solution_names
+    ):
+        net_i = solution_names.index("NetDoping")
+        tot_i = solution_names.index("Total")
+        for key, row in solutions.items():
+            donor = 0.5 * (row[tot_i] + row[net_i])
+            acceptor = 0.5 * (row[tot_i] - row[net_i])
+            solutions[key] = np.append(row, [donor, acceptor])
+        solution_names = solution_names + ["Donor", "Acceptor"]
+
+    point_array = np.full((max(points) + 1, 2), np.nan, dtype=float)
+    for idx, point in points.items():
+        point_array[idx] = point
+
+    return SupremStructure(
+        path=path,
+        points=point_array,
+        triangles=np.array(triangles, dtype=int),
+        triangle_regions=np.array(triangle_regions, dtype=int),
+        regions=regions,
+        solution_ids=list(range(len(solution_names))),
+        solution_names=solution_names,
+        solutions=solutions,
+    )
+
+
 def read_alt_str(path: str | Path) -> SupremStructure:
     path = Path(path)
     points: list[tuple[float, float]] = []
@@ -326,27 +429,22 @@ def _strip_namespace(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _decode_vtu_base64_segment(text: str, offset: int) -> tuple[bytes, int]:
-    end = text.find("=", offset)
-    if end < 0:
-        chunk = text[offset:]
-        padding = "=" * ((4 - len(chunk) % 4) % 4)
-        return base64.b64decode(chunk + padding), len(text)
-    while end + 1 < len(text) and text[end + 1] == "=":
-        end += 1
-    return base64.b64decode(text[offset : end + 1]), end + 1
-
-
 def _decode_vtu_appended_array(text: str, offset: int, compressed: bool) -> bytes:
     if compressed:
-        header, pos = _decode_vtu_base64_segment(text, offset)
-        block_count, block_size, last_block_size = struct.unpack_from("<III", header, 0)
+        # The header (3 + nblocks UInt32) and the compressed blocks are base64
+        # encoded separately. Their lengths are known from the header, so cut
+        # by length; splitting at '=' padding fails whenever a segment's byte
+        # count is a multiple of 3 and so carries no padding.
+        block_count = struct.unpack_from("<I", base64.b64decode(text[offset : offset + 8]), 0)[0]
+        header_chars = 4 * ((4 * (3 + block_count) + 2) // 3)
+        header = base64.b64decode(text[offset : offset + header_chars])
+        _, block_size, last_block_size = struct.unpack_from("<III", header, 0)
         sizes = struct.unpack_from("<" + "I" * block_count, header, 12)
-        compressed_payload = bytearray()
         total_size = sum(sizes)
-        while len(compressed_payload) < total_size:
-            block, pos = _decode_vtu_base64_segment(text, pos)
-            compressed_payload.extend(block)
+        pos = offset + header_chars
+        compressed_payload = base64.b64decode(text[pos : pos + 4 * ((total_size + 2) // 3)])
+        if len(compressed_payload) < total_size:
+            raise ValueError("VTU appended data is truncated")
         chunks = []
         payload_pos = 0
         for size in sizes:
@@ -520,6 +618,8 @@ def read_structure(path: str | Path) -> SupremStructure:
     suffix = Path(path).suffix.lower()
     if suffix == ".vtu":
         return read_vtu(path)
+    if _looks_like_medici_tif(Path(path)):
+        return read_medici_tif(path)
     if _looks_like_alt_str(Path(path)):
         return read_alt_str(path)
     return read_suprem(path)
@@ -614,7 +714,9 @@ def scalar_values(structure: SupremStructure, field: str) -> np.ndarray:
                 values[tri_i] = float(np.mean(samples[finite]))
         return values
 
-    if field == "Donor":
+    if field in structure.solution_names:
+        indices = [structure.solution_names.index(field)]
+    elif field == "Donor":
         indices = [
             _solution_index(structure, ["ArsenicActive", "Arsenic"]),
             _solution_index(structure, ["PhosphorusActive", "Phosphorus"]),
@@ -683,6 +785,154 @@ def transform_values(
     return values, title_field
 
 
+# --- Signed-log net doping map (Sentaurus-style: p-type blue, n-type red) ----
+#
+# Each value is shown in "signed decades" d = sign(N) * log10(|N|), so
+# -18 means 1e18 cm-3 acceptors and +20 means 1e20 cm-3 donors. The decades
+# below DOPING_LOG_FLOOR (1e12 cm-3) carry no information and would leave an
+# empty band in the middle of the colour bar, so the colour axis squeezes them
+# to a thin green band at the metallurgical junction.
+DOPING_LOG_FLOOR = 12.0
+_DOPING_FLOOR_SLOPE = 0.05   # colour width of the squeezed sub-floor band
+
+_DOPING_COLOURS = (
+    (0.00, "#00008c"),   # heavily p-type: deep blue
+    (0.18, "#0032ff"),
+    (0.36, "#00b4ff"),   # lightly p-type: cyan
+    (0.50, "#00d250"),   # junction: green
+    (0.62, "#e6e600"),   # lightly n-type: yellow
+    (0.80, "#ff8200"),   # orange
+    (1.00, "#b40000"),   # heavily n-type: dark red
+)
+
+
+def signed_doping_map(field: str, log10: bool, abs_first: bool = False) -> bool:
+    """True when a 2D map of `field` uses the signed-log doping palette."""
+    return field == "NetDoping" and log10 and not abs_first
+
+
+def signed_log_decades(values: np.ndarray) -> np.ndarray:
+    """sign(N) * log10(max(|N|, 1)): the user-facing scale (min/max, status)."""
+    values = np.asarray(values, dtype=float)
+    return np.sign(values) * np.log10(np.maximum(np.abs(values), 1.0))
+
+
+def _doping_colour_axis(decades) -> np.ndarray:
+    """Map signed decades onto the colour axis, squeezing |d| < floor."""
+    floor = DOPING_LOG_FLOOR
+    squeeze = floor * (1.0 - _DOPING_FLOOR_SLOPE)
+    big = 1.0e3
+    return np.interp(
+        np.asarray(decades, dtype=float),
+        [-big, -floor, floor, big],
+        [-big + squeeze, -floor * _DOPING_FLOOR_SLOPE, floor * _DOPING_FLOOR_SLOPE, big - squeeze],
+    )
+
+
+def doping_colormap():
+    from matplotlib.colors import LinearSegmentedColormap
+
+    cmap = LinearSegmentedColormap.from_list("signed_doping", list(_DOPING_COLOURS))
+    return cmap.with_extremes(bad="#b4b4b4")   # metals: plain gray, as in Sentaurus
+
+
+@dataclass
+class ColourMap:
+    """What tripcolor/colorbar need for a scalar (non-Material) field map."""
+
+    values: np.ndarray            # plotted face values
+    cmap: object
+    vmin: float | None
+    vmax: float | None
+    ticks: list[float] | None = None
+    ticklabels: list[str] | None = None
+
+
+def field_colour_map(
+    display_values: np.ndarray,
+    field: str,
+    log10: bool,
+    abs_first: bool = False,
+    vmin: float | None = None,
+    vmax: float | None = None,
+) -> ColourMap:
+    """Colour mapping for a scalar field already passed through the display transform.
+
+    For the signed doping map `display_values` are signed decades (see
+    `signed_log_decades`) and `vmin`/`vmax` are in the same units; with no
+    limits the scale is symmetric about the junction so green always means
+    |N| < 1e12 and the two dopant types keep their colours.
+    """
+    if not signed_doping_map(field, log10, abs_first):
+        return ColourMap(display_values, "viridis", vmin, vmax)
+
+    finite = display_values[np.isfinite(display_values)]
+    top = float(np.max(np.abs(finite))) if finite.size else 20.0
+    top = max(top, DOPING_LOG_FLOOR + 1.0)
+    lo = -top if vmin is None else float(vmin)
+    hi = top if vmax is None else float(vmax)
+
+    ticks: list[float] = []
+    labels: list[str] = []
+    first = int(math.ceil(DOPING_LOG_FLOOR))
+    last = int(math.floor(max(abs(lo), abs(hi))))
+    step = 2 if last - first > 6 else 1
+    for decade in range(first + step, last + 1, step):
+        for sign in (-1, 1):
+            if lo <= sign * decade <= hi:
+                ticks.append(sign * decade)
+                labels.append(f"{'-' if sign < 0 else ''}1e{decade}")
+    if lo <= 0.0 <= hi:
+        ticks.append(0.0)
+        labels.append("0")
+    order = np.argsort(ticks)
+    return ColourMap(
+        values=_doping_colour_axis(display_values),
+        cmap=doping_colormap(),
+        vmin=float(_doping_colour_axis(lo)),
+        vmax=float(_doping_colour_axis(hi)),
+        ticks=[float(_doping_colour_axis(ticks[i])) for i in order],
+        ticklabels=[labels[i] for i in order],
+    )
+
+
+# Conductors, where doping has no meaning. Matched by material name: VTU and
+# TIF files number their regions independently of the SUPREM MATERIALS ids.
+_METAL_NAMES = {"al", "aluminum", "ti", "tisi2", "elec", "electrode", "metal", "cu",
+                "copper", "w", "tungsten", "tin", "cosi2", "nisi", "wsi2", "pt", "au"}
+
+
+def field_display_values(
+    structure: SupremStructure,
+    values: np.ndarray,
+    field: str,
+    log10: bool,
+    abs_first: bool = False,
+) -> tuple[np.ndarray, str]:
+    """2D-map counterpart of `transform_values`: signed decades for NetDoping.
+
+    In the signed doping map metal triangles are blanked (drawn gray) rather
+    than shown in the junction colour.
+    """
+    if not signed_doping_map(field, log10, abs_first):
+        return transform_values(values, field, log10, abs_first)
+    decades = signed_log_decades(values)
+    for tri_i, region_id in enumerate(structure.triangle_regions):
+        region = structure.regions.get(int(region_id))
+        if region is not None and region.material.casefold() in _METAL_NAMES:
+            decades[tri_i] = np.nan
+    return decades, "NetDoping [cm-3] (signed log10: + donor, - acceptor)"
+
+
+def add_field_colorbar(fig, ax, artist, colours: ColourMap, label: str):
+    cbar = fig.colorbar(artist, ax=ax)
+    cbar.set_label(label)
+    if colours.ticks:
+        cbar.set_ticks(colours.ticks)
+        cbar.set_ticklabels(colours.ticklabels)
+    return cbar
+
+
 def _solution_eval_spec(structure: SupremStructure, field: str) -> tuple[list[int], list[int]] | None:
     """Return (pos_indices, neg_indices) into structure.solutions for a SUPREM field, or None."""
     if not structure.solutions:
@@ -690,6 +940,8 @@ def _solution_eval_spec(structure: SupremStructure, field: str) -> tuple[list[in
     cell_fields = structure.cell_fields or {}
     if field in cell_fields:
         return None
+    if field in structure.solution_names:
+        return ([structure.solution_names.index(field)], [])
     if field == "Donor":
         pos = [i for i in (
             _solution_index(structure, ["ArsenicActive", "Arsenic"]),
@@ -1029,6 +1281,7 @@ def plot_structure(
     show: bool = True,
     junction: bool = False,
     abs_first: bool = False,
+    depletion: bool = False,
 ):
     import matplotlib.pyplot as plt
     import matplotlib.tri as mtri
@@ -1037,7 +1290,7 @@ def plot_structure(
         structure.points[:, 0], structure.points[:, 1], structure.triangles
     )
     values = scalar_values(structure, field)
-    values, title_field = transform_values(values, field, log10, abs_first)
+    values, title_field = field_display_values(structure, values, field, log10, abs_first)
 
     fig, ax = plt.subplots(figsize=(10, 6))
     ax.set_title(f"{structure.path.name}: {title_field}")
@@ -1063,17 +1316,18 @@ def plot_structure(
         finite = np.isfinite(values)
         if not np.any(finite):
             raise ValueError(f"field {field!r} has no plottable values")
+        colours = field_colour_map(values, field, log10, abs_first, vmin, vmax)
         artist = ax.tripcolor(
             triangulation,
-            facecolors=values,
+            facecolors=colours.values,
             shading="flat",
             edgecolors="k" if mesh else "none",
             linewidth=0.12,
-            cmap="viridis",
-            vmin=vmin,
-            vmax=vmax,
+            cmap=colours.cmap,
+            vmin=colours.vmin,
+            vmax=colours.vmax,
         )
-        fig.colorbar(artist, ax=ax, label=title_field)
+        add_field_colorbar(fig, ax, artist, colours, title_field)
         if contours > 0:
             point_values = face_to_point_values(structure, values)
             finite_points = np.isfinite(point_values)
@@ -1091,6 +1345,9 @@ def plot_structure(
 
     if junction:
         overlay_junction(ax, structure, triangulation)
+    if depletion and not overlay_depletion(ax, structure):
+        print(f"{structure.path.name}: no depletion edges (needs electron and hole data)",
+              file=sys.stderr)
 
     fig.tight_layout()
     if output:
@@ -1154,6 +1411,125 @@ def overlay_junction(ax, structure: SupremStructure, triangulation) -> bool:
         levels=[0.0],
         colors="black",
         linewidths=1.8,
+    )
+    return True
+
+
+# --- Depletion region edges (structures carrying an electrical solution) -----
+#
+# A semiconductor point counts as depleted when its majority carrier density
+# (n where net doping > 0, p where < 0) is below DEPLETION_FRACTION * |N|.
+# The edges are the contour of log10(majority / |N|) at log10(fraction),
+# drawn in semiconductor triangles only. Inversion layers sit inside the
+# depleted zone (their majority carriers are gone too), as in Sentaurus.
+DEPLETION_FRACTION = 0.5
+_SEMICONDUCTOR_NAMES = {"si", "silicon", "poly", "polysi", "polysilicon", "gaas", "sic3c",
+                        "sic", "sige", "ge", "germanium"}
+_CARRIER_ALIASES = {
+    "Electron": ("elec_density[cm-3]", "Electron", "electron"),
+    "Hole": ("hole_density[cm-3]", "Hole", "hole"),
+    "NetDoping": ("net_doping[cm-3]", "NetDoping", "net_doping"),
+}
+
+
+def _stored_field(structure: SupremStructure, field: str) -> str | None:
+    """Name under which `field` is stored (point, cell or solution data), if any."""
+    for name in _CARRIER_ALIASES.get(field, (field,)):
+        if name in (structure.point_fields or {}) or name in (structure.cell_fields or {}):
+            return name
+        if name in structure.solution_names:
+            return name
+    return None
+
+
+def has_carrier_solution(structure: SupremStructure) -> bool:
+    """True when the file holds electron and hole densities (an electrical solve)."""
+    return all(_stored_field(structure, f) for f in ("Electron", "Hole"))
+
+
+def semiconductor_triangles(structure: SupremStructure) -> np.ndarray:
+    mask = np.zeros(len(structure.triangles), dtype=bool)
+    for tri_i, region_id in enumerate(structure.triangle_regions):
+        region = structure.regions.get(int(region_id))
+        if region is not None and region.material.casefold() in _SEMICONDUCTOR_NAMES:
+            mask[tri_i] = True
+    return mask
+
+
+def semiconductor_point_values(
+    structure: SupremStructure, field: str, semi: np.ndarray
+) -> np.ndarray:
+    """Node values of `field` as seen from the semiconductor side.
+
+    Uses the stored node data where it exists (no face averaging, which
+    smears exponentially varying carrier densities); otherwise averages the
+    semiconductor triangles' face values onto their nodes.
+    """
+    point_values = np.full(len(structure.points), np.nan, dtype=float)
+    name = _stored_field(structure, field)
+    if name is not None and name in (structure.point_fields or {}):
+        values = structure.point_fields[name].astype(float)
+        used = np.unique(structure.triangles[semi])
+        point_values[used] = values[used]
+        return point_values
+    if structure.solutions:
+        spec = _solution_eval_spec(structure, name or field)
+        if spec is not None and (spec[0] or spec[1]):
+            pos, neg = spec
+            for tri, region_id in zip(structure.triangles[semi], structure.triangle_regions[semi]):
+                region = structure.regions.get(int(region_id))
+                if region is None:
+                    continue
+                for node in tri:
+                    data = structure.solutions.get((int(node), region.material_id))
+                    if data is not None:
+                        point_values[node] = sum(data[i] for i in pos) - sum(data[i] for i in neg)
+            return point_values
+    face = scalar_values(structure, name or field)
+    sums = np.zeros(len(structure.points), dtype=float)
+    counts = np.zeros(len(structure.points), dtype=float)
+    for tri, value in zip(structure.triangles[semi], face[semi]):
+        if np.isfinite(value):
+            sums[tri] += value
+            counts[tri] += 1.0
+    valid = counts > 0
+    point_values[valid] = sums[valid] / counts[valid]
+    return point_values
+
+
+def overlay_depletion(
+    ax, structure: SupremStructure, fraction: float = DEPLETION_FRACTION
+) -> bool:
+    """Draw the depletion region edges; False if the file has no carrier data."""
+    import matplotlib.tri as mtri
+
+    if not has_carrier_solution(structure):
+        return False
+    cached = getattr(structure, "_depletion_ratio", None)
+    if cached is None:
+        semi = semiconductor_triangles(structure)
+        if not semi.any():
+            return False
+        n = semiconductor_point_values(structure, "Electron", semi)
+        p = semiconductor_point_values(structure, "Hole", semi)
+        net = semiconductor_point_values(structure, "NetDoping", semi)
+        majority = np.where(net >= 0.0, n, p)
+        with np.errstate(invalid="ignore"):
+            ratio = np.log10(np.maximum(majority, 1.0) / np.maximum(np.abs(net), 1.0))
+        cached = structure._depletion_ratio = (ratio, semi)
+    ratio, semi = cached
+
+    bad = ~np.isfinite(ratio)
+    mask = ~semi | np.any(bad[structure.triangles], axis=1)
+    level = math.log10(fraction)
+    finite = ratio[~bad]
+    if finite.size == 0 or finite.min() >= level or finite.max() <= level:
+        return False
+    tri = mtri.Triangulation(structure.points[:, 0], structure.points[:, 1], structure.triangles)
+    tri.set_mask(mask)
+    ax.tricontour(
+        tri, np.where(bad, 0.0, ratio), levels=[level],
+        colors="white", linewidths=1.3, linestyles="--",
     )
     return True
 
@@ -1312,6 +1688,7 @@ def launch_gui(
     abs_var = tk.BooleanVar(value=False)
     mesh_var = tk.BooleanVar(value=initial_mesh)
     junction_var = tk.BooleanVar(value=False)
+    depletion_var = tk.BooleanVar(value=False)
     auto_scale_var = tk.BooleanVar(
         value=initial_vmin is None and initial_vmax is None
     )
@@ -1349,6 +1726,18 @@ def launch_gui(
     ttk.Checkbutton(field_controls, text="abs", variable=abs_var).pack(side=tk.LEFT)
     ttk.Checkbutton(field_controls, text="mesh", variable=mesh_var).pack(side=tk.LEFT)
     ttk.Checkbutton(field_controls, text="junction", variable=junction_var).pack(side=tk.LEFT)
+    # Depletion edges need an electrical solution (electron + hole densities).
+    depletion_check = ttk.Checkbutton(field_controls, text="depletion", variable=depletion_var)
+    depletion_check.pack(side=tk.LEFT)
+
+    def update_depletion_state():
+        if has_carrier_solution(structure):
+            depletion_check.state(["!disabled"])
+        else:
+            depletion_var.set(False)
+            depletion_check.state(["disabled"])
+
+    update_depletion_state()
     ttk.Checkbutton(controls, text="auto scale", variable=auto_scale_var).pack(
         side=tk.LEFT, padx=px(0, 4)
     )
@@ -1418,8 +1807,8 @@ def launch_gui(
         ax = fig.add_subplot(111)
         field = field_var.get()
         values = scalar_values(structure, field)
-        values, title_field = transform_values(
-            values, field, log_var.get(), abs_first=abs_var.get()
+        values, title_field = field_display_values(
+            structure, values, field, log_var.get(), abs_first=abs_var.get()
         )
 
         vmin = None
@@ -1467,20 +1856,25 @@ def launch_gui(
             )
             add_material_legend(ax, structure, cmap)
         else:
+            colours = field_colour_map(
+                values, field, log_var.get(), abs_var.get(), vmin, vmax
+            )
             artist = ax.tripcolor(
                 triangulation,
-                facecolors=values,
+                facecolors=colours.values,
                 shading="flat",
                 edgecolors="k" if mesh_var.get() else "none",
                 linewidth=0.12,
-                cmap="viridis",
-                vmin=vmin,
-                vmax=vmax,
+                cmap=colours.cmap,
+                vmin=colours.vmin,
+                vmax=colours.vmax,
             )
         if mesh_var.get() and field != "Material":
             ax.triplot(triangulation, color="black", linewidth=0.1, alpha=0.4)
         if junction_var.get():
             overlay_junction(ax, structure, triangulation)
+        if depletion_var.get():
+            overlay_depletion(ax, structure)
         try:
             x0, y0, x1, y1, _ = read_line_inputs()
             ax.plot([x0, x1], [y0, y1], color="red", linewidth=1.4, linestyle="--")
@@ -1493,14 +1887,19 @@ def launch_gui(
         except ValueError:
             pass
         if field != "Material":
-            cbar = fig.colorbar(artist, ax=ax)
-            cbar.set_label(title_field)
+            add_field_colorbar(fig, ax, artist, colours, title_field)
         apply_gui_layout(fig, field)
         finite = values[np.isfinite(values)]
         if finite.size:
             if field != "Material" and auto_scale_var.get():
-                min_var.set(f"{finite.min():.6g}")
-                max_var.set(f"{finite.max():.6g}")
+                if signed_doping_map(field, log_var.get(), abs_var.get()):
+                    # symmetric about the junction, in signed decades
+                    top = float(np.max(np.abs(finite)))
+                    min_var.set(f"{-top:.6g}")
+                    max_var.set(f"{top:.6g}")
+                else:
+                    min_var.set(f"{finite.min():.6g}")
+                    max_var.set(f"{finite.max():.6g}")
             status.set(
                 f"{field}: min={finite.min():.6g}, max={finite.max():.6g}, "
                 f"triangles={len(structure.triangles)}, points={len(structure.points)}"
@@ -1531,6 +1930,7 @@ def launch_gui(
             messagebox.showerror("Open Structure Failed", str(exc), parent=root)
             return
         structure = new_structure
+        update_depletion_state()
         last_dir = str(structure.path.parent)
         root.title(f"SUPREM Structure Viewer - {structure.path.name}")
         triangulation = mtri.Triangulation(
@@ -1762,6 +2162,7 @@ def launch_gui(
     abs_var.trace_add("write", redraw)
     mesh_var.trace_add("write", redraw)
     junction_var.trace_add("write", redraw)
+    depletion_var.trace_add("write", redraw)
     auto_scale_var.trace_add("write", redraw)
     redraw()
     root.mainloop()
@@ -1789,6 +2190,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--mesh", action="store_true", help="overlay mesh edges")
     parser.add_argument("--junction", action="store_true",
                         help="overlay the metallurgical junction (NetDoping=0 contour) as a black line")
+    parser.add_argument("--depletion", action="store_true",
+                        help="overlay depletion region edges (majority carriers = 0.5 |NetDoping|) "
+                             "as white dashed lines; needs a file with electron and hole densities")
     parser.add_argument("--contours", type=int, default=0, help="number of contour levels")
     parser.add_argument("--vmin", type=float, help="minimum scalar color scale value")
     parser.add_argument("--vmax", type=float, help="maximum scalar color scale value")
@@ -1909,6 +2313,7 @@ def main(argv: list[str]) -> int:
         output=args.save,
         show=args.save is None,
         junction=args.junction,
+        depletion=args.depletion,
         abs_first=args.abs_first,
     )
     return 0

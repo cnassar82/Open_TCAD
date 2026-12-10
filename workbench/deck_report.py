@@ -138,7 +138,8 @@ class ReportRenderer:
         from matplotlib import colormaps
         from matplotlib.figure import Figure
         from matplotlib.tri import Triangulation
-        from suprem_viewer import add_material_legend, material_entries, scalar_values, transform_values
+        from suprem_viewer import (add_field_colorbar, add_material_legend, field_colour_map,
+                                    field_display_values, material_entries, scalar_values)
 
         field = viewer_field(opts.get("field", "Material"))
         if field not in structure.fields:
@@ -149,7 +150,8 @@ class ReportRenderer:
         # Sparse SUPREM coordinate IDs may leave unreferenced NaN rows.
         coords[~np.isfinite(coords)] = 0.0
         mesh = Triangulation(coords[:, 0], coords[:, 1], structure.triangles)
-        values, label = transform_values(scalar_values(structure, field), field, scale_log(opts))
+        log = scale_log(opts)
+        values, label = field_display_values(structure, scalar_values(structure, field), field, log)
         if not np.isfinite(values).any():
             raise ValueError(f"{field} has no finite values in {structure.path.name}.")
         if field == "Material":
@@ -158,8 +160,10 @@ class ReportRenderer:
                          vmax=max(.5, len(material_entries(structure)) - .5))
             add_material_legend(ax, structure, cmap)
         else:
-            artist = ax.tripcolor(mesh, facecolors=values, cmap="viridis", shading="flat")
-            figure.colorbar(artist, ax=ax, label=label)
+            colours = field_colour_map(values, field, log)
+            artist = ax.tripcolor(mesh, facecolors=colours.values, cmap=colours.cmap, shading="flat",
+                                  vmin=colours.vmin, vmax=colours.vmax)
+            add_field_colorbar(figure, ax, artist, colours, label)
         if opts.get("mesh", "0") not in {"0", "false", "no"}:   # the mesh itself
             ax.triplot(mesh, color="black", lw=.12, alpha=.55)
         ax.set_xlabel("X (µm)")
