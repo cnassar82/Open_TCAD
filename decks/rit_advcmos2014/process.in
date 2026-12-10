@@ -5,7 +5,7 @@
 #| # RIT Advanced CMOS 2014 (0.25 µm, dual poly)
 #| One process deck builds both transistors. The deck names mask layers instead of coordinates
 #| (`etch photoresist mask=NWELL`), and each device is a cell and a cut line in the GDS layout
-#| `layout/advcmos2014.gds`. The workbench renders the deck for every device, so the NMOS and the
+#| `layout/rit_advcmos2014.gds`. The workbench renders the deck for every device, so the NMOS and the
 #| PMOS see exactly the same furnace, deposition and etch steps and differ only in their masks.
 #| The process follows L. Fuller's RIT *Advanced CMOS Process* slides (2014, `AdvCmos2014_0p25um.pdf`):
 #| λ = 0.25 µm, drawn poly 0.5 µm, Vdd 3.3 V, |VT| target 0.75 V, 100 Å gate oxide.
@@ -266,28 +266,28 @@ structure outfile=metal1.str
 structure outfile=device.str
 #| # Results
 #| ## Process checks
-#| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=nmos ref=reference/advcmos2014.json#pad_oxide unit=µm
-#| @check "Recessed field oxide" recessed_oxide.str '{"kind":"Film thickness","settings":["9.0","SiO2"]}' device=nmos ref=reference/advcmos2014.json#recessed_oxide unit=µm
-#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=nmos ref=reference/advcmos2014.json#tox unit=µm
-#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=pmos ref=reference/advcmos2014.json#tox unit=µm
-#| @check "Poly gate" poly.str '{"kind":"Film thickness","settings":["5.0","Poly"]}' device=nmos ref=reference/advcmos2014.json#poly unit=µm
-#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/advcmos2014.json#vt_nmos unit=V
-#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/advcmos2014.json#vt_pmos unit=V
+#| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=nmos ref=reference/rit_advcmos2014.json#pad_oxide unit=µm
+#| @check "Recessed field oxide" recessed_oxide.str '{"kind":"Film thickness","settings":["9.0","SiO2"]}' device=nmos ref=reference/rit_advcmos2014.json#recessed_oxide unit=µm
+#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=nmos ref=reference/rit_advcmos2014.json#tox unit=µm
+#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["5.0","SiO2"]}' device=pmos ref=reference/rit_advcmos2014.json#tox unit=µm
+#| @check "Poly gate" poly.str '{"kind":"Film thickness","settings":["5.0","Poly"]}' device=nmos ref=reference/rit_advcmos2014.json#poly unit=µm
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos2014.json#vt_nmos unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos2014.json#vt_pmos unit=V
 #|
 #| ## Channel doping against RIT's Athena cut through the gate
 #| Doping below the silicon surface at the gate centre (x = 5.0 µm) after the full process.
-#| @profile study-device.str 5.0 0 5.0 0.6 start=silicon field=Boron device=nmos ref=reference/advcmos2014.json#nmos_boron title="NMOS channel boron"
-#| @profile study-device.str 5.0 0 5.0 0.6 start=silicon field=Phosphorus device=nmos ref=reference/advcmos2014.json#nmos_phos title="NMOS channel phosphorus"
-#| @profile study-device.str 5.0 0 5.0 0.7 start=silicon field=Phosphorus device=pmos ref=reference/advcmos2014.json#pmos_phos title="PMOS channel phosphorus (n-well and VT adjust)"
-#| @profile study-device.str 5.0 0 5.0 0.7 start=silicon field=Boron device=pmos ref=reference/advcmos2014.json#pmos_boron title="PMOS channel boron"
+#| @profile study-device.str 5.0 0 5.0 0.6 start=silicon field=Boron device=nmos ref=reference/rit_advcmos2014.json#nmos_boron title="NMOS channel boron"
+#| @profile study-device.str 5.0 0 5.0 0.6 start=silicon field=Phosphorus device=nmos ref=reference/rit_advcmos2014.json#nmos_phos title="NMOS channel phosphorus"
+#| @profile study-device.str 5.0 0 5.0 0.7 start=silicon field=Phosphorus device=pmos ref=reference/rit_advcmos2014.json#pmos_phos title="PMOS channel phosphorus (n-well and VT adjust)"
+#| @profile study-device.str 5.0 0 5.0 0.7 start=silicon field=Boron device=pmos ref=reference/rit_advcmos2014.json#pmos_boron title="PMOS channel boron"
 #|
 #| ## Electrical
 #| Genius solves each device per µm of width. RIT's Atlas curves do not state their drain bias; they
 #| are drawn for their shape and threshold, and this work's curves are at VDS = ±0.05 V.
 #| @pdfpage process_flows/RIT/AdvCmos2014_0p25um.pdf 47 crop=0,0.1,1,0.95 title="RIT NMOS simulations (p. 47)"
-#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/advcmos2014.json#nmos_idvg title="NMOS ID–VGS, linear"
+#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/rit_advcmos2014.json#nmos_idvg title="NMOS ID–VGS, linear"
 #| @pdfpage process_flows/RIT/AdvCmos2014_0p25um.pdf 48 crop=0,0.1,1,0.95 title="RIT PMOS simulations (p. 48)"
-#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/advcmos2014.json#pmos_idvg title="PMOS ID–VGS, linear"
+#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/rit_advcmos2014.json#pmos_idvg title="PMOS ID–VGS, linear"
 #| @curve transfer device=nmos,pmos scale=log abs=xy title="Subthreshold: |ID| against |VGS| at |VDS| = 0.05 and 3.3 V"
 #| @curve output device=nmos scale=linear abs=none title="NMOS ID–VDS"
 #| @curve output device=pmos scale=linear abs=none title="PMOS ID–VDS"

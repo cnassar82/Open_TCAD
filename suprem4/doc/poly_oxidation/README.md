@@ -1,7 +1,7 @@
 # 2D polysilicon oxidation in SUPREM-IV.GS: what was learned (2026-11-22)
 
 Status: **parked**.  The AdvCmos2014 flow uses the geometric re-oxidation in
-`decks/advcmos2014/build_decks.py --poly-reox geometric`, which runs on the unchanged production code.
+`decks/rit_advcmos2014/build_decks.py --poly-reox geometric`, which runs on the unchanged production code.
 This folder keeps everything needed to resume a real 2D implementation.
 
 | File | Content |

@@ -3,10 +3,10 @@
  "examples": [
   "rit_pmos150",
   "subcmos2014",
-  "advcmos2014",
-  "advcmos100",
+  "rit_advcmos2014",
+  "rit_advcmos100",
   "rit_npn1991",
-  "siog_tft",
+  "rit_siog_tft",
   "ucbcmos161"
  ]
 }

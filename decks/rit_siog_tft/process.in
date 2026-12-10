@@ -112,8 +112,8 @@ structure outfile=device.str
 #| @profile anneal.str 30 -0.1 30 0.25 start=silicon field=BoronActive device=pfet_l12 title="PFET source: active boron after the 600 °C anneal"
 #|
 #| ## Electrical, W/L = 24/12 µm
-#| @curve transfer device=pfet_l12 scale=log abs=y width=24 ref=reference/siog_tft.json#pacc_idvg_measured_vd0.1,pacc_idvg_measured_vd5 title="PFET (PACC) ID–VG at VD = −0.1 and −5 V vs measured (Fig. 4.13)"
-#| @curve output device=pfet_l12 scale=linear abs=none width=24 ref=reference/siog_tft.json#pacc_idvd_measured_vg1,pacc_idvd_measured_vg2,pacc_idvd_measured_vg3,pacc_idvd_measured_vg4,pacc_idvd_measured_vg5 title="PFET (PACC) ID–VD vs measured (Fig. 4.14)"
+#| @curve transfer device=pfet_l12 scale=log abs=y width=24 ref=reference/rit_siog_tft.json#pacc_idvg_measured_vd0.1,pacc_idvg_measured_vd5 title="PFET (PACC) ID–VG at VD = −0.1 and −5 V vs measured (Fig. 4.13)"
+#| @curve output device=pfet_l12 scale=linear abs=none width=24 ref=reference/rit_siog_tft.json#pacc_idvd_measured_vg1,pacc_idvd_measured_vg2,pacc_idvd_measured_vg3,pacc_idvd_measured_vg4,pacc_idvd_measured_vg5 title="PFET (PACC) ID–VD vs measured (Fig. 4.14)"
 #| @value transfer.measurement.json result.SS_mV_dec device=pfet_l12 title="PFET subthreshold swing" unit=mV/dec
 #| @curve transfer device=nfet_l12 scale=log abs=y width=24 title="NFET ID–VG at VD = 0.1 and 5 V (no measured data)"
 #| @curve output device=nfet_l12 scale=linear abs=none width=24 title="NFET ID–VD"

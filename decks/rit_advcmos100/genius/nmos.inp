@@ -1,4 +1,4 @@
-# Genius input for the NMOS devices of advcmos100: runs on the device's final process structure.
+# Genius input for the NMOS devices of rit_advcmos100: runs on the device's final process structure.
 # CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's cut. The well
 # tap is butted against the source, so the source contact also holds the p-well. Biases are in this
 # device's own polarity; currents are per um of width, as the slides' Atlas plots give them.

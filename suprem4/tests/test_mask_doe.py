@@ -18,7 +18,7 @@ import implant_study as I
 from electrical import MEASUREMENTS
 from make_genius_contacts import parse_suprem
 
-DECKS = ROOT / 'decks/advcmos2014'
+DECKS = ROOT / 'decks/rit_advcmos2014'
 deck = re.sub(r'^quit\s*$', '', (DECKS / 'process.in').read_text(), flags=re.M)
 deck = deck.replace('implant boron dose=3e+12 energy=30',
                     'implant boron dose={{nvt_dose=3e12}} energy={{nvt_energy=30}}', 1)
@@ -59,7 +59,11 @@ except ValueError as error:
 # Label contacts on a stored NMOS final structure with the same layout.
 final = DECKS / 'results/full_wide_20261121/nmos/metal1.str'
 if final.is_file():
-    labels = json.loads((DECKS / 'nmos.masks.json').read_text())['labels']
+    # the mask record of that structure, rendered from the deck and layout (not a stored copy)
+    import maskdeck
+    with tempfile.TemporaryDirectory() as folder:
+        labels = maskdeck.render_file(DECKS / 'process.in', DECKS / 'layout/devices.json', 'nmos',
+                                      Path(folder) / 'nmos.in')['labels']
     nodes, tris, regions, *_ = parse_suprem(final, auto_name_electrodes=False)
     specs = {s.name: s.region for s in I.resolve_contacts(nodes, tris, regions, contacts, labels)}
     assert len(set(specs.values())) == 4, specs
@@ -68,7 +72,7 @@ if final.is_file():
         xs = [nodes[n].x for t in tris if t.region == region for n in t.nodes]
         assert min(xs) <= (lo + hi) / 2 <= max(xs), (name, min(xs), max(xs))
 else:
-    print('SKIP label contacts: no stored advcmos2014 NMOS structure')
+    print('SKIP label contacts: no stored rit_advcmos2014 NMOS structure')
 
 # Staging: each case is rendered for its own device, with its mask record.
 with tempfile.TemporaryDirectory() as folder:

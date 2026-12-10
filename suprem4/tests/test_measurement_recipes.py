@@ -52,7 +52,7 @@ def main():
         entry['recipe']['settings'] = ['DIBL_mV_V']
         assert evaluate_response(entry, folder)[1]['status'] == 'Not in this result'
     # Rs on a stored AdvCmos NMOS structure; values from decks/ucbcmos161/tools/sheet_res.py (25.7, 21.5)
-    final = ROOT / 'decks/advcmos2014/results/full_wide_20261121/nmos/metal1.str'
+    final = ROOT / 'decks/rit_advcmos2014/results/full_wide_20261121/nmos/metal1.str'
     if final.is_file():
         for settings, expected in ((['3.9', 'Si', 'n', 'junction'], 25.7), (['5.0', 'Poly', 'n', 'junction'], 21.5)):
             rows = evaluate(Measurement.from_dict({'kind': 'Sheet resistance', 'settings': settings}), final)[1]
@@ -61,7 +61,7 @@ def main():
                                                'settings': ['3.9', 'Si', 'p', 'junction']}), final)[1]
         assert rows[0][-1].startswith('No p-type layer'), rows
     else:
-        print('SKIP sheet resistance values: no stored advcmos2014 NMOS structure')
+        print('SKIP sheet resistance values: no stored rit_advcmos2014 NMOS structure')
     print('PASS measurement recipes: sheet resistance and transfer metrics')
 
 

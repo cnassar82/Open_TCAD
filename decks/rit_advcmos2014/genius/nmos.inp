@@ -1,4 +1,4 @@
-# Genius input for the PMOS devices of advcmos2014: runs on the device's final process structure.
+# Genius input for the NMOS devices of rit_advcmos2014: runs on the device's final process structure.
 # Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
@@ -7,8 +7,8 @@ physics mobility=IALM qf=1e10 vandort=on
 
 CONTACT Type=OhmicContact ID=body
 CONTACT Type=OhmicContact ID=drain
-CONTACT Type=GateContact  ID=gate WorkFunction=5.29
+CONTACT Type=GateContact  ID=gate WorkFunction=4.17
 CONTACT Type=OhmicContact ID=source
 
-test transfer vds=-0.05 vds.high=-3.3 vgs.stop=-3.3 criterion=1e-7 vgs.step=0.05 ramp=0.1
-test output vgs=-1.1,-2.2,-3.3 vds.stop=-3.3 vds.step=0.1 ramp=0.1
+test transfer vds=0.05 vds.high=3.3 vgs.stop=3.3 criterion=1e-7 vgs.step=0.05 ramp=0.1
+test output vgs=1.1,2.2,3.3 vds.stop=3.3 vds.step=0.1 ramp=0.1

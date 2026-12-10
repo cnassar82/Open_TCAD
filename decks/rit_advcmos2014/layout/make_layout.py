@@ -4,7 +4,7 @@
 The geometry is the assumed 2D layout the decks used before masks were
 introduced (see ../README.md, "Layout"). Each cell is a transistor of
 width 10 um (y) cut along y = 0 from x = 0 to x = 9.5 um. Writes
-advcmos2014.gds and devices.json next to this script; needs gdstk.
+rit_advcmos2014.gds and devices.json next to this script; needs gdstk.
 
 Layers (layer/datatype; drawn shapes are what the mask defines):
   NWELL 1/0, PWELL 2/0      well implant (and Vt adjust) windows
@@ -72,9 +72,9 @@ def main():
                                       'type': kind, 'gate_length_um': lpoly,
                                       # every length runs the electrical tests of ../genius/<kind>.inp
                                       'genius': f'{kind}.inp'}
-    library.write_gds(HERE / 'advcmos2014.gds')
+    library.write_gds(HERE / 'rit_advcmos2014.gds')
     (HERE / 'devices.json').write_text(json.dumps(
-        {'gds': 'advcmos2014.gds', 'layers': {k: f'{v}/0' for k, v in LAYERS.items()},
+        {'gds': 'rit_advcmos2014.gds', 'layers': {k: f'{v}/0' for k, v in LAYERS.items()},
          'default_devices': ['nmos', 'pmos'], 'devices': devices}, indent=2) + '\n')
 
 

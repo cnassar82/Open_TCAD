@@ -1,4 +1,4 @@
-# Genius input for the accumulation-mode PFETs of siog_tft (p+ source and drain in the p-type film):
+# Genius input for the accumulation-mode PFETs of rit_siog_tft (p+ source and drain in the p-type film):
 # runs on the device's final process structure. CONTACT ID=<name> sits on the conductor under the GDS
 # label of that name in the device's cut. Each side's force and sense fingers (Label=a+b) form one
 # electrode; the body pad is off the cut, so in the 2D section the body floats.

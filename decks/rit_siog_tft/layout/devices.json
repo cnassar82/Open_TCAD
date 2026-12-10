@@ -1,5 +1,5 @@
 {
-  "gds": "siog_tft.gds",
+  "gds": "rit_siog_tft.gds",
   "layers": {
     "ACTIVE": "1/0",
     "GATE": "3/0",

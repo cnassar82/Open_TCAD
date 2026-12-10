@@ -1,7 +1,7 @@
 # RIT 100 nm Advanced CMOS, one deck for every device of the layout.
 # Source: process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf (Fuller, Amareshbabu, Parikh, RIT 2014:
 # Athena/Atlas simulation of 100 nm NMOS and PMOS); furnace recipes from process_flows/RIT/Bruce_Furnace.pdf
-# as the RIT Advanced CMOS flow (decks/advcmos2014) runs them. Mask steps name layers; the workbench renders
+# as the RIT Advanced CMOS flow (decks/rit_advcmos2014) runs them. Mask steps name layers; the workbench renders
 # the deck for each device of layout/devices.json.
 #| # RIT 100 nm Advanced CMOS
 #| A 100 nm gate-length CMOS process that RIT's Advanced CMOS flow was to move to: retrograde wells,
@@ -194,28 +194,28 @@ deposit aluminum thick=0.3 divisions=5
 etch aluminum mask=METAL1 invert
 structure outfile=device.str
 #| ## Results
-#| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["1.0","SiO2"]}' device=nmos ref=reference/advcmos100.json#pad_oxide unit=µm
-#| @check "Poly re-oxidation oxide (source side)" reox.str '{"kind":"Film thickness","settings":["0.8","SiO2"]}' device=nmos ref=reference/advcmos100.json#reox unit=µm
-#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/advcmos100.json#vt_nmos unit=V
-#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/advcmos100.json#vt_pmos unit=V
-#| @check "NMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=nmos ref=reference/advcmos100.json#dibl_nmos unit=mV/V
-#| @check "PMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=pmos ref=reference/advcmos100.json#dibl_pmos unit=mV/V
-#| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos ref=reference/advcmos100.json#ss_nmos unit=mV/dec
-#| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos ref=reference/advcmos100.json#ss_pmos unit=mV/dec
+#| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["1.0","SiO2"]}' device=nmos ref=reference/rit_advcmos100.json#pad_oxide unit=µm
+#| @check "Poly re-oxidation oxide (source side)" reox.str '{"kind":"Film thickness","settings":["0.8","SiO2"]}' device=nmos ref=reference/rit_advcmos100.json#reox unit=µm
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#vt_nmos unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos100.json#vt_pmos unit=V
+#| @check "NMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=nmos ref=reference/rit_advcmos100.json#dibl_nmos unit=mV/V
+#| @check "PMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=pmos ref=reference/rit_advcmos100.json#dibl_pmos unit=mV/V
+#| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos ref=reference/rit_advcmos100.json#ss_nmos unit=mV/dec
+#| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos ref=reference/rit_advcmos100.json#ss_pmos unit=mV/dec
 #|
 #| ### Doping
-#| @profile wells.str 1.0 0 1.0 0.5 start=silicon field=NetDoping abs=y device=nmos ref=reference/advcmos100.json#nmos_well_drive_net title="NMOS p-well after the drive-in (slide 6)"
-#| @profile wells.str 1.0 0 1.0 0.55 start=silicon field=NetDoping abs=y device=pmos ref=reference/advcmos100.json#pmos_well_drive_net title="PMOS n-well after the drive-in (slide 6)"
-#| @profile reox.str 0.8 0 0.8 0.45 start=silicon field=NetDoping abs=y device=nmos ref=reference/advcmos100.json#nmos_retrograde_net title="NMOS retrograde well after the poly re-oxidation (slide 12)"
+#| @profile wells.str 1.0 0 1.0 0.5 start=silicon field=NetDoping abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_well_drive_net title="NMOS p-well after the drive-in (slide 6)"
+#| @profile wells.str 1.0 0 1.0 0.55 start=silicon field=NetDoping abs=y device=pmos ref=reference/rit_advcmos100.json#pmos_well_drive_net title="PMOS n-well after the drive-in (slide 6)"
+#| @profile reox.str 0.8 0 0.8 0.45 start=silicon field=NetDoping abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_retrograde_net title="NMOS retrograde well after the poly re-oxidation (slide 12)"
 #| @profile device.str 1.26 0 1.26 0.5 start=silicon field=NetDoping abs=y device=nmos,pmos title="Channel: |net doping| at the gate centre"
 #|
 #| ### Electrical
-#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/advcmos100.json#nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V (slide 28)"
-#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/advcmos100.json#pmos_idvg_vd0.1 title="PMOS ID–VG at VD = −0.1 V (slide 28)"
-#| @curve transfer device=nmos scale=log abs=y ref=reference/advcmos100.json#nmos_idvg_log_vd0.1,nmos_idvg_log_vd1.5 title="NMOS ID–VG at VD = 0.1 and 1.5 V (slide 29)"
-#| @curve transfer device=pmos scale=log abs=y ref=reference/advcmos100.json#pmos_idvg_log_vd0.1,pmos_idvg_log_vd1.5 title="PMOS ID–VG at VD = −0.1 and −1.5 V (slide 29)"
-#| @curve output device=nmos scale=linear abs=none ref=reference/advcmos100.json#nmos_idvd_vg0.9,nmos_idvd_vg1.2,nmos_idvd_vg1.5 title="NMOS ID–VD (slide 30)"
-#| @curve output device=pmos scale=linear abs=none ref=reference/advcmos100.json#pmos_idvd_vg0.9,pmos_idvd_vg1.2,pmos_idvd_vg1.5 title="PMOS ID–VD (slide 30)"
+#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/rit_advcmos100.json#nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V (slide 28)"
+#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/rit_advcmos100.json#pmos_idvg_vd0.1 title="PMOS ID–VG at VD = −0.1 V (slide 28)"
+#| @curve transfer device=nmos scale=log abs=y ref=reference/rit_advcmos100.json#nmos_idvg_log_vd0.1,nmos_idvg_log_vd1.5 title="NMOS ID–VG at VD = 0.1 and 1.5 V (slide 29)"
+#| @curve transfer device=pmos scale=log abs=y ref=reference/rit_advcmos100.json#pmos_idvg_log_vd0.1,pmos_idvg_log_vd1.5 title="PMOS ID–VG at VD = −0.1 and −1.5 V (slide 29)"
+#| @curve output device=nmos scale=linear abs=none ref=reference/rit_advcmos100.json#nmos_idvd_vg0.9,nmos_idvd_vg1.2,nmos_idvd_vg1.5 title="NMOS ID–VD (slide 30)"
+#| @curve output device=pmos scale=linear abs=none ref=reference/rit_advcmos100.json#pmos_idvd_vg0.9,pmos_idvd_vg1.2,pmos_idvd_vg1.5 title="PMOS ID–VD (slide 30)"
 #|
 #| ## Differences from the source and limitations
 #| - **Drain biases of the reference curves.** The slides do not state them: the VT curves and the red DIBL

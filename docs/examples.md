@@ -32,11 +32,11 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 
 ## 3. RIT Advanced CMOS 2014 (0.50 µm Dual-Poly CMOS)
 
-- **Deck:** `decks/advcmos2014/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (p+ poly gate, all lengths)
+- **Deck:** `decks/rit_advcmos2014/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (p+ poly gate, all lengths)
 - **Source:** `process_flows/RIT/AdvCmos2014_0p25um.pdf` (Prof. Lynn Fuller, RIT; $\lambda = 0.25\,\mu\text{m}$, $L_{\text{poly}} = 0.50\,\mu\text{m}$)
 - **Devices:** `nmos`, `pmos` ($L = 0.50\,\mu\text{m}$), `nmos_l040`, `pmos_l040` ($0.40\,\mu\text{m}$), `nmos_l035`, `pmos_l035` ($0.35\,\mu\text{m}$)
 - **Highlights:** Dual-poly (n+ poly NMOS `4.17 eV`, p+ poly PMOS `5.29 eV`) twin-well CMOS with recessed field oxide, 100 Å gate oxide, LDD, nitride spacers, planarized resist patterning (`resist_top.dat`), and digitized RIT Athena/Atlas reference profiles and $I_D$–$V_G$ curves (pp. 47–49).
-- **Shipped HTML Report:** [RIT Advanced CMOS 2014 Report](examples/advcmos2014.html)
+- **Shipped HTML Report:** [RIT Advanced CMOS 2014 Report](examples/rit_advcmos2014.html)
 
 ## 4. UCB CMOS 161 (0.35 µm Measured CMOS Benchmark)
 
@@ -48,7 +48,7 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 
 ## 5. RIT SiOG (Silicon-on-Glass TFTs)
 
-- **Deck:** `decks/siog_tft/process.in`; **Genius files:** `genius/nfet.inp`, `genius/pfet.inp`
+- **Deck:** `decks/rit_siog_tft/process.in`; **Genius files:** `genius/nfet.inp`, `genius/pfet.inp`
 - **Source:** C. J. Nassar, *Compact modeling of thin-film silicon transistors fabricated on glass*, Ph.D. dissertation, RIT (2011); steps it leaves out from R. D. Rettmann, M.S. thesis, RIT (2011), Lot 28 traveler
 - **Devices:** inversion-mode NFETs and accumulation-mode PFETs (p+ source/drain in the p-type film), $W = 24\,\mu\text{m}$, $L = 4, 6, 12, 24\,\mu\text{m}$; Kelvin force/sense fingers tied with `Label=a+b`
 - **Highlights:** 200 nm silicon film on glass with no step above 600 °C: deposited 50 nm gate oxide, molybdenum gate, P and F + B source/drain implants activated by solid-phase epitaxial regrowth (implant damage from SRIM, Olson–Roth regrowth), and interface traps (`physics dit=1e12`). Compared against the dissertation's **measured** PFET $I_D$–$V_G$ at $V_D = -0.1$ and $-5$ V and $I_D$–$V_D$ at $V_G = -1 \ldots -5$ V (Figs. 4.13, 4.14).
@@ -56,7 +56,7 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 
 ## 6. RIT 100 nm Advanced CMOS
 
-- **Deck:** `decks/advcmos100/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
+- **Deck:** `decks/rit_advcmos100/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
 - **Source:** `process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf` (L. Fuller, C. Amareshbabu, S. Parikh, RIT 2014) with the Bruce furnace recipes of `process_flows/RIT/Bruce_Furnace.pdf`
 - **Devices:** `nmos`, `pmos` (125 nm drawn poly, 100 nm after the poly re-oxidation) and the long-channel `nmos_l1`, `pmos_l1` (1 µm)
 - **Highlights:** Retrograde wells, 3 nm gate dielectric, As/BF2 extensions, nitride spacers, a spike anneal and titanium salicide, compared against the slides' Athena net-doping cuts and Atlas $I_D$–$V_G$, DIBL and output curves (RIT simulation, not measurement).

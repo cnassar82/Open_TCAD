@@ -48,7 +48,7 @@ masks and avoids needless remeshing.
 
 Layouts are described in a devices file (JSON):
 
-  {"gds": "advcmos2014.gds",
+  {"gds": "rit_advcmos2014.gds",
    "devices": {"nmos": {"cell": "NMOS", "cut": [[0, 0], [9.5, 0]]}, ...}}
 
 `gds` may also be set per device; paths are relative to the devices file. The

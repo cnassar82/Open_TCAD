@@ -91,7 +91,7 @@ def lookup():
 def examples():
     """Every default device of the shipped flows: its Genius file parses, its contacts are labels of its cut."""
     count = 0
-    for flow in ('advcmos2014', 'subcmos2014', 'rit_pmos150', 'ucbcmos161'):
+    for flow in ('rit_advcmos2014', 'subcmos2014', 'rit_pmos150', 'ucbcmos161'):
         process = ROOT / 'decks' / flow / 'process.in'
         layout = ROOT / 'decks' / flow / 'layout/devices.json'
         data, devices = maskdeck.read_devices(layout)
@@ -103,7 +103,7 @@ def examples():
             assert tests or device.endswith('_sd'), (flow, device)   # only the profile monitors are process-only
             count += bool(tests)
         validate_project(project, cases=[{'device': device} for device in chosen])
-    pmos = device_deck.parse((ROOT / 'decks/advcmos2014/genius/pmos.inp').read_text())
+    pmos = device_deck.parse((ROOT / 'decks/rit_advcmos2014/genius/pmos.inp').read_text())
     assert next(item for item in pmos.contacts if item['name'] == 'gate')['work_function'] == 5.29   # p+ poly
     print(f'device files: parsing, lookup, and {count} example devices with electrical tests OK')
 

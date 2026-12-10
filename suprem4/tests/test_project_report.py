@@ -18,7 +18,7 @@ from electrical import MEASUREMENTS, collect_measurements, measurement_cards  # 
 from project_report import write_project_report  # noqa: E402
 from test_transfer_metrics import write_curve  # noqa: E402
 
-STRUCTURE = ROOT / 'decks/advcmos2014/results/full_wide_20261121/nmos/metal1.str'
+STRUCTURE = ROOT / 'decks/rit_advcmos2014/results/full_wide_20261121/nmos/metal1.str'
 PDF = 'process_flows/RIT/AdvCmos2014_0p25um.pdf'
 
 NOTES = f'''#| # Project report test
@@ -53,7 +53,7 @@ REFERENCE = {
 
 def main():
     if not STRUCTURE.is_file():
-        print('SKIP project report: no stored advcmos2014 NMOS structure')
+        print('SKIP project report: no stored rit_advcmos2014 NMOS structure')
         return
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -61,7 +61,7 @@ def main():
         (deck_dir / 'reference').mkdir(parents=True)
         (deck_dir / 'reference/test.json').write_text(json.dumps(REFERENCE))
         layout = deck_dir / 'layout'
-        shutil.copytree(ROOT / 'decks/advcmos2014/layout', layout, ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copytree(ROOT / 'decks/rit_advcmos2014/layout', layout, ignore=shutil.ignore_patterns('__pycache__'))
         devices = json.loads((layout / 'devices.json').read_text())
         devices['devices']['nmos']['gate_length_um'] = 0.5
         devices['devices']['pmos']['gate_length_um'] = 0.4

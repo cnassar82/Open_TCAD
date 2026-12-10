@@ -55,7 +55,7 @@ def main():
         assert device_settings({}, None) == (None, None)
 
         # A real export: label contacts on a stored AdvCmos NMOS structure, calibrated models.
-        decks = ROOT / 'decks/advcmos2014'
+        decks = ROOT / 'decks/rit_advcmos2014'
         final = decks / 'results/full_wide_20261121/nmos/metal1.str'
         if final.is_file():
             from contact_export import export_device
@@ -89,7 +89,7 @@ def main():
             text = deck.read_text()
             assert 'ID=source Res=198' in text and 'ID=drain Res=198' in text and 'ID=gate WorkFunction' in text
         else:
-            print('SKIP real export: no stored advcmos2014 NMOS structure')
+            print('SKIP real export: no stored rit_advcmos2014 NMOS structure')
     # One test definition for NMOS and PMOS: a "type": "pmos" device mirrors every bias.
     from electrical import MEASUREMENTS
     from implant_study import device_polarity, mirror_test

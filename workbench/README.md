@@ -43,12 +43,12 @@ etch photoresist all
 etch poly mask=POLY invert
 ```
 
-`etch MATERIAL mask=NAME` removes the material where the layer is drawn. Add `invert` to remove it where the layer is not drawn, and `bias=` to move the opening edges outward (µm). `maskgrid` writes the X mesh lines (tags `left` and `right`) from the cut ends and the edges of every layer with `edge.spac`. `halo` refines around each drawn shape, for example the LDD and channel region of a gate. A resist step whose mask fully covers a device's cut is left out with its implant. A step whose mask leaves the cut fully open keeps only the implant. The full syntax is in `suprem4/tools/maskdeck.py`; `decks/advcmos2014/process.in` is a complete example.
+`etch MATERIAL mask=NAME` removes the material where the layer is drawn. Add `invert` to remove it where the layer is not drawn, and `bias=` to move the opening edges outward (µm). `maskgrid` writes the X mesh lines (tags `left` and `right`) from the cut ends and the edges of every layer with `edge.spac`. `halo` refines around each drawn shape, for example the LDD and channel region of a gate. A resist step whose mask fully covers a device's cut is left out with its implant. A step whose mask leaves the cut fully open keeps only the implant. The full syntax is in `suprem4/tools/maskdeck.py`; `decks/rit_advcmos2014/process.in` is a complete example.
 
 Each device is a GDS cell and a straight cut through it, listed in a devices file:
 
 ```json
-{"gds": "advcmos2014.gds",
+{"gds": "rit_advcmos2014.gds",
  "devices": {"nmos": {"cell": "NMOS", "cut": [[0, 0], [9.5, 0]]},
              "pmos": {"cell": "PMOS", "cut": [[0, 0], [9.5, 0]], "origin": 0}}}
 ```

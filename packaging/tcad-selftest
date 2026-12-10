@@ -62,7 +62,7 @@ def check_suprem(folder):
 def check_masks():
     sys.path.insert(0, str(tcad_paths.ROOT / "suprem4/tools"))
     import maskdeck
-    decks = tcad_paths.examples_dir() / "advcmos2014"
+    decks = tcad_paths.examples_dir() / "rit_advcmos2014"
     text, report = maskdeck.render(
         (decks / "process.in").read_text(),
         maskdeck.load_layout(decks / "layout/devices.json", "nmos",

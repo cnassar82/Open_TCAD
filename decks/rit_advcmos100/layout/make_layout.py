@@ -6,7 +6,7 @@ two separate 2D structures, without lithography and without field oxide (slide 2
 mask deck the same transistors: one well per cell, no ACTIVE/field layer, a 125 nm drawn poly gate
 (slide 11; 100 nm after the poly re-oxidation, slide 12), source and drain contacts through the TEOS,
 and the well tap butted against the source so the silicide ties body and source (the 2D cut has no
-separate body terminal). The cut runs along y = 0. Writes advcmos100.gds and devices.json next to this
+separate body terminal). The cut runs along y = 0. Writes rit_advcmos100.gds and devices.json next to this
 script; needs gdstk.
 
 Layers (layer/datatype; drawn shapes are what the mask defines):
@@ -69,9 +69,9 @@ def main():
                                       'description': f'{kind.upper()}, drawn poly {lpoly:g} um',
                                       'type': kind, 'gate_length_um': lpoly,
                                       'genius': f'{kind}.inp'}
-    library.write_gds(HERE / 'advcmos100.gds')
+    library.write_gds(HERE / 'rit_advcmos100.gds')
     (HERE / 'devices.json').write_text(json.dumps(
-        {'gds': 'advcmos100.gds', 'layers': {k: f'{v}/0' for k, v in LAYERS.items()},
+        {'gds': 'rit_advcmos100.gds', 'layers': {k: f'{v}/0' for k, v in LAYERS.items()},
          'default_devices': ['nmos', 'pmos'], 'devices': devices}, indent=2) + '\n')
 
 

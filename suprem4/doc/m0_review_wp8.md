@@ -112,7 +112,7 @@ Fix (`0182753`): the core and Mmg are pre-linked into one object that exports on
 | flow | NMOS | PMOS |
 |---|---|---|
 | 0.5 um (subcmos2014), 16 checkpoints | 18/18 files identical | 18/18 identical |
-| 0.25 um (advcmos2014), 17 checkpoints | 18/18 identical | 18/18 identical |
+| 0.25 um (rit_advcmos2014), 17 checkpoints | 18/18 identical | 18/18 identical |
 
 (`main` built from a clean worktree; data in `experiments/wp7_identity_20261123`.)
 

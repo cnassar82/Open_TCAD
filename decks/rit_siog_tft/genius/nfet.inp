@@ -1,4 +1,4 @@
-# Genius input for the inversion-mode NFETs of siog_tft: runs on the device's final process structure.
+# Genius input for the inversion-mode NFETs of rit_siog_tft: runs on the device's final process structure.
 # Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut. Each side has two metal fingers (Kelvin force and sense: source / source_k, drain_k / drain); at DC

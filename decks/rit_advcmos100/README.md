@@ -4,7 +4,7 @@ Single mask-driven process deck for the 100 nm NMOS and PMOS of RIT's Athena/Atl
 
 - **Technology:** retrograde wells, 3 nm gate dielectric, 200 nm poly with a 125 nm mask length (100 nm after the poly re-oxidation), As/BF2 extensions, 150 nm nitride spacers, P/BF2 source/drain, a spike anneal, titanium salicide, TEOS and aluminum. There is no field oxide: the slides simulate each transistor alone.
 - **Devices in `layout/devices.json`:** `nmos`, `pmos` (125 nm drawn poly) and the long-channel `nmos_l1`, `pmos_l1` (1 µm). The defaults are `nmos` and `pmos`.
-- **Reference data (`reference/advcmos100.json`):** the slides' Athena net-doping cuts and Atlas curves (ID–VG, the DIBL pair, the output families), digitized from the slide images, and their VT, DIBL, subthreshold slope, drive current and junction depths. All of it is RIT simulation, not measurement.
+- **Reference data (`reference/rit_advcmos100.json`):** the slides' Athena net-doping cuts and Atlas curves (ID–VG, the DIBL pair, the output families), digitized from the slide images, and their VT, DIBL, subthreshold slope, drive current and junction depths. All of it is RIT simulation, not measurement.
 
 ## How to run in Open TCAD Workbench
 
@@ -23,5 +23,5 @@ Single mask-driven process deck for the 100 nm NMOS and PMOS of RIT's Athena/Atl
 
 - `process.in` — the mask deck with `#|` report annotations.
 - `genius/nmos.inp`, `genius/pmos.inp` — Genius input.
-- `layout/advcmos100.gds`, `layout/devices.json`, `layout/make_layout.py` — layout and device cuts.
-- `reference/advcmos100.json`, `reference/digitize_raster.json` — reference data and the digitizer spec that extracts it.
+- `layout/rit_advcmos100.gds`, `layout/devices.json`, `layout/make_layout.py` — layout and device cuts.
+- `reference/rit_advcmos100.json`, `reference/digitize_raster.json` — reference data and the digitizer spec that extracts it.

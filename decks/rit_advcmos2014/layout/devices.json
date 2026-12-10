@@ -1,5 +1,5 @@
 {
-  "gds": "advcmos2014.gds",
+  "gds": "rit_advcmos2014.gds",
   "layers": {
     "NWELL": "1/0",
     "PWELL": "2/0",

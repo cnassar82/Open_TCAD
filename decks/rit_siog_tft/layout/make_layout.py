@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Layout of the silicon-on-glass TFTs (RIT Lot 28): writes siog_tft.gds and devices.json.
+"""Layout of the silicon-on-glass TFTs (RIT Lot 28): writes rit_siog_tft.gds and devices.json.
 
 The cells follow the dimensions of the thesis test chip's TFTs (layer numbers as on that chip): 1 Active
 (clear field: the drawn silicon mesa stays), 3 Gate (clear field: the drawn molybdenum stays), 4 N plus
@@ -75,9 +75,9 @@ def main():
                              "gate_length_um": length, "genius": f"{kind}fet.inp",
                              "description": f"{what}, W/L = {WIDTH:g}/{length:g} µm"
                                             + (" (the measured test device)" if length == MEASURED else "")}
-    library.write_gds(HERE / "siog_tft.gds")
+    library.write_gds(HERE / "rit_siog_tft.gds")
     (HERE / "devices.json").write_text(json.dumps(
-        {"gds": "siog_tft.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()},
+        {"gds": "rit_siog_tft.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()},
          "default_devices": ["nfet_l12", "pfet_l12"], "devices": devices},
         indent=2, ensure_ascii=False) + "\n")
 

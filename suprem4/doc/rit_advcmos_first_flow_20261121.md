@@ -1,7 +1,7 @@
 # RIT Advanced CMOS 2014 (0.25 um lambda): first full flow (2026-11-21)
 
-Decks: `decks/advcmos2014` (README lists PDF pages and assumptions). Build `native64_u85__kd9`.
-Flow `decks/advcmos2014/results/full_20261121`: NMOS and PMOS PASS 17/17.
+Decks: `decks/rit_advcmos2014` (README lists PDF pages and assumptions). Build `native64_u85__kd9`.
+Flow `decks/rit_advcmos2014/results/full_20261121`: NMOS and PMOS PASS 17/17.
 Genius `suprem4/experiments/electrical_advcmos_20261121` (6/6 sweeps; n+ poly 4.17 eV, p+ poly 5.29 eV, QF = 0).
 
 ## Oxide calibration
