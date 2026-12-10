@@ -93,15 +93,15 @@ def measurement_cards(kind, values):
         if not 1 <= len(levels) <= 32 or not all(map(isfinite, levels)):
             raise ValueError("Enter between 1 and 32 finite gate biases.")
         ramp = magnitude("ramp_step")
-        previous = 0.0
+        previous, drain_at = 0.0, 0.0
         for index, bias in enumerate(levels, start=1):
             name = f"{prefix}_vg{index:02}"
+            # the curves alternate direction (0 -> stop, stop -> 0, ...): the gate steps where the
+            # previous curve ended, so no sweep is spent returning the drain to 0 V
             sweep(gate, previous, bias, ramp, name + "_gate")
-            sweep(drain, 0, stop, step, name)
-            if index < len(levels):
-                sweep(drain, stop, 0, step, name + "_return")
+            sweep(drain, drain_at, stop - drain_at, step, name)
             meta["curves"].append({"name": f"VGS = {fmt(bias)} V", "file": name + ".dat"})
-            previous = bias
+            previous, drain_at = bias, stop - drain_at
     elif kind == MEASUREMENTS[1]:
         start, bias = number("start"), number("drain_bias")
         if start == stop:
@@ -208,17 +208,17 @@ def bipolar_cards(kind, values, number, magnitude, fmt):
         if not levels or any(level == 0 for level in levels) or len({level > 0 for level in levels}) != 1:
             raise ValueError("Enter nonzero base currents of one sign (A), for example 1e-6, 2e-6.")
         meta.update(x=f"Vapp({collector}) [V]", y=f"I({collector}) [A]", curves=[])
-        previous = 0.0
+        previous, collector_at = 0.0, 0.0
         for index, level in enumerate(levels, start=1):
             name = f"{prefix}_ib{index:02}"
-            # IScan steps up from the previous level in five steps (its step grows by 1.1 per step)
+            # IScan steps up from the previous level in five steps (its step grows by 1.1 per step), at
+            # the VCE where the previous curve ended: the curves alternate direction (0 -> stop,
+            # stop -> 0, ...), so no sweep is spent returning the collector to 0 V
             cards.append(f"SOLVE Type=DCSWEEP IScan={base} IStart={fmt(previous)} IStep={fmt((level - previous) / 5)} "
                          f"IStop={fmt(level)} out.prefix={name}_base")
-            sweep(collector, 0, stop, step, name)
-            if index < len(levels):
-                sweep(collector, stop, 0, step, name + "_return")
+            sweep(collector, collector_at, stop - collector_at, step, name)
             meta["curves"].append({"name": f"IB = {fmt(level)} A", "file": name + ".dat", "ib_A": level})
-            previous = level
+            previous, collector_at = level, stop - collector_at
     return "\n".join([MARKER + json.dumps(meta, separators=(",", ":")), *cards])
 
 

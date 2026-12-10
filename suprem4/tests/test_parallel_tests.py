@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Process-to-device runs: a device's Genius tests run side by side, at most genius_workers() at once."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp()
+sys.path[:0] = [str(ROOT / 'workbench'), str(ROOT / 'suprem_viewer')]
+import device_deck  # noqa: E402
+import implant_study as I  # noqa: E402
+
+
+class FakeJob:
+    """A Genius test that finishes after `ticks` polls."""
+    running = 0
+    peak = 0
+
+    def __init__(self, folder, ticks):
+        self.folder, self.left, self.started, self.canceled = folder, ticks, False, False
+        self.batch = {"cases": [{"name": "case-001", "status": "Running"}]}
+
+    @property
+    def done(self):
+        return self.left <= 0
+
+    def tick(self):
+        if not self.started:
+            self.started = True
+            FakeJob.running += 1
+            FakeJob.peak = max(FakeJob.peak, FakeJob.running)
+        self.left -= 1
+        if self.done:
+            FakeJob.running -= 1
+            self.batch["cases"][0].update(status="Canceled" if self.canceled else "Completed", elapsed=1.0)
+        return True
+
+    def cancel(self):
+        self.canceled, self.left = True, 0
+        if self.started:
+            FakeJob.running -= 1
+        self.batch["cases"][0].update(status="Canceled")
+
+
+def study(folder, tests):
+    job = I.StudyJob(folder, {"cases": [], "flow": True}, {})
+    job.write_results = lambda: None
+    case = {"name": "case-001", "values": {}, "status": "Running"}
+    (folder / "case-001" / "electrical").mkdir(parents=True, exist_ok=True)
+    job.device_case = case
+    job.device_queue = [(device_deck.CUSTOM, f"t{i}", FakeJob(folder / "case-001" / "electrical" / f"t{i}", n))
+                        for i, n in enumerate(tests)]
+    job.start_tests()
+    return job, case
+
+
+def main():
+    folder = Path(tempfile.mkdtemp())
+    os.environ["TCAD_GENIUS_JOBS"] = "2"
+    assert I.genius_workers() == 2
+    job, case = study(folder, [3, 1, 2, 4, 1])
+    for _ in range(50):
+        if job.done:
+            break
+        job.tick()
+    assert job.done and case["status"] == "Completed" and case["phase"] == "done", case
+    assert sorted(case["responses"]) == ["t0", "t1", "t2", "t3", "t4"], case["responses"]
+    assert FakeJob.peak == 2, FakeJob.peak                          # two at a time, never more
+    assert case["elapsed"] == 5.0
+
+    FakeJob.running = FakeJob.peak = 0                              # cancel: the queued tests never start
+    job, case = study(folder, [5, 5, 5, 5])
+    job.tick()
+    job.cancel()
+    job.tick()
+    assert job.done and case["status"] == "Canceled", case
+    assert len(case["responses"]) == 2, case["responses"]
+
+    del os.environ["TCAD_GENIUS_JOBS"]
+    assert I.genius_workers() == max(1, (os.cpu_count() or 2) - 1)
+    print("PASS parallel Genius tests: worker limit, completion, cancel")
+
+
+if __name__ == "__main__":
+    main()

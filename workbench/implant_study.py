@@ -5,6 +5,7 @@ from datetime import datetime
 from hashlib import sha256
 from random import Random
 import json
+import os
 from math import hypot, isfinite
 from pathlib import Path
 import re
@@ -660,6 +661,15 @@ def device_runs(project, current, values, flow=True):
     return runs
 
 
+def genius_workers():
+    """Genius tests run at once: one per core, one core left for the desktop and SUPREM-IV
+    (the open-source Genius solves on a single core). TCAD_GENIUS_JOBS overrides it."""
+    try:
+        return max(1, int(os.environ["TCAD_GENIUS_JOBS"]))
+    except (KeyError, ValueError):
+        return max(1, (os.cpu_count() or 2) - 1)
+
+
 class StudyJob:
     """Sequence the process, contact handoff, and independent Genius test jobs."""
 
@@ -667,7 +677,7 @@ class StudyJob:
         self.folder, self.batch, self.project = folder, batch, project
         self.process_job = Job(folder, batch)
         self.process_sources = {}
-        self.device_job = None
+        self.device_jobs = []     # the running Genius tests of device_case: [(kind, prefix, Job)]
         self.device_case = None
         self.device_queue = []
         self.canceling = False
@@ -710,23 +720,28 @@ class StudyJob:
             queue.append((kind, prefix, Job(folder, job_batch)))
         self.device_case = case
         self.device_queue = queue
-        self.next_test()
+        self.start_tests()
 
-    def next_test(self):
-        self.active_kind, self.active_prefix, self.device_job = self.device_queue.pop(0)
+    def start_tests(self):
+        """Start queued tests until every worker is busy: Genius solves on one core, so the tests of
+        a device (a Gummel plot, an IC-VCE family, ...) run side by side."""
         case = self.device_case
-        relative = self.device_job.folder.relative_to(self.folder / case["name"])
-        case.update(status="Running", phase="device", device_log=str(relative / "case-001/run.log"))
-        if self.active_kind == MEASUREMENTS[1] and "VT_V" not in case:
-            case["vt_status"] = "Solving"
+        while self.device_queue and len(self.device_jobs) < genius_workers():
+            kind, prefix, job = self.device_queue.pop(0)
+            self.device_jobs.append((kind, prefix, job))
+            if kind == MEASUREMENTS[1] and "VT_V" not in case:
+                case["vt_status"] = "Solving"
+        if self.device_jobs:
+            relative = self.device_jobs[0][2].folder.relative_to(self.folder / case["name"])
+            case.update(status="Running", phase="device", device_log=str(relative / "case-001/run.log"))
 
-    def finish_test(self):
-        case, job = self.device_case, self.device_job
+    def finish_test(self, kind, prefix, job):
+        case = self.device_case
         device = job.batch["cases"][0]
         case["elapsed"] = round(case.get("elapsed", 0) + device.get("elapsed", 0), 2)
         result = {"status": device["status"], "run_status": device["status"]}
-        path = job.folder / device["name"] / f"{self.active_prefix}.measurement.json"
-        if device["status"] == "Completed" and self.active_kind == device_deck.CUSTOM:
+        path = job.folder / device["name"] / f"{prefix}.measurement.json"
+        if device["status"] == "Completed" and kind == device_deck.CUSTOM:
             result["status"] = "Completed"
         elif device["status"] == "Completed":
             try:
@@ -737,21 +752,21 @@ class StudyJob:
                 result.update(report.get("result", {}))
             except (OSError, ValueError, KeyError, TypeError):
                 result["status"] = "Measurement report unavailable"
-        if self.active_kind == MEASUREMENTS[1] and (not self.batch["flow"] or "VT_V" not in case):
+        if kind == MEASUREMENTS[1] and (not self.batch["flow"] or "VT_V" not in case):
             case["vt_status"] = result["status"]
             voltage = result.get("VT_V")
             if isinstance(voltage, (float, int)) and isfinite(voltage):
                 case["VT_V"] = voltage
-        case.setdefault("responses", {})[self.active_prefix] = result
-        if self.device_queue and not self.canceling:
-            self.next_test()
-            return
+        case.setdefault("responses", {})[prefix] = result
+
+    def finish_device(self):
+        case = self.device_case
         statuses = [response["run_status"] for response in case["responses"].values()]
         case.update(status="Canceled" if self.canceling or "Canceled" in statuses else
                     "Failed" if "Failed" in statuses else "Completed", phase="done")
         if self.batch["flow"] and not self.canceling and self.project.get("measurements"):
             self.evaluate_responses(case)
-        self.device_job = self.device_case = None
+        self.device_jobs, self.device_case = [], None
         self.device_queue = []
 
     def evaluate_responses(self, case):
@@ -816,12 +831,21 @@ class StudyJob:
     def tick(self):
         if self.done:
             return False
-        if self.device_job is not None:
-            changed = self.device_job.tick()
-            if self.device_job.done:
-                self.finish_test()
+        if self.device_case is not None:
+            changed = False
+            for entry in list(self.device_jobs):
+                kind, prefix, job = entry
+                changed = job.tick() or changed
+                if job.done:
+                    self.device_jobs.remove(entry)
+                    self.finish_test(kind, prefix, job)
+                    changed = True
+            if not self.canceling:
+                self.start_tests()
+            if not self.device_jobs:
+                self.finish_device()
+            if changed:
                 self.write_results()
-                return True
             return changed
 
         index = self.process_job.index
@@ -865,8 +889,9 @@ class StudyJob:
         if self.done or self.canceling:
             return
         self.canceling = True
-        if self.device_job is not None:
-            self.device_job.cancel()
+        self.device_queue = []
+        for _, _, job in self.device_jobs:
+            job.cancel()
         self.process_job.cancel()
         for case in self.batch["cases"]:
             if case["status"] == "Canceled":

@@ -43,6 +43,7 @@ for t in \
     suprem4/tests/test_measurement_recipes.py \
     suprem4/tests/test_project_report.py \
     suprem4/tests/test_viewer_curves.py \
+    suprem4/tests/test_parallel_tests.py \
     suprem4/tests/test_run_guard.py \
     suprem4/tests/test_transfer_metrics.py
 do

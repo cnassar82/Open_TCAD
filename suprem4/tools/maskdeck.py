@@ -19,11 +19,13 @@ Directives (all other lines pass through unchanged):
       moves right, negative moves left) transform the drawn shapes before
       meshing and etching — ideal for DOE factors (e.g. grow=@gate_grow=0@).
 
-  maskgrid spac=0.1
+  maskgrid spac=0.1 [left.spac=S] [right.spac=S]
       Emit the X mesh: tagged lines `left` and `right` at the cut ends, mask
       edge lines, and a coarse line (spacing up to spac) in the middle of each
       gap ten times wider than its end spacings. Put it where the `line x`
-      cards would go, before `initialize`.
+      cards would go, before `initialize`. left.spac / right.spac set the
+      spacing at the cut ends (default spac), for a cut that starts inside a
+      shape, such as the symmetry plane of a mirrored half-cell.
 
   etch MATERIAL mask=NAME [invert] [grow=G] [shrink=S] [shift=X]
        [shift.left=L] [shift.right=R] [bias=B] [top=Y] [bottom=Y]
@@ -350,6 +352,10 @@ def etch_cards(layout, line):
 def grid_cards(layout, layers, used, line):
     command, params = tokens(line)
     base = number(params, "spac", None, line)
+    # spacing at the cell edges (default spac=): a cut that starts or ends inside a shape, such as
+    # the symmetry plane of a mirrored half-cell, needs that shape's fine spacing there
+    left = number(params, "left.spac", base, line)
+    right = number(params, "right.spac", base, line)
     edges = {}
 
     def put(x, spacing):
@@ -374,7 +380,7 @@ def grid_cards(layout, layers, used, line):
         else:
             merged.append((x, edges[x]))
     # Coarse anchors in wide gaps so the spacing grows between distant edges.
-    points = [(0.0, base), *merged, (layout.length, base)]
+    points = [(0.0, left), *merged, (layout.length, right)]
     graded = [points[0]]
     for (x1, s1), (x2, s2) in zip(points, points[1:]):
         coarse = min(base, (x2 - x1) / 10)
@@ -383,9 +389,9 @@ def grid_cards(layout, layers, used, line):
         graded.append((x2, s2))
     o = layout.origin
     cards = [f"# maskgrid: {len(merged)} mask edge lines, cut {fmt(layout.length)} um ({layout.source})",
-             f"line x loc={fmt(o)} spac={fmt(base)} tag=left"]
+             f"line x loc={fmt(o)} spac={fmt(left)} tag=left"]
     cards += [f"line x loc={fmt(o + x)} spac={fmt(s)}" for x, s in graded[1:-1]]
-    cards.append(f"line x loc={fmt(o + layout.length)} spac={fmt(base)} tag=right")
+    cards.append(f"line x loc={fmt(o + layout.length)} spac={fmt(right)} tag=right")
     return cards
 
 
