@@ -8,9 +8,10 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+LITERATURE = ROOT / "suprem4/doc/literature.md"
 VALID_KINDS = {"profile", "idvg", "idvd", "cv", "vt_vs_l", "scalar"}
 VALID_PROVENANCE = {"measured", "rit_simulation", "ucb_simulation", "target", "hand_calc"}
-FLOWS = ("rit_pmos150", "subcmos2014", "advcmos2014", "ucbcmos161")
+FLOWS = ("rit_pmos150", "subcmos2014", "advcmos2014", "ucbcmos161", "siog_tft")
 
 
 def validate_file(path: Path) -> list[str]:
@@ -23,10 +24,15 @@ def validate_file(path: Path) -> list[str]:
         errors.append(f"{path}: missing or empty 'sources' dict")
     else:
         for sid, meta in sources.items():
-            if not isinstance(meta, dict) or not meta.get("citation") or not meta.get("file"):
-                errors.append(f"{path}: source '{sid}' needs 'citation' and 'file'")
-            elif not (ROOT / meta["file"]).is_file():
+            # 'file': a document shipped in git (process_flows/); 'literature': a published source that
+            # does not ship, listed (by its local file name) in suprem4/doc/literature.md
+            if not isinstance(meta, dict) or not meta.get("citation") or not (meta.get("file") or meta.get("literature")):
+                errors.append(f"{path}: source '{sid}' needs 'citation' and 'file' or 'literature'")
+            elif meta.get("file") and not (ROOT / meta["file"]).is_file():
                 errors.append(f"{path}: source '{sid}' file missing: {meta['file']}")
+            elif meta.get("literature") and meta["literature"] not in LITERATURE.read_text(encoding="utf-8"):
+                errors.append(f"{path}: source '{sid}' literature {meta['literature']!r} is not listed in "
+                              f"{LITERATURE.relative_to(ROOT)}")
 
     items = data.get("items")
     if not isinstance(items, list) or not items:

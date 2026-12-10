@@ -1,0 +1,18 @@
+# Genius input for the accumulation-mode PFETs of siog_tft (p+ source and drain in the p-type film):
+# runs on the device's final process structure. CONTACT ID=<name> sits on the conductor under the GDS
+# label of that name in the device's cut. Each side's force and sense fingers (Label=a+b) form one
+# electrode; the body pad is off the cut, so in the 2D section the body floats.
+# Sputtered molybdenum gate, work function 4.6 eV (typical, not fitted). Interface traps Dit = 1e12
+# cm-2 eV-1 on every Si/oxide interface (front LPCVD oxide and the bonded glass): the one fitted value,
+# from the PFET W/L = 24/12 subthreshold slope at VD = -0.1 V (Fig. 4.13). No fixed charge (qf=0).
+# The tests repeat the dissertation's measurements (Figs. 4.12-4.14): ID-VG at VD = -0.1 and -5 V from
+# VG = +1 V, ID-VD at VG = -1 ... -5 V.
+
+physics mobility=IALM qf=0 vandort=on dit=1e12
+
+CONTACT Type=OhmicContact ID=source Label=source+source_k
+CONTACT Type=GateContact  ID=gate WorkFunction=4.6 Material=molybdenum
+CONTACT Type=OhmicContact ID=drain  Label=drain+drain_k
+
+test transfer vds=-0.1 vds.high=-5 vgs.start=1 vgs.stop=-5 criterion=1e-8 vgs.step=0.05 ramp=0.1
+test output vgs=-1,-2,-3,-4,-5 vds.stop=-5 vds.step=0.1 ramp=0.1

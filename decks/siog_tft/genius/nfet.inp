@@ -1,0 +1,18 @@
+# Genius input for the inversion-mode NFETs of siog_tft: runs on the device's final process structure.
+# Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
+# extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
+# cut. Each side has two metal fingers (Kelvin force and sense: source / source_k, drain_k / drain); at DC
+# they are at one potential, so Label=a+b wires each pair to one electrode. The body pad is off the cut
+# (a 2 um neck under the gate's end cap): in the 2D section the body floats.
+# Sputtered molybdenum gate, work function 4.6 eV (typical, not fitted). Interface traps Dit = 1e12
+# cm-2 eV-1 on every Si/oxide interface (front LPCVD oxide and the bonded glass): the one fitted value,
+# from the PFET W/L = 24/12 subthreshold slope at VD = -0.1 V (Fig. 4.13). No fixed charge (qf=0).
+
+physics mobility=IALM qf=0 vandort=on dit=1e12
+
+CONTACT Type=OhmicContact ID=source Label=source+source_k
+CONTACT Type=GateContact  ID=gate WorkFunction=4.6 Material=molybdenum
+CONTACT Type=OhmicContact ID=drain  Label=drain+drain_k
+
+test transfer vds=0.1 vds.high=5 vgs.start=-2 vgs.stop=5 criterion=1e-8 vgs.step=0.05 ramp=0.1
+test output vgs=1,2,3,4,5 vds.stop=5 vds.step=0.1 ramp=0.1

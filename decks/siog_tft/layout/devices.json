@@ -1,0 +1,153 @@
+{
+  "gds": "siog_tft.gds",
+  "layers": {
+    "ACTIVE": "1/0",
+    "GATE": "3/0",
+    "NPLUS": "4/0",
+    "PPLUS": "5/0",
+    "CONTACT": "6/0",
+    "METAL": "7/0"
+  },
+  "default_devices": [
+    "nfet_l12",
+    "pfet_l12"
+  ],
+  "devices": {
+    "nfet_l4": {
+      "cell": "NFET_L4",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          72.0,
+          0
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 4.0,
+      "genius": "nfet.inp",
+      "description": "Inversion-mode NFET, W/L = 24/4 µm"
+    },
+    "nfet_l6": {
+      "cell": "NFET_L6",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          74.0,
+          0
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 6.0,
+      "genius": "nfet.inp",
+      "description": "Inversion-mode NFET, W/L = 24/6 µm"
+    },
+    "nfet_l12": {
+      "cell": "NFET_L12",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          80.0,
+          0
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 12.0,
+      "genius": "nfet.inp",
+      "description": "Inversion-mode NFET, W/L = 24/12 µm (the measured test device)"
+    },
+    "nfet_l24": {
+      "cell": "NFET_L24",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          92.0,
+          0
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 24.0,
+      "genius": "nfet.inp",
+      "description": "Inversion-mode NFET, W/L = 24/24 µm"
+    },
+    "pfet_l4": {
+      "cell": "PFET_L4",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          72.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 4.0,
+      "genius": "pfet.inp",
+      "description": "Accumulation-mode PFET, W/L = 24/4 µm"
+    },
+    "pfet_l6": {
+      "cell": "PFET_L6",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          74.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 6.0,
+      "genius": "pfet.inp",
+      "description": "Accumulation-mode PFET, W/L = 24/6 µm"
+    },
+    "pfet_l12": {
+      "cell": "PFET_L12",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          80.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 12.0,
+      "genius": "pfet.inp",
+      "description": "Accumulation-mode PFET, W/L = 24/12 µm (the measured test device)"
+    },
+    "pfet_l24": {
+      "cell": "PFET_L24",
+      "cut": [
+        [
+          0,
+          0
+        ],
+        [
+          92.0,
+          0
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 24.0,
+      "genius": "pfet.inp",
+      "description": "Accumulation-mode PFET, W/L = 24/24 µm"
+    }
+  }
+}

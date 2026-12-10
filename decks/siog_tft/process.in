@@ -1,0 +1,138 @@
+# Silicon-on-glass CMOS TFTs (RIT), one deck for every device of the layout.
+# Sources: C. J. Nassar, Ph.D. dissertation, RIT 2011 (devices, process summary, measured PFET);
+# R. D. Rettmann, M.S. thesis, RIT 2011, Appendix A (Lot 28 traveler: steps the dissertation leaves out).
+# Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
+#| # Silicon-on-glass TFTs (RIT)
+#| Thin-film transistors in a 200 nm single-crystal silicon film bonded to display glass (SiOG). The glass
+#| allows no step above 600 °C: the gate oxide is deposited, the gate is sputtered molybdenum, and the
+#| source/drain implants are activated at 600 °C by solid-phase epitaxial regrowth (SPER) of the silicon
+#| they amorphize. The p+ implant is preceded by a fluorine pre-amorphization implant, since boron alone
+#| does not amorphize silicon. One deck builds the NFETs (inversion mode) and the PFETs (accumulation
+#| mode, PACC: p+ source and drain in the p-type film). The cells follow the test chip's TFTs: L = 4, 6,
+#| 12 and 24 µm at W = 24 µm, the gate 6 µm from the inner contacts, and two 12 µm metal fingers each
+#| side (Kelvin force and sense, wired to one electrode in Genius). The cut runs along the lower contact row.
+#|
+#| **Reference data.** The measured W/L = 24/12 µm PACC of Nassar's dissertation (Figs. 4.12–4.14:
+#| ID–VG at VD = −0.1 and −5 V, ID–VD at VG = −1 … −5 V), vector-extracted from the figures, and its
+#| compact-model fit (Vfb = 1.327 V, µ = 124 cm²/Vs). The dissertation has no measured NFET.
+#|
+#| @layout device=nfet_l12,pfet_l12
+#|
+#| ## Process flow
+#| | Step | Source | This deck |
+#| |---|---|---|
+#| | Substrate | 200 nm p-type (100) silicon on glass; NA = 2e15 cm⁻³ (dissertation Ch. 4–5) | 0.2 µm silicon, boron 2e15, on 10 µm of oxide (the glass) |
+#| | Mesa | SF6 plasma (Section 1.2) | silicon removed outside ACTIVE |
+#| | Gate oxide | 50 nm LPCVD SiO2 (Section 1.2) | `deposit oxide 0.05` |
+#| | Gate | RF-sputtered Mo, RIE (Section 1.2); 5000 Å (Lot 28) | `deposit molybdenum 0.5`, removed outside GATE |
+#| | Screen oxide | none in Section 1.2 (Lot 28 had 600 Å LTO) | none: the implants go through the 50 nm gate oxide |
+#| | N+ | P 4e15 cm⁻² (Section 1.2); 110 keV (Lot 28) | in the NPLUS windows |
+#| | P+ | F19 3e15 cm⁻² 70 keV, then B11 4e15 cm⁻² 35 keV (Section 1.2) | `implant fluorine` (damage only), then boron, in the PPLUS windows |
+#| | ILD | LPCVD SiO2 (Section 1.2); 4000 Å (Lot 28) | `deposit oxide 0.4` |
+#| | Anneal | 600 °C, 2 h, N2 (Section 1.2) | 600 °C, 120 min: SPER, then the activation kinetics |
+#| | Contacts, metal | etch; aluminum (Section 1.2) | oxide removed in CONTACT; 0.5 µm aluminum (assumed), removed outside METAL |
+#| | Sinter | 425 °C, 15 min, forming gas (Section 1.2) | 425 °C 15 min: no dopant motion |
+#|
+#| ## Model choices
+#| **Process (SUPREM-IV).** Fermi diffusion. The implants add their damage (Kinchin–Pease vacancies from
+#| SRIM-2013, `data/sup4gs.dam`, times each ion's room-temperature survival) to the damage field;
+#| silicon above `amorph.thr` (1.15e22 cm⁻³) is amorphous and its dopant inactive. At the start of every
+#| anneal the amorphous silicon regrows from the crystalline silicon below it at the Olson–Roth velocity
+#| (about 1 nm/s at 600 °C), and regrown silicon keeps its dopant active up to `spe.max` (5e20 cm⁻³ P,
+#| 3e20 cm⁻³ B). Below 700 °C the dopants do not diffuse; crystalline silicon activates up to `act.thresh`.
+#|
+#| **Device (Genius).** Molybdenum gate (work function 4.6 eV), IALM mobility, van Dort quantum
+#| correction, Boltzmann statistics, and interface traps Dit = 1e12 cm⁻² eV⁻¹ (uniform over the gap) on
+#| every silicon/oxide interface: the one fitted value, from the PFET's subthreshold slope at
+#| VD = −0.1 V (`genius/*.inp`, `physics dit=`). The body pad is off the cut (a 2 µm neck under the gate's
+#| end cap): in the 2D section the body floats over the glass. Genius solves 1 µm of width; the plots
+#| scale this to the 24 µm device.
+#| @models
+option quiet
+method fermi
+mask name=ACTIVE gds=1/0 edge.spac=0.25
+mask name=GATE gds=3/0 edge.spac=0.1
+mask name=NPLUS gds=4/0 edge.spac=0.5
+mask name=PPLUS gds=5/0 edge.spac=0.5
+mask name=CONTACT gds=6/0 edge.spac=0.5
+mask name=METAL gds=7/0
+maskgrid spac=2
+line y loc=0 spac=0.005 tag=top
+line y loc=0.2 spac=0.005 tag=box
+line y loc=0.4 spac=0.05
+line y loc=2 spac=0.4
+line y loc=10 spac=2 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=box
+region oxide xlo=left xhi=right ylo=box yhi=bottom
+boundary exposed xlo=left xhi=right ylo=top yhi=top
+# 200 nm p-type (2e15 cm-3) (100) silicon bonded to glass (the glass is oxide here, 10 um of it).
+initialize boron conc=2e15 orient=100
+structure outfile=initial.str
+# Level 1, active: the silicon mesa (clear field: the drawn silicon stays).
+etch silicon mask=ACTIVE invert
+structure outfile=mesa.str
+# 50 nm LPCVD gate oxide.
+deposit oxide thick=0.05 divisions=2
+# RF-sputtered molybdenum (5000 A, Lot 28); gate level (clear field).
+deposit molybdenum thick=0.5 divisions=5
+etch molybdenum mask=GATE invert
+structure outfile=gate.str
+# N+: P31 4e15 cm-2, 110 keV (Lot 28 energy), through the gate oxide.
+deposit photoresist thick=1.2 divisions=4
+etch photoresist mask=NPLUS
+implant phosphorus dose=4e15 energy=110
+etch photoresist all
+# P+: F19 3e15 cm-2 70 keV pre-amorphization, then B11 4e15 cm-2 35 keV.
+deposit photoresist thick=1.2 divisions=4
+etch photoresist mask=PPLUS
+implant fluorine dose=3e15 energy=70
+implant boron dose=4e15 energy=35
+etch photoresist all
+structure outfile=implant.str
+# LPCVD interlayer dielectric (4000 A, Lot 28) at 425 C.
+deposit oxide thick=0.4 divisions=5
+# Activation anneal: 600 C, 2 h, N2.
+diffuse time=120 temp=600 nitrogen
+structure outfile=anneal.str
+# Contact cuts through ILD and gate oxide.
+deposit photoresist thick=1.2 divisions=4
+etch photoresist mask=CONTACT
+etch oxide dry thick=0.6
+etch photoresist all
+# Aluminum (0.5 um assumed); metal level (clear field).
+deposit aluminum thick=0.5 divisions=5
+etch aluminum mask=METAL invert
+# Sinter: 425 C, 15 min, forming gas (no dopant motion).
+diffuse time=15 temp=425 nitrogen
+structure outfile=device.str
+#| # Results
+#| ## Activation
+#| @profile implant.str 30 -0.1 30 0.25 start=silicon field=Damage device=nfet_l12,pfet_l12 title="Source: implant damage after the implants (amorphous above 1.15e22 cm⁻³)"
+#| @profile anneal.str 30 -0.1 30 0.25 start=silicon field=PhosphorusActive device=nfet_l12 title="NFET source: active phosphorus after the 600 °C anneal"
+#| @profile anneal.str 30 -0.1 30 0.25 start=silicon field=BoronActive device=pfet_l12 title="PFET source: active boron after the 600 °C anneal"
+#|
+#| ## Electrical, W/L = 24/12 µm
+#| @curve transfer device=pfet_l12 scale=log abs=y width=24 ref=reference/siog_tft.json#pacc_idvg_measured_vd0.1,pacc_idvg_measured_vd5 title="PFET (PACC) ID–VG at VD = −0.1 and −5 V vs measured (Fig. 4.13)"
+#| @curve output device=pfet_l12 scale=linear abs=none width=24 ref=reference/siog_tft.json#pacc_idvd_measured_vg1,pacc_idvd_measured_vg2,pacc_idvd_measured_vg3,pacc_idvd_measured_vg4,pacc_idvd_measured_vg5 title="PFET (PACC) ID–VD vs measured (Fig. 4.14)"
+#| @value transfer.measurement.json result.SS_mV_dec device=pfet_l12 title="PFET subthreshold swing" unit=mV/dec
+#| @curve transfer device=nfet_l12 scale=log abs=y width=24 title="NFET ID–VG at VD = 0.1 and 5 V (no measured data)"
+#| @curve output device=nfet_l12 scale=linear abs=none width=24 title="NFET ID–VD"
+#| @value transfer.measurement.json result.SS_mV_dec device=nfet_l12 title="NFET subthreshold swing" unit=mV/dec
+#|
+#| ## Differences from the sources and limitations
+#| - **Steps the dissertation leaves out.** The P implant energy and the Mo and ILD thicknesses come
+#|   from Rettmann's Lot 28 traveler (same laboratory and process); the aluminum thickness is assumed.
+#|   Lot 28's 600 Å screen oxide is left out, as in the dissertation: through 110 nm of oxide the
+#|   fluorine would leave its damage in the oxide and not amorphize the source and drain.
+#| - **Amorphization.** The damage survival of each ion is set from typical room-temperature critical
+#|   amorphization doses (`tools/srim_tables.py`), not fitted to amorphous-layer depths of this process.
+#|   The regrowth velocity is the intrinsic one: dopants (faster) and fluorine (slower) are not modeled,
+#|   nor are end-of-range defects or dopant segregation at the moving interface.
+#| - **Interfaces.** One trap density for the gate oxide and the glass interface, fitted at one device
+#|   and one drain bias; no fixed charge, though the dissertation notes non-negligible fixed charge at the
+#|   silicon–glass interface (Ch. 4).
+#| - **Gate.** The Mo work function (4.6 eV) is a typical sputtered-Mo value, not fitted.
+#| - **Glass.** Modeled as 10 µm of oxide with a zero-field bottom; its alkali and the bonding interface
+#|   are not modeled. The dissertation's fringing-field barrier lowering (FFIBL, Ch. 5, simulated there with
+#|   40 µm of glass) needs glass of the order of the channel length, so at VD = −5 V this deck understates it.
+quit
