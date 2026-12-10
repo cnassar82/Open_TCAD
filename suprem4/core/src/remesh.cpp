@@ -563,6 +563,178 @@ std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, co
     return pairs;
 }
 
+
+// ---------------------------------------------------------------- thin films over semiconductor
+// Thin films aligned to a semiconductor interface (2026-12-10).  A film thinner than half the
+// interface's vertex spacing (a 14 nm oxide left by an etch over 2 um silicon columns) whose far
+// side has vertices offset from the interface vertices has triangles that see the interface
+// edges under 160-170 deg: the conforming pass split the interface every few tens of nm, and
+// every new interface vertex fanned through the silicon tensor grid below to nodes a micron
+// deep.  Here the far side is made to face the interface vertex for vertex instead: from each
+// interface vertex the film is crossed along the normal; a free vertex of the far side near the
+// hit is replaced by the hit point (a new point: its values are interpolated), else the hit is
+// inserted; free vertices between two aligned ones whose sources are neighbours on the interface
+// are removed when the far side is straight there (within tol).  The film's cells are then
+// rectangles of right triangles, which conform.  The interface itself is never changed, and
+// only the geometry within tol.
+struct FilmAlign { int moved = 0, inserted = 0, removed = 0; };
+FilmAlign align_films(Geo &g, const std::vector<int> &region_material, double tol)
+{
+    FilmAlign r;
+    auto semi = [&](int reg) {
+        if (reg < 0 || reg >= (int)region_material.size()) return false;
+        const int mat = region_material[reg];
+        return mat == SI || mat == POLY;
+    };
+    std::unordered_map<int, int> uses;
+    for (const Canon &c : g.C)
+        for (size_t i = 0; i < c.pt.size(); ++i) uses[c.pt[i]] += (i == 0 || i + 1 == c.pt.size()) ? 2 : 1;
+    // segments of every region loop, oriented with the region on the left
+    std::map<int, std::vector<Seg>> region_segs;
+    for (const LoopRef &l : g.L) {
+        auto s = g.loop_segments(l);
+        auto &v = region_segs[l.region];
+        v.insert(v.end(), s.begin(), s.end());
+    }
+    struct Hit { int canon, idx; double t, dist; int src_canon, src_pos; Point at; };
+    std::vector<Hit> hits;
+    for (int ci = 0; ci < (int)g.C.size(); ++ci) {
+        const Canon &c = g.C[ci];
+        if (c.right < 0 || semi(c.left) == semi(c.right)) continue;   // a semiconductor interface with a film region
+        const int film = semi(c.left) ? c.right : c.left;
+        const double side = film == c.left ? 1 : -1;   // left normal points into c.left
+        auto it = region_segs.find(film);
+        if (it == region_segs.end()) continue;
+        const int n = (int)c.pt.size();
+        for (int i = 0; i < n; ++i) {
+            const Point &pv = g.P[c.pt[i]];
+            Point nr{0, 0};
+            double L = 0;
+            for (int j : {i - 1, i}) {
+                if (j < 0 || j + 1 >= n) continue;
+                const Point &a = g.P[c.pt[j]], &b = g.P[c.pt[j + 1]];
+                const double len = dist(a, b);
+                if (len <= 0) continue;
+                nr.x += side * -(b.y - a.y) / len;
+                nr.y += side * (b.x - a.x) / len;
+                L = std::max(L, len);
+            }
+            if (i > 0 && i + 1 < n) {   // a corner of the interface: no single normal
+                const Point d1 = unit(pv.x - g.P[c.pt[i - 1]].x, pv.y - g.P[c.pt[i - 1]].y);
+                const Point d2 = unit(g.P[c.pt[i + 1]].x - pv.x, g.P[c.pt[i + 1]].y - pv.y);
+                if (d1.x * d2.x + d1.y * d2.y < std::cos(10 * PI / 180)) continue;
+            }
+            const double nn = std::hypot(nr.x, nr.y);
+            if (nn < 1e-12 || L <= 0) continue;
+            nr = {nr.x / nn, nr.y / nn};
+            const double reach = 0.5 * L;   // thinner than half the edge: a far vertex can encroach it
+            const Point end{pv.x + reach * nr.x, pv.y + reach * nr.y};
+            Hit best{-1, -1, 0, 1e300, ci, i, {}};
+            for (const Seg &s : it->second) {
+                if (s.canon == ci || s.a == c.pt[i] || s.b == c.pt[i]) continue;
+                const Point &a = g.P[s.a], &b = g.P[s.b];
+                const double rx = end.x - pv.x, ry = end.y - pv.y, dx = b.x - a.x, dy = b.y - a.y;
+                const double den = rx * dy - ry * dx;
+                if (den == 0) continue;
+                const double ax = a.x - pv.x, ay = a.y - pv.y;
+                const double sp = (ax * dy - ay * dx) / den, tp = (ax * ry - ay * rx) / den;
+                if (sp <= 1e-9 || sp > 1 || tp < 0 || tp > 1) continue;
+                // the far side faces the interface (its inward normal against the ray)
+                const double len = std::hypot(dx, dy);
+                if ((-dy * nr.x + dx * nr.y) / len > -std::cos(20 * PI / 180)) continue;
+                if (sp * reach < best.dist) {
+                    const Point at{a.x + tp * dx, a.y + tp * dy};
+                    // the canon's own direction (loop segments may run against it)
+                    best = {s.canon, s.idx, s.rev ? 1 - tp : tp, sp * reach, ci, i, at};
+                }
+            }
+            if (best.canon >= 0) hits.push_back(best);
+        }
+    }
+    if (hits.empty()) return r;
+    // per far-side canon: aligned positions after the changes, with their sources
+    std::map<int, std::map<int, std::vector<Hit>>> by_seg;   // canon -> segment idx -> hits
+    for (const Hit &h : hits) by_seg[h.canon][h.idx].push_back(h);
+    std::set<int> aligned_pts;
+    std::map<int, std::pair<int, int>> source_of;   // aligned point -> (interface canon, position)
+    for (auto &[ck, segs] : by_seg) {
+        Canon &D = g.C[ck];
+        const std::vector<int> old = D.pt;
+        std::vector<char> taken(old.size(), 0);
+        std::vector<int> out{old[0]};
+        auto free_vertex = [&](int pos) {
+            return pos > 0 && pos + 1 < (int)old.size() && uses[old[pos]] == 1 && !taken[pos];
+        };
+        // a free vertex may move to the hit along the straight far side
+        auto straight = [&](int pos) {
+            const Point &p = g.P[old[pos - 1]], &q = g.P[old[pos]], &s = g.P[old[pos + 1]];
+            return seg_dist(q, p, s) <= tol;
+        };
+        for (int i = 0; i + 1 < (int)old.size(); ++i) {
+            auto it = segs.find(i);
+            if (it != segs.end()) {
+                auto hs = it->second;
+                std::sort(hs.begin(), hs.end(), [](const Hit &x, const Hit &y) { return x.t < y.t; });
+                const Point a = g.P[old[i]], b = g.P[old[i + 1]];
+                const double len = dist(a, b);
+                for (const Hit &h : hs) {
+                    const Point at = h.at;
+                    const double da = h.t * len, db = (1 - h.t) * len;
+                    const double match = std::max(2 * kResolutionUm, 0.05 * h.dist);
+                    if (da <= match) { aligned_pts.insert(out.back()); source_of[out.back()] = {h.src_canon, h.src_pos}; continue; }
+                    if (db <= match) { aligned_pts.insert(old[i + 1]); source_of[old[i + 1]] = {h.src_canon, h.src_pos}; continue; }
+                    // move the nearer free end when the far side is straight there (geometry kept)
+                    const int near = da <= db ? i : i + 1;
+                    const double dnear = std::min(da, db);
+                    if (dnear <= 0.35 * len && free_vertex(near) && straight(near) && (near == i + 1 || out.back() == old[i])) {
+                        g.P.push_back(snap(at));
+                        const int id = (int)g.P.size() - 1;
+                        if (near == i) out.back() = id;
+                        else D.pt[i + 1] = id;   // replaced when the loop reaches it
+                        taken[near] = 1;
+                        aligned_pts.insert(id);
+                        source_of[id] = {h.src_canon, h.src_pos};
+                        ++r.moved;
+                        continue;
+                    }
+                    g.P.push_back(snap(at));
+                    const int id = (int)g.P.size() - 1;
+                    out.push_back(id);
+                    aligned_pts.insert(id);
+                    source_of[id] = {h.src_canon, h.src_pos};
+                    ++r.inserted;
+                }
+            }
+            out.push_back(taken[i + 1] && D.pt[i + 1] != old[i + 1] ? D.pt[i + 1] : old[i + 1]);
+        }
+        // inserted points must stay ordered along the segment: a moved end replaced in place
+        D.pt = out;
+        // free vertices between two aligned ones whose sources are neighbours on the interface
+        std::vector<int> keep{D.pt[0]};
+        int last_aligned = aligned_pts.count(D.pt[0]) ? 0 : -1;
+        std::vector<int> pending;   // positions in keep after the last aligned one
+        for (int k = 1; k < (int)D.pt.size(); ++k) {
+            const int p = D.pt[k];
+            if (aligned_pts.count(p) && last_aligned >= 0) {
+                const auto sa = source_of[keep[last_aligned]], sb = source_of[p];
+                bool drop = sa.first == sb.first && std::abs(sa.second - sb.second) == 1 && !pending.empty();
+                for (int q : pending)
+                    if (!drop || uses[keep[q]] != 1 || aligned_pts.count(keep[q]) ||
+                        seg_dist(g.P[keep[q]], g.P[keep[last_aligned]], g.P[p]) > tol) drop = false;
+                if (drop) {
+                    r.removed += (int)pending.size();
+                    keep.resize(last_aligned + 1);
+                }
+            }
+            keep.push_back(p);
+            if (aligned_pts.count(p)) { last_aligned = (int)keep.size() - 1; pending.clear(); }
+            else if (last_aligned >= 0) pending.push_back((int)keep.size() - 1);
+        }
+        D.pt = keep;
+    }
+    return r;
+}
+
 // ---------------------------------------------------------------- working mesh
 struct Work {
     std::vector<Point> P;
@@ -1862,6 +2034,18 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         c.pt = out;
     }
     lap("chain refinement");
+    // 2b. thin films over a semiconductor interface face it vertex for vertex (align_films)
+    if (o.align_films) {
+        std::vector<std::vector<int>> original;
+        for (const Canon &c : g.C) original.push_back(c.pt);
+        const FilmAlign fa = align_films(g, m.region_material, o.tol);
+        const int restored = restore_invalid_chains(g, original, rr, "film alignment");
+        if (fa.moved || fa.inserted || fa.removed || restored)
+            rep.notes.push_back("film alignment: moved " + std::to_string(fa.moved) + ", inserted " + std::to_string(fa.inserted) +
+                                ", removed " + std::to_string(fa.removed) + (restored ? ", chains restored " + std::to_string(restored) : ""));
+        rep.inserted_boundary += fa.inserted + fa.moved;
+        rep.removed_boundary += fa.removed + fa.moved;
+    }
     // 3. interior points: removed near a chain or near an already kept interior point
     std::vector<int> point_region(n0, -1);
     for (const Triangle &t : m.triangle)

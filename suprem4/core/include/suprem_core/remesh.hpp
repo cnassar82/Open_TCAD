@@ -142,6 +142,9 @@ struct UpdateOptions {
     // rows the interface has not reached are kept with their values; rows the
     // interface eats (closer than near x interface_h) are removed; new rows
     // are added at the deep end, where the profile is smooth.  0: off.
+    // thin films over a semiconductor interface face it vertex for vertex (2026-12-10, align_films
+    // in remesh.cpp): no conforming split of the interface, whose tensor grid stays intact
+    bool align_films = true;
     double interface_h = 0;        // um
     double interface_depth = 0.05; // um
     double interface_growth = 1.5;

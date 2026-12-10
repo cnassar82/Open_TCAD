@@ -544,6 +544,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
             uo.flow_min_angle = env("SUPREM4_CORE_FLOW_MIN_ANGLE", uo.flow_min_angle);
             uo.reject_encroaching = env("SUPREM4_CORE_REJECT_ENCROACHING", 1) != 0;
             uo.conform_angle = env("SUPREM4_CORE_CONFORM_ANGLE", uo.conform_angle);
+            uo.align_films = env("SUPREM4_CORE_ALIGN_FILMS", 1) != 0;
             uo.dose_error = env("SUPREM4_CORE_DOSE_ERROR", 0.0);
             // M1.2 look-ahead: SUPREM's wanted step (SUPREM4_CORE_LOOKAHEAD=0: off)
             if (geometry) {   // etch / deposit: SUPREM's sub-angstrom debris goes (segments < 1 A within the 1 A chord tolerance)
@@ -697,7 +698,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                                        (uo.film_region >= 0 ? "layered film: " + std::to_string(ur.film_points) + " points (" +
                                                                   std::to_string(ur.film_dropped) + " dropped); " : "") + buf;
                     for (const std::string &n : ur.notes)   // M1.4: why the pass stopped short
-                        if (n.find("conforming angle") != std::string::npos) text += "; " + n;
+                        if (n.find("conforming angle") != std::string::npos || n.find("film alignment") != std::string::npos) text += "; " + n;
                     // M1.5: an edge below the 1 A resolution left by this call (new points of
                     // two splits in one round, ...): the same call once more on its own result
                     // (weld, update, conforming pass, conserving transfer), at most twice.
