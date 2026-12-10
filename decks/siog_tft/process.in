@@ -1,8 +1,8 @@
-# Silicon-on-glass CMOS TFTs (RIT), one deck for every device of the layout.
+# RIT SiOG: silicon-on-glass CMOS TFTs, one deck for every device of the layout.
 # Sources: C. J. Nassar, Ph.D. dissertation, RIT 2011 (devices, process summary, measured PFET);
 # R. D. Rettmann, M.S. thesis, RIT 2011, Appendix A (Lot 28 traveler: steps the dissertation leaves out).
 # Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
-#| # Silicon-on-glass TFTs (RIT)
+#| # RIT SiOG: silicon-on-glass TFTs (Nassar 2011)
 #| Thin-film transistors in a 200 nm single-crystal silicon film bonded to display glass (SiOG). The glass
 #| allows no step above 600 °C: the gate oxide is deposited, the gate is sputtered molybdenum, and the
 #| source/drain implants are activated at 600 °C by solid-phase epitaxial regrowth (SPER) of the silicon

@@ -1,8 +1,8 @@
 # Example Flows
 
-Open TCAD ships with **four complete mask-driven CMOS/PMOS technology projects** under `decks/`. Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **five complete mask-driven technology projects** under `decks/`. Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
-All four flows are run entirely inside **Open TCAD Workbench**:
+All five flows are run entirely inside **Open TCAD Workbench**:
 
 1. Launch **Open TCAD Workbench**.
 2. Choose **Examples** and select a flow. Its `process.in` opens with the layout's default devices selected.
@@ -45,3 +45,11 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 - **Devices:** NMOS and PMOS transistors at $L = 0.4, 1.0, 2.0\,\mu\text{m}$, the MOS gate capacitor (`nmos_cap`), and S/D monitor columns (`nmos_sd`, `pmos_sd`)
 - **Highlights:** Primary physical calibration benchmark comparing Open TCAD against **measured** SRP doping profiles, quasi-static gate $C$–$V$, sheet resistances, multi-$V_{BS}$ $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$ roll-off, and Table 8 parameters — alongside UCB's own TSUPREM-4 and MEDICI reference curves.
 - **Shipped HTML Report:** [UCB CMOS 161 Report](examples/ucbcmos161.html)
+
+## 5. RIT SiOG (Silicon-on-Glass TFTs)
+
+- **Deck:** `decks/siog_tft/process.in`; **Genius files:** `genius/nfet.inp`, `genius/pfet.inp`
+- **Source:** C. J. Nassar, *Compact modeling of thin-film silicon transistors fabricated on glass*, Ph.D. dissertation, RIT (2011); steps it leaves out from R. D. Rettmann, M.S. thesis, RIT (2011), Lot 28 traveler
+- **Devices:** inversion-mode NFETs and accumulation-mode PFETs (p+ source/drain in the p-type film), $W = 24\,\mu\text{m}$, $L = 4, 6, 12, 24\,\mu\text{m}$; Kelvin force/sense fingers tied with `Label=a+b`
+- **Highlights:** 200 nm silicon film on glass with no step above 600 °C: deposited 50 nm gate oxide, molybdenum gate, P and F + B source/drain implants activated by solid-phase epitaxial regrowth (implant damage from SRIM, Olson–Roth regrowth), and interface traps (`physics dit=1e12`). Compared against the dissertation's **measured** PFET $I_D$–$V_G$ at $V_D = -0.1$ and $-5$ V and $I_D$–$V_D$ at $V_G = -1 \ldots -5$ V (Figs. 4.13, 4.14).
+- **Shipped HTML Report:** [RIT SiOG Report](examples/RIT_SiOG.html)
