@@ -1,6 +1,6 @@
 {
   "sha256": "bc09f4cd86a80fad3eab413de14893ff9a6a058d486054cdcc4331c8324c9111",
-  "source": "decks/subcmos2014/results/sol_side_boundary_threshold_control/pmos/locos.str",
+  "source": "decks/rit_subcmos2014/results/sol_side_boundary_threshold_control/pmos/locos.str",
   "settings": [
     "method fermi vertical grid.oxide=0.04",
     "oxide Vc=300 Vr=30 Vd=25 stress.dep=true",

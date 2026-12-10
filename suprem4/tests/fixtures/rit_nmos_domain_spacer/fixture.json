@@ -1,6 +1,6 @@
 {
   "sha256": "d231cc4ec05701d658d5623aee452ad74c53ab4cf09e306c91219445ee6cc092",
-  "source": "decks/subcmos2014/results/astra_domain_fresh/nmos/ldd.str",
+  "source": "decks/rit_subcmos2014/results/astra_domain_fresh/nmos/ldd.str",
   "settings": [],
   "command": "deposit oxide thick=0.5 divisions=10 space=0.04\netch oxide dry thick=0.5",
   "scope": "Fresh domain-backend NMOS spacer failure at a reversing side-boundary quad",

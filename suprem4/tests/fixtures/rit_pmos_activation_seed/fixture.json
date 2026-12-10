@@ -4,7 +4,7 @@
   "settings": [
     "method fermi vertical grid.oxide=0.04"
   ],
-  "source": "decks/subcmos2014/results/pmos_native_seed_replay/input.str",
+  "source": "decks/rit_subcmos2014/results/pmos_native_seed_replay/input.str",
   "scope": "Coarsening after first tiny activation step, not full thermal budget",
   "known_failure": "original boundary-point removal constructs a self-crossing cavity after partial GAS-node deletion"
 }

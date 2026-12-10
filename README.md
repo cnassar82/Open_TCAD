@@ -45,7 +45,7 @@ All four examples are **single mask-driven process decks** (`process.in` + GDS l
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
 | **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | $L = 10, 20, 40\,\mu\text{m}$ | Measured Nanospec $t_{\text{ox}}$, 4-pt $R_s$, measured $I_D$–$V_D$ / $I_D$–$V_G$ (p. 76), RIT Athena profile |
-| **RIT Sub-CMOS 2014** (`decks/subcmos2014`) | 1.0 µm twin-well LOCOS CMOS | NMOS & PMOS ($L = 1.0, 2.0\,\mu\text{m}$) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly $R_s$ |
+| **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm twin-well LOCOS CMOS | NMOS & PMOS ($L = 1.0, 2.0\,\mu\text{m}$) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly $R_s$ |
 | **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS ($L = 0.50, 0.40, 0.35\,\mu\text{m}$) | Digitized RIT Athena doping profiles & Atlas $I_D$–$V_G$ (pp. 47–49) |
 | **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS ($L = 0.4, 1.0, 2.0\,\mu\text{m}$), gate cap, S/D monitors | Measured SRP profiles, gate C–V, $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$, Table 8 |
 

@@ -6,7 +6,7 @@
 #| level (L. Fuller's RIT *Sub-µ CMOS* slides, 2015, `SubCmos2014_0p5um.pdf`). One deck builds the
 #| NMOS and the PMOS: the self-aligned twin well, LOCOS, channel stop, threshold adjusts, LDD and
 #| source/drain implants are masked by GDS layers, and each transistor is a cell and a cut line in
-#| `layout/subcmos2014.gds` (assumed geometry; the slides give no artwork).
+#| `layout/rit_subcmos2014.gds` (assumed geometry; the slides give no artwork).
 #|
 #| **Reference data.** The slides give design targets (p.11) and RIT's threshold spreadsheet (p.74),
 #| not wafer measurements or simulated curves. They are compared below as *Target* and *Hand calculation*.
@@ -275,14 +275,14 @@ structure outfile=metal1.str
 structure outfile=device.str
 #| # Results
 #| ## Process checks
-#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=nmos ref=reference/subcmos2014.json#tox unit=µm
-#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=pmos ref=reference/subcmos2014.json#tox unit=µm
-#| @check "LOCOS field oxide" locos.str '{"kind":"Film thickness","settings":["2.5","SiO2"]}' device=nmos ref=reference/subcmos2014.json#field_oxide unit=µm
-#| @check "P-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","BoronActive"]}' device=nmos ref=reference/subcmos2014.json#pwell_doping unit=cm⁻³
-#| @check "N-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","PhosphorusActive"]}' device=pmos ref=reference/subcmos2014.json#nwell_doping unit=cm⁻³
-#| @check "N-well junction depth" wells.str '{"kind":"Junction depth","settings":["6.0","0","6"]}' device=pmos ref=reference/subcmos2014.json#nwell_xj unit=µm
-#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/subcmos2014.json#vt_target_n unit=V
-#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/subcmos2014.json#vt_target_p unit=V
+#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=nmos ref=reference/rit_subcmos2014.json#tox unit=µm
+#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=pmos ref=reference/rit_subcmos2014.json#tox unit=µm
+#| @check "LOCOS field oxide" locos.str '{"kind":"Film thickness","settings":["2.5","SiO2"]}' device=nmos ref=reference/rit_subcmos2014.json#field_oxide unit=µm
+#| @check "P-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","BoronActive"]}' device=nmos ref=reference/rit_subcmos2014.json#pwell_doping unit=cm⁻³
+#| @check "N-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","PhosphorusActive"]}' device=pmos ref=reference/rit_subcmos2014.json#nwell_doping unit=cm⁻³
+#| @check "N-well junction depth" wells.str '{"kind":"Junction depth","settings":["6.0","0","6"]}' device=pmos ref=reference/rit_subcmos2014.json#nwell_xj unit=µm
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_subcmos2014.json#vt_target_n unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_subcmos2014.json#vt_target_p unit=V
 #|
 #| ## Wells and channels
 #| @pdfpage process_flows/RIT/SubCmos2014_0p5um.pdf 54 crop=0,0.1,1,0.9 title="RIT Silvaco well simulation, old and new p-well implant (p. 54)"

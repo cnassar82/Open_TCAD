@@ -72,7 +72,7 @@ Candidate `native64_jbar3ce0`, sanitized counterpart `native64_fiwjr_56`:
 * `experiments/process_surface_20261116/etch_buffers` and
   `etch_buffers_sanitized`: 501- and 1003-vertex masks followed by a dry etch
   pass. `etch_buffers_old_control` fails on the pre-repair engine.
-* `decks/subcmos2014/results/astra_construction_spacer_canonical` and
+* `decks/rit_subcmos2014/results/astra_construction_spacer_canonical` and
   `astra_construction_spacer_sanitized`: the newly captured NMOS spacer
   reproducer passes, including independent partition audit.
 * `tests/run_domain_offset.sh`: existing mesh construction tests plus 81
@@ -144,7 +144,7 @@ transport steps. Rezoning-only tests separately assert conservation.
 
 ## Historical process-completion validation (acceptance withdrawn)
 
-`decks/subcmos2014/results/astra_surface_overlap_fresh` runs both unchanged
+`decks/rit_subcmos2014/results/astra_surface_overlap_fresh` runs both unchanged
 generated decks from initialization on `native64_ducjxrq7`, using:
 
 ```
@@ -173,7 +173,7 @@ fresh pair remain archived separately; acceptance uses this final fresh pair.
 
 The former workspace pin `suprem4/build/validated-rit-cmos` selected this build;
 it has now been removed following the electrical material-occupancy failure.
-Use the four options above; [the deck README](../../decks/subcmos2014/README.md)
+Use the four options above; [the deck README](../../decks/rit_subcmos2014/README.md)
 gives a directly runnable command. The general launcher remains on
 `native64_2r55t88h` and its defaults are unchanged.
 

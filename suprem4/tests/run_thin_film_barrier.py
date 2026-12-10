@@ -21,7 +21,7 @@ from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'decks/subcmos2014'));sys.path.insert(0,str(ROOT/'suprem4/tools'))
+sys.path.insert(0,str(ROOT/'decks/rit_subcmos2014'));sys.path.insert(0,str(ROOT/'suprem4/tools'))
 from validate import read
 import str_compare
 

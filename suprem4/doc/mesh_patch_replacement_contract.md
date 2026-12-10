@@ -51,7 +51,7 @@ claim of overlapping live oxide triangles came from serializing retired
 triangles in the panic export and has been withdrawn. The withdrawn
 candidate `native64_44j683ve` instead exits with an exposed-point invariant
 failure. Evidence is in
-`decks/subcmos2014/results/pmos_exact_ear_replay/` from the repository root.
+`decks/rit_subcmos2014/results/pmos_exact_ear_replay/` from the repository root.
 
 First capture one removal's complete before-state and every mutation of its
 points, material nodes, triangles, edges and exposure. Identify the first

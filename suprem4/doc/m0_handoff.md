@@ -53,9 +53,9 @@ python3 suprem4/tools/build_native64.py --jobs 8 --ordering amd --fe-solver umfp
 
 # core tests
 C=suprem4/build/core_wp5
-python3 suprem4/core/tests/roundtrip.py   $C/core_str    decks/subcmos2014/results/m0_reference_20261122
-python3 suprem4/core/tests/remesh_suite.py $C/core_remesh decks/subcmos2014/results/m0_reference_20261122
-$C/core_evolve_test decks/subcmos2014/results/m0_reference_20261122/nmos/initial.str
+python3 suprem4/core/tests/roundtrip.py   $C/core_str    decks/rit_subcmos2014/results/m0_reference_20261122
+python3 suprem4/core/tests/remesh_suite.py $C/core_remesh decks/rit_subcmos2014/results/m0_reference_20261122
+$C/core_evolve_test decks/rit_subcmos2014/results/m0_reference_20261122/nmos/initial.str
 
 # SUPREM with the core on the six poly-line decks (about 5-10 min until they fail)
 suprem4/core/tests/run_polyline_core.sh suprem4/build/native64_XXXX /tmp/polyline_run

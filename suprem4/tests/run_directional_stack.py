@@ -4,7 +4,7 @@ import argparse,hashlib,json,os,re,subprocess,sys
 from pathlib import Path
 from partition_audit import audit_partition
 from run_oxidation_perturbations import audit
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/subcmos2014'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/rit_subcmos2014'))
 from validate import read,gate_dielectric,intervals
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--binary',type=Path,required=True);p.add_argument('--output',type=Path,required=True)

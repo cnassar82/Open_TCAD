@@ -53,7 +53,7 @@ success, not fresh full-process acceptance.
 | Experimental P1 mass and BE integrator | Analytic conservation/convergence tests pass; process replays still fail | EXPERIMENTAL, not accepted as CMOS fixes |
 | Full fresh CMOS, physics and scaling convergence | Not achieved | OPEN |
 
-Evidence is under `decks/subcmos2014/results/astra_*`; build/source hashes and
+Evidence is under `decks/rit_subcmos2014/results/astra_*`; build/source hashes and
 runtime options are retained in the individual result files. The validated
 launcher still resolves to `native64_2r55t88h`. The experimental domain backend
 requires a build with `--domain-offset` and `SUPREM4_DEPOSITION_GEOMETRY=domain`,
@@ -112,14 +112,14 @@ rather than reading index 3 of a three-entry triangle array.
 
 The full spacer replay passes ASan and strict UBSan on `native64_qxu4kodi`,
 with leak detection disabled. See [sanitizer results](rit_parser_sanitizer_results.json)
-and `decks/subcmos2014/results/meshcheck_sanitized_spacer/` for persistent
+and `decks/rit_subcmos2014/results/meshcheck_sanitized_spacer/` for persistent
 provenance, logs and all three outputs. This supersedes the startup blocker
 recorded in the original verification below, without changing its historical
 results. Full-engine leak checking remains open. The builder now supports
 `--sanitize` directly.
 
 Per-command chemical-species traces are available through
-`decks/subcmos2014/trace_poly.py`; its linear-field inventory/probe test passes.
+`decks/rit_subcmos2014/trace_poly.py`; its linear-field inventory/probe test passes.
 The resumed NMOS trace first develops substantial body phosphorus during poly
 activation: 1e5 cm^-3 immediately after implantation, 6.67e15 after the second
 800 C segment, and 1.31e20 after the full activation sequence at the 50 nm
@@ -133,7 +133,7 @@ x=7.75 is uncovered even before resist patterning. Its phosphorus rises from
 fixture's full-width success does not generalize to PMOS. Extend the exposure
 repair and add a PMOS coverage regression before claiming the spacer work is
 complete for both devices. Persistent traces are under
-`decks/subcmos2014/results/{poly_trace_nmos,poly_trace_pmos,heavy_trace_nmos_complete,heavy_trace_pmos_complete}/`.
+`decks/rit_subcmos2014/results/{poly_trace_nmos,poly_trace_pmos,heavy_trace_nmos_complete,heavy_trace_pmos_complete}/`.
 The first heavy-trace attempts omitted `resist_top.dat` and failed before
 coating; those diagnostic harness failures are retained separately. The runner
 now copies that input.

@@ -1,5 +1,5 @@
 {
-  "source": "decks/subcmos2014/results/sol_activation_causal_final/removal_before.str",
+  "source": "decks/rit_subcmos2014/results/sol_activation_causal_final/removal_before.str",
   "source_sha256": "1645c1208af3aab42ddb599b93aae9a68f5783f59b837412ff645dd9d491eb0e",
   "endpoints": [
     3796,

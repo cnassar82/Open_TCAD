@@ -91,7 +91,7 @@ def lookup():
 def examples():
     """Every default device of the shipped flows: its Genius file parses, its contacts are labels of its cut."""
     count = 0
-    for flow in ('rit_advcmos2014', 'subcmos2014', 'rit_pmos150', 'ucbcmos161'):
+    for flow in ('rit_advcmos2014', 'rit_subcmos2014', 'rit_pmos150', 'ucbcmos161'):
         process = ROOT / 'decks' / flow / 'process.in'
         layout = ROOT / 'decks' / flow / 'layout/devices.json'
         data, devices = maskdeck.read_devices(layout)

@@ -13,7 +13,7 @@ archived annealed-to-metal continuation, which passes.
 ## First priority: locate the first nitride embedding failure
 
 Captured evidence:
-`decks/subcmos2014/results/astra_domain_stable_angles/pmos/locos_boundary.json`.
+`decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/locos_boundary.json`.
 The represented nitride boundary has 601 vertices and a proper crossing
 between segments 232 and 234:
 
@@ -66,7 +66,7 @@ side-boundary quad with stored points:
 ```
 
 Its last side overlaps the prior collinear side. Evidence:
-`decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/suprem4.log`.
+`decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/suprem4.log`.
 Exact quad admissibility correctly refuses this input. Ordering projected
 rectangle refinements repairs a separate proven defect but reproduces the
 same captured quad; it is not the cause of this case established so far.

@@ -106,7 +106,7 @@ def mask_flows():
     import maskdeck
     from device_layouts import find_devices_file
     count = 0
-    for flow in ('rit_pmos150', 'subcmos2014', 'rit_advcmos2014', 'ucbcmos161'):
+    for flow in ('rit_pmos150', 'rit_subcmos2014', 'rit_advcmos2014', 'ucbcmos161'):
         path = ROOT / 'decks' / flow / 'process.in'
         deck, layout = path.read_text(), find_devices_file(path)
         values = runner.factors(deck)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Layout of the RIT SubCmos2014 test transistors: writes subcmos2014.gds and devices.json.
+"""Layout of the RIT SubCmos2014 test transistors: writes rit_subcmos2014.gds and devices.json.
 
 The 2D cross-section is the one the earlier per-device decks used (the slides give no artwork):
 a 10 µm cut with a body-contact island (0.5–2 µm), the device active area (3–9 µm), a gate
@@ -63,9 +63,9 @@ def main():
             devices[kind + suffix] = {"cell": cell.name, "cut": [[0, 0], [CUT, 0]], "type": kind,
                                       "gate_length_um": length, "genius": f"{kind}.inp",
                                       "description": f"{kind.upper()}, n+ poly gate, drawn length {length:g} µm"}
-    library.write_gds(HERE / "subcmos2014.gds")
+    library.write_gds(HERE / "rit_subcmos2014.gds")
     (HERE / "devices.json").write_text(json.dumps(
-        {"gds": "subcmos2014.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()},
+        {"gds": "rit_subcmos2014.gds", "layers": {k: f"{v}/0" for k, v in LAYERS.items()},
          "default_devices": ["nmos", "pmos"], "devices": devices},
         indent=2) + "\n")
 

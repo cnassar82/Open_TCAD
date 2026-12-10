@@ -30,7 +30,7 @@
       "suprem.uk": "09ce620fc2a894c2db7c9c6c7a18c1a1be9ba2d3fda9d2aa788889db608267d5",
       "sup4gs.imp": "2ef1e12b5443c89a6bdcc0baf33c8426052ce76582b49345ddc1442498b5eff5"
     },
-    "workdir": "decks/subcmos2014/results/meshcheck_sanitized_spacer",
+    "workdir": "decks/rit_subcmos2014/results/meshcheck_sanitized_spacer",
     "stages": {
       "spacer_deposit": {
         "status": "PASS",

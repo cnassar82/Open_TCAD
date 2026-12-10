@@ -1,5 +1,5 @@
 {
-  "gds": "subcmos2014.gds",
+  "gds": "rit_subcmos2014.gds",
   "layers": {
     "NWELL": "1/0",
     "ACTIVE": "3/0",

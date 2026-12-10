@@ -267,7 +267,7 @@
   "runs": [
     {
       "case": "astra_final_ild",
-      "result": "decks/subcmos2014/results/astra_final_ild/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_final_ild/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_l3ozbabw/src/suprem4",
@@ -277,7 +277,7 @@
     },
     {
       "case": "astra_final_ild_sanitized",
-      "result": "decks/subcmos2014/results/astra_final_ild_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_final_ild_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_92cvoyp7/src/suprem4",
@@ -287,7 +287,7 @@
     },
     {
       "case": "astra_final_spacer_sanitized",
-      "result": "decks/subcmos2014/results/astra_final_spacer_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_final_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_92cvoyp7/src/suprem4",
@@ -297,7 +297,7 @@
     },
     {
       "case": "astra_final_pmos_finish/pmos",
-      "result": "decks/subcmos2014/results/astra_final_pmos_finish/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_final_pmos_finish/pmos/result.json",
       "passed": true,
       "returncode": 0,
       "timed_out": false,
@@ -324,7 +324,7 @@
     },
     {
       "case": "astra_regularized_spacer",
-      "result": "decks/subcmos2014/results/astra_regularized_spacer/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_regularized_spacer/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_g1_w161b/src/suprem4",
@@ -334,7 +334,7 @@
     },
     {
       "case": "astra_regularized_spacer_sanitized",
-      "result": "decks/subcmos2014/results/astra_regularized_spacer_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_regularized_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_0cid41sg/src/suprem4",
@@ -344,7 +344,7 @@
     },
     {
       "case": "astra_domain_ild_float_grid",
-      "result": "decks/subcmos2014/results/astra_domain_ild_float_grid/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_ild_float_grid/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
@@ -354,7 +354,7 @@
     },
     {
       "case": "astra_domain_ild_sanitized",
-      "result": "decks/subcmos2014/results/astra_domain_ild_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_ild_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_99j1uzl7/src/suprem4",
@@ -364,7 +364,7 @@
     },
     {
       "case": "astra_domain_spacer_float_grid",
-      "result": "decks/subcmos2014/results/astra_domain_spacer_float_grid/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_spacer_float_grid/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_o54fuavs/src/suprem4",
@@ -374,7 +374,7 @@
     },
     {
       "case": "astra_domain_spacer_sanitized",
-      "result": "decks/subcmos2014/results/astra_domain_spacer_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_99j1uzl7/src/suprem4",
@@ -384,7 +384,7 @@
     },
     {
       "case": "astra_domain_pmos_finish/pmos",
-      "result": "decks/subcmos2014/results/astra_domain_pmos_finish/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_pmos_finish/pmos/result.json",
       "passed": true,
       "returncode": 0,
       "timed_out": false,
@@ -410,7 +410,7 @@
     },
     {
       "case": "astra_domain_fresh/nmos",
-      "result": "decks/subcmos2014/results/astra_domain_fresh/nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_fresh/nmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -433,17 +433,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/nmos/metal1.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "dee85ca02b0b206c77f161524369d1c7202ce7c6cce1848207b9cf5879cb663a"
     },
     {
       "case": "astra_domain_fresh/pmos",
-      "result": "decks/subcmos2014/results/astra_domain_fresh/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_fresh/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -466,23 +466,23 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_fresh/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "c91193aff1ebe20b044caa333ffac51b0744081c80349bbc809e929e6f3acea3"
     },
     {
       "case": "astra_domain_stable_angles/pmos",
-      "result": "decks/subcmos2014/results/astra_domain_stable_angles/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -506,23 +506,23 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_domain_stable_angles/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/metal1.str'"
       ],
       "result_sha256": "cc77e58429843c0a83587b0218eb8bd4917f981bdcb212d2fb3a10b4f137f8d1"
     },
     {
       "case": "astra_ordered_projection_nmos/nmos",
-      "result": "decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -546,17 +546,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_ordered_projection_nmos/nmos/metal1.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_ordered_projection_nmos/nmos/metal1.str'"
       ],
       "result_sha256": "20c5cf962a8efd5e564f1bf43a024e67c0c8a9f8d5ffdc89055f362541ed69a4"
     },
     {
       "case": "astra_be_activation/pmos",
-      "result": "decks/subcmos2014/results/astra_be_activation/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_be_activation/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -578,15 +578,15 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_activation/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_activation/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_activation/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_be_activation/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_be_activation/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_be_activation/pmos/metal1.str'"
       ],
       "result_sha256": "9a8d524f4a88b05a0a6f78564574f4b5081a4347c3d0523972d44405fcca9743"
     },
     {
       "case": "astra_be_error_diagnosis/pmos",
-      "result": "decks/subcmos2014/results/astra_be_error_diagnosis/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_be_error_diagnosis/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -608,13 +608,13 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_be_error_diagnosis/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_be_error_diagnosis/pmos/annealed.str'"
       ],
       "result_sha256": "4481287b168561945e7d438965b61fc43b477427ab99c06759bf7d053eb009a7"
     },
     {
       "case": "astra_p1_fresh/pmos",
-      "result": "decks/subcmos2014/results/astra_p1_fresh/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_p1_fresh/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -636,23 +636,23 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "01ece23b5b9ee7598a35b269c9d068ee43abcaf1160193c4e5ab2f263a7cf86e"
     },
     {
       "case": "astra_p1_fresh/nmos",
-      "result": "decks/subcmos2014/results/astra_p1_fresh/nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_p1_fresh/nmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -674,24 +674,24 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/locos_mask.str'",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_p1_fresh/nmos/metal1.str'"
+        "locos_mask: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/locos_mask.str'",
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_p1_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "b4ce5e0dc28f3970923a2fd44d68cfb7dc5e2d2b6b44680929a050d3f67748a7"
     },
     {
       "case": "astra_velocity_history_continue/pmos",
-      "result": "decks/subcmos2014/results/astra_velocity_history_continue/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_velocity_history_continue/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -714,15 +714,15 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_velocity_history_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_velocity_history_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_velocity_history_continue/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_velocity_history_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_velocity_history_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_velocity_history_continue/pmos/metal1.str'"
       ],
       "result_sha256": "415ab405144c15287309517f0953e8ccddabccd4611e5d87acc0f574d9d46f0c"
     },
     {
       "case": "astra_finite_clip_continue/pmos",
-      "result": "decks/subcmos2014/results/astra_finite_clip_continue/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_finite_clip_continue/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -739,15 +739,15 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_finite_clip_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_finite_clip_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_finite_clip_continue/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_finite_clip_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_finite_clip_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_finite_clip_continue/pmos/metal1.str'"
       ],
       "result_sha256": "776e4c62dcc2561bd6d9af74510d487478bc72e8ddd918e6deaa5e16d38434da"
     },
     {
       "case": "astra_activation_geometry/pmos",
-      "result": "decks/subcmos2014/results/astra_activation_geometry/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_activation_geometry/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -764,13 +764,13 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_activation_geometry/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_activation_geometry/pmos/annealed.str'"
       ],
       "result_sha256": "d8b8ec776e23442b88e94fb7e0df99265ed3f1ffaffe2a87e4c9082960cfacf4"
     },
     {
       "case": "astra_finite_spacer_sanitized",
-      "result": "decks/subcmos2014/results/astra_finite_spacer_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_finite_spacer_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_70li8k7h/src/suprem4",
@@ -780,7 +780,7 @@
     },
     {
       "case": "astra_reflecting_control",
-      "result": "decks/subcmos2014/results/astra_reflecting_control/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_reflecting_control/result.json",
       "passed": false,
       "returncode": 0,
       "binary": "suprem4/build/native64_0o563h8b/src/suprem4",
@@ -792,7 +792,7 @@
     },
     {
       "case": "astra_reflecting_sanitized",
-      "result": "decks/subcmos2014/results/astra_reflecting_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_reflecting_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_70li8k7h/src/suprem4",
@@ -802,7 +802,7 @@
     },
     {
       "case": "astra_tangent_boundary_continue/pmos",
-      "result": "decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -819,23 +819,23 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_boundary_continue/pmos/metal1.str'"
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_boundary_continue/pmos/metal1.str'"
       ],
       "result_sha256": "5e80f99c4ceeca962ee1261356f32754bc68f529b7201a27ead9270d99779faf"
     },
     {
       "case": "astra_tangent_from_wells/pmos",
-      "result": "decks/subcmos2014/results/astra_tangent_from_wells/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_tangent_from_wells/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -852,15 +852,15 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_from_wells/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_from_wells/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_from_wells/pmos/metal1.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_from_wells/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_from_wells/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_from_wells/pmos/metal1.str'"
       ],
       "result_sha256": "d920f5fb0c7e6b44d699ed2e561e5924249a9db368a2093f6ba4136fd7e40a98"
     },
     {
       "case": "astra_tangent_nmos/nmos",
-      "result": "decks/subcmos2014/results/astra_tangent_nmos/nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/astra_tangent_nmos/nmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -879,14 +879,14 @@
         "simulator reported a command or mesh error",
         "source_drain: wrong body polarity: {'boron_cm3': 2.98634623668903e+19, 'phosphorus_cm3': 1.2812370594476802e+20, 'net_donor_cm3': 9.826024357787773e+19}",
         "annealed: wrong body polarity: {'boron_cm3': 8.758907598405657e+19, 'phosphorus_cm3': 9.872638578171832e+19, 'net_donor_cm3': 1.1137309797661753e+19}",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_nmos/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/astra_tangent_nmos/nmos/metal1.str'"
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_nmos/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/astra_tangent_nmos/nmos/metal1.str'"
       ],
       "result_sha256": "c5de18ad3b67b202909ac5e6702db862c9fd252ad384a221943b807da6f17301"
     },
     {
       "case": "sol_side_boundary_pad_replay",
-      "result": "decks/subcmos2014/results/sol_side_boundary_pad_replay/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_side_boundary_pad_replay/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_n0paar46/src/suprem4",
@@ -896,7 +896,7 @@
     },
     {
       "case": "sol_side_boundary_pad_sanitized",
-      "result": "decks/subcmos2014/results/sol_side_boundary_pad_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_side_boundary_pad_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_k8ofsow3/src/suprem4",
@@ -906,7 +906,7 @@
     },
     {
       "case": "sol_side_boundary_full_activation/pmos",
-      "result": "decks/subcmos2014/results/sol_side_boundary_full_activation/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_side_boundary_full_activation/pmos/result.json",
       "passed": true,
       "returncode": 0,
       "timed_out": false,
@@ -926,7 +926,7 @@
     },
     {
       "case": "sol_side_boundary_fresh/nmos",
-      "result": "decks/subcmos2014/results/sol_side_boundary_fresh/nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_side_boundary_fresh/nmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -945,14 +945,14 @@
         "simulator reported a command or mesh error",
         "source_drain: wrong body polarity: {'boron_cm3': 2.838707573847356e+19, 'phosphorus_cm3': 1.2746993457973995e+20, 'net_donor_cm3': 9.908285884126639e+19}",
         "annealed: wrong body polarity: {'boron_cm3': 7.971807242252291e+19, 'phosphorus_cm3': 8.868097879129155e+19, 'net_donor_cm3': 8.962906368768639e+18}",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/nmos/metal1.str'"
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "47833a4bc26bd8dd614cf951245a4362767ab4bb4c5b72e8e2d552ee73df215e"
     },
     {
       "case": "sol_side_boundary_fresh/pmos",
-      "result": "decks/subcmos2014/results/sol_side_boundary_fresh/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -969,22 +969,22 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_fresh/pmos/metal1.str'"
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "f49a8dcd2f18f12fcd1109a2bec489a5d2a433aed358bbcf341869185e098416"
     },
     {
       "case": "sol_side_boundary_threshold_control/pmos",
-      "result": "decks/subcmos2014/results/sol_side_boundary_threshold_control/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_side_boundary_threshold_control/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -1001,26 +1001,26 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_side_boundary_threshold_control/pmos/threshold.str'"
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_side_boundary_threshold_control/pmos/threshold.str'"
       ],
       "result_sha256": "18bedff056f252acfd7e37298722ff744e5a551302ebe2d9ebe0bdd493799b51"
     },
     {
       "case": "sol_kooi_back_pedal_control",
-      "result": "decks/subcmos2014/results/sol_kooi_back_pedal_control/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_kooi_back_pedal_control/result.json",
       "passed": false,
       "returncode": -6,
       "binary": "suprem4/build/native64_n0paar46/src/suprem4",
       "binary_sha256": "9bd99004ed94a51e9e34d1879c25ed78ba69e73d44492821fffc659732828a77",
       "errors": [
         "simulator error",
-        "[Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_kooi_back_pedal_control/after.str'"
+        "[Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_kooi_back_pedal_control/after.str'"
       ],
       "result_sha256": "b84c76651d8674bd6eb2fe483b6ab388d5ece1428b20bbf95739343a15ef9450"
     },
     {
       "case": "sol_kooi_back_pedal_fixed",
-      "result": "decks/subcmos2014/results/sol_kooi_back_pedal_fixed/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_kooi_back_pedal_fixed/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_6jztdvdl/src/suprem4",
@@ -1030,7 +1030,7 @@
     },
     {
       "case": "sol_kooi_back_pedal_sanitized",
-      "result": "decks/subcmos2014/results/sol_kooi_back_pedal_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_kooi_back_pedal_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_32q9_n2u/src/suprem4",
@@ -1040,7 +1040,7 @@
     },
     {
       "case": "sol_back_pedal_double_continue/pmos",
-      "result": "decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_back_pedal_double_continue/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -1057,17 +1057,17 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_double_continue/pmos/metal1.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_back_pedal_double_continue/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_back_pedal_double_continue/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_back_pedal_double_continue/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_back_pedal_double_continue/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_back_pedal_double_continue/pmos/metal1.str'"
       ],
       "result_sha256": "dce153caf08e52ce6aab1dc5940cbacb469f50abac9d95c22ef30d5e26802f49"
     },
     {
       "case": "sol_back_pedal_spacer_diag/pmos",
-      "result": "decks/subcmos2014/results/sol_back_pedal_spacer_diag/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_back_pedal_spacer_diag/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -1084,26 +1084,26 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_back_pedal_spacer_diag/pmos/spacers.str'"
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_back_pedal_spacer_diag/pmos/spacers.str'"
       ],
       "result_sha256": "f6c22951c5a58dae57553fae4313a4c4d638679a4ab34a0ba910194d91601025"
     },
     {
       "case": "sol_pmos_spacer_clip_control",
-      "result": "decks/subcmos2014/results/sol_pmos_spacer_clip_control/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_pmos_spacer_clip_control/result.json",
       "passed": false,
       "returncode": -6,
       "binary": "suprem4/build/native64_6jztdvdl/src/suprem4",
       "binary_sha256": "2963a8f0a616511a4397644fa20fb24a9f1aec9ecf93a2c63c26691702ad10cb",
       "errors": [
         "simulator error",
-        "[Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_pmos_spacer_clip_control/after.str'"
+        "[Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_pmos_spacer_clip_control/after.str'"
       ],
       "result_sha256": "0fc44d2a968e9082a2e1c1e08da3e14a621bea56797a1297ca052537d4e4642d"
     },
     {
       "case": "sol_stable_weights_activation",
-      "result": "decks/subcmos2014/results/sol_stable_weights_activation/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_activation/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
@@ -1113,7 +1113,7 @@
     },
     {
       "case": "sol_stable_weights_activation_sanitized",
-      "result": "decks/subcmos2014/results/sol_stable_weights_activation_sanitized/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_activation_sanitized/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_zhq5f5_p/src/suprem4",
@@ -1123,7 +1123,7 @@
     },
     {
       "case": "sol_stable_weights_spacer_nmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_spacer_nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_spacer_nmos/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
@@ -1132,7 +1132,7 @@
     },
     {
       "case": "sol_stable_weights_spacer_pmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_spacer_pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_spacer_pmos/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
@@ -1141,7 +1141,7 @@
     },
     {
       "case": "sol_stable_weights_locos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_locos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_locos/result.json",
       "passed": true,
       "returncode": 0,
       "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
@@ -1151,7 +1151,7 @@
     },
     {
       "case": "sol_stable_weights_full_activation/pmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_full_activation/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_full_activation/pmos/result.json",
       "passed": true,
       "returncode": 0,
       "timed_out": false,
@@ -1171,7 +1171,7 @@
     },
     {
       "case": "sol_stable_weights_full_sanitized/pmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_full_sanitized/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_full_sanitized/pmos/result.json",
       "passed": true,
       "returncode": 0,
       "timed_out": false,
@@ -1191,7 +1191,7 @@
     },
     {
       "case": "sol_stable_weights_pmos_finish/pmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_pmos_finish/pmos/result.json",
       "passed": false,
       "returncode": -6,
       "timed_out": false,
@@ -1208,14 +1208,14 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_pmos_finish/pmos/metal1.str'"
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_pmos_finish/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_pmos_finish/pmos/metal1.str'"
       ],
       "result_sha256": "4e58893b2035065f538b2bec7b0b7e872349e665e1d8fc46832219099a534694"
     },
     {
       "case": "sol_stable_weights_fresh/nmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_fresh/nmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/result.json",
       "passed": false,
       "returncode": -9,
       "timed_out": true,
@@ -1232,27 +1232,27 @@
       },
       "errors": [
         "runtime limit exceeded",
-        "pad: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/pad.str'",
-        "well_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/well_mask.str'",
-        "wells: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/wells.str'",
-        "locos_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/locos_mask.str'",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/nmos/metal1.str'"
+        "pad: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/pad.str'",
+        "well_mask: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/well_mask.str'",
+        "wells: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/wells.str'",
+        "locos_mask: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/locos_mask.str'",
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/nmos/metal1.str'"
       ],
       "result_sha256": "fd4f66c0d022b9946f249dc07590ed0bc01e4abdcaf4dc6e13212e702a6ea4ed"
     },
     {
       "case": "sol_stable_weights_fresh/pmos",
-      "result": "decks/subcmos2014/results/sol_stable_weights_fresh/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/result.json",
       "passed": false,
       "returncode": -9,
       "timed_out": true,
@@ -1269,27 +1269,27 @@
       },
       "errors": [
         "runtime limit exceeded",
-        "pad: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/pad.str'",
-        "well_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/well_mask.str'",
-        "wells: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/wells.str'",
-        "locos_mask: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/locos_mask.str'",
-        "locos: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/locos.str'",
-        "threshold: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/threshold.str'",
-        "gate_oxide: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/gate_oxide.str'",
-        "poly_doped: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/poly_doped.str'",
-        "gate: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/gate.str'",
-        "ldd: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/ldd.str'",
-        "spacers: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/spacers.str'",
-        "source_drain: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/source_drain.str'",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/annealed.str'",
-        "contacts: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/contacts.str'",
-        "metal1: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_stable_weights_fresh/pmos/metal1.str'"
+        "pad: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/pad.str'",
+        "well_mask: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/well_mask.str'",
+        "wells: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/wells.str'",
+        "locos_mask: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/locos_mask.str'",
+        "locos: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/locos.str'",
+        "threshold: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/threshold.str'",
+        "gate_oxide: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/gate_oxide.str'",
+        "poly_doped: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/poly_doped.str'",
+        "gate: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/gate.str'",
+        "ldd: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/ldd.str'",
+        "spacers: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/spacers.str'",
+        "source_drain: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/source_drain.str'",
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/annealed.str'",
+        "contacts: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/contacts.str'",
+        "metal1: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_stable_weights_fresh/pmos/metal1.str'"
       ],
       "result_sha256": "ec195d0b441f0e3a6a03dcd332c643f42d01062c78df499aad35216ac7fcdc05"
     },
     {
       "case": "sol_domain_final_full_activation/pmos",
-      "result": "decks/subcmos2014/results/sol_domain_final_full_activation/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_domain_final_full_activation/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -1306,13 +1306,13 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_domain_final_full_activation/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_domain_final_full_activation/pmos/annealed.str'"
       ],
       "result_sha256": "e120627c1b4d7b9004da935929230b867b04c39d6f9c24b3ab2df884841872e6"
     },
     {
       "case": "sol_domain_valid_estimator_full/pmos",
-      "result": "decks/subcmos2014/results/sol_domain_valid_estimator_full/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_domain_valid_estimator_full/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -1329,13 +1329,13 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_domain_valid_estimator_full/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_domain_valid_estimator_full/pmos/annealed.str'"
       ],
       "result_sha256": "e3bb40fe2cdfb438e37418dc992a97f575fa710e6c4fba27e7a8700bf8ac3ef7"
     },
     {
       "case": "sol_domain_residual_trace/pmos",
-      "result": "decks/subcmos2014/results/sol_domain_residual_trace/pmos/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_domain_residual_trace/pmos/result.json",
       "passed": false,
       "returncode": 1,
       "timed_out": false,
@@ -1352,26 +1352,26 @@
       },
       "errors": [
         "simulator reported a command or mesh error",
-        "annealed: [Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_domain_residual_trace/pmos/annealed.str'"
+        "annealed: [Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_domain_residual_trace/pmos/annealed.str'"
       ],
       "result_sha256": "11cf582d2564f2b33f1747887722d4bfb8cffb36749c2751b78a8e8831b27041"
     },
     {
       "case": "sol_ild_boundary_fixture_control",
-      "result": "decks/subcmos2014/results/sol_ild_boundary_fixture_control/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_ild_boundary_fixture_control/result.json",
       "passed": false,
       "returncode": -6,
       "binary": "suprem4/build/native64_m23qw5jt/src/suprem4",
       "binary_sha256": "0ee58158957c23250ce5fab8e6afc6bfa71c78692f9c2e61e4c05190c9fc4cc3",
       "errors": [
         "simulator error",
-        "[Errno 2] No such file or directory: 'decks/subcmos2014/results/sol_ild_boundary_fixture_control/after.str'"
+        "[Errno 2] No such file or directory: 'decks/rit_subcmos2014/results/sol_ild_boundary_fixture_control/after.str'"
       ],
       "result_sha256": "879abe7c91bc3b2cd5065c34d18083f193201e35f0a484d0ae53b4bf2400a53b"
     },
     {
       "case": "sol_pad_motion_capture",
-      "result": "decks/subcmos2014/results/sol_pad_motion_capture/result.json",
+      "result": "decks/rit_subcmos2014/results/sol_pad_motion_capture/result.json",
       "passed": false,
       "returncode": null,
       "timed_out": true,
@@ -1430,14 +1430,14 @@
     "directory": "suprem4/experiments/material_domain_20261115"
   },
   "independent_audits": [
-    "decks/subcmos2014/results/astra_final_pmos_finish/pmos/contacts_partition_audit.json",
-    "decks/subcmos2014/results/astra_final_pmos_finish/pmos/metal1_partition_audit.json",
-    "decks/subcmos2014/results/astra_domain_pmos_finish/pmos/contacts_partition_audit.json",
-    "decks/subcmos2014/results/astra_domain_pmos_finish/pmos/metal1_partition_audit.json",
-    "decks/subcmos2014/results/sol_side_boundary_fresh/nmos/annealed_partition_audit.json",
-    "decks/subcmos2014/results/sol_side_boundary_full_activation/pmos/annealed_partition_audit.json",
-    "decks/subcmos2014/results/sol_stable_weights_full_activation/pmos/annealed_partition_audit.json",
-    "decks/subcmos2014/results/sol_stable_weights_full_sanitized/pmos/annealed_partition_audit.json",
-    "decks/subcmos2014/results/sol_stable_weights_ild_boundary/boundary_audit.json"
+    "decks/rit_subcmos2014/results/astra_final_pmos_finish/pmos/contacts_partition_audit.json",
+    "decks/rit_subcmos2014/results/astra_final_pmos_finish/pmos/metal1_partition_audit.json",
+    "decks/rit_subcmos2014/results/astra_domain_pmos_finish/pmos/contacts_partition_audit.json",
+    "decks/rit_subcmos2014/results/astra_domain_pmos_finish/pmos/metal1_partition_audit.json",
+    "decks/rit_subcmos2014/results/sol_side_boundary_fresh/nmos/annealed_partition_audit.json",
+    "decks/rit_subcmos2014/results/sol_side_boundary_full_activation/pmos/annealed_partition_audit.json",
+    "decks/rit_subcmos2014/results/sol_stable_weights_full_activation/pmos/annealed_partition_audit.json",
+    "decks/rit_subcmos2014/results/sol_stable_weights_full_sanitized/pmos/annealed_partition_audit.json",
+    "decks/rit_subcmos2014/results/sol_stable_weights_ild_boundary/boundary_audit.json"
   ]
 }

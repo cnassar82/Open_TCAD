@@ -1,7 +1,7 @@
 # M1.0: core on vs core off in the RIT flows (2026-11-24/25)
 
 Question (M1 plan, M1.0): why do the RIT devices differ with the geometry core on, and which answer
-is right?  Flow: 0.5 um subcmos2014 (the 0.25 um flow has no compress/viscous step and is
+is right?  Flow: 0.5 um rit_subcmos2014 (the 0.25 um flow has no compress/viscous step and is
 byte-identical with the core on since M1.0a).  Build `native64_se0fhkjm`
 (`build_native64.py --domain-offset --ordering amd --fe-solver umfpack --geometry-core build/core_wp6a`).
 Data: `experiments/m10b_mesh_20261124`, `experiments/wp7_electrical_20261124/{sub_off,sub_m10,gdt_off,gdt_on}`.

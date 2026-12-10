@@ -69,7 +69,7 @@ MIN_EDGE_A = 5.0     # the core's resolution (kResolutionUm, = SUPREM's abstol):
 
 DECKS = SUPREM / "doc" / "poly_oxidation" / "test_decks"
 MATRIX = ["base", "coarse", "dry1000_120", "narrow025", "wet900_20", "wide080"]
-LOCOS_MASK = SUPREM.parent / "decks/subcmos2014/results/m0_reference_20261122/nmos/locos_mask.str"
+LOCOS_MASK = SUPREM.parent / "decks/rit_subcmos2014/results/m0_reference_20261122/nmos/locos_mask.str"
 
 # Oxide spacing per model.  Compress with the core is not converged at 0.04 um (field oxide 7167,
 # 7179, 7118 A at 0.04, 0.02, 0.01; core off 7092, 7093, 7099 A): the 1 % core-on vs core-off

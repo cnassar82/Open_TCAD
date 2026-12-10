@@ -10,10 +10,10 @@ audit of that raw panic export therefore gave a misleading overlap.
 
 The unchanged fixture `tests/fixtures/rit_pmos_activation_seed/` runs
 `diffuse time=0.000001 temp=825 dryo2`. The captured original-code replay is
-`decks/subcmos2014/results/sol_activation_baseline_01/`: exit -6, `Region
+`decks/rit_subcmos2014/results/sol_activation_baseline_01/`: exit -6, `Region
 crosses itself.` The trace build `native64_j7tth8sm` adds opt-in diagnostics
 without changing the removal decision. Its output is
-`decks/subcmos2014/results/sol_activation_causal_final/`.
+`decks/rit_subcmos2014/results/sol_activation_causal_final/`.
 
 From that trace, the failing call path is:
 

@@ -1,4 +1,4 @@
-# Genius input for the PMOS devices of subcmos2014: runs on the device's final process structure.
+# Genius input for the PMOS devices of rit_subcmos2014: runs on the device's final process structure.
 # Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.

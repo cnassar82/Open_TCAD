@@ -1,6 +1,6 @@
 {
   "sha256": "ab23110f629923816535a2749af715f18bdcc37596be7abfb1ae12eed9e928b4",
-  "source": "decks/subcmos2014/results/sol_pad_motion_capture/s1906.44",
+  "source": "decks/rit_subcmos2014/results/sol_pad_motion_capture/s1906.44",
   "settings": [
     "method fermi vertical grid.oxide=0.04"
   ],

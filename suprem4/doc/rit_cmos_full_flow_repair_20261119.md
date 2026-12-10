@@ -1,6 +1,6 @@
 # RIT CMOS: fresh full flow through metal1, 2026-11-19
 
-**Promoted (2026-11-20).** `bin/suprem4` (via `build/validated-native64`) now runs `native64_8som14gn` (`--ordering amd --domain-offset --fe-solver umfpack`; sources identical to the working tree). It adds fix 4 below, thin-dielectric through-thickness resolution, to the 11-19 build `native64_7hxx2b_8`. Validated runtime options are built-in defaults (`src/include/suprem_options.h`); set any one to `0`/`off`/`legacy` for the legacy algorithm. A fresh run with no SUPREM4_* variables passes 16/16 audited checkpoints on both devices: `decks/subcmos2014/results/fresh_full_flow_thinfilm_20261120`, re-audited in `revalidated.json`.
+**Promoted (2026-11-20).** `bin/suprem4` (via `build/validated-native64`) now runs `native64_8som14gn` (`--ordering amd --domain-offset --fe-solver umfpack`; sources identical to the working tree). It adds fix 4 below, thin-dielectric through-thickness resolution, to the 11-19 build `native64_7hxx2b_8`. Validated runtime options are built-in defaults (`src/include/suprem_options.h`); set any one to `0`/`off`/`legacy` for the legacy algorithm. A fresh run with no SUPREM4_* variables passes 16/16 audited checkpoints on both devices: `decks/rit_subcmos2014/results/fresh_full_flow_thinfilm_20261120`, re-audited in `revalidated.json`.
 
 **Doping.** On the 11-19 build the NMOS channel was n-type to 79 nm. Poly phosphorus crossed a gate oxide meshed one element thick. This was a discretization defect, not physics: with identical parameters, P reaching Si fell 1.7e10 → 2.0e8 → 6.8e7 cm^-2 for 1, 8 and 16 element layers. With fix 4, the channel at 50 nm is p-type (net −4.7e16 cm^-3, previously +3.2e16), and the poly-activation P at the channel surface is 1.7e14 cm^-3. An 8 nm n-type skin (surface P 4e16, about 3e10 cm^-2, ΔVt ≈ 25 mV) forms during the S/D anneal. This is the model's physics, not a mesh error: an independent 1D implicit finite-volume solution with the same modelrc parameters gives a Si surface P of 7.4e16 for poly activation plus S/D anneal (√ΣD_ox·t rises from 4.0 to 6.2 nm). Whether D_ox(P) is calibrated for this process is a model question. Poly retention, junctions (0.64 / 0.92 µm), wells (+26% N-well depth) and gate oxides (17.1 / 18.0 nm, target 15) are unchanged.
 
@@ -17,13 +17,13 @@ Three independent defects were fixed at their root, in general form. No process 
 
 ## Result
 
-Saved run: `decks/subcmos2014/results/fresh_full_flow_20261119`. Build `native64_kkj_q2ee` (`build_native64.py --ordering amd --domain-offset --fe-solver umfpack`), fresh single invocation, run options:
+Saved run: `decks/rit_subcmos2014/results/fresh_full_flow_20261119`. Build `native64_kkj_q2ee` (`build_native64.py --ordering amd --domain-offset --fe-solver umfpack`), fresh single invocation, run options:
 
 ```sh
 SUPREM4_PROCESS_SURFACE=1 SUPREM4_DEPOSITION_GEOMETRY=domain SUPREM4_MATERIAL_DOMAINS=oxide \
 SUPREM4_MESH_PATCH_REMOVAL=1 SUPREM4_FE_OXIDANT_P1=1 SUPREM4_FE_BBAR_P1=1 \
 SUPREM4_FE_LINEAR_TRACE=1 SUPREM4_NATIVE_JOIN_CAP=1 SUPREM4_CHARGED_FLUX=sg \
-python3 decks/subcmos2014/run.py --binary <build>/src/suprem4 --through metal1 --timeout 7200
+python3 decks/rit_subcmos2014/run.py --binary <build>/src/suprem4 --through metal1 --timeout 7200
 ```
 
 | Device | Exit | Checkpoints passing all audits | Wall time |
@@ -148,7 +148,7 @@ Diagnostics: `SUPREM4_SNAP_DIAG=1` prints cutter snap counts and the boundary cl
 
 ## Full flow with fix 5 (2026-11-20)
 
-Build `native64_u85__kd9` (fix 5 included). Resumed from the saved `gate_oxide` checkpoint (`run.py --resume results/fresh_full_flow_mixedarea_20261120 --after gate_oxide --timeout 10800`). Output: `decks/subcmos2014/results/fresh_full_flow_mixedarea_resume_20261120`. NMOS and PMOS both PASS, 16/16 checkpoints. Elapsed 3894 s (NMOS) and 3571 s (PMOS). Poly activation alone is ~184 steps on ~95k nodes, ~42 min, at the same per-step cost as the previous build. The `run.py` default `--timeout 1800` is therefore too short for the full flow.
+Build `native64_u85__kd9` (fix 5 included). Resumed from the saved `gate_oxide` checkpoint (`run.py --resume results/fresh_full_flow_mixedarea_20261120 --after gate_oxide --timeout 10800`). Output: `decks/rit_subcmos2014/results/fresh_full_flow_mixedarea_resume_20261120`. NMOS and PMOS both PASS, 16/16 checkpoints. Elapsed 3894 s (NMOS) and 3571 s (PMOS). Poly activation alone is ~184 steps on ~95k nodes, ~42 min, at the same per-step cost as the previous build. The `run.py` default `--timeout 1800` is therefore too short for the full flow.
 
 Electrical results (Genius DD, `experiments/electrical_mixedarea_20261120`) against the previous build (`electrical_goxcal_20261120`):
 

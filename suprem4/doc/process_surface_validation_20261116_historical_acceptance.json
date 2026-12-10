@@ -16,8 +16,8 @@
     "SUPREM4_VERTICAL_CONSTRAINTS": null,
     "SUPREM4_PROCESS_SURFACE": "1"
   },
-  "full_fresh_results": "decks/subcmos2014/results/astra_surface_overlap_fresh/results.json",
-  "complete_checkpoint_audit": "decks/subcmos2014/results/astra_surface_overlap_fresh/complete_checkpoint_audit.json",
+  "full_fresh_results": "decks/rit_subcmos2014/results/astra_surface_overlap_fresh/results.json",
+  "complete_checkpoint_audit": "decks/rit_subcmos2014/results/astra_surface_overlap_fresh/complete_checkpoint_audit.json",
   "checkpoints_passed": 32,
   "bounded_checks": {
     "overlap_extended_sanitized": true,

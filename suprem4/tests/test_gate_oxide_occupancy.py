@@ -2,7 +2,7 @@
 """The same positive poly/Si distance can contain oxide or an invalid void."""
 import sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/subcmos2014'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/rit_subcmos2014'))
 from validate import gate_dielectric
 
 def mesh(oxide_top):

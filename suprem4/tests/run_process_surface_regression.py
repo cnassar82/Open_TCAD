@@ -93,7 +93,7 @@ try:
  run(d,'sloped','option quiet\nstructure infile=sloped.str\ndeposit oxide thick=0.5 divisions=10 space=0.04\netch oxide dry thick=0.5\nstructure outfile=etched.str\nquit\n')
  r['partition']=audit_partition(d/'etched.str')
  import sys
- sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/subcmos2014'))
+ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/rit_subcmos2014'))
  from validate import read,intervals
  spans=intervals(read(d/'etched.str'),6,1);thickness=sum(b-a for a,b in spans)
  expected=.5*((1+.1**2)**.5-1);r.update(thickness_um=thickness,expected_thickness_um=expected)

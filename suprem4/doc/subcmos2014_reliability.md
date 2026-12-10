@@ -12,14 +12,14 @@ completion claims below describe the earlier, insufficient validation.
 construction candidate. See [implementation and validation](process_surface_construction_repair.md)
 for current evidence and remaining scope. The investigations below are historical.
 
-This work adds `decks/subcmos2014/` from the local RIT process PDF. It is a
+This work adds `decks/rit_subcmos2014/` from the local RIT process PDF. It is a
 process-deck implementation and an engine development candidate, not an
 assertion of calibrated transistor performance or general engine robustness.
 The installed launcher has not been promoted.
 
 The current source candidate is `suprem4/build/native64_4vwld4yj/src/suprem4`.
 Both fresh-prefix/resumed device runs passed all eight checkpoints through
-`gate_oxide` in `decks/subcmos2014/results/gate_oxide_check/`. This is partial
+`gate_oxide` in `decks/rit_subcmos2014/results/gate_oxide_check/`. This is partial
 process validation, not end-to-end success. The complete 16-stage processes
 are **not accepted**. A reference PMOS etch replay still fails with `error in
 chop`, and a later full-flow run also found a region-discontinuity failure.
@@ -27,7 +27,7 @@ An NMOS source/drain probe found the assumed body tie had the wrong net doping
 polarity. These findings prevent promotion of the development build.
 
 The latest candidate was also checked in
-`decks/subcmos2014/results/dopant_check/`: NMOS completed through source/drain
+`decks/rit_subcmos2014/results/dopant_check/`: NMOS completed through source/drain
 implantation but failed the body-tie polarity check (net donor concentration
 about 1.03e20 cm⁻³, where a p-type tie is required); PMOS still failed during
 spacer formation. The numerical exit status alone is therefore not an

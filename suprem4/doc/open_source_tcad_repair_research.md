@@ -108,14 +108,14 @@ The captured fresh spacer case also passes, ordinary and sanitized.
 The archived PMOS `annealed` continuation now completes contacts and metal1:
 16/16 runner checks pass. Separate final partition audits pass 21,159 contact
 triangles and 37,062 metal1 triangles. Evidence is under
-`decks/subcmos2014/results/astra_domain_pmos_finish/pmos/`.
+`decks/rit_subcmos2014/results/astra_domain_pmos_finish/pmos/`.
 
 Full fresh CMOS remains open. Fresh PMOS fails during LOCOS, with a genuine
 nitride boundary crossing (segments 232 and 234, 601 boundary vertices,
 turning 4*pi). The stable `atan2` angle formula reproduces the same crossing;
 it is not an angle-sum false alarm. The saved mesh independently fails overlap
 checks on triangles 11739 and 11740. Evidence is
-`decks/subcmos2014/results/astra_domain_stable_angles/pmos/locos_boundary.json`.
+`decks/rit_subcmos2014/results/astra_domain_stable_angles/pmos/locos_boundary.json`.
 This must be traced to its first moving-boundary/remeshing mutation, with a
 complete constrained replacement and conservative field transfer. A different
 triangulator alone cannot repair an already self-intersecting material domain.

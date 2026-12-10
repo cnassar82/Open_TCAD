@@ -88,7 +88,7 @@ Use a new output directory for every run; the runner rejects populated ones.
 python3 suprem4/tests/run_rit_locos_strip.py \
   --case pmos_activation_seed \
   --binary suprem4/build/native64_6r5i3c40/src/suprem4 \
-  --output decks/subcmos2014/results/sol_activation_baseline_01
+  --output decks/rit_subcmos2014/results/sol_activation_baseline_01
 ```
 
 If that historical candidate is absent, build from current source, record the
@@ -106,7 +106,7 @@ in `fixture.json`. Preserve them. The tiny step isolates a defect; it is not
 acceptance of the full anneal.
 
 Historical failed experiment:
-`decks/subcmos2014/results/pmos_exact_ear_replay/`, candidate
+`decks/rit_subcmos2014/results/pmos_exact_ear_replay/`, candidate
 `native64_44j683ve`. Experimental source and baseline-relative patches are in
 `suprem4/experiments/rit_cavity_20261115/`. Do not copy the experiment back into
 the active source as an accepted fix.
@@ -249,7 +249,7 @@ Run `run_rit_nmos_spacer_regression.py` with `--device nmos` and `--device pmos`
 plus the LOCOS replay (`run_rit_locos_strip.py --case nmos_locos_strip`), against
 the actual new candidate. Supply `--binary` and a fresh `--output` to each.
 Use `run_diffusion_restart.py --help` for its timing regression interface.
-The final process runner is `decks/subcmos2014/run.py`; its default target is
+The final process runner is `decks/rit_subcmos2014/run.py`; its default target is
 `metal1`. A resumed checkpoint is useful diagnosis but cannot replace fresh-flow
 acceptance. Do not promote the launcher until the release gates are satisfied.
 

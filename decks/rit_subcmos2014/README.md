@@ -4,13 +4,13 @@ Single mask-driven process deck based on `process_flows/RIT/SubCmos2014_0p5um.pd
 
 - **Technology:** Self-aligned twin-well CMOS with LOCOS isolation, channel-stop implant, n+ polysilicon gates for both NMOS and PMOS, LDD implants, oxide spacers, S/D activation, contact cuts, and first aluminum.
 - **Devices in `layout/devices.json`:** `nmos` ($L = 1.0\,\mu\text{m}$), `pmos` ($L = 1.0\,\mu\text{m}$), `nmos_l2` ($2.0\,\mu\text{m}$), and `pmos_l2` ($2.0\,\mu\text{m}$).
-- **Reference data (`reference/subcmos2014.json`):** Process targets (p. 11: $V_{DD} = 5\,\text{V}$, $V_t = \pm 0.75\,\text{V}$, $t_{\text{ox}} = 150\,\text{Å}$), hand calculations (pp. 52, 74), and polysilicon sheet resistance (p. 89).
+- **Reference data (`reference/rit_subcmos2014.json`):** Process targets (p. 11: $V_{DD} = 5\,\text{V}$, $V_t = \pm 0.75\,\text{V}$, $t_{\text{ox}} = 150\,\text{Å}$), hand calculations (pp. 52, 74), and polysilicon sheet resistance (p. 89).
 
 ## How to run in Open TCAD Workbench
 
 1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
 2. Choose **Examples → RIT Sub-CMOS 2014**: `process.in` opens with the layout's default devices selected.
-3. Click **Devices** to inspect the GDS cells (`layout/subcmos2014.gds`) and verify how `process.in` renders NMOS and PMOS from one deck.
+3. Click **Devices** to inspect the GDS cells (`layout/rit_subcmos2014.gds`) and verify how `process.in` renders NMOS and PMOS from one deck.
 4. Click **Run** to run SUPREM-IV through first metal and run the Genius electrical tests (IALM mobility, ID–VGS and ID–VDS).
 5. Open **DOE results → Build project report** to build the self-contained HTML report comparing simulated thicknesses, doping profiles, and electrical metrics against the PDF targets.
 
@@ -18,5 +18,5 @@ Single mask-driven process deck based on `process_flows/RIT/SubCmos2014_0p5um.pd
 
 - `process.in` — single hand-maintained mask deck with `#|` report annotations.
 - `genius/*.inp` — the Genius input of each device (GDS-label contacts, device models, electrical tests); a device runs `genius/<device>.inp` or the file its `layout/devices.json` entry names.
-- `layout/subcmos2014.gds`, `layout/devices.json`, `layout/make_layout.py` — GDS layout and device cut definitions.
-- `reference/subcmos2014.json` — process targets and hand-calculation references labeled by provenance.
+- `layout/rit_subcmos2014.gds`, `layout/devices.json`, `layout/make_layout.py` — GDS layout and device cut definitions.
+- `reference/rit_subcmos2014.json` — process targets and hand-calculation references labeled by provenance.

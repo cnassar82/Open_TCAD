@@ -36,7 +36,7 @@ try:r['mesh']=audit(work/'after.str');r['partition']=audit_partition(work/'after
 except (OSError,ValueError,KeyError) as error:r['errors'].append(str(error))
 if info.get('require_gate_oxide') and (work/'after.str').exists():
  import sys
- sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/subcmos2014'))
+ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/rit_subcmos2014'))
  from validate import read,gate_dielectric
  try:r['gate_oxide_material_probes']=gate_dielectric(read(work/'after.str'))
  except (ValueError,KeyError) as error:r['errors'].append(str(error))

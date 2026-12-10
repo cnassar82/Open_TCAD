@@ -39,7 +39,7 @@ Run the separate NMOS and PMOS process cuts derived from
 patterned metal, with valid material geometry, defensible dopant profiles,
 bounded failure handling, and demonstrated mesh and mask robustness.
 
-Use the existing process translation in `decks/subcmos2014/README.md` as the
+Use the existing process translation in `decks/rit_subcmos2014/README.md` as the
 recipe ledger. The document's 0.5 um is layout lambda; the drawn gate is 1 um.
 Mask coordinates are assumed, not reconstructed mask artwork. Preserve the
 specified species, energies, doses, and furnace budgets during engine debugging.
@@ -66,9 +66,9 @@ Read result JSON and logs rather than relying on old narrative status files.
 
 | Evidence | Established result | Limit |
 | --- | --- | --- |
-| `decks/subcmos2014/results/exposure_rebuilt/{nmos,pmos}/result.json` | Both pass through spacers on `native64_h7qfs_d8` | Resumed after LDD; not fresh full flows |
-| `decks/subcmos2014/results/implant_bounds/nmos/result.json` | Abort, return code -6, missing source/drain checkpoint on `native64_1nq7dojj` | Must minimize the command/mesh failure |
-| `decks/subcmos2014/results/implant_bounds/pmos/result.json` | Simulator exits 0 but drain polarity fails | B = 2.52e19, P = 1.80e20 cm^-3 at probe; not an accepted device |
+| `decks/rit_subcmos2014/results/exposure_rebuilt/{nmos,pmos}/result.json` | Both pass through spacers on `native64_h7qfs_d8` | Resumed after LDD; not fresh full flows |
+| `decks/rit_subcmos2014/results/implant_bounds/nmos/result.json` | Abort, return code -6, missing source/drain checkpoint on `native64_1nq7dojj` | Must minimize the command/mesh failure |
+| `decks/rit_subcmos2014/results/implant_bounds/pmos/result.json` | Simulator exits 0 but drain polarity fails | B = 2.52e19, P = 1.80e20 cm^-3 at probe; not an accepted device |
 | Recent implant quadrature and etch sanitizer tests | Focused tests pass | Not evidence for complete process correctness |
 | Current `geom/misc.c` area determinant edit | Translated double arithmetic proposed for interpolation cancellation | Latest edit still needs a matching build and regression verification |
 
@@ -95,7 +95,7 @@ Temporary debugging artifacts may disappear; archive useful ones immediately.
 
 ## Work package 1 — Reproducible failures and independent validation
 
-Primary files: `decks/subcmos2014/run.py`, `validate.py`,
+Primary files: `decks/rit_subcmos2014/run.py`, `validate.py`,
 `suprem4/tools/run_pmos_mesh_regression.py`, and `suprem4/tests/`.
 
 Deliverables:

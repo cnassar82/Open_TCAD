@@ -3,9 +3,9 @@
   "status": "diagnosis_and_standalone_reference_only",
   "first_failing_operation": "grid_sub CknMcLen -> rem_edg(12550) -> rem_pt(3796) -> kill_node(5102)",
   "reproducer": "tests/fixtures/rit_pmos_first_bad_removal/patch.json",
-  "trace": "decks/subcmos2014/results/sol_activation_causal_final",
-  "baseline": "decks/subcmos2014/results/sol_activation_baseline_01",
-  "rejected_preflight": "decks/subcmos2014/results/sol_activation_boundary_preflight",
+  "trace": "decks/rit_subcmos2014/results/sol_activation_causal_final",
+  "baseline": "decks/rit_subcmos2014/results/sol_activation_baseline_01",
+  "rejected_preflight": "decks/rit_subcmos2014/results/sol_activation_boundary_preflight",
   "build": {
     "path": "suprem4/build/native64_eyutfiqh/src/suprem4",
     "sha256": "ff7372b1a9ed4dfa5f7b3f405634bf622d308a2706ba5adca1ab3d7ecac6e9ae"

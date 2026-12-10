@@ -39,11 +39,11 @@ old `locos_mask` still fails with nonfinite oxidation velocities.
   sanitizer build `native64_70li8k7h` passes the plane and independent partition
   audits. This distinguishes silent construction corruption from a crash.
 * Persistent control and sanitizer results:
-  `decks/subcmos2014/results/astra_reflecting_{control,sanitized}/`.
+  `decks/rit_subcmos2014/results/astra_reflecting_{control,sanitized}/`.
 * Command-by-command traces:
-  `decks/subcmos2014/results/astra_locos_mask_{control,trace}/`.
+  `decks/rit_subcmos2014/results/astra_locos_mask_{control,trace}/`.
 * Longer clean-history continuation:
-  `decks/subcmos2014/results/astra_tangent_from_wells/pmos/`.
+  `decks/rit_subcmos2014/results/astra_tangent_from_wells/pmos/`.
   Its newly generated LOCOS mask and LOCOS checkpoints contain no nonzero
   near-origin side coordinates (the historical pair contained 1 and 13).
   Consult `result.json` for final process acceptance, not output presence.
@@ -63,7 +63,7 @@ supporting-line allowance. Only finite segment membership was corrected.
 
 The captured spacer replay passes independent geometry checks under strict
 ASan/UBSan on `native64_70li8k7h`, with leak detection disabled:
-`decks/subcmos2014/results/astra_finite_spacer_sanitized/`.
+`decks/rit_subcmos2014/results/astra_finite_spacer_sanitized/`.
 This bounded repair does not replace the upstream reflecting-boundary repair.
 
 Negative-control and focused-test logs are in

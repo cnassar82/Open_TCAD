@@ -16,7 +16,7 @@ See [geometry core](../core/README.md), [Gmsh remesher](../tools/gmsh_remesh_str
 - [ ] Try a replay from `annealed.str` with the applicable model state and `resist_top.dat` staged. A previous short replay timed out. Record the last command reached and its timing if it stalls again. Compare the resumed flow with a known-good deck run before accepting it as a report source.
 - [ ] Acceptance. Both NMOS and PMOS have a readable cross-section containing photoresist with the four intended openings. Return the checkpoint and log paths, deck and runtime identifiers, and the stage names so the report can show simulated resist alongside first metal.
 
-See [RIT NMOS deck](../../decks/subcmos2014/nmos.in), [RIT PMOS deck](../../decks/subcmos2014/pmos.in), [saved reference runs](../../decks/subcmos2014/results/m0_reference_20261122/results.json).
+See [RIT NMOS deck](../../decks/rit_subcmos2014/nmos.in), [RIT PMOS deck](../../decks/rit_subcmos2014/pmos.in), [saved reference runs](../../decks/rit_subcmos2014/results/m0_reference_20261122/results.json).
 
 ## 3. Make process-to-device regression repeatable
 

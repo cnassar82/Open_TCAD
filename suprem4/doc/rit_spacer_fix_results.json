@@ -228,7 +228,7 @@
         "build_manifest_sha256": "c6507ae146722b6573a99be306d5797f24d80c37fde4b870be7ae894aee6fe56"
       },
       "resumed_from": {
-        "folder": "decks/subcmos2014/results/exposure_rebuilt",
+        "folder": "decks/rit_subcmos2014/results/exposure_rebuilt",
         "after": "ldd"
       }
     },
@@ -249,7 +249,7 @@
         "build_manifest_sha256": "c6507ae146722b6573a99be306d5797f24d80c37fde4b870be7ae894aee6fe56"
       },
       "resumed_from": {
-        "folder": "decks/subcmos2014/results/exposure_rebuilt",
+        "folder": "decks/rit_subcmos2014/results/exposure_rebuilt",
         "after": "ldd"
       }
     }

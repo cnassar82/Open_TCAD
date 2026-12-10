@@ -101,7 +101,7 @@ the complete existing clipping suite under sanitizers.
 * `run_process_surface_regression.py`: planar cancellation, retained real
   films, restart, construction invalidation and sloped-film control.
 
-`decks/subcmos2014/validate.py` now requires actual oxide material in the gate
+`decks/rit_subcmos2014/validate.py` now requires actual oxide material in the gate
 gap and an oxide neighbor along **every downward-facing polysilicon boundary
 edge**, in addition to the five thickness probes. A regression explicitly
 places a void between probes to prevent a return to sampled-only acceptance.
@@ -111,9 +111,9 @@ Final metal checks also require four islands and contact to their conductors.
 
 Current ordinary candidate: `suprem4/build/native64_rxq2pnrb/src/suprem4`.
 Experiment root: `suprem4/experiments/directional_etch_20261117`.
-Fresh full-process run: `decks/subcmos2014/results/directional_final_fresh_20261117`.
+Fresh full-process run: `decks/rit_subcmos2014/results/directional_final_fresh_20261117`.
 Earlier intermediate restart comparison from previously saved annealed structures:
-`decks/subcmos2014/results/directional_cell_resume_20261117`.
+`decks/rit_subcmos2014/results/directional_cell_resume_20261117`.
 Current full electrical rerun starts only after fresh process audits pass:
 `suprem4/experiments/directional_etch_20261117/electrical`.
 
@@ -145,7 +145,7 @@ partition validity remain independently checked.
 ```sh
 SUPREM4_PROCESS_SURFACE=1 SUPREM4_DEPOSITION_GEOMETRY=domain \
 SUPREM4_MATERIAL_DOMAINS=oxide SUPREM4_MESH_PATCH_REMOVAL=1 \
-python3 decks/subcmos2014/run.py \
+python3 decks/rit_subcmos2014/run.py \
   --binary suprem4/build/native64_rxq2pnrb/src/suprem4 --through metal1
 ```
 

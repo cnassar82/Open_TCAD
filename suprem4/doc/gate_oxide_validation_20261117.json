@@ -22,7 +22,7 @@
     "SUPREM4_VERTICAL_CONSTRAINTS": null,
     "SUPREM4_PROCESS_SURFACE": "1"
   },
-  "fresh_results": "decks/subcmos2014/results/directional_final_fresh_20261117/results.json",
+  "fresh_results": "decks/rit_subcmos2014/results/directional_final_fresh_20261117/results.json",
   "bounded_checks": {
     "stack": {
       "passed": true,
@@ -59,7 +59,7 @@
   "old_on_on_clipping_source_fails_new_regression": true,
   "devices": {
     "nmos": {
-      "final_structure": "decks/subcmos2014/results/directional_final_fresh_20261117/nmos/metal1.str",
+      "final_structure": "decks/rit_subcmos2014/results/directional_final_fresh_20261117/nmos/metal1.str",
       "structure_sha256": "a9d4ceade0a1b2d814778850a6ba10d2cff04423b593846e50ea3cc0f010dc9f",
       "final_checks": {
         "gate_length_um": 1.0000000474974513,
@@ -121,7 +121,7 @@
       ]
     },
     "pmos": {
-      "final_structure": "decks/subcmos2014/results/directional_final_fresh_20261117/pmos/metal1.str",
+      "final_structure": "decks/rit_subcmos2014/results/directional_final_fresh_20261117/pmos/metal1.str",
       "structure_sha256": "13b1522880bafc32c8bf7f635188227cfa6048295c6e138a064d3283f6bc3769",
       "final_checks": {
         "gate_length_um": 1.0000000474974513,

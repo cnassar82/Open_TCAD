@@ -4,7 +4,7 @@ import argparse,hashlib,json,math,os,re,subprocess,sys,time
 from pathlib import Path
 import numpy as np
 root=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(root/'decks/subcmos2014'))
+sys.path.insert(0,str(root/'decks/rit_subcmos2014'))
 from validate import read
 
 def cut(mesh,x,material,species):

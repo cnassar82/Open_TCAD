@@ -34,7 +34,7 @@ underlying oxide. These regions share material nodes and use the same current
 material-global physics. Their region-number boundaries nevertheless constrain
 the mesh as if they were physical interfaces.
 
-In `decks/subcmos2014/results/live_interface_fresh/pmos/spacers.str`, region 15
+In `decks/rit_subcmos2014/results/live_interface_fresh/pmos/spacers.str`, region 15
 has 61 triangles, area approximately 4.105e-7 um², and minimum dimensionless
 quality approximately 1.64e-7. These slivers precede implantation and activation.
 In a captured later state, improving flips for three bad oxide triangles cross
@@ -55,7 +55,7 @@ sliver. The first captured example has determinant 7.47877e-19 cm² before
 motion, 7.47882e-19 under continuous motion, and -6.59892e-19 after rounding.
 `mesh_trial_move` therefore checks the actual rounded candidate before mutation.
 This is necessary validity checking, not a cure for artificial constraints.
-Trace artifacts are in `decks/subcmos2014/results/sol_motion_trace/`.
+Trace artifacts are in `decks/rit_subcmos2014/results/sol_motion_trace/`.
 
 ## Applying CAD and meshing principles
 
@@ -104,7 +104,7 @@ The diagnostic script `suprem4/experiments/material_domain_20261115/coalesce.py`
 changes only region labels/records in the archived source/drain structure. It
 asserts that material geometry, connectivity and every field token remain
 unchanged. The report is
-`decks/subcmos2014/results/sol_material_domain_input_report.json`.
+`decks/rit_subcmos2014/results/sol_material_domain_input_report.json`.
 This changed-input experiment is causal evidence, not production acceptance.
 
 | Run | Result |
@@ -140,7 +140,7 @@ are infinite at silicon node 6985 because its assembled control-volume area is
 negative infinity; the initial concentrations are finite. At the next failing
 BDF stage another nodal area is positive infinity. This is not evidence that
 Newton damping is the remedy. See
-`decks/subcmos2014/results/sol_domain_residual_trace/pmos/suprem4.log`.
+`decks/rit_subcmos2014/results/sol_domain_residual_trace/pmos/suprem4.log`.
 
 The old `chp_fix` derives angle denominators by subtracting squared side lengths.
 In valid high-aspect-ratio triangle 6448 from the failed checkpoint, cancellation
@@ -285,7 +285,7 @@ an overly strict angle tolerance or a misleading panic export.
 The full before-state is captured in `tests/fixtures/rit_pmos_ild_boundary/`.
 `run_rit_locos_strip.py --case pmos_ild_boundary` reproduces the failure. The
 crossing endpoints and audit are in
-`decks/subcmos2014/results/sol_stable_weights_ild_boundary/`. The attempted
+`decks/rit_subcmos2014/results/sol_stable_weights_ild_boundary/`. The attempted
 post-activation finish correctly reports FAIL (14/16 checkpoints).
 
 The next deposition design must treat the offset as a planar arrangement:
@@ -368,10 +368,10 @@ From the repository root:
 
 ```sh
 SUPREM4_MATERIAL_DOMAINS=oxide SUPREM4_MESH_PATCH_REMOVAL=1 \
-python3 decks/subcmos2014/run.py \
+python3 decks/rit_subcmos2014/run.py \
   --binary suprem4/build/native64_n0paar46/src/suprem4 \
   --devices pmos --through annealed \
-  --resume decks/subcmos2014/results/live_interface_fresh --after source_drain \
+  --resume decks/rit_subcmos2014/results/live_interface_fresh --after source_drain \
   --output /tmp/rit_domain_activation_new --timeout 900 --jobs 1
 ```
 
