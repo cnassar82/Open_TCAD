@@ -85,6 +85,13 @@ class SizeField {
     double enforce_point_budget(double max_points);
     double hmin() const { return hmin_; }
     double hmax() const { return hmax_; }
+    // Inside the mesh's own triangles the sizes are not clamped to hmax (hmax stays the value
+    // outside them).  The Lagrangian update measures a mesh against its own reference: a tensor
+    // grid's 2 um x 20 nm cells are their own target, and clamping their 2 um edges to hmax split
+    // every interface edge, and the Delaunay triangulation then fanned each new surface point
+    // to nodes a micron deep (2026-12-10, NPN emitter: junction depth 0.25 -> 0.25-1.1 um in
+    // one 750 C step).
+    void uncap() { capped_ = false; }
 
   private:
     double estimate_points_for(const std::vector<double> &sz) const;
@@ -94,6 +101,7 @@ class SizeField {
     std::vector<double> finest_;   // per point: area-weighted smallest altitude
     Mode mode_;
     double scale_, hmin_, hmax_;
+    bool capped_ = true;
     int material_ = -1;
 };
 

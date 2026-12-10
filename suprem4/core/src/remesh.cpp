@@ -1611,6 +1611,9 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
             f.fine = std::make_unique<SizeField>(reference, SizeField::FINEST, o.scale, o.hmin, o.hmax, mat);
             f.area = std::make_unique<SizeField>(reference, SizeField::AREA, o.scale, o.hmin, o.hmax, mat);
             f.longest = std::make_unique<SizeField>(reference, SizeField::LONGEST, o.scale, o.hmin, o.hmax, mat);
+            f.fine->uncap();   // the reference's own sizes are the target (hmax: outside it only)
+            f.area->uncap();
+            f.longest->uncap();
             f.area->adapt_to_solution(o.solution_decades);
             f.area->adapt_to_potential(o.device_dpsi);
         }

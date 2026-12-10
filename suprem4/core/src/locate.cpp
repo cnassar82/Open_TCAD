@@ -631,7 +631,7 @@ double SizeField::operator()(const Point &p) const
     if (t < 0) return hmax_;
     double h = 0;
     for (int k = 0; k < 3; ++k) h += b[k] * size_[m_.triangle[t].v[k]];
-    return std::clamp(scale_ * h, hmin_, hmax_);
+    return capped_ ? std::clamp(scale_ * h, hmin_, hmax_) : std::max(scale_ * h, hmin_);
 }
 
 }  // namespace suprem_core

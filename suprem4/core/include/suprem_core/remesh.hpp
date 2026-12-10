@@ -119,10 +119,14 @@ struct UpdateOptions {
     double long_edge = 1.5;        // x longest: chain segments longer than this are subdivided
     double grow = 2.5;             // x reference area: larger triangles get a point
     int rounds = 8;                // interior insertion rounds
-    double scale = 1.0, hmin = kResolutionUm, hmax = 0.5;   // size fields (um; hmin: 2026-12-02, audit C8, was 2 A)
+    double scale = 1.0, hmin = kResolutionUm, hmax = 0.5;   // size fields (um; hmin: 2026-12-02, audit C8, was 2 A; hmax: only outside the reference, 2026-12-10)
     double solution_decades = 0;   // area field: dopant adaptation as in WP3 (0: off)
     double device_dpsi = 0;        // > 0: refine silicon to this equilibrium-potential step per element (V; device export)
-    double encroach_angle = 91;    // deg: prevention rules (reject_encroaching); the pass uses conform_angle
+    // deg: prevention rules (reject_encroaching); the pass uses conform_angle.  Stricter than the
+    // pass (2026-12-10): at 91 a point between 90.5 and 91 deg (a diagonal's midpoint, on the
+    // Thales circle of the edge below it) was inserted and the pass then split that edge, an
+    // interface vertex the silicon tensor grid below fanned to nodes a micron deep.
+    double encroach_angle = 89.5;
     double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     bool float_cm_grid = false;    // inserted points on SUPREM's float cm grid
     bool timing = false;           // stage times as notes
