@@ -20,6 +20,8 @@
 #include "material.h"
 #include "diffuse.h"
 
+extern double predep_gas_transport(int, int, int, double);
+
 /*definitions for impurity constants as a function of material*/
 		/*pre exp constant with neutral V*/
 #define Dix0(M)	impur[As].constant[M][1][IS_IMPLANTED(As)]
@@ -335,6 +337,7 @@ struct bound_str *bval;
     /*calculate the transport terms*/
     m = Seg0(mat0,mat1) * exp ( - SegE(mat0, mat1) / (kb * temp) );
     h = sqrt( m ) * Trn0(mat0,mat1) * exp ( - TrnE(mat0, mat1) / (kb * temp) );
+    h = predep_gas_transport( As, mat0, mat1, h );   /* fixed surface during a predeposition */
     /* a pair of materials with no segregation data (Seg.0 = 0, e.g. TiSi2 against the
      * gas) has no transport across it; the terms below divide by m (2026-11-29) */
     if ( !(m > 0.0) || !(h > 0.0) ) return(0);

@@ -288,12 +288,16 @@ int diffuse( char *par, struct par_str *param )
 	}
     }
 
+    static int prev_oxidizing = 0;   /* whether the previous diffuse step oxidized */
     /*if we are oxidizing the wafer, drop down a initial layer to work on*/
     fprintf(stderr, "[DIAG] diffuse: gas_type=%d cont=%d oxidizing=%d\n",
             gas_type, cont, oxidizing);
     if ( oxidizing ) {
 
-	if (!cont) {
+	/* A step that continues an inert one (N2 push, then O2 ... continue) still needs the starting
+	 * oxide: only a step continuing an oxidizing step keeps the film it is growing (2026-12-10;
+	 * before, `dryo2 continue` after nitrogen grew no oxide at all). */
+	if (!cont || !prev_oxidizing) {
 	    /* Reset the 1d thickness. */
 	    t1d = tinit;
 
@@ -382,6 +386,7 @@ int diffuse( char *par, struct par_str *param )
 	    }
 	}
     }
+    prev_oxidizing = oxidizing;
 
     if ( is_specified( param, "gold.surf" ) ) {
 	cs = get_float( param, "gold.surf" );

@@ -58,6 +58,7 @@ static double rezone_loss_step(float temp);
  *  Original:	MEL	12/84						*
  *									*
  ************************************************************************/
+extern void predep_solid_update(double temp);
 static void ramp_track_defects(float old_temp, float new_temp)
 {
     int k, i, m, imps[2] = { I, V };
@@ -219,6 +220,7 @@ int cont;
 	} else {
 	    cur_temp = temp;
 	}
+	predep_solid_update( cur_temp );   /* a solid source follows the temperature */
 
 	/*Print some sort of header for the timestep*/
 	if (verbose >= V_NORMAL)
@@ -265,6 +267,7 @@ int cont;
 	    cur_temp = (float)(temp + dTdt * (t + 0.5 * del_df));
 	    ramp_track_defects( prev_cur, cur_temp );
 	    last_temp = cur_temp;
+	    predep_solid_update( cur_temp );
 	}
 
 	/*solve the time step and get the increase*/

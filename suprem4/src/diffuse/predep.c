@@ -27,11 +27,42 @@
  *  Original:	MEL	6/85						*
  *									*
  ************************************************************************/
+static int solid_imp = -1;   /* the dopant of a solid-source predeposition in progress, else -1 */
+static int predep_imp = -1;  /* the dopant of any predeposition step in progress (gas.conc or solid.sol) */
+
+/* Transport across a gas interface during a dopant predeposition: the dopant sources these model
+ * (planar BN / SiP2O7 sources, doped-glass and POCl3/BBr3 sources) hold the surface at a fixed
+ * concentration, so the gas boundary is made fast (1e-3 cm/s, some 1e4 times D/dx at the surface):
+ * the surface then sits at gas.conc (Seg = 1), not at the small flux modelrc's Trn allows (boron
+ * 2e-9 cm/s at 950 C). Out-diffusion in every other ambient keeps the modelrc transport (2026-12-10). */
+double predep_gas_transport(int imp, int mat0, int mat1, double h)
+{
+    if (predep_imp >= 0 && imp == predep_imp && (mat0 == GAS || mat1 == GAS)) return 1e-3;
+    return h;
+}
+extern double B_solid_sol(double), P_solid_sol(double);
+
+/* Reset the gas concentration of a solid-source predeposition to the solid solubility at temp (K):
+ * called by solve_time at the start of every time step, so a ramped deposition (800 -> 950 C at
+ * 5 C/min) deposits at the solubility of the moment. Nothing to do for other ambients. */
+void predep_solid_update(double temp)
+{
+    int ie;
+    double conc;
+    if (solid_imp < 0) return;
+    conc = (solid_imp == B) ? B_solid_sol(temp) : P_solid_sol(temp);
+    for(ie = 0; ie < np; ie++)
+	if ( is_surf(ie) )
+	    set_sol_nd( node_mat(nd_pt(ie,0), GAS), imptosol[solid_imp], conc );
+}
+
 predep( )
 { 
     float conc , Oss();
     int i, j, ie;
     int imp, impa;
+
+    solid_imp = predep_imp = -1;   /* set again below only by a predeposition step */
 
     /* clear all gas concentrations */
     for( i = 0; i < nn; i++ )
@@ -78,11 +109,25 @@ predep( )
     else
 	conc = gas_conc;
 
+    /* Solid source (diffuse ... solid.sol, gas_conc < 0): the gas holds the dopant at its solid
+     * solubility in silicon, so with Seg = 1 against the gas the silicon surface sits at solid
+     * solubility, as in SUPREM-III's solidsol (BN and SiP2O7 planar sources, RIT 1991 NPN). The
+     * value follows the temperature: predep_solid_update() resets it every time step (2026-12-10). */
+    if (conc < 0.0 && imp != H2O && imp != O2) {
+	if (imp != B && imp != P) {
+	    fprintf(stderr, "diffuse: solid.sol is available for boron and phosphorus only\n");
+	    return;
+	}
+	solid_imp = imp;
+	conc = (imp == B) ? B_solid_sol(1273.0) : P_solid_sol(1273.0);   /* reset per step */
+    }
+
     /*make sure selected impurity is in (and complementary ones out)*/
     if (imp == H2O) lose_impurity( O2);
     if (imp == O2)  lose_impurity( H2O);
 
     add_impurity( imp, 1.0, -1);
+    if (imp != H2O && imp != O2) predep_imp = imp;
 
     /*initialize the active concentration*/
     switch(imp) {

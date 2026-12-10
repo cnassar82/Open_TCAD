@@ -38,6 +38,8 @@
 #define Trn0(M1, M2) 	impur[B].seg[TRN0][M1][M2]
 #define TrnE(M1, M2) 	impur[B].seg[TRNE][M1][M2]
 
+extern double predep_gas_transport(int, int, int, double);
+
 /*solid solubility data*/
 static double Bsolid[2][100];
 static int Bssmax;
@@ -226,6 +228,7 @@ struct bound_str *bval;
     /*calculate the transport terms*/
     m = Seg0(mat0,mat1) * exp ( - SegE(mat0, mat1) / (kb * temp) );
     h = sqrt( m ) * Trn0(mat0,mat1) * exp ( - TrnE(mat0, mat1) / (kb * temp) );
+    h = predep_gas_transport( B, mat0, mat1, h );   /* fixed surface during a predeposition */
     /* a pair of materials with no segregation data (Seg.0 = 0, e.g. TiSi2 against the
      * gas) has no transport across it; the terms below divide by m (2026-11-29) */
     if ( !(m > 0.0) || !(h > 0.0) ) return(0);
@@ -299,6 +302,34 @@ double *noni;
 
 
 
+/* Solid solubility of the dopant in silicon at temp (K), from the ss.temp/ss.conc table; also the
+ * surface concentration of a solid-source predeposition (diffuse ... solid.sol, predep.c). */
+double B_solid_sol(double temp)
+{
+    int i, j;
+    double tmp, Bss;
+    for(i = 0; (i < Bssmax) && (Bsolid[0][i] < temp); i++);
+
+    /*if we are at the low end*/
+    if ( i == 0 ) {
+	tmp = (temp - Bsolid[0][0]) / (Bsolid[0][1] - Bsolid[0][0]);
+	/* below the table: geometric (linear in log), so the solubility stays positive (2026-11-29) */
+	Bss = (Bsolid[1][0] > 0 && Bsolid[1][1] > 0) ? Bsolid[1][0] * pow(Bsolid[1][1] / Bsolid[1][0], tmp)
+	     : tmp * (Bsolid[1][1] - Bsolid[1][0]) + Bsolid[1][0];
+    }
+    else if ( i == Bssmax ) {
+	j = Bssmax - 1;
+	tmp = (temp - Bsolid[0][j]) / (Bsolid[0][j-1] - Bsolid[0][j]);
+	Bss = (Bsolid[1][j] > 0 && Bsolid[1][j-1] > 0) ? Bsolid[1][j] * pow(Bsolid[1][j-1] / Bsolid[1][j], tmp)
+	     : tmp * (Bsolid[1][j-1] - Bsolid[1][j]) + Bsolid[1][j];
+    }
+    else {
+	tmp = (temp - Bsolid[0][i-1]) / (Bsolid[0][i] - Bsolid[0][i-1]);
+	Bss = tmp * (Bsolid[1][i] - Bsolid[1][i-1]) + Bsolid[1][i-1];
+    }
+    return Bss;
+}
+
 /************************************************************************
  *									*
  *	Bactive( conc, ans, temp ) - This routine calculates the 	*
@@ -327,25 +358,7 @@ double *noni;
     double Bss;
 
     /*compute the solid solubility at this temperature*/
-    for(i = 0; (i < Bssmax) && (Bsolid[0][i] < temp); i++);
-
-    /*if we are at the low end*/
-    if ( i == 0 ) {
-	tmp = (temp - Bsolid[0][0]) / (Bsolid[0][1] - Bsolid[0][0]);
-	/* below the table: geometric (linear in log), so the solubility stays positive (2026-11-29) */
-	Bss = (Bsolid[1][0] > 0 && Bsolid[1][1] > 0) ? Bsolid[1][0] * pow(Bsolid[1][1] / Bsolid[1][0], tmp)
-	     : tmp * (Bsolid[1][1] - Bsolid[1][0]) + Bsolid[1][0];
-    }
-    else if ( i == Bssmax ) {
-	j = Bssmax - 1;
-	tmp = (temp - Bsolid[0][j]) / (Bsolid[0][j-1] - Bsolid[0][j]);
-	Bss = (Bsolid[1][j] > 0 && Bsolid[1][j-1] > 0) ? Bsolid[1][j] * pow(Bsolid[1][j-1] / Bsolid[1][j], tmp)
-	     : tmp * (Bsolid[1][j-1] - Bsolid[1][j]) + Bsolid[1][j];
-    }
-    else {
-	tmp = (temp - Bsolid[0][i-1]) / (Bsolid[0][i] - Bsolid[0][i-1]);
-	Bss = tmp * (Bsolid[1][i] - Bsolid[1][i-1]) + Bsolid[1][i-1];
-    }
+    Bss = B_solid_sol(temp);
 
     f = 1.0;
     p = Bss * (1.0 - b); 

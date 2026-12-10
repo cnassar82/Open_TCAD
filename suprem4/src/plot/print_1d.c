@@ -88,6 +88,18 @@ struct par_str *param;
     if ( is_specified( param, "layers" )  && get_bool( param, "layers" ) ) {
 	layers = TRUE;
     }
+    /* A layer print integrates down a vertical cut: in 2D it needs x.value (2026-12-10; without it
+     * the card fell through to a boundary print with no material and read data[-1]). */
+    if ( layers && mode == TWOD && ptype != XSEC ) {
+	fprintf(stderr, "print.1d layers needs x.value= (the vertical cut to integrate) in 2D\n");
+	free(data);
+	return( -1 );
+    }
+    if ( ptype == BND && mat1 < 0 ) {
+	fprintf(stderr, "print.1d needs x.value=, y.value=, or a material (and an interface) to print along\n");
+	free(data);
+	return( -1 );
+    }
 
     /*
      * --- Collect the data --------------------
@@ -96,6 +108,12 @@ struct par_str *param;
 	count = do_1d( ptype, x, data , mat1, mat2, byarc);
     else
 	count = do_1d( ptype, y, data , mat1, mat2, byarc);
+
+    if ( count <= 0 ) {
+	fprintf(stderr, "print.1d: the cut crosses no mesh (check x.value / y.value)\n");
+	free(data);
+	return( -1 );
+    }
 
     /*
      * --- Decide on bounds: start with the device limits
