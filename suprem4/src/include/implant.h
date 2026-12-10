@@ -48,6 +48,7 @@ struct surf_info {
 
 /*define ions which are not also impurities*/
 #define BF2 	-1
+#define FLUORINE -2	/* damage only (pre-amorphization); no fluorine species is kept (2026-12-09) */
 
 /*is there a manual overide value set for the implant*/
 int override;
@@ -101,6 +102,13 @@ EXTERN int imp_comp;            /* component being set up: 0 or 1 */
 EXTERN double imp_tilt_deg;     /* implant angle (tilt), degrees */
 EXTERN double imp_rot_deg;      /* wafer rotation (twist), degrees */
 EXTERN double imp_dose_now;     /* implant dose, cm-2 */
+/* implant damage (imp_damage.c, 2026-12-09): with imp_damage_mode set, setprs gives the moments of
+ * the Kinchin-Pease vacancy profile (sup4gs.dam) instead of the ion's range */
+EXTERN int imp_damage_mode;
+extern int dam_lookup(int ion, int mat, double e, double *vac, double *rp, double *sig, double *gam,
+                      double *beta, double *lat);
+extern double dam_eff(int ion);
+extern const char *dam_table_name(void);
 EXTERN int override2;           /* deck gives both components + ratio */
 EXTERN double Rp2, delRp2, Rgam2, Rkurt2, Rratio;
 

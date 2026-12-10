@@ -286,6 +286,7 @@ struct par_str *param;
     if (chosen ("gaas")) mater = GaAs;
     if (chosen ("titanium")) mater = Ti;
     if (chosen ("tisi2")) mater = TiSi2;
+    if (chosen ("molybdenum")) mater = Mo;
 
     thick = 1e-4 * get_float( param, "thick");
     ndiv = get_int( param, "divisions");
@@ -307,7 +308,7 @@ struct par_str *param;
             int nl = string_offset(sfile, &ln), ns = find_surf(&sf), i, j;
             const char *name = mater == Si ? "silicon" : mater == SiO2 ? "oxide" : mater == SiNi ? "nitride" :
                                mater == Poly ? "poly" : mater == OxNi ? "oxynitride" : mater == PhRs ? "photoresist" :
-                               mater == Al ? "aluminum" : mater == GaAs ? "gaas" : mater == Ti ? "titanium" : mater == TiSi2 ? "tisi2" : NULL;
+                               mater == Al ? "aluminum" : mater == GaAs ? "gaas" : mater == Ti ? "titanium" : mater == TiSi2 ? "tisi2" : mater == Mo ? "molybdenum" : NULL;
             if (name && nl >= 2 && ns >= 1) {
                 double need = 0, top = 1e30, x, yl, t;
                 char cmd[256];

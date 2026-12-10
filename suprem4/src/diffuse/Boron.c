@@ -432,6 +432,7 @@ struct par_str *param;
     if ( get_bool( param, "gaas" ) )	mat = GaAs;
     if ( get_bool( param, "titanium" ) )	mat = Ti;
     if ( get_bool( param, "tisi2" ) )	mat = TiSi2;
+    if ( get_bool( param, "molybdenum" ) )	mat = Mo;
 
     /*fetch the values for each constant in this material*/
     i = 0; j = 1;
@@ -472,6 +473,7 @@ struct par_str *param;
 	if ( is_specified( param, "act.tau.0" ) ) act_tau0[B] = get_float( param, "act.tau.0" );
 	if ( is_specified( param, "act.tau.E" ) ) act_tauE[B] = get_float( param, "act.tau.E" );
 	if ( is_specified( param, "act.thresh" ) ) act_thresh[B] = get_float( param, "act.thresh" );
+	{ extern double spe_max[]; if ( is_specified( param, "spe.max" ) ) spe_max[B] = get_float( param, "spe.max" ); }
     }
     /* electrically active limit in poly (diffuse/active.c poly_activation) */
     if ( is_specified( param, "act.poly" ) ) {
@@ -529,6 +531,7 @@ struct par_str *param;
     if ( Listed( "/gaas" ) )	mat2 = GaAs;
     if ( Listed( "/titanium" ) )	mat2 = Ti;
     if ( Listed( "/tisi2" ) )	mat2 = TiSi2;
+    if ( Listed( "/molybdenum" ) )	mat2 = Mo;
     
     if (mat2 != -1) {
 	if (is_specified(param, "Seg.0")) {

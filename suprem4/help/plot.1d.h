@@ -61,6 +61,8 @@ PARAMETERS
         Boolean option under `mat1`.
     tisi2              boolean  [mat1] [NEW]
         Boolean option under `mat1`.
+    molybdenum         boolean  [mat1] [NEW]
+        Boolean option under `mat1`.
     mat2               switch   (default=1)
         use mat1 /mat2
     /notselected       boolean  [mat2]
@@ -92,6 +94,8 @@ PARAMETERS
     /titanium          boolean  [mat2] [NEW]
         Boolean option under `mat2`.
     /tisi2             boolean  [mat2] [NEW]
+        Boolean option under `mat2`.
+    /molybdenum        boolean  [mat2] [NEW]
         Boolean option under `mat2`.
     /code              integer 
         boundaries that are none of the above

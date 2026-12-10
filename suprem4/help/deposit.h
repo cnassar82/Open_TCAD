@@ -27,6 +27,8 @@ PARAMETERS
         Boolean option under `material`.
     tisi2              boolean  [material] [NEW]
         Boolean option under `material`.
+    molybdenum         boolean  [material] [NEW]
+        Boolean option under `material`.
     impurity           switch   (default=1)
         impurity type of doping in material, if any
     none               boolean  [impurity]

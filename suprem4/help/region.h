@@ -31,3 +31,9 @@ PARAMETERS
         Select aluminum material.
     gaas               boolean  (default=f) [mater]
         Select gallium arsenide material.
+    titanium           boolean  (default=f) [mater] [NEW]
+        Boolean option under `mater`.
+    tisi2              boolean  (default=f) [mater] [NEW]
+        Boolean option under `mater`.
+    molybdenum         boolean  (default=f) [mater] [NEW]
+        Boolean option under `mater`.

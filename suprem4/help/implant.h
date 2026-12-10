@@ -45,6 +45,8 @@ PARAMETERS
         Select carbon impurity.
     generic            boolean  [impurity]
         Boolean option under `impurity`.
+    fluorine           boolean  [impurity] [NEW]
+        Boolean option under `impurity`.
     plus.n             float    [NEW]
         excess interstitials per implanted ion (0: none)
     i311.thr           float    [NEW]
@@ -53,6 +55,8 @@ PARAMETERS
         Calculate damage profiles
     max.damage         float    (default=1.0e22)
         Maximum damage
+    dam.factor         float    [NEW]
+        scale of the implant damage (default 1)
     model              switch   (default=1)
         distribution function
     gauss              boolean  [model]
@@ -83,3 +87,5 @@ PARAMETERS
         Angle from vertical
     rotation           float    (default=0.0) [NEW]
         Wafer rotation, degrees
+    mult.rot           integer  (default=1) [NEW]
+        Number of symmetric wafer rotations

@@ -15,6 +15,9 @@ int imp_comp, imp_dual, override2;
 double imp_tilt_deg, imp_rot_deg, imp_dose_now, Rp2, delRp2, Rgam2, Rkurt2, Rratio;
 int dual_lookup(int ion, double energy, double dose, double tilt, double rot, struct dual_rec *d) { assert(0); return -1; }
 int imp_tilt_factors(int ion, int mat, double energy, double tilt_deg, struct tilt_factors *f) { return -1; }
+/* implant damage (amorphization): off here */
+int imp_damage_mode;
+int dam_lookup(int ion, int mat, double e, double *vac, double *rp, double *sig, double *gam, double *beta, double *lat) { assert(0); return -1; }
 int fgtmom(), setprs();
 /* Mapping tests use Gaussian constants; integration is tested by process decks. */
 int qpgauss(double dx, struct imp_info *info) { return 0; }

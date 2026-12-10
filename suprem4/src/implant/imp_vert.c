@@ -35,7 +35,7 @@ double imp_vert(depth, dat)
 double	depth ;
 struct imp_info	*dat;
 {
-    double val;
+    double val = 0.0;   /* imp_model neither PEARS nor GAUSS: no profile (it was left unset) */
 
     if ( imp_model == PEARS ) {
 	if ( depth < dat->maxz ) {

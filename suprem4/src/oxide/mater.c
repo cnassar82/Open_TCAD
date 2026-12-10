@@ -70,6 +70,13 @@ struct par_str *param;
 
 
     fetch("intrin.sig", IntStress[mat], 1.0, 0.0);
+    if ( mat == Si ) {   /* amorphization / SPER (diffuse/sper.c) */
+	extern double amorph_thr, sper_v0, sper_E, sper_lat;
+	fetch("amorph.thr", amorph_thr, 1.0, 0.0);
+	fetch("sper.v0", sper_v0, 1.0, 0.0);
+	fetch("sper.E", sper_E, 1.0, 0.0);
+	fetch("sper.lat", sper_lat, 1.0, 0.0);
+    }
     if ( is_specified( param, "lcte") ) {
 	 char *s = get_string( param, "lcte");
 	 if (atherm[ mat] != 0) free( atherm[ mat]);

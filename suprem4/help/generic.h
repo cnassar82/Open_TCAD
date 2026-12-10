@@ -65,6 +65,8 @@ PARAMETERS
         Boolean option under `material`.
     tisi2              boolean  [material] [NEW]
         Boolean option under `material`.
+    molybdenum         boolean  [material] [NEW]
+        Boolean option under `material`.
     mater              switch   (default=2)
         second material switch for segregation coefficients
     /silicon           boolean  [mater]
@@ -84,6 +86,8 @@ PARAMETERS
     /titanium          boolean  [mater] [NEW]
         Boolean option under `mater`.
     /tisi2             boolean  [mater] [NEW]
+        Boolean option under `mater`.
+    /molybdenum        boolean  [mater] [NEW]
         Boolean option under `mater`.
     Seg.0              float    (default=1.0)
         Pre-exponential constant for Segregation

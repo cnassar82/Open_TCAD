@@ -24,13 +24,13 @@
 /*some global generally used sizes of arrays and structures*/
 
 /*the maximum number of different materials that may be present*/
-#define MAXMAT 12
+#define MAXMAT 13   /* 12 materials (Mo = 11) + a NULL end of MatNames (check/lexical.c) */
 
 /*the maximum number of regions > MAXMAT*/
 #define MAXREG 100
 
 /*define the number of impurities*/
-#define MAXIMP 50
+#define MAXIMP 51	/* 0..50 (DAM = 50, 2026-12-09) */
 
 /*a useful boltzmann constant value*/
 #define KB  8.61738e-5

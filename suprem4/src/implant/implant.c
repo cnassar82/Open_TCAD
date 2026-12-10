@@ -49,6 +49,87 @@ static double implant_total(int sol)
     return t;
 }
 
+/************************************************************************
+ *									*
+ *	implant_damage() - amorphization by the implant (2026-12-09).	*
+ *									*
+ *  Adds f x Kinchin-Pease vacancies (sup4gs.dam, imp_damage.c) to the	*
+ *  damage field DAM in silicon: the vacancy profile is implanted like	*
+ *  a dopant, with the damage moments of every material and the dose	*
+ *  x vacancies per ion (in silicon) x the room-temperature survival f	*
+ *  of the ion.  Silicon at or above amorph.thr (material card) is	*
+ *  amorphous: its dopant is inactive (stored active fields 0) until	*
+ *  solid-phase epitaxial regrowth (diffuse/sper.c).  Off with		*
+ *  amorph.thr = 0, for an ion the table lacks, or with dam.factor=0 on	*
+ *  the implant card (dam.factor scales f).  				*
+ *									*
+ ************************************************************************/
+/* amorphous silicon (DAM >= amorph.thr) holds its dopant inactive: stored active fields 0 */
+static void amorphous_inactive( void )
+{
+    extern double amorph_thr;
+    int i, q, ds = imptosol[DAM], imps[4];
+    imps[0] = Asa; imps[1] = Pa; imps[2] = Sba; imps[3] = Ba;
+    if ( ds < 0 || !(amorph_thr > 0.0) ) return;
+    for ( i = 0; i < nn; i++ )
+	if ( nd[i]->mater == Si && nd[i]->sol[ds] >= amorph_thr )
+	    for ( q = 0; q < 4; q++ ) if ( imptosol[imps[q]] != -1 ) nd[i]->sol[imptosol[imps[q]]] = 0.0;
+}
+
+static int implant_damage( struct par_str *param, int ion, double dose, double energy, double ang_in,
+			   double base_rot, int mult_rot, int required )
+{
+    extern double amorph_thr;
+    double vac, rp, sig, gam, beta, lat, eff, ddose, n_am = 0.0;
+    int r, i, k, ds, saved_dual = imp_dual, saved_over = override, saved_over2 = override2, rc = 0;
+    int saved_model = imp_model;
+    int lion = (ion == I) ? iSi : ion;
+
+    if ( !(dose > 0.0) ) return 0;
+    eff = dam_eff( lion );
+    if ( is_specified( param, "dam.factor" ) ) eff *= get_float( param, "dam.factor" );
+    if ( !(amorph_thr > 0.0) || !(eff > 0.0) ) {
+	if ( required ) fprintf(stderr, "WARNING: implant: damage-only implant with the amorphization model off: nothing done\n");
+	return 0;
+    }
+    if ( dam_lookup( lion, Si, energy, &vac, &rp, &sig, &gam, &beta, &lat ) != 0 ) {
+	if ( required ) {
+	    fprintf(stderr, "ERROR: implant: no damage data for this ion in %s\n", dam_table_name());
+	    return -1;
+	}
+	return 0;
+    }
+    if ( mult_rot < 1 ) mult_rot = 1;
+    if ( imptosol[DAM] == -1 ) add_impurity( DAM, 0.0, -1 );
+    ds = imptosol[DAM];
+    ddose = dose * vac * eff;
+    /* the damage profile is a Pearson of the table's moments; imp_model is otherwise set only by the
+     * implant's own path, which a damage-only implant (fluorine) skips: as the first implant of a run
+     * it left imp_vert() returning an unset value (NaN damage) */
+    imp_damage_mode = 1; imp_dual = 0; override = 0; override2 = 0; imp_model = PEARS;
+    for ( r = 0; r < mult_rot && rc == 0; r++ ) {
+	double rot_r = base_rot + r * (360.0 / (double)mult_rot);
+	double ang_r = (rot_r != 0.0) ? atan( tan(ang_in) * cos(rot_r * PI / 180.0) ) : ang_in;
+	imp_rot_deg = base_rot;
+	if ( do_implant( ion, ang_r, ddose / (double)mult_rot, energy, FALSE, ds, -1, -1 ) < 0 ) rc = -1;
+	for ( i = 0; i < np; i++ )
+	    for ( k = 0; k < mode; k++ ) pt[i]->cord[k] = pt[i]->cordo[k];
+    }
+    imp_damage_mode = 0; imp_dual = saved_dual; override = saved_over; override2 = saved_over2; imp_model = saved_model;
+    if ( rc < 0 ) {
+	fprintf(stderr, "ERROR: implant: damage profile failed (%s)\n", dam_table_name());
+	return -1;
+    }
+    /* damage is kept in silicon only */
+    for ( i = 0; i < nn; i++ ) {
+	if ( nd[i]->mater != Si ) nd[i]->sol[ds] = 0.0;
+	else if ( nd[i]->sol[ds] >= amorph_thr ) n_am += 1.0;
+    }
+    printf("Implant damage: %.4g vacancies/ion x survival %.3g (%s); %d silicon nodes amorphous (amorph.thr %.3g cm-3)\n",
+	   vac, eff, dam_table_name(), (int) n_am, amorph_thr);
+    return 0;
+}
+
 int implant( char * par, struct par_str *param )
 {
     register int i, j;
@@ -63,6 +144,14 @@ int implant( char * par, struct par_str *param )
 
     /*get the impurity number of the place to put the implant*/
     if (imp_select( param, &imp, &ion ) == -1) return(-1);
+    if ( ion == FLUORINE ) {   /* damage only */
+	double ang_f = is_specified( param, "angle" ) ? get_float( param, "angle" ) : 0.0;
+	imp_tilt_deg = fabs(ang_f);
+	imp_rot_deg = is_specified( param, "rotation" ) ? get_float( param, "rotation" ) : 0.0;
+	return implant_damage( param, ion, get_float( param, "dose" ), get_float( param, "energy" ),
+			       ang_f * PI / 180.0, imp_rot_deg,
+			       is_specified( param, "mult.rot" ) ? get_int( param, "mult.rot" ) : 1, 1 );
+    }
     sol = imptosol[imp];
 
     /*get the main descriptive values for the implant*/
@@ -260,6 +349,10 @@ int implant( char * par, struct par_str *param )
 	SET_FLAGS(impa, ACTIVE|IMPLANTED_IMP);
     }
 
+    /* implant damage: amorphization (2026-12-09) */
+    if ( implant_damage( param, ion, dose, energy, ang_in, base_rot, mult_rot, 0 ) < 0 ) return -1;
+    amorphous_inactive();
+
     /*clean up the malloc space*/
     return(0);
 }
@@ -329,6 +422,12 @@ int imp_select( struct par_str *param, int *imp, int *ion )
     }
     else if ( get_bool( param, "generic" ) ) {
 	*ion = *imp = iG;
+    }
+    else if ( get_bool( param, "fluorine" ) ) {
+	/* damage only (pre-amorphization implant): fluorine is not kept as a species */
+	*ion = FLUORINE;
+	*imp = -1;
+	return(0);
     }
 
     /*then add a new one*/

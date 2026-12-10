@@ -20,6 +20,16 @@ Each entry gives what it is used for and where; "local" means a copy is in
 | Parab et al. (1995–96): B, BF2 and As at 1–15 keV, 0–10° tilt | Data plan (not yet used) | `doc/dual_pearson.md` |
 | J. F. Ziegler, J. P. Biersack, M. D. Ziegler, SRIM-2013 / TRIM (srim.org) | Single-Pearson moments, lateral straggle, and the tilt table (TRIM at 0, 7, 10 and 30°) | `tools/srim_tables.py`, `data/sup4gs.tilt`, `tools/build_tilt_table.py` |
 
+## Amorphization and solid-phase epitaxial regrowth
+
+| Reference | Used for | Where |
+|---|---|---|
+| G. L. Olson, J. A. Roth, "Kinetics of solid phase crystallization in amorphous silicon", Mater. Sci. Rep. 3, 1–78 (1988) | Intrinsic Si(100) SPER velocity 3.07e8 cm/s × exp(−2.68 eV/kT) | `src/diffuse/sper.c`, `data/modelrc` (`sper.v0`, `sper.E`) |
+| K. S. Jones, S. Prussin, E. R. Weber, "A systematic analysis of defects in ion-implanted silicon", Appl. Phys. A 45, 1–34 (1988). Local: `jones1988.pdf` | Effective threshold damage density for amorphization at room temperature; dynamic annealing of light ions | `src/implant/imp_damage.c`, `tools/srim_tables.py` (`CRITICAL_DOSE`) |
+| Synopsys, Sentaurus Process User Guide (see below), implantation chapter | Amorphization threshold ≈ 25 % of the lattice density (1.15e22 cm⁻³) | `data/modelrc` (`amorph.thr`) |
+| R. D. Rettmann, "Development of low temperature oxidation for crystalline silicon thin film transistor applications", M.S. thesis, Rochester Institute of Technology (2011), open access at RIT Scholar Works (scholarworks.rit.edu/theses). Local: `development-of-low-temperature-oxidation-for-crystalline.pdf` | Silicon-on-glass TFT process traveler (Appendix A, Lot 28): implant energies, Mo, ILD and metal thicknesses not given in the dissertation below | `decks/siog_tft/` |
+| C. J. Nassar, "Compact modeling of thin-film silicon transistors fabricated on glass", Ph.D. dissertation, Rochester Institute of Technology (2011). Local: `nassar2011_compact_modeling_siog_dissertation.pdf` | SiOG device process (Section 1.2: 50 nm LPCVD gate oxide, 200 nm film, implants, 600 °C 2 h anneal); measured W/L = 24/12 µm accumulation PFET transfer and output curves (Figs. 4.12–4.14, vector-extracted); fixed charge at the silicon–glass interface (Ch. 4); fringing-field barrier lowering through the glass (Ch. 5) | `decks/siog_tft/` |
+
 ## Process simulators (manuals)
 
 | Reference | Used for | Where |

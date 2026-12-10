@@ -46,7 +46,8 @@ EXTERN float gas_conc;		/*gas conc of impurity, -1 for solid sol*/
 EXTERN char *MatNames[MAXMAT]
 #ifdef STATIC_ALLOCATION_TIME
     = {"/gas", "/oxide", "/nitride", "/silicon", "/poly", "/oxynitride",
-       "/aluminum", "/photoresist" , "/gaas", "/titanium", "/tisi2"}
+       "/aluminum", "/photoresist" , "/gaas", "/titanium", "/tisi2",
+       "/molybdenum"}
 #endif
 ;       
 
@@ -76,6 +77,9 @@ EXTERN char *BCNames[3]
  * no field terms (INSULATE below) */
 #define Ti	9
 #define TiSi2	10
+/*molybdenum (2026-12-09, gate metal of the SiOG TFT flow): a conductor, inert to
+ * dopants and point defects, rigid (modelrc) */
+#define Mo	11
 
 /*don't compute field terms in these*/
 #define INSULATE(A)	(((A) != Si) && ((A) != Poly) && ((A) != GaAs))

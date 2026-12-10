@@ -23,6 +23,7 @@ extern double erf(), erfc();
 #include <ctype.h>
 #include "global.h"
 #include "constant.h"
+#include <string.h>
 #include "dbaccess.h"
 #include "expr.h"
 #include "material.h"
@@ -66,6 +67,7 @@ int type;
     case YVEL :
     case T    :
     case I311 :
+    case DAM  :
     case Au   :
     case Sxx  :
     case Syy  :
@@ -618,6 +620,12 @@ struct tok_str *tok;
     else if (substring( "data", s)){
 	tok->type = VFN;
 	tok->value.ival = DATA;
+	return(0);
+    }
+    /* last, so no shorter prefix ('d', 'da') changes meaning (2026-12-09) */
+    else if (strlen(s) >= 3 && substring( "damage", s)){
+	tok->type = SOLVAL;
+	tok->value.ival = DAM;
 	return(0);
     }
 

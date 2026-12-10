@@ -409,6 +409,7 @@ diff_blocks()
 	case BCLI :
 	case PTRP :
 	case BTRP :
+	case DAM :
 	case T  :   for(j = 0; j < n_imp; j++) {
 			imp2 = soltoimp[j];
 			switch( imp2 ) {

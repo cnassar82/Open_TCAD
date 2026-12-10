@@ -485,6 +485,7 @@ rregion(par, param)
     if (chosen( "gaas")) mater = GaAs;
     if (chosen( "titanium")) mater = Ti;
     if (chosen( "tisi2")) mater = TiSi2;
+    if (chosen( "molybdenum")) mater = Mo;
     umattyp[ nur-1] = mater;
 
     return( 0);

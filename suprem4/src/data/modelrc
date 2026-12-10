@@ -1338,9 +1338,40 @@ vacancy	tisi2	D.0=0.0 D.E=0.0  Kr.0=0.0 Kr.E=0.0  Cstar.0=1.0 Cstar.E=0.0
 vacancy	tisi2	neu.0=1.0 neg.0=0.0 dneg.0=0.0 pos.0=0.0 dpos.0=0.0
 vacancy	tisi2	neu.E=0.0 neg.E=0.0 dneg.E=0.0 pos.E=0.0 dpos.E=0.0
 
+#molybdenum (2026-12-09): sputtered gate metal of the SiOG TFT flow (RIT/Corning).  A
+#conductor (no field terms), rigid, holds no dopant; no dopant transport across its
+#interfaces (no segregation data).  Elastic constants and expansion: bulk Mo (E = 329 GPa,
+#nu = 0.31, alpha = 4.8e-6 /K).
+material   molybdenum visc.0 = 1e30   visc.E=0  visc.x = 0.499
+material   molybdenum Young.m = 3.29e12 Poiss.r = 0.31
+material   molybdenum lcte=4.8e-6
+material   molybdenum Ni.0=1.0	Ni.Pow=0.0	Ni.E=0.0	eps=1.0
+boron		molybdenum	Dix.0=0.0	Dix.E=0.0
+boron		molybdenum	Dip.0=0.0	Dip.E=0.0
+phosphorus	molybdenum	Dix.0=0.0	Dix.E=0.0
+arsenic		molybdenum	Dix.0=0.0	Dix.E=0.0
+antimony	molybdenum	Dix.0=0.0	Dix.E=0.0
+interst	molybdenum	D.0=0.0 D.E=0.0  Kr.0=0.0 Kr.E=0.0  Cstar.0=1.0 Cstar.E=0.0
+interst	molybdenum	neu.0=1.0 neg.0=0.0 dneg.0=0.0 pos.0=0.0 dpos.0=0.0
+interst	molybdenum	neu.E=0.0 neg.E=0.0 dneg.E=0.0 pos.E=0.0 dpos.E=0.0
+interst	molybdenum	ktrap.0=0.0 ktrap.E=0.0
+vacancy	molybdenum	D.0=0.0 D.E=0.0  Kr.0=0.0 Kr.E=0.0  Cstar.0=1.0 Cstar.E=0.0
+vacancy	molybdenum	neu.0=1.0 neg.0=0.0 dneg.0=0.0 pos.0=0.0 dpos.0=0.0
+vacancy	molybdenum	neu.E=0.0 neg.E=0.0 dneg.E=0.0 pos.E=0.0 dpos.E=0.0
+
 #aluminum: the inert point-defect line nitride has (Cstar was 0; an anneal with
 #aluminum present failed)
 interst	aluminum	D.0=0.0 D.E=0.0  Kr.0=0.0 Kr.E=0.0  Cstar.0=1.0 Cstar.E=0.0
 vacancy	aluminum	D.0=0.0 D.E=0.0  Kr.0=0.0 Kr.E=0.0  Cstar.0=1.0 Cstar.E=0.0
+
+#implant amorphization and solid-phase epitaxial regrowth (implant/imp_damage.c, diffuse/sper.c, 2026-12-09):
+#amorphous above 1.15e22 surviving Kinchin-Pease vacancies (25 % of the lattice density); Olson & Roth 1988
+#intrinsic Si(100) velocity (about 1 nm/s at 600 C); slower lateral regrowth.  spe.max: the metastable active
+#concentration SPER leaves (typical SPE-activated levels: B ~3e20, P / As ~5e20)
+material silicon amorph.thr=1.15e22 sper.v0=3.07e8 sper.E=2.68 sper.lat=0.5
+phosphorus silicon spe.max=5e20
+arsenic    silicon spe.max=5e20
+antimony   silicon spe.max=5e20
+boron      silicon spe.max=3e20
 
 mode two.dim

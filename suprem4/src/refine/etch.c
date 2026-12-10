@@ -273,6 +273,7 @@ user_etch( par, param)
     if (CHOSEN ("gaas")) mater = GaAs;
     if (CHOSEN ("titanium")) mater = Ti;
     if (CHOSEN ("tisi2")) mater = TiSi2;
+    if (CHOSEN ("molybdenum")) mater = Mo;
 
     /*get the limits of the given material*/
     xmi = xma = cordinate(pt_nd(0),0);

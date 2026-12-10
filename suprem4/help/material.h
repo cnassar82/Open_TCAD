@@ -27,6 +27,8 @@ PARAMETERS
         Boolean option under `which`.
     tisi2              boolean  [which] [NEW]
         Boolean option under `which`.
+    molybdenum         boolean  [which] [NEW]
+        Boolean option under `which`.
     w2                 switch   (default=1)
         if oxide, one of wet/dry should be specified for viscosity
     wet                boolean  [w2]
@@ -55,6 +57,14 @@ PARAMETERS
         linear coefficient of thermal expansion, /K
     intrin.sig         float   
         intrinsic stress, dynes/cm2
+    amorph.thr         float    [NEW]
+        damage (surviving Kinchin-Pease vacancies) amorphizing silicon, cm-3 (0 = off)
+    sper.v0            float    [NEW]
+        SPER velocity prefactor, cm/s
+    sper.E             float    [NEW]
+        SPER activation energy, eV
+    sper.lat           float    [NEW]
+        lateral / vertical SPER velocity ratio
     type               switch   (default=1)
         GaAs activation model parameters
     p.type             boolean  [type]

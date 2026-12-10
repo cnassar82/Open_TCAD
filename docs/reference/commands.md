@@ -1,7 +1,7 @@
 # SUPREM-IV Command Reference
 
 Auto-generated from `suprem4/src/data/suprem.key` by `docs/tools/gen_command_ref.py`.
-Covers **47 commands** (2 new commands and 150 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
+Covers **47 commands** (2 new commands and 222 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
 
 > **Tip:** In Open TCAD Workbench, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
 
@@ -76,6 +76,7 @@ Configure antimony diffusivity, clustering, segregation, activation kinetics, an
 | `act.tau.0` `NEW` | `float` | — | activation time constant prefactor, s (0 = instant) |
 | `act.tau.E` `NEW` | `float` | — | activation energy of the time constant, eV |
 | `act.thresh` `NEW` | `float` | — | concentration activated at once, cm-3 |
+| `spe.max` `NEW` | `float` | — | active concentration left by solid-phase epitaxial regrowth of amorphous silicon (diffuse/sper.c) |
 | `act.poly` `NEW` | `float` | — | active limit in poly, cm-3 |
 | `material` | `switch` | `1` | material type |
 | `silicon` _(in `material`)_ | `boolean` | — | Select silicon material. |
@@ -87,6 +88,7 @@ Configure antimony diffusivity, clustering, segregation, activation kinetics, an
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -97,6 +99,7 @@ Configure antimony diffusivity, clustering, segregation, activation kinetics, an
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -126,6 +129,7 @@ Configure arsenic diffusivity, clustering, segregation, activation kinetics, and
 | `act.tau.0` `NEW` | `float` | — | activation time constant prefactor, s (0 = instant) |
 | `act.tau.E` `NEW` | `float` | — | activation energy of the time constant, eV |
 | `act.thresh` `NEW` | `float` | — | concentration activated at once, cm-3 |
+| `spe.max` `NEW` | `float` | — | active concentration left by solid-phase epitaxial regrowth of amorphous silicon (diffuse/sper.c) |
 | `act.poly` `NEW` | `float` | — | active limit in poly, cm-3 |
 | `material` | `switch` | `1` | material type |
 | `silicon` _(in `material`)_ | `boolean` | — | Select silicon material. |
@@ -137,6 +141,7 @@ Configure arsenic diffusivity, clustering, segregation, activation kinetics, and
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -147,6 +152,7 @@ Configure arsenic diffusivity, clustering, segregation, activation kinetics, and
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -183,6 +189,7 @@ Configure beryllium diffusion and segregation parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -193,6 +200,7 @@ Configure beryllium diffusion and segregation parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -226,7 +234,18 @@ Configure boron diffusivity, clustering, segregation, activation kinetics, and p
 | `act.tau.0` `NEW` | `float` | — | activation time constant prefactor, s (0 = instant) |
 | `act.tau.E` `NEW` | `float` | — | activation energy of the time constant, eV |
 | `act.thresh` `NEW` | `float` | — | concentration activated at once, cm-3 |
+| `spe.max` `NEW` | `float` | — | active concentration left by solid-phase epitaxial regrowth of amorphous silicon (diffuse/sper.c) |
 | `act.poly` `NEW` | `float` | — | active limit in poly, cm-3 |
+| `trap.max` `NEW` | `float` | — | interface trap sites for boron, cm-2 (0 = off) |
+| `trap.ch.0` `NEW` | `float` | — | half-filling boron concentration prefactor, cm-3 |
+| `trap.ch.E` `NEW` | `float` | — | half-filling concentration activation energy, eV |
+| `trap.k` `NEW` | `float` | — | trapping relaxation rate, 1/s (0 = local equilibrium) |
+| `trap.h.0` `NEW` | `float` | — | trapping transport coefficient prefactor, cm/s |
+| `trap.h.E` `NEW` | `float` | — | trapping transport coefficient activation, eV |
+| `trap.r.0` `NEW` | `float` | — | detrap/trap ratio prefactor |
+| `trap.r.E` `NEW` | `float` | — | detrap/trap ratio energy, eV, e/a = r.0 exp(+r.E/kT) |
+| `trap.cmax.0` `NEW` | `float` | — | solid solubility / interface CMax prefactor, cm-3 |
+| `trap.cmax.E` `NEW` | `float` | — | solid solubility / interface CMax activation, eV |
 | `material` | `switch` | `1` | material type |
 | `silicon` _(in `material`)_ | `boolean` | — | Select silicon material. |
 | `oxide` _(in `material`)_ | `boolean` | — | Select silicon dioxide (SiO2) material. |
@@ -237,6 +256,7 @@ Configure boron diffusivity, clustering, segregation, activation kinetics, and p
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -247,6 +267,7 @@ Configure boron diffusivity, clustering, segregation, activation kinetics, and p
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -299,6 +320,7 @@ Configure carbon diffusion parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -309,6 +331,7 @@ Configure carbon diffusion parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -338,6 +361,7 @@ Configure cesium diffusion parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -348,6 +372,7 @@ Configure cesium diffusion parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -393,6 +418,7 @@ Deposit a conformal or planar material layer onto the top surface of the structu
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `impurity` | `switch` | `1` | impurity type of doping in material, if any |
 | `none` _(in `impurity`)_ | `boolean` | — | Boolean option under `impurity`. |
 | `arsenic` _(in `impurity`)_ | `boolean` | — | Select arsenic impurity. |
@@ -467,7 +493,13 @@ Perform thermal diffusion, oxidation, or continuous temperature-ramp annealing.
 | `zinc` _(in `ambient`)_ | `boolean` | — | Select zinc impurity. |
 | `carbon` _(in `ambient`)_ | `boolean` | — | Select carbon impurity. |
 | `generic` _(in `ambient`)_ | `boolean` | — | Boolean option under `ambient`. |
-| `pressure` | `float` | `1.0` | partial pressure of active gas species (atm) |
+| `pressure` | `float` | `1.0` | partial pressure of active gas species (atm) or total pressure when gas flows are given |
+| `f.n2` `NEW` | `float` | `0.0` | N2 carrier gas flow rate |
+| `f.ar` `NEW` | `float` | `0.0` | Ar carrier gas flow rate |
+| `f.o2` `NEW` | `float` | `0.0` | O2 gas flow rate |
+| `f.h2` `NEW` | `float` | `0.0` | H2 gas flow rate (pyrogenic with O2) |
+| `f.steam` `NEW` | `float` | `0.0` | H2O steam flow rate |
+| `f.hcl` `NEW` | `float` | `0.0` | HCl gas flow rate |
 | `solid.sol` | `boolean` | `false` | impurity concentration in the gas stream |
 | `gas.conc` | `float` | `1e13` | gas concentration for predep |
 | `continue` | `boolean` | — | value to specify the continuation of a previous diffusion |
@@ -497,6 +529,7 @@ Remove material isotropically, directionally, by polygon, CMP, or all of a mater
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `spacing` | `float` | `-999.0` | Float parameter `spacing`. |
 | `type_etch` | `switch` | `1` | type of etch input |
 | `left` _(in `type_etch`)_ | `boolean` | — | etch left of the p1,p2 line |
@@ -564,6 +597,7 @@ this card allows definitions of the generic impurity constants when these change
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -574,6 +608,7 @@ this card allows definitions of the generic impurity constants when these change
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -610,6 +645,7 @@ Configure germanium diffusion parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -620,6 +656,7 @@ Configure germanium diffusion parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -648,6 +685,7 @@ Configure gold diffusion and trap parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -658,6 +696,7 @@ Configure gold diffusion and trap parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -689,10 +728,12 @@ Perform analytical (Gaussian, Pearson, dual-Pearson, tilted) ion implantation.
 | `zinc` _(in `impurity`)_ | `boolean` | — | Select zinc impurity. |
 | `carbon` _(in `impurity`)_ | `boolean` | — | Select carbon impurity. |
 | `generic` _(in `impurity`)_ | `boolean` | — | Boolean option under `impurity`. |
+| `fluorine` _(in `impurity`)_ `NEW` | `boolean` | — | Boolean option under `impurity`. |
 | `plus.n` `NEW` | `float` | — | excess interstitials per implanted ion (0: none) |
 | `i311.thr` `NEW` | `float` | — | Float parameter `i311.thr`. |
 | `damage` | `boolean` | `false` | Calculate damage profiles |
 | `max.damage` | `float` | `1.0e22` | Maximum damage |
+| `dam.factor` `NEW` | `float` | — | scale of the implant damage (default 1) |
 | `model` | `switch` | `1` | distribution function |
 | `gauss` _(in `model`)_ | `boolean` | — | Boolean option under `model`. |
 | `pearson` _(in `model`)_ | `boolean` | — | Boolean option under `model`. |
@@ -708,6 +749,7 @@ Perform analytical (Gaussian, Pearson, dual-Pearson, tilted) ion implantation.
 | `kurtosis` | `float` | — | Float parameter `kurtosis`. |
 | `angle` | `float` | `0.0` | Angle from vertical |
 | `rotation` `NEW` | `float` | `0.0` | Wafer rotation, degrees |
+| `mult.rot` `NEW` | `integer` | `1` | Number of symmetric wafer rotations |
 
 ## `initialize`
 
@@ -763,6 +805,7 @@ Configure silicon self-interstitial diffusion, recombination, and {311} cluster 
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `D.0` | `float` | `1e-9` | cm2 / sec diffusion preexponential |
 | `D.E` | `float` | `0.0` | eV - diffusion activation energy |
 | `Kr.0` | `float` | `2.5e-17` | cm3 / sec preexponential for I-V recombination |
@@ -810,6 +853,7 @@ Configure silicon self-interstitial diffusion, recombination, and {311} cluster 
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `time.inj` | `boolean` | — | model choices for interface kinetics |
 | `growth.inj` | `boolean` | — | Boolean parameter `growth.inj`. |
 | `recomb` | `boolean` | — | Boolean parameter `recomb`. |
@@ -866,6 +910,7 @@ Configure implanted silicon damage/interstitial parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -876,6 +921,7 @@ Configure implanted silicon damage/interstitial parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -926,6 +972,7 @@ Configure magnesium diffusion and segregation parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -936,6 +983,7 @@ Configure magnesium diffusion and segregation parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -967,6 +1015,7 @@ Set generic material properties.
 | `gaas` _(in `which`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `which`)_ `NEW` | `boolean` | — | Boolean option under `which`. |
 | `tisi2` _(in `which`)_ `NEW` | `boolean` | — | Boolean option under `which`. |
+| `molybdenum` _(in `which`)_ `NEW` | `boolean` | — | Boolean option under `which`. |
 | `w2` | `switch` | `1` | if oxide, one of wet/dry should be specified for viscosity |
 | `wet` _(in `w2`)_ | `boolean` | — | Boolean option under `w2`. |
 | `dry` _(in `w2`)_ | `boolean` | — | Boolean option under `w2`. |
@@ -981,6 +1030,10 @@ Set generic material properties.
 | `Poiss.r` | `float` | — | Poisson's ratio |
 | `lcte` | `string` | — | linear coefficient of thermal expansion, /K |
 | `intrin.sig` | `float` | — | intrinsic stress, dynes/cm2 |
+| `amorph.thr` `NEW` | `float` | — | damage (surviving Kinchin-Pease vacancies) amorphizing silicon, cm-3 (0 = off) |
+| `sper.v0` `NEW` | `float` | — | SPER velocity prefactor, cm/s |
+| `sper.E` `NEW` | `float` | — | SPER activation energy, eV |
+| `sper.lat` `NEW` | `float` | — | lateral / vertical SPER velocity ratio |
 | `type` | `switch` | `1` | GaAs activation model parameters |
 | `p.type` _(in `type`)_ | `boolean` | — | Boolean option under `type`. |
 | `n.type` _(in `type`)_ | `boolean` | — | Boolean option under `type`. |
@@ -1117,6 +1170,7 @@ Set silicon dioxide growth, viscosity, and stress parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `1` | second material switch for segregation/surface coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -1127,6 +1181,7 @@ Set silicon dioxide growth, viscosity, and stress parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `l.break` | `float` | — | B/A breakpoint - degrees Celsius |
 | `lin.l.0` | `float` | — | B/A prefactor at low T - microns/minute |
 | `lin.l.e` | `float` | — | B/A energy    at low T - eV |
@@ -1214,6 +1269,7 @@ Configure phosphorus diffusivity, clustering, segregation, activation kinetics, 
 | `act.tau.0` `NEW` | `float` | — | activation time constant prefactor, s (0 = instant) |
 | `act.tau.E` `NEW` | `float` | — | activation energy of the time constant, eV |
 | `act.thresh` `NEW` | `float` | — | concentration activated at once, cm-3 |
+| `spe.max` `NEW` | `float` | — | active concentration left by solid-phase epitaxial regrowth of amorphous silicon (diffuse/sper.c) |
 | `trap.max` `NEW` | `float` | — | interface trap sites for phosphorus, cm-2 (0 = off) |
 | `trap.ch.0` `NEW` | `float` | — | half-filling phosphorus concentration prefactor, cm-3 |
 | `trap.ch.E` `NEW` | `float` | — | half-filling concentration activation energy, eV |
@@ -1235,6 +1291,7 @@ Configure phosphorus diffusivity, clustering, segregation, activation kinetics, 
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -1245,6 +1302,7 @@ Configure phosphorus diffusivity, clustering, segregation, activation kinetics, 
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -1287,6 +1345,7 @@ Plot a 1D cross-section of the selected quantity.
 | `gaas` _(in `mat1`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `mat1`)_ `NEW` | `boolean` | — | Boolean option under `mat1`. |
 | `tisi2` _(in `mat1`)_ `NEW` | `boolean` | — | Boolean option under `mat1`. |
+| `molybdenum` _(in `mat1`)_ `NEW` | `boolean` | — | Boolean option under `mat1`. |
 | `mat2` | `switch` | `1` | use mat1 /mat2 |
 | `/notselected` _(in `mat2`)_ | `boolean` | — | Boolean option under `mat2`. |
 | `/reflect` _(in `mat2`)_ | `boolean` | — | Boolean option under `mat2`. |
@@ -1303,6 +1362,7 @@ Plot a 1D cross-section of the selected quantity.
 | `/gaas` _(in `mat2`)_ | `boolean` | — | Boolean option under `mat2`. |
 | `/titanium` _(in `mat2`)_ `NEW` | `boolean` | — | Boolean option under `mat2`. |
 | `/tisi2` _(in `mat2`)_ `NEW` | `boolean` | — | Boolean option under `mat2`. |
+| `/molybdenum` _(in `mat2`)_ `NEW` | `boolean` | — | Boolean option under `mat2`. |
 | `/code` | `integer` | — | boundaries that are none of the above |
 | `arclength` | `boolean` | `f` | use arclength for interface x coordinate |
 
@@ -1424,6 +1484,9 @@ Define a rectangular material region bounded by tagged mesh lines.
 | `photoresist` _(in `mater`)_ | `boolean` | `f` | Select photoresist material. |
 | `aluminum` _(in `mater`)_ | `boolean` | `f` | Select aluminum material. |
 | `gaas` _(in `mater`)_ | `boolean` | `f` | Select gallium arsenide material. |
+| `titanium` _(in `mater`)_ `NEW` | `boolean` | `f` | Boolean option under `mater`. |
+| `tisi2` _(in `mater`)_ `NEW` | `boolean` | `f` | Boolean option under `mater`. |
+| `molybdenum` _(in `mater`)_ `NEW` | `boolean` | `f` | Boolean option under `mater`. |
 
 ## `regrid`
 
@@ -1492,6 +1555,7 @@ Configure selenium diffusion and segregation parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -1502,6 +1566,7 @@ Configure selenium diffusion and segregation parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -1606,6 +1671,7 @@ Configure tin diffusion parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -1616,6 +1682,7 @@ Configure tin diffusion parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |
@@ -1642,6 +1709,7 @@ Configure point-defect trap parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `enable` | `boolean` | — | Boolean parameter `enable`. |
 | `total` | `float` | — | total trap concentration |
 | `frac.0` | `float` | — | fraction at equilibrium filled |
@@ -1665,6 +1733,7 @@ Configure silicon vacancy diffusion, equilibrium concentration, and recombinatio
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `D.0` | `float` | `1e-9` | cm2 / sec diffusion preexponential |
 | `D.E` | `float` | `0.0` | eV - diffusion activation energy |
 | `Kr.0` | `float` | `2.5e-17` | cm3 / sec preexponential for I-V recombination |
@@ -1712,6 +1781,7 @@ Configure silicon vacancy diffusion, equilibrium concentration, and recombinatio
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `time.inj` | `boolean` | — | model choices for interface kinetics |
 | `growth.inj` | `boolean` | — | Boolean parameter `growth.inj`. |
 | `recomb` | `boolean` | — | Boolean parameter `recomb`. |
@@ -1768,6 +1838,7 @@ Configure zinc diffusion parameters.
 | `gaas` _(in `material`)_ | `boolean` | — | Select gallium arsenide material. |
 | `titanium` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `tisi2` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
+| `molybdenum` _(in `material`)_ `NEW` | `boolean` | — | Boolean option under `material`. |
 | `mater` | `switch` | `2` | second material switch for segregation coefficients |
 | `/silicon` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/oxide` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
@@ -1778,6 +1849,7 @@ Configure zinc diffusion parameters.
 | `/gaas` _(in `mater`)_ | `boolean` | — | Boolean option under `mater`. |
 | `/titanium` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `/tisi2` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
+| `/molybdenum` _(in `mater`)_ `NEW` | `boolean` | — | Boolean option under `mater`. |
 | `Seg.0` | `float` | `1.0` | Pre-exponential constant for Segregation |
 | `Seg.E` | `float` | `0.0` | Activation energy for Segregation |
 | `Trn.0` | `float` | `1.0` | Pre-exponential constant for transport cm/s |

@@ -1237,7 +1237,8 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
     // point placement is blocked by wall clearance, so thick epitaxial films get the
     // requested vertical layers instead of 2 giant triangles that smear substrate dopants
     // across the entire film when same-material regions merge.
-    if (layers > 1 && thick_um > 0.5 * (xmax - xmin)) {
+    // (2026-12-09) every film, not only narrow columns: the extruded layers end on the walls
+    if (layers > 1) {
         const double step = thick_um / std::max(1, layers);
         const double xtol = 1e-5;
         for (Shape &sh : shapes) {
@@ -1262,64 +1263,24 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
             }
         }
     }
-    // interior points (2026-11-28): layers at thickness / divisions from the surface, points
-    // `space` apart along each, strictly inside the coat (at least 0.3 of the smaller of the
-    // two spacings from its outline).  The outline stays exactly as built, so the stitch is
-    // exact; the film gets usable triangles (the outline-only triangulation was all slivers
-    // across the film and the next core pass inserted 154k points).
+    // interior points (2026-12-09): the film is extruded from the surface it covers.  Every
+    // old surface node of the coat's outline gets a column of points along its normal, one per
+    // layer (thickness / divisions apart), and the top outline is split at the column heads.
+    // The film's lateral size is then the substrate's and its layers are the deck's divisions;
+    // no point lies inside the diametral circle of a substrate surface edge, so the conforming
+    // pass splits nothing below.  The isotropic graded cloud used before (points at
+    // min(step, space) everywhere) put 12.5 nm points along a 25 nm film over a 60 um mesa:
+    // 20-100k film triangles, and their encroachment split the substrate surface by 9.5k points.
     std::vector<Point> interior;
     {
-        // Graded film (2026-11-29): the layers start at the size of the surface they sit on and
-        // grow geometrically (ratio 1 + kGrade) to the uniform thickness / divisions step; along a
-        // layer, points sit at the local size h(p) = min(target, l + kGrade * dist), l the length of
-        // the nearest outline edge and dist the distance to it, and a point within 0.7 h(p) of an
-        // accepted point or of the outline is dropped.  The film is then an isotropic graded point
-        // cloud: fine only beside a fine surface.  The uniform layering laid 875 A layers on a 17 A
-        // surface (CMOS180 PSG on TiSi2): 6000 slivers, and the next core pass inserted 157k points.
-        constexpr double kGrade = 0.5;
         const int L = std::max(1, layers);
-        const double step = thick_um / L, sp = std::max(space_um, step * 0.5);
-        const double target = std::min(step, sp);
-        const double clear_max = 0.3 * target;
-        std::vector<std::pair<Point, Point>> segs;
-        for (const Shape &sh : shapes)
-            for (const auto &loop : sh.loops)
-                for (size_t i = 0; i < loop.size(); ++i) segs.push_back({loop[i], loop[(i + 1) % loop.size()]});
-        auto seg_dist = [&](const Point &p, int i) {
-            const Point &a = segs[i].first, &b2 = segs[i].second;
-            const double vx = b2.x - a.x, vy = b2.y - a.y, l2 = vx * vx + vy * vy;
-            double t = l2 > 0 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2 : 0;
-            t = std::clamp(t, 0.0, 1.0);
-            return std::hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
-        };
-        // segment hash on cells of the target size: the local size needs the nearest edge within
-        // reach of the grading (beyond 2 cells the size is the target anyway)
-        const double cs = std::max(target, 1e-3);
-        std::map<std::pair<int64_t, int64_t>, std::vector<int>> cell;
-        for (int i = 0; i < (int)segs.size(); ++i) {
-            const auto [a, b2] = segs[i];
-            const int64_t x0 = (int64_t)std::floor(std::min(a.x, b2.x) / cs), x1 = (int64_t)std::floor(std::max(a.x, b2.x) / cs);
-            const int64_t y0 = (int64_t)std::floor(std::min(a.y, b2.y) / cs), y1 = (int64_t)std::floor(std::max(a.y, b2.y) / cs);
-            for (int64_t ix = x0; ix <= x1; ++ix) for (int64_t iy = y0; iy <= y1; ++iy) cell[{ix, iy}].push_back(i);
-        }
-        // local size and distance to the outline
-        auto local_size = [&](const Point &p, double &dist) {
-            const int64_t kx = (int64_t)std::floor(p.x / cs), ky = (int64_t)std::floor(p.y / cs);
-            double h = target;
-            dist = 1e300;
-            for (int64_t dx = -2; dx <= 2; ++dx)
-                for (int64_t dy = -2; dy <= 2; ++dy) {
-                    auto it = cell.find({kx + dx, ky + dy});
-                    if (it == cell.end()) continue;
-                    for (int i : it->second) {
-                        const double d = seg_dist(p, i);
-                        dist = std::min(dist, d);
-                        const double l = std::hypot(segs[i].second.x - segs[i].first.x, segs[i].second.y - segs[i].first.y);
-                        h = std::min(h, std::max(l, 1e-4) + kGrade * d);
-                    }
-                }
-            return h;
-        };
+        const double step = thick_um / L;
+        std::set<std::pair<int64_t, int64_t>> surface;
+        for (const Triangle &t : m.triangle)
+            for (int j2 = 0; j2 < 3; ++j2)
+                if (t.nb[j2] == EXPOSED)
+                    for (int v : {t.v[(j2 + 1) % 3], t.v[(j2 + 2) % 3]}) { const Point64 q = g64(m.point[v]); surface.insert({q.x, q.y}); }
+        auto is_surface = [&](const Point &p) { const Point64 q = g64(p); return exact.count({q.x, q.y}) && surface.count({q.x, q.y}); };
         auto inside = [&](const Point &p) {   // inside an outer loop and outside its holes, per shape
             const Point64 q = g64(p);
             for (const Shape &sh : shapes) {
@@ -1332,51 +1293,134 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
             }
             return false;
         };
-        // accepted points on a hash of the finest size: a candidate is rejected when an accepted
-        // point is within 0.7 of its own size (the search reaches far enough for the target size)
-        double hmin = target;
-        for (const auto &sg : segs) hmin = std::min(hmin, std::max(std::hypot(sg.second.x - sg.first.x, sg.second.y - sg.first.y), 2e-4));
-        const double ac = std::max(0.7 * target, 1e-4);
+        std::vector<std::pair<Point, Point>> segs;
+        for (const Shape &sh : shapes)
+            for (const auto &loop : sh.loops)
+                for (size_t k = 0; k < loop.size(); ++k) segs.push_back({loop[k], loop[(k + 1) % loop.size()]});
+        auto outline_dist = [&](const Point &p) {
+            double d = 1e300;
+            for (const auto &sg : segs) {
+                const double vx = sg.second.x - sg.first.x, vy = sg.second.y - sg.first.y, l2 = vx * vx + vy * vy;
+                double t = l2 > 0 ? ((p.x - sg.first.x) * vx + (p.y - sg.first.y) * vy) / l2 : 0;
+                t = std::clamp(t, 0.0, 1.0);
+                d = std::min(d, std::hypot(p.x - sg.first.x - t * vx, p.y - sg.first.y - t * vy));
+            }
+            return d;
+        };
+        // accepted points on a hash: a candidate closer than 0.7 of its own spacing to one is dropped
+        const double ac = std::max(0.7 * step, 1e-4);
         std::map<std::pair<int64_t, int64_t>, std::vector<int>> acc;
         auto too_close = [&](const Point &p, double r) {
             const int64_t kx = (int64_t)std::floor(p.x / ac), ky = (int64_t)std::floor(p.y / ac);
-            for (int64_t dx = -1; dx <= 1; ++dx)
-                for (int64_t dy = -1; dy <= 1; ++dy) {
+            const int64_t reach = std::max<int64_t>(1, (int64_t)std::ceil(r / ac));
+            for (int64_t dx = -reach; dx <= reach; ++dx)
+                for (int64_t dy = -reach; dy <= reach; ++dy) {
                     auto it = acc.find({kx + dx, ky + dy});
                     if (it == acc.end()) continue;
-                    for (int j : it->second) if (std::hypot(interior[j].x - p.x, interior[j].y - p.y) < r) return true;
+                    for (int q : it->second) if (std::hypot(interior[q].x - p.x, interior[q].y - p.y) < r) return true;
                 }
             return false;
         };
-        // offsets: d_1 = hmin, then each layer one local size further, up to the uniform step;
-        // the last row half a step below the top, as before
-        std::vector<double> levels;
-        for (double d = hmin; d < thick_um - 0.5 * std::min(step, thick_um);) {
-            levels.push_back(d);
-            d += std::min(step, hmin + kGrade * d);
-        }
-        if (L > 1 || levels.empty()) levels.push_back(thick_um - 0.5 * step);
-        for (double d : levels) {
-            if (d <= 0 || d >= thick_um) continue;
-            const double h_lev = std::min(target, hmin + kGrade * d);
-            Paths64 lev = InflatePaths(base, d * S, JoinType::Round, EndType::Polygon, 2.0, std::max(1.0, 0.25 * std::min(h_lev, clear_max) * S));
-            for (const Path64 &path : lev) {
-                for (size_t i = 0; i < path.size(); ++i) {
-                    const Point a = gf(path[i]), b2 = gf(path[(i + 1) % path.size()]);
-                    const double len = std::hypot(b2.x - a.x, b2.y - a.y);
-                    // walk the edge at the local size
-                    for (double t = 0; t < len;) {
-                        const Point p{a.x + (b2.x - a.x) * t / len, a.y + (b2.y - a.y) * t / len};
-                        double dist;
-                        const double h = local_size(p, dist);
-                        t += std::max(h, 1e-4);
-                        if (dist < std::min(0.5 * h, clear_max) || !inside(p) || too_close(p, 0.7 * h)) continue;
-                        acc[{(int64_t)std::floor(p.x / ac), (int64_t)std::floor(p.y / ac)}].push_back((int)interior.size());
-                        interior.push_back(p);
+        struct Head { Point p; double r; };
+        std::vector<Head> heads;   // column tops (on the film surface), for splitting the top outline
+        std::map<int, std::vector<int>> level_pts;   // accepted points of each layer
+        // Oxide-like films (the viscous-flow materials) keep every angle above the update's
+        // flow_min_angle (15 deg): columns at most 3 layer steps apart (>= 18 deg), the extra
+        // columns rising from feet inserted into the surface edges; other films follow the
+        // substrate's spacing.
+        const bool flow_film = material == SIO2 || material == SINI || material == OXNI;
+        const double max_col = flow_film ? 3.0 * step : 1e300;
+        auto column = [&](const Point &p, double nx, double ny, double cs) {
+            const double probe = 0.25 * std::min(step, cs);
+            if (!inside(Point{p.x + probe * nx, p.y + probe * ny})) { nx = -nx; ny = -ny; }
+            if (!inside(Point{p.x + probe * nx, p.y + probe * ny})) return;
+            // lateral size graded with the height d above the surface (1 + 0.5 d / cs: a film
+            // coarsens away from a fine surface), capped for oxide-like films; a column's point
+            // is dropped where an accepted point is within 0.7 of that size
+            auto size_at = [&](double d) { return std::min(max_col, cs + 0.5 * d); };
+            for (int lev = 1; lev < L; ++lev) {
+                const double d = lev * step, h = std::min(step, cs), hl = std::max(h, std::min(size_at(d), d));
+                const Point q{p.x + d * nx, p.y + d * ny};
+                // any layer: the column's own size; the same layer: the graded lateral size
+                if (!inside(q) || outline_dist(q) < 0.3 * h || too_close(q, 0.7 * h)) continue;
+                auto &row = level_pts[lev];
+                bool near_row = false;
+                for (int qi : row) if (std::hypot(interior[qi].x - q.x, interior[qi].y - q.y) < 0.7 * hl) { near_row = true; break; }
+                if (near_row) continue;
+                row.push_back((int)interior.size());
+                acc[{(int64_t)std::floor(q.x / ac), (int64_t)std::floor(q.y / ac)}].push_back((int)interior.size());
+                interior.push_back(q);
+            }
+            heads.push_back({Point{p.x + thick_um * nx, p.y + thick_um * ny}, 0.7 * std::max(std::min(step, cs), size_at(thick_um))});
+        };
+        for (Shape &sh : shapes)
+            for (auto &loop : sh.loops) {
+                const size_t n = loop.size();
+                std::vector<Point> with_feet;
+                for (size_t k = 0; k < n; ++k) {
+                    const Point p = loop[k];
+                    with_feet.push_back(p);
+                    if (!is_surface(p)) continue;
+                    const Point &a = loop[(k + n - 1) % n], &b = loop[(k + 1) % n];
+                    const bool sa = is_surface(a), sb = is_surface(b);
+                    // column spacing: the distance to the surface neighbours along the outline
+                    double cs = 1e300;
+                    if (sa) cs = std::min(cs, std::hypot(p.x - a.x, p.y - a.y));
+                    if (sb) cs = std::min(cs, std::hypot(p.x - b.x, p.y - b.y));
+                    if (!(cs < 1e299)) continue;
+                    // normal of the surface at p (bisector of its surface edges)
+                    double tx = 0, ty = 0;
+                    if (sa) { const double l = std::hypot(p.x - a.x, p.y - a.y); tx += (p.x - a.x) / l; ty += (p.y - a.y) / l; }
+                    if (sb) { const double l = std::hypot(b.x - p.x, b.y - p.y); tx += (b.x - p.x) / l; ty += (b.y - p.y) / l; }
+                    const double tl = std::hypot(tx, ty);
+                    if (!(tl > 1e-9)) continue;
+                    column(p, -ty / tl, tx / tl, std::min(cs, max_col));
+                    // extra columns along a long surface edge p -> b, their feet inserted into it
+                    if (sb) {
+                        const double len = std::hypot(b.x - p.x, b.y - p.y);
+                        const int parts = (int)std::ceil(len / max_col - 1e-9);
+                        if (parts > 1) {
+                            const double ex = (b.x - p.x) / len, ey = (b.y - p.y) / len;
+                            for (int c = 1; c < parts; ++c) {
+                                const Point f{p.x + (b.x - p.x) * c / parts, p.y + (b.y - p.y) * c / parts};
+                                with_feet.push_back(f);
+                                column(f, -ey, ex, len / parts);
+                            }
+                        }
                     }
                 }
+                loop = std::move(with_feet);
             }
-        }
+        // the top outline (the film's new surface: outline edges between new points) takes a vertex
+        // at the foot of every column head that lies on it
+        for (Shape &sh : shapes)
+            for (auto &loop : sh.loops) {
+                std::vector<Point> out_loop;
+                const size_t n = loop.size();
+                for (size_t k = 0; k < n; ++k) {
+                    const Point &a = loop[k], &b = loop[(k + 1) % n];
+                    out_loop.push_back(a);
+                    if (is_surface(a) || is_surface(b)) continue;
+                    const double vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, len = std::sqrt(l2);
+                    if (!(len > 0)) continue;
+                    std::vector<std::pair<double, double>> cut;   // (t, spacing)
+                    for (const Head &hd : heads) {
+                        double t = ((hd.p.x - a.x) * vx + (hd.p.y - a.y) * vy) / l2;
+                        if (t <= 0 || t >= 1) continue;
+                        const double off = std::fabs((hd.p.x - a.x) * vy - (hd.p.y - a.y) * vx) / len;
+                        if (off > 0.25 * step) continue;
+                        cut.push_back({t, hd.r});
+                    }
+                    std::sort(cut.begin(), cut.end());
+                    double last = 0;
+                    for (const auto &[t, r] : cut) {
+                        if ((t - last) * len < r || (1 - t) * len < r) continue;
+                        out_loop.push_back(Point{a.x + t * vx, a.y + t * vy});
+                        last = t;
+                    }
+                }
+                loop = std::move(out_loop);
+            }
     }
     Mesh local;
     {

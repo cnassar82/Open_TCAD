@@ -150,7 +150,7 @@ DIFFUSESRCS = diffuse/Antimony.c diffuse/Arsenic.c diffuse/Beryllium.c \
 	diffuse/Interst.c diffuse/Magnesium.c diffuse/Phosphorus.c \
 	diffuse/Selenium.c diffuse/Silicon.c diffuse/Tin.c \
 	diffuse/Trap.c diffuse/Vacancy.c diffuse/Zinc.c \
-	diffuse/active.c diffuse/block_set.c diffuse/defect.c \
+	diffuse/active.c diffuse/sper.c diffuse/block_set.c diffuse/defect.c \
 	diffuse/diff_init.c diffuse/diffuse.c diffuse/movie.c \
 	diffuse/moving.c diffuse/norm.c diffuse/poly.c \
 	diffuse/predep.c diffuse/prepare.c diffuse/setup.c \
@@ -162,7 +162,7 @@ DIFFUSEOBJS = diffuse/Antimony.o diffuse/Arsenic.o diffuse/Beryllium.o \
 	diffuse/Interst.o diffuse/Magnesium.o diffuse/Phosphorus.o \
 	diffuse/Selenium.o diffuse/Silicon.o diffuse/Tin.o \
 	diffuse/Trap.o diffuse/Vacancy.o diffuse/Zinc.o \
-	diffuse/active.o diffuse/block_set.o diffuse/defect.o \
+	diffuse/active.o diffuse/sper.o diffuse/block_set.o diffuse/defect.o \
 	diffuse/diff_init.o diffuse/diffuse.o diffuse/movie.o \
 	diffuse/moving.o diffuse/norm.o diffuse/poly.o \
 	diffuse/predep.o diffuse/prepare.o diffuse/setup.o \
@@ -186,12 +186,12 @@ IMAGETOOLOBJS = imagetool/fill_grid.o imagetool/image_write.o \
 IMPLANTSRCS = implant/damage.c implant/fgtmom.c implant/imp_gtprs.c \
 	implant/imp_lat.c implant/imp_prson.c implant/imp_qeqv.c \
 	implant/imp_qpgauss.c implant/imp_qpprs.c implant/imp_setprs.c \
-	implant/imp_vert.c implant/imp_zeqv.c implant/imp_dual.c implant/imp_tilt.c implant/implant.c \
+	implant/imp_vert.c implant/imp_zeqv.c implant/imp_dual.c implant/imp_tilt.c implant/imp_damage.c implant/implant.c \
 	implant/pearson.c implant/surf.c
 IMPLANTOBJS = implant/damage.o implant/fgtmom.o implant/imp_gtprs.o \
 	implant/imp_lat.o implant/imp_prson.o implant/imp_qeqv.o \
 	implant/imp_qpgauss.o implant/imp_qpprs.o implant/imp_setprs.o \
-	implant/imp_vert.o implant/imp_zeqv.o implant/imp_dual.o implant/imp_tilt.o implant/implant.o \
+	implant/imp_vert.o implant/imp_zeqv.o implant/imp_dual.o implant/imp_tilt.o implant/imp_damage.o implant/implant.o \
 	implant/pearson.o implant/surf.o
 
 MATHSRCS = math/blklu.c math/coldata.c math/generate.c math/genrow.c \

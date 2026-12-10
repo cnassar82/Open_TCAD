@@ -116,7 +116,7 @@ SupremCheck check_suprem(const Mesh &m, size_t max_reports)
     // --- nodes (mtest1) -----------------------------------------------------
     for (int i = 0; i < nreg; ++i) {
         int mat = m.region_material[i];
-        if (mat != SI && mat != POLY && mat != SINI && mat != SIO2 && mat != OXNI && mat != PHRS && mat != AL && mat != GAAS && mat != TI && mat != TISI2)
+        if (mat != SI && mat != POLY && mat != SINI && mat != SIO2 && mat != OXNI && mat != PHRS && mat != AL && mat != GAAS && mat != TI && mat != TISI2 && mat != MO)
             report(r.nodes, "region " + std::to_string(i + 1) + " has bad material code " + std::to_string(mat));
     }
     for (int t = 0; t < nt; ++t) {

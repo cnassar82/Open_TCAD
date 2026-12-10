@@ -244,6 +244,12 @@ int diffuse( char *par, struct par_str *param )
 	geometry_core_silicide(temp - 273, temp_end - 273, time);
     }
 
+    {   /* solid-phase epitaxial regrowth of implant-amorphized silicon (diffuse/sper.c), at any
+	 * temperature, before the dopant diffusion of the step */
+	extern void sper_step(double, double, double);
+	sper_step(t_start_c, t_end_c, time);
+    }
+
     /* Negligible thermal budget (2026-11-28): below SUPREM4_MIN_DIFFUSION_TEMP (C,
      * default 700; suprem_options.h) an inert anneal moves no dopant (boron: sqrt(D t) < 1 A per hour at
      * 600 C) and the models, calibrated for ~700-1200 C, underflow to NaN (a 400 C
@@ -259,6 +265,7 @@ int diffuse( char *par, struct par_str *param )
 	    total += time;
 	    last_temp = final_end_k;
 	    if (restore_clpct) ClPct = saved_clpct;
+	    { extern void low_temp_activation(void); low_temp_activation(); }
 	    return(0);
 	} else if (tmin > 0 && t_start_c < tmin && t_end_c >= tmin) {
 	    double frac = (tmin - t_start_c) / (t_end_c - t_start_c);

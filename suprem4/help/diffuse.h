@@ -62,7 +62,19 @@ PARAMETERS
     generic            boolean  [ambient]
         Boolean option under `ambient`.
     pressure           float    (default=1.0)
-        partial pressure of active gas species (atm)
+        partial pressure of active gas species (atm) or total pressure when gas flows are given
+    f.n2               float    (default=0.0) [NEW]
+        N2 carrier gas flow rate
+    f.ar               float    (default=0.0) [NEW]
+        Ar carrier gas flow rate
+    f.o2               float    (default=0.0) [NEW]
+        O2 gas flow rate
+    f.h2               float    (default=0.0) [NEW]
+        H2 gas flow rate (pyrogenic with O2)
+    f.steam            float    (default=0.0) [NEW]
+        H2O steam flow rate
+    f.hcl              float    (default=0.0) [NEW]
+        HCl gas flow rate
     solid.sol          boolean  (default=false)
         impurity concentration in the gas stream
     gas.conc           float    (default=1e13)

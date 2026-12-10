@@ -71,8 +71,20 @@ setprs(ion, mat, energy, cvals)
 	case Cs:
 		ion = -1;
 		break;
+	case FLUORINE:
+		if ( imp_damage_mode ) break;
+		return -1 ;
 	default:
 		return -1 ;
+	}
+
+	/* implant damage (2026-12-09): the vacancy profile's moments, at the beam's tilt by the
+	 * projection below (no tilt table, no dual Pearson) */
+	if ( imp_damage_mode ) {
+	    double vac;
+	    if ( dam_lookup(ion4 == I ? iSi : ion4, mat4, energy, &vac, &rang, &sigp, &gam1, &kurt, &later) != 0 )
+		return -1;
+	    goto have_moments;
 	}
 
 	/* The shipped tables were converted to SUPREM-IV material IDs
@@ -86,6 +98,7 @@ setprs(ion, mat, energy, cvals)
 	case Poly:
 	case Al:
 	case GaAs:
+	case Mo:	/* SRIM-2013 moments (sup4gs.imp material 11) */
 		break;
 	case OxNi:
 		mat = SiNi;
@@ -136,6 +149,7 @@ setprs(ion, mat, energy, cvals)
 	    }
 	}
 
+	have_moments:
 	/* Tilted beam (2026-11-29).  The implant (pearson.c) gives a node the profile of
 	 * its own depth along the in-plane beam direction e below its entry point, times
 	 * a lateral weight across e; the mesh is turned by the in-plane angle
@@ -158,7 +172,7 @@ setprs(ion, mat, energy, cvals)
 	    if ( from_dual_table ) {
 		rv = rang * cos(t); sv = sigp * cos(t); stp = later; sn = later;
 	    }
-	    else if ( imp_tilt_factors(ion4, mat4, energy, imp_tilt_deg, &tf) == 0 ) {
+	    else if ( !imp_damage_mode && imp_tilt_factors(ion4, mat4, energy, imp_tilt_deg, &tf) == 0 ) {
 		rv = rang * tf.rp; sv = sigp * tf.sig;
 		gam1 += tf.dgam; kurt += tf.dbeta;
 		stp = later * tf.lat_tp; sn = later * tf.lat_n;

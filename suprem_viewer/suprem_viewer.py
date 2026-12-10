@@ -38,7 +38,7 @@ MATERIALS = {
     8: "GaAs",
     9: "Ti",
     10: "TiSi2",
-    11: "SiC3C",
+    11: "Mo",
 }
 
 DOPANTS = {
@@ -89,7 +89,8 @@ DOPANTS = {
     46: "CarbonActive",
     47: "Generic",
     48: "GenericActive",
-    50: "GRN",
+    49: "BoronTrapped",
+    50: "Damage",   # implant damage (amorphous Si above amorph.thr; SUPREM DAM, 2026-12-09)
     51: "Ga",
     60: "Psi",
     61: "Electron",
@@ -229,7 +230,7 @@ def _looks_like_alt_str(path: Path) -> bool:
 _TIF_MATERIAL_IDS = {
     "vacuum": 0, "sio2": 1, "ox": 1, "oxide": 1, "si3n4": 2, "nitride": 2,
     "si": 3, "silicon": 3, "poly": 4, "polysi": 4, "al": 6, "aluminum": 6,
-    "gaas": 8, "ti": 9, "tisi2": 10,
+    "gaas": 8, "ti": 9, "tisi2": 10, "mo": 11, "molybdenum": 11,
 }
 # TIF solution names -> viewer field names.
 _TIF_SOLUTION_NAMES = {"Accept": "Acceptor", "Net": "NetDoping"}
@@ -898,7 +899,7 @@ def field_colour_map(
 
 # Conductors, where doping has no meaning. Matched by material name: VTU and
 # TIF files number their regions independently of the SUPREM MATERIALS ids.
-_METAL_NAMES = {"al", "aluminum", "ti", "tisi2", "elec", "electrode", "metal", "cu",
+_METAL_NAMES = {"al", "aluminum", "ti", "tisi2", "mo", "molybdenum", "elec", "electrode", "metal", "cu",
                 "copper", "w", "tungsten", "tin", "cosi2", "nisi", "wsi2", "pt", "au"}
 
 

@@ -45,6 +45,8 @@ PARAMETERS
         activation energy of the time constant, eV
     act.thresh         float    [NEW]
         concentration activated at once, cm-3
+    spe.max            float    [NEW]
+        active concentration left by solid-phase epitaxial regrowth of amorphous silicon (diffuse/sper.c)
     trap.max           float    [NEW]
         interface trap sites for phosphorus, cm-2 (0 = off)
     trap.ch.0          float    [NEW]
@@ -87,6 +89,8 @@ PARAMETERS
         Boolean option under `material`.
     tisi2              boolean  [material] [NEW]
         Boolean option under `material`.
+    molybdenum         boolean  [material] [NEW]
+        Boolean option under `material`.
     mater              switch   (default=2)
         second material switch for segregation coefficients
     /silicon           boolean  [mater]
@@ -106,6 +110,8 @@ PARAMETERS
     /titanium          boolean  [mater] [NEW]
         Boolean option under `mater`.
     /tisi2             boolean  [mater] [NEW]
+        Boolean option under `mater`.
+    /molybdenum        boolean  [mater] [NEW]
         Boolean option under `mater`.
     Seg.0              float    (default=1.0)
         Pre-exponential constant for Segregation

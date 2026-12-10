@@ -99,7 +99,7 @@ diffuse_init()
 	case Sxx: case Syy: case Sxy: case GRN:
 	case iBea: case iMga: case iSea: case iSia: case iSna:
 	case iGea: case iZna: case iCa: case iGa:
-	case V: case I: case O2: case H2O: case T: case I311: case BCL: case BCLI: case PTRP: case BTRP: case Psi:
+	case V: case I: case O2: case H2O: case T: case I311: case BCL: case BCLI: case PTRP: case BTRP: case DAM: case Psi:
 		break;
 
 	/*the rest are mobile diffusers*/
@@ -366,6 +366,15 @@ diffuse_init()
     impur[BTRP].algebc = NULL;
     impur[BTRP].time_val = NULL;
     impur[BTRP].block_set = IVblock_set;
+    /*implant damage (amorphous Si above amorph.thr): pseudo variable, set by the implant, cleared by SPER (diffuse/sper.c)*/
+    impur[DAM].diff_coeff = NULL;
+    impur[DAM].boundary = NULL;
+    impur[DAM].coupling = NULL;
+    impur[DAM].active = NULL;
+    SET_FLAGS(DAM, PSEUDO);
+    impur[DAM].algebc = NULL;
+    impur[DAM].time_val = NULL;
+    impur[DAM].block_set = IVblock_set;
 
     /*Gold*/
     impur[Au].diff_coeff = Audiff_coeff;
