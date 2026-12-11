@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -388,9 +389,14 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
     };
     try {
         State &st = state();
-        if (const char *dump = std::getenv("SUPREM4_CORE_DUMP"); dump && *dump && depth == 0) {   // test data: every input
+        // test data: every input.  A dump that cannot be written is reported and skipped: it never
+        // changes the result (before 2026-12-10 its exception skipped the whole call, so a missing
+        // dump directory quietly ran SUPREM's own mesh update instead of the core's)
+        if (const char *dump = std::getenv("SUPREM4_CORE_DUMP"); dump && *dump && depth == 0) try {
             static int n = 0;
             char name[1024];
+            std::error_code ec;
+            std::filesystem::create_directories(dump, ec);
             std::snprintf(name, sizeof name, "%s/core_in_%04d.str", dump, n);
             write_str(read_str(in_path), name);
             // sidecar: everything else the call depends on (core_replay restores it)
@@ -404,6 +410,10 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                         std::fprintf(f, "env %s\n", *e);
                 std::fclose(f);
             }
+        } catch (const std::exception &e) {
+            static bool told = false;
+            if (!told) std::fprintf(stderr, "[geometry-core] SUPREM4_CORE_DUMP: %s (dump skipped, the call runs)\n", e.what());
+            told = true;
         }
         Mesh m = from_str(read_str(in_path));
         int merges = 0;   // etch / deposit: one region per connected piece of a material (after the update)
