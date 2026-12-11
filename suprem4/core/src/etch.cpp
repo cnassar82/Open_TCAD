@@ -1276,23 +1276,30 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
         const int L = std::max(1, layers);
         const double step = thick_um / L;
         std::set<std::pair<int64_t, int64_t>> surface;
-        // exposed semiconductor edges (by their end points): no extra column feet go into them
-        std::set<std::pair<std::pair<int64_t, int64_t>, std::pair<int64_t, int64_t>>> semi_edge;
+        // exposed edges where no extra column feet may go: semiconductor surfaces (columns
+        // of the silicon grid) and flat/thin-film triangles (altitude < 0.5 * edge length,
+        // e.g. 50 nm gate oxide over 2 um silicon columns) where splitting the long edge
+        // places vertices right above the opposite interface and cascades encroachment.
+        std::set<std::pair<std::pair<int64_t, int64_t>, std::pair<int64_t, int64_t>>> no_split_edge;
         for (const Triangle &t : m.triangle)
             for (int j2 = 0; j2 < 3; ++j2)
                 if (t.nb[j2] == EXPOSED) {
-                    const Point64 a = g64(m.point[t.v[(j2 + 1) % 3]]), b = g64(m.point[t.v[(j2 + 2) % 3]]);
+                    const Point &pa = m.point[t.v[(j2 + 1) % 3]], &pb = m.point[t.v[(j2 + 2) % 3]], &pc = m.point[t.v[j2]];
+                    const Point64 a = g64(pa), b = g64(pb);
                     surface.insert({a.x, a.y});
                     surface.insert({b.x, b.y});
                     const int mat = t.region >= 0 && t.region < (int)m.region_material.size() ? m.region_material[t.region] : -1;
-                    if (mat == SI || mat == POLY) {
-                        semi_edge.insert({{a.x, a.y}, {b.x, b.y}});
-                        semi_edge.insert({{b.x, b.y}, {a.x, a.y}});
+                    const double elen = std::hypot(pb.x - pa.x, pb.y - pa.y);
+                    const double area2 = std::fabs((pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x));
+                    const double alt = elen > 0 ? area2 / elen : 0.0;
+                    if (mat == SI || mat == POLY || (elen > 0 && alt < 0.5 * elen)) {
+                        no_split_edge.insert({{a.x, a.y}, {b.x, b.y}});
+                        no_split_edge.insert({{b.x, b.y}, {a.x, a.y}});
                     }
                 }
-        auto on_semi = [&](const Point &a, const Point &b) {
+        auto no_split = [&](const Point &a, const Point &b) {
             const Point64 qa = g64(a), qb = g64(b);
-            return semi_edge.count({{qa.x, qa.y}, {qb.x, qb.y}}) > 0;
+            return no_split_edge.count({{qa.x, qa.y}, {qb.x, qb.y}}) > 0;
         };
         auto is_surface = [&](const Point &p) { const Point64 q = g64(p); return exact.count({q.x, q.y}) && surface.count({q.x, q.y}); };
         auto inside = [&](const Point &p) {   // inside an outer loop and outside its holes, per shape
@@ -1390,10 +1397,10 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
                     if (!(tl > 1e-9)) continue;
                     column(p, -ty / tl, tx / tl, std::min(cs, max_col));
                     // extra columns along a long surface edge p -> b, their feet inserted into it;
-                    // never into a semiconductor surface (2026-12-10): its vertices are the columns
-                    // of the silicon grid (a 2 um tensor grid split every 0.29 um under a 0.4 um
-                    // oxide fanned through the silicon); the film follows the substrate there
-                    if (sb && !on_semi(p, b)) {
+                    // never into a semiconductor surface or a flat/thin-film surface (2026-12-10/11):
+                    // splitting a long edge over silicon or a thin oxide over silicon fans through
+                    // the silicon columns below; the film follows the substrate there.
+                    if (sb && !no_split(p, b)) {
                         const double len = std::hypot(b.x - p.x, b.y - p.y);
                         const int parts = (int)std::ceil(len / max_col - 1e-9);
                         if (parts > 1) {

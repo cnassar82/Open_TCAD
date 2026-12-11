@@ -49,7 +49,7 @@
 #| scale this to the 24 µm device.
 #| @models
 option quiet
-method fermi
+method fermi max.points=12000
 mask name=ACTIVE gds=1/0 edge.spac=0.25
 mask name=GATE gds=3/0 edge.spac=0.1
 mask name=NPLUS gds=4/0 edge.spac=0.5
@@ -104,6 +104,10 @@ deposit aluminum thick=0.5 divisions=5
 etch aluminum mask=METAL invert
 # Sinter: 425 C, 15 min, forming gas (no dopant motion).
 diffuse time=15 temp=425 nitrogen
+# Regrid once before device export: the process keeps the 5 nm vertical tensor grid (full
+# implant dose retention and SPER resolution), then regrids to ~13k well-conditioned
+# triangles so Genius converges cleanly on the floating-body TFT.
+regrid
 structure outfile=device.str
 #| # Results
 #| ## Activation

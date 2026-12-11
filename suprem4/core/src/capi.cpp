@@ -276,6 +276,44 @@ double material_area(const Mesh &m, int mat)
     return a;
 }
 
+double default_hmax(const Mesh &m)
+{
+    if (m.point.empty()) return 0.5;
+    double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+    for (const Point &p : m.point) {
+        x0 = std::min(x0, p.x); y0 = std::min(y0, p.y);
+        x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+    }
+    const double w = x1 - x0, h = y1 - y0;
+    const double span = std::max(w, h), mindim = std::min(w, h);
+    // 0.5 um for small devices (span <= 10 um); scales up to 5% of span
+    // (bounded by half the thinner dimension) for large devices (70-150 um).
+    return std::max(0.5, std::min(0.05 * span, 0.5 * mindim));
+}
+
+// 90th-percentile aspect ratio (longest edge / smallest altitude) of silicon triangles.
+double silicon_p90_aspect_ratio(const Mesh &m)
+{
+    std::vector<double> ars;
+    ars.reserve(m.triangle.size());
+    for (int t = 0; t < (int)m.triangle.size(); ++t) {
+        if (m.material_of(t) != SI) continue;
+        const Triangle &tr = m.triangle[t];
+        const Point &a = m.point[tr.v[0]], &b = m.point[tr.v[1]], &c = m.point[tr.v[2]];
+        const double lmax = std::max({std::hypot(b.x - a.x, b.y - a.y),
+                                      std::hypot(c.x - b.x, c.y - b.y),
+                                      std::hypot(a.x - c.x, a.y - c.y)});
+        const double area2 = std::fabs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+        if (area2 <= 0 || lmax <= 0) continue;
+        const double alt = area2 / lmax;
+        ars.push_back(lmax / alt);
+    }
+    if (ars.empty()) return 1.0;
+    const size_t idx = (size_t)(0.90 * (double)(ars.size() - 1));
+    std::nth_element(ars.begin(), ars.begin() + idx, ars.end());
+    return ars[idx];
+}
+
 // Safe material-aware Mmg2d coarsening to enforce a point budget while preserving exact
 // material boundaries and dopant inventory (avoids destructive Clipper polygon merges).
 bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport &tr, std::string &why)
@@ -284,7 +322,7 @@ bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport
     if (ma && std::string(ma) == "0") { why = "material-aware regrid disabled"; return false; }
     const double si_area_in = material_area(src, SI);
     RemeshOptions o;
-    o.hmax = 0.5;
+    o.hmax = default_hmax(src);
     o.scale = 1.0;
     o.solution_decades = env("SUPREM4_CORE_SOLUTION_DECADES", 0.25);
     o.coarsen_factor = 2.0;
@@ -543,7 +581,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         if (why.empty() && !regen_only) {
             const Mesh &g0 = have_geom ? geom : m;
             UpdateOptions uo;
-            uo.hmax = env("SUPREM4_CORE_HMAX", uo.hmax);
+            uo.hmax = env("SUPREM4_CORE_HMAX", default_hmax(m));
             uo.scale = env("SUPREM4_CORE_SCALE", uo.scale);
             uo.solution_decades = env("SUPREM4_CORE_SOLUTION_DECADES", uo.solution_decades);
             uo.float_cm_grid = true;
@@ -740,7 +778,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         if (depth > 0) { say(why + "re-run: no regeneration, the first result is kept"); return 0; }
         // fallback / events: full regeneration (WP3) from the repaired shapes
         RemeshOptions o;
-        o.hmax = env("SUPREM4_CORE_HMAX", o.hmax);
+        o.hmax = env("SUPREM4_CORE_HMAX", default_hmax(m));
         o.scale = env("SUPREM4_CORE_SCALE", o.scale);
         o.float_cm_grid = true;
         // features below the event size are unresolved by definition: boundary
@@ -910,8 +948,33 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
     auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
     try {
         Mesh in = from_str(read_str(in_path));
+        // Anisotropic silicon grid guard: on large devices (span > 20 um), an isotropic
+        // auto-regrid (SizeField::AREA_SI) turns a wide, thin-layer tensor grid (e.g. SiOG
+        // 2 um x 5 nm, AR=400; NPN 2 um x 20 nm, AR=100) into equilateral triangles with
+        // h_area ~ sqrt(AR) * dy, destroying the vertical resolution. Keep the anisotropic
+        // grid automatically when span > 20 um and silicon p90 AR > threshold; small CMOS
+        // decks (span <= 10 um, AR 10-25) still get the graded isotropic auto-regrid as before.
+        const double max_ar = env("SUPREM4_AUTO_REGRID_MAX_AR", 30.0);
+        if (!g_regrid_material_aware && max_ar > 0) {
+            double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+            for (const Point &p : in.point) {
+                x0 = std::min(x0, p.x); y0 = std::min(y0, p.y);
+                x1 = std::max(x1, p.x); y1 = std::max(y1, p.y);
+            }
+            const double span = std::max(x1 - x0, y1 - y0);
+            if (span > 20.0) {
+                const double p90_ar = silicon_p90_aspect_ratio(in);
+                if (p90_ar > max_ar) {
+                    char buf[200];
+                    std::snprintf(buf, sizeof buf, "kept anisotropic silicon grid (span %.1f um, p90 AR %.1f > %.0f)",
+                                  span, p90_ar, max_ar);
+                    say(buf);
+                    return 0;
+                }
+            }
+        }
         RemeshOptions o;
-        if (hmax > 0) o.hmax = hmax;
+        o.hmax = hmax > 0 ? hmax : default_hmax(in);
         if (scale > 0) o.scale = scale;
         if (decades >= 0) o.solution_decades = decades;
         o.coarsen_factor = coarsen;

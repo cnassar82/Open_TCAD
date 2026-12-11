@@ -2605,8 +2605,14 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
                 const bool flow_mat = mat_t == SIO2 || mat_t == SINI || mat_t == OXNI;
                 bool quality = false;
                 double qclear = 0;
+                // Respect the reference mesh's own aspect ratio: on an isotropic reference
+                // (fine/longest ~ 0.87), 0.75*atan2 = 31 deg > 15 deg so lim = flow_min_angle;
+                // on an anisotropic tensor-grid dielectric (e.g. SiOG glass, AR = 5..400),
+                // lim scales down with the reference's own angle so we only bisect genuine
+                // needles thinner than the reference, never shredding the tensor grid.
                 if (flow_mat && o.flow_min_angle > 0 && !con.count(ukey(a, bb))) {
-                    const double lim = o.flow_min_angle * PI / 180;
+                    const double ref_ang = std::atan2(fine(cen, w.R[t]), std::max(longest(cen, w.R[t]), 1e-12));
+                    const double lim = std::min(o.flow_min_angle * PI / 180, 0.75 * ref_ang);
                     double emin = 1e300;
                     for (int j = 0; j < 3; ++j) {
                         if (angle_at(w.P[w.T[t][j]], w.P[w.T[t][(j + 1) % 3]], w.P[w.T[t][(j + 2) % 3]]) < lim) quality = true;

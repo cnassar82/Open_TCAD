@@ -483,10 +483,28 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
         }
     }
     // Silicon surface: exposed silicon and thin-dielectric interfaces (<= 100 nm, where shallow
-    // implants and MOSFET channels live) keep at most si_surface; deep interfaces under thick
+    // implants and MOSFET channels live) keep at most eff_si_surface; deep interfaces under thick
     // LOCOS field oxides (> 100 nm) grade cleanly (~thick/10, capped at 40 nm) instead of packing
-    // thousands of 5 nm triangles along the field-oxide bottom.
-    if (si_surface > 0)
+    // thousands of 5 nm triangles along the field-oxide bottom.  On large devices (70-150 um wide),
+    // scale eff_si_surface gently with total silicon interface length so an isotropic regrid does
+    // not demand 15k-30k 5 nm surface vertices before dopant gradients are even considered.
+    if (si_surface > 0) {
+        double si_iface_len = 0.0;
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            if (m.material_of(t) != Si) continue;
+            const Triangle &tr = m.triangle[t];
+            for (int k = 0; k < 3; ++k) {
+                const int nb = tr.nb[k];
+                const bool exposed = nb == EXPOSED;
+                const bool iface = nb >= 0 && m.material_of(nb) != Si;
+                if (!exposed && !iface) continue;
+                const int va = tr.v[(k + 1) % 3], vb = tr.v[(k + 2) % 3];
+                if (!exposed && thick[va] < 1e300 && thick[va] > 0.10 && thick[vb] < 1e300 && thick[vb] > 0.10)
+                    continue;
+                si_iface_len += std::hypot(m.point[vb].x - m.point[va].x, m.point[vb].y - m.point[va].y);
+            }
+        }
+        const double eff_si_surface = std::min(0.15, std::max(si_surface, si_iface_len / 1500.0));
         for (int t = 0; t < (int)m.triangle.size(); ++t) {
             if (m.material_of(t) != Si) continue;
             const Triangle &tr = m.triangle[t];
@@ -496,13 +514,14 @@ int SizeField::rebuild_material_aware(double decades, double si_floor, double ac
                 const bool iface = nb >= 0 && m.material_of(nb) != Si;
                 if (!exposed && !iface) continue;
                 for (int v : {tr.v[(k + 1) % 3], tr.v[(k + 2) % 3]}) {
-                    double cap = si_surface;
+                    double cap = eff_si_surface;
                     if (!exposed && thick[v] < 1e300 && thick[v] > 0.10)
-                        cap = std::max(si_surface, std::min(0.04, thick[v] / 10.0));
+                        cap = std::max(eff_si_surface, std::min(0.04, thick[v] / 10.0));
                     sz[v] = std::min(sz[v], cap);
                 }
             }
         }
+    }
     for (size_t p = 0; p < np; ++p) {
         if (!nonsi[p] || thick[p] >= 1e300) continue;
         // thick layers: `across` elements; thin films (below film_thin) one element across, which still

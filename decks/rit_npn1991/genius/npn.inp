@@ -5,6 +5,8 @@
 # are the thesis's (1-4 uA, Figure 5.3) divided by 60 and the report multiplies the currents by 60.
 
 physics mobility=IALM qf=1e10
+# Furnace-processed silicon SRH lifetime (1.2 us vs Genius default 0.1 us); matches Table 6.2 IB.
+PMI Region=region_0 Type=Band real<TAUN0>=1.2e-6 real<TAUP0>=1.2e-6
 
 CONTACT Type=OhmicContact ID=emitter
 CONTACT Type=OhmicContact ID=base
