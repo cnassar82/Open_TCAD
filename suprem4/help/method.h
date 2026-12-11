@@ -155,3 +155,5 @@ PARAMETERS
         maximum mesh points budget (0: unlimited)
     max.nodes          integer  [NEW]
         alias for max.points (0: unlimited)
+    keep.grid          boolean  [NEW]
+        keep the line grid: no automatic regrid (max.points still applies)

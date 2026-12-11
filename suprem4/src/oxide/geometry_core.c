@@ -450,8 +450,16 @@ static double rg_hmax = 0.5, rg_scale = 1.0, rg_decades = 0.25, rg_hgrad = 1.3, 
  * column to 184 points with 0.1-0.2 um elements across the junctions: the pinch
  * resistor read 23.9 kOhm/sq against 2.0 converged). Only the point budget
  * (max.points) coarsens. */
+/* `method keep.grid` (2026-12-10): the deck's line grid is kept: none of the
+ * automatic regrids runs (as SUPREM4_AUTO_REGRID=0).  A coarse tensor grid
+ * (2 um columns of 20 nm rows: the NPN mask grid) stays a tensor grid through
+ * the flow; the isotropic regrid would refine it to hmax 0.5 um.  The point
+ * budget (max.points) and the deck's own `regrid` still apply. */
+static int deck_keep_grid = 0;
+void geometry_core_set_keep_grid(int on) { deck_keep_grid = on != 0; }
 void geometry_core_auto_regrid(const char *why, double coarsen)
 {
+    if (deck_keep_grid) return;
     if (mode != TWOD || !geometry_core_on() || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     regrid_now(coarsen, why);
 }
@@ -461,6 +469,7 @@ void geometry_core_auto_regrid(const char *why, double coarsen)
  * smoothly graded silicon triangles. */
 void geometry_core_thin_film_regrid(void)
 {
+    if (deck_keep_grid) return;
     if (mode != TWOD || !geometry_core_on() || !suprem_option("SUPREM4_AUTO_REGRID")) return;
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(1);
     (void)regrid_now(0.0, "auto regrid (thin film)");

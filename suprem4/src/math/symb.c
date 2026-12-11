@@ -265,6 +265,10 @@ struct par_str *param;
 	if ( mp < 0 ) mp = 0;
 	geometry_core_set_max_points( mp );
     }
+    if ( is_specified( param, "keep.grid" ) ) {
+	extern void geometry_core_set_keep_grid(int);
+	geometry_core_set_keep_grid( get_bool( param, "keep.grid" ) );
+    }
 
     /*for the pairs - change them up*/
     if ( imp == O2 ) {

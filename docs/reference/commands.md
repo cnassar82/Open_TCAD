@@ -1,7 +1,7 @@
 # SUPREM-IV Command Reference
 
 Auto-generated from `suprem4/src/data/suprem.key` by `docs/tools/gen_command_ref.py`.
-Covers **47 commands** (2 new commands and 222 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
+Covers **47 commands** (2 new commands and 223 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
 
 > **Tip:** In Open TCAD Workbench, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
 
@@ -1121,6 +1121,7 @@ Configure numerical discretization, solvers, oxidation/diffusion models, and mes
 | `blk.itlim` | `integer` | `10` | Max iterations on blocks |
 | `max.points` `NEW` | `integer` | — | maximum mesh points budget (0: unlimited) |
 | `max.nodes` `NEW` | `integer` | — | alias for max.points (0: unlimited) |
+| `keep.grid` `NEW` | `boolean` | — | keep the line grid: no automatic regrid (max.points still applies) |
 
 ## `mode`
 

@@ -63,7 +63,9 @@
 #| profiles are unchanged; the base and collector resistances are lower than the measured device's.
 #| @models
 option quiet
-method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=12000
+# keep.grid: silicon stays on the mask grid's 2 um columns of 20 nm rows (no automatic regrid);
+# a uniform emitter then has one vertical profile.  The tensor grid needs ~15k points.
+method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=20000 keep.grid
 # calibrated model set (calibrated_2026.mod)
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
