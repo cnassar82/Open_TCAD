@@ -641,15 +641,20 @@ FilmAlign align_films(Geo &g, const std::vector<int> &region_material, double to
                 const double den = rx * dy - ry * dx;
                 if (den == 0) continue;
                 const double ax = a.x - pv.x, ay = a.y - pv.y;
-                const double sp = (ax * dy - ay * dx) / den, tp = (ax * ry - ay * rx) / den;
-                if (sp <= 1e-9 || sp > 1 || tp < 0 || tp > 1) continue;
+                const double sp = (ax * dy - ay * dx) / den, len = std::hypot(dx, dy);
+                // a hit within tol of a segment end counts as that end: an interface tilted by
+                // 1e-4 um over a 2 um column leans the ray of a chain-end vertex (x = 0, the cell's
+                // symmetry wall) 0.1 A past the film corner above it, and the film was not aligned
+                const double et = tol / std::max(len, 1e-12);
+                const double tp = std::clamp((ax * ry - ay * rx) / den, -et - 1.0, 2.0 + et);
+                if (sp <= 1e-9 || sp > 1 || tp < -et || tp > 1 + et) continue;
                 // the far side faces the interface (its inward normal against the ray)
-                const double len = std::hypot(dx, dy);
                 if ((-dy * nr.x + dx * nr.y) / len > -std::cos(20 * PI / 180)) continue;
                 if (sp * reach < best.dist) {
-                    const Point at{a.x + tp * dx, a.y + tp * dy};
+                    const double tc = std::clamp(tp, 0.0, 1.0);
+                    const Point at{a.x + tc * dx, a.y + tc * dy};
                     // the canon's own direction (loop segments may run against it)
-                    best = {s.canon, s.idx, s.rev ? 1 - tp : tp, sp * reach, ci, i, at};
+                    best = {s.canon, s.idx, s.rev ? 1 - tc : tc, sp * reach, ci, i, at};
                 }
             }
             if (best.canon >= 0) hits.push_back(best);
