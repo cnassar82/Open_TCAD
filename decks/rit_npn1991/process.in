@@ -30,7 +30,7 @@
 #| | Base drive | 30 min 1100 °C wet O2, 20 min 1150 °C dry O2 | the same |
 #| | Emitter deposition | phosphorus planar source, 800→975 °C, 20 min at 975 °C, ramp down | the same; phosphorus at its solid solubility (`solid.sol`, as the SUPREM-III deck) |
 #| | Oxide strip | all oxide off; beta test | the same |
-#| | Emitter drive | 1050 °C wet O2, 15 min (factory process), set by a gain test | the same |
+#| | Emitter drive | 1050 °C wet O2, 15 min (factory process), set by a gain test | the same; phosphorus tail diffusion fitted (see The NPN fit) |
 #| | Contacts, metal | contact cuts, aluminum, sinter 450 °C 20 min forming gas | contact etch, 0.75 µm aluminum, 450 °C 20 min N2 |
 #|
 #| ## Model choices
@@ -38,18 +38,38 @@
 #| (`method fermi`), the model class of the author's SUPREM-III deck. The planar sources hold the exposed
 #| silicon at a fixed surface concentration (the thesis's appendix on the sources: "rapid attainment of
 #| the impurity solid solubility limit"). Phosphorus is at its solid solubility (`solid.sol`, as in the
-#| SUPREM-III deck) and gives an emitter of about 11 Ω/sq (measured 7) without fitting. Boron at its solid
-#| solubility gives a base of about 360 Ω/sq; 2.5e20 cm⁻³, the one fitted value, reproduces the measured
-#| 225 Ω/sq after the full process (in a mesh-converged 1D column). Every time and temperature is the
-#| factory process's, including the 15 min emitter drive.
+#| SUPREM-III deck). Boron at its solid solubility gives a base of about 360 Ω/sq; 2.5e20 cm⁻³
+#| reproduces the measured 225 Ω/sq after the full process. Every time and temperature is the factory
+#| process's, including the 15 min emitter drive.
 #|
-#| The point-defect models (`two.d`, `full.cpl`) fail in this deck: the Newton solve breaks down in the
-#| first second of the wet-O2 emitter drive on the phosphorus-saturated surface (an open solver item).
-#| Without them the base has no emitter push and no oxidation-enhanced diffusion: the base-collector
-#| junction under the emitter is 1.4 µm against the SUPREM-III deck's 2.6 µm, and the base under the
-#| emitter is 0.75 µm wide: the pinch resistor reads about 2 kΩ/sq against the measured 23.4 kΩ/sq
-#| (the SUPREM-III deck gave 1.0 kΩ/sq). The measured devices had a much narrower base than either
-#| simulation.
+#| **The NPN fit.** With the standard phosphorus model the emitter stops at 0.62 µm and leaves a base
+#| 0.75 µm wide under it: the pinch resistor reads 2.0 kΩ/sq against the measured 23.4 kΩ/sq, the
+#| emitter 11 Ω/sq against 7, and the gain is about 5. The Fermi model lacks the tail diffusion of a
+#| high-concentration phosphorus emitter (the kink and tail of Fair and Tsai, and the emitter push). The
+#| deck stands in for it with one parameter: phosphorus's doubly-charged pair diffusivity (`Dvmm.0`)
+#| times 2.85, fitted to the measured pinch resistor in a mesh-converged 1D column. The same factor gives
+#| the emitter 6.7 Ω/sq (measured 7), an independent check, and leaves the base contact at 225 Ω/sq.
+#| The pinch resistor is the base's zero-bias charge: near punch-through it is sensitive to the
+#| junction positions, so the deck's grid has 20 nm rows to 2.5 µm: 40-60 nm rows read it twice as high,
+#| 20 nm rows about 35 % high, 10 nm rows within 5 % of the converged value.
+#| Lengthening the emitter drive instead (about 47 min) also fits the pinch resistor but leaves the
+#| emitter at 10.7 Ω/sq and oxidizes the base contact to 300 Ω/sq.
+#|
+#| In 2D (2026-12-11): pinch resistor 22.9 kΩ/sq, emitter 6.8 Ω/sq, Gummel NF 1.02 and NE 1.63 (the
+#| thesis's SPICE fit: 1.064 and 1.591), gain 59-75 at the thesis's base currents (measured 83-130)
+#| against about 5 before the fit. Two gaps remain. The Early voltage is -16 V against the measured
+#| -73 V: a base holding the pinch resistor's charge is that close to punch-through, and the measured
+#| gain times Early voltage (about 7000) is nine times the simulated one, which points at the base
+#| current (Genius's default lifetimes; the measured ISE is 8 times below the simulated) rather than
+#| at the base. The saturation current is 3e-15 A against the extracted 5.9e-14 A, which no base
+#| with the measured pinch resistance gives for this emitter area. The drive oxide over the 2 µm
+#| silicon columns is one element thick (the deck keeps its grid), so the boron it takes up varies
+#| with x: the base contact reads 192 Ω/sq in 2D against 225 in the 1D column.
+#|
+#| The point-defect model (`two.d`) runs this flow in a 1D column on the 2026-12 build (it failed on
+#| the remeshed surface of earlier builds). Its oxidation-enhanced diffusion makes the base deeper
+#| (base-collector junction 1.67 µm against 1.36 µm with a 20 min drive), which widens the base under
+#| the emitter: the pinch resistor drops from 2.7 to 1.9 kΩ/sq. It is not what the measured devices show, and the deck keeps Fermi.
 #|
 #| **Device (Genius).** Contacts on aluminum at the emitter, base and collector cuts, and the substrate
 #| on the wafer backside. Genius solves the right half of the symmetric cell over 1 µm of emitter
@@ -64,12 +84,16 @@
 #| @models
 option quiet
 # keep.grid: silicon stays on the mask grid's 2 um columns of 20 nm rows (no automatic regrid);
-# a uniform emitter then has one vertical profile.  The tensor grid needs ~15k points.
-method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=20000 keep.grid
+# a uniform emitter then has one vertical profile.  The tensor grid needs ~20k points.
+method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=26000 keep.grid
 # calibrated model set (calibrated_2026.mod)
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
+# The NPN fit: phosphorus's doubly-charged pair diffusivity x2.85 stands in for the emitter's tail
+# diffusion (kink and tail, emitter push), which the Fermi model lacks.  Fitted to the measured pinch
+# resistor (23.4 kohm/sq) in a mesh-converged 1D column; it also gives the emitter 6.7 ohm/sq (measured 7).
+phosphorus silicon Dvmm.0=126
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 boron silicon /oxide Seg.0=875 Seg.E=0.91
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
@@ -80,9 +104,11 @@ mask name=EMITTER gds=3/0 edge.spac=0.25
 mask name=CC gds=4/0 edge.spac=1.0
 mask name=METAL gds=5/0
 maskgrid spac=2.0
+# 20 nm rows through the emitter and base: the base under the emitter is near punch-through, so its
+# zero-bias charge is sensitive to the junction positions (40-60 nm rows read the pinch 2x high,
+# 20 nm rows 35 % high; 10 nm rows would need ~35k points).
 line y loc=0 spac=0.02 tag=top
-line y loc=0.6 spac=0.04
-line y loc=2.5 spac=0.06
+line y loc=2.5 spac=0.02
 line y loc=5 spac=0.4
 line y loc=9 spac=0.6
 line y loc=16 spac=2 tag=bottom
@@ -168,11 +194,11 @@ structure outfile=device.str
 #| @profile device.str 95.0 0 95.0 9 start=silicon field=NetDoping abs=y device=npn title="Base contact region"
 #|
 #| ## Differences from the source and limitations
-#| - **One calibrated value.** The base surface concentration (see Model choices); every time and
-#|   temperature is the factory process's.
-#| - **Fermi diffusion model.** No emitter push or oxidation-enhanced diffusion: the base is shallower
-#|   than the SUPREM-III deck's (1.4 against 2.6 µm under the emitter) and the pinch resistor about ten
-#|   times below the measured one; gain follows the base Gummel number.
+#| - **Two fitted values.** The base surface concentration and the phosphorus tail diffusivity (see
+#|   Model choices); every time and temperature is the factory process's.
+#| - **Fermi diffusion model.** No oxidation-enhanced diffusion of the base: the base-collector junction
+#|   under the emitter is 1.4 µm against the SUPREM-III deck's 2.6 µm. The emitter tail is a fitted
+#|   diffusivity, not a point-defect model.
 #| - **Well-drive ambient.** The thesis text says steam, the factory process and the SUPREM-III deck dry O2;
 #|   dry O2 grows the factory's 7500 Å.
 #| - **No surface states, no gettering.** The measured devices had surface leakage the simulation omits.

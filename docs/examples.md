@@ -68,4 +68,4 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 - **Source:** `process_flows/RIT/RIT_1991_NPN_Process'.pdf` (A. R. La Pietra, M.S. thesis, RIT 1991)
 - **Devices:** `npn`, the 30 µm × 30 µm-emitter transistor as a symmetric half-cell (mirrored through the emitter centre, currents × 60)
 - **Highlights:** Triple-diffused NPN with no buried layer or epitaxy: a 48 h N-well drive, boron-nitride and phosphorus planar solid sources (`diffuse … solid.sol`, `gas.conc=`), and a wet-O2 emitter drive. Compared against the thesis's **measured** sheet resistances, gain, Early voltage and BVCEO, the measured $I_C$–$V_{CE}$ family (Fig. 5.3) and $I_C$, $I_B$–$V_{BE}$, and the author's SUPREM-III profile.
-- **Status:** work in progress. The Fermi diffusion model leaves the base-collector junction shallow (1.4 µm against 2.6 µm), and the HTML report is not built yet.
+- **Status:** work in progress. One fitted phosphorus tail diffusivity matches the measured pinch resistor and emitter sheet resistance; gain is 59–75 against the measured 83–130 and the Early voltage −16 V against −73 V. The HTML report is not built yet.
