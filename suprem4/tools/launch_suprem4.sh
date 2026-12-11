@@ -29,7 +29,9 @@ KEYFILE=$SUP4KEYFILE
 SUP4MODELRC="$candidate/data/modelrc"
 SUP4IMPDATA="$candidate/data/sup4gs.imp"
 IMPFILE=$SUP4IMPDATA
+# implant damage table of the same build (SUPREM also finds it beside IMPFILE)
+DAMFILE="$candidate/data/sup4gs.dam"
 SUP4MANDIR="$root/help"
-export SUPREM4_HOME SUP4KEYFILE KEYFILE SUP4MODELRC SUP4IMPDATA IMPFILE SUP4MANDIR
+export SUPREM4_HOME SUP4KEYFILE KEYFILE SUP4MODELRC SUP4IMPDATA IMPFILE DAMFILE SUP4MANDIR
 
 exec "$candidate/src/suprem4" "$@"

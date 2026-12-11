@@ -137,6 +137,11 @@ struct line **pp;		/*the point numbers*/
 	    }
 	}
 
+	/* no exposed edge: there is no surface to list (nd_edg(-1, .) read out of bounds,
+	 * and every caller indexes the list) */
+	if ( ns == 0 )
+	    panic("the structure has no exposed surface (give boundary exposed)");
+
 	/*build the surface list...*/
 	el = e1;
 	ind = (leftnode == nd_edg(el, 0))?1:0;

@@ -71,6 +71,16 @@ test icvce ib=1e-7,2e-7 vce.stop=5
                                   "curves": [{"file": "gummel.dat"}]})
         assert abs(g["IC_leak_A"] - 2e-12) < 1e-15 and abs(g["NF"] - 1) < 0.01 and abs(g["NE"] - 1.5) < 0.02, g
         assert abs(g["beta_max"] / (100 * math.exp(0.9 / (3 * VT))) - 1) < 0.01, g
+        assert g["NF_fit_A"][1] == 1e-7, g   # the default range had enough points
+        # a 1 nA collector floor starts the default range at 1e-7 A: the fit extends up to a decade
+        # below the largest current instead of dropping NF and IS
+        leakier = folder / "leakier"
+        leakier.mkdir()
+        (leakier / "gummel.dat").write_text("# \t1\tVapp(base) [V]\n# \t2\tI(collector) [A]\n# \t3\tI(base) [A]\n"
+                                            + "".join(f"{v} {c + 1e-9} {b}\n" for v, c, b in rows))
+        g = gummel_result(leakier, {"base": "base", "collector": "collector", "prefix": "gummel",
+                                    "curves": [{"file": "gummel.dat"}]})
+        assert g["NF_fit_A"][1] > 1e-7 and abs(g["NF"] - 1) < 0.01 and abs(g["IS_A"] / 1e-17 - 1) < 0.05, g
         try:
             evaluate(Measurement.from_dict({"kind": "Transfer metric", "settings": ["VT_V"]}),
                      folder / "gummel.measurement.json")

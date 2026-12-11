@@ -52,22 +52,25 @@ do
 done
 
 step "2. SUPREM-IV fast physics & mesh regressions"
+# TCAD_SUPREM4 may be a launcher (bin/suprem4) or a raw build executable (build/<dir>/src/suprem4):
+# the tests give a raw executable its build's data files and leave them to a launcher.
 SUPREM_BIN="${TCAD_SUPREM4:-}"
 if [ -z "$SUPREM_BIN" ] && [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/suprem4" ]; then
     SUPREM_BIN="$PREFIX/bin/suprem4"
 fi
-if [ -n "$SUPREM_BIN" ]; then
-    "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py" --binary "$SUPREM_BIN"
-    "$PY" "$ROOT/suprem4/tests/run_max_points.py" --binary "$SUPREM_BIN"
-    "$PY" "$ROOT/suprem4/tests/run_damage_only_implant.py" --binary "$SUPREM_BIN"
-    "$PY" "$ROOT/suprem4/tests/run_predep_solid.py" --binary "$SUPREM_BIN"
-    "$PY" "$ROOT/suprem4/tests/run_tensor_columns.py" --binary "$SUPREM_BIN"
-else
-    "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py"
-    "$PY" "$ROOT/suprem4/tests/run_max_points.py"
-fi
+SUPREM_BIN="${SUPREM_BIN:-$ROOT/suprem4/bin/suprem4}"
+for t in run_diffuse_ramp run_max_points run_damage_only_implant run_predep_solid run_tensor_columns; do
+    echo "  run  suprem4/tests/$t.py"
+    "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
+done
+# test_deck_points runs SUPREM as the workbench does, through a launcher that sets the data
+# files: for a raw executable it uses the workbench's default launcher instead
 echo "  run  suprem4/tests/test_deck_points.py (workbench run to line, restart from checkpoint)"
-TCAD_SUPREM4="${SUPREM_BIN:-${TCAD_SUPREM4:-}}" "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
+if head -c 2 "$SUPREM_BIN" | grep -q '#!'; then
+    TCAD_SUPREM4="$SUPREM_BIN" "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
+else
+    env -u TCAD_SUPREM4 "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
+fi
 
 step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'

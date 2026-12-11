@@ -147,7 +147,8 @@ def equilibrium_carriers(y_cm, net):
     half = 0.5 * (np.r_[h[0], h] + np.r_[h, h[-1]])
     band = np.zeros((3, len(phi)))
     for _ in range(200):
-        n, p = ni * np.exp(phi / vt), ni * np.exp(-phi / vt)
+        u = np.clip(phi / vt, -80.0, 80.0)   # e^80 ~ 6e34: far above any doping, far below overflow
+        n, p = ni * np.exp(u), ni * np.exp(-u)
         f = np.zeros_like(phi)
         f[1:-1] = eps * ((phi[2:] - phi[1:-1]) / h[1:] - (phi[1:-1] - phi[:-2]) / h[:-1]) \
             + Q * (p - n + net)[1:-1] * half[1:-1]
@@ -158,7 +159,12 @@ def equilibrium_carriers(y_cm, net):
         phi += step
         if np.abs(step).max() < 1e-9:
             break
-    n, p = ni * np.exp(phi / vt), ni * np.exp(-phi / vt)
+    else:
+        # an unconverged potential gives wrong carriers, so a wrong pinch Rs: report it, not a number
+        if np.abs(step).max() >= 1e-6:
+            raise ValueError(f"Zero-bias Poisson solve did not converge (last step {np.abs(step).max():.2g} V).")
+    u = np.clip(phi / vt, -80.0, 80.0)
+    n, p = ni * np.exp(u), ni * np.exp(-u)
     if not keep.all():
         n, p = np.interp(np.arange(len(keep)), np.flatnonzero(keep), n), np.interp(np.arange(len(keep)), np.flatnonzero(keep), p)
     return n, p

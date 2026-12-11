@@ -459,6 +459,7 @@ int diffuse( char *par, struct par_str *param )
     times(&after);
     print_time("total diffusion time", &before, &after);
     damage_read=FALSE;
+    { extern void predep_end(void); predep_end(); }
 
     /* Automatic regrid after a long diffusion (profiles have flattened). */
     if (time >= 30 * 60) {

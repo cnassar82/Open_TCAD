@@ -455,6 +455,9 @@ static double rg_hmax = 0.0, rg_scale = 1.0, rg_decades = 0.25, rg_hgrad = 1.3, 
  * (2 um columns of 20 nm rows: the NPN mask grid) stays a tensor grid through
  * the flow; the isotropic regrid would refine it to hmax 0.5 um.  The point
  * budget (max.points) and the deck's own `regrid` still apply. */
+/* A method setting, as max.points: it holds for the rest of the run and geometry_core_reset()
+ * (initialize, structure infile=) keeps it.  Decks give `method` before `initialize`
+ * (rit_npn1991: line 88, initialize line 118), so clearing it there would drop it. */
 static int deck_keep_grid = 0;
 void geometry_core_set_keep_grid(int on) { deck_keep_grid = on != 0; }
 void geometry_core_auto_regrid(const char *why, double coarsen)

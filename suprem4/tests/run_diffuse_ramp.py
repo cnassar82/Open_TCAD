@@ -18,6 +18,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from suprem_env import suprem_env
+
 KB = 8.61738e-5  # eV/K (matches suprem4/src/include/constant.h)
 
 
@@ -77,15 +79,7 @@ def run_deck(binary: Path, data: Path, work: Path, name: str, deck: str):
     deck_path = work / f"{name}.in"
     log_path = work / f"{name}.log"
     deck_path.write_text(deck)
-    env = os.environ.copy()
-    for k, fn in [
-        ("KEYFILE", "suprem.uk"),
-        ("SUP4KEYFILE", "suprem.uk"),
-        ("SUP4MODELRC", "modelrc"),
-        ("IMPFILE", "sup4gs.imp"),
-        ("SUP4IMPDATA", "sup4gs.imp"),
-    ]:
-        env[k] = str(data / fn)
+    env = suprem_env(binary)
     with deck_path.open("rb") as stdin, log_path.open("wb") as log:
         rc = subprocess.run(
             [str(binary)],

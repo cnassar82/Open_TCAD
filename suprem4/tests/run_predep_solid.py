@@ -16,11 +16,12 @@ import re
 import subprocess
 import tempfile
 
+from suprem_env import suprem_env
+
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--binary', type=Path, required=True)
 a = p.parse_args()
 binary = a.binary.resolve()
-data = binary.parent.parent / 'data'
 GRID = '''line x loc=0 spac=1 tag=left
 line x loc=1 spac=1 tag=right
 line y loc=0 spac=0.002 tag=top
@@ -31,10 +32,7 @@ boundary exposed xlo=left xhi=right ylo=top yhi=top
 boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
 initialize phosphorus conc=1e15 orient=100
 '''
-env = os.environ.copy()
-for key, name in [('KEYFILE', 'suprem.uk'), ('SUP4KEYFILE', 'suprem.uk'), ('SUP4MODELRC', 'modelrc'),
-                  ('IMPFILE', 'sup4gs.imp'), ('DAMFILE', 'sup4gs.dam')]:
-    env[key] = str(data / name)
+env = suprem_env(binary)
 
 
 def run(name, body):

@@ -405,6 +405,21 @@ squares(new_mr)
 	}
     }
 
+    /* (2026-12-11) No `boundary exposed`: the top line (the first line of the depth axis:
+     * x in 1D, y in 2D) is the exposed surface, as the core's remesh tags it by geometry.
+     * Before, only the automatic regrid tagged it: with the regrid off (SUPREM4_AUTO_REGRID=0,
+     * method keep.grid) the structure had no exposed surface and implant crashed in find_surf. */
+    for (test = FALSE, ij = 0; ij < nuj; ij++) test = test || uedge[ij][TYPLOC] == EXPOSED;
+    if (!test) {
+	dim = (mode == ONED) ? 0 : 1;
+	for(ix[0] = 0; ix[0] < nxy[0]; ix[0]++)
+	    for(ix[1] = 0; ix[1] < nxy[1]; ix[1]++)
+		for(ix[2] = 0; ix[2] < nxy[2]; ix[2]++)
+		    if (ix[dim] == 0) set_surf(ix[2] + nxy[2]*ix[1] + nxy[1]*nxy[2]*ix[0]);
+	if (verbose >= V_NORMAL)
+	    printf("No exposed boundary given: the top surface is exposed\n");
+    }
+
     /*form triangles / lines / tetahedra*/
     switch ( mode ) {
     case TWOD :

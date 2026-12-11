@@ -254,13 +254,20 @@ def gummel_result(directory, measurement):
         result.update(beta_max=beta, beta_max_IC_A=current, beta_max_VBE_V=voltage)
     for name, series, floor in (("NF", ic, floor_ic), ("NE", ib, floor_ib)):
         # ideality from the exponential range: 1e-12 .. 1e-7 A per um, where series resistance is
-        # negligible, above 100 times the leakage
-        points = [(v, math.log(c)) for v, c in zip(vbe, series) if max(1e-12, 100 * floor) <= c <= 1e-7]
+        # negligible, above 100 times the leakage.  A leaky device leaves fewer than 3 points there
+        # (a 1 nA floor starts the range at 1e-7): the range then runs up to a decade below the
+        # sweep's largest current, still short of the high-injection / series-resistance roll-off.
+        low = max(1e-12, 100 * floor)
+        for high in (1e-7, max(1e-7, 0.1 * max(series, default=0.0))):
+            points = [(v, math.log(c)) for v, c in zip(vbe, series) if low <= c <= high]
+            if len(points) >= 3:
+                break
         if len(points) >= 3:
             slope, intercept = _fit_line(*zip(*points))
             if slope > 0:
                 result[name] = 1 / (VT_300K * slope)
                 result["IS_A" if name == "NF" else "ISE_A"] = math.exp(intercept)
+                result[f"{name}_fit_A"] = [low, high]   # the current range of the fit
     if "beta_max" not in result:
         result["status"] = "no_gain"
     return result

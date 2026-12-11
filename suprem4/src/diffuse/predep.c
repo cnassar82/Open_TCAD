@@ -52,8 +52,17 @@ void predep_solid_update(double temp)
     if (solid_imp < 0) return;
     conc = (solid_imp == B) ? B_solid_sol(temp) : P_solid_sol(temp);
     for(ie = 0; ie < np; ie++)
-	if ( is_surf(ie) )
-	    set_sol_nd( node_mat(nd_pt(ie,0), GAS), imptosol[solid_imp], conc );
+	if ( is_surf(ie) ) {
+	    int gn = node_mat(nd_pt(ie,0), GAS);   /* -1: a surface point without a gas node */
+	    if (gn >= 0) set_sol_nd( gn, imptosol[solid_imp], conc );
+	}
+}
+
+/* The end of a diffuse step: no predeposition is in progress any more, so nothing outside the
+ * step (a later implant, epitaxy or activation) sees the fast gas transport or the solid source. */
+void predep_end(void)
+{
+    solid_imp = predep_imp = -1;
 }
 
 predep( )
