@@ -9,7 +9,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'workbench')]
 import device_deck  # noqa: E402
-from electrical import FAMILY, GUMMEL, MARKER, collect_measurements, measurement_cards  # noqa: E402
+from electrical import FAMILY, GUMMEL, MARKER, collect_measurements, gummel_result, measurement_cards  # noqa: E402
 from measurements import Measurement, evaluate  # noqa: E402
 
 VT = 0.025852
@@ -59,8 +59,18 @@ test icvce ib=1e-7,2e-7 vce.stop=5
         # the report's @check / DOE response recipe reads both results
         for name, key, want in (("gummel", "NF", 1.0), ("icvce", "VA_V", -50.0)):
             spec = Measurement.from_dict({"kind": "Bipolar metric", "settings": [key]})
-            (_, rows) = evaluate(spec, folder / f"{name}.measurement.json")
-            assert rows[0][1] == "OK" and abs(rows[0][0] - want) < 1e-6, rows
+            (_, found) = evaluate(spec, folder / f"{name}.measurement.json")
+            assert found[0][1] == "OK" and abs(found[0][0] - want) < 1e-6, found
+        # base-collector leakage: IC carries a 2 pA floor and IB a -0.3 pA one that reverses it at low VBE;
+        # the gain and the ideality fits see the forward currents only
+        leaky = folder / "leaky"
+        leaky.mkdir()
+        (leaky / "gummel.dat").write_text("# \t1\tVapp(base) [V]\n# \t2\tI(collector) [A]\n# \t3\tI(base) [A]\n" + "".join(
+            f"{v} {c + 2e-12} {b - 3e-13}\n" for v, c, b in rows))
+        g = gummel_result(leaky, {"base": "base", "collector": "collector", "prefix": "gummel",
+                                  "curves": [{"file": "gummel.dat"}]})
+        assert abs(g["IC_leak_A"] - 2e-12) < 1e-15 and abs(g["NF"] - 1) < 0.01 and abs(g["NE"] - 1.5) < 0.02, g
+        assert abs(g["beta_max"] / (100 * math.exp(0.9 / (3 * VT))) - 1) < 0.01, g
         try:
             evaluate(Measurement.from_dict({"kind": "Transfer metric", "settings": ["VT_V"]}),
                      folder / "gummel.measurement.json")

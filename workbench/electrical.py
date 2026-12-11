@@ -234,20 +234,28 @@ def _fit_line(xs, ys):
 
 def gummel_result(directory, measurement):
     """Peak gain, collector and base ideality factors and saturation current from a Gummel plot. Currents
-    are per µm of emitter length (Genius Z.Width), like the curves."""
+    are per µm of emitter length (Genius Z.Width), like the curves.
+
+    At VBE = 0 the forward currents vanish, so what flows there is junction leakage (generation in the
+    reverse-biased base-collector junction).  It also reverses the base current at low VBE.  A point
+    counts for a series only once its current is 100 times that leakage, so the gain and the ideality
+    fits see the forward currents alone."""
     import math
     columns, data = read_table(directory / measurement["curves"][0]["file"])
     vbe = [abs(v) for v in table_column(columns, data, f"Vapp({measurement['base']}) [V]")]
     ic = [abs(v) for v in table_column(columns, data, f"I({measurement['collector']}) [A]")]
     ib = [abs(v) for v in table_column(columns, data, f"I({measurement['base']}) [A]")]
-    result = {"status": "ok"}
-    gain = [(c / b, c, v) for v, c, b in zip(vbe, ic, ib) if b > 1e-18 and c > 1e-16]
+    floor_ic, floor_ib = _gummel_leakage(directory, measurement, vbe, ic, ib)
+    result = {"status": "ok", "IC_leak_A": floor_ic, "IB_leak_A": floor_ib}
+    gain = [(c / b, c, v) for v, c, b in zip(vbe, ic, ib)
+            if b > max(1e-18, 100 * floor_ib) and c > max(1e-16, 100 * floor_ic)]
     if gain:
         beta, current, voltage = max(gain)
         result.update(beta_max=beta, beta_max_IC_A=current, beta_max_VBE_V=voltage)
-    for name, series in (("NF", ic), ("NE", ib)):
-        # ideality from the exponential range: 1e-12 .. 1e-7 A per um, where series resistance is negligible
-        points = [(v, math.log(c)) for v, c in zip(vbe, series) if 1e-12 <= c <= 1e-7]
+    for name, series, floor in (("NF", ic, floor_ic), ("NE", ib, floor_ib)):
+        # ideality from the exponential range: 1e-12 .. 1e-7 A per um, where series resistance is
+        # negligible, above 100 times the leakage
+        points = [(v, math.log(c)) for v, c in zip(vbe, series) if max(1e-12, 100 * floor) <= c <= 1e-7]
         if len(points) >= 3:
             slope, intercept = _fit_line(*zip(*points))
             if slope > 0:
@@ -256,6 +264,21 @@ def gummel_result(directory, measurement):
     if "beta_max" not in result:
         result["status"] = "no_gain"
     return result
+
+
+def _gummel_leakage(directory, measurement, vbe, ic, ib):
+    """|IC| and |IB| at VBE = 0: the sweep's first point, or the ramp to the sweep's start (prefix_start)
+    when the sweep starts above 0 V.  0, 0 when neither file has a VBE = 0 point."""
+    if vbe and vbe[0] < 1e-9:
+        return ic[0], ib[0]
+    try:
+        columns, data = read_table(directory / f"{measurement.get('prefix', 'gummel')}_start.dat")
+        v = table_column(columns, data, f"Vapp({measurement['base']}) [V]")
+        c = table_column(columns, data, f"I({measurement['collector']}) [A]")
+        b = table_column(columns, data, f"I({measurement['base']}) [A]")
+    except (OSError, ValueError, KeyError, IndexError):
+        return 0.0, 0.0
+    return (abs(c[0]), abs(b[0])) if v and abs(v[0]) < 1e-9 else (0.0, 0.0)
 
 
 def family_result(directory, measurement):
