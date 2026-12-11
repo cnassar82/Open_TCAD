@@ -463,7 +463,7 @@ int diffuse( char *par, struct par_str *param )
     /* Automatic regrid after a long diffusion (profiles have flattened). */
     if (time >= 30 * 60) {
 	extern void geometry_core_auto_regrid(const char *, double);
-	geometry_core_auto_regrid("auto regrid (diffusion)", 2.0);
+	geometry_core_auto_regrid("auto regrid (diffusion)", 1.0);   /* refine-only (2026-12-10) */
     }
     if (restore_clpct) ClPct = saved_clpct;
     return(0);

@@ -444,7 +444,12 @@ static int regrid_now(double coarsen, const char *why);
 static double rg_hmax = 0.5, rg_scale = 1.0, rg_decades = 0.25, rg_hgrad = 1.3, rg_hmin = 0.0;
 /* Automatic regrid (SUPREM4_AUTO_REGRID, default on with the core): after
  * initialize (the tensor-product line grid becomes graded) and after long
- * diffusions (>= 30 min; flat profiles coarsen by up to 2x). */
+ * diffusions (>= 30 min). Refine-only: the diffusion regrid refines where a
+ * dopant varies by more than 0.25 decades per element and never coarsens
+ * (2026-12-10; it coarsened "flat" profiles by up to 2x, which took a 1D NPN
+ * column to 184 points with 0.1-0.2 um elements across the junctions: the pinch
+ * resistor read 23.9 kOhm/sq against 2.0 converged). Only the point budget
+ * (max.points) coarsens. */
 void geometry_core_auto_regrid(const char *why, double coarsen)
 {
     if (mode != TWOD || !geometry_core_on() || !suprem_option("SUPREM4_AUTO_REGRID")) return;
