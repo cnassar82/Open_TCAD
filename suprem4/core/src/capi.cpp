@@ -948,13 +948,13 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
     auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
     try {
         Mesh in = from_str(read_str(in_path));
-        // Anisotropic silicon grid guard: on large devices (span > 20 um), an isotropic
+        // Anisotropic silicon grid guard: on large thin-film devices (span > 20 um), an isotropic
         // auto-regrid (SizeField::AREA_SI) turns a wide, thin-layer tensor grid (e.g. SiOG
-        // 2 um x 5 nm, AR=400; NPN 2 um x 20 nm, AR=100) into equilateral triangles with
-        // h_area ~ sqrt(AR) * dy, destroying the vertical resolution. Keep the anisotropic
-        // grid automatically when span > 20 um and silicon p90 AR > threshold; small CMOS
-        // decks (span <= 10 um, AR 10-25) still get the graded isotropic auto-regrid as before.
-        const double max_ar = env("SUPREM4_AUTO_REGRID_MAX_AR", 30.0);
+        // 2 um x 5 nm, p90 AR ~ 190) into equilateral triangles with h_area ~ sqrt(AR) * dy,
+        // destroying the vertical resolution. Keep the anisotropic grid automatically when
+        // span > 20 um and silicon p90 AR > threshold (100 by default, so bulk wide devices
+        // like PMOS150 at p90 AR ~ 58 still regrid cleanly; NPN uses explicit method keep.grid).
+        const double max_ar = env("SUPREM4_AUTO_REGRID_MAX_AR", 100.0);
         if (!g_regrid_material_aware && max_ar > 0) {
             double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
             for (const Point &p : in.point) {

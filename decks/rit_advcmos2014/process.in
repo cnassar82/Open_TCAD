@@ -60,7 +60,7 @@
 #| p+ poly (5.29 eV) on the PMOS (devices.json `"genius"`). Drift–diffusion, Boltzmann statistics.
 #| @models
 option quiet
-method fermi vertical grid.oxide=0.02
+method fermi vertical grid.oxide=0.02 max.points=10000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # Mask layers: GDS layer/datatype and X mesh options.
 mask name=NWELL gds=1/0 edge.spac=0.1

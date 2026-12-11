@@ -686,16 +686,30 @@ FilmAlign align_films(Geo &g, const std::vector<int> &region_material, double to
                 std::sort(hs.begin(), hs.end(), [](const Hit &x, const Hit &y) { return x.t < y.t; });
                 const Point a = g.P[old[i]], b = g.P[old[i + 1]];
                 const double len = dist(a, b);
-                for (const Hit &h : hs) {
+                for (size_t hi = 0; hi < hs.size(); ++hi) {
+                    const Hit &h = hs[hi];
                     const Point at = h.at;
                     const double da = h.t * len, db = (1 - h.t) * len;
                     const double match = std::max(2 * kResolutionUm, 0.05 * h.dist);
-                    if (da <= match) { aligned_pts.insert(out.back()); source_of[out.back()] = {h.src_canon, h.src_pos}; continue; }
-                    if (db <= match) { aligned_pts.insert(old[i + 1]); source_of[old[i + 1]] = {h.src_canon, h.src_pos}; continue; }
-                    // move the nearer free end when the far side is straight there (geometry kept)
+                    if (da <= match) {
+                        aligned_pts.insert(out.back());
+                        source_of[out.back()] = {h.src_canon, h.src_pos};
+                        if (out.back() == old[i]) taken[i] = 1;
+                        continue;
+                    }
+                    if (db <= match) {
+                        const int end_id = taken[i + 1] && D.pt[i + 1] != old[i + 1] ? D.pt[i + 1] : old[i + 1];
+                        aligned_pts.insert(end_id);
+                        source_of[end_id] = {h.src_canon, h.src_pos};
+                        taken[i + 1] = 1;
+                        continue;
+                    }
+                    // move the nearer free end when the far side is straight there (geometry kept);
+                    // only move i+1 on the last hit of this segment so later hits cannot land past it
                     const int near = da <= db ? i : i + 1;
                     const double dnear = std::min(da, db);
-                    if (dnear <= 0.35 * len && free_vertex(near) && straight(near) && (near == i + 1 || out.back() == old[i])) {
+                    const bool can_move = (near == i) ? (out.back() == old[i]) : (hi + 1 == hs.size());
+                    if (dnear <= 0.35 * len && free_vertex(near) && straight(near) && can_move) {
                         g.P.push_back(snap(at));
                         const int id = (int)g.P.size() - 1;
                         if (near == i) out.back() = id;
