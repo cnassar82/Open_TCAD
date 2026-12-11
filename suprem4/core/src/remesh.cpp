@@ -1820,7 +1820,21 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
     auto longest = [&](const Point &x, int region) { return std::max((*F(region).longest)(x), floor_of(region)); };
     // on a chain: the finer of its two sides
     auto cfine = [&](const Point &x, const Canon &c) { return std::min(fine(x, c.left), c.right >= 0 ? fine(x, c.right) : 1e300); };
+    // ... except that a semiconductor owns its interfaces (2026-12-10): a silicon/poly chain
+    // takes the semiconductor side's spacing.  Fresh oxide on bare silicon (an NPN window
+    // cleared by a 13 A etch, then oxidized at 1100 C) has 0.2 um cells; the finer-side rule split
+    // every 2 um interface edge of the silicon's tensor grid into 0.25 um pieces, each a fan
+    // through the silicon columns below.  The film follows the interface instead (align_films).
+    auto semi_side = [&](const Canon &c) {
+        auto semi = [&](int reg) {
+            if (reg < 0 || reg >= (int)m.region_material.size()) return false;
+            return m.region_material[reg] == SI || m.region_material[reg] == POLY;
+        };
+        const bool l = semi(c.left), r = c.right >= 0 && semi(c.right);
+        return l == r ? -1 : (l ? c.left : c.right);
+    };
     auto clongest = [&](const Point &x, const Canon &c) {
+        if (const int s = semi_side(c); s >= 0) return longest(x, s);
         return std::min(longest(x, c.left), c.right >= 0 ? longest(x, c.right) : 1e300);
     };
     auto clock0 = std::chrono::steady_clock::now();

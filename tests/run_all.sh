@@ -61,6 +61,7 @@ if [ -n "$SUPREM_BIN" ]; then
     "$PY" "$ROOT/suprem4/tests/run_max_points.py" --binary "$SUPREM_BIN"
     "$PY" "$ROOT/suprem4/tests/run_damage_only_implant.py" --binary "$SUPREM_BIN"
     "$PY" "$ROOT/suprem4/tests/run_predep_solid.py" --binary "$SUPREM_BIN"
+    "$PY" "$ROOT/suprem4/tests/run_tensor_columns.py" --binary "$SUPREM_BIN"
 else
     "$PY" "$ROOT/suprem4/tests/run_diffuse_ramp.py"
     "$PY" "$ROOT/suprem4/tests/run_max_points.py"
