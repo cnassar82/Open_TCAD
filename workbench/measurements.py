@@ -133,14 +133,47 @@ def vertical_spans(structure, x, material):
     return spans
 
 
+def equilibrium_carriers(y_cm, net):
+    """Electron and hole densities (cm-3) at zero bias on a 1D doping profile: Poisson's equation with
+    Boltzmann carriers at 300 K (n_i 1e10 cm-3), charge neutral at both ends.  y in cm, net = N_D - N_A."""
+    import numpy as np
+    from scipy.linalg import solve_banded
+    eps, vt, ni = 11.7 * 8.854e-14, 0.025852, 1.0e10
+    h = np.diff(y_cm)
+    keep = np.r_[True, h > 0]
+    y_cm, net = y_cm[keep], net[keep]
+    h = np.diff(y_cm)
+    phi = vt * np.arcsinh(net / (2 * ni))
+    half = 0.5 * (np.r_[h[0], h] + np.r_[h, h[-1]])
+    band = np.zeros((3, len(phi)))
+    for _ in range(200):
+        n, p = ni * np.exp(phi / vt), ni * np.exp(-phi / vt)
+        f = np.zeros_like(phi)
+        f[1:-1] = eps * ((phi[2:] - phi[1:-1]) / h[1:] - (phi[1:-1] - phi[:-2]) / h[:-1]) \
+            + Q * (p - n + net)[1:-1] * half[1:-1]
+        band[1, 1:-1] = -eps * (1 / h[1:] + 1 / h[:-1]) - Q * (p + n)[1:-1] / vt * half[1:-1]
+        band[0, 2:], band[2, :-2] = eps / h[1:], eps / h[:-1]
+        band[1, 0] = band[1, -1] = 1.0
+        step = np.clip(solve_banded((1, 1), band, -f), -0.2, 0.2)   # damped: at most 0.2 V a Newton step
+        phi += step
+        if np.abs(step).max() < 1e-9:
+            break
+    n, p = ni * np.exp(phi / vt), ni * np.exp(-phi / vt)
+    if not keep.all():
+        n, p = np.interp(np.arange(len(keep)), np.flatnonzero(keep), n), np.interp(np.arange(len(keep)), np.flatnonzero(keep), p)
+    return n, p
+
+
 def sheet_resistance(structure, x, material, carrier, depth):
     """Rs (ohm/sq) = 1 / (q int N_net mu dy) of the layer of one carrier type at x, from the active doping.
 
     The layer starts at the top of the material at x and ends at depth (um below that top) or, with
     depth "junction", at the first sign change of the net active doping.  With depth "buried" it is
     the first layer of that carrier type below the top layer, between its two junctions (a bipolar
-    base under the emitter: the pinch resistor).  Bulk Caughey-Thomas mobility, so for poly it is a
-    lower bound (no grain-boundary scattering).
+    base under the emitter: the pinch resistor), and it conducts with its mobile carriers at zero bias
+    (equilibrium_carriers), as a pinch resistor is measured: both junctions deplete a lightly doped base,
+    which the net doping alone would count.  Bulk Caughey-Thomas mobility, so for poly it is a lower
+    bound (no grain-boundary scattering).
     """
     import numpy as np
     from suprem_viewer import sample_line_profile
@@ -179,7 +212,11 @@ def sheet_resistance(structure, x, material, carrier, depth):
             inside[outside[0]:] = False
     if not inside.any():
         raise ValueError(f"No {carrier}-type layer at the top of the {material} at x = {x:g} um.")
-    conductance = np.trapezoid(np.where(inside, Q * net * caughey_thomas(donors + acceptors, electrons), 0),
+    carriers = net
+    if depth == "buried":
+        electrons_eq, holes_eq = equilibrium_carriers((y - top) * 1e-4, donors - acceptors)
+        carriers = electrons_eq if electrons else holes_eq
+    conductance = np.trapezoid(np.where(inside, Q * carriers * caughey_thomas(donors + acceptors, electrons), 0),
                                (y - top) * 1e-4)
     return float(1 / conductance), layer_top if depth == "buried" else float(top), float(y[inside][-1])
 

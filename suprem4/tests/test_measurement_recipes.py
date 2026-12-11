@@ -31,6 +31,21 @@ def uneven_interface():
     assert abs(rs / expected - 1) < 2e-3, (rs, expected)
 
 
+def depleted_pinch():
+    """The pinch resistor (depth "buried") conducts with the base's holes at zero bias: an abrupt
+    n+ 1e20 / p 1e17 (0.5 um) / n 1e16 stack loses 0.114 um of base to the emitter junction and 0.030 um
+    to the collector junction (depletion approximation), so it holds 3.56e12 holes/cm2, not 5e12."""
+    import numpy as np
+    from measurements import equilibrium_carriers
+    y = np.linspace(0, 3e-4, 6001)
+    net = np.where(y < 0.5e-4, 1e20, np.where(y < 1.0e-4, -1e17, 1e16))
+    n, p = equilibrium_carriers(y, net)
+    base = (y > 0.5e-4) & (y < 1.0e-4)
+    holes = np.trapezoid(np.where(base, p, 0), y)
+    assert abs(holes / 3.56e12 - 1) < 0.03, holes
+    assert abs(n[-1] / 1e16 - 1) < 1e-3 and abs(p[base].max() / 1e17 - 1) < 1e-3, (n[-1], p[base].max())
+
+
 def main():
     for bad in (('1', 'SiO2', 'n', 'junction'), ('1', 'Si', 'x', 'junction'), ('1', 'Si', 'n', '-1')):
         try:
@@ -40,6 +55,7 @@ def main():
         else:
             raise AssertionError(f'accepted {bad}')
     uneven_interface()
+    depleted_pinch()
     # Transfer metric from a saved ID-VGS result, as a DOE response
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
