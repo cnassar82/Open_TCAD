@@ -574,7 +574,8 @@ std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, co
 // interface vertex the film is crossed along the normal; a free vertex of the far side near the
 // hit is replaced by the hit point (a new point: its values are interpolated), else the hit is
 // inserted; free vertices between two aligned ones whose sources are neighbours on the interface
-// are removed when the far side is straight there (within tol).  The film's cells are then
+// are removed when the far side is straight there (within tol).  A far side that is itself a
+// semiconductor interface (the gate oxide between poly and silicon) is left alone.  The film's cells are then
 // rectangles of right triangles, which conform.  The interface itself is never changed, and
 // only the geometry within tol.
 struct FilmAlign { int moved = 0, inserted = 0, removed = 0; };
@@ -632,6 +633,9 @@ FilmAlign align_films(Geo &g, const std::vector<int> &region_material, double to
             Hit best{-1, -1, 0, 1e300, ci, i, {}};
             for (const Seg &s : it->second) {
                 if (s.canon == ci || s.a == c.pt[i] || s.b == c.pt[i]) continue;
+                // the far side is never a semiconductor interface (a gate oxide between poly
+                // and silicon): its vertices are a tensor grid's columns, not the film's
+                if (semi(g.C[s.canon].left) || semi(g.C[s.canon].right)) continue;
                 const Point &a = g.P[s.a], &b = g.P[s.b];
                 const double rx = end.x - pv.x, ry = end.y - pv.y, dx = b.x - a.x, dy = b.y - a.y;
                 const double den = rx * dy - ry * dx;
@@ -2039,10 +2043,10 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         std::vector<std::vector<int>> original;
         for (const Canon &c : g.C) original.push_back(c.pt);
         const FilmAlign fa = align_films(g, m.region_material, o.tol);
-        const int restored = restore_invalid_chains(g, original, rr, "film alignment");
-        if (fa.moved || fa.inserted || fa.removed || restored)
+        restore_invalid_chains(g, original, rr, "film alignment");   // notes its own undone chains
+        if (fa.moved || fa.inserted || fa.removed)
             rep.notes.push_back("film alignment: moved " + std::to_string(fa.moved) + ", inserted " + std::to_string(fa.inserted) +
-                                ", removed " + std::to_string(fa.removed) + (restored ? ", chains restored " + std::to_string(restored) : ""));
+                                ", removed " + std::to_string(fa.removed));
         rep.inserted_boundary += fa.inserted + fa.moved;
         rep.removed_boundary += fa.removed + fa.moved;
     }
