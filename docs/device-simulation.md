@@ -1,43 +1,81 @@
 # Device Simulation in the Workbench (Genius)
 
-After SUPREM-IV produces a final 2D structure (`.str`), the workbench converts the mesh and active doping profiles to a Genius CGNS structure, applies your contact map and device physics models, runs the requested electrical sweeps in Genius, and extracts standard MOSFET and diode metrics.
+After SUPREM-IV produces a device's final 2D structure, the workbench converts the mesh and the active doping to a Genius structure, places the electrodes, writes the physical models, runs the electrical tests in Genius, and extracts the standard MOSFET, capacitor and bipolar parameters. In a mask deck all of this is described by one Genius input file per device, `genius/<device>.inp` (syntax in [Device Genius Files](workbench.md#device-genius-files)).
 
-## Contacts and Dual-Poly Gates
+## The device mesh
 
-- **Manual contact map (`Assign contacts`):** Click regions on a representative `.str` file to label electrodes (`source`, `drain`, `gate`, `body`, or `backside`).
-- **GDS-label contacts (`Contacts from GDS labels`):** Automatically resolves electrode positions per device from GDS text labels in `layout/devices.json`.
-- **Gate work function & polysilicon gate:**
-  - Metal or fixed-work-function gate: set `gate_wf` globally or per device in `devices.json` (for example `4.17 eV` for n+ poly NMOS, `5.29 eV` for p+ poly PMOS, or `4.10 eV` for aluminum metal-gate PMOS150).
-  - Semiconducting polysilicon gate: enable **Poly gate as semiconductor** to model poly depletion directly from the simulated poly doping (`act.poly`).
-- **Series contact resistance:** Optional per-electrode contact resistance ($\Omega\cdot\mu\text{m}$) can be specified per device to match measured extrinsic $R_{SD}$.
+Genius does not solve on the process mesh. After the last process step the workbench runs `regrid device`, which writes a separate device copy, `study-device-mesh.str`; the process result itself is still saved as `study-device.str`. The device copy changes only the mesh:
 
-## Device Physics Models
+- every boundary and interface vertex is kept, so the geometry and contacts stay exactly as the process left them;
+- the doping is transferred with its inventory conserved;
+- thin gate dielectrics are layered;
+- the silicon under them gets a structured layer of right-angled cells, with a first row 1 nm deep, spacings growing by 1.3 and a total depth of 25 nm.
 
-Configured in the project's **Device models** panel:
+The process mesh is sized for dopants: its first row under the gate is 2–6 nm deep, with obtuse cells in the current path. On it, one 0.4 µm NMOS of fixed doping gave a linear transconductance that spread by a factor of 2.6 across meshes. On the device mesh the spread is 2 %, and halving the first row moves it by about 1 %. If the device mesh cannot be built, SUPREM says so in the run log and Genius uses the process mesh.
 
-- **Mobility:** **IALM** (Inversion and Accumulation Layer Mobility — default in Calibrated 2026), Lombardi, Lucent, or Philips.
-- **Quantum-mechanical correction:** Check **van Dort QM** (applies `GENIUS_VANDORT=1` with the corrected $\Delta E_g / 2$ band-gap widening split) to capture inversion-layer charge quantization in thin gate oxides.
-- **Interface charge & traps:** Fixed oxide charge $Q_f$ ($\text{cm}^{-2}$) and interface trap density $D_{it}$.
-- **Polarity mirroring:** Setting `"type": "pmos"` in `devices.json` automatically mirrors sweep bias polarities so NMOS and PMOS share a single electrical test definition inside a project.
+`regrid device` can also be used in a deck (see [Process Modeling](process-modeling.md)). `surf.first` and `surf.depth` set the layer, and `dpsi=` (V) also refines junctions by the equilibrium potential.
+
+## Electrodes
+
+- **From GDS labels.** `CONTACT Type=OhmicContact ID=source` puts the electrode `source` on the conductor (aluminum, silicide, poly or molybdenum) under the GDS text label `source` in the device's cut. `Label=` names another label; `Label=backside` puts the electrode on the wafer backside; `Label=a+b` wires the conductors under several labels to one electrode (Kelvin force and sense fingers, `decks/rit_siog_tft`); `Material=` picks one conductor when several lie under a label.
+- **Gates.** A `GateContact` needs `WorkFunction=` (eV): 4.17 for n⁺ poly, 5.29 for p⁺ poly, 4.10 for aluminum, 4.6 for sputtered molybdenum. With `physics poly_depletion=on` the poly gate stays a doped semiconductor (Genius PolySi), so gate depletion follows the simulated poly doping (capped by `poly_active_max`).
+- **Contact resistance.** `physics contact_res=` (Ω·µm) adds a series resistance to every ohmic contact, for example the measured extrinsic resistance of UCB CMOS161.
+- **Manual contacts.** For a deck without a layout, **Assign contacts to checkpoint** lets you click the regions of a `.str` that form each electrode.
+
+## Physical Models
+
+The `physics` card stands in for the Genius `BOUNDARY`, `PMI` and `MODEL` cards of every region and interface of the exported mesh:
+
+| Option | Meaning |
+|---|---|
+| `mobility=` | `IALM` (inversion and accumulation layer mobility: Klaassen bulk, Lucent surface phonon and roughness, interface Coulomb scattering; calibrated on UCB CMOS161), `Lucent`, `Philips`, `Lombardi`, `HP`, `Constant`, or the Genius default |
+| `vandort=on` | van Dort quantum correction of the inversion layer (with the corrected $\Delta E_g/2$ band-gap split) |
+| `qf=` | fixed charge on every Si/insulator interface, cm⁻² |
+| `dit=` | interface traps, cm⁻² eV⁻¹, uniform over the gap (acceptor-like above midgap, donor-like below) on every Si/insulator interface |
+| `fermi=on` | Fermi–Dirac instead of Boltzmann statistics |
+| `poly_depletion`, `poly_active_max` | semiconducting poly gate and its active-doping cap, cm⁻³ |
+| `contact_res` | series resistance on the ohmic contacts, Ω·µm |
+| `damping` | Newton damping scheme |
+
+Genius cards placed before the first `test` card (`MODEL`, `PMI`, …) go into every test's run; a `METHOD` card replaces the generated one. Bipolar devices set their lifetimes with Genius's own cards (`decks/rit_npn1991/genius/npn.inp`).
+
+Genius solves a 1 µm wide slice: currents are per µm of width. Reports and the viewer scale them to a drawn width (`width=` in `@curve`, **Device width** in the viewer).
 
 ## Electrical Tests
 
-- **$I_D$–$V_{GS}$ Transfer Sweep:** Linear and saturation drain biases ($V_D$) plus optional body-bias ($V_{BS}$) list for body-effect extraction.
-- **$I_D$–$V_{DS}$ Output Family:** Drain sweeps across a list of gate biases $V_{GS}$.
-- **$BV_{DSS}$ Breakdown:** Off-state drain ramp to a specified compliance current criterion.
-- **Quasi-Static $C$–$V$ (MOS Capacitor):** Sweeps gate voltage in DC and integrates gate charge via Gauss's law ($Q_g = \varepsilon_{\text{ox}} E_y$) across the gate-oxide triangles in each exported `.vtu` file, then computes $C = dQ_g / dV_g$.
+| Test card | Sweep | Main options |
+|---|---|---|
+| `test transfer` | ID–VGS at a linear drain bias, optionally a high one (DIBL) and several body biases (γ) | `vds`, `vgs.stop`, `vgs.start`, `vgs.step`, `vds.high`, `body`, `vbs`, `criterion`, `phi_b`, `ramp` |
+| `test output` | ID–VDS family over a list of gate biases | `vgs`, `vds.stop`, `vds.step`, `ramp` |
+| `test bvdss` | off-state drain ramp with impact ionization (Valdinoci, gradient-of-quasi-Fermi driving force) and a curve tracer through the breakdown knee | `vds.stop`, `criterion`, `impact`, `region` |
+| `test cv` | quasi-static gate C–V | `vg.start`, `vg.stop`, `vg.step`, `x_center`, `half_width` |
+| `test gummel` | IC and IB against VBE at fixed VCE (bipolar) | `vce`, `vbe.stop`, `vbe.start`, `vbe.step`, `ramp` |
+| `test icvce` | IC–VCE family at fixed base currents (bipolar, current-driven base) | `ib`, `vce.stop`, `vce.step` |
+| `test custom` | your own `SOLVE` cards, no extraction | `prefix` |
 
-## Automated Parameter Extraction
+Every test takes `prefix=` and the electrode names (`drain`, `gate`, `source`, `body`; for the bipolar tests `emitter`, `base`, `collector`). Biases are written in the device's own polarity: a PMOS file has negative voltages. The tests of a device run side by side, one per core (`TCAD_GENIUS_JOBS` overrides the count), and output families alternate the sweep direction so each curve starts from the converged end of the previous one.
 
-From each completed sweep, the workbench extracts and records:
+The quasi-static C–V sweeps the gate in DC, integrates the gate charge with Gauss's law ($Q_g = \varepsilon_{\text{ox}} E_y$) over the gate-oxide triangles of each exported `.vtu` (around `x_center` ± `half_width`) and differentiates $C = dQ_g/dV_g$. This avoids upstream Genius's AC solver, which is unreliable on unstructured process meshes.
 
-| Metric | Definition |
-|---|---|
-| `VT_cc_V` | Constant-current threshold voltage at a configurable normalized current criterion |
-| `VT_lin_V` | Linear-extrapolation threshold voltage from peak transconductance $g_{m,\max}$ (UCB Table 8 method) |
-| `beta_uA_V2` | Low-field transconductance parameter $\mu_{\text{eff}} C_{\text{ox}} (W/L)$ |
-| `SS_mV_dec` | Subthreshold swing (mV/dec) |
-| `DIBL_mV_V` | Drain-induced barrier lowering between low and high $V_D$ curves (mV/V) |
-| `gamma_V05` | Body-effect coefficient from multi-$V_{BS}$ threshold shifts ($\text{V}^{1/2}$) |
-| `Ion_uA_um`, `Ioff_uA_um` | On-state drive current and off-state leakage normalized per µm width |
-| `Cox_fF_um2`, `Cmin_fF_um2` | Accumulation and minimum quasi-static gate capacitance per unit area |
+## Extracted Parameters
+
+Each finished test writes `<prefix>.measurement.json` with its curves and results. They appear in **Extracted Results**, in DOE response tables, and in report `@check`, `@value` and `@trend` directives.
+
+| Test | Result | Definition |
+|---|---|---|
+| transfer | `VT_V` | constant-current threshold at `criterion` (A per µm) |
+| | `VT_lin_V` | linear extrapolation from the peak transconductance (UCB Table 8 method) |
+| | `VT_high_V`, `DIBL_mV_V` | threshold at `vds.high` and the drain-induced barrier lowering |
+| | `SS_mV_dec` | subthreshold swing |
+| | `gm_max_S`, `beta_A_V2` | peak transconductance and $\beta = g_{m,\max}/|V_{DS}|$ |
+| | `Ion_A`, `Ioff_A` | on and off current (per µm) at the sweep's end and at VGS = 0 |
+| | `gamma_V05` | body-effect coefficient from the thresholds at the body biases (with `phi_b` = 2φF) |
+| bvdss | `BVDSS_V` | drain voltage where the current reaches `criterion` |
+| cv | `C_max_fF_um2`, `C_min_fF_um2`, `C_at_min_V` | accumulation (oxide) and minimum capacitance per µm², and the gate voltage of the minimum |
+| gummel | `beta_max`, `beta_max_IC_A`, `beta_max_VBE_V` | peak current gain and where it occurs |
+| | `NF`, `NE`, `IS_A`, `ISE_A` | IC and IB ideality factors and saturation currents (fit window above the VBE = 0 leakage) |
+| icvce | `beta`, `IC_A`, `VA_V` | gain at the highest base current and the Early voltage (VCE-axis intercept, negative for an NPN; median over the curves) |
+
+## From Process to Device in One Run
+
+**Run deck** on a mask deck runs, for each selected device, the process and then the device's Genius file. **Run deck** on a Genius file reruns only its tests, from the latest process structure that still matches the process deck. See [Running Simulations](workbench.md#running-simulations-and-inspecting-results).

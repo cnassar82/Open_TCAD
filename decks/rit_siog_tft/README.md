@@ -10,7 +10,7 @@ Single mask-driven process deck for the silicon-on-glass thin-film transistors o
 
 1. Choose **Examples → RIT SiOG**: `process.in` opens with `nfet_l12` and `pfet_l12` selected.
 2. Click **Run** (`F5`): each device runs the SUPREM-IV process and the Genius tests of `genius/<nfet|pfet>.inp`.
-3. Open **DOE results → Build project report** for the HTML report (shipped: `docs/examples/RIT_SiOG.html`).
+3. Open **Report → Build project report (all devices)** for the HTML report (shipped: `docs/examples/rit_siog_tft.html`).
 
 ## Key assumptions
 

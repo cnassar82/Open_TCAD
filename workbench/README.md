@@ -156,7 +156,8 @@ structure outfile=final.str
 
 - Use case-relative file paths for structures and measurement JSON. A profile takes two X/Y endpoint pairs in µm. A point reading takes one X/Y pair. If a field name or file path has spaces, use quotes.
 - Use `@image picture.png title="Caption"` or Markdown image syntax for a local PNG or JPEG beside the deck or in the case. Figures and images are embedded in the HTML.
-- Select a finished case and choose **Build report from selected case** to render the run's saved deck. **Build editor report with selected case** applies the current notes to the same output and writes a separate file. Both reports appear under **Output Files**. Missing files or unavailable fields are shown in the report.
+- Select a finished case and choose **Report → Build case report (from saved run snapshot)** to render the run's saved deck. **Report → Build case report (from current editor)** applies the current notes to the same output and writes a separate file. Both reports appear under **Output Files**. **Report → Build project report (all devices)** renders the deck's notes against every device of a mask-deck project. Missing files or unavailable fields are shown in the report.
+- `@step final.str` draws a process-step cross-section (films in flat colours, silicon by net chemical doping, boundaries outlined); in a project report `device=nmos,pmos` stacks one panel per device. The shipped examples put one `@step` section after each `structure outfile=` card.
 - Choose **Slides** in the browser to present, with Previous/Next or the arrow keys. A Markdown H1 or `@slide` starts a new slide. Use **Report** for a continuous view and **Print** to print or save the current view to PDF.
 
 The report renderer uses Mistune 3. If it is absent, install `mistune>=3,<4` in the Python environment you use to launch the app. Use the same option for the checkout-local virtual environment when running with GDS support.

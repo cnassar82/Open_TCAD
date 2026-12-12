@@ -1,8 +1,9 @@
 """Reports that cover a whole process-to-device project: every device, with reference data.
 
 A project report renders the `#|` notes of the project's process deck against all of its cases
-(DOE results → Build project report). Every directive of a single-case report works, with
-`device=NAME` choosing that device's case. Added directives:
+(Report → Build project report (all devices)). Every directive of a single-case report works, with
+`device=NAME` choosing that device's case. A directive with device=a,b,… draws the devices that have
+a finished case and notes the others under the figure; it fails only when none has. Added directives:
 
   @profile FILE X0 Y0 X1 Y1 [start=silicon|top] [ref=REF#id,...] [abs=1] [device=a,b]
       A doping cut, optionally from the silicon surface (or the top of the stack, e.g. a silicide)
@@ -85,6 +86,7 @@ class ProjectReportRenderer(ReportRenderer):
         self.layout_file = Path(layout) if layout else None
         self.project = project or {}
         self.references = {}
+        self.missing = []
 
     def handlers(self):
         return {**super().handlers(), "curve": self.curve, "trend": self.trend, "check": self.check,
@@ -94,25 +96,38 @@ class ProjectReportRenderer(ReportRenderer):
         return name not in {"image", "pdfpage", "layout", "models"}
 
     def select_device(self, device):
+        if not self.cases:   # a preview (no run data): the directive draws its placeholder
+            return
         if device not in self.cases:
             raise ValueError(f"No finished case for device {device!r} (have {', '.join(self.cases)}).")
         self.case_dir, self.factors = self.cases[device]
 
     def directive(self, block):
+        self.missing = []
         try:
-            return super().directive(block)
+            html = super().directive(block)
         finally:   # each directive starts from the default device
             if self.default is not None:
                 self.case_dir, self.factors = self.cases[self.default]
+        if self.missing:   # a several-device directive drew the devices that finished
+            detail = (f"Not drawn: {', '.join(self.missing)} (no finished case; "
+                      f"have {', '.join(self.cases)}).")
+            self.warnings.append(f"Line {block.line}: {detail}")
+            html += self.placeholder(f"Deck line {block.line}", block.content, detail)
+        return html
 
     # ------------------------------------------------------------ helpers
 
     def devices(self, opts):
+        """The devices a directive draws: those of device=a,b,… that have a finished case. The others
+        are noted under the figure (directive); with none finished the directive fails."""
         names = [name for name in (opts.get("device") or self.default).split(",") if name]
-        for name in names:
-            if name not in self.cases:
-                raise ValueError(f"No finished case for device {name!r} (have {', '.join(self.cases)}).")
-        return names
+        present = [name for name in names if name in self.cases]
+        if not present:
+            missing = ", ".join(repr(name) for name in names)
+            raise ValueError(f"No finished case for device {missing} (have {', '.join(self.cases)}).")
+        self.missing = [name for name in names if name not in self.cases]
+        return present
 
     def reference_items(self, spec):
         """[(item, sources)] for REF#id[,id...] (several REF# groups separated by ';')."""
@@ -379,8 +394,10 @@ class ProjectReportRenderer(ReportRenderer):
         if len(args) != 2:
             raise ValueError("Use @pdfpage process_flows/…/file.pdf PAGE [crop=x0,y0,x1,y1].")
         path = (ROOT / args[0]).resolve()
-        if path.suffix.lower() != ".pdf" or not path.is_relative_to(PDF_ROOT.resolve()) or not path.is_file():
+        if path.suffix.lower() != ".pdf" or not path.is_relative_to(PDF_ROOT.resolve()):
             raise ValueError("Use a PDF under process_flows/.")
+        if not path.is_file():
+            raise ValueError(f"PDF not found: {args[0]} (moved or renamed? Update the @pdfpage path).")
         page = int(args[1])
         tool = shutil.which("pdftoppm")
         if not tool:

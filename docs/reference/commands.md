@@ -1,7 +1,7 @@
 # SUPREM-IV Command Reference
 
 Auto-generated from `suprem4/src/data/suprem.key` by `docs/tools/gen_command_ref.py`.
-Covers **47 commands** (2 new commands and 223 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
+Covers **47 commands** (2 new commands and 227 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
 
 > **Tip:** In Open TCAD Workbench, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
 
@@ -1502,7 +1502,11 @@ Adaptively refine or coarsen the mesh using solution gradients or geometry-core 
 | `decades` `NEW` | `float` | `0.25` | max dopant change per element (log10) |
 | `coarsen` `NEW` | `float` | `0.0` | max growth factor in flat silicon (0: off) |
 | `hgrad` `NEW` | `float` | `1.3` | max size ratio of neighbouring elements |
-| `hmin` `NEW` | `float` | `0.0` | Float parameter `hmin`. |
+| `hmin` `NEW` | `float` | `0.0` | smallest size the dopant refinement may reach (um, 0: the local finest) |
+| `device` `NEW` | `boolean` | — | device mesh: keep the geometry, add a structured silicon layer under thin gate dielectrics |
+| `surf.first` `NEW` | `float` | `0.001` | device: depth of the first silicon row under the gate dielectric (um) |
+| `surf.depth` `NEW` | `float` | `0.025` | device: depth of the structured silicon layer (um) |
+| `dpsi` `NEW` | `float` | `0.0` | device: refine junctions to this equilibrium-potential step per element (V, 0: off) |
 
 ## `remesh`
 

@@ -4,6 +4,44 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-11
+
+### Example flows and reports
+- **Seven shipped examples** listed in `decks/examples.json` (read by the installer, the **Examples** menu and the test runner): RIT PMOS150, Sub-CMOS 2014, Advanced CMOS 2014, Advanced CMOS 100 nm (work in progress), 1991 NPN, silicon-on-glass TFTs, and UCB CMOS161. Reference data also ship as CSV (`reference/csv/`).
+- **Step-by-step reports:** each example deck describes every checkpoint from its process document (recipe, dose, energy, page) next to the cards, and its report shows the NMOS and PMOS (or each device) cross-section after every step. Reports for all seven examples are in `docs/examples/`.
+- New **`@step`** report directive: a process-step cross-section with films in flat colours, silicon and poly by net chemical doping (implants show before activation), material boundaries outlined, one panel per device (`device=a,b`) on one doping scale, and a stated depth exaggeration for wide views.
+
+### SUPREM-IV (v0.15)
+- **Implant damage, amorphization and SPER:** SRIM damage table `data/sup4gs.dam`, `material silicon amorph.thr=`, Olson–Roth regrowth (`sper.v0`, `sper.E`, `sper.lat`), active limit of regrown silicon (`spe.max`), damage-only `implant fluorine`.
+- **Solid-source predeposition** (`diffuse … gas.conc=`, `solid.sol`) and oxidation after an inert predeposition step.
+- **Molybdenum** material; column-extrusion deposit for thick films.
+- **Three-phase boron Si/SiO₂ interface trap model** (`boron … trap.max=`), exportable to Genius as a spatially varying interface charge.
+- **Log-space concentration transfer and OpenMP/UMFPACK coupled diffusion solver.**
+- **Unified meshing for small and large devices:** domain-scaled default element size, automatic aspect-ratio guard for wide thin films, thin films vertex-aligned with the silicon interface, an automatic diffusion regrid that only refines, anisotropic silicon grids kept through mesh updates. New `regrid` command and `method keep.grid`. The geometry core is always on.
+- **Fixes:** tilted-implant sidewall leak; silicon remesh washout in geometry operations; unbounded silicide mesh growth; a deck without `boundary exposed` now exposes its top line instead of crashing at the first implant; predeposition guards; `print.1d` guard; damage-only implants as the first implant of a run; a short piece of top surface that ends at a domain side (an etch front or a deposited film 2–5 Å from the side) is no longer taken for the side wall, which had collapsed a triangle and made the geometry core refuse the UCB CMOS161 PMOS pad-oxide strip.
+- **Gate oxide kept resolved during later oxidations:** the oxidation mesh update applied the deck's `grid.oxide` floor to every oxide, so a dry O₂ step after poly collapsed a 15 nm gate oxide from 7 to 2–3 element rows, and source/drain phosphorus crossed it into the channel (Sub-CMOS 2014 NMOS: 6e16 phosphorus at the channel surface, which made it n-type; 1e15 with the fix). A thin dielectric between two semiconductor regions is now exempt from that floor. Every material-aware regeneration (budget regrid, `regrid`, the fallback after a failed etch repair, the device mesh) now layers such a barrier the same way; the etch fallback used two layers, and a Sub-CMOS spacer etch left the gate oxide three node rows thick.
+
+### Genius and device tests (v0.15)
+- **Device mesh:** Genius solves on a device copy of the process result (`regrid device`, `study-device-mesh.str`). The copy keeps the geometry and contacts, layers the gate dielectric and adds a structured silicon layer under it (first row 1 nm). On the process mesh, one 0.4 µm NMOS gave a linear transconductance that spread 2.6× across meshes of the same doping; on the device mesh the spread is 2 %. Drive currents reported by earlier versions were low because the inversion layer was under-resolved.
+- **Bipolar tests:** Gummel plot (`test gummel`: peak gain, NF, NE, IS; fit window above the VBE = 0 leakage) and IC–VCE family (`test icvce`: gain, Early voltage).
+- **Interface traps** (`physics dit=`) and **Kelvin contacts** (`CONTACT … Label=a+b`).
+- **BVDSS** with the Valdinoci impact-ionization model, gradient-of-quasi-Fermi driving force, TRACE continuation and automatic silicon region; TRACE step-limiter and sub-nA noise fixes.
+- A device's tests run side by side; output families alternate their sweep direction.
+- In a project run, each device's Genius tests start as soon as its process finishes and overlap the next device's SUPREM-IV process (they used to wait for each other), so a multi-device project finishes in about the sum of the process times plus the last device's tests.
+- A Genius step that diverges and is recovered with a smaller step no longer marks the test Failed; a run fails on an abandoned step ("give up"), a failed SOLVE or a non-zero exit.
+- Genius TIF output carries potential, carriers and impact ionization.
+
+### Open TCAD Workbench (v0.15)
+- **Structure viewer:** signed-log net-doping map, depletion edges, Medici/Genius TIF reader, electrical results and CSV overlays, **Open File** dialog, and header buttons.
+- **Measurement recipes:** bipolar metrics, buried-layer sheet resistance, exact silicon top.
+- **Mask transforms** `grow`/`shrink`/`shift` on `mask` and `etch … mask=` (Process Wizard, DOE factors).
+- **Reports:** field dropdown from `.str`/`.vtu`, CSV overlay on `@profile`, bounds on `@structure` images, a **Report** menu. A several-device directive (`@step`, `@profile`, `@curve`, `@trend` with `device=a,b`) draws the devices that finished and notes the missing ones; one failed device used to remove the whole figure.
+- **Editor:** tabs, Ctrl+F find bar, empty start-up deck, New Folder in save dialogs, Etch wizard modes (dry depth, isotropic, CMP, mask).
+- **Run limits:** the slow-step ("crawl") rule is off by default. Wall time per step depends on the computer's load, and the 90 s limit stopped healthy runs while several examples ran at once.
+- Completed cases of an active batch are reused; a missing process structure is explained; **Output Files** refreshes when shown.
+
+## [0.11.0] — development branch, 2026-12-05 to 2026-12-08 (not released separately)
+
 ### Open TCAD Workbench
 - **Persistent projects folder & per-project output folders:** `install.sh --projects DIR` sets the projects working directory at install time (default `~/tcad_projects/`, also configurable in **Settings** or `TCAD_PROJECTS`). Projects persist across reinstalls and version upgrades; opening a shipped example copies it into the projects folder without overwriting existing work. Simulation outputs are written into `<project>/runs/` inside each project folder.
 - **Delete runs:** **Run results → Delete** removes selected or all finished runs from the run history, and optionally deletes their result files. Running batches are excluded.
@@ -11,7 +49,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Artifacts** tab renamed **Output Files**; files are listed in the order they were written, not alphabetically.
 - **Stop** button (`Shift+F5`) in the deck editor stops the latest run; **Run results → Stop batch** (was *Cancel batch*) stops the selected batch.
 - **Run to line** (`F6`, or right-click a line) runs a SUPREM4 deck up to the step on the cursor line and saves `run-to-line-N.str`. Mask decks are cut after mask rendering, so the partial run keeps the full run's mesh. **Inspect process → Run through step** now uses the same cut. Before, it truncated the deck before rendering, which changed the `maskgrid` mesh of mask decks.
-- **Per-device Genius files.** A mask deck's device runs `genius/<device>.inp` (or the file its `devices.json` entry names) on its final process structure: Genius input with `physics` and `test` workbench cards, and `CONTACT` cards placed by GDS label. **Run deck** runs the process and then each selected device's tests. Run on a device file, it reruns only the Genius tests from the latest matching process structure. The four examples now ship as `process.in` + `genius/*.inp` (their `.doe.json` project files are removed, and `devices.json` keeps only geometry plus `"default_devices"`). The generated Genius decks are byte-identical to those of the old projects for all 25 example tests that had recorded decks.
+- **Per-device Genius files.** A mask deck's device runs `genius/<device>.inp` (or the file its `devices.json` entry names) on its final process structure: Genius input with `physics` and `test` workbench cards, and `CONTACT` cards placed by GDS label. **Run deck** runs the process and then each selected device's tests. Run on a device file, it reruns only the Genius tests from the latest matching process structure. The examples ship as `process.in` + `genius/*.inp` (their `.doe.json` project files are removed, and `devices.json` keeps only geometry plus `"default_devices"`). The generated Genius decks are byte-identical to those of the old projects for all 25 example tests that had recorded decks.
 - **UCB CMOS161 layout for KLayout:** `layout/ucbcmos161.lyp` layer properties; transistors drawn as built (W = 2.5 µm, UCB's 1.2 µm contacts, poly gate pad); a `UCBCMOS161` top cell showing every device. The rendered process decks and contact label centers are unchanged.
 - **New project…** (deck library) creates the folder a mask deck needs: `process.in`, `layout/` with the GDS (and `.lyp`) and `devices.json`, and `genius/`. The starter deck has a `mask` card per GDS layer and runs as written once a device cut is added.
 - **Restart…** resumes a SUPREM4 deck from a structure an earlier run of it saved. It lists only checkpoints whose earlier steps match the current deck, replays the `method`/`option`/model cards before the checkpoint, and refuses a restart inside a `diffuse … continue` sequence.

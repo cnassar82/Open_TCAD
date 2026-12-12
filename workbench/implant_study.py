@@ -25,6 +25,11 @@ from runner import (MAX_CASES, Job, artifact_paths, design, device_cases, factor
 MARKER = "@checkpoint@"
 INPUT = "study-start.str"
 OUTPUT = "study-device.str"
+# The device copy Genius solves on (2026-12-12): the process result remeshed by `regrid device`
+# (suprem_core_device_mesh: geometry and contacts kept, a structured silicon layer under the gate
+# dielectric).  Genius used the process mesh itself, whose dopant-sized rows under the gate left the
+# drive current of one 0.4 um NMOS spread over 2.3-3.5e-4 A/um across meshes of the same doping.
+DEVICE_MESH = "study-device-mesh.str"
 RESULTS = "vt-versus-dose.csv"
 FLOW_RESULTS = "doe-responses.csv"
 SMALL = 1e-7
@@ -455,9 +460,10 @@ def validate_project(project, *, cases=None):
     if (re.search(r"^\s*(?:quit|exit)\b|^\s*structure\s+[^#\n]*\binfile\s*=", cards, re.I | re.M)
             or (start and re.search(r"^\s*(?:initialize|init)\b", cards, re.I | re.M))):
         raise ValueError("The runner manages checkpoint loading and the final quit. Remove conflicting commands.")
-    if re.search(r"^\s*structure\s+[^#\n]*\boutfile\s*=\s*['\"]?(?:study-start|study-device)\.str\b",
+    if re.search(r"^\s*structure\s+[^#\n]*\boutfile\s*=\s*['\"]?(?:study-start|study-device|study-device-mesh)\.str\b",
                  cards, re.I | re.M):
-        raise ValueError("Choose checkpoint output names other than study-start.str and study-device.str.")
+        raise ValueError("Choose checkpoint output names other than study-start.str, study-device.str and "
+                         "study-device-mesh.str.")
     if cases is None:
         if project["version"] == 1:
             if set(factors(cards)) != {"dose"} or not any(
@@ -563,7 +569,7 @@ def start_study(project, project_path, runs, *, retry=None, cases=None, title=No
     target = runs / f"{stamp}-{title}-study"
     cards = "\n".join(f"structure infile={INPUT}" if line.strip() == MARKER else line
                       for line in project["process"].splitlines())
-    cards += f"\nstructure outfile={OUTPUT}\nquit\n"
+    cards += f"\nstructure outfile={OUTPUT}\nregrid device\nstructure outfile={DEVICE_MESH}\nquit\n"
     if project["version"] == 2:
         if cut is None:
             cards = "set echo\n" + cards
@@ -621,7 +627,7 @@ def device_runs(project, current, values, flow=True):
     spec = device_spec(project, device, values)
     if not spec.tests:
         return []
-    checkpoint = current / OUTPUT
+    checkpoint = current / DEVICE_MESH if (current / DEVICE_MESH).is_file() else current / OUTPUT
     mesh = parse_suprem(checkpoint, auto_name_electrodes=False)
     labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
               if (current / MASKS).is_file() else None)
@@ -670,21 +676,30 @@ def genius_workers():
         return max(1, (os.cpu_count() or 2) - 1)
 
 
+class DeviceRun:
+    """The Genius tests of one case whose process has finished: queued and running [(kind, prefix, Job)]."""
+
+    def __init__(self, case, queue):
+        self.case, self.queue, self.jobs = case, list(queue), []
+
+
 class StudyJob:
-    """Sequence the process, contact handoff, and independent Genius test jobs."""
+    """Sequence the process, contact handoff, and independent Genius test jobs.
+
+    The SUPREM-IV process runs one case at a time. As each case's process finishes its Genius tests
+    start, side by side with the tests of earlier cases and with the next case's process, at most
+    genius_workers() tests at once (oldest case first)."""
 
     def __init__(self, folder, batch, project):
         self.folder, self.batch, self.project = folder, batch, project
         self.process_job = Job(folder, batch)
         self.process_sources = {}
-        self.device_jobs = []     # the running Genius tests of device_case: [(kind, prefix, Job)]
-        self.device_case = None
-        self.device_queue = []
+        self.devices = []         # DeviceRun of each case in its device phase, oldest first
         self.canceling = False
 
     @property
     def done(self):
-        return self.process_job.done and self.device_case is None
+        return self.process_job.done and not self.devices
 
     def process_key(self, case):
         deck = self.folder / case["name"] / self.batch["deck"]
@@ -718,25 +733,30 @@ class StudyJob:
             destination = current / "electrical" / prefix if self.batch["flow"] else current / "electrical"
             folder, job_batch = prepare_batch(deck, content, "Genius", [{}], [tif], destination=destination)
             queue.append((kind, prefix, Job(folder, job_batch)))
-        self.device_case = case
-        self.device_queue = queue
+        self.add_device(case, queue)
+
+    def add_device(self, case, queue):
+        self.devices.append(DeviceRun(case, queue))
         self.start_tests()
 
     def start_tests(self):
         """Start queued tests until every worker is busy: Genius solves on one core, so the tests of
-        a device (a Gummel plot, an IC-VCE family, ...) run side by side."""
-        case = self.device_case
-        while self.device_queue and len(self.device_jobs) < genius_workers():
-            kind, prefix, job = self.device_queue.pop(0)
-            self.device_jobs.append((kind, prefix, job))
-            if kind == MEASUREMENTS[1] and "VT_V" not in case:
-                case["vt_status"] = "Solving"
-        if self.device_jobs:
-            relative = self.device_jobs[0][2].folder.relative_to(self.folder / case["name"])
-            case.update(status="Running", phase="device", device_log=str(relative / "case-001/run.log"))
+        a device (a Gummel plot, an IC-VCE family, ...) and of the devices whose process is done run
+        side by side, the oldest device first."""
+        running = sum(len(run.jobs) for run in self.devices)
+        for run in self.devices:
+            case = run.case
+            while run.queue and running < genius_workers():
+                kind, prefix, job = run.queue.pop(0)
+                run.jobs.append((kind, prefix, job))
+                running += 1
+                if kind == MEASUREMENTS[1] and "VT_V" not in case:
+                    case["vt_status"] = "Solving"
+            if run.jobs:
+                relative = run.jobs[0][2].folder.relative_to(self.folder / case["name"])
+                case.update(status="Running", phase="device", device_log=str(relative / "case-001/run.log"))
 
-    def finish_test(self, kind, prefix, job):
-        case = self.device_case
+    def finish_test(self, case, kind, prefix, job):
         device = job.batch["cases"][0]
         case["elapsed"] = round(case.get("elapsed", 0) + device.get("elapsed", 0), 2)
         result = {"status": device["status"], "run_status": device["status"]}
@@ -759,15 +779,14 @@ class StudyJob:
                 case["VT_V"] = voltage
         case.setdefault("responses", {})[prefix] = result
 
-    def finish_device(self):
-        case = self.device_case
+    def finish_device(self, run):
+        case = run.case
         statuses = [response["run_status"] for response in case["responses"].values()]
         case.update(status="Canceled" if self.canceling or "Canceled" in statuses else
                     "Failed" if "Failed" in statuses else "Completed", phase="done")
         if self.batch["flow"] and not self.canceling and self.project.get("measurements"):
             self.evaluate_responses(case)
-        self.device_jobs, self.device_case = [], None
-        self.device_queue = []
+        self.devices.remove(run)
 
     def evaluate_responses(self, case):
         directory = self.folder / case["name"]
@@ -831,23 +850,29 @@ class StudyJob:
     def tick(self):
         if self.done:
             return False
-        if self.device_case is not None:
-            changed = False
-            for entry in list(self.device_jobs):
+        changed = False
+        for run in list(self.devices):
+            for entry in list(run.jobs):
                 kind, prefix, job = entry
                 changed = job.tick() or changed
                 if job.done:
-                    self.device_jobs.remove(entry)
-                    self.finish_test(kind, prefix, job)
+                    run.jobs.remove(entry)
+                    self.finish_test(run.case, kind, prefix, job)
                     changed = True
-            if not self.canceling:
-                self.start_tests()
-            if not self.device_jobs:
-                self.finish_device()
-            if changed:
-                self.write_results()
-            return changed
+        if not self.canceling:
+            self.start_tests()
+        for run in list(self.devices):
+            if not run.jobs and not run.queue:
+                self.finish_device(run)
+                changed = True
+        if changed:
+            self.write_results()
+        if not self.process_job.done:
+            changed = self.tick_process() or changed
+        return changed
 
+    def tick_process(self):
+        """Advance the SUPREM-IV process of the cases; a finished case's Genius tests are queued."""
         index = self.process_job.index
         case = self.batch["cases"][index]
         process_key = None
@@ -889,9 +914,10 @@ class StudyJob:
         if self.done or self.canceling:
             return
         self.canceling = True
-        self.device_queue = []
-        for _, _, job in self.device_jobs:
-            job.cancel()
+        for run in self.devices:
+            run.queue = []
+            for _, _, job in run.jobs:
+                job.cancel()
         self.process_job.cancel()
         for case in self.batch["cases"]:
             if case["status"] == "Canceled":

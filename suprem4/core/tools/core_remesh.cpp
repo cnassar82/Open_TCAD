@@ -2,6 +2,7 @@
 //   core_remesh IN.str OUT.str [--size area|min] [--scale S] [--hmin H] [--hmax H]
 //               [--hgrad G] [--film-threshold T] [--film-layers N] [--no-mmg]
 //               [--no-flips] [--passes N] [--conform-angle DEG] [-v]
+//               [--material-aware] [--si-surface H] [--si-floor H] [--film-barriers-only] [--max-points N]
 // Prints quality of the input and output meshes, the WP3 checks
 // (invariants, B-rep, geometry preservation, gas nodes) and the WP4 field
 // transfer report (inventories per material and conserved species, round-
@@ -52,6 +53,14 @@ int main(int argc, char **argv)
         else if (a == "--film-layers") o.film_layers = std::atoi(next());
         else if (a == "--passes") o.mmg_passes = std::atoi(next());
         else if (a == "--conform-angle") o.conform_angle = std::atof(next());
+        else if (a == "--material-aware") o.material_aware = true;
+        else if (a == "--si-surface") o.si_surface = std::atof(next());
+        else if (a == "--si-floor") o.si_floor = std::atof(next());
+        else if (a == "--film-barriers-only") o.film_barriers_only = true;
+        else if (a == "--max-points") o.max_points = std::atof(next());
+        else if (a == "--surface-first") o.surface_first = std::atof(next());
+        else if (a == "--surface-depth") o.surface_depth = std::atof(next());
+        else if (a == "--surface-growth") o.surface_growth = std::atof(next());
         else if (a == "--no-mmg") o.mmg = false;
         else if (a == "--keep-chains") o.keep_chains = true;
         else if (a == "--no-flips") o.flips = false;

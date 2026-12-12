@@ -63,6 +63,14 @@ struct RemeshOptions {
     double film_min_layer = 0.002;    // ... each at least this thick (um)
     double film_max_angle = 100;      // deg: film triangles above this are left to Mmg
     double max_points = 0;            // > 0: analytic global point budget enforced on the size field before meshing
+    // > 0 (um): device mesh.  Under every thin dielectric barrier between silicon and a gate
+    // (the film pairs of film_barriers_only), rows of points along the silicon's inward normal at
+    // depths surface_first, then each spacing x surface_growth, down to surface_depth (or until a
+    // spacing reaches the surface's own vertex spacing): a structured, right-angled layer that
+    // resolves the inversion layer, locked through Mmg like the film layers.
+    double surface_first = 0;
+    double surface_growth = 1.3;
+    double surface_depth = 0.025;
     double conform_angle = 90.5;      // deg: M1.4 conforming pass (no negative box coupling)
     double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     int mmg_passes = 2;
@@ -131,6 +139,10 @@ struct UpdateOptions {
     bool float_cm_grid = false;    // inserted points on SUPREM's float cm grid
     bool timing = false;           // stage times as notes
     std::map<int, double> min_size; // material -> lower bound of its target sizes (um), e.g. SiO2: SUPREM's grid.oxide
+    // um: a dielectric (SiO2, oxynitride) film no thicker than this between two distinct
+    // semiconductor regions is a dopant barrier (a gate oxide under poly); min_size does not
+    // apply inside it, so it keeps the through-thickness layers it has (0: off)
+    double barrier_thick = 0;
     bool keep_triangles = true;    // old triangles stay unless something changed there ...
     double keep_coupling = -0.01;  // ... or one of their edges has a coupling (cot sum / 2) below this
     // M1 interface boundary layer: on the consumed side (silicon, poly) of every

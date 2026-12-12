@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the RIT 100 nm Advanced CMOS test transistors as GDS cells for the mask-driven process deck.
 
-The source (process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf) simulates the NMOS and the PMOS as
+The source (process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf) simulates the NMOS and the PMOS as
 two separate 2D structures, without lithography and without field oxide (slide 2). These cells give the
 mask deck the same transistors: one well per cell, no ACTIVE/field layer, a 125 nm drawn poly gate
 (slide 11; 100 nm after the poly re-oxidation, slide 12), source and drain contacts through the TEOS,

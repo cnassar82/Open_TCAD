@@ -490,9 +490,46 @@ void geometry_core_budget_regrid(const char *why)
     (void)regrid_now(2.0, why);
     if (suprem_core_regrid_set_material_aware) suprem_core_regrid_set_material_aware(0);
 }
+extern int suprem_core_device_mesh(const char *in_path, const char *out_path, double first_um, double depth_um,
+				   double dpsi_v, char *msg, int msglen) __attribute__((weak));
+/* `regrid device` (2026-12-12): the device mesh (suprem_core_device_mesh).  A device mesh that
+ * cannot be built leaves SUPREM's mesh as it is: the structure saved next is the process mesh. */
+static int device_regrid(double first, double depth, double dpsi)
+{
+    char in[1024], out[1024], msg[4096];
+    const char *dir;
+    int rc;
+    if (!suprem_core_device_mesh || mode != TWOD || nn == 0 || ne == 0) {
+	fprintf(stderr, "regrid device: needs the geometry core and a 2D structure; keeping SUPREM's mesh\n");
+	return 0;
+    }
+    dir = getenv("SUPREM4_CORE_TMP");
+    if (!dir || !*dir) dir = ".";
+    snprintf(in, sizeof in, "%s/.device_in_%d.str", dir, (int)getpid());
+    snprintf(out, sizeof out, "%s/.device_out_%d.str", dir, (int)getpid());
+    if (ig2_write(in, 0, 1.0) < 0) {
+	fprintf(stderr, "regrid device: cannot write %s; keeping SUPREM's mesh\n", in);
+	return 0;
+    }
+    msg[0] = 0;
+    rc = suprem_core_device_mesh(in, out, first, depth, dpsi, msg, (int)sizeof msg);
+    unlink(in);
+    if (rc <= 0) {
+	fprintf(stderr, "regrid device: %s; keeping SUPREM's mesh\n", msg);
+	return 0;
+    }
+    if (ig2_read(out, 0, 1.0) < 0) panic("regrid device: cannot reload the device mesh");
+    create_db(nn == 0);
+    unlink(out);
+    fprintf(stderr, "regrid device: %s\n", msg);
+    return 1;
+}
 int user_regrid(char *par, struct par_str *param)
 {
     int rc;
+    if (get_bool(param, "device"))
+	return device_regrid(get_float(param, "surf.first"), get_float(param, "surf.depth"),
+			     get_float(param, "dpsi")) < 0 ? -1 : 0;
     /* the deck's values (they were not passed before 2026-11-29: decades was always 0.25) */
     rg_hmax = is_specified(param, "hmax") ? get_float(param, "hmax") : 0.0;
     rg_scale = get_float(param, "scale");

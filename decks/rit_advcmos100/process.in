@@ -1,6 +1,6 @@
 # RIT 100 nm Advanced CMOS, one deck for every device of the layout.
-# Source: process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf (Fuller, Amareshbabu, Parikh, RIT 2014:
-# Athena/Atlas simulation of 100 nm NMOS and PMOS); furnace recipes from process_flows/RIT/Bruce_Furnace.pdf
+# Source: process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf (Fuller, Amareshbabu, Parikh, RIT 2014:
+# Athena/Atlas simulation of 100 nm NMOS and PMOS); furnace recipes from process_flows/RIT/other/Bruce_Furnace.pdf
 # as the RIT Advanced CMOS flow (decks/rit_advcmos2014) runs them. Mask steps name layers; the workbench renders
 # the deck for each device of layout/devices.json.
 #| # RIT 100 nm Advanced CMOS
@@ -88,6 +88,14 @@ boundary backside xlo=left xhi=right ylo=bottom yhi=bottom
 # Slide 4: p-type 20 ohm-cm (100) substrate.
 initialize boron conc=6.7e14 orient=100
 structure outfile=initial.str
+#| ## Process steps
+#| One snapshot per deck checkpoint (`structure outfile=`), NMOS above PMOS (125 nm drawn gate): films in
+#| flat colours, silicon and poly by net chemical doping (blue p-type, orange/red n-type). Slide numbers
+#| are those of RIT_100nm_AdvCmosProcessSimulation.pdf, whose Athena pictures show the same steps.
+#| ### Starting wafer (slide 4)
+#| p-type wafer, 20 Ω·cm, for both transistors (slide 4); boron 6.7e14 cm⁻³ in the deck. RIT's slides
+#| simulate each transistor alone, without lithography or field oxide (slide 2).
+#| @step initial.str device=nmos,pmos depth=1 title="Starting wafer: p-type, 20 Ω·cm"
 # Slide 4: 500 A pad oxide, Bruce recipe 250 (push, stabilize, ramp in O2, 56 min dry O2 soak at 1000 C,
 # N2 anneal, ramp down, pull).
 diffuse time=12 temp=800 nitrogen
@@ -98,6 +106,10 @@ diffuse time=5 temp=1000 nitrogen
 diffuse time=40 temp=1000 t.final=800 nitrogen continue
 diffuse time=12 temp=800 nitrogen continue
 structure outfile=pad.str
+#| ### Pad oxide, 500 Å (slide 4)
+#| The slides grow the pad oxide with the 500 Å recipe; the deck runs Bruce recipe 250 with its ramps
+#| (56 min dry O₂ soak at 1000 °C).
+#| @step pad.str device=nmos,pmos depth=1 title="Pad oxide"
 # Slide 5: well implants through the pad oxide.
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=PWELL
@@ -117,6 +129,11 @@ diffuse time=5 temp=1000 nitrogen continue
 diffuse time=60 temp=1000 t.final=800 nitrogen continue
 diffuse time=12 temp=800 nitrogen continue
 structure outfile=wells.str
+#| ### Well implants and drive-in (slides 5–6)
+#| Through the pad oxide: p-well boron 7e13 cm⁻² at 100 keV, n-well phosphorus 5e13 cm⁻² at 170 keV, each
+#| under its resist mask (slide 5). Drive-in 4 h at 1000 °C in N₂ (slide 6; cut from 5 h, slide 31); RIT's
+#| Athena junctions are 1.6 µm (p-well) and 1.12 µm (n-well).
+#| @step wells.str device=nmos,pmos title="Wells after the 4 h drive-in"
 # Slide 7: retrograde well implants through the pad oxide.
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=PWELL
@@ -127,15 +144,27 @@ etch photoresist mask=NWELL
 implant phosphorus dose=9e+13 energy=70 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=retrograde.str
+#| ### Retrograde well implants (slide 7)
+#| Boron 1e14 cm⁻² at 45 keV (NMOS) and phosphorus 9e13 cm⁻² at 70 keV (PMOS) put a doping peak ≈100 nm
+#| deep, below a lighter surface: the punch-through stop that replaces the threshold adjusts (slides 7,
+#| 12, 31).
+#| @step retrograde.str device=nmos,pmos depth=1 title="Retrograde implants below the surface"
 # Slide 8: pad oxide off (BOE).
 etch oxide isotropic thick=0.06
 # Slide 9: 30 A gate dielectric (deposited, as in the slides' Athena model).
 deposit oxide thick=0.003 divisions=2
 structure outfile=gate_oxide.str
+#| ### Pad oxide etch and 30 Å gate dielectric (slides 8–9)
+#| The pad oxide is removed in BOE (slide 8). Athena cannot grow an oxynitride, so the slides deposit 30 Å
+#| of dielectric (slide 9); the deck deposits 30 Å of oxide.
+#| @step gate_oxide.str device=nmos,pmos depth=0.6 title="30 Å gate dielectric"
 # Slides 10-11: 2000 A poly, 125 nm mask length.
 deposit poly thick=0.2 divisions=8
 etch poly mask=POLY invert
 structure outfile=gate.str
+#| ### Poly 2000 Å and gate etch (slides 10–11)
+#| 2000 Å of poly; the 125 nm mask length needs a double exposure on the ASML stepper (slides 10–11).
+#| @step gate.str device=nmos,pmos depth=0.6 title="125 nm poly gates"
 # Slide 12: 250 A poly re-oxidation, Bruce recipe 252 (variable dry oxide) with a 15 min soak at 1000 C.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -145,6 +174,10 @@ diffuse time=5 temp=1000 nitrogen
 diffuse time=40 temp=1000 t.final=800 nitrogen continue
 diffuse time=12 temp=800 nitrogen continue
 structure outfile=reox.str
+#| ### Poly re-oxidation, 250 Å (slide 12)
+#| 250 Å of oxide (recipe 252, 15 min at 1000 °C in the deck). The oxidation narrows the poly from 125 to
+#| 100 nm and shapes the retrograde well: lower doping at the surface than at the 100 nm peak (slide 12).
+#| @step reox.str device=nmos,pmos depth=0.6 title="After the re-oxidation"
 # Slide 13: source/drain extensions.
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSELECT
@@ -155,10 +188,17 @@ etch photoresist mask=PSELECT
 implant bf2 dose=9e+14 energy=20 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=extensions.str
+#| ### Source/drain extensions (slide 13)
+#| NMOS arsenic 5e15 cm⁻² at 20 keV (25 nm deep), PMOS BF₂ 9e14 cm⁻² at 20 keV (26 nm junction), each in
+#| its select window and self-aligned to the gate.
+#| @step extensions.str device=nmos,pmos depth=0.6 title="Shallow extensions beside the gates"
 # Slides 14-15: 1500 A nitride, spacer etch.
 deposit nitride thick=0.15 divisions=6
 etch nitride dry thick=0.16
 structure outfile=spacers.str
+#| ### Nitride spacers (slides 14–15)
+#| 1500 Å of nitride, etched back anisotropically: ≈2000 Å wide spacers on the gate sides.
+#| @step spacers.str device=nmos,pmos depth=0.6 title="Nitride spacers"
 # Slide 16: source/drain implants.
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSELECT
@@ -169,11 +209,19 @@ etch photoresist mask=PSELECT
 implant bf2 dose=5e+15 energy=27 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=source_drain.str
+#| ### Source/drain implants (slide 16)
+#| NMOS phosphorus 1e15 cm⁻² at 25 keV (60 nm), PMOS BF₂ 5e15 cm⁻² at 27 keV (50 nm), offset from the gate
+#| by the spacers.
+#| @step source_drain.str device=nmos,pmos depth=0.6 title="As implanted source/drain"
 # Slide 17: spike anneal, 700 -> 1050 C in 3 s, 5 s at 1050 C, 1050 -> 700 C in 6 s, N2.
 diffuse time=0.05 temp=700 t.final=1050 nitrogen
 diffuse time=0.08333333333 temp=1050 nitrogen continue
 diffuse time=0.1 temp=1050 t.final=700 nitrogen continue
 structure outfile=anneal.str
+#| ### Spike anneal (slide 17)
+#| 700→1050 °C in 3 s, 5 s at 1050 °C, 1050→700 °C in 6 s, N₂. A spike anneal keeps transient-enhanced
+#| diffusion small (slide 17); the deck runs the {311} TED model through it.
+#| @step anneal.str device=nmos,pmos depth=0.6 title="After the spike anneal"
 # Slide 18: re-oxidation oxide off the source, drain and gate.
 etch oxide dry thick=0.03
 # Slides 19-22: 300 A Ti, 650 C 5 s, unreacted Ti off, 700 C 5 s (TiSi2).
@@ -182,6 +230,11 @@ diffuse time=0.08333333333 temp=650 nitrogen
 etch titanium all
 diffuse time=0.08333333333 temp=700 nitrogen
 structure outfile=silicide.str
+#| ### Oxide etch and titanium salicide (slides 18–22)
+#| The re-oxidation oxide is etched off the source, drain and gate (slide 18). 300 Å of titanium (slide 19)
+#| reacts 5 s at 650 °C (TiSi, slide 20); the unreacted Ti is stripped (slide 21) and a 5 s, 700 °C anneal
+#| forms TiSi₂ (slide 22). The silicide forms only on silicon and poly: self-aligned.
+#| @step silicide.str device=nmos,pmos depth=0.6 title="TiSi₂ on the source, drain and gate"
 # Slide 23: 2000 A TEOS, contact cuts.
 deposit oxide thick=0.2 divisions=5
 deposit photoresist thick=1.0 divisions=4
@@ -189,10 +242,17 @@ etch photoresist mask=CONTACT
 etch oxide dry thick=0.25
 etch photoresist all
 structure outfile=contacts.str
+#| ### TEOS and contact cuts (slide 23)
+#| 2000 Å of TEOS, then the contact cuts to the silicided source and drain.
+#| @step contacts.str device=nmos,pmos depth=0.6 title="Contact cuts"
 # Slides 24-25: 3000 A aluminum.
 deposit aluminum thick=0.3 divisions=5
 etch aluminum mask=METAL1 invert
 structure outfile=device.str
+#| ### Aluminum (slides 24–27)
+#| 3000 Å of aluminum, patterned (slides 24–25). RIT's final devices are on slides 26–27.
+#| @step device.str device=nmos,pmos depth=0.6 title="Finished transistors"
+#| @pdfpage process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf 26 crop=0,0.1,1,0.9 title="RIT Athena: final NMOS (slide 26)"
 #| ## Results
 #| @check "Pad oxide" pad.str '{"kind":"Film thickness","settings":["1.0","SiO2"]}' device=nmos ref=reference/rit_advcmos100.json#pad_oxide unit=µm
 #| @check "Poly re-oxidation oxide (source side)" reox.str '{"kind":"Film thickness","settings":["0.8","SiO2"]}' device=nmos ref=reference/rit_advcmos100.json#reox unit=µm

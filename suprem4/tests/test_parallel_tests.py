@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Process-to-device runs: a device's Genius tests run side by side, at most genius_workers() at once."""
+"""Process-to-device runs: a device's Genius tests run side by side, at most genius_workers() at once, and
+overlap the next case's SUPREM-IV process."""
 import os
 from pathlib import Path
 import sys
@@ -48,11 +49,59 @@ def study(folder, tests):
     job.write_results = lambda: None
     case = {"name": "case-001", "values": {}, "status": "Running"}
     (folder / "case-001" / "electrical").mkdir(parents=True, exist_ok=True)
-    job.device_case = case
-    job.device_queue = [(device_deck.CUSTOM, f"t{i}", FakeJob(folder / "case-001" / "electrical" / f"t{i}", n))
-                        for i, n in enumerate(tests)]
-    job.start_tests()
+    job.process_job.index = 0   # no process cases: the process phase is done
+    job.add_device(case, [(device_deck.CUSTOM, f"t{i}", FakeJob(folder / "case-001" / "electrical" / f"t{i}", n))
+                          for i, n in enumerate(tests)])
     return job, case
+
+
+class FakeProcess:
+    """The SUPREM-IV process of several cases, each finishing after `ticks` polls."""
+
+    def __init__(self, folder, batch, ticks):
+        self.folder, self.batch, self.ticks, self.index, self.left, self.process = folder, batch, ticks, 0, ticks, None
+        self.log = []   # (case index, Genius tests running) at each poll
+
+    @property
+    def done(self):
+        return self.index == len(self.batch["cases"])
+
+    def tick(self):
+        self.process = object()
+        self.log.append((self.index, FakeJob.running))
+        self.left -= 1
+        if self.left == 0:
+            case = self.batch["cases"][self.index]
+            (self.folder / case["name"]).mkdir(parents=True, exist_ok=True)
+            (self.folder / case["name"] / I.OUTPUT).write_text("final checkpoint\n")
+            case["status"] = "Completed"
+            self.index, self.left, self.process = self.index + 1, self.ticks, None
+        return True
+
+    def cancel(self):
+        self.index = len(self.batch["cases"])
+
+
+def overlap(folder):
+    """Case 2's process runs while case 1's Genius tests do; every case finishes."""
+    cases = [{"name": f"case-00{i}", "values": {}, "status": "Queued", "phase": "process"} for i in (1, 2, 3)]
+    batch = {"cases": cases, "flow": False}
+    job = I.StudyJob(folder, batch, {})
+    job.write_results = lambda: None
+    job.process_job = FakeProcess(folder, batch, 3)
+
+    def setup(case):
+        (folder / case["name"] / "electrical").mkdir(parents=True, exist_ok=True)
+        job.add_device(case, [(device_deck.CUSTOM, f"t{i}", FakeJob(folder / case["name"] / "electrical" / f"t{i}", 6))
+                              for i in range(3)])
+    job.setup_device = setup
+    for _ in range(200):
+        if job.done:
+            break
+        job.tick()
+    assert job.done and all(c["status"] == "Completed" and c["phase"] == "done" for c in cases), cases
+    assert any(index == 1 and running > 0 for index, running in job.process_job.log), job.process_job.log
+    assert all(len(c["responses"]) == 3 for c in cases)
 
 
 def main():
@@ -77,9 +126,13 @@ def main():
     assert job.done and case["status"] == "Canceled", case
     assert len(case["responses"]) == 2, case["responses"]
 
+    FakeJob.running = FakeJob.peak = 0                              # process overlaps the earlier tests
+    overlap(folder)
+    assert FakeJob.peak == 2, FakeJob.peak
+
     del os.environ["TCAD_GENIUS_JOBS"]
     assert I.genius_workers() == max(1, (os.cpu_count() or 2) - 1)
-    print("PASS parallel Genius tests: worker limit, completion, cancel")
+    print("PASS parallel Genius tests: worker limit, completion, cancel, overlap with the next process")
 
 
 if __name__ == "__main__":

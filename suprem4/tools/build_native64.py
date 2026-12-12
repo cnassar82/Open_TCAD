@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 
 def main():
@@ -78,6 +79,18 @@ def main():
     # Generated Makefiles can retain dependencies on 32-bit system headers.
     shutil.copy2(root / "src/Makefile.proto", work / "src/Makefile")
     shutil.copytree(root / "data", work / "data")
+    # data/suprem.uk is the compiled form of src/data/suprem.key.  A parameter added to the key
+    # file but not compiled is rejected at run time only ("errors detected on command input").
+    keyread = root / "src/keyread/keyread"
+    if keyread.is_file():
+        fresh = work / "suprem.uk.check"
+        with (root / "src/data/suprem.key").open() as source:
+            subprocess.run([str(keyread), str(fresh)], stdin=source, check=True, stdout=subprocess.DEVNULL)
+        if fresh.read_bytes() != (root / "data/suprem.uk").read_bytes():
+            sys.exit("data/suprem.uk is older than src/data/suprem.key. Regenerate both copies:\n"
+                     "  cd suprem4/src && keyread/keyread data/suprem.uk < data/suprem.key"
+                     " && cp data/suprem.uk ../data/suprem.uk")
+        fresh.unlink()
     command = ["make", "-j" + str(max(1, args.jobs)), "suprem4",
                "CC=" + args.cc, "COPT=" + flags]
     libraries = ["-lamd"] if args.ordering == "amd" else []
@@ -104,7 +117,7 @@ def main():
         # archives, the linker resolved SUPREM's deposition to the core's copy
         # and a build with the core switched off was no longer bit-identical
         # to one without it (WP7).
-        api = ['suprem_core_oxidation_check', 'suprem_core_geometry_check', 'suprem_core_set_param', 'suprem_core_regrid', 'suprem_core_regrid_set_material_aware', 'suprem_core_etch', 'suprem_core_deposit', 'suprem_core_isotropic_etch', 'suprem_core_silicide_init', 'suprem_core_silicide']
+        api = ['suprem_core_oxidation_check', 'suprem_core_geometry_check', 'suprem_core_set_param', 'suprem_core_regrid', 'suprem_core_regrid_set_material_aware', 'suprem_core_etch', 'suprem_core_deposit', 'suprem_core_isotropic_etch', 'suprem_core_silicide_init', 'suprem_core_silicide', 'suprem_core_device_mesh']
         combined, exported = work / 'src/suprem_core_all.o', work / 'src/suprem_core_api.o'
         offset_commands.append(['ld', '-r', '--force-group-allocation', '-o', str(combined), '--whole-archive',
                                 str(core / 'libsuprem_core.a'), str(core / 'third_party/mmg/lib/libmmg2d.a'),

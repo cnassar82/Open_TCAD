@@ -27,12 +27,12 @@ Traditional 2D process simulation required maintaining separate hand-coded decks
 
 ## Mask Card Reference
 
-- **`mask name=NAME gds=LAYER/DATATYPE [edge.spac=...] [halo=...] [halo.spac=...]`**
-  Maps a logical mask name to a GDS layer/datatype and tells `maskgrid` how finely to mesh around mask edges and channel halos.
-- **`maskgrid spac=S`**
-  Automatically generates the initial X `line` cards (`tag=left` through `tag=right`) aligned to every mask edge along the selected cut.
-- **`etch MATERIAL mask=NAME [invert] [bias=UM]`**
-  Removes `MATERIAL` where the mask is drawn (or where it is *not* drawn when `invert` is specified). `bias=` shifts opening edges outward by `UM` µm.
+- **`mask name=NAME gds=LAYER/DATATYPE [edge.spac=...] [halo=...] [halo.spac=...] [grow=G] [shrink=S] [shift=X] [shift.left=L] [shift.right=R]`**
+  Maps a logical mask name to a GDS layer/datatype. `edge.spac` puts an X mesh line at each of the layer's edges in the cut; `halo` adds lines `halo` µm outside each drawn shape and at its center, at spacing `halo.spac` (the LDD and channel around a gate). `grow`/`shrink` (µm per side) and `shift` (µm, positive to the right) transform the drawn shapes before meshing and etching: a mask bias or misalignment that can be a DOE factor (`grow={{gate_grow=0}}`). The Process Wizard's mask dialog exposes them.
+- **`maskgrid spac=S [left.spac=S] [right.spac=S]`**
+  Generates the initial X `line` cards (`tag=left` through `tag=right`) aligned to every mask edge along the selected cut. `left.spac`/`right.spac` set the spacing at the cut ends, for a cut that starts inside a shape, such as the symmetry plane of a mirrored half-cell.
+- **`etch MATERIAL mask=NAME [invert] [grow=G] [shrink=S] [shift=X] [bias=B] [top=Y] [bottom=Y]`**
+  Removes `MATERIAL` where the mask is drawn (or where it is *not* drawn when `invert` is specified). `grow`/`shrink`/`shift` transform the drawn shapes before `invert`; `bias=` moves each opening edge outward after `invert` (negative shrinks openings). An opening that reaches a cut end becomes an `etch left`/`etch right`, an interior one a polygon from `top` to `bottom`, and a full-width opening `etch all`.
 
 ## Automatic Resist and Blocked-Implant Elision
 
@@ -42,6 +42,22 @@ When the workbench renders `process.in` for a specific device cut:
 - If a mask **completely exposes** the cut (e.g., an open well window over the entire cell), the unnecessary resist deposit/etch/strip are elided and only the implant is kept.
 - If the mask **partially opens** the cut, the exact polygon etches for each opening interval are generated automatically.
 
+## Devices File
+
+`layout/devices.json` lists the devices of the layout:
+
+```json
+{"gds": "rit_advcmos2014.gds", "default_devices": ["nmos", "pmos"],
+ "devices": {"nmos": {"cell": "NMOS", "cut": [[0, 0], [9.5, 0]], "type": "nmos",
+                      "gate_length_um": 0.5, "genius": "nmos.inp"}}}
+```
+
+Per device: the GDS `cell`, the `cut` endpoints (µm), an optional `origin` (deck X of the cut start), `type` (`nmos`, `pmos`, `npn`…), descriptive entries such as `description`, any numbers a report can plot against (`gate_length_um` for `@trend`), and `genius`, the device's Genius file when it is not `genius/<device>.inp`. `default_devices` are selected when the deck is opened.
+
 ## GDS Labels as Device Contacts
 
-In a DOE project (**Process-to-device DOE → New DOE project**), click **Contacts from GDS labels**. Text labels placed on the contact layer (`source`, `drain`, `gate`, `body`) are projected onto each device's 2D cut and matched to the corresponding aluminum pads on the final `.str` mesh. This allows one DOE project to characterize NMOS, PMOS, multiple gate lengths, and MOS capacitors simultaneously without manual contact re-picking.
+Text labels in the GDS name the interval of their layer that contains them. A device's Genius file places each electrode on the conductor under the label of the same name (`CONTACT Type=OhmicContact ID=drain`), so one file serves every gate length and both polarities of a layout. See [Device Genius Files](workbench.md#device-genius-files) and [Electrodes](device-simulation.md#electrodes). DOE projects (**Process-to-device DOE → New DOE project**) use the same labels through **Contacts from GDS labels**.
+
+## Examples
+
+Every shipped example is a mask deck: `decks/<flow>/process.in`, `layout/<flow>.gds` and `layout/devices.json`. The generator of each layout (`layout/make_layout.py`) is kept beside it, so the assumed geometry is documented and can be changed. **New project…** in the deck library starts a mask deck from any GDS.

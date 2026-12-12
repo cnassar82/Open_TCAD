@@ -18,6 +18,14 @@ FILENAME = "workbench-report.html"
 EDITOR_FILENAME = "workbench-editor-report.html"
 REPORT_FILES = {FILENAME, EDITOR_FILENAME}
 DOPING_FIELDS = {"NetDoping", "Donor", "Acceptor"}
+# @step: materials drawn by net doping, and the flat colours (top of the legend first) of the others
+SEMICONDUCTORS = {"si", "silicon", "poly", "polysilicon", "gaas"}
+FILM_COLOURS = {"sio2": "#cfe3f3", "oxide": "#cfe3f3", "si3n4": "#c9b6dd", "nitride": "#c9b6dd",
+                "oxni": "#ddd0ea", "photoresist": "#f4b6c2", "al": "#a7adb5", "ti": "#8d8f94",
+                "tisi2": "#6f7480", "mo": "#7d8590", "glass": "#e9f3e2", "vacuum": "#ffffff"}
+FILM_LABELS = {"sio2": "Oxide", "si3n4": "Nitride", "oxni": "Oxynitride", "photoresist": "Photoresist",
+               "al": "Aluminum", "ti": "Titanium", "tisi2": "TiSi₂", "mo": "Molybdenum"}
+FILM_ORDER = {"photoresist": 0, "al": 1, "mo": 2, "ti": 3, "tisi2": 4, "si3n4": 5, "oxni": 6, "sio2": 7}
 
 
 @dataclass(frozen=True)
@@ -73,7 +81,7 @@ def annotated_blocks(deck):
 class ReportRenderer:
     # Directive options given as key=value (anything else is a positional argument).
     OPTIONS = {"field", "scale", "samples", "title", "unit", "mesh", "window", "device",
-               "xmin", "xmax", "ymin", "ymax", "csv"}
+               "xmin", "xmax", "ymin", "ymax", "csv", "depth"}
 
     def __init__(self, case_dir=None, deck_dir=None, factors=None):
         self.case_dir = Path(case_dir).resolve() if case_dir is not None else None
@@ -85,11 +93,16 @@ class ReportRenderer:
     def handlers(self):
         return {"structure": self.structure_figure, "profile": self.profile_figure,
                 "point": self.point, "value": self.scalar_value, "image": self.local_image,
-                "compare": self.compare_checkpoints, "measure": self.saved_measurement}
+                "compare": self.compare_checkpoints, "measure": self.saved_measurement,
+                "step": self.step_figure}
 
     def select_device(self, device):
         """Point case-relative files at one device's case (project reports); a single case has none."""
-        raise ValueError("device= needs a project report (DOE results → Build project report).")
+        raise ValueError("device= needs a project report (Report → Build project report (all devices)).")
+
+    def devices(self, opts):
+        """The devices a several-device directive draws (project reports)."""
+        raise ValueError("device= needs a project report (Report → Build project report (all devices)).")
 
     def needs_case(self, name):
         return name != "image"
@@ -169,6 +182,11 @@ class ReportRenderer:
         ax.set_xlabel("X (µm)")
         ax.set_ylabel("Y (µm)")
         ax.set_aspect("equal", adjustable="box")
+        self.apply_bounds(ax, opts)
+        return self.figure(figure, opts.get("title", f"{structure.path.name} · {label}"))
+
+    def apply_bounds(self, ax, opts):
+        """window=x0,x1,y0,y1 and/or xmin= xmax= ymin= ymax= (µm), then depth downwards."""
         if "window" in opts:   # window=x0,x1,y0,y1 (µm): a close-up
             x0, x1, y0, y1 = self.coordinates(opts["window"].split(","))
             ax.set_xlim(x0, x1)
@@ -185,7 +203,79 @@ class ReportRenderer:
             ax.set_xlim(min(x0, x1), max(x0, x1))
             ax.set_ylim(min(y0, y1), max(y0, y1))
         ax.invert_yaxis()
-        return self.figure(figure, opts.get("title", f"{structure.path.name} · {label}"))
+
+    def step_figure(self, args, opts):
+        """A process-step cross-section: films in flat colours, silicon and poly by net chemical doping,
+        and the material boundaries drawn. device=a,b (project reports) stacks one panel per device on one
+        doping scale. Without a window a panel shows the full width down to depth= µm (2) of silicon."""
+        if len(args) != 1:
+            raise ValueError("Use @step FILE.str with optional device=a,b, window=x0,x1,y0,y1 "
+                             "(or xmin= … ymax=), depth= and title=.")
+        import numpy as np
+        from matplotlib.colors import ListedColormap
+        from matplotlib.figure import Figure
+        from matplotlib.patches import Patch
+        from matplotlib.tri import Triangulation
+        from suprem_viewer import field_colour_map
+
+        # device=a,b draws the devices that finished (devices); one device was selected by directive
+        devices = self.devices(opts) if "," in opts.get("device", "") else [None]
+        panels = []
+        for device in devices:
+            if device is not None:
+                self.select_device(device)
+            panels.append((device, step_panel(self.structure(args[0]), float(opts.get("depth", 2.0)))))
+        decades = [panel["net"] for _, panel in panels if panel["net"] is not None]
+        top = max((float(np.nanmax(np.abs(d))) for d in decades if np.isfinite(d).any()), default=None)
+        films = sorted({name for _, panel in panels for name in panel["films"]},
+                       key=lambda name: FILM_ORDER.get(name.casefold(), 99))
+        palette = [FILM_COLOURS.get(name.casefold(), "#d9d9d9") for name in films]
+        figure = Figure(figsize=(8, 0.4 + 2.7 * len(panels)), layout="constrained")
+        axes = figure.subplots(len(panels), 1, squeeze=False, sharex=True)[:, 0]
+        artist = colours = None
+        stretches = []
+        for ax, (device, panel) in zip(axes, panels):
+            coords, triangles, doped = panel["coords"], panel["triangles"], panel["doped"]
+            if panel["films"]:
+                index = np.array([films.index(n) if not d else 0 for n, d in zip(panel["names"], doped)], float)
+                ax.tripcolor(Triangulation(coords[:, 0], coords[:, 1], triangles, mask=doped), facecolors=index,
+                             cmap=ListedColormap(palette), vmin=-.5, vmax=len(films) - .5, shading="flat")
+            if panel["net"] is not None and top is not None:
+                colours = field_colour_map(panel["net"], "NetDoping", True, vmin=-top, vmax=top)
+                masked = ~doped | ~np.isfinite(colours.values)
+                artist = ax.tripcolor(Triangulation(coords[:, 0], coords[:, 1], triangles, mask=masked),
+                                      facecolors=np.where(masked, 0.0, colours.values), cmap=colours.cmap,
+                                      vmin=colours.vmin, vmax=colours.vmax, shading="flat")
+            ax.add_collection(panel["edges"])
+            ax.set_ylabel("Depth (µm)")
+            if device is not None:
+                ax.set_title(device, fontsize=9, loc="left")
+            ax.set_xlim(*panel["xlim"])
+            ax.set_ylim(*panel["ylim"])
+            self.apply_bounds(ax, opts)
+            width, height = abs(np.diff(ax.get_xlim())[0]), abs(np.diff(ax.get_ylim())[0])
+            stretch = width / height / 4.5 if height > 0 else 1.0
+            stretches.append(stretch)
+            # a wide, shallow view: exaggerate depth rather than draw a thin strip
+            ax.set_aspect(max(stretch, 1.0), adjustable="box")
+        axes[-1].set_xlabel("X (µm)")
+        if artist is not None:
+            bar = figure.colorbar(artist, ax=list(axes), shrink=.92 if len(panels) == 1 else .8, aspect=22, pad=.015)
+            bar.set_label(panels[0][1]["label"], fontsize=8)
+            bar.ax.tick_params(labelsize=7.5)
+            if colours.ticks:
+                bar.set_ticks(colours.ticks)
+                bar.set_ticklabels(colours.ticklabels)
+        if films:
+            axes[0].legend(handles=[Patch(facecolor=colour, edgecolor="black", lw=.5,
+                                          label=FILM_LABELS.get(name.casefold(), name))
+                                    for name, colour in zip(films, palette)],
+                           loc="lower right", bbox_to_anchor=(1, 1.01), ncols=min(6, len(films)), fontsize=8,
+                           frameon=False, borderaxespad=0, handlelength=1.2, columnspacing=1)
+        caption = opts.get("title", Path(args[0]).name)
+        if max(stretches) >= 1.5:
+            caption += f" · depth ×{max(stretches):.0f}"
+        return self.figure(figure, caption)
 
     def compare_checkpoints(self, args, opts):
         if len(args) != 2:
@@ -379,6 +469,52 @@ class ReportRenderer:
         except (OSError, ValueError, TypeError, RuntimeError, KeyError, IndexError, ImportError) as error:
             self.warnings.append(f"Line {block.line}: {error}")
             return self.placeholder(f"Deck line {block.line}", block.content, str(error))
+
+
+def step_panel(structure, depth=2.0):
+    """What one @step panel draws: materials, net chemical doping (signed decades), boundary edges."""
+    import numpy as np
+    from matplotlib.collections import LineCollection
+    from suprem_viewer import field_display_values, scalar_values
+
+    coords = np.nan_to_num(structure.points, nan=0.0, posinf=0.0, neginf=0.0)
+    triangles = np.asarray(structure.triangles)
+    names = [structure.regions[int(r)].material if int(r) in structure.regions else "?"
+             for r in structure.triangle_regions]
+    doped = np.array([name.casefold() in SEMICONDUCTORS for name in names])
+    net, label = None, ""
+    if doped.any() and "NetDoping" in structure.fields:
+        # chemical (total) concentrations: an implant shows before the anneal activates it
+        donors = [n for n in ("Arsenic", "Phosphorus", "Antimony") if n in structure.solution_names]
+        acceptors = [n for n in ("Boron", "Aluminum", "Ga") if n in structure.solution_names]
+        if donors or acceptors:
+            values = sum((scalar_values(structure, n) for n in donors), np.zeros(len(triangles)))
+            values = values - sum((scalar_values(structure, n) for n in acceptors), np.zeros(len(triangles)))
+            label = "Net chemical doping (cm⁻³): + n-type, − p-type"
+        else:
+            values, label = scalar_values(structure, "NetDoping"), "Net doping (cm⁻³): + n-type, − p-type"
+        net, _ = field_display_values(structure, values, "NetDoping", True)
+        net = np.where(doped, net, np.nan)
+    # boundaries: edges between triangles of different materials, and the outer edges
+    edges = np.sort(triangles[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), axis=1)
+    owner = np.repeat(np.arange(len(triangles)), 3)
+    order = np.lexsort((edges[:, 1], edges[:, 0]))
+    edges, owner = edges[order], owner[order]
+    shared = np.flatnonzero(np.all(edges[1:] == edges[:-1], axis=1))
+    material = np.unique(np.array(names), return_inverse=True)[1]
+    keep = np.ones(len(edges), bool)
+    interior = material[owner[shared]] == material[owner[shared + 1]]
+    keep[shared[interior]] = keep[shared[interior] + 1] = False
+    keep[shared[~interior] + 1] = False   # a material boundary once
+    used = coords[np.unique(triangles)]
+    top = used[:, 1].min()
+    silicon = np.array([name.casefold() in {"si", "silicon"} for name in names])
+    surface = coords[np.unique(triangles[silicon]), 1].min() if silicon.any() else top
+    bottom = min(used[:, 1].max(), surface + depth)
+    return dict(coords=coords, triangles=triangles, names=names, doped=doped, net=net, label=label,
+                films=sorted({n for n, d in zip(names, doped) if not d}),
+                edges=LineCollection(coords[edges[keep]], colors="black", linewidths=.55),
+                xlim=(used[:, 0].min(), used[:, 0].max()), ylim=(top - .04 * (bottom - top), bottom))
 
 
 def checkpoint_figure(structures):

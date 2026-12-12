@@ -115,9 +115,10 @@ int drop_empty_regions(Mesh &m)
 }
 
 // Outer boundary by geometry (audit, 2026-11-28): a face without a neighbouring triangle is
-// a reflecting side on x = xmin / xmax, the backside on y = ymax, and the ambient surface
-// otherwise.  A face's default code is BC_OFFSET, so a meshing path that forgot to set a code
-// silently made a reflecting wall: a regenerated poly film's top surface was BC_OFFSET and a
+// a reflecting side on x = xmin / xmax (a face closer to vertical than horizontal), the
+// backside on y = ymax (closer to horizontal), and the ambient surface otherwise.  A face's
+// default code is BC_OFFSET, so a meshing path that forgot to set a code silently made a
+// reflecting wall: a regenerated poly film's top surface was BC_OFFSET and a
 // 2e16 phosphorus implant vanished (no surface to enter).  Gas nodes then sit exactly on the
 // exposed and backside points (added with zero values, stale ones removed).  Returns the
 // faces recoded.
@@ -136,8 +137,14 @@ int outer_boundary_by_geometry(Mesh &m)
             if (t.nb[j] >= 0) continue;
             const Point &a = m.point[t.v[(j + 1) % 3]], &b = m.point[t.v[(j + 2) % 3]];
             int code = EXPOSED;
-            const bool left = std::fabs(a.x - xmin) < tol && std::fabs(b.x - xmin) < tol;
-            const bool right = std::fabs(a.x - xmax) < tol && std::fabs(b.x - xmax) < tol;
+            // a side face also runs along the side: a short top-surface face that ends at the side
+            // has both ends within tol of it too (2026-12-12: a 4.6 A piece of an etch front at the
+            // UCB CMOS161 PMOS pad-oxide strip was recoded reflecting, its inner end snapped onto
+            // the side flattened its triangle, and the repair moved silicon: "polygon etch changed
+            // the area of an unetched material")
+            const bool along = std::fabs(a.x - b.x) <= std::fabs(a.y - b.y);
+            const bool left = along && std::fabs(a.x - xmin) < tol && std::fabs(b.x - xmin) < tol;
+            const bool right = along && std::fabs(a.x - xmax) < tol && std::fabs(b.x - xmax) < tol;
             if (left || right) {
                 code = BC_OFFSET;
                 // a reflecting face must lie on the side exactly: SUPREM's oxide mesh patch
@@ -147,8 +154,8 @@ int outer_boundary_by_geometry(Mesh &m)
                 m.point[t.v[(j + 1) % 3]].x = xs;
                 m.point[t.v[(j + 2) % 3]].x = xs;
             }
-            else if (std::fabs(a.y - ymax) < tol && std::fabs(b.y - ymax) < tol)
-                code = BACKSIDE;
+            else if (!along && std::fabs(a.y - ymax) < tol && std::fabs(b.y - ymax) < tol)
+                code = BACKSIDE;   // likewise the backside runs along y = ymax
             if (t.nb[j] != code) { t.nb[j] = code; ++recoded; }
         }
     std::set<int> need;
@@ -316,6 +323,24 @@ double silicon_p90_aspect_ratio(const Mesh &m)
 
 // Safe material-aware Mmg2d coarsening to enforce a point budget while preserving exact
 // material boundaries and dopant inventory (avoids destructive Clipper polygon merges).
+// Thin dielectric barriers (a gate oxide between silicon and poly, <= SUPREM4_THIN_FILM_MAX_THICK_UM)
+// keep structured layers through every material-aware regeneration: the budget regrid, the
+// `regrid` command, the geometry fallback and the device mesh all take their layering here.
+// (2026-12-12: the etch fallback regeneration used the RemeshOptions defaults, 2 layers, and a
+// spacer etch whose local repair failed left the Sub-CMOS 15 nm gate oxide 3 node rows thick;
+// source/drain phosphorus then reached the channel in the anneal.)  Returns false when layering
+// is switched off (SUPREM4_THIN_FILM_LAYERS < 2).
+bool thin_barrier_layers(RemeshOptions &o)
+{
+    const int tf_layers = (int)env("SUPREM4_THIN_FILM_LAYERS", 4.0);
+    if (tf_layers < 2) { o.film_threshold = 0; return false; }
+    o.film_threshold = env("SUPREM4_THIN_FILM_MAX_THICK_UM", 0.03);
+    o.film_barriers_only = true;
+    o.film_layers = (3 * tf_layers + 1) / 2;
+    o.film_min_layer = kResolutionUm;
+    return true;
+}
+
 bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport &tr, std::string &why)
 {
     const char *ma = std::getenv("SUPREM4_REGRID_MATERIAL_AWARE");
@@ -335,15 +360,7 @@ bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport
     o.film_thin = env("SUPREM4_REGRID_FILM_THIN", o.film_thin);
     o.si_surface = env("SUPREM4_REGRID_SI_SURFACE", o.si_surface);
     o.si_floor = env("SUPREM4_REGRID_SI_FLOOR", o.si_floor);
-    const int tf_layers = (int)env("SUPREM4_THIN_FILM_LAYERS", 4.0);
-    if (tf_layers >= 2) {
-        o.film_threshold = env("SUPREM4_THIN_FILM_MAX_THICK_UM", 0.03);
-        o.film_barriers_only = true;
-        o.film_layers = (3 * tf_layers + 1) / 2;
-        o.film_min_layer = kResolutionUm;
-    } else {
-        o.film_threshold = 0;
-    }
+    thin_barrier_layers(o);
     o.max_points = 0.90 * budget;
     o.float_cm_grid = true;
     RemeshReport rep;
@@ -603,6 +620,8 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                     uo.step_dt = std::max(0.0, it->second);
                 if (auto it = st.param.find("oxide_grid_um"); it != st.param.end() && it->second > 0)
                     uo.min_size[SIO2] = env("SUPREM4_CORE_OXIDE_H", it->second);
+                // ... not inside a thin dielectric barrier (a gate oxide under poly, not growing)
+                uo.barrier_thick = env("SUPREM4_THIN_FILM_MAX_THICK_UM", 0.03);
             }
             if (force) uo.keep_triangles = false;   // SUPREM predicts squeezed elements: full Delaunay triangulation
             // layers suit films where dopants diffuse (poly, silicon, metal); the flow materials
@@ -795,7 +814,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
         o.coarsen_rel = env("SUPREM4_CORE_COARSEN_REL", use_ma_regen ? 0.01 : 0.0);
         if (use_ma_regen) {
             o.material_aware = true;
-            o.film_barriers_only = true;
+            thin_barrier_layers(o);
         }
         RemeshReport rr;
         std::vector<std::string> notes;
@@ -830,7 +849,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 oa.scale = scale;
                 if (ma_now) {
                     oa.material_aware = true;
-                    oa.film_barriers_only = true;
+                    thin_barrier_layers(oa);
                     if (oa.coarsen_rel <= 0) oa.coarsen_rel = env("SUPREM4_CORE_COARSEN_REL", 0.01);
                 }
                 rr = RemeshReport();
@@ -1002,15 +1021,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
         // Preserve structured right-angled barrier layers across thin gate oxides (SiO2/OxNi
         // separating two semiconductors) so thin_film_conform does not have to chop them
         // isotropically on the next anneal.
-        const int tf_layers = (int)env("SUPREM4_THIN_FILM_LAYERS", 4.0);
-        if (o.material_aware && tf_layers >= 2) {
-            o.film_threshold = env("SUPREM4_THIN_FILM_MAX_THICK_UM", 0.03);
-            o.film_barriers_only = true;
-            o.film_layers = (3 * tf_layers + 1) / 2;
-            o.film_min_layer = kResolutionUm;
-        } else {
-            o.film_threshold = 0;
-        }
+        if (!o.material_aware || !thin_barrier_layers(o)) o.film_threshold = 0;
         const double max_pts = max_points_limit(state());
         if (max_pts > 0)
             o.max_points = max_pts;
@@ -1076,6 +1087,60 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
     }
 }
 
+
+// Device mesh (2026-12-12; deck `regrid device`, written by the workbench for Genius after the
+// process result).  Genius solved on the process mesh, whose rows under the gate are sized for
+// dopants (2-6 nm, with obtuse cells in the current path): the drive current of one UCB 0.4 um
+// NMOS spanned 2.3-3.5e-4 A/um over six meshes of the same doping.  The device copy keeps every
+// boundary and interface vertex (contacts and geometry exactly as the process left them), keeps the
+// process mesh's own sizes and dopant refinement, layers thin gate dielectrics, adds the structured
+// silicon surface layer under them (RemeshOptions::surface_first) and optionally refines junctions
+// by the equilibrium potential (dpsi_v > 0).  No point budget: max.points is a process setting.
+extern "C" int suprem_core_device_mesh(const char *in_path, const char *out_path, double first_um, double depth_um,
+                                       double dpsi_v, char *msg, int msglen)
+{
+    auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
+    try {
+        Mesh in = from_str(read_str(in_path));
+        RemeshOptions o;
+        o.hmax = default_hmax(in);
+        o.size_mode = "area_si";
+        o.keep_chains = true;
+        o.coarsen_tol = 0;
+        o.device_dpsi = dpsi_v > 0 ? dpsi_v : 0;
+        thin_barrier_layers(o);
+        o.surface_first = first_um > 0 ? std::max(first_um, 2 * kResolutionUm) : 0;
+        if (depth_um > 0) o.surface_depth = depth_um;
+        o.float_cm_grid = true;
+        RemeshReport rep;
+        Mesh out = remesh(in, o, rep);
+        outer_boundary_by_geometry(out);
+        int flips = 0;
+        if (int still = float_repair(out, flips)) {
+            say("device mesh rejected: " + std::to_string(still) + " triangles not positive in SUPREM float coordinates");
+            return -1;
+        }
+        TransferReport tr;
+        transfer_fields(in, out, tr, true, true, Restore::WEIGHTED);
+        SupremCheck sc = check_suprem(out, 5);
+        if (!sc.ok()) { say("device mesh rejected: " + (sc.messages.empty() ? std::string("?") : sc.messages.front())); return -1; }
+        auto bad = check_invariants(out);
+        if (!bad.empty()) { say("device mesh rejected: " + bad.front()); return -1; }
+        write_str(to_str(out), out_path);
+        std::string layer;
+        for (const std::string &n : rep.notes)
+            if (n.rfind("device surface layer", 0) == 0) layer = "; " + n;
+        char buf[600];
+        std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s%s; inventory error %.2g",
+                      in.point.size(), out.point.size(), in.triangle.size(), out.triangle.size(),
+                      format_quality(measure_quality(out)).c_str(), layer.c_str(), tr.max_rel_final);
+        say(buf);
+        return 1;
+    } catch (const std::exception &e) {
+        say(std::string("device mesh failed: ") + e.what());
+        return -1;
+    }
+}
 
 // Safety net for the polygon etch / deposit: a stitched mesh that fails validation goes
 // through the regular geometry pass (weld, needles, conforming update; regeneration from

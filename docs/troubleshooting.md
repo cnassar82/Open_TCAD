@@ -3,13 +3,14 @@
 ## Troubleshooting in the Workbench
 
 ### A case failed — where do I see why?
-Open **Run results**, select the failed case, and inspect the **Log** pane. For multi-step process runs, click **Inspect process** to see the last completed checkpoint and its step log.
+Open **Run results**, select the failed case, and inspect the **Simulator log** pane. For multi-step process runs, click **Inspect process** to see the last completed checkpoint and its step log.
 
 ### The run watchdog stopped a simulation early
 Open TCAD Workbench automatically guards against runaway mesh growth, solver stalls, and excessive runtime:
 
 - **Point blow-up:** Add `method max.points=20000` to your process deck (or adjust **Mesh point limit** in **Settings**).
 - **Timeout on a long 2D CMOS flow:** Full 2D twin-well CMOS runs (such as UCB CMOS 161 PMOS or RIT Sub-CMOS 2014) can take 30 minutes to several hours depending on mesh density and CPU speed. Increase the project's per-case timeout or enable `method max.points=20000`.
+- **"crawl: median … s per diffusion step":** you have set the slow-step limit in **Settings → Run limits**. It measures wall time, so a busy computer can trip it on a healthy run; raise it or set it to 0 (the default, off).
 - **Retrying:** In **DOE results**, click **Rerun failed or canceled cases** to retry only the failed cases while reusing completed process checkpoints.
 
 ### A LOCOS viscous oxidation step fails to converge
@@ -24,11 +25,14 @@ Open **Settings**, adjust **UI scale** (e.g., `1.25` or `1.5`), and restart the 
 
 ---
 
-## Known Limitations (v0.1)
+## Known Limitations (v0.15)
 
 1. **Silicide in RIT Adv-CMOS 2014:** The Adv-CMOS 2014 deck omits the optional $\text{TiSi}_2$ salicide step; extrinsic series resistance can instead be modeled via per-contact series resistance in Genius (see UCB CMOS 161 for an example with titanium silicide enabled).
 2. **$\text{N}_2\text{O}$ gate anneals:** SUPREM-IV has no $\text{N}_2\text{O}$ ambient model; $\text{N}_2\text{O}$ segments are run in $\text{N}_2$ with final $\text{O}_2$ soak calibrated to target $t_{\text{ox}}$.
 3. **Oxidizing diffusion thin-film layers:** Automatic `SUPREM4_THIN_FILM_LAYERS` refinement runs before non-oxidizing diffusions. During oxidizing S/D anneals over a thin gate oxide (as in Sub-CMOS 2014 NMOS), keep sufficient vertical oxide resolution across the gate dielectric.
 4. **Genius AC small-signal solver:** Upstream Genius's AC solver is unreliable on arbitrary unstructured process meshes; Open TCAD therefore implements gate $C$–$V$ via quasi-static DC sweeps and Gauss's-law oxide charge integration.
 5. **Reading `.vtu` into Genius (`IMPORT VTKFile`):** The default no-VTK build of Genius writes standard XML `.vtu` files natively (`vtk_native.h`) for the workbench, C–V extraction, and ParaView, but reading `.vtu` back into Genius requires building with `--with-vtk DIR`.
-6. **Raster-digitized RIT reference plots:** Several RIT reference curves (such as PMOS150 p. 76 and AdvCmos pp. 47–48) were digitized from raster slide images and carry pixel-level reading uncertainty (noted in each HTML report).
+6. **Polysilicon oxidation:** SUPREM-IV.GS does not oxidize poly; in a poly re-oxidation only the silicon grows oxide and the gate keeps its etched length (the RIT Advanced CMOS examples include the re-oxidized lengths as separate devices).
+7. **RIT 100 nm Advanced CMOS** is a work-in-progress example: the re-oxidation lifts the 3 nm gate dielectric, so the short NMOS does not turn on yet.
+8. **Run time:** the SUPREM-IV process of a project's devices runs one device after another; a device's Genius tests run side by side once its process is done. Run a subset of devices (**Devices**) for quick iterations; the project report combines devices from separate runs.
+9. **Raster-digitized RIT reference plots:** Several RIT reference curves (such as PMOS150 p. 76 and AdvCmos pp. 47–48) were digitized from raster slide images and carry pixel-level reading uncertainty (noted in each HTML report).

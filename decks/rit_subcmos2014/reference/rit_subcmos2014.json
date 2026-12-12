@@ -2,7 +2,11 @@
  "sources": {
   "subcmos": {
    "citation": "L. Fuller, RIT Sub-CMOS Process (0.5 µm), 2015 — SubCmos2014_0p5um.pdf",
-   "file": "process_flows/RIT/SubCmos2014_0p5um.pdf"
+   "file": "process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf"
+  },
+  "galt": {
+   "citation": "L. Fuller, E. Sedlack, CMOS Testing of First John Galt Chips, RIT Microelectronic Engineering, 2009 (lot F080729, wafer D2) — CMOSTestingJohnGalt1.pdf",
+   "file": "process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf"
   }
  },
  "items": [
@@ -108,6 +112,253 @@
     "pdf": "subcmos",
     "page": 74,
     "figure": "Threshold voltage adjust implant dose"
+   }
+  },
+  {
+   "id": "nmos_l2_vt_meas",
+   "kind": "scalar",
+   "label": "NMOS VT, L/W = 2/4 µm (linear extrapolation at VD = 0.1 V)",
+   "value": 0.75,
+   "units": "V",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 30,
+    "figure": "MOSFET extracted parameters, L/W = 2/4 µm"
+   }
+  },
+  {
+   "id": "nmos_l2_k_meas",
+   "kind": "scalar",
+   "label": "NMOS K = µCox, L/W = 2/4 µm (gm,max·L/(W·VD) from p. 26: 8.679 µS, VD = 0.1 V, drawn W)",
+   "value": 43.4,
+   "units": "uA/V2",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 26,
+    "figure": "NMOS ID vs VGS, VD = 0.1 V"
+   }
+  },
+  {
+   "id": "nmos_l2_gm_meas",
+   "kind": "scalar",
+   "label": "NMOS gm,max per width at VD = 0.1 V, L/W = 2/4 µm",
+   "value": 2.17,
+   "units": "mS/mm",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 30,
+    "figure": "MOSFET extracted parameters, L/W = 2/4 µm"
+   }
+  },
+  {
+   "id": "nmos_l2_idrive_meas",
+   "kind": "scalar",
+   "label": "NMOS Idsat at VGS = 5 V, VDS = 4 V per drawn width, L/W = 2/4 µm",
+   "value": 111,
+   "units": "uA/um",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 25,
+    "figure": "NMOS family of curves"
+   }
+  },
+  {
+   "id": "nmos_l2_lambda_meas",
+   "kind": "scalar",
+   "label": "NMOS channel-length modulation at VGS = 5 V, L/W = 2/4 µm",
+   "value": 0.006,
+   "units": "1/V",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 25,
+    "figure": "NMOS family of curves"
+   }
+  },
+  {
+   "id": "nmos_l2_ss_meas",
+   "kind": "scalar",
+   "label": "NMOS subthreshold swing, L/W = 2/4 µm (VGS 0.32 → 0.44 V for 1 → 10 nA)",
+   "value": 120,
+   "units": "mV/dec",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 27,
+    "figure": "NMOS subthreshold plot"
+   }
+  },
+  {
+   "id": "nmos_l2_dibl_meas",
+   "kind": "scalar",
+   "label": "NMOS DIBL at 1 nA, L/W = 2/4 µm (0 within the 60 mV gate step: below about 12 mV/V)",
+   "value": 0,
+   "units": "mV/V",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 27,
+    "figure": "NMOS subthreshold plot"
+   }
+  },
+  {
+   "id": "nmos_field_vt_meas",
+   "kind": "scalar",
+   "label": "NMOS field-oxide transistor VT",
+   "value": 10,
+   "units": "V",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 28,
+    "figure": "NMOS field oxide FET"
+   }
+  },
+  {
+   "id": "pmos_l2_noadj_vt_meas",
+   "kind": "scalar",
+   "label": "PMOS VT, L/W = 2/4 µm, VT-adjust mask made incorrectly (no adjust implant)",
+   "value": -2.0,
+   "units": "V",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 29,
+    "figure": "PMOS test results"
+   }
+  },
+  {
+   "id": "pmos_l2_noadj_gm_meas",
+   "kind": "scalar",
+   "label": "PMOS gm,max per width at VD = −0.1 V, L/W = 2/4 µm, no VT adjust",
+   "value": 0.9,
+   "units": "mS/mm",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 30,
+    "figure": "MOSFET extracted parameters, L/W = 2/4 µm"
+   }
+  },
+  {
+   "id": "pmos_l2_noadj_idrive_meas",
+   "kind": "scalar",
+   "label": "PMOS Idsat at VGS = −5 V, VDS = −4 V per drawn width, L/W = 2/4 µm, no VT adjust",
+   "value": 33,
+   "units": "uA/um",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 30,
+    "figure": "MOSFET extracted parameters, L/W = 2/4 µm"
+   }
+  },
+  {
+   "id": "pmos_l2_noadj_ss_meas",
+   "kind": "scalar",
+   "label": "PMOS subthreshold swing, L/W = 2/4 µm, no VT adjust",
+   "value": 99,
+   "units": "mV/dec",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 30,
+    "figure": "MOSFET extracted parameters, L/W = 2/4 µm"
+   }
+  },
+  {
+   "id": "pmos_field_vt_meas",
+   "kind": "scalar",
+   "label": "PMOS field-oxide transistor VT",
+   "value": -25.2,
+   "units": "V",
+   "provenance": "measured",
+   "source": {
+    "pdf": "galt",
+    "page": 30,
+    "figure": "MOSFET extracted parameters, L/W = 2/4 µm"
+   }
+  },
+  {
+   "id": "spice_n_nch",
+   "kind": "scalar",
+   "label": "NMOS BSIM3 NCH (channel doping), RIT spreadsheet model",
+   "value": 1.45e+17,
+   "units": "cm-3",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "galt",
+    "page": 93,
+    "figure": "SPICE parameters for the Sub-CMOS process (RIT_MICROE_MODELS.TXT, from the RIT spreadsheet)"
+   }
+  },
+  {
+   "id": "spice_n_nsub",
+   "kind": "scalar",
+   "label": "NMOS BSIM3 NSUB (well doping), RIT spreadsheet model",
+   "value": 5.33e+16,
+   "units": "cm-3",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "galt",
+    "page": 93,
+    "figure": "SPICE parameters for the Sub-CMOS process (RIT_MICROE_MODELS.TXT, from the RIT spreadsheet)"
+   }
+  },
+  {
+   "id": "spice_n_xj",
+   "kind": "scalar",
+   "label": "NMOS BSIM3 XJ (source/drain junction depth), RIT spreadsheet model",
+   "value": 0.184,
+   "units": "um",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "galt",
+    "page": 93,
+    "figure": "SPICE parameters for the Sub-CMOS process (RIT_MICROE_MODELS.TXT, from the RIT spreadsheet)"
+   }
+  },
+  {
+   "id": "spice_p_nch",
+   "kind": "scalar",
+   "label": "PMOS BSIM3 NCH (channel doping), RIT spreadsheet model",
+   "value": 7.12e+16,
+   "units": "cm-3",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "galt",
+    "page": 93,
+    "figure": "SPICE parameters for the Sub-CMOS process (RIT_MICROE_MODELS.TXT, from the RIT spreadsheet)"
+   }
+  },
+  {
+   "id": "spice_p_nsub",
+   "kind": "scalar",
+   "label": "PMOS BSIM3 NSUB (well doping), RIT spreadsheet model",
+   "value": 3.16e+16,
+   "units": "cm-3",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "galt",
+    "page": 93,
+    "figure": "SPICE parameters for the Sub-CMOS process (RIT_MICROE_MODELS.TXT, from the RIT spreadsheet)"
+   }
+  },
+  {
+   "id": "spice_p_xj",
+   "kind": "scalar",
+   "label": "PMOS BSIM3 XJ (source/drain junction depth), RIT spreadsheet model",
+   "value": 0.226,
+   "units": "um",
+   "provenance": "hand_calc",
+   "source": {
+    "pdf": "galt",
+    "page": 93,
+    "figure": "SPICE parameters for the Sub-CMOS process (RIT_MICROE_MODELS.TXT, from the RIT spreadsheet)"
    }
   }
  ]

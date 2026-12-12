@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the RIT 1991 N-well bipolar test transistor as a GDS cell for the mask-driven process deck.
 
-Source: process_flows/RIT/RIT_1991_NPN_Process'.pdf (A. La Pietra, RIT M.S. thesis, 1991), the
+Source: process_flows/RIT/1991-NPN/RIT_1991_NPN_Process'.pdf (A. La Pietra, RIT M.S. thesis, 1991), the
 10 um minimum-geometry vertical NPN of Figure 4.3 (pp. 53-55): a 30 um x 30 um emitter, contact space
 20 um, the N-well 10 um beyond the base and 50 um beyond it on the collector side, a 30 um x 30 um
 emitter-diffusion plug under the collector contact, contact cuts 10 um inside each region.

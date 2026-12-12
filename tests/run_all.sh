@@ -4,7 +4,7 @@
 #   ./tests/run_all.sh --quick [--python PYTHON] [--prefix DIR]
 #
 # Runs the fast verification suite:
-#   1. Workbench unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, transfer metrics)
+#   1. Workbench unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, run status, transfer metrics)
 #   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
 #   3. Mask-deck rendering check for every device of the shipped example flows (decks/examples.json)
 #   4. Reference JSON schema validation
@@ -45,6 +45,7 @@ for t in \
     suprem4/tests/test_viewer_curves.py \
     suprem4/tests/test_parallel_tests.py \
     suprem4/tests/test_run_guard.py \
+    suprem4/tests/test_run_status.py \
     suprem4/tests/test_transfer_metrics.py
 do
     echo "  run  $t"

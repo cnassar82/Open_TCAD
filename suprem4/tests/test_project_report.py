@@ -15,14 +15,16 @@ except ImportError as error:
     print(f'SKIP project report: {error.name} is not installed')
     sys.exit(0)
 from electrical import MEASUREMENTS, collect_measurements, measurement_cards  # noqa: E402
-from project_report import write_project_report  # noqa: E402
+from deck_report import write_report  # noqa: E402
+from project_report import ProjectReportRenderer, write_project_report  # noqa: E402
 from test_transfer_metrics import write_curve  # noqa: E402
 
 STRUCTURE = ROOT / 'decks/rit_advcmos2014/results/full_wide_20261121/nmos/metal1.str'
-PDF = 'process_flows/RIT/AdvCmos2014_0p25um.pdf'
+PDF = 'process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf'
 
 NOTES = f'''#| # Project report test
 #| @layout device=nmos,pmos
+#| @step study-device.str device=nmos,pmos depth=1 title="After metal 1"
 #| @pdfpage {PDF} 47 crop=0,0.1,1,0.9 title="RIT Athena/Atlas results"
 #| @profile study-device.str 5.0 0 5.0 1.0 start=silicon device=nmos,pmos ref=reference/test.json#chan
 #| @curve tr device=nmos,pmos ref=reference/test.json#idvg scale=log
@@ -82,17 +84,35 @@ def main():
             batch['cases'].append({'name': case.name, 'status': 'Completed', 'values': {'device': device}})
         project = {'process': NOTES, 'layout': str(layout / 'devices.json'), 'source_dir': str(deck_dir),
                    'device_models': {'mobility': 'IALM', 'vandort': True}}
+        preview = write_report(tmp / 'preview.html', NOTES, deck_dir=deck_dir,   # Report -> Preview (no run data)
+                               renderer=ProjectReportRenderer({}, deck_dir, layout=layout / 'devices.json',
+                                                              allow_empty=True))
+        assert preview == [], preview
         output = tmp / 'report.html'
         warnings = write_project_report(output, project, batch, folder, title='Test')
         html = output.read_text()
         if len(sys.argv) > 1:   # keep the rendered report for a visual check
             shutil.copyfile(output, sys.argv[1])
+        # A device without a finished case: several-device directives draw the others and say which is
+        # missing; a directive for that device alone, or for no finished device, still fails.
+        missing = dict(project, process='#| @step study-device.str device=nmos,ghost,pmos depth=1 title=Partial\n'
+                                         '#| @curve tr device=ghost,pmos scale=log\n'
+                                         '#| @value tr.measurement.json result.SS_mV_dec device=ghost\n'
+                                         '#| @step study-device.str device=ghost,phantom\n')
+        partial = write_project_report(tmp / 'partial.html', missing, batch, folder, title='Partial')
+        partial_html = (tmp / 'partial.html').read_text()
+    assert partial_html.count('<figure>') == 2, partial_html.count('<figure>')   # the step and the curve
+    assert len(partial) == 4, partial
+    assert sum('Not drawn: ghost (no finished case' in w for w in partial) == 2, partial
+    assert partial_html.count('Not drawn: ghost') == 2
+    assert "No finished case for device 'ghost'" in partial[2] and "'ghost', 'phantom'" in partial[3], partial
     assert warnings == [], warnings
     assert html.count('<table class="checks">') == 1 and html.count('<tr class="') == 3, 'one scorecard, 3 rows'
     assert 'class="agrees"' in html and 'RIT simulation: L. Fuller' in html
-    assert html.count('<figure>') == 6, html.count('<figure>')   # layout, pdf page, profile, curve, 2 trends
+    assert html.count('<figure>') == 7, html.count('<figure>')   # layout, step, pdf page, profile, curve, 2 trends
+    assert 'After metal 1' in html                                 # the @step cross-section of both devices
     assert 'boron Dip.0=0.41' in html and 'IALM' in html
-    print('PASS project report: layout, PDF page, profiles, curves, trend, scorecard, models across devices')
+    print('PASS project report: preview, layout, process step, PDF page, profiles, curves, trend, scorecard, models across devices')
 
 
 if __name__ == '__main__':

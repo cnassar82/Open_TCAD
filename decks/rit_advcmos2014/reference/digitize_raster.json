@@ -2,12 +2,12 @@
  "sources": {
   "advcmos": {
    "citation": "L. Fuller, RIT Advanced CMOS Process (0.25 µm), 2014 — AdvCmos2014_0p25um.pdf",
-   "file": "process_flows/RIT/AdvCmos2014_0p25um.pdf"
+   "file": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf"
   }
  },
  "figures": [
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 47,
    "image": 4,
@@ -78,7 +78,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 47,
    "image": 5,
@@ -125,7 +125,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 47,
    "image": 6,
@@ -196,7 +196,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 47,
    "image": 7,
@@ -250,7 +250,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 48,
    "image": 4,
@@ -321,7 +321,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 48,
    "image": 5,
@@ -375,7 +375,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 48,
    "image": 6,
@@ -446,7 +446,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf",
+   "pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf",
    "source": "advcmos",
    "page": 48,
    "image": 7,

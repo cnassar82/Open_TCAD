@@ -30,11 +30,14 @@ RUNS = tcad_paths.runs_dir()
 NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 NAME = r"[A-Za-z_][A-Za-z_0-9]*"
 FACTOR = re.compile(r"\{\{(" + NAME + r")=(" + NUMBER + r")\}\}")
+# Genius prints "DIVERGED_..., do recovery..." for a step it then retries with a smaller step, so a
+# DIVERGED line is not a failure. A step it abandons prints "give up tring", and a failed SOLVE prints
+# "ERROR: SOLVE failed" and exits 1.
 FAILURE = re.compile(
     r"errors detected on command input|suprem4 panic:|No mesh defined|"
     r"not a valid command|\bERROR:|bad initial grid|Newton convergence failed|"
     r"runtime error:|AddressSanitizer:|Giving up|Failed in the first step|:\s*command not found\s*$|"
-    r"SNES_DIVERGED_|\bDIVERGED_[A-Z_]+|give up tring|SOLVE failed", re.I
+    r"give up tring|SOLVE failed", re.I
 )
 MPI_WARNING = re.compile(r"\bUCX\s+WARN\b")
 # "# @env NAME=VALUE" in a Genius deck sets a Genius model switch for that job (contact_export.ENV_DIRECTIVE).

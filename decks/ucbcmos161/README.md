@@ -12,7 +12,7 @@ Single mask-driven process deck based on `process_flows/UCB/baselinerptIV.pdf` (
 2. Choose **Examples → UCB CMOS 161**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices** to inspect the transistor, capacitor, and S/D monitor cuts in `layout/ucbcmos161.gds`.
 4. Click **Run** to execute the SUPREM-IV process simulations and Genius electrical suites (including quasi-static C–V, multi-$V_{BS}$ body effect, $V_t(L)$ roll-off, and sheet-resistance recipes).
-5. Open **DOE results → Build project report** to generate the self-contained HTML report overlaying measured SRP, C–V, $I$–$V$, and Table 8 benchmarks.
+5. Open **Report → Build project report (all devices)** to generate the self-contained HTML report overlaying measured SRP, C–V, $I$–$V$, and Table 8 benchmarks.
 
 ## Files
 

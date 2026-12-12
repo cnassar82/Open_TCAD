@@ -1,6 +1,6 @@
 # RIT Advanced CMOS 2014 — 0.50 µm Dual-Poly CMOS Flow
 
-Single mask-driven process deck based on `process_flows/RIT/AdvCmos2014_0p25um.pdf` (Lynn Fuller, Rochester Institute of Technology; layout $\lambda = 0.25\,\mu\text{m}$, drawn $L_{\text{poly}} = 0.50\,\mu\text{m}$).
+Single mask-driven process deck based on `process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf` (Lynn Fuller, Rochester Institute of Technology; layout $\lambda = 0.25\,\mu\text{m}$, drawn $L_{\text{poly}} = 0.50\,\mu\text{m}$).
 
 - **Technology:** Dual-poly (n+ poly NMOS, p+ poly PMOS) twin-well CMOS with recessed field oxide, 100 Å gate oxide, LDD implants, nitride spacers, S/D anneal, ILD, and first metal. Targets (p. 6): $V_{DD} = 3.3\,\text{V}$, $V_t = \pm 0.75\,\text{V}$, $t_{\text{ox}} = 100\,\text{Å}$.
 - **Devices in `layout/devices.json`:** `nmos`, `pmos` ($L = 0.50\,\mu\text{m}$), `nmos_l040`, `pmos_l040` ($0.40\,\mu\text{m}$), `nmos_l035`, `pmos_l035` ($0.35\,\mu\text{m}$).
@@ -12,7 +12,7 @@ Single mask-driven process deck based on `process_flows/RIT/AdvCmos2014_0p25um.p
 2. Choose **Examples → RIT Advanced CMOS 2014**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices** to inspect the GDS cells (`layout/rit_advcmos2014.gds`) and cut lines.
 4. Click **Run** to execute the SUPREM-IV process flow and Genius electrical tests (IALM mobility, per-device dual-poly gate work functions, ID–VGS and ID–VDS).
-5. Open **DOE results → Build project report** to build the self-contained HTML report with overlaid Athena/Atlas reference comparisons.
+5. Open **Report → Build project report (all devices)** to build the self-contained HTML report with overlaid Athena/Atlas reference comparisons.
 
 ## Key assumptions
 

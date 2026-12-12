@@ -1,6 +1,6 @@
 # RIT 1991 N-well Bipolar NPN
 
-Single mask-driven process deck for the vertical NPN of RIT's first bipolar process, from A. R. La Pietra's M.S. thesis, *Establishing a bipolar fabrication service for analog circuit realization at the Rochester Institute of Technology* (RIT, March 1991; `process_flows/RIT/RIT_1991_NPN_Process'.pdf`).
+Single mask-driven process deck for the vertical NPN of RIT's first bipolar process, from A. R. La Pietra's M.S. thesis, *Establishing a bipolar fabrication service for analog circuit realization at the Rochester Institute of Technology* (RIT, March 1991; `process_flows/RIT/1991-NPN/RIT_1991_NPN_Process'.pdf`).
 
 - **Technology:** triple-diffused NPN, five masks, 10 µm rules, no buried layer or epitaxy. Phosphorus 8e12 cm⁻² at 110 keV into p-type (100) silicon (3e15 cm⁻³), driven 8 h in O2 and 40 h in N2 at 1150 °C (N-well collector, about 7 µm deep). Boron-nitride and phosphorus planar solid sources for the base and the emitter. The emitter diffusion also forms the collector-contact plug. Aluminum, 450 °C sinter.
 - **Device in `layout/devices.json`:** `npn`, the 30 µm × 30 µm-emitter minimum transistor of the thesis's Figure 4.3 in a symmetric version: mirrored through the emitter centre (a base contact and a collector on each side), so only the right half (110 µm, from the emitter centre to 15 µm beyond the N-well) is simulated. The p guard ring is left out; the substrate contact is the wafer backside. Genius currents are scaled by 60 (two halves, 30 µm long). Vertical profiles are the thesis device's; base and collector resistances are lower.
@@ -13,7 +13,7 @@ Single mask-driven process deck for the vertical NPN of RIT's first bipolar proc
 
 1. Choose **Examples → RIT 1991 N-well bipolar NPN**: `process.in` opens with `npn` selected.
 2. Click **Run** (`F5`): the SUPREM-IV process, then the Genius tests of `genius/npn.inp` (a Gummel plot and an IC–VCE family at fixed base currents).
-3. Open **DOE results → Build project report** for the HTML report.
+3. Open **Report → Build project report (all devices)** for the HTML report.
 
 ## Key assumptions
 

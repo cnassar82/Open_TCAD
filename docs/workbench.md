@@ -4,14 +4,15 @@ The **Open TCAD Workbench** is the central interface for building decks, managin
 
 ## Editor and Process Wizards
 
-- **Open / Save / New:** Open any SUPREM-IV (`.in`) or Genius (`.inp`) deck, including a device's Genius file (`genius/<device>.inp`). **Examples** copies any of the four shipped technology benchmarks into your projects folder (default `~/tcad_projects/`, settable at install time with `install.sh --projects DIR` or in **Settings**) on first open and opens your working copy there so edits and results persist across reinstalls and version upgrades.
+- **Open / Save / New:** Open any SUPREM-IV (`.in`) or Genius (`.inp`) deck, including a device's Genius file (`genius/<device>.inp`). **Examples** copies any of the seven shipped technology projects into your projects folder (default `~/tcad_projects/`, settable at install time with `install.sh --projects DIR` or in **Settings**) on first open and opens your working copy there so edits and results persist across reinstalls and version upgrades.
 - **New project…** (deck library) creates a project folder in your projects folder: `<name>/process.in` and `<name>/genius/`. With a GDS layout it also copies the GDS, and the KLayout `.lyp` beside it, to `<name>/layout/`, writes an empty `layout/devices.json`, and starts the deck with a `mask` card for every layer drawn in the GDS (named from the `.lyp` when there is one, else `L<layer>`), `maskgrid`, and an example masked implant. **Devices** then opens so you can add a GDS cell and cut line for each device. Projects in your projects folder appear in the deck library.
 - **Process Wizards (`SUPREM4 → Process wizards`):** Interactive dialogs backed by the active SUPREM-IV command catalog (`suprem.uk`):
   - **Set up starting structure:** Rectangular 2D substrate, orientation, background doping, and model set (**SUPREM-IV defaults** or **Calibrated 2026**).
-  - **Deposit, Implant, Diffuse, Oxidize, Etch:** Insert clean, editable SUPREM-IV cards at the editor caret.
-  - **Models and coefficients:** Configure `method`, `oxide`, dopant, and material cards without memorizing syntax.
+  - **Deposit, Implant, Diffuse, Oxidize, Etch:** Insert clean, editable SUPREM-IV cards at the editor caret. The Etch wizard has a mode for each kind of etch: remove all, GDS mask, directional depth, isotropic (wet) depth, CMP planarize, left/right of a line, material rates, polygon and contour file. The Implant and Diffuse wizards list every parameter of the card (tilt, rotation, `mult.rot`, `dualpearson`; ramps, gas flows, predeposition).
+  - **Models and coefficients** (a tab of each process wizard): configure `method`, `oxide`, dopant, and material cards without memorizing syntax.
   - **Import GDS mask edges:** Cut a single GDS layer along a line and insert `line` / polygon `etch` cards.
-- **Card Help:** Inspect parameter descriptions and units directly from the compiled catalog and generated `help/` man pages.
+- **Command reference:** every card and parameter, with units and defaults, is in the [SUPREM-IV Command Reference](reference/commands.md), generated from the same catalog.
+- **Editor:** tabs for several decks, `Ctrl+F` find bar (with match case), syntax colouring, and `#|` report notes in their own colour.
 
 ## Devices and GDS Mask Decks
 
@@ -22,7 +23,7 @@ When a mask deck (`process.in` containing `mask` / `maskgrid` / `etch ... mask=`
 
 ## Running Simulations and Inspecting Results
 
-- **Run deck (`F5`):** Runs the current editor deck (including unsaved edits) in an isolated case directory under `<project>/runs/` (a subfolder of the project). For mask decks, each selected device runs as a separate case.
+- **Run deck (`F5`):** Runs the current editor deck (including unsaved edits) in an isolated case directory under `<project>/runs/` (a subfolder of the project). For mask decks, each selected device runs as a separate case: the SUPREM-IV process of the cases runs one after another, and each device's Genius tests start as soon as its process finishes, side by side.
 - **Extra files…:** Stage additional auxiliary files beside the deck that it reads by relative path (`deposit/etch file=`, `source`, `structure infile=`, and Genius `IMPORT TIFFile=` files are staged automatically).
 - **Run limits (watchdog):** Automatically monitors SUPREM-IV runs for point blow-up, solver stalls, or exceeding per-case time limits, stopping runaway jobs cleanly and marking them failed.
 - **Stop (`Shift+F5`):** Stops the latest run: the running case is killed and its queued cases are not started. **Run results → Stop batch** stops the batch selected in the run history. Structures the run already saved are kept and can be restarted from.
@@ -34,7 +35,7 @@ When a mask deck (`process.in` containing `mask` / `maskgrid` / `etch ... mask=`
 
 ## Inspect Process and Checkpoints
 
-- **Save checkpoint (`Insert command → Save checkpoint…`):** Inserts a `structure outfile=...` card.
+- **Save checkpoint (`Insert command → Save checkpoint`):** Inserts a `structure outfile=...` card. **Save checkpoint and stop** and **Load checkpoint** are next to it.
 - **Inspect process:** Lists every process step in execution order. Click **Run through step** to execute up to any card and capture a checkpoint (the same cut as **Run to line**), or select saved checkpoints to view cross-sections side by side (**Compare checkpoints**) with shared axes and material colors.
 - **Branch from checkpoint:** Starts a continuation deck from any saved `.str` file.
 
@@ -74,8 +75,8 @@ test custom   prefix=breakdown                      # a run of your own Genius c
 SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdown
 ```
 
-- **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts).
-- **`CONTACT`**: the electrode `ID` sits on the conductor under the GDS label of the same name in the device's cut. `Label=` names another label, and `Label=backside` puts it on the wafer backside. Use `Material=poly|aluminum|titanium|tisi2` only when separate conductors lie under the label. A `GateContact` needs `WorkFunction=` (eV).
+- **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `dit` (interface traps, cm⁻² eV⁻¹, uniform over the gap), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts). See [Device Simulation](device-simulation.md#physical-models).
+- **`CONTACT`**: the electrode `ID` sits on the conductor under the GDS label of the same name in the device's cut. `Label=` names another label, `Label=a+b` wires the conductors under several labels to one electrode (Kelvin force and sense fingers), and `Label=backside` puts it on the wafer backside. Use `Material=poly|aluminum|titanium|tisi2` only when separate conductors lie under the label. A `GateContact` needs `WorkFunction=` (eV).
 - **`test`** (one Genius run each, with extraction):
     - `transfer`: `vds`, `vgs.stop`, and optionally `vgs.start`, `vgs.step`, `ramp`, `criterion` (VT current, A), `vds.high` (DIBL), `body` and `vbs` (body biases), `phi_b` (2φF for γ).
     - `output`: `vgs` (gate biases, comma-separated), `vds.stop`, and optionally `vds.step` and `ramp`.
@@ -91,7 +92,7 @@ SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdow
 ## Contacts, Device Models, and Electrical Wizards
 
 - **Assign contacts:** Interactively map electrodes on a final `.str` structure, or choose **Contacts from GDS labels** in a DOE project so contacts (`source`, `drain`, `gate`, `body`, or backside) are automatically placed on each device's aluminum pads.
-- **Device models:** Select **IALM** mobility (or Lombardi/Lucet/Philips), toggle **van Dort QM** correction, set fixed oxide charge ($Q_f$), interface trap density ($D_{it}$), per-device gate work functions (for dual-poly CMOS) or semiconducting polysilicon gates, and contact resistances.
+- **Device models:** Select **IALM** mobility (or Lombardi/Lucent/Philips), toggle **van Dort QM** correction, set fixed oxide charge ($Q_f$), interface trap density ($D_{it}$), per-device gate work functions (for dual-poly CMOS) or semiconducting polysilicon gates, and contact resistances.
 - **Electrical wizards:** Configure $I_D$–$V_{GS}$ (with optional multi-$V_{BS}$ body-bias sweeps), $I_D$–$V_{DS}$ output families, $BV_{DSS}$ breakdown, quasi-static $C$–$V$ sweeps, and for bipolar transistors Gummel plots and $I_C$–$V_{CE}$ families at fixed base currents.
 
 ## Measurements
@@ -113,17 +114,44 @@ Open **Measurements** to define and save reusable scalar recipes evaluated on `.
 
 ## Project Reports
 
-Add `#|` markdown notes and report directives (`@layout`, `@structure`, `@profile`, `@curve`, `@trend`, `@table`, `@check`, `@models`, `@pdfpage`) directly inside `process.in`. After running a project, choose **DOE results → Build project report** to generate a single self-contained offline HTML file with embedded figures and provenance-styled reference overlays.
+A report is written into the deck itself: lines starting with `#|` are Markdown (headings, tables, lists, `$…$` math), and a `#|` line starting with `@` is a directive that draws a figure or table from the run's files. The notes can sit next to the cards they describe, so the deck reads as a lab notebook. **Report → Insert Markdown** and **Insert report data** add notes at the cursor; **Preview report (no run data)** shows the layout with placeholders.
+
+After a run, the **Report** menu builds a single self-contained HTML file (figures embedded, opens offline, prints, and has a **Slides** view):
+
+- **Build project report (all devices)**: the deck's notes against every device of the project, each from its newest finished run (devices run as separate batches are combined). The notes are read from the deck as it is now, so they can be refined after the run without rerunning.
+- **Build case report (from current editor / from saved run snapshot)**: one case.
+
+Directives (files are relative to the case folder; `device=NAME` picks a device in a project report, `device=a,b` several where noted; `title=` sets the caption). A directive with several devices draws those that finished and notes any without a finished case under the figure; only a directive whose devices all lack results shows a warning instead of a figure:
+
+| Directive | Draws |
+|---|---|
+| `@step FILE.str [device=a,b] [depth=µm] [window=x0,x1,y0,y1]` | a process-step cross-section: films in flat colours, silicon and poly by net chemical doping (so implants show before they are annealed), material boundaries outlined; one panel per device on one doping scale; wide, shallow views get a stated depth exaggeration |
+| `@structure FILE [field=] [scale=log] [mesh=1] [window=…]` | a 2D map of one field (materials, net doping as a signed-log map, a dopant, potential, carriers) |
+| `@compare A.str B.str` | two checkpoints side by side with shared axes and material colours |
+| `@profile FILE X0 Y0 X1 Y1 [field=] [start=silicon\|top] [device=a,b] [ref=REF#id] [csv=] [abs=1]` | a 1D cut, from the silicon surface or the top of the stack, with reference series |
+| `@point FILE X Y`, `@value FILE path`, `@measure …`, `@factor NAME` | a single value: a field at a point, a result of a measurement file, a saved measurement recipe, a DOE factor |
+| `@curve PREFIX [device=a,b] [ref=…] [scale=log] [abs=y] [width=µm] [role=linear\|high]` | the curves of an electrical test, scaled to a drawn width, with reference curves |
+| `@trend PREFIX.KEY [device=a,b,c] [x=META] [vbs=…] [ref=…]` | one result per device against a `devices.json` value (VT against gate length) |
+| `@check LABEL FILE RECIPE [device=] [nominal=|ref=] [unit=] [tol=]` | a scorecard row (consecutive rows form one table), graded against a nominal or reference value |
+| `@pdfpage PDF PAGE [crop=x0,y0,x1,y1]` | a page (or part of it) of a source document in `process_flows/`, with its citation |
+| `@layout [device=a,b]` | the GDS cells of the devices with their cut lines |
+| `@models` | the model cards of the deck and the devices' Genius models |
+| `@image FILE`, `@slide` | a picture from the deck folder; a page break (a new slide) |
+
+Reference data (`ref=reference/<flow>.json#id`) carry a provenance that sets their style: measured (filled markers), RIT/UCB/reference simulation (open markers, dashed), target (a line), hand calculation (crosses). Each figure lists its sources and pages.
+
+The shipped examples show the pattern: an introduction and process-flow table, the model choices, one `@step` section per checkpoint described from the process documents, then a scorecard and the electrical comparison.
 
 ## Built-in Structure Viewer
 
-Double-click any `.str` or `.vtu` file in **Run results → Output Files** to open the built-in viewer:
+Double-click any `.str` or `.vtu` file in **Run results → Output Files**, or use **Structure viewer** / **Open result** in the header, to open the built-in viewer. It reads SUPREM-IV `.str`, Genius `.vtu`, and Medici/Genius TIF files.
 
-- Switch between materials, net doping, individual dopants, electrostatic potential, electric field, and carrier densities.
+- Switch between materials, net doping, individual dopants, electrostatic potential, electric field, and carrier densities. Net doping with **log10** is a signed-log map (acceptors blue, donors yellow to red, |N| < 1e12 cm⁻³ green at the junction; metals gray); **abs** shows the magnitude instead.
+- **depletion** draws the depletion edges (white, dashed) on Genius results that carry electron and hole densities; **junction** draws the metallurgical junction.
 - Adjust Y-axis stretch, zoom into gate/spacer regions, overlay the triangular mesh, extract 1D line cuts to PNG or CSV, and measure layer thicknesses interactively.
 - In a line profile window, **Overlay CSV…** adds measured or literature profiles (for example an example's `reference/csv/*.csv`). The first column is depth and every other column is one series. On a vertical cut, **overlay x shift** starts at the point where the cut enters silicon, so depths measured below the silicon surface line up.
 - The viewer also opens electrical results: a Genius `.dat` table, a CSV/TSV table, or a whole workbench test (`*.measurement.json`, with all of its curves). Select one in **Output Files** and press **Structure viewer**, or use **Open**. Choose the X and Y terminals and **Log |Y|**. Set the device width to scale 2D currents (A/µm) to a real device. Use **Overlay files…** to add more results or measured data; you can pick several files at once. Genius `.dat` tables and workbench tests are drawn with the same X and Y terminals, one colour per file, so runs can be compared. Plain CSVs, such as the measured curves in `reference/csv`, are drawn as markers.
 
 ## Settings
 
-Open **Settings** to configure binary locations (if overriding installed defaults), projects folder (default `~/tcad_projects/`), optional global run folder override, UI scale, and curated SUPREM-IV runtime options (geometry core, mesh point limit, point budget factor, thin-film layers, minimum diffusion temperature) without setting shell environment variables.
+Open **Settings** to configure binary locations (if overriding installed defaults), projects folder (default `~/tcad_projects/`), optional global run folder override, UI scale, run limits, and curated SUPREM-IV runtime options (mesh point limit, point budget factor, thin-film layers, minimum diffusion temperature) without setting shell environment variables. See [Settings & Advanced Options](reference/settings.md).

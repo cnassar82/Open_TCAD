@@ -68,15 +68,33 @@ boundary exposed xlo=left xhi=right ylo=top yhi=top
 # 200 nm p-type (2e15 cm-3) (100) silicon bonded to glass (the glass is oxide here, 10 um of it).
 initialize boron conc=2e15 orient=100
 structure outfile=initial.str
+#| ## Process steps
+#| One snapshot per deck checkpoint (`structure outfile=`), NFET above PFET (W/L = 24/12 µm): films in
+#| flat colours, silicon by net chemical doping (blue p-type, orange/red n-type); the glass is drawn as
+#| oxide. Sources: the process summary of Nassar's dissertation (Section 1.2) and, for the steps it leaves
+#| out, Rettmann's Lot 28 traveler (RIT M.S. thesis 2011, Appendix A).
+#| ### Starting substrate: silicon on glass
+#| 200 nm of single-crystal p-type (100) silicon, NA = 2e15 cm⁻³, bonded to display glass (dissertation
+#| Ch. 4–5). The deck models the glass as 10 µm of oxide.
+#| @step initial.str device=nfet_l12,pfet_l12 depth=0.5 title="200 nm silicon film on glass"
 # Level 1, active: the silicon mesa (clear field: the drawn silicon stays).
 etch silicon mask=ACTIVE invert
 structure outfile=mesa.str
+#| ### Mesa etch (level 1, active)
+#| The silicon is etched in an SF₆ plasma outside the active area (Section 1.2): each transistor sits on
+#| its own silicon island, isolated by the glass.
+#| @step mesa.str device=nfet_l12,pfet_l12 depth=0.5 title="Silicon mesa"
 # 50 nm LPCVD gate oxide.
 deposit oxide thick=0.05 divisions=2
 # RF-sputtered molybdenum (5000 A, Lot 28); gate level (clear field).
 deposit molybdenum thick=0.5 divisions=5
 etch molybdenum mask=GATE invert
 structure outfile=gate.str
+#| ### Gate oxide and molybdenum gate
+#| 50 nm of LPCVD SiO₂ as the gate oxide (no thermal oxide: the glass allows no step above 600 °C), then
+#| RF-sputtered molybdenum (5000 Å in Lot 28), patterned with the gate level and etched by RIE
+#| (Section 1.2).
+#| @step gate.str device=nfet_l12,pfet_l12 depth=0.5 title="Molybdenum gate on 50 nm deposited oxide"
 # N+: P31 4e15 cm-2, 110 keV (Lot 28 energy), through the gate oxide.
 deposit photoresist thick=1.2 divisions=4
 etch photoresist mask=NPLUS
@@ -89,11 +107,21 @@ implant fluorine dose=3e15 energy=70
 implant boron dose=4e15 energy=35
 etch photoresist all
 structure outfile=implant.str
+#| ### Source/drain implants
+#| N⁺ (NFET): phosphorus 4e15 cm⁻² (110 keV, Lot 28) through the gate oxide in the NPLUS windows. P⁺ (PFET):
+#| fluorine 3e15 cm⁻² at 70 keV to amorphize the film, then boron 4e15 cm⁻² at 35 keV (Section 1.2). Both
+#| implants are self-aligned to the Mo gate and leave the top of the film amorphous.
+#| @step implant.str device=nfet_l12,pfet_l12 depth=0.5 title="As implanted source/drain (dopant still inactive)"
 # LPCVD interlayer dielectric (4000 A, Lot 28) at 425 C.
 deposit oxide thick=0.4 divisions=5
 # Activation anneal: 600 C, 2 h, N2.
 diffuse time=120 temp=600 nitrogen
 structure outfile=anneal.str
+#| ### Interlevel oxide and 600 °C activation
+#| 4000 Å of LPCVD oxide (Lot 28), then 2 h at 600 °C in N₂ (Section 1.2): the amorphous silicon regrows
+#| from the crystalline film below (solid-phase epitaxy, ≈1 nm/s) and the regrown silicon holds the dopant
+#| active. The dopants do not diffuse at 600 °C.
+#| @step anneal.str device=nfet_l12,pfet_l12 depth=0.5 title="After the 600 °C SPER anneal"
 # Contact cuts through ILD and gate oxide.
 deposit photoresist thick=1.2 divisions=4
 etch photoresist mask=CONTACT
@@ -109,6 +137,10 @@ diffuse time=15 temp=425 nitrogen
 # triangles so Genius converges cleanly on the floating-body TFT.
 regrid
 structure outfile=device.str
+#| ### Contacts, aluminum and sinter
+#| Contact cuts through the ILD and gate oxide, aluminum (0.5 µm assumed) patterned with the metal level, and
+#| a 425 °C, 15 min sinter in forming gas (Section 1.2). The deck regrids once before the export to Genius.
+#| @step device.str device=nfet_l12,pfet_l12 depth=0.5 title="Finished TFTs: two Kelvin contact fingers each side"
 #| # Results
 #| ## Activation
 #| @profile implant.str 30 -0.1 30 0.25 start=silicon field=Damage device=nfet_l12,pfet_l12 title="Source: implant damage after the implants (amorphous above 1.15e22 cm⁻³)"

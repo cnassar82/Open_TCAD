@@ -78,10 +78,10 @@ def main() -> int:
 
     html = (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        "<title>Open TCAD Manual (v0.1.0)</title>"
+        "<title>Open TCAD Manual (v0.15.0)</title>"
         f"<style>{PRINT_CSS}</style></head><body>"
         "<div class='cover'><h1>Open TCAD User Manual</h1>"
-        "<p>Version 0.1.0 — Desktop Semiconductor Process &amp; Device Simulation Suite "
+        "<p>Version 0.15.0 — Desktop Semiconductor Process &amp; Device Simulation Suite "
         "(Open TCAD Workbench, SUPREM-IV, Genius)</p></div>"
         + "\n".join(sections)
         + "</body></html>"

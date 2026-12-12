@@ -2,7 +2,7 @@
  "sources": {
   "rit100": {
    "citation": "L. Fuller, C. Amareshbabu, S. Parikh, Modeling and simulation of 100 nm PMOS and NMOS devices on ATHENA and ATLAS, RIT Microelectronic Engineering, March 2014",
-   "file": "process_flows/RIT/RIT_100nm_AdvCmosProcessSimulation.pdf"
+   "file": "process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf"
   }
  },
  "items": [

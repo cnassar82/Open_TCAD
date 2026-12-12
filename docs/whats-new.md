@@ -1,8 +1,51 @@
-# What's New in Open TCAD v0.1
+# What's New
+
+## Open TCAD v0.15
+
+### Example flows and reports
+
+- **Seven example projects** (`decks/examples.json`): RIT PMOS150, Sub-CMOS 2014, Advanced CMOS 2014, Advanced CMOS 100 nm (work in progress), the 1991 bipolar NPN, the silicon-on-glass TFTs, and UCB CMOS161. Each is one mask deck for every device of its layout, with per-device Genius files and reference data as JSON and CSV.
+- **Step-by-step reports.** Every example's report now walks through the process one checkpoint at a time: the step as the process document describes it (recipe, dose, energy, page), and the simulated cross-section for the NMOS and PMOS (or each device) after it. The new `@step` report directive draws these figures: films in flat colours, silicon by net chemical doping, so implants show before they are annealed.
+- Reports for all seven examples ship in `docs/examples/`.
+
+### SUPREM-IV
+
+- **Implant damage, amorphization and solid-phase epitaxial regrowth.** SRIM damage tables (`sup4gs.dam`), `material silicon amorph.thr=`, Olson–Roth regrowth (`sper.v0`, `sper.E`, `sper.lat`), and the active limit of regrown silicon (`spe.max`). `implant fluorine` is a damage-only pre-amorphization implant. Low-temperature (600 °C) source/drain activation now works.
+- **Solid-source predeposition:** `diffuse … boron gas.conc=` and `diffuse … phosphorus solid.sol` hold the exposed silicon at a surface concentration (planar BN and phosphorus sources).
+- **Furnace gas flows:** `diffuse f.o2= f.h2= f.steam= f.n2= f.ar= f.hcl=` compute the oxidant partial pressure (pyrogenic steam, HCl).
+- **Implants:** `mult.rot=` symmetric multi-rotation implants; SRIM-2013 high-energy B, P and As moments and dual-Pearson channeling entries; negative tilts handled.
+- **Materials:** molybdenum; titanium silicide from `deposit titanium` + anneal (TSUPREM-4 growth law).
+- **Boron interface trapping:** a three-phase Si/SiO₂ trap model (`boron … trap.max=`); the trapped charge can be passed to Genius as a spatially varying interface charge.
+- **Meshing for small and large devices with one rule:** a domain-scaled largest element, an automatic aspect-ratio guard for wide thin films, thin films aligned vertex for vertex with the silicon, and an automatic regrid that only refines. New `regrid` command (`hmax`, `decades`, `hmin`, `hgrad`, `scale`, `coarsen`) and `method keep.grid`. The geometry core is always on.
+- **Speed:** log-space concentration transfer and an OpenMP/UMFPACK coupled diffusion solver (up to 38× faster diffusion steps on large meshes); no silicon remesh while photoresist masks are on the wafer.
+- **Robustness:** a deck without `boundary exposed` exposes its top line (it used to crash on the first implant); epitaxial deposition on narrow columns no longer smears the substrate doping into the new layer; tilted implants no longer leak through sidewalls; temperature ramps track point defects and trapped interstitials without the spurious interstitial flood of a ramp-up.
+
+### Genius and device tests
+
+- **Device mesh:** Genius solves on a device copy of each process result, with a structured silicon layer under the gate (first row 1 nm). Drive currents no longer depend on the process mesh: the transconductance spread across meshes of one 0.4 µm NMOS fell from 2.6× to 2 %. Currents are higher than in earlier versions, which under-resolved the inversion layer ([Device Simulation](device-simulation.md#the-device-mesh)).
+- **Bipolar tests:** `test gummel` (IC and IB against VBE; peak gain, NF, NE, IS) and `test icvce` (IC–VCE family at fixed base currents; gain and Early voltage).
+- **Interface traps:** `physics dit=` places uniform interface traps on every Si/insulator interface.
+- **Kelvin contacts:** `CONTACT … Label=a+b` wires the conductors under several GDS labels to one electrode.
+- **Breakdown:** BVDSS uses the Valdinoci impact-ionization model with the gradient-of-quasi-Fermi driving force and a curve tracer through the knee.
+- The tests of a device run side by side, one per core; output families alternate their sweep direction.
+- In a project run, a device's Genius tests overlap the next device's SUPREM-IV process instead of waiting for it.
+- Genius exports potential, carriers and impact ionization in its TIF output.
+
+### Workbench
+
+- **Structure viewer:** signed-log net-doping map, depletion edges on Genius results, Medici/Genius TIF reader, overlays of several electrical results and CSV data, and a **Structure viewer** / **Open result** button in the header.
+- **Report menu:** **Build project report (all devices)**, case reports from the editor or from a run snapshot, and **Preview report (no run data)**. `@structure` takes `xmin`/`xmax`/`ymin`/`ymax`; `@profile` overlays CSV data (`csv=`).
+- **Mask transforms:** `grow`, `shrink` and `shift` on `mask` and `etch … mask=` cards (also in the Process Wizard and as DOE factors).
+- **Editor:** tabs, Ctrl+F find bar, an empty start-up deck, **New Folder** in save dialogs; the Etch wizard offers dry depth, isotropic, CMP and mask modes.
+- Completed cases of an active batch are reused, and a missing process structure is explained.
+
+---
+
+## Open TCAD v0.1
 
 Open TCAD builds on **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)** with a unified desktop workbench, modern 64-bit numerical engines, and calibrated semiconductor process and device physics.
 
-## Open TCAD Workbench (New)
+### Open TCAD Workbench (New)
 
 - **Single GUI workflow:** Create, edit, run, inspect, measure, and report full process-to-device flows without writing shell or Python wrapper scripts.
 - **Mask-driven process flows:** Link one `process.in` to a GDSII layout (`layout/devices.json`) so NMOS, PMOS, gate-length splits, capacitors, and monitor columns are generated from a single process specification.
@@ -11,7 +54,7 @@ Open TCAD builds on **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.
 - **Self-contained HTML project reports:** Embed `#|` markdown notes and report directives directly in `process.in` and build offline reports with provenance-labeled reference overlays and PDF page excerpts.
 - **Built-in guardrails & Settings:** Run watchdog limits (point blow-up, stall, timeout) and curated simulator options configured in **Settings**.
 
-## SUPREM-IV Modernization
+### SUPREM-IV Modernization
 
 - **Native 64-bit Linux build** with SuiteSparse **AMD** matrix ordering and **UMFPACK** direct finite-element solver.
 - **C++ Geometry & Meshing Core (`suprem4/core`):** Constrained Delaunay Triangulation (**CDT**) and anisotropic **Mmg2d** adaptation replace fragile legacy triangle surgery during deposition, polygon/isotropic etching, planarization, and oxidation.
@@ -26,7 +69,7 @@ Open TCAD builds on **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.
   - Conserved intrinsic boron diffusivity (`Dix.0=0.347`, `Dip.0=0.41`, `E=3.46 eV`) and Ghezzo-Brown/TSUPREM-4 phosphorus diffusivity in $\text{SiO}_2$ (`Dix.0=7.23`, `Dix.E=4.44 eV`).
 - **Online `man` help pages** generated directly from `suprem.key`.
 
-## Genius Modernization
+### Genius Modernization
 
 - **Modern Linux build:** Compiles cleanly against distribution PETSc 3.19–3.24, OpenMPI, CGNS 4.4+, and GCC 14/15.
 - **Native `.vtu` XML writer (`--without-vtk`):** Eliminates the legacy VTK 5.8 build requirement while producing standard appended base64 `.vtu` files readable by the workbench viewer, C–V extractor, and ParaView.

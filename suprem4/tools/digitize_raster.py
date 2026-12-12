@@ -6,7 +6,7 @@ read exactly by tools/digitize_vector.py; raster figures (screenshots, JPEG plot
 here from a spec that records everything needed to repeat the extraction:
 
   {"sources": {...}, "figures": [
-     {"pdf": "process_flows/RIT/AdvCmos2014_0p25um.pdf", "page": 47, "image": 7,
+     {"pdf": "process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf", "page": 47, "image": 7,
       "rotate": -90,                                  # optional, degrees counter-clockwise, before the crop
                                                       # (a landscape plot printed sideways on the page)
       "crop": [x0, y0, x1, y1],                       # optional, pixels of the extracted (rotated) image

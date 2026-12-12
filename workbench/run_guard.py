@@ -4,11 +4,14 @@ A case is stopped, and the reason recorded, when
   - the mesh blows up: a diffusion solved on more than max_points ('np N' in the log), or a mesh
     event ('points A -> B') above max_event_points (a silicide step legitimately passes ~56k points);
   - it hangs: the log has not grown for stall_s seconds;
-  - it crawls: the median wall time between the last `window` diffusion steps ('Solving' lines) is
-    above step_s seconds;
+  - it crawls (off by default): the median wall time between the last `window` diffusion steps
+    ('Solving' lines) is above step_s seconds;
   - it runs longer than the per-case time limit (hours; 0 = none).
-The limits are the workbench Settings ("Run limits"); the defaults are those of the earlier
-command-line watchdog (decks/common/run_watchdog.py), which this replaces inside the workbench.
+The limits are the workbench Settings ("Run limits"). The crawl rule is off by default (step_s 0, v0.15):
+wall time per step depends on the computer's load as much as on the run. The same healthy oxidizing ramp
+took a worst 8-step median of 37 s on an idle 8-core machine and 90-97 s with seven examples running, and
+the run that motivated the rule (~180 s per step) was barely slower than that. A runaway step is still
+stopped by SUPREM-IV's own retry budget, a hang by stall_s and a mesh blow-up by the point limits.
 """
 
 from __future__ import annotations
@@ -20,13 +23,13 @@ from pathlib import Path
 
 NP = re.compile(r"np (\d+)")
 POINTS = re.compile(r"points (\d+) -> (\d+)")
-DEFAULTS = {"max_points": 50000, "max_event_points": 150000, "stall_s": 1800.0, "step_s": 90.0, "window": 8,
+DEFAULTS = {"max_points": 50000, "max_event_points": 150000, "stall_s": 1800.0, "step_s": 0.0, "window": 8,
             "case_hours": 0.0}
 LABELS = {
     "max_points": "Stop when a diffusion is solved on more points than",
     "max_event_points": "Stop when a mesh event makes more points than",
     "stall_s": "Stop when the log is silent for (s)",
-    "step_s": "Stop when diffusion steps take longer than (s, median)",
+    "step_s": "Stop when diffusion steps take longer than (s, median; 0 = off)",
     "window": "Diffusion steps in that median",
     "case_hours": "Stop a case after (hours, 0 = no limit)",
 }

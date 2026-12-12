@@ -55,7 +55,7 @@ Start the workbench from your application menu (**Open TCAD Workbench**) or via:
 
 ## Option 3: Manual Build
 
-See [INSTALL.md](https://github.com/cnassar82/Open_TCAD/blob/release/v0.1/INSTALL.md) in the repository root for the exact per-distribution package lists and step-by-step manual build commands.
+See [INSTALL.md](https://github.com/cnassar82/Open_TCAD/blob/release/v0.15/INSTALL.md) in the repository root for the exact per-distribution package lists and step-by-step manual build commands.
 
 ## Troubleshooting Installation
 

@@ -564,6 +564,71 @@ std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, co
 }
 
 
+// Device mesh surface layer (2026-12-12).  Genius solves on the process mesh: under the gate its
+// first row was 2-6 nm deep (one UCB mesh had no surface node at all) with 135-172 deg triangles in
+// the current path, and the drive current of one 0.4 um NMOS spanned 2.3-3.5e-4 A/um across six
+// meshes of the same converged doping.  Here every silicon vertex under a thin dielectric barrier
+// (an endpoint of a film pair: the gate oxide between silicon and a poly / metal gate) gets rows of
+// points along the silicon's inward normal, first row at surface_first, spacings growing by
+// surface_growth, down to surface_depth or until a spacing reaches the surface's own vertex
+// spacing.  Neighbouring columns form right-angled cells; the points join the film set, so the
+// cells are required triangles through Mmg (no obtuse couplings in the inversion layer).
+int surface_layer(Geo &g, const std::vector<int> &region_material, const std::vector<Pair> &pairs, const RemeshOptions &o,
+                  std::vector<int> &layer, std::unordered_set<uint64_t> &film_reg)
+{
+    if (o.surface_first <= 0 || pairs.empty()) return 0;
+    auto mat = [&](int r) { return r >= 0 && r < (int)region_material.size() ? region_material[r] : -1; };
+    std::unordered_set<int> ends;
+    for (const Pair &p : pairs) { ends.insert(p.v); ends.insert(p.w); }
+    std::vector<std::pair<Point, Point>> geom;
+    std::vector<std::array<int, 2>> ids;
+    for (const LoopRef &l : g.L)
+        for (const Seg &s : g.loop_segments(l)) { geom.push_back({g.P[s.a], g.P[s.b]}); ids.push_back({s.a, s.b}); }
+    SegGrid grid;
+    grid.build(geom);
+    const double cos_corner = std::cos(20 * PI / 180);
+    int added = 0;
+    std::unordered_set<int> done;
+    for (const LoopRef &l : g.L) {
+        if (mat(l.region) != SI) continue;
+        const std::vector<Seg> segs = g.loop_segments(l);
+        const int n = (int)segs.size();
+        auto other = [&](const Seg &s) { const Canon &c = g.C[s.canon]; return c.left == s.region ? c.right : c.left; };
+        auto diel = [&](const Seg &s) { const int m = mat(other(s)); return m == SIO2 || m == OXNI; };
+        for (int k = 0; k < n; ++k) {
+            const Seg &in = segs[(k + n - 1) % n], &out = segs[k];
+            const int v = out.a;
+            if (!ends.count(v) || !diel(in) || !diel(out) || !done.insert(v).second) continue;
+            const Point &pv = g.P[v];
+            const Point d1 = unit(pv.x - g.P[in.a].x, pv.y - g.P[in.a].y), d2 = unit(g.P[out.b].x - pv.x, g.P[out.b].y - pv.y);
+            if (d1.x * d2.x + d1.y * d2.y < cos_corner) continue;
+            const Point nr = unit(-d1.y - d2.y, d1.x + d2.x);   // loops have their region on the left
+            const double lateral = std::min(dist(g.P[in.a], pv), dist(pv, g.P[out.b]));
+            std::vector<double> depth;
+            for (double d = o.surface_first, step = o.surface_first; d <= o.surface_depth + 1e-12 && step <= lateral;
+                 step *= o.surface_growth, d += step)
+                depth.push_back(d);
+            if (depth.empty()) continue;
+            // the column must stay inside the silicon: no boundary segment within reach of it
+            const Point end{pv.x + depth.back() * nr.x, pv.y + depth.back() * nr.y};
+            bool clear = true;
+            grid.query(std::min(pv.x, end.x), std::min(pv.y, end.y), std::max(pv.x, end.x), std::max(pv.y, end.y), [&](int i) {
+                if (!clear || ids[i][0] == v || ids[i][1] == v) return;
+                if (segments_touch(pv, end, geom[i].first, geom[i].second)) clear = false;
+            });
+            if (!clear) continue;
+            film_reg.insert(dkey(v, l.region));
+            for (double d : depth) {
+                g.P.push_back(snap({pv.x + d * nr.x, pv.y + d * nr.y}));
+                layer.push_back((int)g.P.size() - 1);
+                film_reg.insert(dkey((int)g.P.size() - 1, l.region));
+                ++added;
+            }
+        }
+    }
+    return added;
+}
+
 // ---------------------------------------------------------------- thin films over semiconductor
 // Thin films aligned to a semiconductor interface (2026-12-10).  A film thinner than half the
 // interface's vertex spacing (a 14 nm oxide left by an etch over 2 um silicon columns) whose far
@@ -1415,6 +1480,10 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
         layer.push_back(p);
         film_reg.insert(dkey(p, r));
     }
+    if (o.surface_first > 0) {
+        const int sl = surface_layer(g, m.region_material, pairs, o, layer, film_reg);
+        rep.notes.push_back("device surface layer: " + std::to_string(sl) + " points");
+    }
     Work w = triangulate(g, layer, &film_reg, o, rep);
     if (o.mmg)
         for (int pass = 0; pass < o.mmg_passes; ++pass)
@@ -1817,13 +1886,62 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         auto it = region >= 0 ? fields.find(m.region_material[region]) : fields.end();
         return it != fields.end() ? it->second : fields.at(-1);
     };
-    auto floor_of = [&](int region) {   // per-material lower bound (growing oxide: SUPREM's grid.oxide)
+    // Thin dielectric barriers (2026-12-12).  grid.oxide is the spacing of GROWN oxide; applied
+    // to every oxide region it coarsened the 15 nm Sub-CMOS gate oxide under the n+ poly from
+    // 7 node rows to 2-3 at the first dry-O2 step of the S/D anneal, two linear elements could
+    // not carry the poly phosphorus profile, and the channel surface turned n-type (VT 0.32 V
+    // against 0.75 V measured).  A point of a SiO2 / oxynitride region whose distances to two
+    // interfaces with DIFFERENT semiconductor regions sum to at most barrier_thick lies in a
+    // barrier film (the film rule of thin_film.c and of the regrid's barrier layering): there the
+    // reference's own spacing applies, without the floor.
+    struct BarrierSeg { Point a, b; int region, other; };
+    std::vector<BarrierSeg> bsegs;
+    SegGrid bgrid;
+    if (o.barrier_thick > 0) {
+        auto semi = [&](int t) {
+            const int mat = m.material_of(t);
+            return mat == SI || mat == POLY || mat == GAAS;
+        };
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            const int mat = m.material_of(t);
+            if (mat != SIO2 && mat != OXNI) continue;
+            const Triangle &tr = m.triangle[t];
+            for (int k = 0; k < 3; ++k) {
+                const int nb = tr.nb[k];
+                if (nb < 0 || !semi(nb)) continue;
+                bsegs.push_back({m.point[tr.v[(k + 1) % 3]], m.point[tr.v[(k + 2) % 3]], tr.region, m.triangle[nb].region});
+            }
+        }
+        std::vector<std::pair<Point, Point>> geom;
+        for (const BarrierSeg &s : bsegs) geom.push_back({s.a, s.b});
+        bgrid.build(geom);
+    }
+    auto in_barrier = [&](const Point &x, int region) {
+        if (bsegs.empty()) return false;
+        const double r = o.barrier_thick;
+        int c1 = -1; double d1 = 1e300, d2 = 1e300;   // nearest class and nearest other class
+        std::map<int, double> best;
+        bgrid.query(x.x - r, x.y - r, x.x + r, x.y + r, [&](int i) {
+            const BarrierSeg &s = bsegs[i];
+            if (s.region != region) return;
+            const double d = seg_dist(x, s.a, s.b);
+            auto [it, fresh] = best.emplace(s.other, d);
+            if (!fresh && d < it->second) it->second = d;
+        });
+        for (auto [c, d] : best)
+            if (d < d1) { d1 = d; c1 = c; }
+        for (auto [c, d] : best)
+            if (c != c1) d2 = std::min(d2, d);
+        return c1 >= 0 && d1 + d2 <= r;
+    };
+    auto floor_of = [&](const Point &x, int region) {   // per-material lower bound (growing oxide: SUPREM's grid.oxide)
         if (region < 0 || o.min_size.empty()) return 0.0;
         auto it = o.min_size.find(m.region_material[region]);
-        return it == o.min_size.end() ? 0.0 : it->second;
+        if (it == o.min_size.end()) return 0.0;
+        return in_barrier(x, region) ? 0.0 : it->second;
     };
-    auto fine = [&](const Point &x, int region) { return std::max((*F(region).fine)(x), floor_of(region)); };
-    auto area_h = [&](const Point &x, int region) { return std::max((*F(region).area)(x), floor_of(region)); };
+    auto fine = [&](const Point &x, int region) { return std::max((*F(region).fine)(x), floor_of(x, region)); };
+    auto area_h = [&](const Point &x, int region) { return std::max((*F(region).area)(x), floor_of(x, region)); };
     // dose-error refinement (current profiles): never below half the reference's finest
     // spacing (the removal rule keeps points down to near x finest: no churn) or 2 x the resolution
     std::unique_ptr<DoseErrorField> dose;
@@ -1836,7 +1954,7 @@ Mesh update_mesh(const Mesh &m, const Mesh &reference, const UpdateOptions &o, U
         const double h = (*dose)(x);
         return h >= 1e300 ? h : std::max({h, 0.5 * fine(x, region), 2 * o.min_split_length});
     };
-    auto longest = [&](const Point &x, int region) { return std::max((*F(region).longest)(x), floor_of(region)); };
+    auto longest = [&](const Point &x, int region) { return std::max((*F(region).longest)(x), floor_of(x, region)); };
     // on a chain: the finer of its two sides
     auto cfine = [&](const Point &x, const Canon &c) { return std::min(fine(x, c.left), c.right >= 0 ? fine(x, c.right) : 1e300); };
     // ... except that a semiconductor owns its interfaces (2026-12-10): a silicon/poly chain

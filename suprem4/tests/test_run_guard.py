@@ -40,6 +40,15 @@ def main():
         clock.now = 99
         log.write_text(log.read_text() + 'Solving 3\n')
         assert guard.check().startswith('crawl'), guard.check()
+        # Default limits: slow steps alone never stop a run (wall time per step follows the machine's load).
+        assert limits()['step_s'] == 0
+        slow = Path(tmp) / 'slow.log'
+        slow.write_text('np 500\n')
+        guard = RunGuard(slow, {}, clock=clock)
+        for step in range(20):
+            clock.now += 200
+            slow.write_text(slow.read_text() + f'Solving {step}\n')
+            assert guard.check() is None, guard.check()
         guard = RunGuard(log, {'stall_s': 100}, clock=clock)
         assert guard.check() is None
         clock.now += 101

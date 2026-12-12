@@ -11,11 +11,26 @@ These options map directly to the validated defaults in `suprem4/src/include/sup
 | **Mesh point limit** | `SUPREM4_MAX_POINTS` | `25000` | Soft point-count limit used by the geometry core (also settable per deck via `method max.points=N`). |
 | **Point budget factor** | `SUPREM4_POINT_BUDGET` | `1.5` | Multiplicative node-growth budget before adaptive coarsening triggers. |
 | **Thin-film layers** | `SUPREM4_THIN_FILM_LAYERS` | `4` | Minimum number of triangle layers enforced across thin dielectric films before non-oxidizing diffusions. |
-| **Skip inert anneals below (°C)** | `SUPREM4_MIN_DIFFUSION_TEMP` | `700` | Inert anneals below this temperature are skipped to prevent artificial low-T dopant deactivation. |
+| **Skip inert anneals below (°C)** | `SUPREM4_MIN_DIFFUSION_TEMP` | `700` | Diffusion is not solved in inert anneals (or the part of an inert ramp) below this temperature: the dopants would not move, and the diffusion models, calibrated for 700–1200 °C, underflow there (a 400 °C sinter). Solid-phase regrowth and low-temperature activation still run, so a 600 °C SPER activation works. Oxidations and predepositions are always solved. |
+
+## Run Limits
+
+The **Run limits** tab sets the watchdog that stops a runaway SUPREM-IV case and marks it failed with the reason (rerun it from **DOE results → Rerun failed or canceled cases** after changing the deck or the limit):
+
+| Limit | Default |
+|---|---|
+| Stop when a diffusion is solved on more points than | 50 000 |
+| Stop when a mesh event makes more points than | 150 000 |
+| Stop when the log is silent for (s) | 1800 |
+| Stop when diffusion steps take longer than (s, median; 0 = off) | 0 (off) |
+| Diffusion steps in that median | 8 |
+| Stop a case after (hours, 0 = no limit) | 0 |
+
+The slow-step rule is off by default: wall time per diffusion step depends on how busy the computer is as much as on the run, so a fixed limit stops healthy runs on a loaded machine. Set it only on a dedicated machine, well above the slowest healthy step you have seen. A step that cannot converge is stopped by SUPREM-IV itself ("diffusion retry budget exhausted"). To cap the time a case may take, use the per-case limit.
 
 ## Workbench Paths & Display
 
-- **SUPREM-IV launcher / Genius binary / Runs directory:** Auto-detected from the installed prefix (`PREFIX/bin/suprem4`, `PREFIX/lib/genius/bin/genius.LINUX`) or source checkout; override only when testing a custom build.
+- **SUPREM-IV launcher / Genius executable / Genius data folder / Projects folder / Run folder override:** Auto-detected from the installed prefix (`PREFIX/bin/suprem4`, `PREFIX/lib/genius/bin/genius.LINUX`) or source checkout; override only when testing a custom build.
 - **UI scale:** Overrides automatic Xft DPI scaling (`1.0` = 96 DPI).
 
 ## Additional Built-In SUPREM-IV Defaults (Developer Reference)

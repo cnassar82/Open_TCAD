@@ -1,6 +1,6 @@
 # RIT PMOS150 — Metal-Gate PMOS Flow
 
-Single mask-driven process deck based on `process_flows/RIT/PMOS150.pdf` and `process_flows/RIT/SHORT_CAD_PMOS150.pdf` (Lynn Fuller, Rochester Institute of Technology).
+Single mask-driven process deck based on `process_flows/RIT/metal-gate-pmos/PMOS150.pdf` and `process_flows/RIT/metal-gate-pmos/SHORT_CAD_PMOS150.pdf` (Lynn Fuller, Rochester Institute of Technology).
 
 - **Technology:** 150 mm p-channel metal-gate (aluminum) MOSFET on n-type (100) silicon.
 - **Devices in `layout/devices.json`:** `pmos_l20` (measured 200 × 20 µm device), `pmos_l10` (10 µm), and `pmos_l40` (40 µm).
@@ -12,7 +12,7 @@ Single mask-driven process deck based on `process_flows/RIT/PMOS150.pdf` and `pr
 2. Choose **Examples → RIT PMOS150**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices** to inspect the GDS layout (`layout/rit_pmos150.gds`) and cut lines for each gate length.
 4. Click **Run** to execute the SUPREM-IV process flow and Genius electrical sweeps (ID–VGS, ID–VDS) for the selected devices.
-5. When finished, open **DOE results → Build project report** to regenerate the self-contained HTML report with doping profiles, electrical curves, and reference comparisons.
+5. When finished, open **Report → Build project report (all devices)** to regenerate the self-contained HTML report with doping profiles, electrical curves, and reference comparisons.
 
 ## Files
 

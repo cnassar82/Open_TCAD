@@ -2,12 +2,12 @@
  "sources": {
   "pmos150": {
    "citation": "L. Fuller, RIT Metal Gate PMOS Process (PMOS 150), 2016 — PMOS150.pdf",
-   "file": "process_flows/RIT/PMOS150.pdf"
+   "file": "process_flows/RIT/metal-gate-pmos/PMOS150.pdf"
   }
  },
  "figures": [
   {
-   "pdf": "process_flows/RIT/PMOS150.pdf",
+   "pdf": "process_flows/RIT/metal-gate-pmos/PMOS150.pdf",
    "source": "pmos150",
    "page": 76,
    "image": 5,
@@ -317,7 +317,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/PMOS150.pdf",
+   "pdf": "process_flows/RIT/metal-gate-pmos/PMOS150.pdf",
    "source": "pmos150",
    "page": 76,
    "image": 6,
@@ -399,7 +399,7 @@
    ]
   },
   {
-   "pdf": "process_flows/RIT/PMOS150.pdf",
+   "pdf": "process_flows/RIT/metal-gate-pmos/PMOS150.pdf",
    "source": "pmos150",
    "page": 56,
    "image": 4,
