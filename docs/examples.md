@@ -30,8 +30,8 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 
 - **Deck:** `decks/rit_subcmos2014/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (both lengths)
 - **Source:** `process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf` (Prof. Lynn Fuller, RIT; $\lambda = 0.5\,\mu\text{m}$, $L_{\min} = 1.0\,\mu\text{m}$)
-- **Devices:** `nmos`, `pmos` ($L = 1.0\,\mu\text{m}$), `nmos_l2`, `pmos_l2` ($L = 2.0\,\mu\text{m}$)
-- **Highlights:** Self-aligned twin-well CMOS with LOCOS field oxidation (`oxide stress.dep=false`), channel-stop implant, n+ polysilicon gate for both NMOS and PMOS, LDD, oxide spacers, S/D anneal, and first aluminum. Compared against RIT process targets (p. 11: $V_t = \pm 0.75\,\text{V}$, $t_{\text{ox}} = 150\,\text{Å}$) and RIT hand calculations (pp. 52, 74, 89).
+- **Devices:** `nmos_l2`, `pmos_l2` ($L = 2.0\,\mu\text{m}$, default — matching the John Galt test chip), plus optional `nmos`, `pmos` ($L = 1.0\,\mu\text{m}$); compact 17 µm cut keeping the John Galt 4 µm contact-to-gate spacing and backside body contact
+- **Highlights:** Self-aligned twin-well CMOS with LOCOS field oxidation (`oxide stress.dep=false`), channel-stop implant, n+ polysilicon gate for both NMOS and PMOS, LDD, oxide spacers, S/D anneal, and first aluminum (`contact_res=2000` Ω·µm per side for bare Al contacts without silicide). Compared against RIT process targets (p. 11: $V_t = \pm 0.75\,\text{V}$, $t_{\text{ox}} = 150\,\text{Å}$), RIT hand calculations (pp. 52, 74, 89), and digitized measured John Galt NMOS and PMOS curves (lot F080729, pp. 25–29).
 - **Shipped HTML Report:** [RIT Sub-CMOS 2014 Report](examples/rit_subcmos2014.html)
 
 ## 3. RIT Advanced CMOS 2014 (0.50 µm Dual-Poly CMOS)

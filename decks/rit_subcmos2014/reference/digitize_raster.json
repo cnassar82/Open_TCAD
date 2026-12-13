@@ -1,7 +1,7 @@
 {
  "sources": {
   "galt": {
-   "citation": "L. Fuller, E. Sedlack, CMOS Testing of First John Galt Chips, RIT Microelectronic Engineering, 2009 (lot F080729, wafer D2) — CMOSTestingJohnGalt1.pdf",
+   "citation": "L. Fuller, E. Sedlack, CMOS Testing of First John Galt Chips, RIT Microelectronic Engineering, 2009 (lot F080729, wafer D2) — CMOSTestingJohnGalt1.pdf. Special flow, not the 2014 deck flow: old p-well implant (B 2e13 cm⁻², 35 keV) and no PMOS VT-adjust implant (mask made incorrectly)",
    "file": "process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf"
   }
  },
@@ -518,6 +518,462 @@
      "max_gap": 0.1,
      "conditions": {
       "VD_V": 5,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf",
+   "source": "galt",
+   "page": 29,
+   "image": 4,
+   "x_cal": [
+    [
+     121.5,
+     -5.0
+    ],
+    [
+     645.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     53.0,
+     0.0
+    ],
+    [
+     353.5,
+     -0.00015
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     0,
+     0,
+     123,
+     602
+    ],
+    [
+     644,
+     0,
+     808,
+     602
+    ],
+    [
+     0,
+     0,
+     808,
+     51
+    ],
+    [
+     0,
+     355,
+     808,
+     602
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A (W = 4 um)"
+   },
+   "curves": [
+    {
+     "id": "pmos_l2_idvd_vg5",
+     "label": "PMOS ID-VD, VG = -5 V, L/W = 2/4 µm, measured",
+     "kind": "idvd",
+     "provenance": "measured",
+     "figure": "PMOS transistor family of curves, L/W = 2/4 µm (VT-adjust mask made incorrectly)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      300,
+      307.0
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -0.6
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VG_V": -5.0,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    },
+    {
+     "id": "pmos_l2_idvd_vg4p5",
+     "label": "PMOS ID-VD, VG = -4.5 V, L/W = 2/4 µm, measured",
+     "kind": "idvd",
+     "provenance": "measured",
+     "figure": "PMOS transistor family of curves, L/W = 2/4 µm (VT-adjust mask made incorrectly)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      300,
+      241.3
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -0.6
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VG_V": -4.5,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    },
+    {
+     "id": "pmos_l2_idvd_vg4",
+     "label": "PMOS ID-VD, VG = -4 V, L/W = 2/4 µm, measured",
+     "kind": "idvd",
+     "provenance": "measured",
+     "figure": "PMOS transistor family of curves, L/W = 2/4 µm (VT-adjust mask made incorrectly)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      300,
+      182.3
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -0.6
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VG_V": -4.0,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    },
+    {
+     "id": "pmos_l2_idvd_vg3p5",
+     "label": "PMOS ID-VD, VG = -3.5 V, L/W = 2/4 µm, measured",
+     "kind": "idvd",
+     "provenance": "measured",
+     "figure": "PMOS transistor family of curves, L/W = 2/4 µm (VT-adjust mask made incorrectly)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      300,
+      131.3
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -0.5
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VG_V": -3.5,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    },
+    {
+     "id": "pmos_l2_idvd_vg3",
+     "label": "PMOS ID-VD, VG = -3 V, L/W = 2/4 µm, measured",
+     "kind": "idvd",
+     "provenance": "measured",
+     "figure": "PMOS transistor family of curves, L/W = 2/4 µm (VT-adjust mask made incorrectly)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      300,
+      91.3
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -0.5
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VG_V": -3.0,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    },
+    {
+     "id": "pmos_l2_idvd_vg2p5",
+     "label": "PMOS ID-VD, VG = -2.5 V, L/W = 2/4 µm, measured",
+     "kind": "idvd",
+     "provenance": "measured",
+     "figure": "PMOS transistor family of curves, L/W = 2/4 µm (VT-adjust mask made incorrectly)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      300,
+      65.3
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -0.4
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VG_V": -2.5,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf",
+   "source": "galt",
+   "page": 29,
+   "image": 5,
+   "x_cal": [
+    [
+     122.5,
+     -5.0
+    ],
+    [
+     542.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     52.5,
+     0.0
+    ],
+    [
+     365.5,
+     -1e-05
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     0,
+     0,
+     124,
+     615
+    ],
+    [
+     541,
+     0,
+     808,
+     615
+    ],
+    [
+     0,
+     0,
+     808,
+     50
+    ],
+    [
+     0,
+     367,
+     808,
+     615
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A (W = 4 um)"
+   },
+   "curves": [
+    {
+     "id": "pmos_l2_idvg_vd0p1_lin",
+     "label": "PMOS ID-VG, VD = -0.1 V, L/W = 2/4 µm, measured (linear plot)",
+     "kind": "idvg",
+     "provenance": "measured",
+     "figure": "PMOS ID vs VGS at VDS = -0.1 V (ID, left axis; the gm trace is not taken)",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      290,
+      164.0
+     ],
+     "max_jump": 3,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -1.7
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VD_V": -0.1,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf",
+   "source": "galt",
+   "page": 29,
+   "image": 6,
+   "x_cal": [
+    [
+     115.5,
+     -5.0
+    ],
+    [
+     629.5,
+     0.0
+    ]
+   ],
+   "y_cal": [
+    [
+     377.8,
+     -14.0
+    ],
+    [
+     55.2,
+     -3.0
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     117,
+     635
+    ],
+    [
+     628,
+     0,
+     801,
+     635
+    ],
+    [
+     0,
+     0,
+     801,
+     52
+    ],
+    [
+     0,
+     380,
+     801,
+     635
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A (W = 4 um)"
+   },
+   "curves": [
+    {
+     "id": "pmos_l2_idvg_vd0p1_log",
+     "label": "PMOS ID-VG, VD = -0.1 V, L/W = 2/4 µm, measured (log plot)",
+     "kind": "idvg",
+     "provenance": "measured",
+     "figure": "PMOS subthreshold plot at VD = -0.1 and -5 V",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      250,
+      121.0
+     ],
+     "max_jump": 8,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -1.2
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VD_V": -0.1,
+      "W_um": 4,
+      "L_um": 2,
+      "VBS_V": 0
+     }
+    },
+    {
+     "id": "pmos_l2_idvg_vd5_log",
+     "label": "PMOS ID-VG, VD = -5 V, L/W = 2/4 µm, measured (log plot)",
+     "kind": "idvg",
+     "provenance": "measured",
+     "figure": "PMOS subthreshold plot at VD = -0.1 and -5 V",
+     "color": [
+      200,
+      170,
+      0
+     ],
+     "tol": 130,
+     "track": [
+      250,
+      93.0
+     ],
+     "max_jump": 8,
+     "momentum": true,
+     "x_range": [
+      -4.95,
+      -1.2
+     ],
+     "step": 0.05,
+     "max_gap": 0.1,
+     "conditions": {
+      "VD_V": -5,
       "W_um": 4,
       "L_um": 2,
       "VBS_V": 0

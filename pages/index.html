@@ -270,27 +270,32 @@
     <div class="figs2">
       <figure>
         <img src="img/subcmos_nmos_cross_section.png" alt="Simulated RIT Sub-CMOS NMOS cross-section after metal 1, coloured by net doping" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>NMOS after metal 1: n⁺ source/drain (red) in the p-well
-          (blue), LOCOS and spacer oxide (green, undoped) and aluminium (grey).</figcaption>
+        <figcaption><span class="when">Run 13 Dec 2026</span>NMOS (L = 2 µm) after metal 1: n⁺ source/drain (red) in the p-well
+          (blue), 4 µm contact-to-gate spacing, LOCOS and spacer oxide (green, undoped) and aluminium (grey).</figcaption>
       </figure>
       <figure>
         <img src="img/subcmos_pmos_cross_section.png" alt="Simulated RIT Sub-CMOS PMOS cross-section after metal 1, coloured by net doping" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>PMOS after metal 1, from the same deck: p⁺ source/drain in
+        <figcaption><span class="when">Run 13 Dec 2026</span>PMOS (L = 2 µm) after metal 1, from the same deck: p⁺ source/drain in
           the n-well.</figcaption>
       </figure>
     </div>
-    <h3>Against the measured test chip (NMOS, L/W = 2/4 µm)</h3>
+    <h3>Against the measured test chip (NMOS &amp; PMOS, L/W = 2/4 µm)</h3>
     <table>
       <thead><tr><th>Quantity</th><th>Simulated</th><th>Measured</th><th>Difference</th></tr></thead>
       <tbody>
-        <tr><td>Threshold voltage VT (linear extrapolation)</td><td class="num">0.724 V</td><td class="num">0.75 V</td><td class="num ok">−3.5 %</td></tr>
-        <tr><td>K = µC<sub>ox</sub></td><td class="num">45.8 µA/V²</td><td class="num">43.4 µA/V²</td><td class="num ok">+5.4 %</td></tr>
-        <tr><td>Channel boron, 30 nm below the gate oxide</td><td class="num">1.30e17 cm⁻³</td><td class="num">1.45e17 cm⁻³ (RIT hand calculation)</td><td class="num mid">−11 %</td></tr>
-        <tr><td>Subthreshold swing</td><td class="num">96 mV/dec</td><td class="num">120 mV/dec</td><td class="num mid">−20 %</td></tr>
+        <tr><td>NMOS threshold voltage VT (linear extrapolation)</td><td class="num">0.627 V</td><td class="num">0.75 V</td><td class="num mid">−16 %</td></tr>
+        <tr><td>NMOS K = µC<sub>ox</sub></td><td class="num">45.9 µA/V²</td><td class="num">43.4 µA/V²</td><td class="num ok">+5.8 %</td></tr>
+        <tr><td>NMOS g<sub>m,max</sub> per width (V<sub>DS</sub> = 0.1 V)</td><td class="num">2.30 mS/mm</td><td class="num">2.17 mS/mm</td><td class="num ok">+6.0 %</td></tr>
+        <tr><td>NMOS drive current I<sub>on</sub> (V<sub>GS</sub> = 5 V, V<sub>DS</sub> = 4 V)</td><td class="num">117 µA/µm</td><td class="num">111 µA/µm</td><td class="num ok">+5.3 %</td></tr>
+        <tr><td>NMOS subthreshold swing</td><td class="num">93 mV/dec</td><td class="num">120 mV/dec</td><td class="num mid">−22 %</td></tr>
+        <tr><td>PMOS g<sub>m,max</sub> per width (V<sub>DS</sub> = −0.1 V, no VT adjust)</td><td class="num">0.95 mS/mm</td><td class="num">0.90 mS/mm</td><td class="num ok">+5.7 %</td></tr>
+        <tr><td>PMOS drive current I<sub>on</sub> (V<sub>GS</sub> = −5 V, V<sub>DS</sub> = −4 V, no VT adjust)</td><td class="num">37.2 µA/µm</td><td class="num">33.0 µA/µm</td><td class="num mid">+13 %</td></tr>
       </tbody>
     </table>
-    <p class="note">Run of 13 Dec 2026, current calibration. The measured chip used RIT's older p-well implant (boron 2e13 at
-      35 keV), so this comparison uses that variant of the deck. Source: L. Fuller, E. Sedlack, <i>CMOS Testing of First John
+    <p class="note">Run of 13 Dec 2026, current calibration (unified IALM mobility, 4 µm contact-to-gate layout,
+      <code>contact_res=2000</code> Ω·µm per side for bare aluminium contacts with no silicide). The measured chip is a special flow, not the 2014 recipe the
+      deck builds: RIT's older p-well implant (boron 2e13 at 35 keV) and, for the PMOS, no VT-adjust implant (its mask was
+      made incorrectly). The comparisons run the deck as that flow. Source: L. Fuller, E. Sedlack, <i>CMOS Testing of First John
       Galt Chips</i>, RIT Microelectronic Engineering, 2009.</p>
     <h3>Against the measured curves (NMOS, L/W = 2/4 µm)</h3>
     <p>The same simulated transistor, run at the test chip's biases and plotted against the curves RIT measured
@@ -299,23 +304,20 @@
       <img src="img/subcmos_nmos_l2_idvg_log.png" alt="NMOS ID-VG at VDS 0.1 and 5 V, log axis: this work against the measured John Galt transistor" loading="lazy">
       <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curves at VDS = 0.1 and 5 V (p. 27). Above
         threshold both drains follow the measurement. Below threshold the measured slope is shallower (120 against
-        96 mV/decade), so the chip turns on earlier at low current. Below about 10⁻⁷ A RIT's two traces overlap, so
+        93 mV/decade), so the chip turns on earlier at low current. Below about 10⁻⁷ A RIT's two traces overlap, so
         most VDS = 0.1 V dots are hidden under the VDS = 5 V dots.</figcaption>
     </figure>
     <figure>
       <img src="img/subcmos_nmos_l2_idvg_lin.png" alt="NMOS ID-VG at VDS 0.1 V, linear axis: this work against the measured John Galt transistor" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curve at VDS = 0.1 V (p. 26). Turn-on and the
-        slope just above threshold match. Above VGS ≈ 2.5 V the measured current falls behind. The measured gm halves
-        between its peak and 5 V. The simulated contacts have zero resistance, the likely difference: RIT's report gives no contact
-        resistance for this chip, so the deck uses none, while the UCB devices below use Berkeley's measured
-        value.</figcaption>
+      <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curve at VDS = 0.1 V (p. 26). With the real 4 µm
+        n⁺ contact-to-gate spacing and 2 kΩ·µm bare-aluminium contact resistance per side (no silicide), linear current
+        tracks the measured curve within +3 to +6 % across VGS = 2–4 V.</figcaption>
     </figure>
     <figure>
       <img src="img/subcmos_nmos_l2_idvd.png" alt="NMOS ID-VD family at VGS 2 to 5 V: this work against the measured John Galt transistor" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026</span>Output family (p. 25). VGS = 2 and 3 V follow the measurement.
-        At 4 and 5 V the simulation is high, 125 against 111 µA/µm at VGS = 5 V, VDS = 4 V. The linear curve above
-        shows the same shortfall. Both fit a source/drain series resistance of about 2–2.7 kΩ·µm per side that the
-        deck leaves out, an estimate from these curves rather than a measurement. Measured points start where RIT's traces are
+      <figcaption><span class="when">Run 13 Dec 2026</span>Output family (p. 25). At VGS = 4 and 5 V the simulation
+        matches the measured curves within −3 to +7 % from linear through saturation (117 against 111 µA/µm at
+        VGS = 5 V, VDS = 4 V); VGS = 3 V stays within +5 to +11 %. Measured points start where RIT's traces are
         resolvable on the screen. The VGS = 1 V trace lies about a pixel above zero and is not shown.</figcaption>
     </figure>
   </div>

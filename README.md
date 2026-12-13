@@ -13,7 +13,7 @@ Design a CMOS process once from a GDS layout and a single mask-driven process de
   <img src="pages/img/ucb161_nmos_sd_srp.png" alt="NMOS source/drain doping: this work, measured SRP and UCB TSUPREM-4" width="405">
   <img src="pages/img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work against measured" width="405">
 </p>
-<p align="center"><em>UC Berkeley CMOS161, 0.4 µm NMOS (run of 12 Dec 2026). Top: the finished device. Left: source/drain doping; the simulated junction lands at the measured SRP depth. Right: transfer curves against the measurement.</em></p>
+<p align="center"><em>UC Berkeley CMOS161, 0.4 µm NMOS (run of 13 Dec 2026). Top: the finished device. Left: source/drain doping; the simulated junction lands at the measured SRP depth. Right: transfer curves against the measurement.</em></p>
 
 ---
 
@@ -56,7 +56,7 @@ All six examples are **single mask-driven process decks** (`process.in` + GDS la
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
 | **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | $L = 10, 20, 40\,\mu\text{m}$ | Measured Nanospec $t_{\text{ox}}$, 4-pt $R_s$, measured $I_D$–$V_D$ / $I_D$–$V_G$ (p. 76), RIT Athena profile |
-| **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm twin-well LOCOS CMOS | NMOS & PMOS ($L = 1.0, 2.0\,\mu\text{m}$) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly $R_s$ |
+| **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm twin-well LOCOS CMOS | NMOS & PMOS ($L = 2.0\,\mu\text{m}$ default, $1.0\,\mu\text{m}$ optional) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly $R_s$, measured John Galt $I_D$–$V_G$ / $I_D$–$V_D$ (pp. 25–29) |
 | **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS ($L = 0.50, 0.40, 0.35\,\mu\text{m}$) | Digitized RIT Athena doping profiles & Atlas $I_D$–$V_G$ (pp. 47–49) |
 | **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS ($L = 0.4, 1.0, 2.0\,\mu\text{m}$), gate cap, S/D monitors | Measured SRP profiles, gate C–V, $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$, Table 8 |
 | **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET ($L = 4$–$24\,\mu\text{m}$) | Measured PFET $I_D$–$V_G$, $I_D$–$V_D$ (Nassar 2011) |

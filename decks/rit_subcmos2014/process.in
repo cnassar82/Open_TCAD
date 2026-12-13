@@ -6,14 +6,15 @@
 #| level (L. Fuller's RIT *Sub-µ CMOS* slides, 2015, `SubCmos2014_0p5um.pdf`). One deck builds the
 #| NMOS and the PMOS: the self-aligned twin well, LOCOS, channel stop, threshold adjusts, LDD and
 #| source/drain implants are masked by GDS layers, and each transistor is a cell and a cut line in
-#| `layout/rit_subcmos2014.gds` (assumed geometry; the slides give no artwork).
+#| `layout/rit_subcmos2014.gds`, drawn after the John Galt test-chip transistors
+#| (`CMOSTestingJohnGalt1.pdf` p.22): a 4 µm contact on each side, 4 µm from the gate edge.
 #|
 #| **Reference data.** The slides give design targets (p.11) and RIT's threshold spreadsheet (p.74), compared
 #| below as *Target* and *Hand calculation*. Wafer measurements of L/W = 2/4 µm transistors come from RIT's
-#| John Galt test chip (`CMOSTestingJohnGalt1.pdf`, lot F080729, 2009), made before the p-well change
-#| described under *Threshold voltages*.
+#| John Galt test chip (`CMOSTestingJohnGalt1.pdf`, lot F080729, 2009). That lot is a **special flow**, not
+#| the 2014 flow this deck builds: see *Measured transistors* below.
 #|
-#| @layout device=nmos,pmos
+#| @layout device=nmos_l2,pmos_l2
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 11 crop=0,0.1,1,0.9 title="Process summary and targets (p. 11)"
 #|
 #| ## Process flow
@@ -67,7 +68,10 @@
 #| interface charge on every Si/SiO₂ interface, Boltzmann statistics.
 #| @models
 option quiet
-method fermi vertical grid.oxide=0.04
+# Compact 17 µm cut (exact 4 µm contact-to-gate spacing from the John Galt artwork, backside body
+# contact): base lateral spacing 0.5 µm (maskgrid), fine spacing at gate/spacer/active edges, 10k
+# point budget (device mesh is refined separately by regrid device before Genius).
+method fermi vertical grid.oxide=0.04 max.points=10000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 mask name=NWELL gds=1/0 edge.spac=0.1
 mask name=ACTIVE gds=3/0 edge.spac=0.08
@@ -79,7 +83,7 @@ mask name=PSELECT gds=8/0
 mask name=CONTACT gds=9/0
 mask name=METAL1 gds=10/0
 mask name=CHSTOP gds=11/0
-maskgrid spac=0.2
+maskgrid spac=0.5
 line y loc=0 spac=0.01 tag=top
 line y loc=0.1 spac=0.025
 line y loc=0.4 spac=0.08
@@ -98,7 +102,7 @@ structure outfile=initial.str
 #| ### Starting wafer (traveler step 1)
 #| (100) p-type wafer, 10 Ω·cm (p.18), particle-counted and RCA cleaned (p.19–22). The deck uses boron
 #| 1e15 cm⁻³, the substrate of the process summary (p.11).
-#| @step initial.str device=nmos,pmos title="Starting wafer: p-type (100), 1e15 cm⁻³"
+#| @step initial.str device=nmos_l2,pmos_l2 title="Starting wafer: p-type (100), 1e15 cm⁻³"
 # PDF p.24: 250 pad oxide; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -117,7 +121,7 @@ structure outfile=pad.str
 #| ### Step 2 · Pad oxide, 500 Å (recipe 250)
 #| Bruce tube 4, recipe 250 (p.23–24): dry O₂ at 1000 °C. The pad oxide relieves the stress of the nitride
 #| that follows, stops the nitride plasma etch, and screens the n-well implant.
-#| @step pad.str device=nmos,pmos title="Pad oxide"
+#| @step pad.str device=nmos_l2,pmos_l2 title="Pad oxide"
 deposit nitride thick=0.15 divisions=5
 # PDF p.38: n-well mask; nitride removed and phosphorus implanted in the opening.
 etch nitride mask=NWELL
@@ -144,6 +148,8 @@ etch nitride all
 # PDF p.48: 25 nm oxide loss in pre-strip BOE.
 etch oxide dry thick=0.025
 # bf2 110 keV is outside the dual-Pearson table: single Pearson
+# SPECIAL FLOW, John Galt lot F080729 (the measured transistors): the old p-well implant instead,
+#   implant boron dose=2e+13 energy=35 dualpearson angle=7 rotation=30
 implant bf2 dose=8e+12 energy=110 pearson angle=7 rotation=30
 structure outfile=well_mask.str
 #| ### Steps 3–11 · Nitride, n-well, masking oxide and p-well implant
@@ -153,7 +159,7 @@ structure outfile=well_mask.str
 #| phosphoric acid strips the nitride (45 min, p.48; the oxynitride etch takes 250 Å of the oxide). The
 #| p-well implant is self-aligned: the 2750 Å oxide masks the n-well. RIT replaced B11 2e13 35 keV by
 #| BF₂ 8e12 110 keV (p.50–54); the deck uses BF₂.
-#| @step well_mask.str device=nmos,pmos title="Self-aligned twin-well implants: phosphorus under the oxide, BF₂ beside it"
+#| @step well_mask.str device=nmos_l2,pmos_l2 title="Self-aligned twin-well implants: phosphorus under the oxide, BF₂ beside it"
 # PDF p.56: 10 well drive; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -175,7 +181,7 @@ diffuse time=12 temp=800 nitrogen continue
 structure outfile=wells.str
 #| ### Step 12 · Well drive, 1100 °C 10 h (recipe 10)
 #| Recipe 10 (p.55–56): 10 h at 1100 °C in N₂ drives both wells several µm deep. The view goes 5 µm down.
-#| @step wells.str device=nmos,pmos depth=5 title="After the well drive"
+#| @step wells.str device=nmos_l2,pmos_l2 depth=5 title="After the well drive"
 etch oxide all
 # PDF p.59: 250 second pad oxide; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
@@ -205,7 +211,7 @@ structure outfile=locos_mask.str
 #| (p.60) are patterned with level 2 (active, p.61–64): the nitride stays where transistors will be. Level 3
 #| (channel stop) opens the resist over the p-well field and boron 8e13 cm⁻² at 100 keV is implanted
 #| (p.65–66) to raise the field threshold of the NMOS.
-#| @step locos_mask.str device=nmos,pmos title="Nitride over the active areas, channel stop in the p-well field"
+#| @step locos_mask.str device=nmos_l2,pmos_l2 title="Nitride over the active areas, channel stop in the p-well field"
 # LOCOS: viscous oxide flow without stress-dependent oxidation and viscosity (see the report notes).
 oxide stress.dep=false
 method viscous oxide.rel=1e-2 grid.oxide=0.04
@@ -236,7 +242,7 @@ structure outfile=locos.str
 #| oxide lifts the nitride edge into the bird's beak. Hot phosphoric acid removes the nitride and a short
 #| BOE etch the pad oxide (p.69–70), leaving ≈6000 Å of field oxide. The deck runs this step with the
 #| viscous oxide-flow model.
-#| @step locos.str device=nmos,pmos title="LOCOS field oxide and bird's beak"
+#| @step locos.str device=nmos_l2,pmos_l2 title="LOCOS field oxide and bird's beak"
 # Thin post-LOCOS oxides: vertical growth approximation.
 method fermi vertical grid.oxide=0.04
 # PDF p.73: 311 sacrificial Kooi oxide; ramps discretized in <=50 C intervals.
@@ -252,6 +258,7 @@ diffuse time=7.5 temp=825 nitrogen continue
 diffuse time=15 temp=800 nitrogen continue
 implant boron dose=7e+11 energy=60 dualpearson angle=7 rotation=30
 # PMOS VT adjust (n-well opening): B 2.6e12 35 keV.
+# SPECIAL FLOW, John Galt lot F080729: this implant is left out (the mask was made incorrectly).
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=NWELL
 implant boron dose=2.6e+12 energy=35 dualpearson angle=7 rotation=30
@@ -263,7 +270,7 @@ structure outfile=threshold.str
 #| 60 keV (p.75) sets the NMOS threshold; level 4 opens the n-well for the PMOS adjust, boron 2.6e12 cm⁻²
 #| (p.76–77). RIT's spreadsheet (p.74) asks for 1.33e12 cm⁻² in silicon; the deck implants 2.6e12 at 35 keV
 #| (see *Model choices*).
-#| @step threshold.str device=nmos,pmos title="After the Kooi oxide and the VT implants"
+#| @step threshold.str device=nmos_l2,pmos_l2 title="After the Kooi oxide and the VT implants"
 etch oxide dry thick=0.11
 # PDF p.81: 215 gate oxide; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
@@ -279,14 +286,14 @@ structure outfile=gate_oxide.str
 #| The Kooi oxide is etched and the wafers get the special RCA clean with two 50:1 HF dips (p.78–79). Tube
 #| 4, recipe 215 (p.80–81) grows the gate oxide in dry O₂ at 900 °C; target 150 Å, measured on the
 #| active-area box and checked by SCA C–V (p.82–84).
-#| @step gate_oxide.str device=nmos,pmos title="Gate oxide"
-deposit poly thick=0.5 divisions=10 space=0.01
+#| @step gate_oxide.str device=nmos_l2,pmos_l2 title="Gate oxide"
+deposit poly thick=0.5 divisions=8
 implant phosphorus dose=2e+16 energy=50 dualpearson angle=7 rotation=30
 structure outfile=poly_implanted.str
 #| ### Steps 35–36 · Poly 5000 Å and its phosphorus implant
 #| 5000 Å LPCVD polysilicon at 610 °C (p.85), implanted with phosphorus 2e16 cm⁻² at 50 keV (p.87):
 #| the n⁺ gate of both transistors.
-#| @step poly_implanted.str device=nmos,pmos title="As implanted poly"
+#| @step poly_implanted.str device=nmos_l2,pmos_l2 title="As implanted poly"
 # PDF p.88: 120 poly activation; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -304,13 +311,13 @@ structure outfile=poly_doped.str
 #| ### Step 37 · Poly anneal (recipe 120)
 #| Recipe 120 in tube 3 (p.88): 15 min at 1000 °C in N₂, no oxide growth. It spreads the phosphorus
 #| through the poly; the poly sheet resistance is mapped on the CDE mapper (p.89).
-#| @step poly_doped.str device=nmos,pmos title="n⁺ poly after recipe 120"
+#| @step poly_doped.str device=nmos_l2,pmos_l2 title="n⁺ poly after recipe 120"
 etch poly mask=POLY invert
 structure outfile=gate.str
 #| ### Steps 39–41 · Level 5 and poly gate etch
 #| Level 5 (poly) is exposed and the poly etched anisotropically in the Drytek Quad (SF₆/CHF₃/O₂, 160 W,
 #| 40 mTorr, p.90–96) and the resist stripped (p.97). The deck keeps the poly under the POLY layer.
-#| @step gate.str device=nmos,pmos title="Poly gates"
+#| @step gate.str device=nmos_l2,pmos_l2 title="Poly gates"
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=NLDD
 implant phosphorus dose=2.5e+13 energy=60 dualpearson angle=7 rotation=30
@@ -323,14 +330,14 @@ structure outfile=ldd.str
 #| ### Steps 42–47 · LDD implants
 #| Level 6 opens the NMOS for phosphorus 2.5e13 cm⁻² at 60 keV (p.98–99); level 7 opens the PMOS for boron
 #| 4e13 cm⁻² at 50 keV (p.101–102). The gate masks the channel, so the LDD is self-aligned to the poly.
-#| @step ldd.str device=nmos,pmos title="LDD implants, self-aligned to the gate"
+#| @step ldd.str device=nmos_l2,pmos_l2 title="LDD implants, self-aligned to the gate"
 deposit oxide thick=0.5 divisions=10 space=0.04
 etch oxide dry thick=0.5
 structure outfile=spacers.str
 #| ### Steps 49–50 · Sidewall spacers
 #| 5000 Å of LPCVD/TEOS oxide (p.104–105) is etched back anisotropically in the Drytek Quad (recipe
 #| FACSPCR, p.106–107): oxide stays only on the sides of the gate.
-#| @step spacers.str device=nmos,pmos title="Oxide spacers"
+#| @step spacers.str device=nmos_l2,pmos_l2 title="Oxide spacers"
 deposit photoresist file=resist_top.dat divisions=8
 etch photoresist mask=NSELECT
 implant phosphorus dose=2e+15 energy=60 dualpearson angle=7 rotation=30
@@ -343,9 +350,9 @@ structure outfile=source_drain.str
 #| ### Steps 51–56 · Source/drain implants
 #| Level 8 (N⁺ D/S): phosphorus 2e15 cm⁻² at 60 keV (p.108–109); level 9 (P⁺ D/S): boron 2e15 cm⁻² at
 #| 50 keV (p.111–112). The spacers offset these heavy implants from the gate edge, over the LDD.
-#| @step source_drain.str device=nmos,pmos title="As implanted source/drain"
+#| @step source_drain.str device=nmos_l2,pmos_l2 title="As implanted source/drain"
 # PDF p.116: 280 source/drain activation; ramps discretized in <=50 C intervals.
-method fermi vertical grid.oxide=0.04 max.nodes=18000
+method fermi vertical grid.oxide=0.04 max.nodes=10000
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
 diffuse time=20 temp=800 t.final=1000 dryo2 continue
@@ -358,7 +365,7 @@ structure outfile=annealed.str
 #| After an RCA clean without HF (p.114–115), recipe 280 (p.116): 20 min ramp in O₂ to 1000 °C, 20 min dry
 #| O₂, 5 min N₂ anneal, 40 min ramp down. It activates and drives the source/drain implants and grows a
 #| thin oxide.
-#| @step annealed.str device=nmos,pmos title="After the source/drain anneal"
+#| @step annealed.str device=nmos_l2,pmos_l2 title="After the source/drain anneal"
 # PDF p.117/118: use 0.5 um ILD, despite p.17 summary 0.4 um.
 deposit oxide thick=0.5 divisions=10 space=0.06
 deposit photoresist file=resist_top.dat divisions=8
@@ -370,36 +377,41 @@ structure outfile=contacts.str
 #| 5000 Å of TEOS oxide (p.117–118; the summary on p.17 says 4000 Å, the deck follows p.117). Level 10 is
 #| exposed and the contacts are etched in the Drytek Quad (FACCUT, CHF₃/CF₄, p.119–122); resist strip and
 #| special RCA clean with two HF dips (p.123–124).
-#| @step contacts.str device=nmos,pmos title="Contact cuts through the interlevel oxide"
+#| @step contacts.str device=nmos_l2,pmos_l2 title="Contact cuts through the interlevel oxide"
 deposit aluminum thick=0.75 divisions=10 space=0.06
 etch aluminum mask=METAL1 invert top=-6
 structure outfile=metal1.str
 #| ### Steps 64–67 · Metal 1
 #| 0.75 µm of sputtered aluminum (CVC 601, p.125–126), patterned with level 11 and etched in the LAM 4600
 #| (p.127–128).
-#| @step metal1.str device=nmos,pmos title="Aluminum, metal 1"
+#| @step metal1.str device=nmos_l2,pmos_l2 title="Aluminum, metal 1"
 structure outfile=device.str
 #| ### Step 68 · Sinter (recipe 101)
 #| 400 °C in H₂/N₂ for 30 min (p.129–131). Below the 700 °C floor of the inert anneals: no dopant moves,
 #| and the device structure is the one after metal 1. The second metal (p.134–) is not part of the deck.
 #| # Results
 #| ## Process checks
-#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=nmos ref=reference/rit_subcmos2014.json#tox unit=µm
-#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["6.0","SiO2"]}' device=pmos ref=reference/rit_subcmos2014.json#tox unit=µm
-#| @check "LOCOS field oxide" locos.str '{"kind":"Film thickness","settings":["2.5","SiO2"]}' device=nmos ref=reference/rit_subcmos2014.json#field_oxide unit=µm
-#| @check "P-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","BoronActive"]}' device=nmos ref=reference/rit_subcmos2014.json#pwell_doping unit=cm⁻³
-#| @check "N-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["6.0","0.5","PhosphorusActive"]}' device=pmos ref=reference/rit_subcmos2014.json#nwell_doping unit=cm⁻³
-#| @check "N-well junction depth" wells.str '{"kind":"Junction depth","settings":["6.0","0","6"]}' device=pmos ref=reference/rit_subcmos2014.json#nwell_xj unit=µm
-#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_subcmos2014.json#vt_target_n unit=V
-#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_subcmos2014.json#vt_target_p unit=V
+#| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["8.5","SiO2"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#tox unit=µm
+#| @check "Gate oxide (PMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["8.5","SiO2"]}' device=pmos_l2 ref=reference/rit_subcmos2014.json#tox unit=µm
+#| @check "LOCOS field oxide" locos.str '{"kind":"Film thickness","settings":["0.5","SiO2"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#field_oxide unit=µm
+#| @check "P-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["8.5","0.5","BoronActive"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#pwell_doping unit=cm⁻³
+#| @check "N-well doping, 0.5 µm deep" wells.str '{"kind":"Doping point","settings":["8.5","0.5","PhosphorusActive"]}' device=pmos_l2 ref=reference/rit_subcmos2014.json#nwell_doping unit=cm⁻³
+#| @check "N-well junction depth" wells.str '{"kind":"Junction depth","settings":["8.5","0","6"]}' device=pmos_l2 ref=reference/rit_subcmos2014.json#nwell_xj unit=µm
+#| @check "NMOS VT, L = 2 µm (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#vt_target_n unit=V
+#| @check "PMOS VT, L = 2 µm (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l2 ref=reference/rit_subcmos2014.json#vt_target_p unit=V
 #|
 #| ## Measured transistors (John Galt test chip, lot F080729)
-#| RIT measured L/W = 2/4 µm transistors of this process in 2009 (*CMOS Testing of First John Galt Chips*,
-#| p. 24–30). That lot predates the p-well change (see *Threshold voltages*): the NMOS comparison with
-#| `nmos_l2`, built with the 2014 implant, shows the effect of the recipe change, not a model error. The
-#| PMOS of that lot is not comparable either: its VT-adjust
-#| mask was made incorrectly and it measured VT ≈ −2.0 V, close to RIT's own −1.92 V for no adjust implant
-#| (p. 74 of the process document), so `pmos_l2` is checked against the design target of −0.75 V instead.
+#| RIT measured L/W = 2/4 µm transistors in 2009 (*CMOS Testing of First John Galt Chips*, p. 24–30).
+#| **Special flow.** Lot F080729 differs from the 2014 flow of this deck in two steps, both marked
+#| `SPECIAL FLOW` in the deck:
+#| 1. the p-well implant is the old one, boron 2e13 cm⁻² at 35 keV, not BF₂ 8e12 cm⁻² at 110 keV (p. 54;
+#|    see *Threshold voltages*);
+#| 2. the PMOS has no VT-adjust implant: its mask was made incorrectly, and the PMOS measured VT ≈ −2.0 V,
+#|    close to RIT's own −1.92 V for no adjust implant (p. 74 of the process document).
+#| The measured curves and parameters belong to that flow. To compare like with like, run the deck with
+#| these two steps changed (a copy of the deck in the workbench). The checks below run the deck as shipped:
+#| for the NMOS they show the effect of the recipe change as well as the model, and `pmos_l2` is checked
+#| against the design target of −0.75 V instead of the measurement.
 #| The SPICE models (p. 93) are design models from RIT's spreadsheet (January 2007, VTH0 set to the ±0.75 V
 #| targets): their channel doping is the value that design needs, not a measurement.
 #| @pdfpage process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf 30 crop=0,0,1,1 title="Measured parameters, L/W = 2/4 µm (John Galt chip, p. 30)"
@@ -408,26 +420,26 @@ structure outfile=device.str
 #| @check "NMOS gm,max per width at VD = 0.1 V, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["gm_max_S"]}' device=nmos_l2 factor=1e6 ref=reference/rit_subcmos2014.json#nmos_l2_gm_meas unit=mS/mm
 #| @check "NMOS drive current, VGS = 5 V, VDS = 4 V, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ion_A"]}' device=nmos_l2 factor=1e6 ref=reference/rit_subcmos2014.json#nmos_l2_idrive_meas unit=µA/µm
 #| @check "NMOS subthreshold swing, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#nmos_l2_ss_meas unit=mV/dec
-#| @check "NMOS channel boron, 30 nm below the gate oxide (SPICE NCH, design value)" device.str '{"kind":"Doping point","settings":["6.0","0.117","BoronActive"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#spice_n_nch unit=cm⁻³
+#| @check "NMOS channel boron, 30 nm below the gate oxide (SPICE NCH, design value)" device.str '{"kind":"Doping point","settings":["8.5","0.117","BoronActive"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#spice_n_nch unit=cm⁻³
 #| @check "PMOS VT, L = 2 µm (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l2 ref=reference/rit_subcmos2014.json#vt_target_p unit=V
 #|
 #| ## Wells and channels
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 54 crop=0,0.1,1,0.9 title="RIT Silvaco well simulation, old and new p-well implant (p. 54)"
-#| @profile wells.str 6.0 0 6.0 5 start=silicon field=NetDoping device=nmos,pmos title="Wells after the drive (|net doping| at the device centre)"
-#| @profile device.str 6.0 0 6.0 1.0 start=silicon field=NetDoping device=nmos,pmos title="Channel doping after the full process"
-#| @structure device.str device=nmos field=NetDoping scale=log window=2,10,-1,1.5 title="NMOS after metal 1"
-#| @structure device.str device=pmos field=NetDoping scale=log window=2,10,-1,1.5 title="PMOS after metal 1"
+#| @profile wells.str 8.5 0 8.5 5 start=silicon field=NetDoping device=nmos_l2,pmos_l2 title="Wells after the drive (|net doping| at the device centre)"
+#| @profile device.str 8.5 0 8.5 1.0 start=silicon field=NetDoping device=nmos_l2,pmos_l2 title="Channel doping after the full process"
+#| @structure device.str device=nmos_l2 field=NetDoping scale=log window=0,17,-1,1.5 title="NMOS after metal 1"
+#| @structure device.str device=pmos_l2 field=NetDoping scale=log window=0,17,-1,1.5 title="PMOS after metal 1"
 #|
 #| ## Electrical
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 74 crop=0,0.1,1,0.95 title="RIT threshold-voltage spreadsheet (p. 74)"
-#| @curve transfer device=nmos,pmos scale=log abs=xy title="|ID| against |VGS| at |VDS| = 0.1 and 4 V"
-#| @curve transfer device=nmos,pmos role=linear scale=linear abs=xy title="Linear region, |VDS| = 0.1 V"
-#| @curve output device=nmos scale=linear abs=none title="NMOS ID–VDS"
-#| @curve output device=pmos scale=linear abs=none title="PMOS ID–VDS"
-#| @value transfer.measurement.json result.SS_mV_dec device=nmos title="NMOS subthreshold swing" unit=mV/dec
-#| @value transfer.measurement.json result.DIBL_mV_V device=nmos title="NMOS DIBL" unit=mV/V
-#| @value transfer.measurement.json result.SS_mV_dec device=pmos title="PMOS subthreshold swing" unit=mV/dec
-#| @value transfer.measurement.json result.DIBL_mV_V device=pmos title="PMOS DIBL" unit=mV/V
+#| @curve transfer device=nmos_l2,pmos_l2 scale=log abs=xy title="|ID| against |VGS| at |VDS| = 0.1 and 4 V"
+#| @curve transfer device=nmos_l2,pmos_l2 role=linear scale=linear abs=xy title="Linear region, |VDS| = 0.1 V"
+#| @curve output device=nmos_l2 scale=linear abs=none title="NMOS ID–VDS"
+#| @curve output device=pmos_l2 scale=linear abs=none title="PMOS ID–VDS"
+#| @value transfer.measurement.json result.SS_mV_dec device=nmos_l2 title="NMOS subthreshold swing" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=nmos_l2 title="NMOS DIBL" unit=mV/V
+#| @value transfer.measurement.json result.SS_mV_dec device=pmos_l2 title="PMOS subthreshold swing" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=pmos_l2 title="PMOS DIBL" unit=mV/V
 #|
 #| ## Differences from the slides and limitations
 #| - **References are targets.** p.11 states design goals ("VT's = ±0.75 V"); the slides contain no
@@ -436,5 +448,7 @@ structure outfile=device.str
 #|   rate and viscosity (`oxide stress.dep=false`): with stress dependence on, this flow's LOCOS step does
 #|   not complete in this release. The bird's beak is therefore an approximation.
 #| - **Second aluminum level** and passivation are not modeled; the transistors need only metal 1.
-#| - **Mask geometry** is assumed (`layout/make_layout.py`).
+#| - **Mask geometry** follows the John Galt artwork (p.22), scaled from the W = 8 µm cells; the measured
+#|   devices are W = 4 µm, whose cells the slide does not resolve. The 2D cut has no contact geometry
+#|   across the width, and its gate contact sits on the poly (on the chip it is off the active area).
 quit

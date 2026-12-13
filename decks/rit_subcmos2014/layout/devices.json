@@ -13,8 +13,8 @@
     "CHSTOP": "11/0"
   },
   "default_devices": [
-    "nmos",
-    "pmos"
+    "nmos_l2",
+    "pmos_l2"
   ],
   "devices": {
     "nmos": {
@@ -25,14 +25,14 @@
           0
         ],
         [
-          10.0,
+          17.0,
           0
         ]
       ],
       "type": "nmos",
       "gate_length_um": 1.0,
-      "description": "NMOS, n+ poly gate, drawn length 1 \u00b5m",
-      "genius": "nmos.inp"
+      "genius": "nmos.inp",
+      "description": "NMOS, n+ poly gate, drawn length 1 \u00b5m"
     },
     "pmos": {
       "cell": "PMOS",
@@ -42,14 +42,14 @@
           0
         ],
         [
-          10.0,
+          17.0,
           0
         ]
       ],
       "type": "pmos",
       "gate_length_um": 1.0,
-      "description": "PMOS, n+ poly gate, drawn length 1 \u00b5m",
-      "genius": "pmos.inp"
+      "genius": "pmos.inp",
+      "description": "PMOS, n+ poly gate, drawn length 1 \u00b5m"
     },
     "nmos_l2": {
       "cell": "NMOS_L2",
@@ -59,14 +59,14 @@
           0
         ],
         [
-          10.0,
+          17.0,
           0
         ]
       ],
       "type": "nmos",
       "gate_length_um": 2.0,
-      "description": "NMOS, n+ poly gate, drawn length 2 \u00b5m",
-      "genius": "nmos.inp"
+      "genius": "nmos.inp",
+      "description": "NMOS, n+ poly gate, drawn length 2 \u00b5m"
     },
     "pmos_l2": {
       "cell": "PMOS_L2",
@@ -76,14 +76,14 @@
           0
         ],
         [
-          10.0,
+          17.0,
           0
         ]
       ],
       "type": "pmos",
       "gate_length_um": 2.0,
-      "description": "PMOS, n+ poly gate, drawn length 2 \u00b5m",
-      "genius": "pmos.inp"
+      "genius": "pmos.inp",
+      "description": "PMOS, n+ poly gate, drawn length 2 \u00b5m"
     }
   }
 }
