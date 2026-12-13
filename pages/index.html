@@ -293,6 +293,32 @@
     <p class="note">Run of 13 Dec 2026, current calibration. The measured chip used RIT's older p-well implant (boron 2e13 at
       35 keV), so this comparison uses that variant of the deck. Source: L. Fuller, E. Sedlack, <i>CMOS Testing of First John
       Galt Chips</i>, RIT Microelectronic Engineering, 2009.</p>
+    <h3>Against the measured curves (NMOS, L/W = 2/4 µm)</h3>
+    <p>The same simulated transistor, run at the test chip's biases and plotted against the curves RIT measured
+      (curve-tracer screenshots on pp. 25–27 of the test report, digitized into the deck's reference data). Currents are per µm of drawn width.</p>
+    <figure>
+      <img src="img/subcmos_nmos_l2_idvg_log.png" alt="NMOS ID-VG at VDS 0.1 and 5 V, log axis: this work against the measured John Galt transistor" loading="lazy">
+      <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curves at VDS = 0.1 and 5 V (p. 27). Above
+        threshold both drains follow the measurement. Below threshold the measured slope is shallower (120 against
+        96 mV/decade), so the chip turns on earlier at low current. Below about 10⁻⁷ A RIT's two traces overlap, so
+        most VDS = 0.1 V dots are hidden under the VDS = 5 V dots.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/subcmos_nmos_l2_idvg_lin.png" alt="NMOS ID-VG at VDS 0.1 V, linear axis: this work against the measured John Galt transistor" loading="lazy">
+      <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curve at VDS = 0.1 V (p. 26). Turn-on and the
+        slope just above threshold match. Above VGS ≈ 2.5 V the measured current falls behind. The measured gm halves
+        between its peak and 5 V. The simulated contacts have zero resistance, the likely difference: RIT's report gives no contact
+        resistance for this chip, so the deck uses none, while the UCB devices below use Berkeley's measured
+        value.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/subcmos_nmos_l2_idvd.png" alt="NMOS ID-VD family at VGS 2 to 5 V: this work against the measured John Galt transistor" loading="lazy">
+      <figcaption><span class="when">Run 13 Dec 2026</span>Output family (p. 25). VGS = 2 and 3 V follow the measurement.
+        At 4 and 5 V the simulation is high, 125 against 111 µA/µm at VGS = 5 V, VDS = 4 V. The linear curve above
+        shows the same shortfall. Both fit a source/drain series resistance of about 2–2.7 kΩ·µm per side that the
+        deck leaves out, an estimate from these curves rather than a measurement. Measured points start where RIT's traces are
+        resolvable on the screen. The VGS = 1 V trace lies about a pixel above zero and is not shown.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -332,6 +358,21 @@
           (table below).</figcaption>
       </figure>
     </div>
+    <figure>
+      <img src="img/ucb161_nmos_l04_idvg_lin.png" alt="NMOS ID-VG at 0.05 and 3.3 V on linear axes: this work against measured" loading="lazy">
+      <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>The NMOS transfer curves on linear
+        axes, where mobility and series resistance show. The simulation is within about 10 % of the measurement at
+        both drain voltages, with Berkeley's measured contact resistance (Table 8: 79 Ω per metal-1-to-diffusion
+        contact). The measured curves were digitized from a log-scale figure, so each dot is one resolvable current
+        step.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/ucb161_pmos_l04_idvg_lin.png" alt="PMOS ID-VG at 0.05 and 3.3 V on linear axes: this work against measured" loading="lazy">
+      <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>The PMOS on the same axes. The late
+        turn-on (about 0.1 V) is the open PMOS threshold item below. At |VDS| = 0.05 V the simulation is 21 % high at
+        |VGS| = 3.3 V. Berkeley measured only 16 Ω per contact here, so this is not contact resistance: the
+        simulated hole current falls off too little at high gate field.</figcaption>
+    </figure>
     <h3>Against Berkeley's measurements (Table 8)</h3>
     <table>
       <thead><tr><th>Quantity</th><th>Simulated</th><th>Measured</th><th>Difference</th></tr></thead>
