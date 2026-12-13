@@ -925,6 +925,118 @@ def field_display_values(
     return decades, "NetDoping [cm-3] (signed log10: + donor, - acceptor)"
 
 
+def node_field_values(
+    structure: SupremStructure,
+    field: str | None,
+    material_id: int,
+    terms: list[tuple[str, float]] | None = None,
+) -> np.ndarray | None:
+    """`field` at every mesh point as material `material_id` sees it (NaN elsewhere); None when the
+    structure has no point data for it (a cell-only field).
+
+    A SUPREM structure keeps one solution per (node, material), so at an interface each material
+    has its own value. VTU and TIF files have one value per point. terms=[(solution, sign), ...]
+    sums SUPREM solutions instead of `field` (the net chemical doping of a process step)."""
+    point_fields = structure.point_fields or {}
+    aliases = {"NetDoping": ("net_doping[cm-3]", "NetDoping", "net_doping"),
+               "Donor": ("Nd[cm-3]", "Donor", "donor"), "Acceptor": ("Na[cm-3]", "Acceptor", "acceptor")}
+    if terms is None:
+        for name in (field, *aliases.get(field, ())):
+            if name in point_fields:
+                return np.asarray(point_fields[name], dtype=float)
+        donors = [(_solution_index(structure, [f"{n}Active", n]), 1.0) for n in ("Arsenic", "Phosphorus", "Antimony")]
+        acceptors = [(_solution_index(structure, [f"{n}Active", n]), -1.0) for n in ("Boron", "Aluminum")]
+        if field in structure.solution_names:
+            indices = [(structure.solution_names.index(field), 1.0)]
+        elif field == "Donor":
+            indices = donors
+        elif field == "Acceptor":
+            indices = [(index, 1.0) for index, _ in acceptors]
+        elif field == "NetDoping":
+            indices = donors + acceptors
+        else:
+            return None
+    else:
+        indices = [(_solution_index(structure, [name]), sign) for name, sign in terms]
+    indices = [(index, sign) for index, sign in indices if index is not None]
+    if not indices or not structure.solutions:
+        return None
+    values = np.full(len(structure.points), np.nan, dtype=float)
+    for (node, owner), data in structure.solutions.items():
+        if owner == material_id and 0 <= node < len(values):
+            values[node] = sum(sign * data[index] for index, sign in indices)
+    return values
+
+
+def node_colour_values(values: np.ndarray, field: str, log10: bool, abs_first: bool = False) -> np.ndarray:
+    """Point values on the colour axis of `field_colour_map` (what its face values would be)."""
+    if signed_doping_map(field, log10, abs_first):
+        return _doping_colour_axis(signed_log_decades(values))
+    return transform_values(values, field, log10, abs_first)[0]
+
+
+def draw_smooth_field(ax, structure: SupremStructure, field: str | None, colours: ColourMap, log10: bool,
+                      abs_first: bool = False, keep: np.ndarray | None = None,
+                      terms: list[tuple[str, float]] | None = None, subdivisions: int = 2,
+                      limits: tuple[float, float] | None = None):
+    """Interpolated (Gouraud) shading of a scalar field, one material at a time, over the flat map.
+
+    The flat map gives each triangle one colour, so a junction follows the mesh in steps; shading
+    between the nodes draws it as a surface. Each triangle is split 4**subdivisions times and filled from
+    a C1 cubic through the node values (matplotlib's CubicTriInterpolator), so a junction between two
+    nodes curves smoothly instead of zig-zagging along element edges. Every node keeps its value: the
+    junction is not moved, only drawn without the element-sized steps. A material's nodes never blend
+    with another's (an interface keeps both sides). Triangles with an undefined node,
+    metals, and cell-only fields keep their flat colour. keep: the triangles to shade (default all).
+    limits: the flat map's colour limits (artist.get_clim()), needed when `colours` leaves them to
+    autoscaling: each material would otherwise scale to its own range.
+    Returns the last artist drawn, or None."""
+    import matplotlib.tri as mtri
+
+    if field == "Material":
+        return None
+    triangles = np.asarray(structure.triangles)
+    regions = np.asarray(structure.triangle_regions)
+    owners: dict[int, list[int]] = {}
+    for region_id in np.unique(regions):
+        region = structure.regions.get(int(region_id))
+        if region is not None and region.material.casefold() not in _METAL_NAMES:
+            owners.setdefault(region.material_id, []).append(int(region_id))
+    coords = np.nan_to_num(structure.points, nan=0.0, posinf=0.0, neginf=0.0)
+    vmin, vmax = limits if limits is not None else (colours.vmin, colours.vmax)
+    artist = None
+    for material_id, region_ids in owners.items():
+        chosen = np.isin(regions, region_ids)
+        if keep is not None:
+            chosen &= keep
+        if not chosen.any():
+            continue
+        values = node_field_values(structure, field, material_id, terms)
+        if values is None:
+            return artist
+        plotted = node_colour_values(values, field or "NetDoping", log10, abs_first)
+        chosen &= np.all(np.isfinite(plotted[triangles]), axis=1)
+        if not chosen.any():
+            continue
+        mesh = mtri.Triangulation(coords[:, 0], coords[:, 1], triangles[chosen])
+        used = np.unique(triangles[chosen])
+        low, high = float(np.min(plotted[used])), float(np.max(plotted[used]))
+        plotted = np.nan_to_num(plotted)
+        if subdivisions > 0:
+            try:
+                interpolator = mtri.CubicTriInterpolator(mesh, plotted, kind="geom")
+                mesh, plotted = mtri.UniformTriRefiner(mesh).refine_field(
+                    plotted, triinterpolator=interpolator, subdiv=subdivisions)
+                # a cubic overshoots next to a jump: keep it inside the range of the node values
+                plotted = np.clip(np.nan_to_num(plotted), low, high)
+            except (ValueError, RuntimeError):   # a degenerate patch: linear shading
+                mesh = mtri.Triangulation(coords[:, 0], coords[:, 1], triangles[chosen])
+                plotted = np.nan_to_num(node_colour_values(values, field or "NetDoping", log10, abs_first))
+        artist = ax.tripcolor(mesh, plotted, shading="gouraud", cmap=colours.cmap,
+                              vmin=vmin, vmax=vmax, rasterized=True)
+    return artist
+
+
 def add_field_colorbar(fig, ax, artist, colours: ColourMap, label: str):
     cbar = fig.colorbar(artist, ax=ax)
     cbar.set_label(label)
@@ -1519,6 +1631,8 @@ def plot_structure(
             vmin=colours.vmin,
             vmax=colours.vmax,
         )
+        if not mesh:   # interpolated between the nodes; with the mesh drawn, one value per triangle
+            draw_smooth_field(ax, structure, field, colours, log10, abs_first, limits=artist.get_clim())
         add_field_colorbar(fig, ax, artist, colours, title_field)
         if contours > 0:
             point_values = face_to_point_values(structure, values)
@@ -2140,6 +2254,7 @@ def launch_gui(
     log_var = tk.BooleanVar(value=False)
     abs_var = tk.BooleanVar(value=False)
     mesh_var = tk.BooleanVar(value=initial_mesh)
+    smooth_var = tk.BooleanVar(value=True)
     junction_var = tk.BooleanVar(value=False)
     depletion_var = tk.BooleanVar(value=False)
     auto_scale_var = tk.BooleanVar(
@@ -2178,6 +2293,8 @@ def launch_gui(
     ttk.Checkbutton(field_controls, text="log10", variable=log_var).pack(side=tk.LEFT)
     ttk.Checkbutton(field_controls, text="abs", variable=abs_var).pack(side=tk.LEFT)
     ttk.Checkbutton(field_controls, text="mesh", variable=mesh_var).pack(side=tk.LEFT)
+    # smooth: interpolated between the nodes; off shows one value per triangle, as the mesh holds it
+    ttk.Checkbutton(field_controls, text="smooth", variable=smooth_var).pack(side=tk.LEFT)
     ttk.Checkbutton(field_controls, text="junction", variable=junction_var).pack(side=tk.LEFT)
     # Depletion edges need an electrical solution (electron + hole densities).
     depletion_check = ttk.Checkbutton(field_controls, text="depletion", variable=depletion_var)
@@ -2322,6 +2439,9 @@ def launch_gui(
                 vmin=colours.vmin,
                 vmax=colours.vmax,
             )
+            if smooth_var.get():
+                draw_smooth_field(ax, structure, field, colours, log_var.get(), abs_var.get(),
+                                  limits=artist.get_clim())
         if mesh_var.get() and field != "Material":
             ax.triplot(triangulation, color="black", linewidth=0.1, alpha=0.4)
         if junction_var.get():
@@ -2652,6 +2772,7 @@ def launch_gui(
     log_var.trace_add("write", redraw)
     abs_var.trace_add("write", redraw)
     mesh_var.trace_add("write", redraw)
+    smooth_var.trace_add("write", redraw)
     junction_var.trace_add("write", redraw)
     depletion_var.trace_add("write", redraw)
     auto_scale_var.trace_add("write", redraw)

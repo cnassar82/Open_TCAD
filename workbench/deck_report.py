@@ -81,7 +81,7 @@ def annotated_blocks(deck):
 class ReportRenderer:
     # Directive options given as key=value (anything else is a positional argument).
     OPTIONS = {"field", "scale", "samples", "title", "unit", "mesh", "window", "device",
-               "xmin", "xmax", "ymin", "ymax", "csv", "depth"}
+               "xmin", "xmax", "ymin", "ymax", "csv", "depth", "smooth"}
 
     def __init__(self, case_dir=None, deck_dir=None, factors=None):
         self.case_dir = Path(case_dir).resolve() if case_dir is not None else None
@@ -151,7 +151,7 @@ class ReportRenderer:
         from matplotlib import colormaps
         from matplotlib.figure import Figure
         from matplotlib.tri import Triangulation
-        from suprem_viewer import (add_field_colorbar, add_material_legend, field_colour_map,
+        from suprem_viewer import (add_field_colorbar, add_material_legend, draw_smooth_field, field_colour_map,
                                     field_display_values, material_entries, scalar_values)
 
         field = viewer_field(opts.get("field", "Material"))
@@ -176,6 +176,8 @@ class ReportRenderer:
             colours = field_colour_map(values, field, log)
             artist = ax.tripcolor(mesh, facecolors=colours.values, cmap=colours.cmap, shading="flat",
                                   vmin=colours.vmin, vmax=colours.vmax)
+            if smooth(opts):   # interpolate between the nodes: junctions do not follow the triangles
+                draw_smooth_field(ax, structure, field, colours, log, limits=artist.get_clim())
             add_field_colorbar(figure, ax, artist, colours, label)
         if opts.get("mesh", "0") not in {"0", "false", "no"}:   # the mesh itself
             ax.triplot(mesh, color="black", lw=.12, alpha=.55)
@@ -216,7 +218,7 @@ class ReportRenderer:
         from matplotlib.figure import Figure
         from matplotlib.patches import Patch
         from matplotlib.tri import Triangulation
-        from suprem_viewer import field_colour_map
+        from suprem_viewer import draw_smooth_field, field_colour_map
 
         # device=a,b draws the devices that finished (devices); one device was selected by directive
         devices = self.devices(opts) if "," in opts.get("device", "") else [None]
@@ -246,6 +248,9 @@ class ReportRenderer:
                 artist = ax.tripcolor(Triangulation(coords[:, 0], coords[:, 1], triangles, mask=masked),
                                       facecolors=np.where(masked, 0.0, colours.values), cmap=colours.cmap,
                                       vmin=colours.vmin, vmax=colours.vmax, shading="flat")
+                if smooth(opts) and panel["terms"]:   # interpolated between the nodes, over the flat map
+                    draw_smooth_field(ax, panel["structure"], None, colours, True, keep=~masked,
+                                      terms=panel["terms"])
             ax.add_collection(panel["edges"])
             ax.set_ylabel("Depth (µm)")
             if device is not None:
@@ -340,6 +345,7 @@ class ReportRenderer:
         ax.set_xlabel("Distance along cut (µm)")
         ax.set_ylabel(label)
         ax.grid(alpha=.27)
+        value_limits(ax, opts, use_log)
         return self.figure(figure, opts.get("title", f"{structure.path.name} · ({coords[0]:g}, {coords[1]:g}) "
                                              f"to ({coords[2]:g}, {coords[3]:g}) µm"))
 
@@ -482,7 +488,7 @@ def step_panel(structure, depth=2.0):
     names = [structure.regions[int(r)].material if int(r) in structure.regions else "?"
              for r in structure.triangle_regions]
     doped = np.array([name.casefold() in SEMICONDUCTORS for name in names])
-    net, label = None, ""
+    net, label, terms = None, "", []
     if doped.any() and "NetDoping" in structure.fields:
         # chemical (total) concentrations: an implant shows before the anneal activates it
         donors = [n for n in ("Arsenic", "Phosphorus", "Antimony") if n in structure.solution_names]
@@ -491,6 +497,7 @@ def step_panel(structure, depth=2.0):
             values = sum((scalar_values(structure, n) for n in donors), np.zeros(len(triangles)))
             values = values - sum((scalar_values(structure, n) for n in acceptors), np.zeros(len(triangles)))
             label = "Net chemical doping (cm⁻³): + n-type, − p-type"
+            terms = [(n, 1.0) for n in donors] + [(n, -1.0) for n in acceptors]
         else:
             values, label = scalar_values(structure, "NetDoping"), "Net doping (cm⁻³): + n-type, − p-type"
         net, _ = field_display_values(structure, values, "NetDoping", True)
@@ -511,7 +518,8 @@ def step_panel(structure, depth=2.0):
     silicon = np.array([name.casefold() in {"si", "silicon"} for name in names])
     surface = coords[np.unique(triangles[silicon]), 1].min() if silicon.any() else top
     bottom = min(used[:, 1].max(), surface + depth)
-    return dict(coords=coords, triangles=triangles, names=names, doped=doped, net=net, label=label,
+    return dict(structure=structure, terms=terms, coords=coords, triangles=triangles, names=names, doped=doped,
+                net=net, label=label,
                 films=sorted({n for n, d in zip(names, doped) if not d}),
                 edges=LineCollection(coords[edges[keep]], colors="black", linewidths=.55),
                 xlim=(used[:, 0].min(), used[:, 0].max()), ylim=(top - .04 * (bottom - top), bottom))
@@ -554,6 +562,27 @@ def checkpoint_figure(structures):
 
 def viewer_field(field):
     return "NetDoping" if field.casefold().replace(" ", "") == "netdoping" else field
+
+
+def smooth(opts):
+    """smooth=0 keeps the flat, one-colour-per-triangle map (the mesh as it is); default on."""
+    return opts.get("smooth", "1").casefold() not in {"0", "no", "false", "off"}
+
+
+def value_limits(ax, opts, log_values=False):
+    """ymin= / ymax= of a profile or curve plot: the value axis (cm⁻³, A), not coordinates."""
+    from math import log10
+
+    limits = []
+    for key in ("ymin", "ymax"):
+        value = float(opts[key]) if key in opts else None
+        if value is not None and log_values:
+            if value <= 0:
+                raise ValueError(f"{key}= must be positive on a log scale.")
+            value = log10(value)
+        limits.append(value)
+    if any(value is not None for value in limits):
+        ax.set_ylim(*limits)
 
 
 def scale_log(opts):

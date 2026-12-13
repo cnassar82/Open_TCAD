@@ -11,9 +11,9 @@ Design a CMOS process once from a GDS layout and a single mask-driven process de
 </p>
 <p align="center">
   <img src="pages/img/ucb161_nmos_sd_srp.png" alt="NMOS source/drain doping: this work, measured SRP and UCB TSUPREM-4" width="405">
-  <img src="pages/img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work, measured and UCB MEDICI" width="405">
+  <img src="pages/img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work against measured" width="405">
 </p>
-<p align="center"><em>UC Berkeley CMOS161, 0.4 µm NMOS (run of 12 Dec 2026). Top: the finished device. Left: source/drain doping; the simulated junction lands at the measured SRP depth. Right: transfer curves against the measurement and Berkeley's own MEDICI simulation.</em></p>
+<p align="center"><em>UC Berkeley CMOS161, 0.4 µm NMOS (run of 12 Dec 2026). Top: the finished device. Left: source/drain doping; the simulated junction lands at the measured SRP depth. Right: transfer curves against the measurement.</em></p>
 
 ---
 

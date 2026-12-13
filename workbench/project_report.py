@@ -7,11 +7,14 @@ a finished case and notes the others under the figure; it fails only when none h
 
   @profile FILE X0 Y0 X1 Y1 [start=silicon|top] [ref=REF#id,...] [abs=1] [device=a,b]
       A doping cut, optionally from the silicon surface (or the top of the stack, e.g. a silicide)
-      at X0, for one or more devices, with reference series overlaid (depth in µm).
-  @curve PREFIX [device=a,b] [ref=REF#id,...] [scale=log|linear] [abs=none|y|xy] [width=µm] [role=]
+      at X0, for one or more devices, with reference series overlaid (depth in µm). ymin= / ymax=
+      limit the concentration axis (cm⁻³), e.g. ymin=1e14.
+  @curve PREFIX [device=a,b] [ref=REF#id,...] [scale=log|linear] [abs=none|y|xy] [width=µm] [role=] [vbs=]
       The curves of an electrical test (ID–VGS, ID–VDS, BVDSS, C–V, Gummel, IC–VCE). width multiplies the
       simulated current per µm (Genius Z.Width = 1 µm) to compare with a measured device;
-      role=linear or role=high keeps only the low- or high-VDS transfer curves.
+      role=linear or role=high keeps only the low- or high-VDS transfer curves; vbs=0 (or vbs=0,1)
+      only the curves at those |VBS| (a curve without a body bias counts as 0). ymin= / ymax= limit
+      the value axis.
   @trend PREFIX.KEY [device=a,b,c] [x=META] [vbs=0,1,…] [ref=REF#id,…] [scale=…]
       One result value per device against a devices.json metadata value (for example VT against
       "gate_length_um"). vbs= draws one series per |VBS| from a transfer result's linear curves.
@@ -204,10 +207,13 @@ class ProjectReportRenderer(ReportRenderer):
         return figure, figure.subplots()
 
     @staticmethod
-    def finish(ax, scale):
+    def finish(ax, scale, opts=None):
+        from deck_report import value_limits
+
         ax.grid(alpha=.27, which="both")
         if scale == "log":
             ax.set_yscale("log")
+        value_limits(ax, opts or {})
         handles, _ = ax.get_legend_handles_labels()
         if handles:
             ax.legend(fontsize=7.5)
@@ -255,7 +261,7 @@ class ProjectReportRenderer(ReportRenderer):
                                           "top": "Depth below the top surface (µm)"}.get(opts.get("start"),
                                                                                        "Distance along cut (µm)")))
         ax.set_ylabel(opts.get("ylabel", f"|{field}| (cm⁻³)" if absolute else f"{field} (cm⁻³)"))
-        self.finish(ax, opts.get("scale", "log"))
+        self.finish(ax, opts.get("scale", "log"), opts)
         title = opts.get("title", f"{field} at x = {coords[0]:g} µm")
         return self.figure(figure, title) + self.sources_note(references)
 
@@ -268,6 +274,10 @@ class ProjectReportRenderer(ReportRenderer):
         scale = opts.get("scale", "log")
         absolute = opts.get("abs", "y" if scale == "log" else "none")
         width = float(opts.get("width", "1"))
+        try:   # vbs=0,1: the curves at those |VBS| (a curve without a body bias is at 0)
+            biases = [abs(float(v)) for v in opts["vbs"].split(",")] if "vbs" in opts else None
+        except ValueError:
+            raise ValueError("vbs= takes |VBS| values, e.g. vbs=0 or vbs=0,1,2.") from None
         figure, ax = self.new_axes(8, 4.2)
         xlabel = ylabel = ""
         for index, device in enumerate(self.devices(opts)):
@@ -276,7 +286,9 @@ class ProjectReportRenderer(ReportRenderer):
             color = SIM_COLORS[index % len(SIM_COLORS)]
             styles = ("-", "--", "-.", ":")
             chosen = [curve for curve in meta.get("curves", [])
-                      if "role" not in opts or curve.get("role", "linear") == opts["role"]]
+                      if ("role" not in opts or curve.get("role", "linear") == opts["role"])
+                      and (biases is None or any(abs(abs(float(curve.get("vbs", 0.0))) - bias) < 1e-6
+                                                 for bias in biases))]
             for number, curve in enumerate(chosen):
                 table = path.parent / curve["file"]
                 if not table.is_file():
@@ -300,7 +312,7 @@ class ProjectReportRenderer(ReportRenderer):
         ax.set_xlabel(opts.get("xlabel", ("|" + xlabel + "|") if "x" in absolute else xlabel))
         suffix = f" × W = {width:g} µm" if width != 1 and ylabel.startswith("I(") else ""
         ax.set_ylabel(opts.get("ylabel", (("|" + ylabel + "|") if "y" in absolute else ylabel) + suffix))
-        self.finish(ax, scale)
+        self.finish(ax, scale, opts)
         return self.figure(figure, opts.get("title", f"{args[0]}")) + self.sources_note(references)
 
     def device_metadata(self, device, key):

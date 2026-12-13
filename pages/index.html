@@ -301,8 +301,9 @@
     <p class="kicker">Focus example 2</p>
     <h2>UC Berkeley CMOS161: 0.4 µm CMOS with Berkeley's own simulations</h2>
     <p class="lead">CMOS161 is the strictest test we have. Berkeley measured doping profiles, C–V and full I–V
-      families on these wafers, and also simulated them with TSUPREM-4 and MEDICI. So every plot can show three
-      things: the measurement, the commercial tools of 2005, and this work.</p>
+      families on these wafers, and also simulated them with TSUPREM-4 and MEDICI. The doping profile below shows
+      all three: the measurement, Berkeley's TSUPREM-4, and this work. The I–V plots show this work against the
+      measurement alone.</p>
     <figure>
       <img src="img/ucb161_nmos_l04_cross_section.png" alt="Simulated UCB CMOS161 NMOS with 0.4 micrometre gate, coloured by net doping" loading="lazy">
       <figcaption><span class="when">Run 12 Dec 2026</span>The finished 0.4 µm NMOS: LOCOS, 8 nm gate oxide, TEOS spacers,
@@ -315,15 +316,14 @@
           lands at the measured SRP depth of 0.25 µm; Berkeley's TSUPREM-4 (triangles) put it near 0.45 µm.</figcaption>
       </figure>
       <figure>
-        <img src="img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work, measured and UCB MEDICI" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>NMOS transfer curves, L = 0.4 µm. The simulation (blue
-          lines) follows the measured threshold and subthreshold slope (dots); Berkeley's MEDICI (triangles) turns on
-          about 0.3 V early.</figcaption>
+        <img src="img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work against measured" loading="lazy">
+        <figcaption><span class="when">Run 12 Dec 2026</span>NMOS transfer curves, L = 0.4 µm, VBS = 0. The
+          simulation (blue lines) follows the measured threshold and subthreshold slope (dots).</figcaption>
       </figure>
       <figure>
-        <img src="img/ucb161_pmos_l04_idvg.png" alt="PMOS ID-VG at 0.05 and 3.3 V: this work, measured and UCB MEDICI" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>PMOS transfer curves, L = 0.4 µm, against the
-          measurement and MEDICI.</figcaption>
+        <img src="img/ucb161_pmos_l04_idvg.png" alt="PMOS ID-VG at 0.05 and 3.3 V: this work against measured" loading="lazy">
+        <figcaption><span class="when">Run 12 Dec 2026</span>PMOS transfer curves, L = 0.4 µm, VBS = 0, against the
+          measurement. The simulation turns on about 0.1 V late: the PMOS threshold is still open (below).</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_nmos_l04_idvd.png" alt="NMOS ID-VD family at VG 1 to 4 V: this work against measured" loading="lazy">
