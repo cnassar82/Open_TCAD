@@ -4,6 +4,17 @@
 
 Design a CMOS process once from a GDS layout and a single mask-driven process deck, simulate every transistor and test structure from the workbench, run I–V and quasi-static C–V device sweeps, extract parameters ($V_t$, $S$, DIBL, $\gamma$, $I_{\text{on}}/I_{\text{off}}$, $R_s$, $X_j$, $t_{\text{ox}}$), and build self-contained HTML engineering reports comparing simulation against reference data.
 
+**Project website: <https://cnassar82.github.io/Open_TCAD/>**: the history of SUPREM, what this project rebuilds, and the measured comparisons.
+
+<p align="center">
+  <img src="pages/img/ucb161_nmos_l04_cross_section.png" alt="Simulated UC Berkeley CMOS161 NMOS with a 0.4 µm gate, coloured by net doping" width="820">
+</p>
+<p align="center">
+  <img src="pages/img/ucb161_nmos_sd_srp.png" alt="NMOS source/drain doping: this work, measured SRP and UCB TSUPREM-4" width="405">
+  <img src="pages/img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work, measured and UCB MEDICI" width="405">
+</p>
+<p align="center"><em>UC Berkeley CMOS161, 0.4 µm NMOS (run of 12 Dec 2026). Top: the finished device. Left: source/drain doping; the simulated junction lands at the measured SRP depth. Right: transfer curves against the measurement and Berkeley's own MEDICI simulation.</em></p>
+
 ---
 
 ## Quick Start
