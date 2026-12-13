@@ -164,7 +164,7 @@ def main():
             library.add(cell)
             devices[f"{kind}_{suffix}"] = {
                 "cell": cell.name, "cut": [[0, 0], [end, 0]], "type": kind, "gate_length_um": length,
-                "description": f"{kind.upper()}, W/L = 2.5/{length:g} µm" + (" (Table 8 device)" if length == 0.4 else "")}
+                "width_um": WIDTH, "description": f"{kind.upper()}, W/L = {WIDTH:g}/{length:g} µm" + (" (Table 8 device)" if length == 0.4 else "")}
                 # electrical tests: ../genius/<device>.inp (contact_res, 2φF and the VT criterion
                 # 0.1 µA × W/L per µm of width differ by device)
         sd = column(f"{kind.upper()}_SD", kind, gate=False)

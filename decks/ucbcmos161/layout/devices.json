@@ -38,6 +38,7 @@
       ],
       "type": "nmos",
       "gate_length_um": 0.4,
+      "width_um": 2.5,
       "description": "NMOS, W/L = 2.5/0.4 µm (Table 8 device)"
     },
     "nmos_l1": {
@@ -54,6 +55,7 @@
       ],
       "type": "nmos",
       "gate_length_um": 1.0,
+      "width_um": 2.5,
       "description": "NMOS, W/L = 2.5/1 µm"
     },
     "nmos_l2": {
@@ -70,6 +72,7 @@
       ],
       "type": "nmos",
       "gate_length_um": 2.0,
+      "width_um": 2.5,
       "description": "NMOS, W/L = 2.5/2 µm"
     },
     "nmos_sd": {
@@ -101,6 +104,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 0.4,
+      "width_um": 2.5,
       "description": "PMOS, W/L = 2.5/0.4 µm (Table 8 device)"
     },
     "pmos_l1": {
@@ -117,6 +121,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 1.0,
+      "width_um": 2.5,
       "description": "PMOS, W/L = 2.5/1 µm"
     },
     "pmos_l2": {
@@ -133,6 +138,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 2.0,
+      "width_um": 2.5,
       "description": "PMOS, W/L = 2.5/2 µm"
     },
     "pmos_sd": {

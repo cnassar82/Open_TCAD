@@ -72,7 +72,7 @@ def main():
             what = "Inversion-mode NFET" if kind == "n" else "Accumulation-mode PFET"
             devices[name] = {"cell": cell.name, "cut": [[0, 0], [end, 0]],
                              "type": "nmos" if kind == "n" else "pmos",
-                             "gate_length_um": length, "genius": f"{kind}fet.inp",
+                             "gate_length_um": length, "width_um": WIDTH, "genius": f"{kind}fet.inp",
                              "description": f"{what}, W/L = {WIDTH:g}/{length:g} µm"
                                             + (" (the measured test device)" if length == MEASURED else "")}
     library.write_gds(HERE / "rit_siog_tft.gds")

@@ -26,6 +26,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 20.0,
+      "width_um": 200.0,
       "description": "Metal-gate PMOS, W/L = 200/20 \u00b5m (the measured test device)",
       "genius": "pmos.inp"
     },
@@ -43,6 +44,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 10.0,
+      "width_um": 200.0,
       "description": "Metal-gate PMOS, W/L = 200/10 \u00b5m",
       "genius": "pmos.inp"
     },
@@ -60,6 +62,7 @@
       ],
       "type": "pmos",
       "gate_length_um": 40.0,
+      "width_um": 200.0,
       "description": "Metal-gate PMOS, W/L = 200/40 \u00b5m",
       "genius": "pmos.inp"
     }

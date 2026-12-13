@@ -1264,6 +1264,36 @@ def is_terminal_table(columns: list[str]) -> bool:
     return any(terminal_column(column).startswith(("Vapp(", "I(")) for column in columns)
 
 
+def device_width_um(path: str | Path) -> float | None:
+    """The drawn width ("width_um" in devices.json) of the device an electrical result belongs to.
+
+    A workbench result lies in <study batch>/<case>/...: the study's batch.json names the case's
+    device and the layout's devices.json (an electrical test's own batch.json, further down, names
+    neither). None outside a mask-deck run or when the device has no width."""
+    import json
+
+    path = Path(path).resolve()
+    for folder in path.parents:
+        batch_file = folder / "batch.json"
+        if not batch_file.is_file():
+            continue
+        try:
+            batch = json.loads(batch_file.read_text(encoding="utf-8"))
+            case_name = path.relative_to(folder).parts[0]
+            case = next(case for case in batch.get("cases", []) if case.get("name") == case_name)
+            device = case["values"]["device"]
+            layout = batch["layout"]
+        except (OSError, ValueError, KeyError, TypeError, IndexError, StopIteration):
+            continue
+        try:
+            devices = json.loads(Path(layout).read_text(encoding="utf-8"))["devices"]
+            width = float(devices[device]["width_um"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return width if math.isfinite(width) and width > 0 else None
+    return None
+
+
 def result_label(path: str | Path) -> str:
     """Short legend name of a result file: '<case> · <test>' inside a workbench case."""
     path = Path(path)
@@ -1840,7 +1870,8 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
     overlay_row.pack(side=tk.TOP, fill=tk.X)
     x_var, y_var = tk.StringVar(), tk.StringVar()
     log_var, abs_x_var = tk.BooleanVar(value=False), tk.BooleanVar(value=False)
-    width_var = tk.StringVar(value="1")
+    drawn_width = device_width_um(path)       # the device's W from devices.json; the user may change it
+    width_var = tk.StringVar(value=f"{drawn_width:g}" if drawn_width else "1")
     status = tk.StringVar()
 
     def default_axes():
@@ -1932,8 +1963,9 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
         ax.grid(True, alpha=0.3, which="both")
         if drawn + len(overlays) > 1:
             ax.legend(fontsize=8)
+        source = " (the device's W in devices.json)" if drawn_width and width == drawn_width else ""
         status.set(f"{drawn} simulated curve(s), {len(overlays)} overlaid series"
-                   + (f"; currents × {width:g} µm" if width != 1 else ""))
+                   + (f"; currents × {width:g} µm{source}" if width != 1 else ""))
         canvas.draw_idle()
         toolbar.update()
 

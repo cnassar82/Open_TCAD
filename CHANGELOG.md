@@ -44,6 +44,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Run limits:** the slow-step ("crawl") rule is off by default. Wall time per step depends on the computer's load, and the 90 s limit stopped healthy runs while several examples ran at once.
 - Completed cases of an active batch are reused; a missing process structure is explained; **Output Files** refreshes when shown.
 - **Run history:** a run whose folder was deleted outside the workbench is removed from the history by **Delete** or **Remove**; before, both reported an error and kept it.
+- **Device width in the I–V window:** the *Device width* field starts at the device's `width_um` from `devices.json` (UCB CMOS161 2.5 µm, SiOG 24 µm, PMOS150 200 µm), so simulated currents per µm sit on measured data of the drawn W; it stays editable, and is 1 µm when the device has no width.
 - A deck that writes `study-start.str`, `study-device.str` or `study-device-mesh.str` (names the workbench uses itself) is refused with the deck line and what each name is for.
 - The SiOG example is listed as "RIT SiOG: silicon-on-glass TFTs" in the examples pull-down and its report title; "(Nassar 2011)" was dropped from the title.
 
