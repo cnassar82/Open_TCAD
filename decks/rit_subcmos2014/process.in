@@ -58,7 +58,7 @@
 #| deck's 2 µm NMOS gives 0.72 V (Genius, linear extrapolation), 29 mV below the measurement.
 #|
 #| Boron segregation into the oxides removes about 0.5e12 cm⁻² from the top of the NMOS channel over the
-#| process. Even with segregation switched off the 2014 recipe stays below 0.75 V, and the point-defect
+#| process. Even with segregation switched off the 2014 recipe reaches only 0.67 V, and the point-defect
 #| models (`method two.dim`, oxidation-enhanced diffusion) lower the NMOS threshold further, so neither
 #| explains the difference.
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 54 crop=0,0.1,1,0.9 title="Old and new p-well implant (p. 54)"

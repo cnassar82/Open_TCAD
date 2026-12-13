@@ -1,6 +1,6 @@
 # Example Flows
 
-Open TCAD ships with **seven mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **six mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run entirely inside **Open TCAD Workbench**:
 
@@ -58,16 +58,7 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 - **Highlights:** 200 nm silicon film on glass with no step above 600 °C: deposited 50 nm gate oxide, molybdenum gate, P and F + B source/drain implants activated by solid-phase epitaxial regrowth (implant damage from SRIM, Olson–Roth regrowth), and interface traps (`physics dit=1e12`). Compared against the dissertation's **measured** PFET $I_D$–$V_G$ at $V_D = -0.1$ and $-5$ V and $I_D$–$V_D$ at $V_G = -1 \ldots -5$ V (Figs. 4.13, 4.14).
 - **Shipped HTML Report:** [RIT SiOG Report](examples/rit_siog_tft.html)
 
-## 6. RIT 100 nm Advanced CMOS
-
-- **Deck:** `decks/rit_advcmos100/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
-- **Source:** `process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf` (L. Fuller, C. Amareshbabu, S. Parikh, RIT 2014) with the Bruce furnace recipes of `process_flows/RIT/other/Bruce_Furnace.pdf`
-- **Devices:** `nmos`, `pmos` (125 nm drawn poly, 100 nm after the poly re-oxidation) and the long-channel `nmos_l1`, `pmos_l1` (1 µm)
-- **Highlights:** Retrograde wells, 3 nm gate dielectric, As/BF2 extensions, nitride spacers, a spike anneal and titanium salicide, compared against the slides' Athena net-doping cuts and Atlas $I_D$–$V_G$, DIBL and output curves (RIT simulation, not measurement).
-- **Status:** work in progress. The poly re-oxidation still thickens and lifts the thin gate dielectric, so the short NMOS does not turn on yet.
-- **Shipped HTML Report:** [RIT 100 nm Advanced CMOS Report](examples/rit_advcmos100.html)
-
-## 7. RIT 1991 N-well Bipolar NPN
+## 6. RIT 1991 N-well Bipolar NPN
 
 - **Deck:** `decks/rit_npn1991/process.in`; **Genius file:** `genius/npn.inp` (Gummel plot and IC–VCE family)
 - **Source:** `process_flows/RIT/1991-NPN/RIT_1991_NPN_Process'.pdf` (A. R. La Pietra, M.S. thesis, RIT 1991)

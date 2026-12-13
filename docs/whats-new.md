@@ -4,9 +4,9 @@
 
 ### Example flows and reports
 
-- **Seven example projects** (`decks/examples.json`): RIT PMOS150, Sub-CMOS 2014, Advanced CMOS 2014, Advanced CMOS 100 nm (work in progress), the 1991 bipolar NPN, the silicon-on-glass TFTs, and UCB CMOS161. Each is one mask deck for every device of its layout, with per-device Genius files and reference data as JSON and CSV.
+- **Six example projects** (`decks/examples.json`): RIT PMOS150, Sub-CMOS 2014, Advanced CMOS 2014, the 1991 bipolar NPN, the silicon-on-glass TFTs, and UCB CMOS161. Each is one mask deck for every device of its layout, with per-device Genius files and reference data as JSON and CSV.
 - **Step-by-step reports.** Every example's report now walks through the process one checkpoint at a time: the step as the process document describes it (recipe, dose, energy, page), and the simulated cross-section for the NMOS and PMOS (or each device) after it. The new `@step` report directive draws these figures: films in flat colours, silicon by net chemical doping, so implants show before they are annealed.
-- Reports for all seven examples ship in `docs/examples/`.
+- Reports for all six examples ship in `docs/examples/`.
 
 ### SUPREM-IV
 
@@ -18,6 +18,7 @@
 - **Boron interface trapping:** a three-phase Si/SiO₂ trap model (`boron … trap.max=`); the trapped charge can be passed to Genius as a spatially varying interface charge.
 - **Meshing for small and large devices with one rule:** a domain-scaled largest element, an automatic aspect-ratio guard for wide thin films, thin films aligned vertex for vertex with the silicon, and an automatic regrid that only refines. New `regrid` command (`hmax`, `decades`, `hmin`, `hgrad`, `scale`, `coarsen`) and `method keep.grid`. The geometry core is always on.
 - **Speed:** log-space concentration transfer and an OpenMP/UMFPACK coupled diffusion solver (up to 38× faster diffusion steps on large meshes); no silicon remesh while photoresist masks are on the wafer.
+- **A rejected command stops the run:** a card SUPREM-IV cannot read (an unknown parameter, a `#` comment after a card) or a misspelt command name now stops a batch run at once, with a message quoting the card, instead of being skipped while the run carries on.
 - **Robustness:** a deck without `boundary exposed` exposes its top line (it used to crash on the first implant); epitaxial deposition on narrow columns no longer smears the substrate doping into the new layer; tilted implants no longer leak through sidewalls; temperature ramps track point defects and trapped interstitials without the spurious interstitial flood of a ramp-up.
 
 ### Genius and device tests

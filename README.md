@@ -31,7 +31,7 @@ See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troublesh
 ### First run in the Workbench
 
 1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
-2. Choose **Examples** and open one of the seven shipped technology projects (for example, **RIT Advanced CMOS 2014**).
+2. Choose **Examples** and open one of the six shipped technology projects (for example, **RIT Advanced CMOS 2014**).
 3. Click **Devices** to inspect the GDS cells and 2D cut lines.
 4. Click **Run deck** (`F5`) to run the process flow and each device's electrical tests.
 5. Open **Report → Build project report (all devices)** to generate a self-contained HTML report.
@@ -40,7 +40,7 @@ See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troublesh
 
 ## Shipped Example Technology Flows
 
-All seven examples are **single mask-driven process decks** (`process.in` + GDS layout + one Genius file per device) — NMOS, PMOS, multiple gate lengths, and test monitors are rendered automatically from one deck. Each ships with an HTML report (`docs/examples/`) that walks through the process step by step against the source documents:
+All six examples are **single mask-driven process decks** (`process.in` + GDS layout + one Genius file per device) — NMOS, PMOS, multiple gate lengths, and test monitors are rendered automatically from one deck. Each ships with an HTML report (`docs/examples/`) that walks through the process step by step against the source documents:
 
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
@@ -49,7 +49,6 @@ All seven examples are **single mask-driven process decks** (`process.in` + GDS 
 | **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS ($L = 0.50, 0.40, 0.35\,\mu\text{m}$) | Digitized RIT Athena doping profiles & Atlas $I_D$–$V_G$ (pp. 47–49) |
 | **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS ($L = 0.4, 1.0, 2.0\,\mu\text{m}$), gate cap, S/D monitors | Measured SRP profiles, gate C–V, $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$, Table 8 |
 | **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET ($L = 4$–$24\,\mu\text{m}$) | Measured PFET $I_D$–$V_G$, $I_D$–$V_D$ (Nassar 2011) |
-| **RIT 100 nm Advanced CMOS** (`decks/rit_advcmos100`, work in progress) | 100 nm CMOS, retrograde wells, salicide | NMOS & PMOS (125 nm, 1 µm) | RIT Athena profiles and Atlas curves |
 | **RIT 1991 NPN** (`decks/rit_npn1991`) | Triple-diffused bipolar, planar solid sources | Vertical NPN | Measured sheet resistances, gain, Early voltage, $I_C$–$V_{CE}$ |
 
 ---

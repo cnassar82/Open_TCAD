@@ -33,4 +33,4 @@
 
 1. Install Open TCAD via Docker or `./install.sh` — see [Installation](installation.md).
 2. Follow [Getting Started](getting-started.md) to run your first 1D process, 2D LOCOS step, and full CMOS mask-deck project in the workbench.
-3. Explore the seven shipped technology projects and their reports in [Example Flows](examples.md).
+3. Explore the six shipped technology projects and their reports in [Example Flows](examples.md).

@@ -61,7 +61,7 @@ SUPREM-IV decks are plain text files executed line by line:
   ```text
   diffuse time=20 temp=800 t.final=1000 dryo2
   ```
-  Diffusivities and oxide growth are integrated along the linear ramp; point defects and trapped interstitials follow their equilibrium during the ramp while the excess from implants is conserved. Spike anneals are short ramps (`decks/rit_advcmos100`).
+  Diffusivities and oxide growth are integrated along the linear ramp; point defects and trapped interstitials follow their equilibrium during the ramp while the excess from implants is conserved. Spike anneals are short ramps (the working deck `decks/rit_advcmos100` in the source repository).
 - **Furnace gas flows (new):** Instead of naming one ambient, give the flows `f.o2=`, `f.h2=`, `f.steam=`, `f.n2=`, `f.ar=` and `f.hcl=` (any consistent unit). The oxidant partial pressure follows from them, including pyrogenic steam ($2\,\text{H}_2 + \text{O}_2 \to 2\,\text{H}_2\text{O}$), and HCl sets the chlorine-enhanced oxidation; `pressure=` is then the total pressure.
 - **Solid-source predeposition (new):** `diffuse … boron gas.conc=7.5e19` holds the exposed silicon at a fixed surface concentration during the step, and `diffuse … phosphorus solid.sol` at the dopant's solid solubility: planar boron-nitride and phosphorus sources, or gas-phase predeposition. An oxidizing step after an inert predeposition works as in a real furnace (`decks/rit_npn1991`).
 - **Low-temperature skip:** Diffusion is not solved in inert anneals below `SUPREM4_MIN_DIFFUSION_TEMP` (default `700 °C`, **Settings**): the dopants would not move, and the models underflow at sinter temperatures. Time still passes, and solid-phase regrowth and low-temperature activation still run (a 600 °C SPER activation works). Oxidations and predepositions are always solved.
@@ -78,7 +78,7 @@ SUPREM-IV decks are plain text files executed line by line:
 
 ## Silicide
 
-Depositing titanium (`deposit titanium thick=0.03`) and annealing (`diffuse time=0.25 temp=650 nitrogen`) forms TiSi₂ wherever titanium touches silicon or poly, with TSUPREM-4's growth law: silicon is consumed and titanium reacts while the anneal lasts. `etch titanium all` then removes the unreacted metal, leaving a self-aligned silicide (salicide) on the source, drain and gate (`decks/ucbcmos161`, `decks/rit_advcmos100`).
+Depositing titanium (`deposit titanium thick=0.03`) and annealing (`diffuse time=0.25 temp=650 nitrogen`) forms TiSi₂ wherever titanium touches silicon or poly, with TSUPREM-4's growth law: silicon is consumed and titanium reacts while the anneal lasts. `etch titanium all` then removes the unreacted metal, leaving a self-aligned silicide (salicide) on the source, drain and gate (`decks/ucbcmos161`).
 
 ## Point Defects, TED, Activation, and Interface Trapping
 

@@ -22,11 +22,14 @@
 #include <stdlib.h>
 #include <setjmp.h>
 #include <unistd.h>
+#include <sys/wait.h>
 #include <sysdep.h>
 
 #include "shell.h"
 #include "check.h"
 #include "global.h"
+
+static void stop_on_input_error(const char *what);
 
 /************************************************************************
  *									*
@@ -289,6 +292,8 @@ int back;	/*the flag for background of the command*/
 	if (back) strcat(str, "&");
 
 	/*exec a shell to handle the request*/
+	fflush(stdout);
+	fflush(stderr);
 	if ((pid = vfork()) == 0) {
 	    if (execl(sh, sh, "-c", str, 0) == -1)
 		printf("error number %d\n", 127);
@@ -297,7 +302,29 @@ int back;	/*the flag for background of the command*/
 
 	/*wait for the process to finish*/
 	while ((w = wait(&status)) != pid && w != -1);
+
+	/* an unknown command name goes to the shell; "not found" (127) is a typo in a batch deck */
+	if (w == pid && WIFEXITED(status) && WEXITSTATUS(status) == 127) {
+	    char what[160];
+	    snprintf(what, sizeof(what), "\"%.60s\" is not a SUPREM-IV command", name);
+	    stop_on_input_error(what);
+	}
     }
+}
+
+
+
+/* A deck run in batch (input not a terminal, as the workbench runs it) stops at the first command
+ * SUPREM rejects: it used to skip the card and go on, so a typo or an inline "# comment" on an
+ * implant line silently removed a process step from an otherwise "completed" run (2026-12-12).
+ * An interactive session still reports the error and waits for the next command. */
+static void stop_on_input_error(const char *what)
+{
+    if (isatty(fileno(stdin)))
+	return;
+    fflush(stdout);
+    fprintf(stderr, "suprem4: stopped: %s. Fix the deck and run it again.\n", what);
+    exit(1);
 }
 
 
@@ -321,8 +348,13 @@ int no_exec;
 
     (void)check_x();
 
+    fflush(stdout);	/* so check()'s messages follow the output of the commands before */
     if (check(par, cards[command[index].param]) == -1) {
+	char what[240];
 	fprintf(stderr, "errors detected on command input\n");
+	snprintf(what, sizeof(what), "this %s command was rejected (see the message above): %s %.120s",
+		 command[index].name, command[index].name, par ? par : "");
+	stop_on_input_error(what);
 	return;
     }
     else if ( no_exec )

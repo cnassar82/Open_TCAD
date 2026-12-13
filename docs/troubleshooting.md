@@ -5,6 +5,8 @@
 ### A case failed — where do I see why?
 Open **Run results**, select the failed case, and inspect the **Simulator log** pane. For multi-step process runs, click **Inspect process** to see the last completed checkpoint and its step log.
 
+A process that ends within seconds with `suprem4: stopped: this … command was rejected` has a card SUPREM-IV cannot read, and the message quotes it; the line above gives the reason, such as `parameter # does not exist for this command`. Comments must be on lines of their own: a `#` after a card is read as a parameter. A misspelt command name stops the run with `"…" is not a SUPREM-IV command`. Before v0.15 such a card was skipped and the run went on. In an interactive SUPREM-IV session the error is reported and the session waits for the next command.
+
 ### The run watchdog stopped a simulation early
 Open TCAD Workbench automatically guards against runaway mesh growth, solver stalls, and excessive runtime:
 
@@ -33,6 +35,5 @@ Open **Settings**, adjust **UI scale** (e.g., `1.25` or `1.5`), and restart the 
 4. **Genius AC small-signal solver:** Upstream Genius's AC solver is unreliable on arbitrary unstructured process meshes; Open TCAD therefore implements gate $C$–$V$ via quasi-static DC sweeps and Gauss's-law oxide charge integration.
 5. **Reading `.vtu` into Genius (`IMPORT VTKFile`):** The default no-VTK build of Genius writes standard XML `.vtu` files natively (`vtk_native.h`) for the workbench, C–V extraction, and ParaView, but reading `.vtu` back into Genius requires building with `--with-vtk DIR`.
 6. **Polysilicon oxidation:** SUPREM-IV.GS does not oxidize poly; in a poly re-oxidation only the silicon grows oxide and the gate keeps its etched length (the RIT Advanced CMOS examples include the re-oxidized lengths as separate devices).
-7. **RIT 100 nm Advanced CMOS** is a work-in-progress example: the re-oxidation lifts the 3 nm gate dielectric, so the short NMOS does not turn on yet.
-8. **Run time:** the SUPREM-IV process of a project's devices runs one device after another; a device's Genius tests run side by side once its process is done. Run a subset of devices (**Devices**) for quick iterations; the project report combines devices from separate runs.
-9. **Raster-digitized RIT reference plots:** Several RIT reference curves (such as PMOS150 p. 76 and AdvCmos pp. 47–48) were digitized from raster slide images and carry pixel-level reading uncertainty (noted in each HTML report).
+7. **Run time:** the SUPREM-IV process of a project's devices runs one device after another; a device's Genius tests run side by side once its process is done. Run a subset of devices (**Devices**) for quick iterations; the project report combines devices from separate runs.
+8. **Raster-digitized RIT reference plots:** Several RIT reference curves (such as PMOS150 p. 76 and AdvCmos pp. 47–48) were digitized from raster slide images and carry pixel-level reading uncertainty (noted in each HTML report).

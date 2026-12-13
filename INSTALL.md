@@ -18,7 +18,7 @@ Start the workbench in a browser (no local X server needed):
 docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
 ```
 
-Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser, then choose **Examples** in the workbench menu to open one of the seven shipped technology flows.
+Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser, then choose **Examples** in the workbench menu to open one of the six shipped technology flows.
 
 On Linux, you can also forward your native X11 display instead of using noVNC:
 
