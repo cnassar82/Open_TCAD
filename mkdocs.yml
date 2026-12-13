@@ -1,6 +1,6 @@
 site_name: Open TCAD Manual
 site_description: Desktop Semiconductor Process and Device Simulation Suite (Workbench, SUPREM-IV, and Genius)
-site_url: https://cnassar82.github.io/Open_TCAD/
+site_url: https://cnassar82.github.io/Open_TCAD/manual/
 repo_url: https://github.com/cnassar82/Open_TCAD
 repo_name: cnassar82/Open_TCAD
 docs_dir: docs

@@ -1,0 +1,50 @@
+# Project website on GitHub Pages: the landing page (pages/) at the site root and the
+# MkDocs manual (docs/) under /manual/.  Enable it once in the repository settings:
+# Settings -> Pages -> Source: GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [pages/**, docs/**, mkdocs.yml, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the manual
+        run: |
+          pip install "mkdocs>=1.6,<2"
+          # Not strict: docs/examples.md links two example reports that are rebuilt for the
+          # release (tracker D4); a missing report is a warning in the log, not a failed site.
+          mkdocs build --no-strict --site-dir _site/manual
+      - name: Add the landing page
+        run: cp -r pages/. _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
