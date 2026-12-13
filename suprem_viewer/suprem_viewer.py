@@ -1294,6 +1294,22 @@ def device_width_um(path: str | Path) -> float | None:
     return None
 
 
+def measurement_summary(measurement: dict | None) -> str:
+    """ ' • VT = 0.68 V at |ID| = 1e-07 A' for a workbench test's window title; '' without a result."""
+    if not measurement:
+        return ""
+    summary = ""
+    if result := measurement.get("result"):
+        key = "BVDSS_V" if measurement.get("kind") == "BVDSS" else "VT_V"
+        summary = " • " + str(result.get("status", "")).replace("_", " ")
+        if key in result and "criterion_A" in result:
+            summary = f" • {key.removesuffix('_V')} = {result[key]:.6g} V at |ID| = {result['criterion_A']:.5g} A"
+    if measurement.get("simulator_status") == "Failed" or (
+            len(measurement.get("curves", [])) < measurement.get("expected_curves", 0)):
+        summary += " • partial simulation"
+    return summary
+
+
 def result_label(path: str | Path) -> str:
     """Short legend name of a result file: '<case> · <test>' inside a workbench case."""
     path = Path(path)
@@ -1861,7 +1877,12 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
     per_curve = any(source.y for source in sources)
     TEST_Y = "Each curve's own (from the test)"
     y_names = ([TEST_Y] if per_curve else []) + names
-    window.title(f"Electrical result - {path.name}")
+    measurement = None                         # a workbench test's spec: its result and VT criterion
+    if path.name.endswith(".measurement.json"):
+        import json
+
+        measurement = json.loads(path.read_text(encoding="utf-8"))
+    window.title(f"Electrical result - {path.name}" + measurement_summary(measurement))
     fit_window(window, 1000, 700)
 
     controls = ttk.Frame(window, padding=px(8, 8, 8, 4))
@@ -1903,6 +1924,30 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
     y_box.pack(side=tk.LEFT, padx=px(4, 10))
     ttk.Checkbutton(controls, text="Log |Y|", variable=log_var).pack(side=tk.LEFT)
     ttk.Checkbutton(controls, text="|X|", variable=abs_x_var).pack(side=tk.LEFT, padx=px(6, 0))
+
+    def extract():
+        """The workbench's constant-current VT / BVDSS extraction on the opened result's curves."""
+        from tkinter import messagebox
+
+        electrical = _workbench_module("electrical")
+        y_name = y_var.get()
+        if y_name == TEST_Y:
+            y_name = sources[0].y or preferred_y.get(id(sources[0]), "")
+        try:
+            if any(source.columns != sources[0].columns for source in sources):
+                raise ValueError("The curves of this result have different columns: "
+                                 "open one curve file to extract from it.")
+            x_index = electrical.column_index(sources[0].columns, x_var.get())
+            y_index = electrical.column_index(sources[0].columns, y_name)
+        except (ValueError, IndexError):
+            messagebox.showerror("Extract VT / BVDSS", "Choose a voltage for X and one terminal current "
+                                 "for Y of the opened result.", parent=window)
+            return
+        _workbench_module("extraction_dialog").ExtractionDialog(
+            window, [(source.label, source.columns, source.data) for source in sources],
+            x_index, y_index, measurement)
+
+    ttk.Button(controls, text="Extract VT / BVDSS", command=extract).pack(side=tk.RIGHT)
     ttk.Label(overlay_row, text="Device width (µm, scales simulated currents)").pack(side=tk.LEFT)
     width_entry = ttk.Entry(overlay_row, textvariable=width_var, width=8)
     width_entry.pack(side=tk.LEFT, padx=px(4, 0))
@@ -2011,7 +2056,15 @@ def launch_curves(path: str | Path) -> None:
     matplotlib.use("TkAgg")
     root = tk.Tk()
     px, fit_window = _apply_viewer_theme(root)
-    build_curve_window(root, path, px, fit_window, root.cget("background"))
+    try:
+        build_curve_window(root, path, px, fit_window, root.cget("background"))
+    except (OSError, ValueError, KeyError) as error:
+        from tkinter import messagebox
+
+        root.withdraw()
+        messagebox.showerror("Electrical result", f"{Path(path).name}: {error}", parent=root)
+        root.destroy()
+        return
     root.mainloop()
 
 

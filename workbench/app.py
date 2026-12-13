@@ -2133,14 +2133,12 @@ class Workbench:
 
     def show_artifact(self, path):
         suffix = path.suffix.lower()
-        if path.name.endswith(".measurement.json") and self.open_measurement(path):
-            return
         if path.name in REPORT_FILES or suffix in {".png", ".jpg", ".jpeg"}:
             self.launch(["xdg-open", str(path)])
-        elif suffix in MESH_FILES:
+        elif suffix in MESH_FILES or suffix in PLOT_FILES or path.name.endswith(".measurement.json"):
+            # structures, and electrical results in the viewer's I-V window: overlays of measured
+            # data, the device width from devices.json, VT / BVDSS extraction
             self.launch([sys.executable, str(VIEWER), str(path)])
-        elif suffix in PLOT_FILES:
-            self.plot_curves(path.name, [(path.name, path)])
         elif suffix == ".cgns":
             self.launch(["xdg-open", str(path)])
         else:
@@ -2156,29 +2154,6 @@ class Workbench:
             text = code_widget(window, state="disabled", padx=px(10), pady=px(8))
             scrollable(window, text, horizontal=True)
             self.set_text(text, value)
-
-    def open_measurement(self, path):
-        try:
-            spec = json.loads(path.read_text(encoding="utf-8"))
-            sources = [(curve["name"], path.parent / curve["file"]) for curve in spec["curves"]
-                       if Path(curve["file"]).name == curve["file"]]
-            if not sources:
-                return False
-            title = spec["kind"]
-            if result := spec.get("result"):
-                voltage_key = "BVDSS_V" if spec["kind"] == "BVDSS" else "VT_V"
-                detail = result["status"].replace("_", " ")
-                if voltage_key in result:
-                    detail = (f"{voltage_key.removesuffix('_V')} = {result[voltage_key]:.6g} V "
-                              f"at |ID| = {result['criterion_A']:.5g} A")
-                title += f" • {detail}"
-            if spec.get("simulator_status") == "Failed" or len(sources) < spec.get("expected_curves", len(sources)):
-                title += " • partial simulation"
-            self.plot_curves(title, sources, axes=(spec["x"], spec["y"]), measurement=spec)
-            return True
-        except (OSError, ValueError, TypeError, KeyError) as error:
-            self.error(error)
-            return True
 
     def compare_curves(self):
         chosen = self.artifacts.selection()
