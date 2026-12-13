@@ -33,3 +33,17 @@ Material-aware Mmg2d coarsening enforces strict dopant-inventory conservation ($
 ## 7. Measured Silicon End-to-End Benchmark (UCB CMOS 161)
 
 The [UCB CMOS 161 example report](examples/ucbcmos161.html) documents the end-to-end validation of `calibrated_2026.mod` + IALM + van Dort QM against measured SRP profiles, sheet resistances ($R_s$), quasi-static gate $C$–$V$, $I_D$–$V_G$, $I_D$–$V_D$, and $V_t(L)$. See also `suprem4/doc/ucb_cmos161_benchmark.md`.
+
+## 8. Device Mesh and Mobility (v0.15)
+
+Genius solves on a device mesh with a structured silicon layer under the gate dielectric (first row 1 nm, see [Device Simulation](device-simulation.md#the-device-mesh)). On four process meshes of one UCB 0.4 µm NMOS the linear transconductance spread by 114 %; on their device meshes by 2 %. Halving the first row moves $K$ by 1.3 % and $V_t$ by 4 mV.
+
+IALM was refitted once on device meshes against two processes with different gate oxides, one parameter set for both:
+
+| Device | Gate oxide | Measured $K = \mu C_{ox}$ | Simulated |
+|---|---|---|---|
+| UCB CMOS161 NMOS, $L = 0.4\,\mu$m (Table 8) | 8 nm | 68 µA/V² | 68.3 µA/V² |
+| UCB CMOS161 PMOS, $L = 0.4\,\mu$m (Table 8) | 8 nm | 28 µA/V² | 28.5 µA/V² |
+| RIT Sub-CMOS NMOS, $L = 2\,\mu$m (John Galt test chip) | 15 nm | 43.4 µA/V² | 45.8 µA/V² |
+
+The UCB NMOS $I_D$–$V_G$ curves at $V_D = 0.05$ and $3.3$ V lie within ±10 % of the measured ones from $V_G = 1$ to $3.3$ V. Thresholds: the UCB NMOS reproduces both threshold-implant splits at $L = 0.4\,\mu$m (0.683 / 0.883 V against 0.670 / 0.892 V) and the body effect at every length; at long channel both UCB transistors have $|V_t|$ about 60 mV above the measurement, which remains open.

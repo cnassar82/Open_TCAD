@@ -405,6 +405,8 @@ structure outfile=device.str
 #| @pdfpage process_flows/RIT/subu-cmos/CMOSTestingJohnGalt1.pdf 30 crop=0,0,1,1 title="Measured parameters, L/W = 2/4 µm (John Galt chip, p. 30)"
 #| @check "NMOS VT, L = 2 µm (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#nmos_l2_vt_meas unit=V
 #| @check "NMOS K = µCox, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=nmos_l2 factor=2e6 ref=reference/rit_subcmos2014.json#nmos_l2_k_meas unit=µA/V²
+#| @check "NMOS gm,max per width at VD = 0.1 V, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["gm_max_S"]}' device=nmos_l2 factor=1e6 ref=reference/rit_subcmos2014.json#nmos_l2_gm_meas unit=mS/mm
+#| @check "NMOS drive current, VGS = 5 V, VDS = 4 V, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ion_A"]}' device=nmos_l2 factor=1e6 ref=reference/rit_subcmos2014.json#nmos_l2_idrive_meas unit=µA/µm
 #| @check "NMOS subthreshold swing, L = 2 µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#nmos_l2_ss_meas unit=mV/dec
 #| @check "NMOS channel boron, 30 nm below the gate oxide (SPICE NCH, design value)" device.str '{"kind":"Doping point","settings":["6.0","0.117","BoronActive"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#spice_n_nch unit=cm⁻³
 #| @check "PMOS VT, L = 2 µm (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l2 ref=reference/rit_subcmos2014.json#vt_target_p unit=V
@@ -418,8 +420,8 @@ structure outfile=device.str
 #|
 #| ## Electrical
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 74 crop=0,0.1,1,0.95 title="RIT threshold-voltage spreadsheet (p. 74)"
-#| @curve transfer device=nmos,pmos scale=log abs=xy title="|ID| against |VGS| at |VDS| = 0.05 and 3.3 V"
-#| @curve transfer device=nmos,pmos role=linear scale=linear abs=xy title="Linear region, |VDS| = 0.05 V"
+#| @curve transfer device=nmos,pmos scale=log abs=xy title="|ID| against |VGS| at |VDS| = 0.1 and 4 V"
+#| @curve transfer device=nmos,pmos role=linear scale=linear abs=xy title="Linear region, |VDS| = 0.1 V"
 #| @curve output device=nmos scale=linear abs=none title="NMOS ID–VDS"
 #| @curve output device=pmos scale=linear abs=none title="PMOS ID–VDS"
 #| @value transfer.measurement.json result.SS_mV_dec device=nmos title="NMOS subthreshold swing" unit=mV/dec

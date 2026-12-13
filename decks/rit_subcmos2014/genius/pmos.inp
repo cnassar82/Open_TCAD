@@ -10,5 +10,7 @@ CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=4.17
 CONTACT Type=OhmicContact ID=source
 
-test transfer vds=-0.05 vds.high=-3.3 vgs.stop=-3.3 criterion=1e-7 vgs.step=0.05 ramp=0.1
-test output vgs=-1.1,-2.2,-3.3 vds.stop=-3.3 vds.step=0.1 ramp=0.1
+# John Galt's test conditions (CMOSTestingJohnGalt1.pdf): VT and gm at VD = −0.1 V, drive current at
+# VGS = −5 V, VDS = −4 V (the transfer test's Ion), output family to −5 V
+test transfer vds=-0.1 vds.high=-4 vgs.stop=-5 criterion=1e-7 vgs.step=0.05 ramp=0.1
+test output vgs=-1,-2,-3,-4,-5 vds.stop=-5 vds.step=0.1 ramp=0.1
