@@ -254,9 +254,8 @@
     </div>
     <div class="callout">
       <p><b>About the figures below.</b> They come from the workbench's own reports, run on the shipped example
-        decks. Each is labelled with the date of its run. The calibration moved on 13 December 2026 (one mobility model
-        refitted for both processes), so the tables give the current numbers, and some curves are from just before
-        that change.</p>
+        decks. Each is labelled with the date of its run. Every I–V curve and every UCB figure uses the current
+        calibration of 13 December 2026 (one mobility model fitted to both processes).</p>
     </div>
   </div>
 </section>
@@ -332,30 +331,30 @@
       measurement alone.</p>
     <figure>
       <img src="img/ucb161_nmos_l04_cross_section.png" alt="Simulated UCB CMOS161 NMOS with 0.4 micrometre gate, coloured by net doping" loading="lazy">
-      <figcaption><span class="when">Run 12 Dec 2026</span>The finished 0.4 µm NMOS: LOCOS, 8 nm gate oxide, TEOS spacers,
+      <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>The finished 0.4 µm NMOS: LOCOS, 8 nm gate oxide, TEOS spacers,
         TiSi₂ on source, drain and gate.</figcaption>
     </figure>
     <div class="figs2">
       <figure>
         <img src="img/ucb161_nmos_sd_srp.png" alt="NMOS source/drain net doping against depth: this work, measured SRP and UCB TSUPREM-4" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>NMOS source/drain doping. The simulated junction (blue)
-          lands at the measured SRP depth of 0.25 µm; Berkeley's TSUPREM-4 (triangles) put it near 0.45 µm.</figcaption>
+        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS source/drain doping. The
+          simulated junction (blue) lands at the measured SRP depth of about 0.25 µm; Berkeley's TSUPREM-4 (triangles) put it near 0.45 µm.</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>NMOS transfer curves, L = 0.4 µm, VBS = 0. The
+        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS transfer curves, L = 0.4 µm, VBS = 0. The
           simulation (blue lines) follows the measured threshold and subthreshold slope (dots).</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_pmos_l04_idvg.png" alt="PMOS ID-VG at 0.05 and 3.3 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026</span>PMOS transfer curves, L = 0.4 µm, VBS = 0, against the
+        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>PMOS transfer curves, L = 0.4 µm, VBS = 0, against the
           measurement. The simulation turns on about 0.1 V late: the PMOS threshold is still open (below).</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_nmos_l04_idvd.png" alt="NMOS ID-VD family at VG 1 to 4 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 12 Dec 2026, before the mobility refit</span>NMOS output family. At this point
-          K was 32 % high, which shows at VG = 3–4 V. The refit of 13 Dec brought K to within 1 % of the measurement
-          (table below).</figcaption>
+        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS output family, L = 0.4 µm. At
+          VG = 2–4 V the simulation is within 6 % of the measurement (10 % high at VG = 4 V, VD = 4 V). At VG = 1 V,
+          just above threshold, it is 20–25 % low: the simulated DIBL is weaker than measured (below).</figcaption>
       </figure>
     </div>
     <figure>
@@ -382,20 +381,23 @@
         <tr><td>NMOS VT, L = 0.4 µm</td><td class="num">0.683 V</td><td class="num">0.67 V</td><td class="num ok">+1.9 %</td></tr>
         <tr><td>NMOS subthreshold swing, L = 0.4 µm</td><td class="num">87 mV/dec</td><td class="num">85 mV/dec</td><td class="num ok">+2.6 %</td></tr>
         <tr><td>Gate oxide</td><td class="num">7.8 nm</td><td class="num">8 nm</td><td class="num ok">−2.4 %</td></tr>
-        <tr><td>NMOS source/drain sheet resistance</td><td class="num">32.9 Ω/sq</td><td class="num">40 Ω/sq</td><td class="num mid">−18 %</td></tr>
+        <tr><td>NMOS source/drain sheet resistance</td><td class="num">32.4 Ω/sq</td><td class="num">40 Ω/sq</td><td class="num mid">−19 %</td></tr>
         <tr><td>|VT| at L = 2 µm, NMOS and PMOS</td><td class="num">about 60 mV high</td><td class="num">—</td><td class="num mid">open</td></tr>
       </tbody>
     </table>
-    <p class="note">K: runs of 13 Dec 2026 on the device mesh with the refitted mobility. The L = 0.4 µm rows: run of
-      12 Dec 2026. Source: UC Berkeley Microlab, Baseline Report IV (CMOS161), UCB/ERL M05/15, 2005.</p>
+    <p class="note">Runs of 13 Dec 2026 with the current calibration, on the device mesh. Source: UC Berkeley Microlab, Baseline Report IV (CMOS161), UCB/ERL M05/15, 2005.</p>
 
     <h3>What doesn't match yet</h3>
     <ul>
       <li><b>Threshold roll-off.</b> From L = 2 µm to 0.4 µm the simulated VT drops more than the measured one, and
         long-channel |VT| sits about 60 mV high for both transistor types.</li>
+      <li><b>DIBL.</b> At L = 0.4 µm the simulated NMOS threshold shift with drain voltage is about 30 % smaller than
+        measured (10–12 against 15.5 mV/V), which leaves the output curve at VG = 1 V low.</li>
+      <li><b>PMOS current at high gate voltage.</b> The simulated hole current falls off too little at high gate field:
+        21 % high at |VGS| = 3.3 V and |VDS| = 0.05 V, with Berkeley's small measured contact resistance.</li>
       <li><b>Off-state leakage.</b> The device model has no junction-leakage mechanism, so the simulated leakage is far
         below the measured 1.2e-11 A/µm.</li>
-      <li><b>N-well.</b> The simulated n-well sheet resistance is about 40 % high (1080 against 770 Ω/sq).</li>
+      <li><b>N-well.</b> The simulated n-well sheet resistance is about 45 % high (1114 against 770 Ω/sq).</li>
     </ul>
     <p>These open items are tracked in the repository. We would rather publish an honest gap than a tuned curve.</p>
   </div>
