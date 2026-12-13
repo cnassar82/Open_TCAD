@@ -44,7 +44,7 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 
 ## 4. UCB CMOS 161 (0.35 µm Measured CMOS Benchmark)
 
-- **Deck:** `decks/ucbcmos161/process.in`; **Genius files:** `genius/<device>.inp` for each transistor (contact resistance, 2φF and VT criterion differ) and `genius/nmos_cap.inp` (C–V); the `*_sd` monitors are process-only
+- **Deck:** `decks/ucbcmos161/process.in`; **Genius files:** `genius/<device>.inp` for each transistor (contact resistance, the body-effect potential `phi_b` and the VT criterion differ) and `genius/nmos_cap.inp` (C–V); the `*_sd` monitors are process-only
 - **Source:** `process_flows/UCB/baselinerptIV.pdf` (UCB/ERL M05/15, Appendix B run sheet & Appendix C masks)
 - **Devices:** NMOS and PMOS transistors at $L = 0.4, 1.0, 2.0\,\mu\text{m}$, the MOS gate capacitor (`nmos_cap`), and S/D monitor columns (`nmos_sd`, `pmos_sd`)
 - **Highlights:** Primary physical calibration benchmark comparing Open TCAD against **measured** SRP doping profiles, quasi-static gate $C$–$V$, sheet resistances, multi-$V_{BS}$ $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$ roll-off, and Table 8 parameters — alongside UCB's own TSUPREM-4 and MEDICI reference curves.

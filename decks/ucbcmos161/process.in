@@ -28,7 +28,8 @@
 #| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation m(1100 °C) ≈ 0.40 (Fair & Tsai),
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), and poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
-#| dopant inactive at grain boundaries; the gate C-V and the 200 Ω/sq poly need it).
+#| dopant inactive at grain boundaries; the gate C-V and the 200 Ω/sq poly need it), and phosphorus trapping
+#| at the Si/SiO₂ interface (Oh & Ward 1998; capacity 1e14 cm⁻² from the long-channel PMOS VT of Fig. 18b).
 #|
 #| **Device (Genius).** Drift–diffusion with IALM mobility (calibrated on this run), the van Dort
 #| quantum correction for the inversion layer, the poly gate kept a doped semiconductor (Genius PolySi)
@@ -69,6 +70,10 @@ boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
 phosphorus poly act.poly=1.35e+19
 # poly gate activation: at most 4e+19 cm-3 boron active in poly (grain boundaries)
 boron poly act.poly=4e+19
+# phosphorus trapping at the Si/SiO2 interface (Oh & Ward, IEDM 1998, published h and r; capacity
+# 1e14 cm-2 fitted to the long-channel PMOS of Fig. 18b, 2026-12-02): the PMOS VT implant otherwise
+# stays electrically active and |VT| is about 55 mV too high at L = 2 µm
+phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
 # Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
@@ -330,8 +335,11 @@ structure outfile=silicide.str
 #| @check "NMOS leakage at VD = 3.3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ioff_A"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_leak_A_per_um unit=A/µm
 #| @check "PMOS leakage at VD = −3.3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ioff_A"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_leak_A_per_um unit=A/µm
 #|
-#| K uses Table 8's definition, ID = K (W/L)(VGS − VT − VDS/2) VDS at maximum gm; γ uses 2φF = 2 kT/q
-#| ln(N/ni) with Table 8's substrate doping (0.714 / 0.750 V). The measured values are Table 8's.
+#| K uses Table 8's definition, ID = K (W/L)(VGS − VT − VDS/2) VDS at maximum gm. γ also uses Table 8's
+#| definition, ΔVT / (√(φB + |VBS|) − √φB) with φB = kT/q ln(N/ni) for Table 8's substrate doping
+#| (`phi_b=0.357` / `0.375` V in the Genius files). Until v0.15 the files used 2φF (0.714 / 0.750 V), which
+#| made γ about 20 % higher than Table 8's convention for the same thresholds; the measured VT of Fig. 18 at L = 0.4 µm
+#| gives Table 8's values (0.39 / 0.28 NMOS, 0.36 / 0.32 PMOS) with φB. The measured values are Table 8's.
 #|
 #| ## Doping profiles against SRP and UCB's TSUPREM4
 #| Source/drain cuts at the middle of the source contact (x = 2.75 µm), depth from the top of the

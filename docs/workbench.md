@@ -78,7 +78,7 @@ SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdow
 - **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `dit` (interface traps, cm⁻² eV⁻¹, uniform over the gap), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts). See [Device Simulation](device-simulation.md#physical-models).
 - **`CONTACT`**: the electrode `ID` sits on the conductor under the GDS label of the same name in the device's cut. `Label=` names another label, `Label=a+b` wires the conductors under several labels to one electrode (Kelvin force and sense fingers), and `Label=backside` puts it on the wafer backside. Use `Material=poly|aluminum|titanium|tisi2` only when separate conductors lie under the label. A `GateContact` needs `WorkFunction=` (eV).
 - **`test`** (one Genius run each, with extraction):
-    - `transfer`: `vds`, `vgs.stop`, and optionally `vgs.start`, `vgs.step`, `ramp`, `criterion` (VT current, A), `vds.high` (DIBL), `body` and `vbs` (body biases), `phi_b` (2φF for γ).
+    - `transfer`: `vds`, `vgs.stop`, and optionally `vgs.start`, `vgs.step`, `ramp`, `criterion` (VT current, A), `vds.high` (DIBL), `body` and `vbs` (body biases), `phi_b` (the potential in γ's square roots, usually 2φF).
     - `output`: `vgs` (gate biases, comma-separated), `vds.stop`, and optionally `vds.step` and `ramp`.
     - `bvdss`: `vds.stop`, and optionally `criterion`, `impact` (local/nonlocal) and `region`.
     - `cv`: `vg.start`, `vg.stop`, and optionally `vg.step`, `x_center` and `half_width`.

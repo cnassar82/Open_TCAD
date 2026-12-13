@@ -199,12 +199,15 @@ private:
     KP_LUC   = 9.000000E-01;
     LCRIT    = 100.0*nm;
 
-    // Interface-charge Coulomb defaults (calibrated on UCB CMOS161 0.4-2.0 um NMOS & PMOS, 2026-12-03)
-    NINT       = 4.8e11*std::pow(cm,-2);
+    // Interface-charge Coulomb defaults: one set for UCB CMOS161 (8 nm oxide; Table 8 K, NMOS 68 / PMOS 28 uA/V^2,
+    // L = 0.4 um) and RIT Sub-CMOS (15 nm oxide; measured NMOS K' 43.4 uA/V^2, L = 2 um), fitted on device meshes
+    // with a 1 nm first silicon row (regrid device), 2026-12-13. The 2026-12-03 values (NINT 4.8e11, D1P 1.65e14)
+    // were fitted on process meshes whose first row was thicker than LCOUL and gave K 32-38 % high on device meshes.
+    NINT       = 9.5e11*std::pow(cm,-2);
     NINT_N     = 0.0*std::pow(cm,-2);
     NINT_P     = 0.0*std::pow(cm,-2);
     D1N_COUL   = 2.0e14/(V*s);
-    D1P_COUL   = 1.65e14/(V*s);
+    D1P_COUL   = 1.07e14/(V*s);
     CSCRN_COUL = 1.0e20*std::pow(cm,-3);
     CSCRP_COUL = 1.0e20*std::pow(cm,-3);
     ALPHAC     = 1.0;

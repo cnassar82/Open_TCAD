@@ -10,5 +10,5 @@ CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=4.17
 CONTACT Type=OhmicContact ID=body Label=backside
 
-test transfer vds=-0.05 vds.high=-3.3 vgs.stop=-3.3 criterion=1e-7 body=body vbs=0,1,2,3 phi_b=0.75 vgs.step=0.05 ramp=0.1
+test transfer vds=-0.05 vds.high=-3.3 vgs.stop=-3.3 criterion=1e-7 body=body vbs=0,1,2,3 phi_b=0.375 vgs.step=0.05 ramp=0.1
 test output vgs=-1,-2,-3,-4 vds.stop=-4 vds.step=0.1 ramp=0.1

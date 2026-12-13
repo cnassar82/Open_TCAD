@@ -28,7 +28,7 @@ The `physics` card stands in for the Genius `BOUNDARY`, `PMI` and `MODEL` cards 
 
 | Option | Meaning |
 |---|---|
-| `mobility=` | `IALM` (inversion and accumulation layer mobility: Klaassen bulk, Lucent surface phonon and roughness, interface Coulomb scattering; calibrated on UCB CMOS161), `Lucent`, `Philips`, `Lombardi`, `HP`, `Constant`, or the Genius default |
+| `mobility=` | `IALM` (inversion and accumulation layer mobility: Klaassen bulk, Lucent surface phonon and roughness, interface Coulomb scattering; one parameter set calibrated on UCB CMOS161 and RIT Sub-CMOS on device meshes), `Lucent`, `Philips`, `Lombardi`, `HP`, `Constant`, or the Genius default |
 | `vandort=on` | van Dort quantum correction of the inversion layer (with the corrected $\Delta E_g/2$ band-gap split) |
 | `qf=` | fixed charge on every Si/insulator interface, cm⁻² |
 | `dit=` | interface traps, cm⁻² eV⁻¹, uniform over the gap (acceptor-like above midgap, donor-like below) on every Si/insulator interface |
@@ -69,7 +69,7 @@ Each finished test writes `<prefix>.measurement.json` with its curves and result
 | | `SS_mV_dec` | subthreshold swing |
 | | `gm_max_S`, `beta_A_V2` | peak transconductance and $\beta = g_{m,\max}/|V_{DS}|$ |
 | | `Ion_A`, `Ioff_A` | on and off current (per µm) at the sweep's end and at VGS = 0 |
-| | `gamma_V05` | body-effect coefficient from the thresholds at the body biases (with `phi_b` = 2φF) |
+| | `gamma_V05` | body-effect coefficient from the thresholds at the body biases: ΔVT / (√(`phi_b` + \|VBS\|) − √`phi_b`). `phi_b` is the potential under the root, usually 2φF; use the convention of the data you compare with (UCB's Table 8 uses φB = kT/q ln(N/ni)) |
 | bvdss | `BVDSS_V` | drain voltage where the current reaches `criterion` |
 | cv | `C_max_fF_um2`, `C_min_fF_um2`, `C_at_min_V` | accumulation (oxide) and minimum capacitance per µm², and the gate voltage of the minimum |
 | gummel | `beta_max`, `beta_max_IC_A`, `beta_max_VBE_V` | peak current gain and where it occurs |
