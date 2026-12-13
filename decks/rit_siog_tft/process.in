@@ -2,7 +2,7 @@
 # Sources: C. J. Nassar, Ph.D. dissertation, RIT 2011 (devices, process summary, measured PFET);
 # R. D. Rettmann, M.S. thesis, RIT 2011, Appendix A (Lot 28 traveler: steps the dissertation leaves out).
 # Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
-#| # RIT SiOG: silicon-on-glass TFTs (Nassar 2011)
+#| # RIT SiOG: silicon-on-glass TFTs
 #| Thin-film transistors in a 200 nm single-crystal silicon film bonded to display glass (SiOG). The glass
 #| allows no step above 600 °C: the gate oxide is deposited, the gate is sputtered molybdenum, and the
 #| source/drain implants are activated at 600 °C by solid-phase epitaxial regrowth (SPER) of the silicon
