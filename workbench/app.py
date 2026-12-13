@@ -1809,12 +1809,14 @@ class Workbench:
 
     def remove_runs(self, keys, delete_files):
         """Drop runs from the history; with delete_files remove their folders, else mark them hidden."""
-        problems, done = [], 0
+        problems, done, gone = [], 0, 0
         for key in keys:
             folder = self.batch_folder(key)
             try:
-                if delete_files:
-                    if key not in self.batch_dirs or not (folder / "batch.json").is_file():
+                if not (folder / "batch.json").is_file():
+                    gone += 1   # deleted outside the workbench: only the history entry is left
+                elif delete_files:
+                    if key not in self.batch_dirs:
                         raise OSError(f"{folder} is not a run folder")
                     shutil.rmtree(folder)
                 else:
@@ -1830,7 +1832,8 @@ class Workbench:
         self.case_changed()
         self.refresh_artifacts()
         self.status.set(f"{'Deleted' if delete_files else 'Removed from the history'}: {done} run"
-                        f"{'s' if done != 1 else ''}.")
+                        f"{'s' if done != 1 else ''}"
+                        + (f" ({gone} already deleted on disk)." if gone else "."))
         if problems:
             self.error("Some runs could not be removed:\n" + "\n".join(problems))
 

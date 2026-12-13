@@ -460,10 +460,14 @@ def validate_project(project, *, cases=None):
     if (re.search(r"^\s*(?:quit|exit)\b|^\s*structure\s+[^#\n]*\binfile\s*=", cards, re.I | re.M)
             or (start and re.search(r"^\s*(?:initialize|init)\b", cards, re.I | re.M))):
         raise ValueError("The runner manages checkpoint loading and the final quit. Remove conflicting commands.")
-    if re.search(r"^\s*structure\s+[^#\n]*\boutfile\s*=\s*['\"]?(?:study-start|study-device|study-device-mesh)\.str\b",
-                 cards, re.I | re.M):
-        raise ValueError("Choose checkpoint output names other than study-start.str, study-device.str and "
-                         "study-device-mesh.str.")
+    reserved = re.search(r"^\s*structure\s+[^#\n]*\boutfile\s*=\s*['\"]?((?:study-start|study-device|study-device-mesh)"
+                         r"\.str)\b", cards, re.I | re.M)
+    if reserved:
+        line = cards.count("\n", 0, reserved.start()) + 1
+        raise ValueError(f"Deck line {line} writes {reserved.group(1)}, a file name the workbench uses itself "
+                         "(study-start.str is the starting checkpoint, study-device.str the final process structure "
+                         "it saves after the last step, study-device-mesh.str the device mesh for Genius). Rename "
+                         f"the output, e.g. structure outfile=final.str, or delete the line.")
     if cases is None:
         if project["version"] == 1:
             if set(factors(cards)) != {"dose"} or not any(

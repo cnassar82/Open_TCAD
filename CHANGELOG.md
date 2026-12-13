@@ -43,6 +43,8 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Editor:** tabs, Ctrl+F find bar, empty start-up deck, New Folder in save dialogs, Etch wizard modes (dry depth, isotropic, CMP, mask).
 - **Run limits:** the slow-step ("crawl") rule is off by default. Wall time per step depends on the computer's load, and the 90 s limit stopped healthy runs while several examples ran at once.
 - Completed cases of an active batch are reused; a missing process structure is explained; **Output Files** refreshes when shown.
+- **Run history:** a run whose folder was deleted outside the workbench is removed from the history by **Delete** or **Remove**; before, both reported an error and kept it.
+- A deck that writes `study-start.str`, `study-device.str` or `study-device-mesh.str` (names the workbench uses itself) is refused with the deck line and what each name is for.
 - The SiOG example is listed as "RIT SiOG: silicon-on-glass TFTs" in the examples pull-down and its report title; "(Nassar 2011)" was dropped from the title.
 
 ## [0.11.0] — development branch, 2026-12-05 to 2026-12-08 (not released separately)
