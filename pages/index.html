@@ -130,7 +130,7 @@
     <div class="facts">
       <div><b>1977</b>first SUPREM, Stanford</div>
       <div><b>1993</b>SUPREM-IV.GS, the last major Stanford version</div>
-      <div><b>2026</b>Open TCAD v0.15</div>
+      <div><b>2026</b>Open TCAD v0.2</div>
       <div><b>GPL-3.0</b>new code; upstream licenses kept</div>
     </div>
   </div>
@@ -177,7 +177,7 @@
       <div class="card">
         <h3>A new geometry and meshing core</h3>
         <ul>
-          <li>Oxidation, etch and deposition on a conforming mesh that stays valid through a whole CMOS flow.</li>
+          <li>Oxidation, etch, CMP planarization and deposition on a conforming mesh that stays valid through LOCOS and STI CMOS flows.</li>
           <li>Thin films and gate oxides stay resolved; wide and narrow devices share one meshing rule.</li>
           <li>A separate device mesh for the electrical solve, with a structured layer under the gate oxide.</li>
         </ul>
@@ -193,7 +193,7 @@
       <div class="card">
         <h3>Device simulation with Genius</h3>
         <ul>
-          <li>The open-source Genius simulator (Cogenda) solves every structure SUPREM builds.</li>
+          <li>The open-source Genius simulator (Cogenda) solves every structure SUPREM builds, accelerated ~4.5× in v0.2 via analytical IALM derivatives, ADOL-C cleanup and alternating transfer sweeps.</li>
           <li>Inversion-layer mobility, van Dort quantum correction, poly depletion, quasi-static C–V, BVDSS.</li>
           <li>VT, swing, K, γ, DIBL, Ion/Ioff and bipolar gain extracted automatically.</li>
         </ul>
@@ -245,6 +245,11 @@
         <h3>UC Berkeley CMOS161</h3>
         <p>The Berkeley Microlab baseline CMOS process (Baseline Report IV, UCB/ERL M05/15): SRP doping profiles, C–V,
           I–V and VT against gate length, and Berkeley's own TSUPREM-4 and MEDICI results on the same wafers.</p>
+      </div>
+      <div class="card">
+        <h3>UC Berkeley CMOS180 (LOCOS &amp; STI)</h3>
+        <p>Baseline Report VI (UCB/EECS-2008-168): 0.30 µm dual-work-function CMOS with both the measured LOCOS
+          baseline and an experimental 1.5 µm shallow-trench-isolation (STI) split using native CMP planarization.</p>
       </div>
       <div class="card">
         <h3>More public flows</h3>
@@ -436,17 +441,81 @@
   </div>
 </section>
 
-<section id="start">
+<section id="ucb180">
+  <div class="wrap">
+    <p class="kicker">Focus example 3</p>
+    <h2>UC Berkeley CMOS180: 0.30 µm LOCOS &amp; Shallow Trench Isolation (STI)</h2>
+    <p class="lead">Baseline Report VI (UCB/EECS-2008-168) extends Berkeley's CMOS baseline to 0.30 µm gates and
+      explores a 1.5 µm shallow-trench-isolation split (trench etch, 250 Å thermal liner oxide, 2.0 µm TEOS fill and
+      nitride-stop CMP planarization). Both flows run with the exact same universal IALM mobility calibration and zero
+      per-process tuning.</p>
+    <div class="figs2">
+      <figure>
+        <img src="img/ucb180_locos_cross_section.png" alt="Simulated UCB CMOS180 LOCOS NMOS and PMOS cross-sections with TiSi2" loading="lazy">
+        <figcaption><span class="when">Run 14 Dec 2026</span>Finished 0.30 µm LOCOS CMOS180 NMOS and PMOS with 5500 Å
+          field oxide, 7.7 nm gate oxide, TEOS spacers and TiSi₂ contacts.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/ucb180_sti_cross_section.png" alt="Simulated UCB CMOS180 STI NMOS and PMOS cross-sections with 1.5 um planarized trenches" loading="lazy">
+        <figcaption><span class="when">Run 14 Dec 2026</span>STI split from the same transistor flow: 1.5 µm silicon
+          trenches lined with 250 Å thermal oxide, filled with 2.0 µm TEOS and planarized with SUPREM's native
+          <code>etch nitride cmp</code>.</figcaption>
+      </figure>
+    </div>
+    <h3>Zero-tuning comparison against Baseline Report VI (Table 6, W/L = 2.5/0.30 µm)</h3>
+    <table>
+      <thead><tr><th>Quantity</th><th>LOCOS sim</th><th>STI sim</th><th>Measured (LOCOS)</th></tr></thead>
+      <tbody>
+        <tr><td>NMOS threshold voltage V<sub>T</sub></td><td class="num ok">+0.559 V</td><td class="num">+0.577 V</td><td class="num">+0.54 V</td></tr>
+        <tr><td>NMOS linear current I<sub>D</sub> (V<sub>GS</sub> = 1 V, V<sub>DS</sub> = 0.05 V)</td><td class="num ok">14.2 µA</td><td class="num">13.2 µA</td><td class="num">~14 µA</td></tr>
+        <tr><td>NMOS subthreshold swing</td><td class="num ok">84.0 mV/dec</td><td class="num">84.5 mV/dec</td><td class="num">79 mV/dec</td></tr>
+        <tr><td>PMOS threshold voltage V<sub>T</sub></td><td class="num mid">−0.689 V</td><td class="num ok">−0.603 V</td><td class="num">−0.55 V</td></tr>
+        <tr><td>PMOS subthreshold swing</td><td class="num ok">89.2 mV/dec</td><td class="num ok">85.8 mV/dec</td><td class="num">85 mV/dec</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Runs of 14 Dec 2026 using the unchanged universal IALM calibration on the device mesh. Source:
+      UC Berkeley Microlab, Baseline Report VI (CMOS180), UCB/EECS-2008-168, 2008.</p>
+    <div class="figs2">
+      <figure>
+        <img src="img/ucb180_locos_nmos_idvg.png" alt="UCB CMOS180 LOCOS NMOS ID-VG at VD 0.05 and 3.3 V" loading="lazy">
+        <figcaption><span class="when">Run 14 Dec 2026</span>NMOS transfer curves (L = 0.30 µm, W = 2.5 µm) across
+          V<sub>BS</sub> = 0 to −3 V at V<sub>DS</sub> = 0.05 V and 3.3 V.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/ucb180_locos_pmos_idvg.png" alt="UCB CMOS180 LOCOS PMOS ID-VG at VD -0.05 and -3.3 V" loading="lazy">
+        <figcaption><span class="when">Run 14 Dec 2026</span>PMOS transfer curves (L = 0.30 µm, W = 2.5 µm) across
+          V<sub>BS</sub> = 0 to +3 V at V<sub>DS</sub> = −0.05 V and −3.3 V.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/ucb180_locos_nmos_idvd.png" alt="UCB CMOS180 LOCOS NMOS ID-VD family" loading="lazy">
+        <figcaption><span class="when">Run 14 Dec 2026</span>NMOS output family (V<sub>GS</sub> = 1 to 4 V).</figcaption>
+      </figure>
+      <figure>
+        <img src="img/ucb180_locos_pmos_idvd.png" alt="UCB CMOS180 LOCOS PMOS ID-VD family" loading="lazy">
+        <figcaption><span class="when">Run 14 Dec 2026</span>PMOS output family (V<sub>GS</sub> = −1 to −4 V).</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="alt">
   <div class="wrap">
     <p class="kicker">Get started</p>
     <h2>Try it</h2>
-    <p class="lead">Open TCAD runs on Linux, Windows (WSL2 or Docker), and macOS (Docker). The seven
-      examples open from the workbench's <b>Examples</b> menu.</p>
-<pre>git clone https://github.com/cnassar82/Open_TCAD.git
+    <p class="lead">Open TCAD runs on Linux, Windows 10/11 (native WSL2/WSLg installer or Docker), and macOS (Docker).
+      The nine shipped examples open from the workbench's <b>Examples</b> menu.</p>
+<pre># Linux (builds SUPREM-IV with OpenBLAS and Genius)
+git clone https://github.com/cnassar82/Open_TCAD.git
 cd Open_TCAD
-./install.sh --prefix "$HOME/open-tcad" --deps install   # builds SUPREM-IV and Genius
-~/open-tcad/bin/tcad-workbench                         # or use your applications menu</pre>
-    <p>See the <a href="manual/installation/">installation guide</a> for Docker and other options, then
+./install.sh --prefix "$HOME/open-tcad" --deps install
+~/open-tcad/bin/tcad-workbench
+
+# Windows 10/11 (PowerShell — installs into WSL2 with Start Menu shortcut)
+irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/release/v0.2/packaging/windows/install-wsl2.ps1 | iex
+
+# Docker (Linux, Windows, macOS — pre-built image from GHCR)
+docker pull ghcr.io/cnassar82/open-tcad:latest</pre>
+    <p>See the <a href="manual/installation/">installation guide</a> for Docker and WSL2 launchers, then
       <a href="manual/getting-started/">Getting started</a> and the <a href="manual/examples/">example flows</a>.</p>
   </div>
 </section>
