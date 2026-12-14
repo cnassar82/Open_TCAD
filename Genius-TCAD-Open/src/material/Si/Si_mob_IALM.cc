@@ -139,6 +139,8 @@ private:
   PetscScalar ALPHAC;       // carrier screening exponent
   PetscScalar GAMMAC;       // temperature exponent
   PetscScalar LCOUL;        // interface Coulomb spatial decay length
+  PetscScalar ACC_COUL;     // accumulation-layer weight for interface Coulomb scattering (0..1)
+  PetscScalar ACC_SR;       // accumulation-layer weight for surface-roughness scattering (0..1)
 
   // High-field parallel velocity saturation parameters
   PetscScalar BETAN;
@@ -213,6 +215,12 @@ private:
     ALPHAC     = 1.0;
     GAMMAC     = 1.0;
     LCOUL      = 3.0*nm;
+    // Accumulation-layer weights (majority-carrier side, Nd > Na for electrons / Na > Nd for holes):
+    // majority carriers sit deeper than an inversion layer, so interface Coulomb scattering is weighted
+    // to 0.25 (matching accumulation-mode SiOG PFET to -1.2 %) and inversion surface roughness is off.
+    // Pure inversion MOSFETs (UCB CMOS161, RIT Sub-CMOS) are unaffected.
+    ACC_COUL   = 0.25;
+    ACC_SR     = 0.0;
 
     BETAN   = 2.000000E+00;
     BETAP   = 1.000000E+00;
@@ -265,6 +273,8 @@ private:
     parameter_map.insert(para_item("ALPHAC",     PARA("ALPHAC",     "", "-", 1.0, &ALPHAC)) );
     parameter_map.insert(para_item("GAMMAC",     PARA("GAMMAC",     "", "-", 1.0, &GAMMAC)) );
     parameter_map.insert(para_item("LCOUL",      PARA("LCOUL",      "", "cm", cm, &LCOUL)) );
+    parameter_map.insert(para_item("ACC.COUL",   PARA("ACC.COUL",   "", "-", 1.0, &ACC_COUL)) );
+    parameter_map.insert(para_item("ACC.SR",     PARA("ACC.SR",     "", "-", 1.0, &ACC_SR)) );
     parameter_map.insert(para_item("BETAN",      PARA("BETAN",      "", "-", 1.0, &BETAN)) );
     parameter_map.insert(para_item("BETAP",      PARA("BETAP",      "", "-", 1.0, &BETAP)) );
     parameter_map.insert(para_item("VSATN0",     PARA("VSATN0",     "", "cm/s", cm/s, &VSATN0)) );
@@ -384,7 +394,8 @@ private:
     PetscScalar r = AN_LUC + FN_LUC*fabs(n+p)/std::pow(N_total,EXN9_LUC);
     if(r > 2.62) r = 2.62;
     PetscScalar mu_sr = DN_LUC*std::pow(ET/E1,-r);
-    return f*(1.0/mu_ac + 1.0/mu_sr);
+    PetscScalar w_sr = (ReadDopingNd() > ReadDopingNa()) ? ACC_SR : 1.0;
+    return f*(1.0/mu_ac + w_sr/mu_sr);
   }
   AutoDScalar ElecInvMobSurface(const AutoDScalar &p,const AutoDScalar &n,const AutoDScalar &Tl,const AutoDScalar &Et) const
   {
@@ -396,7 +407,8 @@ private:
     AutoDScalar r = AN_LUC + FN_LUC*fabs(n+p)/std::pow(N_total,EXN9_LUC);
     if(r > 2.62) r = 2.62;
     AutoDScalar mu_sr = DN_LUC*adtl::pow(ET/E1,-r);
-    return f*(1.0/mu_ac + 1.0/mu_sr);
+    PetscScalar w_sr = (ReadDopingNd() > ReadDopingNa()) ? ACC_SR : 1.0;
+    return f*(1.0/mu_ac + w_sr/mu_sr);
   }
 
   PetscScalar HoleInvMobSurface(const PetscScalar &p,const PetscScalar &n,const PetscScalar &Tl,const PetscScalar &Et) const
@@ -408,7 +420,8 @@ private:
     PetscScalar mu_ac = BP_LUC/ET + CP_LUC*std::pow(N_total,EXP4_LUC)*std::pow(Tl/T300,-KP_LUC)*std::pow(ET,PetscScalar(-1.0/3.0));
     PetscScalar r = AP_LUC + FP_LUC*fabs(n+p)/std::pow(N_total,EXP9_LUC);
     PetscScalar mu_sr = DP_LUC*std::pow(ET/E1,-r);
-    return f*(1.0/mu_ac + 1.0/mu_sr);
+    PetscScalar w_sr = (ReadDopingNa() > ReadDopingNd()) ? ACC_SR : 1.0;
+    return f*(1.0/mu_ac + w_sr/mu_sr);
   }
   AutoDScalar HoleInvMobSurface(const AutoDScalar &p,const AutoDScalar &n,const AutoDScalar &Tl,const AutoDScalar &Et) const
   {
@@ -419,7 +432,8 @@ private:
     AutoDScalar mu_ac = BP_LUC/ET + CP_LUC*std::pow(N_total,EXP4_LUC)*adtl::pow(Tl/T300,-KP_LUC)*adtl::pow(ET,PetscScalar(-1.0/3.0));
     AutoDScalar r = AP_LUC + FP_LUC*fabs(n+p)/std::pow(N_total,EXP9_LUC);
     AutoDScalar mu_sr = DP_LUC*adtl::pow(ET/E1,-r);
-    return f*(1.0/mu_ac + 1.0/mu_sr);
+    PetscScalar w_sr = (ReadDopingNa() > ReadDopingNd()) ? ACC_SR : 1.0;
+    return f*(1.0/mu_ac + w_sr/mu_sr);
   }
 
   //---------------------------------------------------------------------------
@@ -428,42 +442,50 @@ private:
   {
     PetscScalar nint = (NINT_N > 0.0) ? NINT_N : NINT;
     if(nint <= 0.0) return 0.0;
+    PetscScalar w = (ReadDopingNd() > ReadDopingNa()) ? ACC_COUL : 1.0;
+    if(w <= 0.0) return 0.0;
     PetscScalar f = SurfaceDecay(LCOUL);
     if(f <= 0.0) return 0.0;
     PetscScalar c = fabs(n) + fabs(p) + N1;
     PetscScalar scr = 1.0 + std::pow(c/CSCRN_COUL, ALPHAC);
-    return f * (nint / D1N_COUL) * std::pow(Tl/T300, -GAMMAC) / scr;
+    return w * f * (nint / D1N_COUL) * std::pow(Tl/T300, -GAMMAC) / scr;
   }
   AutoDScalar ElecInvMobCoulomb(const AutoDScalar &p,const AutoDScalar &n,const AutoDScalar &Tl) const
   {
     PetscScalar nint = (NINT_N > 0.0) ? NINT_N : NINT;
     if(nint <= 0.0) return AutoDScalar(0.0);
+    PetscScalar w = (ReadDopingNd() > ReadDopingNa()) ? ACC_COUL : 1.0;
+    if(w <= 0.0) return AutoDScalar(0.0);
     PetscScalar f = SurfaceDecay(LCOUL);
     if(f <= 0.0) return AutoDScalar(0.0);
     AutoDScalar c = fabs(n) + fabs(p) + N1;
     AutoDScalar scr = 1.0 + adtl::pow(c/CSCRN_COUL, ALPHAC);
-    return f * (nint / D1N_COUL) * adtl::pow(Tl/T300, -GAMMAC) / scr;
+    return w * f * (nint / D1N_COUL) * adtl::pow(Tl/T300, -GAMMAC) / scr;
   }
 
   PetscScalar HoleInvMobCoulomb(const PetscScalar &p,const PetscScalar &n,const PetscScalar &Tl) const
   {
     PetscScalar nint = (NINT_P > 0.0) ? NINT_P : NINT;
     if(nint <= 0.0) return 0.0;
+    PetscScalar w = (ReadDopingNa() > ReadDopingNd()) ? ACC_COUL : 1.0;
+    if(w <= 0.0) return 0.0;
     PetscScalar f = SurfaceDecay(LCOUL);
     if(f <= 0.0) return 0.0;
     PetscScalar c = fabs(n) + fabs(p) + N1;
     PetscScalar scr = 1.0 + std::pow(c/CSCRP_COUL, ALPHAC);
-    return f * (nint / D1P_COUL) * std::pow(Tl/T300, -GAMMAC) / scr;
+    return w * f * (nint / D1P_COUL) * std::pow(Tl/T300, -GAMMAC) / scr;
   }
   AutoDScalar HoleInvMobCoulomb(const AutoDScalar &p,const AutoDScalar &n,const AutoDScalar &Tl) const
   {
     PetscScalar nint = (NINT_P > 0.0) ? NINT_P : NINT;
     if(nint <= 0.0) return AutoDScalar(0.0);
+    PetscScalar w = (ReadDopingNa() > ReadDopingNd()) ? ACC_COUL : 1.0;
+    if(w <= 0.0) return AutoDScalar(0.0);
     PetscScalar f = SurfaceDecay(LCOUL);
     if(f <= 0.0) return AutoDScalar(0.0);
     AutoDScalar c = fabs(n) + fabs(p) + N1;
     AutoDScalar scr = 1.0 + adtl::pow(c/CSCRP_COUL, ALPHAC);
-    return f * (nint / D1P_COUL) * adtl::pow(Tl/T300, -GAMMAC) / scr;
+    return w * f * (nint / D1P_COUL) * adtl::pow(Tl/T300, -GAMMAC) / scr;
   }
 
 public:
