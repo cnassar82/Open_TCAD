@@ -265,7 +265,13 @@ class ReportRenderer:
             ax.set_aspect(max(stretch, 1.0), adjustable="box")
         axes[-1].set_xlabel("X (µm)")
         if artist is not None:
-            bar = figure.colorbar(artist, ax=list(axes), shrink=.92 if len(panels) == 1 else .8, aspect=22, pad=.015)
+            if len(panels) == 1:
+                # Wide single-panel cross-sections: horizontal colorbar below avoids a tall bar
+                # towering above and below a shallow device slice.
+                bar = figure.colorbar(artist, ax=list(axes), orientation="horizontal", location="bottom",
+                                      shrink=0.78, aspect=38, pad=0.04)
+            else:
+                bar = figure.colorbar(artist, ax=list(axes), shrink=0.8, aspect=22, pad=0.015)
             bar.set_label(panels[0][1]["label"], fontsize=8)
             bar.ax.tick_params(labelsize=7.5)
             if colours.ticks:

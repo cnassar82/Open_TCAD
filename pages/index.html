@@ -118,7 +118,7 @@
   <div class="wrap">
     <p class="kicker">Open-source process and device simulation</p>
     <h1>SUPREM is <span>back.</span></h1>
-    <p class="tag">Open TCAD revives Stanford's SUPREM-IV.GS, the open process simulator whose lineage runs through today's commercial tools, as a modern 2D process and device simulation suite.</p>
+    <p class="tag">Open TCAD revives Stanford's SUPREM-IV.GS (<em><b>S</b>tanford <b>U</b>niversity <b>PR</b>ocess <b>E</b>ngineering <b>M</b>odels</em>), the open process simulator whose lineage runs through today's commercial tools, as a modern 2D process and device simulation suite.</p>
     <p>Draw a transistor in a GDS layout, describe the fab's process once, and the workbench builds every device's
        cross-section with SUPREM, then solves its I–V and C–V curves with the Genius device simulator. We calibrate it
        on public process flows and measured wafer data, and publish every comparison, including the ones that don't match yet.</p>
@@ -140,7 +140,7 @@
   <div class="wrap">
     <p class="kicker">History</p>
     <h2>Fifty years of SUPREM</h2>
-    <p class="lead">SUPREM, the Stanford University PRocess Engineering Models program, is where process simulation
+    <p class="lead">SUPREM, the <b>S</b>tanford <b>U</b>niversity <b>PR</b>ocess <b>E</b>ngineering <b>M</b>odels program, is where process simulation
       began. Its models and ideas live on in the commercial tools. The open code itself stopped in the mid-1990s.</p>
     <ol class="timeline">
       <li><span class="year">1977</span> · <span class="what">SUPREM.</span> Stanford's Integrated Circuits Laboratory
@@ -214,8 +214,8 @@
   <div class="wrap">
     <p class="kicker">How it is built</p>
     <h2>Written with AI, checked against silicon</h2>
-    <p class="lead">Reviving a large 1990s C code base is a lot of work for one person. We do it with an AI coding
-      agent, Claude by Anthropic, as the main engineering help. The AI reads the old code, traces crashes, writes new
+    <p class="lead">Reviving a large 1990s C code base is a lot of work for one person. We do it with frontier AI models
+      as the main engineering help. The AI reads the old code, traces crashes, writes new
       code and tests, and runs the simulations.</p>
     <p>An AI can write code that runs and still gives the wrong physics. So every change has to pass the same test a
       process engineer would apply:</p>
@@ -271,7 +271,7 @@
       <figure>
         <img src="img/subcmos_nmos_cross_section.png" alt="Simulated RIT Sub-CMOS NMOS cross-section after metal 1, coloured by net doping" loading="lazy">
         <figcaption><span class="when">Run 13 Dec 2026</span>NMOS (L = 2 µm) after metal 1: n⁺ source/drain (red) in the p-well
-          (blue), 4 µm contact-to-gate spacing, LOCOS and spacer oxide (green, undoped) and aluminium (grey).</figcaption>
+          (blue), 4 µm contact-to-gate spacing, LOCOS and spacer oxide (light blue) and aluminium (grey).</figcaption>
       </figure>
       <figure>
         <img src="img/subcmos_pmos_cross_section.png" alt="Simulated RIT Sub-CMOS PMOS cross-section after metal 1, coloured by net doping" loading="lazy">
@@ -320,6 +320,31 @@
         VGS = 5 V, VDS = 4 V); VGS = 3 V stays within +5 to +11 %. Measured points start where RIT's traces are
         resolvable on the screen. The VGS = 1 V trace lies about a pixel above zero and is not shown.</figcaption>
     </figure>
+    <h3>Against the measured curves (PMOS, L/W = 2/4 µm, mis-processed V<sub>T</sub>-adjust lot)</h3>
+    <p>On the same John Galt test lot (p. 29), the PMOS threshold-adjust mask was made incorrectly so the wafer
+      missed its 2.6×10¹² cm⁻² PMOS V<sub>T</sub>-adjust implant (measured V<sub>T</sub> ≈ −2.0 V). Running the deck
+      without that implant reproduces the measured slope (g<sub>m,max</sub> = 0.95 against 0.90 mS/mm, +5.7 %) and
+      high-V<sub>G</sub> roll-over with the same bare-aluminium <code>contact_res=2000</code> Ω·µm per side; the
+      horizontal offset (V<sub>T,lin</sub> = −1.58 against −2.00 V) reflects the unknown exact implant/oxide state of
+      the mis-processed lot.</p>
+    <div class="figs2">
+      <figure>
+        <img src="img/subcmos_pmos_l2_idvg_lin.png" alt="PMOS ID-VG at VDS -0.1 V, linear axis: this work against the measured John Galt transistor" loading="lazy">
+        <figcaption><span class="when">Run 13 Dec 2026</span>PMOS transfer curve at VDS = −0.1 V (p. 29). The simulated
+          slope and curvature track the measurement closely, shifted by the lot's ΔVT.</figcaption>
+      </figure>
+      <figure>
+        <img src="img/subcmos_pmos_l2_idvg_log.png" alt="PMOS ID-VG at VDS -0.1 and -5 V, log axis: this work against the measured John Galt transistor" loading="lazy">
+        <figcaption><span class="when">Run 13 Dec 2026</span>PMOS transfer curves on a log axis (VDS = −0.1 and −4/−5 V,
+          p. 29): subthreshold swing 85 against 99 mV/dec.</figcaption>
+      </figure>
+    </div>
+    <figure>
+      <img src="img/subcmos_pmos_l2_idvd.png" alt="PMOS ID-VD family at VGS -2.5 to -5 V: this work against the measured John Galt transistor" loading="lazy">
+      <figcaption><span class="when">Run 13 Dec 2026</span>PMOS output family (p. 29, <code>contact_res=2000</code>
+        Ω·µm per side). At VGS = −5 V, VDS = −4 V the drive current is 37.2 against 33.0 µA/µm (+13 %, mostly from
+        the −1.58 vs −2.00 V threshold offset on the mis-processed lot).</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -357,6 +382,12 @@
         <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS output family, L = 0.4 µm. At
           VG = 2–4 V the simulation is within 6 % of the measurement (10 % high at VG = 4 V, VD = 4 V). At VG = 1 V,
           just above threshold, it is 20–25 % low: the simulated DIBL is weaker than measured (below).</figcaption>
+      </figure>
+      <figure>
+        <img src="img/ucb161_pmos_l04_idvd.png" alt="PMOS ID-VD family at VG -1 to -4 V: this work against measured" loading="lazy">
+        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>PMOS output family, L = 0.4 µm, W = 2.5 µm.
+          VG = −1 and −2 V follow the measurement closely; at VG = −3 and −4 V the simulated current sits 14–18 %
+          high (high-field PMOS saturation, noted under open items below).</figcaption>
       </figure>
     </div>
     <figure>
