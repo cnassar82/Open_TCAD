@@ -895,8 +895,23 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
         (SolverSpecify::VoronoiTruncation == SolverSpecify::VoronoiTruncationBoundary && is_elem_touch_boundary(elem)) ;
 
 
-    //the indepedent variable number, 3*n_nodes
-    adtl::AutoDScalar::numdir = 3*elem->n_nodes();
+    //the indepedent variable number, 3*n_nodes (+ insulator neighbor nodes if ESurface)
+    std::vector<unsigned int> insul_sides;
+    std::vector<SimulationRegion *> insul_regions;
+    const Elem * elem_insul = NULL;
+    SimulationRegion * region_insul = NULL;
+    if(highfield_mob && get_advanced_model()->ESurface && insulator_interface_elem)
+    {
+      elem_on_insulator_interface(elem, insul_sides, insul_regions);
+      genius_assert(!insul_sides.empty());
+      elem_insul = elem->neighbor(insul_sides[0]);
+      region_insul = insul_regions[0];
+      adtl::AutoDScalar::numdir = 3*elem->n_nodes() + 1*elem_insul->n_nodes();
+    }
+    else
+    {
+      adtl::AutoDScalar::numdir = 3*elem->n_nodes();
+    }
 
     //synchronize with material database
     mt->set_ad_num(adtl::AutoDScalar::numdir);
@@ -985,14 +1000,6 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
       // for elem on insulator interface, we will do special treatment to electrical field
       if(get_advanced_model()->ESurface && insulator_interface_elem)
       {
-        // get all the sides on insulator interface
-        std::vector<unsigned int> sides;
-        std::vector<SimulationRegion *> regions;
-        elem_on_insulator_interface(elem, sides, regions);
-        genius_assert(!sides.empty());
-        const Elem * elem_insul=elem->neighbor(sides[0]);
-        SimulationRegion * region_insul=regions[0];
-
         std::vector<AutoDScalar> psi_vertex_neighbor;
         for(unsigned int nd=0; nd<elem_insul->n_nodes(); ++nd)
         {
@@ -1004,9 +1011,6 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
 
         VectorValue<AutoDScalar> E_insul    = - elem_insul->gradient(psi_vertex_neighbor);
 
-        // we need more AD variable
-        adtl::AutoDScalar::numdir += 1*elem_insul->n_nodes();
-        mt->set_ad_num(adtl::AutoDScalar::numdir);
         for(unsigned int nd=0; nd<elem_insul->n_nodes(); ++nd)
         {
           const FVM_Node * fvm_node = elem_insul->get_fvm_node(nd);
@@ -1014,7 +1018,7 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
         }
 
         // interface normal, point to semiconductor side
-        Point _norm = - elem->outside_unit_normal(sides[0]);
+        Point _norm = - elem->outside_unit_normal(insul_sides[0]);
         // stupid code... we can not dot point with VectorValue<AutoDScalar> yet.
         VectorValue<AutoDScalar> norm(_norm(0), _norm(1), _norm(2));
 

@@ -43,8 +43,9 @@ def check(sign):
     meta = json.loads(cards.splitlines()[0][len(MARKER):])
     files = [c['file'] for c in meta['curves']]
     assert files == ['tr_vbs01.dat', 'tr_vbs02.dat', 'tr_vbs03.dat', 'tr_high.dat'], files
-    # the gate returns to its start before each further body level and before the DIBL sweep
-    assert cards.count('VScan=gate') == 1 + 3 + 3 and 'out.prefix=tr_high_ramp' in cards, cards
+    # the gate alternates direction across VBS curves (start->stop, stop->start, ...) and returns
+    # coarsely to start only if the last VBS curve ended at stop before ramping VDS for DIBL
+    assert cards.count('VScan=gate') == 3 + 1 + 1 and 'out.prefix=tr_return' in cards and 'out.prefix=tr_high_ramp' in cards, cards
     gamma, phi, vt0 = 0.5, 0.8, 0.6
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)

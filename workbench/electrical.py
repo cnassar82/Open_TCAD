@@ -127,20 +127,27 @@ def measurement_cards(kind, values):
             raise ValueError("The high VDS for DIBL must have the sign of the fixed VDS and differ from it.")
         sweep(drain, 0, bias, ramp, prefix + "_prebias")
         sweep(gate, 0, start, ramp, prefix + "_gate")
-        previous_body = 0.0
+        previous_body, gate_at = 0.0, start
         levels = body_levels or [None]
         for index, level in enumerate(levels, start=1):
             name = prefix if level is None else f"{prefix}_vbs{index:02}"
             if level is not None:
                 sweep(body, previous_body, level, ramp, name + "_body")
                 previous_body = level
-            sweep(gate, start, stop, step, name)
+            # Alternate gate sweep direction across VBS curves (start -> stop, stop -> start, ...)
+            # so no fine-step return sweep is wasted between body-bias levels.
+            target = stop if gate_at == start else start
+            sweep(gate, gate_at, target, step, name)
+            gate_at = target
             label = f"VDS = {fmt(bias)} V" + ("" if level is None else f", VBS = {fmt(level)} V")
             meta["curves"].append({"name": label, "file": name + ".dat", "role": "linear",
                                    **({} if level is None else {"vbs": level})})
-            if index < len(levels) or high is not None:
-                sweep(gate, stop, start, step, name + "_return")
         if high is not None:
+            if gate_at != start:
+                # Return to the off state in coarse steps before ramping VDS to high.
+                coarse = max(ramp, abs(stop - start) / 8.0)
+                sweep(gate, gate_at, start, coarse, prefix + "_return")
+                gate_at = start
             if body_levels:   # DIBL is measured at zero body bias
                 sweep(body, previous_body, 0, ramp, prefix + "_body_zero")
             sweep(drain, bias, high, ramp, prefix + "_high_ramp")

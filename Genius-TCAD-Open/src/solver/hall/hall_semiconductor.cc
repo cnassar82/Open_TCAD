@@ -856,6 +856,16 @@ void SemiconductorSimulationRegion::HALL_Jacobian(const VectorValue<PetscScalar>
         std::vector<SimulationRegion *> regions;
         elem_on_insulator_interface(elem, sides, regions);
 
+        const unsigned int old_numdir = adtl::AutoDScalar::numdir;
+        unsigned int max_insul_nodes = 0;
+        for(unsigned int ne=0; ne<sides.size(); ++ne)
+          max_insul_nodes = std::max(max_insul_nodes, elem->neighbor(sides[ne])->n_nodes());
+        adtl::AutoDScalar::numdir = old_numdir + max_insul_nodes;
+        mt->set_ad_num(adtl::AutoDScalar::numdir);
+        for(unsigned int c=0; c<3; ++c)
+          for(unsigned int k=old_numdir; k<adtl::AutoDScalar::numdir; ++k)
+            E(c).setADValue(k, 0.0);
+
         VectorValue<AutoDScalar> E_insul(0.0,0.0,0.0);
         const Elem * elem_insul;
         unsigned int side_insul;
@@ -885,7 +895,8 @@ void SemiconductorSimulationRegion::HALL_Jacobian(const VectorValue<PetscScalar>
         }
 
         // we need more AD variable
-        adtl::AutoDScalar::numdir += 1*elem_insul->n_nodes();
+        adtl::AutoDScalar::numdir = old_numdir + 1*elem_insul->n_nodes();
+        mt->set_ad_num(adtl::AutoDScalar::numdir);
         for(unsigned int nd=0; nd<elem_insul->n_nodes(); ++nd)
         {
           const FVM_Node * fvm_node = elem_insul->get_fvm_node(nd);

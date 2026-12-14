@@ -243,6 +243,9 @@ namespace adtl
     }
 
   private:
+    struct _Uninit {};
+    inline explicit AutoDScalar(_Uninit) {}
+
     // internal variables
 
     PetscScalar val;
@@ -252,41 +255,37 @@ namespace adtl
   /*******************************  ctors  ************************************/
   AutoDScalar::AutoDScalar(): val(0)
   {
-    memset(adval, 0, sizeof(PetscScalar)*ADTL_NUMBER_DIRECTIONS);
+    memset(adval, 0, sizeof(PetscScalar)*numdir);
   }
 
   AutoDScalar::AutoDScalar(const PetscScalar v) : val(v)
   {
-    memset(adval, 0, sizeof(PetscScalar)*ADTL_NUMBER_DIRECTIONS);
+    memset(adval, 0, sizeof(PetscScalar)*numdir);
   }
 
   AutoDScalar::AutoDScalar(const PetscScalar v, const PetscScalar * adv) : val(v)
   {
-    memset(adval, 0, sizeof(PetscScalar)*ADTL_NUMBER_DIRECTIONS);
-
     for (unsigned int _i=0; _i<numdir; ++_i)
       adval[_i]=adv[_i];
   }
 
   AutoDScalar::AutoDScalar(const PetscScalar v, const PetscScalar * adv, unsigned int n) : val(v)
   {
-    memset(adval, 0, sizeof(PetscScalar)*ADTL_NUMBER_DIRECTIONS);
-
     for (unsigned int _i=0; _i<n; ++_i)
       adval[_i]=adv[_i];
+    for (unsigned int _i=n; _i<numdir; ++_i)
+      adval[_i]=0.0;
   }
 
   AutoDScalar::AutoDScalar(const AutoDScalar& a) : val(a.val)
   {
-    memset(adval, 0, sizeof(PetscScalar)*ADTL_NUMBER_DIRECTIONS);
-
     for (unsigned int _i=0; _i<numdir; ++_i)
       adval[_i]=a.adval[_i];
   }
 
   AutoDScalar::AutoDScalar(const AutoDScalar& a, unsigned int *order, unsigned int n) : val(a.val)
   {
-    memset(adval, 0, sizeof(PetscScalar)*ADTL_NUMBER_DIRECTIONS);
+    memset(adval, 0, sizeof(PetscScalar)*numdir);
 
     for (unsigned int _i=0; _i<n; ++_i)
       adval[order[_i]]=a.adval[_i];
@@ -297,7 +296,7 @@ namespace adtl
   // sign
   const AutoDScalar AutoDScalar::operator - () const
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(_Uninit{});
     tmp.val=-val;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=-adval[_i];
@@ -317,7 +316,7 @@ namespace adtl
 
   const AutoDScalar AutoDScalar::operator + (const AutoDScalar& a) const
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(_Uninit{});
     tmp.val=val+a.val;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=adval[_i]+a.adval[_i];
@@ -337,7 +336,7 @@ namespace adtl
 
   const AutoDScalar AutoDScalar::operator - (const AutoDScalar& a) const
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(_Uninit{});
     tmp.val=val-a.val;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=adval[_i]-a.adval[_i];
@@ -346,7 +345,7 @@ namespace adtl
 
   const AutoDScalar operator - (const PetscScalar v, const AutoDScalar& a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=v-a.val;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=-a.adval[_i];
@@ -356,7 +355,7 @@ namespace adtl
   // multiplication
   const AutoDScalar AutoDScalar::operator * (const PetscScalar v) const
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(_Uninit{});
     tmp.val=val*v;
     for (unsigned int _i=0; _i<numdir; ++_i)
       tmp.adval[_i]=adval[_i]*v;
@@ -365,7 +364,7 @@ namespace adtl
 
   const AutoDScalar AutoDScalar::operator * (const AutoDScalar& a) const
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(_Uninit{});
     tmp.val=val*a.val;
     for (unsigned int _i=0; _i<numdir; ++_i)
       tmp.adval[_i]=adval[_i]*a.val+val*a.adval[_i];
@@ -374,7 +373,7 @@ namespace adtl
 
   const AutoDScalar operator * (const PetscScalar v, const AutoDScalar& a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=v*a.val;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=v*a.adval[_i];
@@ -384,7 +383,7 @@ namespace adtl
   // division
   const AutoDScalar AutoDScalar::operator / (const PetscScalar v) const
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(_Uninit{});
     PetscScalar t=1.0/v;
     tmp.val=val*t;
     for (unsigned int _i=0; _i<numdir; ++_i)
@@ -394,19 +393,23 @@ namespace adtl
 
   const AutoDScalar AutoDScalar::operator / (const AutoDScalar& a) const
   {
-    AutoDScalar tmp;
-    tmp.val=val/a.val;
+    AutoDScalar tmp(_Uninit{});
+    const PetscScalar inv = 1.0 / a.val;
+    tmp.val = val * inv;
+    const PetscScalar inv2 = inv * inv;
     for (unsigned int _i=0; _i<numdir; ++_i)
-      tmp.adval[_i]=(adval[_i]*a.val-val*a.adval[_i])/a.val/a.val;
+      tmp.adval[_i] = (adval[_i]*a.val - val*a.adval[_i]) * inv2;
     return tmp;
   }
 
   const AutoDScalar operator / (const PetscScalar v, const AutoDScalar& a)
   {
-    AutoDScalar tmp;
-    tmp.val=v/a.val;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
+    const PetscScalar inv = 1.0 / a.val;
+    tmp.val = v * inv;
+    const PetscScalar coeff = -tmp.val * inv;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
-      tmp.adval[_i]=(-v*a.adval[_i])/a.val/a.val;
+      tmp.adval[_i] = coeff * a.adval[_i];
     return tmp;
   }
 
@@ -444,19 +447,19 @@ namespace adtl
   // functions
   const AutoDScalar tan(const AutoDScalar& a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     PetscScalar tmp2;
     tmp.val=::tan(a.val);
     tmp2=::cos(a.val);
-    tmp2*=tmp2;
+    const PetscScalar inv = 1.0 / (tmp2 * tmp2);
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
-      tmp.adval[_i]=a.adval[_i]/tmp2;
+      tmp.adval[_i]=a.adval[_i]*inv;
     return tmp;
   }
 
   const AutoDScalar exp(const AutoDScalar &a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=::exp(a.val);
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=tmp.val*a.adval[_i];
@@ -465,26 +468,42 @@ namespace adtl
 
   const AutoDScalar log(const AutoDScalar &a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=::log(a.val);
-    for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
-      if (a.val>0 || (a.val==0 && a.adval[_i]>=0)) tmp.adval[_i]=a.adval[_i]/a.val;
-      else tmp.adval[_i]=std::numeric_limits<PetscScalar>::quiet_NaN();
+    if (a.val > 0)
+    {
+      const PetscScalar inv = 1.0 / a.val;
+      for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
+        tmp.adval[_i]=a.adval[_i]*inv;
+    }
+    else
+    {
+      for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
+        if (a.val==0 && a.adval[_i]>=0) tmp.adval[_i]=a.adval[_i]/a.val;
+        else tmp.adval[_i]=std::numeric_limits<PetscScalar>::quiet_NaN();
+    }
     return tmp;
   }
 
   const AutoDScalar sqrt(const AutoDScalar &a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=::sqrt(a.val);
-    for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
+    if (a.val > 0)
     {
-      if (a.val>0)
-        tmp.adval[_i]=0.5*a.adval[_i]/tmp.val;
-      else if (a.val==0 && a.adval[_i]==0)
-        tmp.adval[_i]=0;
-      else
-        tmp.adval[_i]=std::numeric_limits<PetscScalar>::quiet_NaN();
+      const PetscScalar inv = 0.5 / tmp.val;
+      for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
+        tmp.adval[_i]=a.adval[_i]*inv;
+    }
+    else
+    {
+      for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
+      {
+        if (a.val==0 && a.adval[_i]==0)
+          tmp.adval[_i]=0;
+        else
+          tmp.adval[_i]=std::numeric_limits<PetscScalar>::quiet_NaN();
+      }
     }
     return tmp;
   }
@@ -564,11 +583,12 @@ namespace adtl
 
   const AutoDScalar pow(const AutoDScalar &a, PetscScalar v)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=std::pow(a.val, v);
     PetscScalar tmp2;
-    if(v-1 < 0 && a.val==0.0) tmp2 = 0.0;
-    else tmp2=v*std::pow(a.val, v-1);
+    if(a.val != 0.0) tmp2 = v * tmp.val / a.val;
+    else if(v-1 < 0) tmp2 = 0.0;
+    else tmp2 = v * std::pow(a.val, v-1);
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=tmp2*a.adval[_i];
     return tmp;
@@ -576,9 +596,9 @@ namespace adtl
 
   const AutoDScalar pow(const AutoDScalar &a, const AutoDScalar &b)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=std::pow(a.val, b.val);
-    PetscScalar tmp2=b.val*std::pow(a.val, b.val-1);
+    PetscScalar tmp2 = (a.val != 0.0) ? (b.val * tmp.val / a.val) : (b.val * std::pow(a.val, b.val-1));
     PetscScalar tmp3=::log(a.val)*tmp.val;
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
       tmp.adval[_i]=tmp2*a.adval[_i]+tmp3*b.adval[_i];
@@ -587,7 +607,7 @@ namespace adtl
 
   const AutoDScalar pow(PetscScalar v, const AutoDScalar &a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=std::pow(v, a.val);
     PetscScalar tmp2=tmp.val*::log(v);
     for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
@@ -670,22 +690,17 @@ namespace adtl
 
   const AutoDScalar fabs (const AutoDScalar &a)
   {
-    AutoDScalar tmp;
+    AutoDScalar tmp(AutoDScalar::_Uninit{});
     tmp.val=::fabs(a.val);
-    int as=0;
-    if (a.val>0) as=1;
-    if (a.val<0) as=-1;
-    if (as!=0)
+    if (a.val>0)
       for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
-        tmp.adval[_i]=a.adval[_i]*as;
+        tmp.adval[_i]=a.adval[_i];
+    else if (a.val<0)
+      for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
+        tmp.adval[_i]=-a.adval[_i];
     else
       for (unsigned int _i=0; _i<AutoDScalar::numdir; ++_i)
-      {
-        as=0;
-        if (a.adval[_i]>0) as=1;
-        if (a.adval[_i]<0) as=-1;
-        tmp.adval[_i]=a.adval[_i]*as;
-      }
+        tmp.adval[_i]=a.adval[_i]>0 ? a.adval[_i] : (a.adval[_i]<0 ? -a.adval[_i] : 0.0);
     return tmp;
   }
 
@@ -982,9 +997,11 @@ namespace adtl
 
   void AutoDScalar::operator /= (const AutoDScalar& a)
   {
+    const PetscScalar inv = 1.0 / a.val;
+    const PetscScalar inv2 = inv * inv;
     for (unsigned int _i=0; _i<numdir; ++_i)
-      adval[_i]=(adval[_i]*a.val-val*a.adval[_i])/a.val/a.val;
-    val=val/a.val;
+      adval[_i]=(adval[_i]*a.val-val*a.adval[_i])*inv2;
+    val *= inv;
   }
 
   // not
