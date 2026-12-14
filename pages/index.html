@@ -436,11 +436,47 @@
   </div>
 </section>
 
-<section id="start">
+<section id="rit100">
+  <div class="wrap">
+    <p class="kicker">Example 3 · TCAD-to-TCAD comparison</p>
+    <h2>RIT 100 nm Advanced CMOS</h2>
+    <p class="lead">A 100 nm effective-channel-length dual-poly CMOS flow from C. Amareshbabu's 2014 RIT MS thesis:
+      retrograde wells, a 3 nm deposited oxynitride (<code>OxNi</code>, &epsilon;<sub>r</sub> = 6.5) gate dielectric,
+      250 nm nitride spacers, 4-quadrant symmetric extensions and S/D, a 1050 &deg;C spike anneal, and TiSi<sub>2</sub>
+      salicide. Fabricated wafers suffered excessive gate leakage through the 3 nm dielectric, so the comparison is
+      against RIT's Athena/Atlas simulation decks.</p>
+
+    <figure class="full">
+      <img src="img/cmos100_cross_section.png" alt="Simulated RIT 100 nm NMOS and PMOS cross-sections coloured by net doping" loading="lazy">
+      <figcaption>Finished 100 nm NMOS (top) and PMOS (bottom) cross-sections from one mask deck: dual-doped poly,
+        3 nm oxynitride, 250 nm nitride spacers, shallow extensions, TiSi<sub>2</sub> salicide, and Al contacts.</figcaption>
+    </figure>
+
+    <figure class="full">
+      <img src="img/cmos100_doping.png" alt="SUPREM-IV vs Athena retrograde well and channel doping profiles" loading="lazy">
+      <figcaption>SUPREM-IV well and retrograde channel doping profiles compared against Athena (thesis Figs. 39–40).</figcaption>
+    </figure>
+
+    <div class="grid">
+      <figure>
+        <img src="img/cmos100_nmos_dibl.png" alt="Simulated 100 nm NMOS log ID-VG at VD = 0.1 V and 1.2 V" loading="lazy">
+        <figcaption>100 nm NMOS subthreshold &amp; DIBL curves (V<sub>D</sub> = 0.1 and 1.2 V): V<sub>T</sub> = 0.457 / 0.541 V,
+          SS = 81.5 mV/dec, DIBL = 3.5 mV/V (thesis Atlas: 0.479 V, ~84 mV/dec, 10.3 mV/V).</figcaption>
+      </figure>
+      <figure>
+        <img src="img/cmos100_nmos_idvd.png" alt="Simulated 100 nm NMOS output family ID-VD" loading="lazy">
+        <figcaption>100 nm NMOS output family (V<sub>GS</sub> = 0.3 to 1.2 V). Full report:
+          <a href="manual/examples/rit_advcmos100.html">rit_advcmos100.html</a>.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="start" class="alt">
   <div class="wrap">
     <p class="kicker">Get started</p>
     <h2>Try it</h2>
-    <p class="lead">Open TCAD runs on Linux, or on any operating system through Docker in a web browser. The six
+    <p class="lead">Open TCAD runs on Linux, Windows (WSL2 or Docker), and macOS (Docker). The seven
       examples open from the workbench's <b>Examples</b> menu.</p>
 <pre>git clone https://github.com/cnassar82/Open_TCAD.git
 cd Open_TCAD

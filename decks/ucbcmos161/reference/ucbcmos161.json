@@ -2,7 +2,7 @@
  "sources": {
   "baseline": {
    "citation": "A. Horvath, S. Parsa, H.-Y. Wong, 0.35 µm CMOS process on six-inch wafers, Baseline Report IV, UCB/ERL M05/15 (2005) — baselinerptIV.pdf",
-   "file": "process_flows/UCB/baselinerptIV.pdf"
+   "file": "process_flows/UCB/cmos161/baselinerptIV.pdf"
   }
  },
  "methods": "Vt: linear extrapolation (autoprobe Vt module), |Vd| = 50 mV; K = muCox from Ids = K W/L (Vgs - Vt - Vds/2) Vds at max gm; gamma at |Vsb| = 1, 3 V with phiB = kT/q ln(Nwell/ni); SS: one decade read at |Vd| = 50 mV; leakage: Id at Vg = 0 on the |Vd| = 3.3 V curve; Xj and well depth from SRA; sheet resistances by 4-point probe during processing; mu_eff (EFFMOB) multiplied by 1.23 for the poly-depleted inversion Cox",

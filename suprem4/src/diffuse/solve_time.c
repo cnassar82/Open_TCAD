@@ -209,7 +209,19 @@ int cont;
     while ( t < time ) {
 
 	if ( (time - t) <= 1e-12 * (time > 1.0 ? time : 1.0) ) break;
-	if ( ramping && del_df > dt_ramp ) del_df = dt_ramp;
+	if ( ramping && ramp_dt > 0.0 ) {
+	    /* Temperature-adaptive ramp step: keep full resolution (ramp_dt) within 50 K
+	     * of the ramp peak where >90% of Arrhenius diffusion occurs, and relax the
+	     * step at lower temperatures where diffusivity is 4x-10000x smaller. */
+	    double t_now = (double)temp + dTdt * t;
+	    double t_peak = (temp > temp_end) ? (double)temp : (double)temp_end;
+	    double below = t_peak - t_now;
+	    double mult = 1.0;
+	    if ( below > 120.0 ) mult = oxidizing ? 2.0 : 5.0;
+	    else if ( below > 50.0 ) mult = 2.0;
+	    dt_ramp = (ramp_dt * mult) / fabs(dTdt);
+	    if ( del_df > dt_ramp ) del_df = dt_ramp;
+	}
 	if ( (t + del_df) > time) del_df = time - t;
 
 	if ( ramping ) {

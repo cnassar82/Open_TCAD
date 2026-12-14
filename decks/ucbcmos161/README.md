@@ -1,6 +1,6 @@
 # UCB CMOS 161 — 0.4–2.0 µm Measured CMOS Benchmark Flow
 
-Single mask-driven process deck based on `process_flows/UCB/baselinerptIV.pdf` (A. Horvath, S. Parsa, H.-Y. Wong, *0.35 µm CMOS process on six-inch wafers, Baseline Report IV*, UC Berkeley UCB/ERL M05/15, 2005; Appendix B run sheet and Appendix C mask set).
+Single mask-driven process deck based on `process_flows/UCB/cmos161/baselinerptIV.pdf` (A. Horvath, S. Parsa, H.-Y. Wong, *0.35 µm CMOS process on six-inch wafers, Baseline Report IV*, UC Berkeley UCB/ERL M05/15, 2005; Appendix B run sheet and Appendix C mask set).
 
 - **Technology:** Dual-well LOCOS CMOS calibrated against measured SRP doping profiles, quasi-static gate C–V, sheet resistances, and transistor $I_D$–$V_G$ / $I_D$–$V_D$ / $V_t(L)$ data (Table 8 and Figs. 6–18).
 - **Devices in `layout/devices.json`:** NMOS and PMOS transistors at $L = 2.0\,\mu\text{m}$, $1.0\,\mu\text{m}$, and $0.4\,\mu\text{m}$, plus the NMOS gate-capacitor (`nmos_cap`) and S/D monitor (`nmos_sd`, `pmos_sd`) columns — all rendered from the same `process.in`.

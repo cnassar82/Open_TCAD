@@ -1,6 +1,6 @@
 # Example Flows
 
-Open TCAD ships with **six mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **seven mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run entirely inside **Open TCAD Workbench**:
 
@@ -45,7 +45,7 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 ## 4. UCB CMOS 161 (0.35 µm Measured CMOS Benchmark)
 
 - **Deck:** `decks/ucbcmos161/process.in`; **Genius files:** `genius/<device>.inp` for each transistor (contact resistance, the body-effect potential `phi_b` and the VT criterion differ) and `genius/nmos_cap.inp` (C–V); the `*_sd` monitors are process-only
-- **Source:** `process_flows/UCB/baselinerptIV.pdf` (UCB/ERL M05/15, Appendix B run sheet & Appendix C masks)
+- **Source:** `process_flows/UCB/cmos161/baselinerptIV.pdf` (UCB/ERL M05/15, Appendix B run sheet & Appendix C masks)
 - **Devices:** NMOS and PMOS transistors at $L = 0.4, 1.0, 2.0\,\mu\text{m}$, the MOS gate capacitor (`nmos_cap`), and S/D monitor columns (`nmos_sd`, `pmos_sd`)
 - **Highlights:** Primary physical calibration benchmark comparing Open TCAD against **measured** SRP doping profiles, quasi-static gate $C$–$V$, sheet resistances, multi-$V_{BS}$ $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$ roll-off, and Table 8 parameters — alongside UCB's own TSUPREM-4 and MEDICI reference curves.
 - **Shipped HTML Report:** [UCB CMOS 161 Report](examples/ucbcmos161.html)
@@ -66,3 +66,11 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 - **Highlights:** Triple-diffused NPN with no buried layer or epitaxy: a 48 h N-well drive, boron-nitride and phosphorus planar solid sources (`diffuse … solid.sol`, `gas.conc=`), and a wet-O2 emitter drive. Compared against the thesis's **measured** sheet resistances, gain, Early voltage and BVCEO, the measured $I_C$–$V_{CE}$ family (Fig. 5.3) and $I_C$, $I_B$–$V_{BE}$, and the author's SUPREM-III profile.
 - **Status:** calibrated 2D fit (`Dvmm.0=175`, boron diffusivity 1.7×, `gas.conc=7.5e19`, `TAUN0=TAUP0=1.2e-6` s): gain 90–101 against the measured 83 ± 17, Early voltage −66 to −68 V against −73 ± 44 V, base sheet resistance 228 Ω/sq against 225 Ω/sq (pinch resistor 8.6 kΩ/sq vs. 23.4 kΩ/sq, emitter 5.6 vs. 7 Ω/sq; see `decks/rit_npn1991/README.md`).
 - **Shipped HTML Report:** [RIT 1991 NPN Report](examples/rit_npn1991.html)
+
+## 7. RIT 100 nm Advanced CMOS (Retrograde-Well Oxynitride CMOS)
+
+- **Deck:** `decks/rit_advcmos100/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` ($V_{DD} = 1.2\text{ V}$, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$)
+- **Source:** C. K. Amareshbabu, *Modeling, Simulation and Fabrication of 100 nm ($L_{\text{eff}}$) High Performance CMOS Devices*, M.S. thesis, RIT (2014) and companion RIT Athena/Atlas slides
+- **Devices:** `nmos`, `pmos` ($L_{\text{poly}} = 125\text{ nm}$, default) and long-channel `nmos_l1`, `pmos_l1` ($1.0\,\mu\text{m}$)
+- **Highlights:** Retrograde wells, 3 nm deposited oxynitride (`OxNi`, $\epsilon_r = 6.5$ in Genius) gate dielectric, 250 nm nitride spacers, 4-quadrant symmetric (`mult.rot=4`) As/BF₂ extensions and S/D, 1050 °C spike anneal, and titanium salicide. Compares SUPREM-IV retrograde channel profiles and Genius electrical metrics ($V_T$, $SS$, DIBL, $I_{\text{off}}$) against RIT's Athena/Atlas decks.
+- **Shipped HTML Report:** [RIT 100 nm Advanced CMOS Report](examples/rit_advcmos100.html)

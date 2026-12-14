@@ -1,5 +1,5 @@
 # UCB 0.35 um CMOS baseline run CMOS161 (UCB/ERL M05/15): one deck for every device.
-# Source: process_flows/UCB/baselinerptIV.pdf, App. B run sheet; masks from the App. C TSUPREM4 deck.
+# Source: process_flows/UCB/cmos161/baselinerptIV.pdf, App. B run sheet; masks from the App. C TSUPREM4 deck.
 # 0.4 um drawn gate (Table 8 devices W/L = 2.5/0.4); split group wafers 1-3.
 #| # UCB CMOS161 (0.35 µm CMOS baseline, 2005)
 #| Process and device simulation of UC Berkeley's 0.35 µm twin-well CMOS baseline run CMOS161
@@ -357,9 +357,9 @@ structure outfile=silicide.str
 #| @curve cv device=nmos_cap scale=linear abs=none ref=reference/ucbcmos161.json#cv_measured,cv_qmcv_fit ylabel="C (fF/µm²)" title="NMOS gate C-V"
 #|
 #| ## Transistor characteristics
-#| @pdfpage process_flows/UCB/baselinerptIV.pdf 24 crop=0.05,0.03,0.95,0.42 title="Report Fig. 12, measured and UCB MEDICI (p. 24)"
+#| @pdfpage process_flows/UCB/cmos161/baselinerptIV.pdf 24 crop=0.05,0.03,0.95,0.42 title="Report Fig. 12, measured and UCB MEDICI (p. 24)"
 #| @curve transfer device=nmos_l04 scale=log abs=y width=2.5 ref=reference/ucbcmos161.json#nmos_idvg_measured_vd0.05,nmos_idvg_measured_vd3.3,nmos_idvg_medici_vd0.05,nmos_idvg_medici_vd3.3 title="Fig. 12: NMOS ID–VG at VD = 0.05 and 3.3 V (VBS = 0 … −3 V)"
-#| @pdfpage process_flows/UCB/baselinerptIV.pdf 23 crop=0.05,0.03,0.95,0.45 title="Report Fig. 11, measured and UCB MEDICI (p. 23)"
+#| @pdfpage process_flows/UCB/cmos161/baselinerptIV.pdf 23 crop=0.05,0.03,0.95,0.45 title="Report Fig. 11, measured and UCB MEDICI (p. 23)"
 #| @curve transfer device=pmos_l04 scale=log abs=xy width=2.5 ref=reference/ucbcmos161.json#pmos_idvg_measured_vd0.05,pmos_idvg_measured_vd3.3,pmos_idvg_medici_vd0.05,pmos_idvg_medici_vd3.3 title="Fig. 11: PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
 #| @curve transfer device=nmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#nmos_body_vbs0,nmos_body_vbs1,nmos_body_vbs2,nmos_body_vbs3 title="Fig. 15: NMOS linear ID–VG at VBS = 0, −1, −2, −3 V"
 #| @curve transfer device=pmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 15: PMOS linear ID–VG at VBS = 0, 1, 2, 3 V"
