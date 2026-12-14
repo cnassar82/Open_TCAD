@@ -23,6 +23,7 @@ SUPREM_MATERIAL_TO_TIF = {
     2: "Nit",
     3: "Si",
     4: "Elec",
+    5: "Ox",      # OxNi (oxynitride): exported as Ox; contact_export sets its permittivity PMI
     6: "Elec",
     9: "Elec",    # Ti (normally stripped before export)
     10: "Elec",   # TiSi2: merged into the Al / poly electrode it touches (workbench/contact_export.py)

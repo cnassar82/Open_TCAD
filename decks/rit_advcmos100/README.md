@@ -1,23 +1,22 @@
 # RIT 100 nm Advanced CMOS
 
-Single mask-driven process deck for the 100 nm NMOS and PMOS of RIT's Athena/Atlas simulation study (L. Fuller, C. Amareshbabu, S. Parikh, RIT 2014; `process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf`). The furnace steps the slides name by recipe run as RIT's Bruce furnace recipes (`process_flows/RIT/other/Bruce_Furnace.pdf`) do in the Advanced CMOS 2014 flow.
+Single mask-driven process deck for the 100 nm effective-channel-length NMOS and PMOS of RIT's Athena/Atlas simulation study: C. K. Amareshbabu, *Modeling, Simulation and Fabrication of 100 nm ($L_{\text{eff}}$) High Performance CMOS Devices* (RIT MS Thesis, 2014; `process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf`) and the companion slide deck (`RIT_100nm_AdvCmosProcessSimulation.pdf`).
 
-- **Technology:** retrograde wells, 3 nm gate dielectric, 200 nm poly with a 125 nm mask length (100 nm after the poly re-oxidation), As/BF2 extensions, 150 nm nitride spacers, P/BF2 source/drain, a spike anneal, titanium salicide, TEOS and aluminum. There is no field oxide: the slides simulate each transistor alone.
+- **Technology:** 430 Å pad oxide, retrograde wells (P-well B 7e13 / 1e14, N-well P 2e13 / 7e13), 3 nm deposited oxynitride (`OxNi`, $\epsilon_r = 6.5$ in Genius) gate dielectric + 900 °C N₂ anneal, 250 nm poly gate (125 nm drawn mask length), 250 Å deposited re-oxidation oxide + 15 min 1000 °C N₂ anneal, 4-quadrant symmetric (`mult.rot=4`) As/BF₂ extensions, 250 nm nitride spacers, P/BF₂ source/drain, 1050 °C spike anneal, titanium salicide, 300 nm TEOS, and 300 nm aluminum.
 - **Devices in `layout/devices.json`:** `nmos`, `pmos` (125 nm drawn poly) and the long-channel `nmos_l1`, `pmos_l1` (1 µm). The defaults are `nmos` and `pmos`.
-- **Reference data (`reference/rit_advcmos100.json`):** the slides' Athena net-doping cuts and Atlas curves (ID–VG, the DIBL pair, the output families), digitized from the slide images, and their VT, DIBL, subthreshold slope, drive current and junction depths. All of it is RIT simulation, not measurement.
+- **Reference data (`reference/rit_advcmos100.json`):** RIT's Athena net-doping cuts (well drive-in, retrograde well) and Atlas electrical metrics. All reference data are RIT TCAD simulations (fabricated wafers suffered excessive gate leakage through the 3 nm dielectric).
 
 ## How to run in Open TCAD Workbench
 
 1. Choose **Examples → RIT 100 nm Advanced CMOS**: `process.in` opens with `nmos` and `pmos` selected.
 2. Click **Run** (`F5`): each device runs the SUPREM-IV process and the Genius tests of `genius/<nmos|pmos>.inp`.
-3. Open **Report → Build project report (all devices)** for the HTML report.
+3. Open **Report → Build project report (all devices)** for the HTML report (pre-built copy at `docs/examples/rit_advcmos100.html`).
 
-## Key assumptions
+## Model notes
 
-- **Drain biases of the reference curves:** not stated on the slides; taken as |VD| = 0.1 V (VT and low-VD DIBL curves) and 1.5 V (high-VD DIBL curves).
-- **Gate dielectric:** 3 nm of deposited oxide (the slides' Athena model deposits oxynitride).
-- **Re-oxidation:** recipe 252 with a 15 min dry soak at 1000 °C, which grows the slides' 250 Å on silicon.
-- **Implants:** dual Pearson at 7° tilt and 30° rotation; the slides used Monte Carlo.
+- **Gate dielectric (`OxNi`):** SUPREM-IV deposits 30 Å of `oxynitride` (`OxNi`, `mat_id = 5`); the Genius exporter automatically assigns relative permittivity $\epsilon_r = 6.5$ to `OxNi` regions while keeping SiO₂ films at $\epsilon_r = 3.9$.
+- **Symmetric self-aligned implants:** Extensions and source/drain use `dualpearson angle=7 rotation=30 mult.rot=4` so the 250 nm poly gate does not shadow the source side, matching Athena's mirrored half-cell.
+- **Electrical setup:** Genius `IALM` mobility, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$ (classical DDML1, $V_{DD} = 1.2\text{ V}$), matching the thesis Atlas setup.
 
 ## Files
 

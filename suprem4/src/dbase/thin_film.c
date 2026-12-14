@@ -210,7 +210,7 @@ static int thin_film_children_valid_one(int e,const float *c)
 
 static int thin_film_round(int layers)
 {
-    int *index=NULL,count=0,i,j,k,e,c,classes[TF_CLASSES],nclass=0,pass=0,splits=0,refused=0;
+    int *index=NULL,count=0,nn_orig=nn,i,j,k,e,c,classes[TF_CLASSES],nclass=0,pass=0,splits=0,refused=0;
     int nseg=0,levels_m=(3*layers+1)/2;
     double max_thick=thin_film_max_thick_cm();
     struct tf_segment *seg=NULL;
@@ -275,7 +275,7 @@ static int thin_film_round(int layers)
             double ax,ay,bx,by;
             if(!thin_film_interior(e))continue;
             a=nd_edg(e,0);b=nd_edg(e,1);
-            if(index[a]<0 || index[b]<0)continue;
+            if(a<0 || b<0 || a>=nn_orig || b>=nn_orig || index[a]<0 || index[b]<0)continue;
             /* Parametric positions (from a) of all level crossings. */
             nlev=0;
             for(c=0;c<TF_CLASSES;c++) {

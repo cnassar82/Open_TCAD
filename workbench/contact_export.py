@@ -198,6 +198,7 @@ def tif_region_names(tif):
 
 
 TRAP_LEVELS = 12   # 0.1 eV apart over the Si gap, the midgap at the boundary between them
+OXYNITRIDE_PERMITTIVITY = 6.5   # relative permittivity of SUPREM OxNi (mat_id=5) in Genius SiO2 PMI
 
 
 def trap_lines(region, interfaces, dit):
@@ -219,12 +220,14 @@ def trap_lines(region, interfaces, dit):
     return lines
 
 
-def write_model_deck(deck, tif, triangles, contacts, models):
+def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
     """the equilibrium deck with the chosen models (Genius interface IDs are the sorted region names)"""
     models.check()
     names = tif_region_names(tif)
     silicon = [name for material, name in names.values() if material == "Si"]
     poly = [name for material, name in names.values() if material == "PolySi"]
+    oxynitrides = [names[idx][1] for idx, reg in (regions or {}).items()
+                   if reg.mat_id == 5 and idx in names]
     # every Si/PolySi - Ox/Nit interface (2026-12-02, audit G5); contact_mesh gives dense region ids,
     # so the TIF indices are the triangle region ids
     interfaces = insulator_interfaces(triangles, names)
@@ -244,6 +247,8 @@ def write_model_deck(deck, tif, triangles, contacts, models):
             lines.append(f"BOUNDARY Type={contact.genius_type} ID={contact.name} Res=0 Cap=0 Ind=0")
     # unconditional, QF=0 included (Genius would otherwise apply +1e10) (2026-12-02, audit G5)
     lines += [f"BOUNDARY Type=InsulatorInterface ID={name} QF={models.qf:g}" for name in interfaces]
+    for region in oxynitrides:
+        lines.append(f"PMI Region={region} Type=Basic real<PERMITTI>={OXYNITRIDE_PERMITTIVITY:g}")
     for region in silicon:
         if models.mobility != "Genius default":
             lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
@@ -278,7 +283,7 @@ def export_device(destination, source, nodes, triangles, regions, codes, rows, c
         if models is None:
             write_deck(deck, tif, contacts)
         else:
-            write_model_deck(deck, tif, triangles, contacts, models)
+            write_model_deck(deck, tif, triangles, contacts, models, regions=regions)
     except (OSError, ValueError, RuntimeError):
         shutil.rmtree(folder)
         raise
