@@ -1,0 +1,93 @@
+{
+  "gds": "ucbcmos180.gds",
+  "layers": {
+    "NWELL": "1/0",
+    "PWELL": "2/0",
+    "ACTIVE": "3/0",
+    "POLY": "4/0",
+    "NLDD": "5/0",
+    "PLDD": "6/0",
+    "NSELECT": "7/0",
+    "PSELECT": "8/0",
+    "CONTACT": "9/0",
+    "PFIELD": "11/0"
+  },
+  "default_devices": [
+    "nmos_l03",
+    "pmos_l03"
+  ],
+  "devices": {
+    "nmos_l03": {
+      "cell": "NMOS_L03",
+      "cut": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          8.5,
+          0.0
+        ]
+      ],
+      "description": "NMOS, W/L = 2.5/0.3 um",
+      "type": "nmos",
+      "gate_length_um": 0.3,
+      "width_um": 2.5,
+      "genius": "nmos.inp"
+    },
+    "pmos_l03": {
+      "cell": "PMOS_L03",
+      "cut": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          8.5,
+          0.0
+        ]
+      ],
+      "description": "PMOS, W/L = 2.5/0.3 um",
+      "type": "pmos",
+      "gate_length_um": 0.3,
+      "width_um": 2.5,
+      "genius": "pmos.inp"
+    },
+    "nmos_l1": {
+      "cell": "NMOS_L1",
+      "cut": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          9.2,
+          0.0
+        ]
+      ],
+      "description": "NMOS, W/L = 2.5/1 um",
+      "type": "nmos",
+      "gate_length_um": 1.0,
+      "width_um": 2.5,
+      "genius": "nmos.inp"
+    },
+    "pmos_l1": {
+      "cell": "PMOS_L1",
+      "cut": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          9.2,
+          0.0
+        ]
+      ],
+      "description": "PMOS, W/L = 2.5/1 um",
+      "type": "pmos",
+      "gate_length_um": 1.0,
+      "width_um": 2.5,
+      "genius": "pmos.inp"
+    }
+  }
+}

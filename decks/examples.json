@@ -7,6 +7,8 @@
   "rit_advcmos100",
   "rit_npn1991",
   "rit_siog_tft",
-  "ucbcmos161"
+  "ucbcmos161",
+  "ucbcmos180",
+  "ucbcmos180_sti"
  ]
 }

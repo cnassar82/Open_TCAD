@@ -1,0 +1,10 @@
+# Genius input for UCB CMOS180 NMOS (universal v0.15 IALM calibration, Table 6 Rc = 1.15 ohm on W=2.5 um -> 3 ohm um).
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=3
+
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=GateContact  ID=gate WorkFunction=4.17
+CONTACT Type=OhmicContact ID=source
+CONTACT Type=OhmicContact ID=body Label=backside
+
+test transfer vds=0.05 vds.high=3.3 vgs.stop=3.3 vbs=0,-1,-2,-3 body=body phi_b=0.357 criterion=1e-7 vgs.step=0.05 ramp=0.1
+test output vgs=1,2,3,4 vds.stop=4.0 vds.step=0.1 ramp=0.1

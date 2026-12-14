@@ -1,0 +1,21 @@
+{
+  "sources": {
+    "eecs2008": {
+      "citation": "L. Petho, A. Pongracz, 0.35 um CMOS Process on Six-Inch Wafers, Baseline Report VI (CMOS180), UCB/EECS-2008-168, UC Berkeley, Dec. 2008",
+      "file": "process_flows/UCB/cmos180/EECS-2008-168.pdf"
+    }
+  },
+  "items": [
+    {"id": "tox_um", "kind": "scalar", "provenance": "measured", "label": "Gate oxide thickness (Table 6, Sopra ellipsometer)", "value": 0.0077, "unit": "um", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "nmos_vt_V", "kind": "scalar", "provenance": "measured", "label": "NMOS VT, L=0.3 um, W=2.5 um (Table 6)", "value": 0.54, "unit": "V", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "pmos_vt_V", "kind": "scalar", "provenance": "measured", "label": "PMOS VT, L=0.3 um, W=2.5 um (Table 6)", "value": -0.55, "unit": "V", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "nmos_ss_mV_dec", "kind": "scalar", "provenance": "measured", "label": "NMOS subthreshold slope (Table 6)", "value": 79.0, "unit": "mV/dec", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "pmos_ss_mV_dec", "kind": "scalar", "provenance": "measured", "label": "PMOS subthreshold slope (Table 6)", "value": 85.0, "unit": "mV/dec", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "nmos_rs_sd_ohm_sq", "kind": "scalar", "provenance": "measured", "label": "NMOS S/D sheet resistance (Table 6)", "value": 52.0, "unit": "ohm/sq", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "pmos_rs_sd_ohm_sq", "kind": "scalar", "provenance": "measured", "label": "PMOS S/D sheet resistance (Table 6)", "value": 64.0, "unit": "ohm/sq", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "nmos_xj_um", "kind": "scalar", "provenance": "measured", "label": "NMOS S/D junction depth (Table 6, SRA)", "value": 0.24, "unit": "um", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "pmos_xj_um", "kind": "scalar", "provenance": "measured", "label": "PMOS S/D junction depth (Table 6, SRA)", "value": 0.23, "unit": "um", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "nmos_gamma1", "kind": "scalar", "provenance": "measured", "label": "NMOS body effect gamma1 at |Vsb|=1 V (Table 6)", "value": 0.18, "unit": "V^0.5", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}},
+    {"id": "pmos_gamma1", "kind": "scalar", "provenance": "measured", "label": "PMOS body effect gamma1 at |Vsb|=1 V (Table 6)", "value": -0.14, "unit": "V^0.5", "source": {"pdf": "eecs2008", "page": 20, "figure": "Table 6"}}
+  ]
+}

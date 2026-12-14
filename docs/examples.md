@@ -1,6 +1,6 @@
 # Example Flows
 
-Open TCAD ships with **seven mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **nine mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run entirely inside **Open TCAD Workbench**:
 
@@ -74,3 +74,19 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 - **Devices:** `nmos`, `pmos` ($L_{\text{poly}} = 125\text{ nm}$, default) and long-channel `nmos_l1`, `pmos_l1` ($1.0\,\mu\text{m}$)
 - **Highlights:** Retrograde wells, 3 nm deposited oxynitride (`OxNi`, $\epsilon_r = 6.5$ in Genius) gate dielectric, 250 nm nitride spacers, 4-quadrant symmetric (`mult.rot=4`) As/BF₂ extensions and S/D, 1050 °C spike anneal, and titanium salicide. Compares SUPREM-IV retrograde channel profiles and Genius electrical metrics ($V_T$, $SS$, DIBL, $I_{\text{off}}$) against RIT's Athena/Atlas decks.
 - **Shipped HTML Report:** [RIT 100 nm Advanced CMOS Report](examples/rit_advcmos100.html)
+
+## 8. UCB CMOS180 (0.35 µm LOCOS Baseline)
+
+- **Deck:** `decks/ucbcmos180/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (`IALM`, `vandort=on`, `poly_depletion=on`)
+- **Source:** L. Petho, A. Pongracz, *0.35 µm CMOS Process on Six-Inch Wafers, Baseline Report VI (CMOS180)*, UCB/EECS-2008-168 (Dec. 2008)
+- **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default — matching Table 6 & Figs. 5–8), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
+- **Highlights:** Twin-well, dual-poly, Ti-silicided LOCOS CMOS flow validated against Table 6 measured silicon ($t_{\text{ox}} = 7.7\text{ nm}$, NMOS $V_T = +0.559\text{ V}$ vs. `+0.54 V` measured, $I_D(1\text{ V}, 0.05\text{ V}) = 14.2\,\mu\text{A}$ vs. `~14 µA`).
+- **Shipped HTML Report:** [UCB CMOS180 LOCOS Report](examples/ucbcmos180.html)
+
+## 9. UCB CMOS180 STI (Shallow Trench Isolation Split)
+
+- **Deck:** `decks/ucbcmos180_sti/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
+- **Source:** UCB/EECS-2008-168, Section 2.2, Table 1, and Appendix B STI split
+- **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
+- **Highlights:** Replaces LOCOS with `1.5 µm` deep dry Si trenches, `250 Å` thermal liner oxidation, `2.0 µm` TEOS fill, and native nitride-stop CMP (`etch nitride cmp`), with Table 1's shallower STI wells and adjusted NMOS $V_T$ implant ($V_T = +0.577\text{ V} / -0.603\text{ V}$, $SS = 84.5 / 85.8\text{ mV/dec}$).
+- **Shipped HTML Report:** [UCB CMOS180 STI Report](examples/ucbcmos180_sti.html)
