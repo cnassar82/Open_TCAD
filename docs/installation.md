@@ -2,26 +2,33 @@
 
 Open TCAD is centered on the **Open TCAD Workbench** (`tcad-workbench`). Choose one of the three installation paths below.
 
-## Option 1: Docker (Any OS, Browser GUI)
+## Option 1: Docker (Any OS, Pre-built Image, Browser GUI)
 
-Build and launch the container:
+Run the pre-built image from GitHub Container Registry (no compilation needed):
 
 ```bash
-docker build -t open-tcad:0.1 .
-docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
+docker run --rm -p 6080:6080 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open-tcad:latest
 ```
 
-Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser to use the workbench with no local X server required.
+Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser (or double-click `packaging/windows/run-docker.bat` on Windows / `packaging/macos/run-docker.command` on macOS). To build locally instead, run `docker build -t open-tcad:latest .`.
 
 On Linux, you can forward your native X11 display instead:
 
 ```bash
 xhost +local:docker
 docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-    -v "$PWD:/work" open-tcad:0.1
+    -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
 ```
 
-## Option 2: Automated Source Install (`install.sh`)
+## Option 2: Windows 10/11 via WSL2 + WSLg (Native Desktop Windows)
+
+On Windows 10/11, run the PowerShell installer to set up Open TCAD inside WSL2 and add **Open TCAD Workbench** shortcuts to your Desktop and Start Menu (WSLg renders the workbench as native Windows windows at full CPU speed):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1
+```
+
+## Option 3: Automated Linux Source Install (`install.sh`)
 
 Supported distributions: **Ubuntu 24.04 / 26.04**, **Debian 12+**, and **Fedora 41+**.
 
@@ -53,9 +60,9 @@ Start the workbench from your application menu (**Open TCAD Workbench**) or via:
 | `--no-desktop` | Skip installing `~/.local/share/applications/open-tcad.desktop` |
 | `--no-selftest` | Skip the post-install check |
 
-## Option 3: Manual Build
+## Option 4: Manual Build
 
-See [INSTALL.md](https://github.com/cnassar82/Open_TCAD/blob/release/v0.15/INSTALL.md) in the repository root for the exact per-distribution package lists and step-by-step manual build commands.
+See [INSTALL.md](https://github.com/cnassar82/Open_TCAD/blob/main/INSTALL.md) in the repository root for the exact per-distribution package lists (including `libopenblas-dev` / `openblas-devel`) and step-by-step manual build commands.
 
 ## Troubleshooting Installation
 

@@ -11,6 +11,7 @@ workbench and suprem4/bin/suprem4) runs build/latest.
     python3 tools/build_native64.py --legacy     # the pre-core configuration (no core, legacy solvers)
 """
 import argparse
+import ctypes.util
 import datetime
 import hashlib
 import json
@@ -96,6 +97,8 @@ def main():
     libraries = ["-lamd"] if args.ordering == "amd" else []
     if args.fe_solver == "umfpack":
         libraries += ["-lumfpack"]
+        if ctypes.util.find_library("openblas"):
+            libraries += ["-lopenblas"]
     libraries += ["-lgomp"]
     offset_commands = []
     if args.domain_offset:

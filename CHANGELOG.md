@@ -2,7 +2,11 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
-## [Unreleased]
+## [Unreleased] (v0.2)
+
+- **OpenBLAS & passive OpenMP for SUPREM-IV:** `build_native64.py` links `-lopenblas` when available, `install.sh` and `Dockerfile` install `libopenblas-dev` / `openblas-devel`, and the SUPREM-IV launchers and workbench runner default to `OMP_WAIT_POLICY=passive` and `OPENBLAS_NUM_THREADS=1` (eliminating idle OpenMP spin-wait and replacing reference netlib BLAS in UMFPACK).
+- **Pre-built Docker image & launchers:** GitHub Actions workflow (`.github/workflows/docker.yml`) publishes `ghcr.io/cnassar82/open-tcad:latest`, with double-click launchers for Windows (`packaging/windows/run-docker.bat`) and macOS (`packaging/macos/run-docker.command`).
+- **Windows 10/11 WSL2 + WSLg installer:** `packaging/windows/install-wsl2.ps1` sets up Open TCAD inside WSL2 Ubuntu and creates native Windows Desktop and Start Menu shortcuts for the Workbench.
 
 ## [0.15.0] — 2026-12-11
 

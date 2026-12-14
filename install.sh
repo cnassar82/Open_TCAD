@@ -50,12 +50,12 @@ fail() { printf '\nInstallation stopped: %s\n' "$*" >&2; exit 1; }
 case "${ID:-} ${ID_LIKE:-}" in
     *debian*|*ubuntu*)
         PM="sudo apt-get install -y"
-        PKGS="build-essential gfortran cmake flex bison libsuitesparse-dev python3 python3-venv python3-tk
+        PKGS="build-essential gfortran cmake flex bison libsuitesparse-dev libopenblas-dev python3 python3-venv python3-tk
               python3-dev libopenmpi-dev openmpi-bin libpetsc-real-dev libcgns-dev libhdf5-openmpi-dev
               poppler-utils xdg-utils" ;;
     *fedora*|*rhel*)
         PM="sudo dnf install -y"
-        PKGS="gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel python3 python3-tkinter
+        PKGS="gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel openblas-devel python3 python3-tkinter
               python3-devel openmpi-devel petsc-openmpi-devel cgnslib-devel hdf5-openmpi-devel poppler-utils
               xdg-utils" ;;
     *) PM=""; PKGS="" ;;
@@ -147,7 +147,10 @@ SUP4MODELRC="$root/data/modelrc"
 SUP4IMPDATA="$root/data/sup4gs.imp"; IMPFILE=$SUP4IMPDATA
 DAMFILE="$root/data/sup4gs.dam"
 SUP4MANDIR="$root/help"
+OMP_WAIT_POLICY=${OMP_WAIT_POLICY:-passive}
+OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-1}
 export SUPREM4_HOME SUP4KEYFILE KEYFILE SUP4MODELRC SUP4IMPDATA IMPFILE DAMFILE SUP4MANDIR
+export OMP_WAIT_POLICY OPENBLAS_NUM_THREADS
 exec "$root/bin/suprem4" "$@"
 EOF
 chmod 755 "$PREFIX/bin/suprem4"

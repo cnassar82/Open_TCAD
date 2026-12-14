@@ -1,16 +1,16 @@
-# Open TCAD (v0.15) container image
+# Open TCAD (v0.2) container image
 #
 # Multi-stage Ubuntu 24.04 build:
-#   - builder: compiles SUPREM-IV (with geometry core, AMD, UMFPACK) and Genius
+#   - builder: compiles SUPREM-IV (with geometry core, AMD, UMFPACK, OpenBLAS) and Genius
 #              (PETSc, OpenMPI, CGNS, native .vtu writer) into /opt/open-tcad
 #   - runtime: lean runtime image serving the Workbench via browser (noVNC :6080)
 #              or X11 forwarding on Linux.
 #
 # Build:
-#   docker build -t open-tcad:0.1 .
+#   docker build -t open-tcad:latest .
 #
-# Run (browser, no X server needed):
-#   docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
+# Run (browser, no X server needed — Windows, macOS, Linux):
+#   docker run --rm -p 6080:6080 -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
 #   # then open http://localhost:6080/vnc.html?autoconnect=1&resize=scale
 #
 # Run (native X11 on Linux):
@@ -22,7 +22,7 @@ FROM ubuntu:24.04 AS builder
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential gfortran cmake flex bison ca-certificates \
-        libsuitesparse-dev libopenmpi-dev openmpi-bin \
+        libsuitesparse-dev libopenblas-dev libopenmpi-dev openmpi-bin \
         libpetsc-real-dev libcgns-dev libhdf5-openmpi-dev \
         python3 python3-venv python3-tk python3-dev \
         poppler-utils xdg-utils \
@@ -45,7 +45,7 @@ FROM ubuntu:24.04 AS runtime
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-venv python3-tk git \
-        libgfortran5 libgomp1 libsuitesparse-dev \
+        libgfortran5 libgomp1 libsuitesparse-dev libopenblas-dev \
         openmpi-bin libpetsc-real-dev \
         libcgns-dev libhdf5-openmpi-dev \
         poppler-utils fonts-dejavu-core \
@@ -60,7 +60,9 @@ ENV OPEN_TCAD_PREFIX=/opt/open-tcad \
     PATH="/opt/open-tcad/bin:${PATH}" \
     OMPI_ALLOW_RUN_AS_ROOT=1 \
     OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
-    HWLOC_COMPONENTS=-gl
+    HWLOC_COMPONENTS=-gl \
+    OMP_WAIT_POLICY=passive \
+    OPENBLAS_NUM_THREADS=1
 
 # Verify the installed toolchain during image build.
 RUN /opt/open-tcad/bin/tcad-selftest

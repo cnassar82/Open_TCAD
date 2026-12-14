@@ -6,31 +6,44 @@ Open TCAD is built around the **Open TCAD Workbench** (`tcad-workbench`), a desk
 
 ## Option 1: Docker (fastest, works on Linux, macOS, and Windows)
 
-Build the image from the repository root:
+Pull and run the pre-built image from GitHub Container Registry (no compilation required):
 
 ```bash
-docker build -t open-tcad:0.1 .
+docker run --rm -p 6080:6080 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open-tcad:latest
 ```
 
-Start the workbench in a browser (no local X server needed):
+On Windows you can double-click `packaging/windows/run-docker.bat` (or on macOS `packaging/macos/run-docker.command`), or open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser, then choose **Examples** in the workbench menu to open one of the six shipped technology flows.
+
+To build locally instead of pulling the pre-built image:
 
 ```bash
-docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
+docker build -t open-tcad:latest .
+docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:latest
 ```
-
-Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser, then choose **Examples** in the workbench menu to open one of the six shipped technology flows.
 
 On Linux, you can also forward your native X11 display instead of using noVNC:
 
 ```bash
 xhost +local:docker
 docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-    -v "$PWD:/work" open-tcad:0.1
+    -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
 ```
 
 ---
 
-## Option 2: Automated source install (`install.sh`)
+## Option 2: Windows 10/11 Native Desktop via WSL2 + WSLg
+
+Windows 10/11 users with WSL2 get native desktop GUI windows (via WSLg) at full native Linux CPU speed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1
+```
+
+This script verifies WSL2/Ubuntu, runs `install.sh` inside WSL2 (including OpenBLAS), and creates **Open TCAD Workbench** shortcuts on your Windows Desktop and Start Menu.
+
+---
+
+## Option 3: Automated Linux source install (`install.sh`)
 
 Supported distributions: **Ubuntu 24.04 / 26.04**, **Debian 12+**, and **Fedora 41+**.
 
@@ -71,7 +84,7 @@ After installation finishes, launch the workbench from your desktop application 
 
 ---
 
-## Option 3: Manual build from source
+## Option 4: Manual build from source
 
 ### 1. System dependencies
 

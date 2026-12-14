@@ -32,6 +32,9 @@ IMPFILE=$SUP4IMPDATA
 # implant damage table of the same build (SUPREM also finds it beside IMPFILE)
 DAMFILE="$candidate/data/sup4gs.dam"
 SUP4MANDIR="$root/help"
+OMP_WAIT_POLICY=${OMP_WAIT_POLICY:-passive}
+OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-1}
 export SUPREM4_HOME SUP4KEYFILE KEYFILE SUP4MODELRC SUP4IMPDATA IMPFILE DAMFILE SUP4MANDIR
+export OMP_WAIT_POLICY OPENBLAS_NUM_THREADS
 
 exec "$candidate/src/suprem4" "$@"

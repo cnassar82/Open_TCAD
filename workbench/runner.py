@@ -428,6 +428,9 @@ class Job:
                 env.setdefault("HWLOC_COMPONENTS", "-gl")
                 env.setdefault("OMP_NUM_THREADS", "1")
                 env["OMPI_MCA_orte_tmpdir_base"] = str(directory)
+            elif self.batch["engine"] == "SUPREM4":
+                env.setdefault("OMP_WAIT_POLICY", "passive")
+                env.setdefault("OPENBLAS_NUM_THREADS", "1")
             try:
                 with log.open("wb") as output, (directory / self.batch["deck"]).open("rb") as deck:
                     self.process = subprocess.Popen(
