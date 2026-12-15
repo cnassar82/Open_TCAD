@@ -141,8 +141,7 @@ def _render_slice_png(s3d, axis: str, pos: float, field: str, log10: bool, abs_f
     import matplotlib.tri as mtri
 
     try:
-        import suprem_viewer as sv
-    import viewer_3d as v3d
+        from suprem_viewer import suprem_viewer as sv, viewer_3d as v3d
     except ImportError:
         import suprem_viewer as sv, viewer_3d as v3d
 
