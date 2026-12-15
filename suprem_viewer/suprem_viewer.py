@@ -2271,8 +2271,8 @@ def launch_gui(
     controls_3d = ttk.Frame(root, padding=px(8, 0, 8, 8))
     # Packed dynamically only when a 3D structure is loaded
 
-    view_mode_var = tk.StringVar(value="3D View" if structure_3d is not None else "2D Slice")
-    slice_axis_var = tk.StringVar(value="Z cut (X-Y)")
+    view_mode_var = tk.StringVar(value="2D Slice")
+    slice_axis_var = tk.StringVar(value="X cut (Z-Y)")
     slice_pos_var = tk.StringVar(value="0")
     clip_xmax_var = tk.StringVar(value="")
     clip_ymin_var = tk.StringVar(value="")
@@ -2389,11 +2389,13 @@ def launch_gui(
 
     # --- 3D view & 2D/3D cut controls (shown only when a 3D mesh is loaded) ---
     ttk.Label(controls_3d, text="3D:").pack(side=tk.LEFT)
-    ttk.Radiobutton(
-        controls_3d, text="3D View", variable=view_mode_var, value="3D View"
-    ).pack(side=tk.LEFT, padx=px(4, 2))
+    webgl_btn = ttk.Button(controls_3d, text="Interactive 3D (WebGL 60 FPS)", style="Primary.TButton")
+    webgl_btn.pack(side=tk.LEFT, padx=px(4, 10))
     ttk.Radiobutton(
         controls_3d, text="2D Slice", variable=view_mode_var, value="2D Slice"
+    ).pack(side=tk.LEFT, padx=px(2, 4))
+    ttk.Radiobutton(
+        controls_3d, text="Inline 3D", variable=view_mode_var, value="3D View"
     ).pack(side=tk.LEFT, padx=px(2, 10))
 
     slice_frame = ttk.Frame(controls_3d)
@@ -2482,7 +2484,7 @@ def launch_gui(
             clip_zmax_var.set(f"{bz[1]:.6g}")
             mirror_z_var.set(abs(bz[0]) < 1e-6 and bz[1] > 0.0)
             _update_slice_range(reset_pos=True)
-            view_mode_var.set("3D View")
+            view_mode_var.set("2D Slice")
             if not controls_3d.winfo_ismapped():
                 controls_3d.pack(side=tk.TOP, fill=tk.X, before=canvas.get_tk_widget())
             _update_3d_mode_frames()
@@ -2538,6 +2540,20 @@ def launch_gui(
         _update_slice_range(reset_pos=True)
         apply_2d_slice()
 
+    def _open_webgl_3d():
+        if structure_3d is None:
+            return
+        try:
+            try:
+                from suprem_viewer import webgl_3d
+            except ImportError:
+                import webgl_3d
+            url, _ = webgl_3d.launch_webgl_viewer(structure_3d, open_browser=True, block=False)
+            status.set(f"Opened interactive 60 FPS WebGL 3D viewer at {url}")
+        except Exception as exc:
+            messagebox.showerror("WebGL 3D Viewer Failed", str(exc), parent=root)
+
+    webgl_btn.configure(command=_open_webgl_3d)
     slice_slider.configure(command=_on_slice_slider_move)
     slice_slider.bind("<ButtonRelease-1>", lambda *_: apply_2d_slice())
     slice_pos_entry.bind("<Return>", apply_2d_slice)

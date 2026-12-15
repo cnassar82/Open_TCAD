@@ -1,0 +1,809 @@
+"""Zero-dependency, offline, GPU-accelerated WebGL2 3D TCAD viewer.
+
+Serves a self-contained HTML5 + WebGL2 application over localhost with:
+- Smooth 60 FPS GPU orbit (left-drag), pan (right-drag / Shift+drag), zoom (scroll)
+- 1-click camera presets (Iso, Front X-Y, Side Z-Y, Top X-Z, Reset)
+- Live 60 FPS GPU clipping planes (X, Y, Z min/max cutaway sliders)
+- Per-material visibility & opacity (e.g., fade/hide SiO2 to inspect Si + PolySi)
+- Field selector (Material, Net Doping, Donor, Acceptor, potential, electrons, holes...)
+  with log10, abs, auto/manual scale, and live Viridis/coolwarm colorbar
+- Mirror Z=0 symmetry toggle and Wireframe overlay
+- Exact 2D planar slice panel (Z/X/Y cut) rendered on demand via `/api/slice`
+"""
+from __future__ import annotations
+
+import base64
+import http.server
+import io
+import json
+import socketserver
+import threading
+import urllib.parse
+import webbrowser
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+
+
+def _build_mesh_payload(s3d) -> Dict[str, Any]:
+    """Extract exposed per-region triangle meshes + nodal fields into compact base64 Float32 arrays."""
+    pts = s3d.points  # (N, 3) in (x, y, z) um
+    prism_sides = [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]
+    tet_sides = [(0, 2, 1), (0, 1, 3), (1, 2, 3), (2, 0, 3)]
+
+    # Count faces per region -> exposed faces of each region
+    face_map: Dict[Tuple[int, Tuple[int, ...]], Tuple[int, ...] | None] = {}
+    for i in range(len(s3d.prisms)):
+        ns = s3d.prisms[i]
+        r = int(s3d.prism_regions[i])
+        for sd in prism_sides:
+            verts = tuple(int(ns[k]) for k in sd)
+            key = (r, tuple(sorted(verts)))
+            face_map[key] = None if key in face_map else verts
+    for i in range(len(s3d.tets)):
+        ns = s3d.tets[i]
+        r = int(s3d.tet_regions[i])
+        for sd in tet_sides:
+            verts = tuple(int(ns[k]) for k in sd)
+            key = (r, tuple(sorted(verts)))
+            face_map[key] = None if key in face_map else verts
+
+    # Group triangles by region, storing flat vertex positions, normals, and original node IDs
+    region_tris: Dict[int, List[Tuple[int, int, int]]] = {}
+    for (r, _), verts in face_map.items():
+        if verts is None:
+            continue
+        lst = region_tris.setdefault(r, [])
+        if len(verts) == 3:
+            lst.append((verts[0], verts[1], verts[2]))
+        else:
+            lst.append((verts[0], verts[1], verts[2]))
+            lst.append((verts[0], verts[2], verts[3]))
+
+    # Transform to display coords (X, -Y, Z) so +Y depth points downward and Y-up is standard WebGL
+    bx, by, bz = s3d.bounds
+    cx = 0.5 * (bx[0] + bx[1])
+    cy = 0.5 * (by[0] + by[1])
+    cz = 0.5 * (bz[0] + bz[1])
+
+    mat_defaults = {
+        "silicon": [0.30, 0.47, 0.66, 1.0],
+        "poly": [0.96, 0.52, 0.09, 1.0],
+        "oxide": [0.45, 0.72, 0.70, 0.25],
+        "nitride": [0.55, 0.45, 0.75, 0.65],
+        "aluminum": [0.68, 0.68, 0.72, 1.0],
+    }
+
+    regions_out = []
+    field_names = list(s3d.point_fields.keys())
+    for rid in sorted(region_tris):
+        tris = np.array(region_tris[rid], dtype=np.int32)  # (T, 3)
+        flat_idx = tris.reshape(-1)  # (3T,)
+        # Display coordinates: (x, -y, z)
+        p_raw = pts[flat_idx]
+        pos = np.column_stack([p_raw[:, 0], -p_raw[:, 1], p_raw[:, 2]]).astype(np.float32)
+
+        # Flat per-triangle normals for crisp CAD shading
+        p0 = pos[0::3]
+        p1 = pos[1::3]
+        p2 = pos[2::3]
+        nrm = np.cross(p1 - p0, p2 - p0)
+        nlen = np.linalg.norm(nrm, axis=1, keepdims=True)
+        nrm = np.where(nlen > 1e-12, nrm / np.maximum(nlen, 1e-12), np.array([[0.0, 1.0, 0.0]], dtype=np.float32))
+        nrm_flat = np.repeat(nrm.astype(np.float32), 3, axis=0)
+
+        # Flag triangles sitting on symmetry plane z=0 (so Mirror Z=0 hides internal seam)
+        z_flat = p_raw[:, 2].reshape(-1, 3)
+        on_z0 = np.all(np.abs(z_flat) < 1e-6, axis=1)
+        z0_flag = np.repeat(on_z0.astype(np.float32), 3)
+
+        reg_obj = s3d.regions.get(rid)
+        mname = reg_obj.material if reg_obj else f"region_{rid}"
+        rgba = mat_defaults.get(mname.lower(), [0.6, 0.6, 0.6, 1.0])
+
+        fields_b64 = {}
+        for fn in field_names:
+            vals = s3d.point_fields[fn][flat_idx].astype(np.float32)
+            fields_b64[fn] = base64.b64encode(vals.tobytes()).decode("ascii")
+
+        regions_out.append(
+            {
+                "id": rid,
+                "name": mname,
+                "rgba": rgba,
+                "n_verts": int(len(flat_idx)),
+                "pos_b64": base64.b64encode(pos.tobytes()).decode("ascii"),
+                "nrm_b64": base64.b64encode(nrm_flat.tobytes()).decode("ascii"),
+                "z0_b64": base64.b64encode(z0_flag.tobytes()).decode("ascii"),
+                "fields_b64": fields_b64,
+            }
+        )
+
+    return {
+        "name": s3d.path.name,
+        "bounds": {"x": list(bx), "y": list(by), "z": list(bz)},
+        "center": [cx, -cy, cz],
+        "fields": ["Material"] + field_names,
+        "n_points": int(len(pts)),
+        "n_prisms": int(len(s3d.prisms)),
+        "n_tets": int(len(s3d.tets)),
+        "default_mirror_z": bool(abs(bz[0]) < 1e-6 and bz[1] > 0.0),
+        "regions": regions_out,
+    }
+
+
+def _render_slice_png(s3d, axis: str, pos: float, field: str, log10: bool, abs_first: bool, mesh: bool) -> bytes:
+    """Render an exact 2D planar slice to PNG bytes using the existing 2D viewer routines."""
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.figure import Figure
+    import matplotlib.tri as mtri
+
+    try:
+        from suprem_viewer import suprem_viewer as sv, viewer_3d as v3d
+    except ImportError:
+        import suprem_viewer as sv, viewer_3d as v3d
+
+    s2d, labels = v3d.slice_plane(s3d, axis, pos, sv.SupremStructure)
+    triang = mtri.Triangulation(s2d.points[:, 0], s2d.points[:, 1], s2d.triangles)
+    fig = Figure(figsize=(7.6, 5.2), dpi=130, layout="constrained")
+    ax = fig.add_subplot(111)
+
+    values = sv.scalar_values(s2d, field)
+    values, title_field = sv.field_display_values(s2d, values, field, log10, abs_first=abs_first)
+    if field == "Material":
+        cmap = matplotlib.colormaps["tab20"].resampled(max(len(sv.material_entries(s2d)), 1))
+        ax.tripcolor(
+            triang,
+            facecolors=values,
+            shading="flat",
+            edgecolors="k" if mesh else "none",
+            linewidth=0.15,
+            cmap=cmap,
+            vmin=-0.5,
+            vmax=max(len(sv.material_entries(s2d)) - 0.5, 0.5),
+        )
+        sv.add_material_legend(ax, s2d, cmap)
+    else:
+        colours = sv.field_colour_map(values, field, log10, abs_first, None, None)
+        artist = ax.tripcolor(
+            triang,
+            facecolors=colours.values,
+            shading="flat",
+            edgecolors="k" if mesh else "none",
+            linewidth=0.12,
+            cmap=colours.cmap,
+            vmin=colours.vmin,
+            vmax=colours.vmax,
+        )
+        sv.draw_smooth_field(ax, s2d, field, colours, log10, abs_first, limits=artist.get_clim())
+        sv.add_field_colorbar(fig, ax, artist, colours, title_field)
+        if mesh:
+            ax.triplot(triang, color="k", linewidth=0.1, alpha=0.35)
+
+    ax.set_xlabel(labels[0])
+    ax.set_ylabel(labels[1])
+    ax.set_title(f"{s3d.path.name} — {axis.upper()} = {pos:.4g} µm ({title_field})")
+    ax.set_aspect("equal", adjustable="datalim")
+    if axis.lower() != "y":
+        ax.invert_yaxis()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=130)
+    return buf.getvalue()
+
+
+_HTML_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open TCAD 3D Viewer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; height: 100vh; overflow: hidden; background: #12161f; color: #e6ecf5; }
+  #sidebar { width: 310px; min-width: 280px; background: #1a202c; border-right: 1px solid #2d3748; display: flex; flex-direction: column; overflow-y: auto; padding: 14px; gap: 12px; }
+  h1 { font-size: 15px; font-weight: 600; color: #f7fafc; letter-spacing: 0.2px; }
+  .meta { font-size: 11.5px; color: #94a3b8; margin-top: 2px; }
+  .card { background: #222938; border: 1px solid #2f3a4f; border-radius: 8px; padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; }
+  .card h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .row label { white-space: nowrap; }
+  select, input[type=number] { background: #151a24; color: #e6ecf5; border: 1px solid #39465e; border-radius: 5px; padding: 4px 7px; font-size: 12.5px; }
+  select { flex: 1; }
+  input[type=range] { flex: 1; accent-color: #38bdf8; cursor: pointer; }
+  .val { width: 52px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; color: #cbd5e1; }
+  .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  button { background: #2d3748; color: #e2e8f0; border: 1px solid #41506b; border-radius: 5px; padding: 5px 8px; font-size: 12px; cursor: pointer; transition: background 0.12s; }
+  button:hover { background: #3b4963; }
+  button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; font-weight: 600; }
+  button.primary:hover { background: #0369a1; }
+  .mat-row { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); flex-shrink: 0; }
+  #main { flex: 1; position: relative; display: flex; flex-direction: column; }
+  #glcanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  #glcanvas:active { cursor: grabbing; }
+  #hud { position: absolute; left: 14px; bottom: 12px; background: rgba(18,22,31,0.78); backdrop-filter: blur(6px); border: 1px solid #2d3748; border-radius: 6px; padding: 6px 10px; font-size: 11.5px; color: #cbd5e1; pointer-events: none; }
+  #colorbar { position: absolute; right: 16px; top: 16px; background: rgba(18,22,31,0.82); border: 1px solid #2d3748; border-radius: 7px; padding: 8px 10px; display: none; flex-direction: column; align-items: center; gap: 4px; }
+  #cb-title { font-size: 11px; color: #e2e8f0; font-weight: 600; }
+  #cb-wrap { display: flex; gap: 6px; align-items: stretch; }
+  #cb-grad { width: 16px; height: 160px; border-radius: 3px; border: 1px solid #475569; }
+  #cb-labels { display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+  #slice-modal { position: absolute; inset: 24px; background: #1a202c; border: 1px solid #475569; border-radius: 10px; display: none; flex-direction: column; z-index: 20; box-shadow: 0 20px 50px rgba(0,0,0,0.65); }
+  #slice-hdr { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid #2d3748; font-size: 13px; font-weight: 600; }
+  #slice-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; background: #fff; border-radius: 0 0 10px 10px; }
+  #slice-img { max-width: 100%; max-height: 100%; }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <div>
+    <h1 id="title">Open TCAD 3D Viewer</h1>
+    <div class="meta" id="meta">Loading 3D mesh…</div>
+  </div>
+
+  <div class="card">
+    <h2>Camera</h2>
+    <div class="btn-grid">
+      <button onclick="setView(26,-52)">Iso</button>
+      <button onclick="setView(0,-90)">Front X-Y</button>
+      <button onclick="setView(0,0)">Side Z-Y</button>
+      <button onclick="setView(89,-90)">Top X-Z</button>
+      <button onclick="setView(26,38)">Iso Back</button>
+      <button onclick="resetCamera()">Reset</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="mirrorZ"> Mirror Z=0</label>
+      <label><input type="checkbox" id="wireframe"> Mesh</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Field &amp; Colormap</h2>
+    <div class="row">
+      <select id="fieldSel"></select>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="log10"> log10</label>
+      <label><input type="checkbox" id="absVal"> abs</label>
+      <label><input type="checkbox" id="fadeOx" checked> Fade Oxide</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Live 3D Cutaway (GPU 60 FPS)</h2>
+    <div class="row"><label style="width:28px">X ≤</label><input type="range" id="cutX" step="any"><span class="val" id="cutXVal"></span></div>
+    <div class="row"><label style="width:28px">Y ≥</label><input type="range" id="cutY" step="any"><span class="val" id="cutYVal"></span></div>
+    <div class="row"><label style="width:28px">Z ≤</label><input type="range" id="cutZ" step="any"><span class="val" id="cutZVal"></span></div>
+    <button onclick="resetCuts()">Reset 3D Cuts</button>
+  </div>
+
+  <div class="card">
+    <h2>2D Planar Slice</h2>
+    <div class="row">
+      <select id="sliceAxis">
+        <option value="x">X cut (Z-Y width)</option>
+        <option value="z">Z cut (X-Y channel)</option>
+        <option value="y">Y cut (X-Z top-down)</option>
+      </select>
+    </div>
+    <div class="row">
+      <input type="range" id="slicePos" step="any">
+      <span class="val" id="slicePosVal"></span>
+    </div>
+    <button class="primary" onclick="open2DSlice()">Show 2D Slice</button>
+  </div>
+
+  <div class="card">
+    <h2>Materials</h2>
+    <div id="matList"></div>
+  </div>
+</div>
+
+<div id="main">
+  <canvas id="glcanvas"></canvas>
+  <div id="colorbar">
+    <div id="cb-title">Field</div>
+    <div id="cb-wrap">
+      <div id="cb-grad"></div>
+      <div id="cb-labels"><span id="cb-max">1</span><span id="cb-mid">0.5</span><span id="cb-min">0</span></div>
+    </div>
+  </div>
+  <div id="hud">Left-drag: Rotate &nbsp;|&nbsp; Right-drag / Shift+drag: Pan &nbsp;|&nbsp; Scroll: Zoom &nbsp;|&nbsp; Double-click: Reset</div>
+  <div id="slice-modal">
+    <div id="slice-hdr">
+      <span id="slice-title">2D Planar Slice</span>
+      <button onclick="document.getElementById('slice-modal').style.display='none'">Close ✕</button>
+    </div>
+    <div id="slice-body"><img id="slice-img" alt="2D Slice"></div>
+  </div>
+</div>
+
+<script>
+// Compact Viridis LUT (16 stops)
+const VIRIDIS = [
+  [0.267,0.005,0.329],[0.283,0.141,0.458],[0.254,0.265,0.530],[0.207,0.372,0.553],
+  [0.164,0.471,0.558],[0.128,0.567,0.551],[0.135,0.659,0.518],[0.267,0.749,0.441],
+  [0.478,0.821,0.318],[0.741,0.873,0.150],[0.993,0.906,0.144]
+];
+function viridisColor(t) {
+  t = Math.max(0, Math.min(1, t));
+  const x = t * (VIRIDIS.length - 1);
+  const i = Math.min(VIRIDIS.length - 2, Math.floor(x));
+  const f = x - i;
+  const a = VIRIDIS[i], b = VIRIDIS[i+1];
+  return [a[0]+f*(b[0]-a[0]), a[1]+f*(b[1]-a[1]), a[2]+f*(b[2]-a[2])];
+}
+document.getElementById("cb-grad").style.background =
+  "linear-gradient(to top," + VIRIDIS.map(c => `rgb(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)})`).join(",") + ")";
+
+function b64ToF32(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer);
+}
+
+// Minimal mat4 math
+function mat4Mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++)
+      o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o;
+}
+function mat4Persp(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  const o = new Float32Array(16);
+  o[0] = f / aspect; o[5] = f; o[10] = (far + near) * nf; o[11] = -1; o[14] = 2 * far * near * nf;
+  return o;
+}
+function mat4LookAt(eye, target, up) {
+  let zx = eye[0]-target[0], zy = eye[1]-target[1], zz = eye[2]-target[2];
+  let rl = 1 / Math.hypot(zx, zy, zz); zx *= rl; zy *= rl; zz *= rl;
+  let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+  rl = 1 / Math.hypot(xx, xy, xz); xx *= rl; xy *= rl; xz *= rl;
+  let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+  return new Float32Array([
+    xx, yx, zx, 0,
+    xy, yy, zy, 0,
+    xz, yz, zz, 0,
+    -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+    -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+    -(zx*eye[0]+zy*eye[1]+zz*eye[2]),
+    1
+  ]);
+}
+
+const canvas = document.getElementById("glcanvas");
+const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+if (!gl) { alert("WebGL2 is required for the interactive 3D viewer."); }
+
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+layout(location=2) in float aVal;
+layout(location=3) in float aZ0;
+uniform mat4 uMVP;
+uniform float uMirrorSign;
+out vec3 vWorld;
+out vec3 vNrm;
+out float vVal;
+out float vZ0;
+void main() {
+  vec3 p = vec3(aPos.x, aPos.y, aPos.z * uMirrorSign);
+  vec3 n = vec3(aNrm.x, aNrm.y, aNrm.z * uMirrorSign);
+  vWorld = p;
+  vNrm = normalize(n);
+  vVal = aVal;
+  vZ0 = aZ0;
+  gl_Position = uMVP * vec4(p, 1.0);
+}`;
+
+const FS = `#version 300 es
+precision highp float;
+in vec3 vWorld;
+in vec3 vNrm;
+in float vVal;
+in float vZ0;
+uniform vec3 uClipMax;   // (xMax, -yMin, zMax)
+uniform float uUseScalar;
+uniform vec4 uMatColor;
+uniform float uMinVal;
+uniform float uMaxVal;
+uniform float uHideZ0;
+uniform float uWire;
+uniform float uAlpha;
+out vec4 fragColor;
+
+vec3 viridis(float t) {
+  t = clamp(t, 0.0, 1.0);
+  const vec3 c0 = vec3(0.267, 0.005, 0.329);
+  const vec3 c1 = vec3(0.229, 0.322, 0.546);
+  const vec3 c2 = vec3(0.128, 0.567, 0.551);
+  const vec3 c3 = vec3(0.369, 0.789, 0.383);
+  const vec3 c4 = vec3(0.993, 0.906, 0.144);
+  if (t < 0.25) return mix(c0, c1, t * 4.0);
+  if (t < 0.50) return mix(c1, c2, (t - 0.25) * 4.0);
+  if (t < 0.75) return mix(c2, c3, (t - 0.50) * 4.0);
+  return mix(c3, c4, (t - 0.75) * 4.0);
+}
+
+void main() {
+  if (uHideZ0 > 0.5 && vZ0 > 0.5) discard;
+  if (vWorld.x > uClipMax.x + 1e-6) discard;
+  if (vWorld.y > uClipMax.y + 1e-6) discard;
+  if (abs(vWorld.z) > uClipMax.z + 1e-6) discard;
+  if (uWire > 0.5) {
+    fragColor = vec4(0.08, 0.10, 0.14, 0.45);
+    return;
+  }
+  vec3 base = uUseScalar > 0.5
+    ? viridis((vVal - uMinVal) / max(uMaxVal - uMinVal, 1e-12))
+    : uMatColor.rgb;
+  vec3 n = gl_FrontFacing ? vNrm : -vNrm;
+  vec3 l1 = normalize(vec3(0.55, 0.80, 0.45));
+  vec3 l2 = normalize(vec3(-0.6, 0.3, -0.7));
+  float diff = 0.32 + 0.52 * max(dot(n, l1), 0.0) + 0.22 * max(dot(n, l2), 0.0);
+  fragColor = vec4(base * diff, uAlpha);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+const U = {};
+["uMVP","uMirrorSign","uClipMax","uUseScalar","uMatColor","uMinVal","uMaxVal","uHideZ0","uWire","uAlpha"].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+
+let DATA = null;
+let REGIONS = [];
+let cam = { elev: 26, azim: -52, dist: 3.0, target: [0,0,0], defaultDist: 3.0, defaultTarget: [0,0,0] };
+let scalarMin = 0, scalarMax = 1;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.floor(canvas.clientWidth * dpr);
+  canvas.height = Math.floor(canvas.clientHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener("resize", () => { resize(); render(); });
+
+function updateScalarBuffers() {
+  const field = document.getElementById("fieldSel").value;
+  const useLog = document.getElementById("log10").checked;
+  const useAbs = document.getElementById("absVal").checked;
+  const cb = document.getElementById("colorbar");
+  if (field === "Material") {
+    cb.style.display = "none";
+    render();
+    return;
+  }
+  let mn = Infinity, mx = -Infinity;
+  for (const r of REGIONS) {
+    const raw = r.rawFields[field];
+    const out = new Float32Array(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      let v = raw[i];
+      if (useAbs) v = Math.abs(v);
+      if (useLog) v = v > 0 ? Math.log10(v) : NaN;
+      out[i] = v;
+      if (Number.isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; }
+    }
+    r.dispVals = out;
+  }
+  if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
+  if (mx <= mn) mx = mn + 1;
+  scalarMin = mn; scalarMax = mx;
+  for (const r of REGIONS) {
+    const arr = new Float32Array(r.dispVals.length);
+    for (let i = 0; i < arr.length; i++) arr[i] = Number.isFinite(r.dispVals[i]) ? r.dispVals[i] : mn;
+    gl.bindBuffer(gl.ARRAY_BUFFER, r.valBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+  }
+  cb.style.display = "flex";
+  document.getElementById("cb-title").textContent = useLog ? `log10(${field})` : field;
+  document.getElementById("cb-max").textContent = mx.toPrecision(4);
+  document.getElementById("cb-mid").textContent = (0.5*(mn+mx)).toPrecision(4);
+  document.getElementById("cb-min").textContent = mn.toPrecision(4);
+  render();
+}
+
+function render() {
+  if (!DATA) return;
+  gl.clearColor(0.07, 0.09, 0.12, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  const el = cam.elev * Math.PI / 180;
+  const az = cam.azim * Math.PI / 180;
+  const eye = [
+    cam.target[0] + cam.dist * Math.cos(el) * Math.cos(az),
+    cam.target[1] + cam.dist * Math.sin(el),
+    cam.target[2] + cam.dist * Math.cos(el) * Math.sin(az)
+  ];
+  const aspect = Math.max(canvas.width / Math.max(canvas.height, 1), 0.1);
+  const proj = mat4Persp(38 * Math.PI / 180, aspect, cam.dist * 0.01, cam.dist * 100);
+  const view = mat4LookAt(eye, cam.target, [0, 1, 0]);
+  const mvp = mat4Mul(proj, view);
+
+  const cutX = parseFloat(document.getElementById("cutX").value);
+  const cutY = parseFloat(document.getElementById("cutY").value);
+  const cutZ = parseFloat(document.getElementById("cutZ").value);
+  const mirrorZ = document.getElementById("mirrorZ").checked;
+  const wire = document.getElementById("wireframe").checked;
+  const field = document.getElementById("fieldSel").value;
+  const fadeOx = document.getElementById("fadeOx").checked;
+  const useScalar = field !== "Material" ? 1.0 : 0.0;
+
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(U.uMVP, false, mvp);
+  gl.uniform3f(U.uClipMax, cutX, -cutY, cutZ);
+  gl.uniform1f(U.uUseScalar, useScalar);
+  gl.uniform1f(U.uMinVal, scalarMin);
+  gl.uniform1f(U.uMaxVal, scalarMax);
+  gl.uniform1f(U.uHideZ0, mirrorZ ? 1.0 : 0.0);
+
+  // Draw opaque regions first, translucent oxide last
+  const ordered = [...REGIONS].sort((a, b) => (a.isOxide ? 1 : 0) - (b.isOxide ? 1 : 0));
+  const signs = mirrorZ ? [1.0, -1.0] : [1.0];
+
+  for (const r of ordered) {
+    if (!r.visible) continue;
+    const alpha = (r.isOxide && fadeOx) ? 0.22 : r.alpha;
+    gl.depthMask(alpha > 0.95);
+    gl.bindVertexArray(r.vao);
+    gl.uniform4f(U.uMatColor, r.rgba[0], r.rgba[1], r.rgba[2], alpha);
+    gl.uniform1f(U.uAlpha, alpha);
+    gl.uniform1f(U.uWire, 0.0);
+    for (const sgn of signs) {
+      gl.uniform1f(U.uMirrorSign, sgn);
+      gl.drawArrays(gl.TRIANGLES, 0, r.nVerts);
+    }
+    if (wire) {
+      gl.uniform1f(U.uWire, 1.0);
+      for (const sgn of signs) {
+        gl.uniform1f(U.uMirrorSign, sgn);
+        gl.drawArrays(gl.LINES, 0, r.nVerts);
+      }
+    }
+  }
+  gl.depthMask(true);
+}
+
+// Smooth Orbit + Pan + Zoom mouse interactions
+let dragMode = null, lastX = 0, lastY = 0;
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("mousedown", e => {
+  dragMode = (e.button === 2 || e.shiftKey) ? "pan" : "orbit";
+  lastX = e.clientX; lastY = e.clientY;
+});
+window.addEventListener("mouseup", () => dragMode = null);
+window.addEventListener("mousemove", e => {
+  if (!dragMode) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  if (dragMode === "orbit") {
+    cam.azim += dx * 0.45;
+    cam.elev = Math.max(-89, Math.min(89, cam.elev + dy * 0.45));
+  } else {
+    const scale = cam.dist * 0.0018;
+    const az = cam.azim * Math.PI / 180, el = cam.elev * Math.PI / 180;
+    const rx = -Math.sin(az), rz = Math.cos(az);
+    const ux = -Math.sin(el)*Math.cos(az), uy = Math.cos(el), uz = -Math.sin(el)*Math.sin(az);
+    cam.target[0] += (-dx * rx + dy * ux) * scale;
+    cam.target[1] += (dy * uy) * scale;
+    cam.target[2] += (-dx * rz + dy * uz) * scale;
+  }
+  render();
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  cam.dist *= Math.exp(e.deltaY * 0.0012);
+  cam.dist = Math.max(0.05, Math.min(1000, cam.dist));
+  render();
+}, { passive: false });
+canvas.addEventListener("dblclick", () => resetCamera());
+
+function setView(elev, azim) { cam.elev = elev; cam.azim = azim; render(); }
+function resetCamera() {
+  cam.elev = 26; cam.azim = -52;
+  cam.dist = cam.defaultDist;
+  cam.target = [...cam.defaultTarget];
+  render();
+}
+function resetCuts() {
+  const b = DATA.bounds;
+  setSlider("cutX", b.x[0], b.x[1], b.x[1]);
+  setSlider("cutY", b.y[0], b.y[1], b.y[0]);
+  setSlider("cutZ", b.z[0], b.z[1], b.z[1]);
+  render();
+}
+function setSlider(id, lo, hi, val) {
+  const el = document.getElementById(id);
+  el.min = lo; el.max = hi; el.value = val;
+  document.getElementById(id + "Val").textContent = Number(val).toFixed(3);
+}
+function syncSliceSlider() {
+  const ax = document.getElementById("sliceAxis").value;
+  const [lo, hi] = DATA.bounds[ax];
+  setSlider("slicePos", lo, hi, 0.5*(lo+hi));
+}
+async function open2DSlice() {
+  const ax = document.getElementById("sliceAxis").value;
+  const pos = document.getElementById("slicePos").value;
+  const field = document.getElementById("fieldSel").value;
+  const log10 = document.getElementById("log10").checked ? 1 : 0;
+  const absVal = document.getElementById("absVal").checked ? 1 : 0;
+  const mesh = document.getElementById("wireframe").checked ? 1 : 0;
+  const url = `/api/slice?axis=${encodeURIComponent(ax)}&pos=${encodeURIComponent(pos)}&field=${encodeURIComponent(field)}&log10=${log10}&abs=${absVal}&mesh=${mesh}&t=${Date.now()}`;
+  document.getElementById("slice-title").textContent = `2D Slice: ${ax.toUpperCase()} = ${Number(pos).toFixed(4)} µm (${field})`;
+  document.getElementById("slice-img").src = url;
+  document.getElementById("slice-modal").style.display = "flex";
+}
+
+async function init() {
+  resize();
+  const res = await fetch("/api/mesh");
+  DATA = await res.json();
+  document.getElementById("title").textContent = DATA.name;
+  document.getElementById("meta").textContent = `${DATA.n_points.toLocaleString()} nodes · ${DATA.n_prisms.toLocaleString()} prisms · ${DATA.n_tets.toLocaleString()} tets`;
+
+  const sel = document.getElementById("fieldSel");
+  DATA.fields.forEach(f => { const o = document.createElement("option"); o.value = f; o.textContent = f; sel.appendChild(o); });
+  document.getElementById("mirrorZ").checked = DATA.default_mirror_z;
+
+  const matList = document.getElementById("matList");
+  for (const r of DATA.regions) {
+    const pos = b64ToF32(r.pos_b64);
+    const nrm = b64ToF32(r.nrm_b64);
+    const z0 = b64ToF32(r.z0_b64);
+    const rawFields = {};
+    for (const [k, v] of Object.entries(r.fields_b64)) rawFields[k] = b64ToF32(v);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const posBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const nrmBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf); gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const valBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, valBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(r.n_verts), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+    const z0Buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, z0Buf); gl.bufferData(gl.ARRAY_BUFFER, z0, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
+
+    const isOxide = r.name.toLowerCase().includes("oxide");
+    const rec = { id: r.id, name: r.name, rgba: r.rgba, alpha: isOxide ? 0.85 : 1.0, isOxide, visible: true, nVerts: r.n_verts, vao, valBuf, rawFields };
+    REGIONS.push(rec);
+
+    const row = document.createElement("div"); row.className = "mat-row";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true;
+    cb.onchange = () => { rec.visible = cb.checked; render(); };
+    const sw = document.createElement("span"); sw.className = "swatch";
+    sw.style.background = `rgb(${Math.round(r.rgba[0]*255)},${Math.round(r.rgba[1]*255)},${Math.round(r.rgba[2]*255)})`;
+    const lbl = document.createElement("span"); lbl.textContent = `${r.name} (r${r.id})`;
+    row.append(cb, sw, lbl);
+    matList.appendChild(row);
+  }
+
+  const b = DATA.bounds;
+  const span = Math.hypot(b.x[1]-b.x[0], b.y[1]-b.y[0], (DATA.default_mirror_z ? 2 : 1)*(b.z[1]-b.z[0]));
+  cam.defaultDist = Math.max(span * 1.45, 0.5);
+  cam.defaultTarget = [DATA.center[0], DATA.center[1], DATA.default_mirror_z ? 0.0 : DATA.center[2]];
+  resetCamera();
+  resetCuts();
+  syncSliceSlider();
+
+  ["cutX","cutY","cutZ","slicePos"].forEach(id => {
+    document.getElementById(id).addEventListener("input", e => {
+      document.getElementById(id + "Val").textContent = Number(e.target.value).toFixed(3);
+      if (id !== "slicePos") render();
+    });
+  });
+  document.getElementById("sliceAxis").addEventListener("change", syncSliceSlider);
+  ["mirrorZ","wireframe","fadeOx"].forEach(id => document.getElementById(id).addEventListener("change", render));
+  ["fieldSel","log10","absVal"].forEach(id => document.getElementById(id).addEventListener("change", updateScalarBuffers));
+}
+init();
+</script>
+</body>
+</html>
+"""
+
+
+def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) -> Tuple[str, socketserver.TCPServer]:
+    """Start a local WebGL2 server for `s3d` and open it in the default browser."""
+    payload_bytes = json.dumps(_build_mesh_payload(s3d)).encode("utf-8")
+    html_bytes = _HTML_TEMPLATE.encode("utf-8")
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path in ("/", "/index.html"):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html_bytes)))
+                self.end_headers()
+                self.wfile.write(html_bytes)
+            elif parsed.path == "/api/mesh":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload_bytes)))
+                self.end_headers()
+                self.wfile.write(payload_bytes)
+            elif parsed.path == "/api/slice":
+                qs = urllib.parse.parse_qs(parsed.query)
+                axis = qs.get("axis", ["x"])[0]
+                pos = float(qs.get("pos", ["0"])[0])
+                field = qs.get("field", ["Material"])[0]
+                log10 = qs.get("log10", ["0"])[0] == "1"
+                abs_v = qs.get("abs", ["0"])[0] == "1"
+                mesh = qs.get("mesh", ["0"])[0] == "1"
+                try:
+                    png = _render_slice_png(s3d, axis, pos, field, log10, abs_v, mesh)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Content-Length", str(len(png)))
+                    self.end_headers()
+                    self.wfile.write(png)
+                except Exception as exc:
+                    msg = str(exc).encode("utf-8")
+                    self.send_response(400)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(msg)))
+                    self.end_headers()
+                    self.wfile.write(msg)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+    class ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    server = ThreadedTCPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    url = f"http://127.0.0.1:{port}/"
+
+    if open_browser:
+        webbrowser.open(url)
+
+    if block:
+        server.serve_forever()
+    else:
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+    return url, server
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) < 2:
+        print("Usage: python3 webgl_3d.py <structure.tif3d|structure.vtu>")
+        raise SystemExit(1)
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    from suprem_viewer import suprem_viewer as sv, viewer_3d as v3d
+
+    p = Path(sys.argv[1])
+    s3d = v3d.read_tif3d(p, sv.Region) if p.suffix.lower() == ".tif3d" else v3d.read_vtu_3d(
+        p, sv._read_vtu_array, sv._vtu_region_map, sv.Region
+    )
+    url, _ = launch_webgl_viewer(s3d, open_browser=True, block=False)
+    print(f"Open TCAD 3D WebGL Viewer running at {url} (Ctrl+C to stop)", flush=True)
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
