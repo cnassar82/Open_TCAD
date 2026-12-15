@@ -1,0 +1,4 @@
+id,kind,provenance,label,value,x_units,y_units,points,file,conditions,source,source_file,page,figure,notes
+tox_um,scalar,measured,Gate oxide thickness (CMOS161 Table 8),0.0084,,,,,,"A. Horvath, S. Parsa, H.-Y. Wong, 0.35 um CMOS Process on Six-Inch Wafers, Baseline Report IV (CMOS161), UCB/ERL M05/15, UC Berkeley, 2005",process_flows/UCB/cmos161/baselinerptIV.pdf,26,Table 8,
+locos_fox_um,scalar,measured,LOCOS field oxide thickness (CMOS161 App. B),0.55,,,,,,"A. Horvath, S. Parsa, H.-Y. Wong, 0.35 um CMOS Process on Six-Inch Wafers, Baseline Report IV (CMOS161), UCB/ERL M05/15, UC Berkeley, 2005",process_flows/UCB/cmos161/baselinerptIV.pdf,46,App. B,
+nmos_l2_vt_V,scalar,measured,"Long-channel NMOS VT, L=2.0 um (CMOS161 Fig. 18)",0.72,,,,,,"A. Horvath, S. Parsa, H.-Y. Wong, 0.35 um CMOS Process on Six-Inch Wafers, Baseline Report IV (CMOS161), UCB/ERL M05/15, UC Berkeley, 2005",process_flows/UCB/cmos161/baselinerptIV.pdf,27,Fig. 18,

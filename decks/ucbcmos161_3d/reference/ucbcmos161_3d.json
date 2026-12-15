@@ -1,0 +1,13 @@
+{
+  "sources": {
+    "cmos161": {
+      "citation": "A. Horvath, S. Parsa, H.-Y. Wong, 0.35 um CMOS Process on Six-Inch Wafers, Baseline Report IV (CMOS161), UCB/ERL M05/15, UC Berkeley, 2005",
+      "file": "process_flows/UCB/cmos161/baselinerptIV.pdf"
+    }
+  },
+  "items": [
+    {"id": "tox_um", "kind": "scalar", "provenance": "measured", "label": "Gate oxide thickness (CMOS161 Table 8)", "value": 0.0084, "unit": "um", "source": {"pdf": "cmos161", "page": 26, "figure": "Table 8"}},
+    {"id": "locos_fox_um", "kind": "scalar", "provenance": "measured", "label": "LOCOS field oxide thickness (CMOS161 App. B)", "value": 0.55, "unit": "um", "source": {"pdf": "cmos161", "page": 46, "figure": "App. B"}},
+    {"id": "nmos_l2_vt_V", "kind": "scalar", "provenance": "measured", "label": "Long-channel NMOS VT, L=2.0 um (CMOS161 Fig. 18)", "value": 0.72, "unit": "V", "source": {"pdf": "cmos161", "page": 27, "figure": "Fig. 18"}}
+  ]
+}

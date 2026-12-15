@@ -125,12 +125,13 @@ class Extrude3DWizard:
         )
         self.name_var = tk.StringVar(value="device_3d")
         self.width_var = tk.StringVar(value="0.25")
-        self.sti_enable_var = tk.BooleanVar(value=True)
+        self.iso_var = tk.StringVar(value="STI trench")
         self.sti_depth_var = tk.StringVar(value="0.35")
         self.sti_width_var = tk.StringVar(value="0.20")
         self.n_active_var = tk.StringVar(value="5")
         self.n_sti_var = tk.StringVar(value="3")
         self.corner_dz_var = tk.StringVar(value="0.010")
+        self.body_contact_var = tk.BooleanVar(value=True)
         self.crop_enable_var = tk.BooleanVar(value=True)
         self.xlo_var = tk.StringVar(value="")
         self.xhi_var = tk.StringVar(value="")
@@ -160,21 +161,31 @@ class Extrude3DWizard:
         ttk.Label(io_f, text="Output stem").grid(row=2, column=0, sticky="w", padx=px(0, 6), pady=px(2))
         ttk.Entry(io_f, textvariable=self.name_var, width=22).grid(row=2, column=1, sticky="w", pady=px(2))
 
-        # --- Section 2: 3D Geometry & STI ---
-        geo_f = ttk.LabelFrame(body, text="3D Width & STI Geometry (Half-Width Symmetry Z = 0)", padding=px(10))
+        # --- Section 2: 3D Geometry & Isolation ---
+        geo_f = ttk.LabelFrame(body, text="3D Width & Isolation Geometry (Half-Width Symmetry Z = 0)", padding=px(10))
         geo_f.pack(fill="x", pady=px(0, 8))
 
         r0 = ttk.Frame(geo_f)
         r0.pack(fill="x", pady=px(2))
         ttk.Label(r0, text="Active width W (µm)").pack(side="left")
-        ttk.Entry(r0, textvariable=self.width_var, width=8).pack(side="left", padx=px(4, 14))
-        ttk.Checkbutton(r0, text="Include 3D STI trench (z > W/2)", variable=self.sti_enable_var).pack(side="left")
+        ttk.Entry(r0, textvariable=self.width_var, width=8).pack(side="left", padx=px(4, 10))
+        ttk.Label(r0, text="Isolation").pack(side="left")
+        iso_box = ttk.Combobox(
+            r0,
+            textvariable=self.iso_var,
+            values=("STI trench", "LOCOS field oxide", "None (uniform)"),
+            state="readonly",
+            width=16,
+        )
+        iso_box.pack(side="left", padx=px(4, 10))
+        iso_box.bind("<<ComboboxSelected>>", self._on_iso_change)
+        ttk.Checkbutton(r0, text="Body contact", variable=self.body_contact_var).pack(side="left")
 
         r1 = ttk.Frame(geo_f)
         r1.pack(fill="x", pady=px(2))
-        ttk.Label(r1, text="STI depth (µm)").pack(side="left")
+        ttk.Label(r1, text="Field ox depth (µm)").pack(side="left")
         ttk.Entry(r1, textvariable=self.sti_depth_var, width=7).pack(side="left", padx=px(4, 12))
-        ttk.Label(r1, text="STI width (µm)").pack(side="left")
+        ttk.Label(r1, text="Field width (µm)").pack(side="left")
         ttk.Entry(r1, textvariable=self.sti_width_var, width=7).pack(side="left", padx=px(4, 12))
         ttk.Label(r1, text="Corner dz (µm)").pack(side="left")
         ttk.Entry(r1, textvariable=self.corner_dz_var, width=7).pack(side="left", padx=px(4, 0))
@@ -265,6 +276,17 @@ class Extrude3DWizard:
         if chosen:
             self.out_dir_var.set(chosen)
 
+    def _on_iso_change(self, *_):
+        mode = self.iso_var.get()
+        if mode == "LOCOS field oxide":
+            self.sti_depth_var.set("0.55")
+            self.sti_width_var.set("0.40")
+            self.corner_dz_var.set("0.025")
+        elif mode == "STI trench":
+            self.sti_depth_var.set("0.35")
+            self.sti_width_var.set("0.20")
+            self.corner_dz_var.set("0.010")
+
     def _auto_crop(self):
         tif_path = Path(self.tif_var.get().strip())
         if not tif_path.is_file():
@@ -289,16 +311,16 @@ class Extrude3DWizard:
         if W <= 0:
             raise ValueError("Active width W must be positive.")
 
-        use_sti = self.sti_enable_var.get()
+        use_iso = self.iso_var.get() != "None (uniform)"
         n_act = max(1, int(self.n_active_var.get()))
-        n_sti = max(1, int(self.n_sti_var.get())) if use_sti else 0
-        sti_w = float(self.sti_width_var.get()) if use_sti else 0.0
+        n_sti = max(1, int(self.n_sti_var.get())) if use_iso else 0
+        sti_w = float(self.sti_width_var.get()) if use_iso else 0.0
         sti_d = float(self.sti_depth_var.get())
         corner_dz = float(self.corner_dz_var.get())
 
         zs = graded_z_planes(
             half_width_um=W / 2.0,
-            sti_width_um=sti_w if use_sti else 0.0,
+            sti_width_um=sti_w if use_iso else 0.0,
             n_active=n_act,
             n_sti=n_sti,
             corner_dz_um=corner_dz,
@@ -319,8 +341,9 @@ class Extrude3DWizard:
             z_planes=zs,
             x_range=x_range,
             y_max=y_max,
-            z_sti=(W / 2.0) if use_sti else None,
+            z_sti=(W / 2.0) if use_iso else None,
             sti_depth_um=sti_d,
+            body_contact_name="body" if self.body_contact_var.get() else None,
         )
         self.info_var.set(
             f"Extruded {tif3d_path.name}: {info['n3d_nodes']:,} nodes, {info['n3d_prisms']:,} prisms, "

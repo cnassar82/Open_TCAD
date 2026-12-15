@@ -137,7 +137,7 @@ def extrude_tif2d_to_tif3d(
     z_sti: Optional[float] = None,
     sti_depth_um: float = 0.35,
     drop_elec_regions: bool = True,
-    body_contact_name: str = "body",
+    body_contact_name: Optional[str] = "body",
 ) -> dict:
     """Extrude a 2D Genius TIF mesh into a 3D PRISM6 TIF3D mesh.
 
@@ -287,24 +287,25 @@ def extrude_tif2d_to_tif3d(
                     _add_contact_name(cname)
                     contact_edges_2d.append((u, v, cname, active_only))
 
-    # 2) Bottom body contact on outer bottom-facing Si edges
-    y_mid_cut = y_si_top + 0.5 * (y_si_bot - y_si_top)
-    for nr, na, nb, nc in tris_2d:
-        if nr not in si_reg_indices:
-            continue
-        for u, v, w in ((na, nb, nc), (nb, nc, na), (nc, na, nb)):
-            key = (u, v) if u < v else (v, u)
-            if edge_count[key] != 1:
+    # 2) Bottom body contact on outer bottom-facing Si edges (optional)
+    if body_contact_name:
+        y_mid_cut = y_si_top + 0.5 * (y_si_bot - y_si_top)
+        for nr, na, nb, nc in tris_2d:
+            if nr not in si_reg_indices:
                 continue
-            xu, yu = coords_2d[u]
-            xv, yv = coords_2d[v]
-            _, yw = coords_2d[w]
-            ym = 0.5 * (yu + yv)
-            # Bottom-facing outer edge: mostly horizontal, below mid-depth, and
-            # the opposite vertex w lies above the edge (yw < ym in +y-down coords).
-            if abs(xv - xu) > abs(yv - yu) and ym > y_mid_cut and yw < ym:
-                _add_contact_name(body_contact_name)
-                contact_edges_2d.append((u, v, body_contact_name, False))
+            for u, v, w in ((na, nb, nc), (nb, nc, na), (nc, na, nb)):
+                key = (u, v) if u < v else (v, u)
+                if edge_count[key] != 1:
+                    continue
+                xu, yu = coords_2d[u]
+                xv, yv = coords_2d[v]
+                _, yw = coords_2d[w]
+                ym = 0.5 * (yu + yv)
+                # Bottom-facing outer edge: mostly horizontal, below mid-depth, and
+                # the opposite vertex w lies above the edge (yw < ym in +y-down coords).
+                if abs(xv - xu) > abs(yv - yu) and ym > y_mid_cut and yw < ym:
+                    _add_contact_name(body_contact_name)
+                    contact_edges_2d.append((u, v, body_contact_name, False))
 
     contact_to_bc = {name: idx for idx, name in enumerate(contact_names_set)}
 

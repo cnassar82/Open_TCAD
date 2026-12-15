@@ -1,0 +1,22 @@
+# @env GENIUS_VANDORT=1
+GLOBAL TExternal=300 DopingScale=1e18
+
+IMPORT TIF3DFile="nmos_2x2_3d.tif3d"
+
+BOUNDARY Type=OhmicContact ID=gate Res=0 Cap=0 Ind=0
+BOUNDARY Type=OhmicContact ID=drain Res=0 Cap=0 Ind=0
+BOUNDARY Type=OhmicContact ID=source Res=0 Cap=0 Ind=0
+BOUNDARY Type=OhmicContact ID=body Res=0 Cap=0 Ind=0
+BOUNDARY Type=InsulatorInterface ID=region_0_to_region_1 QF=1e+10
+BOUNDARY Type=InsulatorInterface ID=region_1_to_region_2 QF=1e+10
+
+PMI Region=region_0 Type=Mobility Model=IALM
+MODEL Region=region_0 Fermi=false
+MODEL Region=region_2 Fermi=false
+
+METHOD Type=DDML1 NS=Basic LS=BCGS MaxIteration=80 Damping=Potential
+SOLVE Type=Equilibrium
+SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=0.05 VStop=0.05 out.prefix=prebias_3d
+SOLVE Type=DCSWEEP VScan=gate VStart=0 VStep=0.15 VStop=1.5 out.prefix=idvg_3d
+EXPORT VTKFile=nmos_2x2_3d.vtu
+END

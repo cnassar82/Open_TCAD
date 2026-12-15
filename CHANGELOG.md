@@ -15,8 +15,9 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
   - **3D View mode:** Interactive 3D orbit/zoom with **3D cutaway box/plane cuts** (`X ≤`, `Y ≥`, `Z ≤`), `Mirror Z=0` symmetry toggle, translucent `Fade Oxide` toggle, and scalar field colormaps (`Material`, `potential[V]`, `electron[cm^-3]`, `Net Doping`, `log10`, `abs`).
   - **2D Slice mode:** Exact linear-interpolated **2D planar cuts** along `Z` (`X–Y`), `X` (`Z–Y`), or `Y` (`X–Z`) with an interactive slider, feeding directly into the full 2D viewer (including 1D line cuts, junctions, depletion overlays, and thickness extraction).
 - **Workbench 2D→3D Extrude Wizard (`workbench/extrude_3d_wizard.py`, `workbench/app.py`, `workbench/runner.py`):**
-  - Added **Extrude 2D device to 3D…** to both the **Process wizards** and **Electrical wizards** menus in the Workbench GUI, with auto-crop to gate, STI width/depth/corner grading controls, **Preview 3D Structure** (opens directly in the 3D viewer), and **Create & Open 3D Deck** (generates and stages `.tif3d` + `.inp` ready for **Run deck**).
+  - Added **Extrude 2D device to 3D…** to both the **Process wizards** and **Electrical wizards** menus in the Workbench GUI, with auto-crop to gate, STI / LOCOS isolation selector, optional bottom-of-silicon body contact toggle, **Preview 3D Structure** (opens directly in the 3D viewer), and **Create & Open 3D Deck** (generates and stages `.tif3d` + `.inp` ready for **Run deck**).
   - Updated `local_tif_inputs` in `workbench/runner.py` to auto-stage `IMPORT TIF3DFile=...` meshes.
+  - Added shipped 3D example `decks/ucbcmos161_3d` (**UCB CMOS161 3D: 2×2 µm NMOS, Poly over LOCOS, bottom-of-silicon body contact**) to `decks/examples.json`, verified in 3D Genius (`VT = 0.701–0.747 V` vs measured `0.72 V`).
 
 ## [0.2.0] — 2026-12-14
 
