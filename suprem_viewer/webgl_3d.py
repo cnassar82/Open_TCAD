@@ -16,6 +16,7 @@ import base64
 import http.server
 import io
 import json
+import os
 import socketserver
 import threading
 import urllib.parse
@@ -24,6 +25,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
+
+_ACTIVE_SERVER: socketserver.TCPServer | None = None
+_ACTIVE_LOCK = threading.Lock()
 
 
 def _build_mesh_payload(s3d) -> Dict[str, Any]:
@@ -805,7 +809,13 @@ init();
 
 
 def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) -> Tuple[str, socketserver.TCPServer]:
-    """Start a local WebGL2 server for `s3d` and open it in the default browser."""
+    """Start a local WebGL2 server for `s3d` and open it in the default browser.
+
+    In Docker containers, set `OPEN_TCAD_WEBGL_HOST=0.0.0.0` and
+    `OPEN_TCAD_WEBGL_PORT=8765` (with `-p 8765:8765`) so the host browser on
+    Windows/macOS/Linux can open `http://localhost:8765/` with native GPU WebGL2.
+    """
+    global _ACTIVE_SERVER
     payload_bytes = json.dumps(_build_mesh_payload(s3d)).encode("utf-8")
     html_bytes = _HTML_TEMPLATE.encode("utf-8")
 
@@ -857,11 +867,27 @@ def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) 
         allow_reuse_address = True
         daemon_threads = True
 
-    server = ThreadedTCPServer(("127.0.0.1", 0), Handler)
-    port = server.server_address[1]
-    url = f"http://127.0.0.1:{port}/"
+    bind_host = os.environ.get("OPEN_TCAD_WEBGL_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    try:
+        bind_port = int(os.environ.get("OPEN_TCAD_WEBGL_PORT", "0"))
+    except ValueError:
+        bind_port = 0
 
-    if open_browser:
+    with _ACTIVE_LOCK:
+        if _ACTIVE_SERVER is not None and bind_port != 0:
+            try:
+                _ACTIVE_SERVER.shutdown()
+                _ACTIVE_SERVER.server_close()
+            except Exception:
+                pass
+            _ACTIVE_SERVER = None
+        server = ThreadedTCPServer((bind_host, bind_port), Handler)
+        _ACTIVE_SERVER = server
+
+    port = server.server_address[1]
+    url = f"http://localhost:{port}/" if bind_host == "0.0.0.0" else f"http://127.0.0.1:{port}/"
+
+    if open_browser and bind_host != "0.0.0.0":
         webbrowser.open(url)
 
     if block:

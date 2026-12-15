@@ -16,7 +16,8 @@ if errorlevel 1 (
 echo Starting Open TCAD Workbench container (%IMAGE%)...
 echo Projects folder: %PROJECTS%
 echo Opening http://localhost:6080/vnc.html?autoconnect=1^&resize=scale in 4 seconds...
+echo Interactive 2.5D WebGL viewer (when launched): http://localhost:8765/
 start "" cmd /c "timeout /t 4 /nobreak >nul && start http://localhost:6080/vnc.html?autoconnect=1&resize=scale"
 
-docker run --rm -p 6080:6080 -v "%PROJECTS%:/work" %IMAGE%
+docker run --rm -p 6080:6080 -p 8765:8765 -v "%PROJECTS%:/work" %IMAGE%
 endlocal

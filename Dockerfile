@@ -10,8 +10,9 @@
 #   docker build -t open-tcad:latest .
 #
 # Run (browser, no X server needed — Windows, macOS, Linux):
-#   docker run --rm -p 6080:6080 -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
+#   docker run --rm -p 6080:6080 -p 8765:8765 -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
 #   # then open http://localhost:6080/vnc.html?autoconnect=1&resize=scale
+#   # (Interactive 2.5D WebGL viewer runs on http://localhost:8765/)
 #
 # Run (native X11 on Linux):
 #   docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
@@ -62,11 +63,13 @@ ENV OPEN_TCAD_PREFIX=/opt/open-tcad \
     OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1 \
     HWLOC_COMPONENTS=-gl \
     OMP_WAIT_POLICY=passive \
-    OPENBLAS_NUM_THREADS=1
+    OPENBLAS_NUM_THREADS=1 \
+    OPEN_TCAD_WEBGL_HOST=0.0.0.0 \
+    OPEN_TCAD_WEBGL_PORT=8765
 
 # Verify the installed toolchain during image build.
 RUN /opt/open-tcad/bin/tcad-selftest
 
 WORKDIR /work
-EXPOSE 6080
+EXPOSE 6080 8765
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

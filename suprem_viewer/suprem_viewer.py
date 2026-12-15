@@ -16,6 +16,7 @@ import argparse
 import base64
 import csv
 import math
+import os
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -2550,6 +2551,18 @@ def launch_gui(
                 import webgl_3d
             url, _ = webgl_3d.launch_webgl_viewer(structure_3d, open_browser=True, block=False)
             status.set(f"Opened interactive 60 FPS WebGL 2.5D viewer at {url}")
+            if os.environ.get("OPEN_TCAD_WEBGL_HOST") == "0.0.0.0":
+                try:
+                    root.clipboard_clear()
+                    root.clipboard_append(url)
+                except Exception:
+                    pass
+                messagebox.showinfo(
+                    "Interactive 2.5D Viewer Running",
+                    f"Open this URL in your host browser (Chrome / Edge / Firefox):\n\n{url}\n\n"
+                    "(The URL has been copied to your clipboard.)",
+                    parent=root,
+                )
         except Exception as exc:
             messagebox.showerror("WebGL 2.5D Viewer Failed", str(exc), parent=root)
 
