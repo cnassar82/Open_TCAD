@@ -1,5 +1,5 @@
 {
-  "gds": "ucbcmos161.gds",
+  "gds": "ucbcmos161_3d.gds",
   "layers": {
     "NWELL": "1/0",
     "PWELL": "2/0",
@@ -13,19 +13,60 @@
     "PFIELD": "11/0"
   },
   "default_devices": [
-    "nmos_2x2"
+    "nmos_2x2_xy",
+    "nmos_2x2_zy"
   ],
   "devices": {
-    "nmos_2x2": {
-      "cell": "NMOS_L2",
+    "nmos_2x2_xy": {
+      "cell": "NMOS_2X2",
       "cut": [
-        [0, 0],
-        [10.15, 0]
+        [
+          0.0,
+          0.0
+        ],
+        [
+          10.15,
+          0.0
+        ]
       ],
       "type": "nmos",
       "gate_length_um": 2.0,
       "width_um": 2.0,
-      "description": "3D NMOS, W/L = 2.0/2.0 µm (Poly over LOCOS, bottom-of-silicon body contact)"
+      "description": "X-Y channel cut (Source -> 2.0 um Gate -> Drain, base 3D mesh)"
+    },
+    "nmos_2x2_zy": {
+      "cell": "NMOS_2X2",
+      "cut": [
+        [
+          5.05,
+          0.0
+        ],
+        [
+          5.05,
+          2.4
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 2.0,
+      "width_um": 2.0,
+      "description": "Z-Y width cut at mid-channel (Active 0..1.0 um -> LOCOS bird's beak + PFIELD + Poly over LOCOS)"
+    },
+    "nmos_2x2_sd_zy": {
+      "cell": "NMOS_2X2",
+      "cut": [
+        [
+          2.75,
+          0.0
+        ],
+        [
+          2.75,
+          2.4
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 2.0,
+      "width_um": 2.0,
+      "description": "Z-Y width cut through S/D diffusion (Active 0..1.0 um -> LOCOS + PFIELD without poly)"
     }
   }
 }

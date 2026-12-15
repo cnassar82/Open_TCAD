@@ -17,7 +17,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Workbench 2D→3D Extrude Wizard (`workbench/extrude_3d_wizard.py`, `workbench/app.py`, `workbench/runner.py`):**
   - Added **Extrude 2D device to 3D…** to both the **Process wizards** and **Electrical wizards** menus in the Workbench GUI, with auto-crop to gate, STI / LOCOS isolation selector, optional bottom-of-silicon body contact toggle, **multi-cut 2D→3D synthesis** (`CutSpec` + **+ Add Cut…** dialog supporting arbitrary numbers of `Z-Y` width cuts and `X-Y` Z-band cuts with `max`/`add`/`replace` doping blending and oxide carving), **Preview 3D Structure** (opens directly in the 3D viewer), and **Create & Open 3D Deck** (generates and stages `.tif3d` + `.inp` ready for **Run deck**).
   - Updated `local_tif_inputs` in `workbench/runner.py` to auto-stage `IMPORT TIF3DFile=...` meshes.
-  - Added shipped 3D example `decks/ucbcmos161_3d` (**UCB CMOS161 3D: 2×2 µm NMOS, Poly over LOCOS, bottom-of-silicon body contact**) to `decks/examples.json`, verified in 3D Genius (`VT = 0.701–0.747 V` vs measured `0.72 V`).
+  - Added shipped multi-cut 3D example `decks/ucbcmos161_3d` (**UCB CMOS161 3D: 2×2 µm NMOS, Poly over LOCOS, bottom-of-silicon body contact**) to `decks/examples.json` with a dedicated `NMOS_2X2` GDS cell and three orthogonal cuts (`nmos_2x2_xy` channel cut, `nmos_2x2_zy` mid-channel LOCOS/`PFIELD`/poly-over-LOCOS width cut, `nmos_2x2_sd_zy` S/D width cut), verified in 3D Genius (`VT = 0.701–0.747 V` vs measured `0.72 V`).
 
 ## [0.2.0] — 2026-12-14
 

@@ -18,7 +18,7 @@
 #|   W/L = 2.5/0.4 µm transistors; the 1 and 2 µm devices of Fig. 18 share every other dimension.
 #| - Reference curves: extracted exactly from the report's vector charts.
 #|
-#| @layout device=nmos_2x2
+#| @layout device=nmos_2x2_xy,nmos_2x2_zy,nmos_2x2_sd_zy
 #|
 #| ## Model choices
 #| **Process (SUPREM-IV)**, calibrated on literature and on independent CMOS161 measurements (SRP,
