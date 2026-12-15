@@ -141,7 +141,8 @@ def _render_slice_png(s3d, axis: str, pos: float, field: str, log10: bool, abs_f
     import matplotlib.tri as mtri
 
     try:
-        from suprem_viewer import suprem_viewer as sv, viewer_3d as v3d
+        import suprem_viewer as sv
+    import viewer_3d as v3d
     except ImportError:
         import suprem_viewer as sv, viewer_3d as v3d
 
@@ -795,7 +796,8 @@ if __name__ == "__main__":
         raise SystemExit(1)
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
-    from suprem_viewer import suprem_viewer as sv, viewer_3d as v3d
+    import suprem_viewer as sv
+    import viewer_3d as v3d
 
     p = Path(sys.argv[1])
     s3d = v3d.read_tif3d(p, sv.Region) if p.suffix.lower() == ".tif3d" else v3d.read_vtu_3d(
