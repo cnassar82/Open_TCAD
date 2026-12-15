@@ -4,6 +4,10 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 
 ## [Unreleased] (v0.2)
 
+- **`method compress` for LOCOS & poly re-oxidation (`elast.c`, `solve_time.c`, `prepare.c`):**
+  - Replaced the unordered 1988 `symfac`/`numfac` linear solver in `suprem4/src/oxide/elast.c` with a compact active-DOF SuiteSparse UMFPACK solve (backed by OpenBLAS) and upgraded `elem_stiff` from 32-bit `float` to `double` with zero-area/modulus guards — speeding up `method compress` LOCOS by **8–15×** on full CMOS meshes (`rit_subcmos2014` LOCOS: >50 min → 3 min; `rit_advcmos2014` two-stage recessed LOCOS: >25 min → 4 min) and improving thin-oxide mesh quality.
+  - Fixed a heap buffer overflow in `ramp_track_defects()` (`suprem4/src/diffuse/solve_time.c`, `prepare.c`) when `do_oxide` remeshes and grows `nn` on an oxidizing temperature ramp before `solstep()` reallocates `new[]`/`noni[]` (caught via AddressSanitizer during `rit_subcmos2014` poly re-oxidation).
+  - Added automated regression `suprem4/tests/run_compress_locos_poly.py` (wired into `tests/run_all.sh`) covering both LOCOS bird's beak and ramped poly re-oxidation + `regrid device`.
 - **Genius solver & transfer-sweep speedup (~4.5× end-to-end on CMOS180):**
   - Optimized `adtl::AutoDScalar` (`Genius-TCAD-Open/include/math/adolc.h`) to eliminate redundant 448-byte `memset` calls on every arithmetic temporary/copy, hoist reciprocal divisions out of derivative loops, and remove the duplicate `std::pow` call in `adtl::pow`; fixed latent `numdir` initialization ordering on insulator-interface elements in `ddm1`, `ddm2`, `dg`, `hall`, and `ebm3`.
   - Optimized `Si_mob_IALM` (`Genius-TCAD-Open/src/material/Si/Si_mob_IALM.cc`) with isothermal temperature-factor caching, exact analytical chain-rule derivatives in scalars, and `BETAN=2`/`BETAP=1`/`ALPHAC=1` fast paths — cutting `SNESJacobianEval` by **4.3×** (`134.7 s → 31.3 s`) and total solve wall time by **2.80×** (`172.8 s → 61.7 s`) on the 27k-node CMOS180 mesh with identical Newton/van Dort iteration counts and drain current matching within `3.1e-10` relative difference.

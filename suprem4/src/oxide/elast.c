@@ -16,9 +16,13 @@
  * Elastic is a misnomer = this is a viscous flow model without incompressiblity
  *----------------------------------------------------------------------*/
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/times.h>
+#ifdef SUPREM_FE_UMFPACK
+#include <suitesparse/umfpack.h>
+#endif
 
 #include "global.h"
 #include "constant.h"
@@ -34,7 +38,7 @@
 #define X 0
 #define Y 1
 
-float elstif[ 6][ 6];
+double elstif[ 6][ 6];
 
 elast_growth( temp, dt)
     float temp;
@@ -42,54 +46,22 @@ elast_growth( temp, dt)
 {
     int n, sXVEL, sYVEL, i, j, ie, v, w, s, t, get_elasconn();
     int col, row, lcol, lrow, nat_p, where, *fix, *nx, *nx1, p;
-    int *ia=0, *il, aoff, loff;
     struct tms before, after;
-    double *a, *l, *rhs;
+    double *rhs;
     double mult;
     float ln[ 2];		/* Velocity at a point */
 
-    /* Get symbolic arrays */
     times( &before);
 
-    /* Count # of real variables */
-    for (j = 0, i = 0; i < nn; i++) if (!OXSEMI(nd[i]->mater)) j++;
-
-    /*
-     * Allocate an initialize A map.
-     * 2n variables, about 6*2 neighbors each, symmetry, 6=>7 for slop
-     */
-    aoff = (2*np) + (2*j)*7;
-    ia = salloc( int, aoff);
-    if( generate( np, 2, 0, get_elasconn, &ia, &aoff)) {
-	fprintf( stderr, "Insufficient core for oxide flow solution\n");
-	return;
-    }
-    a  = scalloc( double, 2*np + aoff+2);
-
-
-    /* smart new Ssymfac reallocs if necessary */
-    loff = 2*np + 20*aoff;
-    il = scalloc( int, loff);
-    assert( !symfac( 2*np, (int *)0, 1, ia, aoff, &il, &loff));
-
-    l  = scalloc( double, 2*np+loff+2);
     rhs = scalloc( double, 2*np);
-    aoff = loff = 0;
-
-    times(&after);
-    print_time("Compressible matrix symbolism", &before, &after);
-
-    times(&before);
-
-    /* Set up boundary conditions: */
     fix = scalloc( int, 2*np);
 
-    /* Dummy up silicon nodes - a speed hack*/
+    /* Dummy up silicon/poly nodes - fixed except for oxide-interface consumption */
     for (n = 0; n < nn; n++) {
 	if( OXSEMI(nd[ n]->mater)) {
 	    p = nd[ n]->pt;
-	    a[ 2*p + X] = 1;	fix[ 2*p + X] = 1;
-	    a[ 2*p + Y] = 1;	fix[ 2*p + Y] = 1;
+	    fix[ 2*p + X] = 1;
+	    fix[ 2*p + Y] = 1;
 	}
     }
 
@@ -98,7 +70,7 @@ elast_growth( temp, dt)
     sYVEL = imptosol[ YVEL];
     for (n = 0; n < nn; n++) {
 
-	/* Find oxide nodes with underlying Si node */
+	/* Find oxide nodes with underlying Si or Poly node */
 	if ((nd[ n]->mater == SiO2) &&
 	    ((node_mat (n, Si)) >= 0 || (node_mat (n, Poly)) >= 0)) {
 
@@ -113,8 +85,6 @@ elast_growth( temp, dt)
 	    /* Mark these displacements as known */
 	    fix[ 2*p +X] = 1;
 	    fix[ 2*p +Y] = 1;
-	    a[   2*p +X] = 1;
-	    a[   2*p +Y] = 1;
 	}
     }
 
@@ -126,59 +96,176 @@ elast_growth( temp, dt)
 	    for (j = 1; j <= 2; j++) {
 		nat_p = nd[ tri[ ie]->nd[ (s+j)%3]]->pt;
 		fix[ 2*nat_p +X] = 1;
-		a  [ 2*nat_p +X] = 1;
 		rhs[ 2*nat_p +X] = 0;
 	    }
 	}
     }
 
-    /* Set up global stiffness matrix */
-    for (ie = 0; ie < ne; ie++) {
+#ifdef SUPREM_FE_UMFPACK
+    {
+	/* Compact active-DOF UMFPACK solve: avoids O(N^2) fill-in of unordered symfac/numfac */
+	int *dof_map = salloc(int, 2*np);
+	int n_free = 0, n_ox_tri = 0, nz = 0;
+	for (i = 0; i < 2*np; i++)
+	    dof_map[i] = fix[i] ? -1 : n_free++;
+	for (ie = 0; ie < ne; ie++)
+	    if (!OXSEMI(mat_reg(reg_tri(ie)))) n_ox_tri++;
 
-	if( OXSEMI(mat_reg(reg_tri(ie)))) continue;
+	if (n_free > 0 && n_ox_tri > 0) {
+	    int max_nz = 36 * n_ox_tri;
+	    int *tri_i = salloc(int, max_nz);
+	    int *tri_j = salloc(int, max_nz);
+	    double *tri_x = salloc(double, max_nz);
+	    double *b = scalloc(double, n_free);
+	    double *x = scalloc(double, n_free);
+	    int *Ap, *Ai;
+	    double *Ax;
+	    double Control[UMFPACK_CONTROL], Info[UMFPACK_INFO];
+	    void *Symbolic = NULL, *Numeric = NULL;
+	    int status;
 
-	elem_stiff( ie);
-
-	for (v = 0; v < 3; v++)
-	    for (s = X; s <= Y; s++) {
-		lrow = 2*v + s;
-		row = 2*nd[ tri[ ie]->nd[v]]->pt + s;
-
-		/* Skip boundary rows */
-		if (fix[ row]) continue;
-
-		for (w = 0; w < 3; w++)
-		    for (t = X; t <= Y; t++) {
-			lcol = 2*w + t;
-			col = 2*nd[ tri[ ie]->nd[ w]]->pt + t;
-
-			/* Boundary columns end up in rhs */
-			if( fix[ col]) {
-			    rhs[ row] -= elstif[ lrow][ lcol] * rhs[ col];
-			    continue;
-			}
-
-			/* Symmetry */
-			if (lcol > lrow) continue;
-
-			where = IAJA( row, col);
-			a[ where] += elstif[ lrow][ lcol];
+	    for (ie = 0; ie < ne; ie++) {
+		if (OXSEMI(mat_reg(reg_tri(ie)))) continue;
+		elem_stiff(ie);
+		for (v = 0; v < 3; v++)
+		    for (s = X; s <= Y; s++) {
+			int r;
+			lrow = 2*v + s;
+			row = 2*nd[tri[ie]->nd[v]]->pt + s;
+			if (fix[row]) continue;
+			r = dof_map[row];
+			for (w = 0; w < 3; w++)
+			    for (t = X; t <= Y; t++) {
+				lcol = 2*w + t;
+				col = 2*nd[tri[ie]->nd[w]]->pt + t;
+				if (fix[col]) {
+				    b[r] -= elstif[lrow][lcol] * rhs[col];
+				    continue;
+				}
+				tri_i[nz] = r;
+				tri_j[nz] = dof_map[col];
+				tri_x[nz] = elstif[lrow][lcol];
+				nz++;
+			    }
 		    }
 	    }
+
+	    times(&after);
+	    print_time("Compressible matrix assembly", &before, &after);
+	    times(&before);
+
+	    Ap = salloc(int, n_free + 1);
+	    Ai = salloc(int, nz > 0 ? nz : 1);
+	    Ax = salloc(double, nz > 0 ? nz : 1);
+
+	    umfpack_di_defaults(Control);
+	    status = umfpack_di_triplet_to_col(n_free, n_free, nz, tri_i, tri_j, tri_x, Ap, Ai, Ax, NULL);
+	    if (status == UMFPACK_OK)
+		status = umfpack_di_symbolic(n_free, n_free, Ap, Ai, Ax, &Symbolic, Control, Info);
+	    if (status == UMFPACK_OK)
+		status = umfpack_di_numeric(Ap, Ai, Ax, Symbolic, &Numeric, Control, Info);
+	    if (status == UMFPACK_OK)
+		status = umfpack_di_solve(UMFPACK_A, Ap, Ai, Ax, x, b, Numeric, Control, Info);
+	    if (status != UMFPACK_OK)
+		fprintf(stderr, "elast_growth: UMFPACK failed (status=%d, n_free=%d)\n", status, n_free);
+	    else {
+		for (i = 0; i < 2*np; i++)
+		    if (dof_map[i] >= 0) rhs[i] = x[dof_map[i]];
+	    }
+
+	    if (Numeric) umfpack_di_free_numeric(&Numeric);
+	    if (Symbolic) umfpack_di_free_symbolic(&Symbolic);
+	    free(Ax); free(Ai); free(Ap);
+	    free(x); free(b); free(tri_x); free(tri_j); free(tri_i);
+	}
+	free(dof_map);
+	times(&after);
+	print_time("Compressible matrix solution", &before, &after);
     }
+#else
+    {
+	int *ia=0, *il, aoff, loff;
+	double *a, *l;
 
-    times(&after);
-    print_time("Compressible matrix assembly", &before, &after);
+	/* Count # of real variables */
+	for (j = 0, i = 0; i < nn; i++) if (!OXSEMI(nd[i]->mater)) j++;
 
-    times(&before);
+	/*
+	 * Allocate an initialize A map.
+	 * 2n variables, about 6*2 neighbors each, symmetry, 6=>7 for slop
+	 */
+	aoff = (2*np) + (2*j)*7;
+	ia = salloc( int, aoff);
+	if( generate( np, 2, 0, get_elasconn, &ia, &aoff)) {
+	    fprintf( stderr, "Insufficient core for oxide flow solution\n");
+	    free(rhs); free(fix);
+	    return;
+	}
+	a  = scalloc( double, 2*np + aoff+2);
 
-    /* Go solve the problem */
-    numfac( 2*np, (int*)0, 1, ia, aoff, a, il, loff, l);
-    numbac( 2*np, il, loff, l, rhs);
+	/* smart new Ssymfac reallocs if necessary */
+	loff = 2*np + 20*aoff;
+	il = scalloc( int, loff);
+	assert( !symfac( 2*np, (int *)0, 1, ia, aoff, &il, &loff));
 
-    times(&after);
-    print_time("Compressible matrix solution", &before, &after);
+	l  = scalloc( double, 2*np+loff+2);
+	aoff = loff = 0;
 
+	times(&after);
+	print_time("Compressible matrix symbolism", &before, &after);
+	times(&before);
+
+	for (i = 0; i < 2*np; i++)
+	    if (fix[i]) a[i] = 1;
+
+	/* Set up global stiffness matrix */
+	for (ie = 0; ie < ne; ie++) {
+
+	    if( OXSEMI(mat_reg(reg_tri(ie)))) continue;
+
+	    elem_stiff( ie);
+
+	    for (v = 0; v < 3; v++)
+		for (s = X; s <= Y; s++) {
+		    lrow = 2*v + s;
+		    row = 2*nd[ tri[ ie]->nd[v]]->pt + s;
+
+		    /* Skip boundary rows */
+		    if (fix[ row]) continue;
+
+		    for (w = 0; w < 3; w++)
+			for (t = X; t <= Y; t++) {
+			    lcol = 2*w + t;
+			    col = 2*nd[ tri[ ie]->nd[ w]]->pt + t;
+
+			    /* Boundary columns end up in rhs */
+			    if( fix[ col]) {
+				rhs[ row] -= elstif[ lrow][ lcol] * rhs[ col];
+				continue;
+			    }
+
+			    /* Symmetry */
+			    if (lcol > lrow) continue;
+
+			    where = IAJA( row, col);
+			    a[ where] += elstif[ lrow][ lcol];
+			}
+		}
+	}
+
+	times(&after);
+	print_time("Compressible matrix assembly", &before, &after);
+	times(&before);
+
+	/* Go solve the problem */
+	numfac( 2*np, (int*)0, 1, ia, aoff, a, il, loff, l);
+	numbac( 2*np, il, loff, l, rhs);
+
+	times(&after);
+	print_time("Compressible matrix solution", &before, &after);
+	free(il); free(ia); free(l); free(a);
+    }
+#endif
 
     /* Transfer the answer into permanent storage */
     for (p = 0; p < np; p++) {
@@ -188,7 +275,7 @@ elast_growth( temp, dt)
 	    nd[ *nx]->sol[ sYVEL] = rhs[ 2*p +Y] *mult;
 	}
     }
-    free(il); free(ia); free(rhs); free(l); free(a); free(fix);
+    free(rhs); free(fix);
 
     /* shut the door when you leave */
     return;
@@ -203,9 +290,9 @@ elem_stiff( ie)
     int ie;	/* Triangle number */
 {
     int nic1, nic2, nic3, mat, i, j;
-    float x1, y1, x2, y2, x3, y3, area, C12, C1, C2;
-    float bi, ci, bj, cj, bm, cm;
-    float Ym, Pr;
+    double x1, y1, x2, y2, x3, y3, area, C12, C1, C2;
+    double bi, ci, bj, cj, bm, cm;
+    double Ym, Pr;
 
     /* Initialize */
     for (i = 0; i < 6; i++)
@@ -223,6 +310,7 @@ elem_stiff( ie)
     }
     Ym = E[ mat];
     Pr = pr[ mat];
+    if (Ym <= 0.0) { Ym = E[ SiO2]; Pr = pr[ SiO2]; }
 
     /* Stiffness coeffts */
     C1 = Ym * (1 - Pr) / ((1 + Pr)*(1 - 2*Pr));
@@ -241,6 +329,7 @@ elem_stiff( ie)
     y3 = pt[nic3]->cord[1];
 
     area = (x2*y3 - x3*y2 - x1*(y3-y2) + y1*(x3-x2))/2;
+    if (fabs(area) < 1e-30) return;
 
     bi = y2-y3;
     ci = x3-x2;

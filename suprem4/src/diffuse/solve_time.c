@@ -62,9 +62,16 @@ extern void predep_solid_update(double temp);
 static void ramp_track_defects(float old_temp, float new_temp)
 {
     int k, i, m, imps[2] = { I, V };
-    double *eq_old[2] = { NULL, NULL }, *eq_new, *deq;
+    extern int arr_alloc_nn;
+    double *eq_old[2] = { NULL, NULL }, *eq_new, *deq, *noni_use = noni, *tmp_noni = NULL;
     double told[MAXMAT], tnew[MAXMAT];
     if (fabs((double)new_temp - (double)old_temp) < 0.05) return;
+    if (!noni || nn > arr_alloc_nn) {
+        tmp_noni = salloc(double, nn);
+        for (i = 0; i < nn; i++)
+            tmp_noni[i] = (noni && i < arr_alloc_nn) ? noni[i] : 1.0;
+        noni_use = tmp_noni;
+    }
     deq = salloc(double, nn);
     comp_mat(old_temp);
     init_pseudo(old_temp);
@@ -73,7 +80,7 @@ static void ramp_track_defects(float old_temp, float new_temp)
         int sl = imptosol[imps[k]];
         if (sl < 0 || IS_PSEUDO(imps[k])) continue;
         eq_old[k] = salloc(double, nn);
-        get_Cstar(imps[k], nn, old_temp, noni, eq_old[k], deq);
+        get_Cstar(imps[k], nn, old_temp, noni_use, eq_old[k], deq);
     }
     comp_mat(new_temp);
     init_pseudo(new_temp);
@@ -82,7 +89,7 @@ static void ramp_track_defects(float old_temp, float new_temp)
     for (k = 0; k < 2; k++) {
         int sl = imptosol[imps[k]];
         if (!eq_old[k]) continue;
-        get_Cstar(imps[k], nn, new_temp, noni, eq_new, deq);
+        get_Cstar(imps[k], nn, new_temp, noni_use, eq_new, deq);
         for (i = 0; i < nn; i++) {
             double c = nd[i]->sol[sl];
             if ((nd[i]->mater != Si && nd[i]->mater != Poly) || eq_old[k][i] <= 0.0 || eq_new[i] <= 0.0) continue;
@@ -90,7 +97,7 @@ static void ramp_track_defects(float old_temp, float new_temp)
                 c = c * (eq_new[i] / eq_old[k][i]);
             else
                 c = eq_new[i] + (c - eq_old[k][i]);
-            new[sl][i] = c;
+            if (new[sl] && i < arr_alloc_nn) new[sl][i] = c;
             nd[i]->sol[sl] = c;
         }
         free(eq_old[k]);
@@ -106,10 +113,11 @@ static void ramp_track_defects(float old_temp, float new_temp)
             c = c * (tnew[mat] / told[mat]);
             if (c > 1.0) c = 1.0;
             if (c < 0.0) c = 0.0;
-            new[st][i] = c;
+            if (new[st] && i < arr_alloc_nn) new[st][i] = c;
             nd[i]->sol[st] = c;
         }
     }
+    if (tmp_noni) free(tmp_noni);
     free(eq_new);
     free(deq);
 }

@@ -61,7 +61,7 @@ if [ -z "$SUPREM_BIN" ] && [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/suprem4" ]; the
     SUPREM_BIN="$PREFIX/bin/suprem4"
 fi
 SUPREM_BIN="${SUPREM_BIN:-$ROOT/suprem4/bin/suprem4}"
-for t in run_diffuse_ramp run_poly_oxidation run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors; do
+for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors; do
     echo "  run  suprem4/tests/$t.py"
     "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
 done

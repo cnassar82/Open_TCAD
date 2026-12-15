@@ -560,12 +560,15 @@ diff_blocks()
  *  Original:	MEL	4/85						*
  *									*
  ************************************************************************/
+int arr_alloc_nn = 0;
+
 arr_alloc( no_compute )
 int *no_compute;
 {
     int i, j;
     int byte = 0;
 
+    arr_alloc_nn = nn;
     Alloc( net, double,  nn );
     Alloc( noni, double,  nn );
 
