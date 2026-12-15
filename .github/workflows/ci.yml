@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, release/*]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   docker-and-quick-tests:
     runs-on: ubuntu-24.04
