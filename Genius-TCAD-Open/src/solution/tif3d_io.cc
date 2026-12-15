@@ -108,6 +108,15 @@ void TIF3DIO::read (const std::string& filename)
 
 
 
+    // build quad face map (for prisms)
+    std::map<TIF3D::QuadFace_t, int, TIF3D::lt_qface> qface_table;
+    {
+      std::vector<TIF3D::QuadFace_t>::const_iterator it = tif3d_reader.tif_qfaces().begin();
+      std::vector<TIF3D::QuadFace_t>::const_iterator end = tif3d_reader.tif_qfaces().end();
+      for(; it != end; ++it)
+        qface_table.insert( std::make_pair(*it, it->bc_index) );
+    }
+
     // fill tets
     const std::vector<TIF3D::Tet_t>  & tif_tets  = tif3d_reader.tif_tets();
     for(unsigned int n=0; n<tif_tets.size(); ++n)
@@ -125,16 +134,80 @@ void TIF3DIO::read (const std::string& filename)
       elem->subdomain_id() = tif_region_to_mesh_region[tet.region];
 
       // process tet side
-      for(unsigned int n=0; n<4; ++n)
+      for(unsigned int s=0; s<4; ++s)
       {
         TIF3D::Face_t f;
-        f.point1 = elem->get_node(elem->side_node(n, 0))->id();
-        f.point2 = elem->get_node(elem->side_node(n, 1))->id();
-        f.point3 = elem->get_node(elem->side_node(n, 2))->id();
+        f.point1 = elem->get_node(elem->side_node(s, 0))->id();
+        f.point2 = elem->get_node(elem->side_node(s, 1))->id();
+        f.point3 = elem->get_node(elem->side_node(s, 2))->id();
         if( face_table.find(f) != face_table.end() )
         {
           int bd_index = face_table.find(f)->second;
-          mesh.boundary_info->add_side(elem, n, bd_index);
+          mesh.boundary_info->add_side(elem, s, bd_index);
+        }
+      }
+    }
+
+    // fill prisms
+    const std::vector<TIF3D::Prism_t> & tif_prisms = tif3d_reader.tif_prisms();
+    std::vector<Elem *> prism_elems;
+    prism_elems.reserve(tif_prisms.size());
+    for(unsigned int n=0; n<tif_prisms.size(); ++n)
+    {
+      Elem* elem = mesh.add_elem(Elem::build(PRISM6).release());
+      const TIF3D::Prism_t & pr = tif_prisms[n];
+      for(unsigned int k=0; k<6; ++k)
+        elem->set_node(k) = mesh.node_ptr( pr.c[k] );
+      elem->subdomain_id() = tif_region_to_mesh_region[pr.region];
+      prism_elems.push_back(elem);
+    }
+
+    if( !prism_elems.empty() )
+    {
+      // Find all element neighbors so outer Neumann faces and region interfaces
+      // are discovered automatically even when TIF3D only lists electrode faces.
+      mesh.find_neighbors();
+
+      for(unsigned int n=0; n<prism_elems.size(); ++n)
+      {
+        Elem* elem = prism_elems[n];
+        for(unsigned int s=0; s<5; ++s)
+        {
+          bool labeled = false;
+          if( s == 0 || s == 4 )
+          {
+            TIF3D::Face_t f;
+            f.point1 = elem->get_node(elem->side_node(s, 0))->id();
+            f.point2 = elem->get_node(elem->side_node(s, 1))->id();
+            f.point3 = elem->get_node(elem->side_node(s, 2))->id();
+            std::map<TIF3D::Face_t, int, TIF3D::lt_face>::const_iterator fit = face_table.find(f);
+            if( fit != face_table.end() )
+            {
+              mesh.boundary_info->add_side(elem, s, fit->second);
+              labeled = true;
+            }
+          }
+          else
+          {
+            TIF3D::QuadFace_t qf;
+            qf.point[0] = elem->get_node(elem->side_node(s, 0))->id();
+            qf.point[1] = elem->get_node(elem->side_node(s, 1))->id();
+            qf.point[2] = elem->get_node(elem->side_node(s, 2))->id();
+            qf.point[3] = elem->get_node(elem->side_node(s, 3))->id();
+            std::map<TIF3D::QuadFace_t, int, TIF3D::lt_qface>::const_iterator qit = qface_table.find(qf);
+            if( qit != qface_table.end() )
+            {
+              mesh.boundary_info->add_side(elem, s, qit->second);
+              labeled = true;
+            }
+          }
+
+          if( !labeled )
+          {
+            const Elem * nb = elem->neighbor(s);
+            if( nb == NULL || nb->subdomain_id() != elem->subdomain_id() )
+              mesh.boundary_info->add_side(elem, s, -1);
+          }
         }
       }
     }

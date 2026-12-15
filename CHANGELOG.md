@@ -2,6 +2,15 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
+## [Unreleased] — v0.3.0-dev
+
+- **Tier-1 3D TCAD (`PRISM6` / `PRISM6_FVM` + `TIF3D` + 2D→3D STI extruder):**
+  - Implemented 3D 6-node triangular prism elements (`Prism6` and `Prism6_FVM` in `Genius-TCAD-Open/{include,src}/geom/cell_prism6*.{h,cc}`) with exact 2D `Tri3_FVM` Voronoi duals in $X$–$Y$ and orthogonal $Z$-edge Voronoi couplings, wired into `Elem::build`, `Elem::build_clone`, and `Elem::memory_size` in `src/geom/elem.cc`.
+  - Extended `TIF3D` (`src/contrib/tif3d/tif3d.{h,cc}`, `src/solution/tif3d_io.cc`) to parse 6-node prisms (`p`) and 4-node quad boundary faces (`q`) and automatically discover outer Neumann boundaries and region-to-region interfaces via `mesh.find_neighbors()`.
+  - Added `workbench/extrude_3d.py` to crop and extrude any 2D Genius `device.tif` into a 3D `PRISM6` `TIF3D` mesh with graded $Z$-spacing and optional 3D Shallow Trench Isolation (STI) carving (`z > W/2` half-width symmetry).
+  - Verified 3D `DDML1` + `IALM` + `GENIUS_VANDORT=1` on Narrow-Width **UCB CMOS180 STI NMOS** ($L = 0.30\,\mu\text{m}$, $W = 2.50, 0.50, 0.25, 0.15\,\mu\text{m}$), reproducing the 3D STI Inverse Narrow-Width Effect ($\Delta V_T = -130\,\text{mV}$ from $2.50\,\mu\text{m}$ to $0.15\,\mu\text{m}$, $SS$: $79.7 \to 76.6\,\text{mV/dec}$, $I_{\text{off}}/W \propto 1/W$).
+  - Added automated 3D regression test `suprem4/tests/test_genius_3d_prism.py` (wired into `tests/run_all.sh`) verifying 3D resistor current conservation/accuracy, VTK export, and 2D→3D STI extrusion + `IALM` solve.
+
 ## [0.2.0] — 2026-12-14
 
 - **`method compress` for LOCOS & poly re-oxidation (`elast.c`, `solve_time.c`, `prepare.c`):**

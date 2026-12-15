@@ -73,6 +73,8 @@ if head -c 2 "$SUPREM_BIN" | grep -q '#!'; then
 else
     env -u TCAD_SUPREM4 "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
 fi
+echo "  run  suprem4/tests/test_genius_3d_prism.py (3D PRISM6_FVM + TIF3D + STI extrusion)"
+OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_3d_prism.py"
 
 step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'

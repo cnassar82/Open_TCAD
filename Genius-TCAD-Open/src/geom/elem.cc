@@ -34,14 +34,15 @@
 #include "face_quad4_fvm.h"
 #include "face_cy_quad4_fvm.h"
 
+#include "cell_prism6.h"
+#include "cell_prism6_fvm.h"
+
 #ifdef COGENDA_COMMERCIAL_PRODUCT
   #include "cell_tet4.h"
   #include "cell_pyramid5.h"
-  #include "cell_prism6.h"
   #include "cell_hex8.h"
   #include "cell_tet4_fvm.h"
   #include "cell_pyramid5_fvm.h"
-  #include "cell_prism6_fvm.h"
   #include "cell_hex8_fvm.h"
 #endif
 
@@ -111,6 +112,17 @@ AutoPtr<Elem> Elem::build(const ElemType type,
         break;
       }
 
+      case PRISM6:
+      {
+        elem = new Prism6(p);
+        break;
+      }
+      case PRISM6_FVM:
+      {
+        elem = new Prism6_FVM(p);
+        break;
+      }
+
 #ifdef COGENDA_COMMERCIAL_PRODUCT
       // 3D elements
       case TET4:
@@ -135,17 +147,6 @@ AutoPtr<Elem> Elem::build(const ElemType type,
         break;
       }
 
-      case PRISM6:
-      {
-        elem = new Prism6(p);
-        break;
-      }
-      case PRISM6_FVM:
-      {
-        elem = new Prism6_FVM(p);
-        break;
-      }
-
       case PYRAMID5:
       {
         elem = new Pyramid5(p);
@@ -162,8 +163,6 @@ AutoPtr<Elem> Elem::build(const ElemType type,
       case TET4_FVM:
       case HEX8:
       case HEX8_FVM:
-      case PRISM6:
-      case PRISM6_FVM:
       case PYRAMID5:
       case PYRAMID5_FVM:
       {
@@ -244,6 +243,17 @@ AutoPtr<Elem> Elem::build_clone(const ElemType type, Elem* p)
         break;
       }
 
+      case PRISM6:
+      {
+        elem = new ElemClone<Prism6>(p);
+        break;
+      }
+      case PRISM6_FVM:
+      {
+        elem = new ElemClone<Prism6_FVM>(p);
+        break;
+      }
+
 #ifdef COGENDA_COMMERCIAL_PRODUCT
       // 3D elements
       case TET4:
@@ -268,17 +278,6 @@ AutoPtr<Elem> Elem::build_clone(const ElemType type, Elem* p)
         break;
       }
 
-      case PRISM6:
-      {
-        elem = new ElemClone<Prism6>(p);
-        break;
-      }
-      case PRISM6_FVM:
-      {
-        elem = new ElemClone<Prism6_FVM>(p);
-        break;
-      }
-
       case PYRAMID5:
       {
         elem = new ElemClone<Pyramid5>(p);
@@ -295,8 +294,6 @@ AutoPtr<Elem> Elem::build_clone(const ElemType type, Elem* p)
       case TET4_FVM:
       case HEX8:
       case HEX8_FVM:
-      case PRISM6:
-      case PRISM6_FVM:
       case PYRAMID5:
       case PYRAMID5_FVM:
       {
@@ -1419,13 +1416,13 @@ size_t Elem::memory_size (const ElemType t)
     case QUAD4        :      return sizeof(Quad4);
     case QUAD4_FVM    :      return sizeof(Quad4_FVM);
     case QUAD4_CY_FVM :      return sizeof(Quad4_CY_FVM);
+    case PRISM6       :      return sizeof(Prism6);
+    case PRISM6_FVM   :      return sizeof(Prism6_FVM);
 #ifdef COGENDA_COMMERCIAL_PRODUCT
     case TET4         :      return sizeof(Tet4);
     case TET4_FVM     :      return sizeof(Tet4_FVM);
     case PYRAMID5     :      return sizeof(Pyramid5);
     case PYRAMID5_FVM :      return sizeof(Pyramid5_FVM);
-    case PRISM6       :      return sizeof(Prism6);
-    case PRISM6_FVM   :      return sizeof(Prism6_FVM);
     case HEX8         :      return sizeof(Hex8);
     case HEX8_FVM     :      return sizeof(Hex8_FVM);
 #endif

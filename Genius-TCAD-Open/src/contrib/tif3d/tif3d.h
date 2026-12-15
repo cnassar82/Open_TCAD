@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <algorithm>
 
 
 /**
@@ -141,6 +142,36 @@ public:
     }
   };
 
+
+  /** Quad face structure for 3D prism/hex boundary faces */
+  struct QuadFace_t
+  {
+    int index;
+    int point[4];
+    int bc_index;
+  };
+
+  struct lt_qface
+  {
+    bool operator()(const QuadFace_t &_f1, const QuadFace_t &_f2) const
+    {
+      int a[4] = {_f1.point[0], _f1.point[1], _f1.point[2], _f1.point[3]};
+      int b[4] = {_f2.point[0], _f2.point[1], _f2.point[2], _f2.point[3]};
+      std::sort(a, a+4);
+      std::sort(b, b+4);
+      for(int i=0; i<4; ++i)
+        if(a[i] != b[i]) return a[i] < b[i];
+      return false;
+    }
+  };
+
+  /** 6-node triangular prism structure */
+  struct Prism_t
+  {
+    int index;
+    int region;
+    int c[6];
+  };
 
   /** Tet structure */
   struct Tet_t
@@ -282,11 +313,23 @@ public:
   std::vector<Face_t> & tif_faces()
   { return  _faces; }
 
+  const std::vector<QuadFace_t> & tif_qfaces() const
+  { return _qfaces; }
+
+  std::vector<QuadFace_t> & tif_qfaces()
+  { return _qfaces; }
+
   const std::vector<Tet_t> & tif_tets() const
     { return  _tets; }
 
   std::vector<Tet_t> & tif_tets()
   { return  _tets; }
+
+  const std::vector<Prism_t> & tif_prisms() const
+    { return _prisms; }
+
+  std::vector<Prism_t> & tif_prisms()
+  { return _prisms; }
 
   const std::vector<Region_t> & region_array() const
     { return _regions; }
@@ -352,9 +395,13 @@ private:
 
   std::vector<Face_t>    _faces;
 
+  std::vector<QuadFace_t> _qfaces;
+
   std::map<int, std::string> _face_labels;
 
   std::vector<Tet_t>     _tets;
+
+  std::vector<Prism_t>   _prisms;
 
   std::vector<Region_t>  _regions;
 

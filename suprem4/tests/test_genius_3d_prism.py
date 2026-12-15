@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Regression test for 3D PRISM6 / PRISM6_FVM + TIF3D + workbench/extrude_3d.py."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from workbench.extrude_3d import extrude_tif2d_to_tif3d, graded_z_planes
+
+
+def find_genius() -> tuple[Path, Path]:
+    candidates = [
+        ROOT / "Genius-TCAD-Open" / "build" / "install",
+    ]
+    prefix_env = os.environ.get("OPEN_TCAD_PREFIX")
+    if prefix_env:
+        candidates.insert(0, Path(prefix_env) / "lib" / "genius")
+    for gdir in candidates:
+        exe = gdir / "bin" / "genius.LINUX"
+        if exe.is_file():
+            return exe, gdir
+    raise FileNotFoundError("Could not find genius.LINUX")
+
+
+def run_genius(exe: Path, gdir: Path, inp: Path) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    env.pop("DISPLAY", None)
+    env["GENIUS_DIR"] = str(gdir)
+    env["HWLOC_COMPONENTS"] = "-gl"
+    env["OMP_NUM_THREADS"] = "1"
+    env["OPENBLAS_NUM_THREADS"] = "1"
+    env["OMPI_MCA_orte_tmpdir_base"] = str(inp.parent)
+    return subprocess.run(
+        [str(exe), "-i", inp.name],
+        cwd=inp.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def test_3d_prism_resistor(exe: Path, gdir: Path, tmp: Path) -> None:
+    """Verify 3D PRISM6_FVM TIF3D import, DDML1 sweep, current conservation, and VTK export."""
+    work = tmp / "res3d"
+    work.mkdir()
+    xs = [0.0, 0.25, 0.5, 0.75, 1.0]
+    ys = [0.0, 0.25, 0.5]
+    zs = [0.0, 1.0, 2.0]
+    nx, ny, nz = len(xs), len(ys), len(zs)
+
+    def nid(ix: int, iy: int, iz: int) -> int:
+        return iz * (nx * ny) + iy * nx + ix
+
+    lines = ["h TIF3D V1.1"]
+    for iz, z in enumerate(zs):
+        for iy, y in enumerate(ys):
+            for ix, x in enumerate(xs):
+                lines.append(f"c {nid(ix, iy, iz)} {x:.6f} {y:.6f} {z:.6f}")
+    lines.append("r 0 Silicon silicon")
+    lines.append("i 0 anode 0")
+    lines.append("i 1 cathode 1")
+
+    qidx = 0
+    for iz in range(nz - 1):
+        for iy in range(ny - 1):
+            lines.append(
+                f"q {qidx} {nid(0,iy,iz)} {nid(0,iy+1,iz)} {nid(0,iy+1,iz+1)} {nid(0,iy,iz+1)} 0"
+            )
+            qidx += 1
+            lines.append(
+                f"q {qidx} {nid(nx-1,iy,iz)} {nid(nx-1,iy+1,iz)} {nid(nx-1,iy+1,iz+1)} {nid(nx-1,iy,iz+1)} 1"
+            )
+            qidx += 1
+
+    pidx = 0
+    for iz in range(nz - 1):
+        for iy in range(ny - 1):
+            for ix in range(nx - 1):
+                for tri in (
+                    ((ix, iy), (ix + 1, iy), (ix + 1, iy + 1)),
+                    ((ix, iy), (ix + 1, iy + 1), (ix, iy + 1)),
+                ):
+                    a = [nid(x, y, iz) for x, y in tri]
+                    b = [nid(x, y, iz + 1) for x, y in tri]
+                    lines.append(f"p {pidx} 0 {a[0]} {a[1]} {a[2]} {b[0]} {b[1]} {b[2]}")
+                    pidx += 1
+
+    lines.append("s 2 Donor Acceptor")
+    lines.append("u 2 cm^-3 cm^-3")
+    for n in range(nx * ny * nz):
+        lines.append(f"n {n} 0 1.0e16 1.0e10")
+
+    (work / "res3d.tif3d").write_text("\n".join(lines) + "\n")
+    inp = work / "res3d.inp"
+    inp.write_text(
+        """GLOBAL T=300 DopingScale=1e18
+IMPORT TIF3DFile=res3d.tif3d
+BOUNDARY Type=OhmicContact ID=anode
+BOUNDARY Type=OhmicContact ID=cathode
+METHOD Type=DDML1 NS=Basic LS=MUMPS Damping=Potential
+SOLVE Type=Equilibrium
+SOLVE Type=DCSWEEP VScan=anode VStart=0.0 VStep=0.2 VStop=0.2 out.prefix=res3d_iv
+EXPORT VTKFile=res3d.vtu
+END
+"""
+    )
+
+    p = run_genius(exe, gdir, inp)
+    assert p.returncode == 0, f"3D resistor failed (rc={p.returncode}):\n{p.stdout}\n{p.stderr}"
+
+    rows = [
+        [float(x) for x in ln.split()]
+        for ln in (work / "res3d_iv.dat").read_text().splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+    assert len(rows) >= 2, "Missing IV rows"
+    i_anode = rows[-1][2]
+    i_cathode = rows[-1][7]
+    # Current conservation
+    assert abs(i_anode + i_cathode) / abs(i_anode) < 1e-10, (
+        f"Current conservation violated: Ia={i_anode}, Ic={i_cathode}"
+    )
+    # Analytical check: q * mu * Nd * (W*H/L) * V ~ 3.81e-5 A at 0.2 V
+    assert 3.4e-5 < i_anode < 4.2e-5, f"Unexpected 3D resistor current: {i_anode}"
+    assert (work / "res3d.vtu").stat().st_size > 1000, "VTK output missing or empty"
+    print(f"PASS test_3d_prism_resistor: Ia={i_anode:.4e} A, Ic={i_cathode:.4e} A")
+
+
+def test_2d_to_3d_sti_extrude(exe: Path, gdir: Path, tmp: Path) -> None:
+    """Verify 2D TIF -> 3D STI PRISM6 extrusion (with Si/Ox/PolySi + IALM + STI carving)."""
+    work = tmp / "sti_extrude"
+    work.mkdir()
+
+    # Build a minimal 2D MOS capacitor TIF (Si + Gate Ox + PolySi + gate Elec cap)
+    xs = [0.0, 0.25, 0.5]
+    # y: -0.10..-0.05 = gate Elec, -0.05..-0.01 = PolySi, -0.01..0.00 = Ox, 0.00..0.40 = Si
+    ys = [-0.10, -0.05, -0.01, 0.00, 0.05, 0.20, 0.40]
+    nx, ny = len(xs), len(ys)
+
+    def n2(ix: int, iy: int) -> int:
+        return iy * nx + ix + 1  # 1-based in 2D TIF
+
+    lines = ["h TIF V1.0"]
+    for iy, y in enumerate(ys):
+        for ix, x in enumerate(xs):
+            lines.append(f"c {n2(ix, iy)} {x:.6f} {y:.6f}")
+
+    # Regions: 1=Si, 2=Ox, 3=PolySi, 4=Elec(gate)
+    lines.append("r 1 Si silicon")
+    lines.append("r 2 Ox oxide")
+    lines.append("r 3 PolySi poly")
+    lines.append("r 4 Elec gate")
+
+    tid = 1
+    for iy in range(ny - 1):
+        if iy == 0:
+            reg = 4
+        elif iy == 1:
+            reg = 3
+        elif iy == 2:
+            reg = 2
+        else:
+            reg = 1
+        for ix in range(nx - 1):
+            a, b, c, d = n2(ix, iy), n2(ix + 1, iy), n2(ix + 1, iy + 1), n2(ix, iy + 1)
+            lines.append(f"t {tid} {reg} {a} {b} {c}"); tid += 1
+            lines.append(f"t {tid} {reg} {a} {c} {d}"); tid += 1
+
+    lines.append("s 2 Accept Donor")
+    for iy in range(ny):
+        for ix in range(nx):
+            nid = n2(ix, iy)
+            lines.append(f"n {nid} Si 1.0e17 1.0e10")
+            lines.append(f"n {nid} PolySi 1.0e10 1.0e20")
+            lines.append(f"n {nid} Ox 0.0 0.0")
+            lines.append(f"n {nid} Elec 0.0 0.0")
+
+    tif2d = work / "mos2d.tif"
+    tif2d.write_text("\n".join(lines) + "\n")
+
+    zs = graded_z_planes(half_width_um=0.15, sti_width_um=0.15, n_active=3, n_sti=2, corner_dz_um=0.02)
+    info = extrude_tif2d_to_tif3d(
+        tif2d,
+        work / "mos3d.tif3d",
+        z_planes=zs,
+        z_sti=0.15,
+        sti_depth_um=0.15,
+    )
+    assert "gate" in info["contacts"] and "body" in info["contacts"], info["contacts"]
+
+    inp = work / "mos3d.inp"
+    inp.write_text(
+        """GLOBAL TExternal=300 DopingScale=1e18
+IMPORT TIF3DFile="mos3d.tif3d"
+BOUNDARY Type=OhmicContact ID=gate
+BOUNDARY Type=OhmicContact ID=body
+BOUNDARY Type=InsulatorInterface ID=oxide_to_silicon QF=1e+10
+BOUNDARY Type=InsulatorInterface ID=oxide_to_poly QF=1e+10
+PMI Region=silicon Type=Mobility Model=IALM
+METHOD Type=DDML1 NS=Basic LS=BCGS Damping=Potential
+SOLVE Type=Equilibrium
+SOLVE Type=DCSWEEP VScan=gate VStart=0.0 VStep=0.5 VStop=1.0 out.prefix=mos3d_iv
+END
+"""
+    )
+
+    p = run_genius(exe, gdir, inp)
+    assert p.returncode == 0, f"3D STI extrude failed (rc={p.returncode}):\n{p.stdout}\n{p.stderr}"
+    print(f"PASS test_2d_to_3d_sti_extrude: {info['n3d_nodes']} nodes, {info['n3d_prisms']} prisms")
+
+
+def main() -> int:
+    exe, gdir = find_genius()
+    with tempfile.TemporaryDirectory(prefix="test_genius_3d_") as td:
+        tmp = Path(td)
+        test_3d_prism_resistor(exe, gdir, tmp)
+        test_2d_to_3d_sti_extrude(exe, gdir, tmp)
+    print("ALL 3D PRISM6 CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

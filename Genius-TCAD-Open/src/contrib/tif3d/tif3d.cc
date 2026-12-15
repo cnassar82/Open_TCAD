@@ -152,6 +152,22 @@ int TIF3D::read()
       }
     }
 
+    // quad face (for prism/hex boundary faces)
+    else if (flag == 'Q' || flag == 'q')
+    {
+      QuadFace_t qf;
+      ctmp >> qf.index >> qf.point[0] >> qf.point[1] >> qf.point[2] >> qf.point[3] >> qf.bc_index;
+      _qfaces.push_back(qf);
+    }
+
+    // 6-node triangular prism
+    else if (flag == 'P' || flag == 'p')
+    {
+      Prism_t pr;
+      ctmp >> pr.index >> pr.region >> pr.c[0] >> pr.c[1] >> pr.c[2] >> pr.c[3] >> pr.c[4] >> pr.c[5];
+      _prisms.push_back(pr);
+    }
+
     // solution data
     else if (flag == 'N' || flag == 'n')
     {
@@ -181,6 +197,11 @@ int TIF3D::read()
   {
     assert(_tets[n].region < _regions.size());
     _regions[_tets[n].region].tet_num++;
+  }
+  for(unsigned int n=0; n<_prisms.size(); ++n)
+  {
+    assert(_prisms[n].region < _regions.size());
+    _regions[_prisms[n].region].tet_num++;
   }
 
   // check if empty region exist
