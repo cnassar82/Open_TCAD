@@ -2,7 +2,7 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
-## [Unreleased] (v0.2)
+## [0.2.0] — 2026-12-14
 
 - **`method compress` for LOCOS & poly re-oxidation (`elast.c`, `solve_time.c`, `prepare.c`):**
   - Replaced the unordered 1988 `symfac`/`numfac` linear solver in `suprem4/src/oxide/elast.c` with a compact active-DOF SuiteSparse UMFPACK solve (backed by OpenBLAS) and upgraded `elem_stiff` from 32-bit `float` to `double` with zero-area/modulus guards — speeding up `method compress` LOCOS by **8–15×** on full CMOS meshes (`rit_subcmos2014` LOCOS: >50 min → 3 min; `rit_advcmos2014` two-stage recessed LOCOS: >25 min → 4 min) and improving thin-oxide mesh quality.
