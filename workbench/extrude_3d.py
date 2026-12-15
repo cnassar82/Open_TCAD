@@ -13,6 +13,172 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+import numpy as np
+
+
+@dataclass
+class CutSpec:
+    """Specification for an additional 2D TIF cut fused into a 3D prism mesh.
+
+    Parameters
+    ----------
+    tif_path : Path
+        2D Genius `.tif` file representing this cut.
+    orientation : str
+        `"Z-Y"` for an orthogonal width cut (horizontal coord -> 3D Z), or
+        `"X-Y"` for a parallel cross-section applied over a Z interval.
+    blend : str
+        Doping combination mode: `"max"` (envelope, default), `"add"`, or `"replace"`.
+    apply_material : bool
+        If True, Silicon prisms whose centroid falls inside Oxide in this cut are
+        carved into SiO2 (e.g. real LOCOS bird's beak or STI sidewall).
+    x_range : (x_lo, x_hi), optional
+        Restrict this cut to 3D X in [x_lo, x_hi].
+    z_range : (z_lo, z_hi), optional
+        Restrict this cut to 3D Z in [z_lo, z_hi].
+    origin_shift : float
+        Coordinate offset subtracted from the cut's horizontal axis before mapping
+        to 3D Z (for `"Z-Y"`) or 3D X (for `"X-Y"`), i.e. `coord_3d = u_cut - origin_shift`.
+    align_si_top : bool
+        Automatically align this cut's top Silicon surface Y to the base cut's Y.
+    """
+
+    tif_path: Path
+    orientation: str = "Z-Y"
+    blend: str = "max"
+    apply_material: bool = True
+    x_range: Optional[Tuple[float, float]] = None
+    z_range: Optional[Tuple[float, float]] = None
+    origin_shift: float = 0.0
+    align_si_top: bool = True
+
+
+class _PreparedCut:
+    """Fast vectorized 2D triangulation sampler for an additional CutSpec."""
+
+    def __init__(self, spec: CutSpec, base_y_si_top: float):
+        import matplotlib.tri as mtri
+
+        self.spec = spec
+        m2 = parse_tif2d(Path(spec.tif_path))
+
+        # Keep non-Elec triangles
+        elec_regs = {rid for rid, (mat, _) in m2.regions.items() if mat == "Elec"}
+        kept = [(rid, a, b, c) for rid, a, b, c in m2.tris if rid not in elec_regs]
+        if not kept:
+            raise ValueError(f"Additional cut {spec.tif_path} has no non-Elec triangles.")
+
+        used_nodes = sorted({n for _, a, b, c in kept for n in (a, b, c)})
+        old_to_new = {old: i for i, old in enumerate(used_nodes)}
+        u_arr = np.array([m2.nodes[n][0] - spec.origin_shift for n in used_nodes], dtype=np.float64)
+        y_arr = np.array([m2.nodes[n][1] for n in used_nodes], dtype=np.float64)
+
+        reg_mat = {rid: _map_material(mat) for rid, (mat, _) in m2.regions.items()}
+        si_tris = [t for t in kept if reg_mat.get(t[0]) == "Silicon"]
+        if spec.align_si_top and si_tris:
+            cut_y_si_top = min(m2.nodes[n][1] for _, a, b, c in si_tris for n in (a, b, c))
+            y_arr = y_arr + (base_y_si_top - cut_y_si_top)
+
+        tris = np.empty((len(kept), 3), dtype=np.int32)
+        is_ox = np.zeros(len(kept), dtype=bool)
+        is_si = np.zeros(len(kept), dtype=bool)
+        for i, (rid, a, b, c) in enumerate(kept):
+            na, nb, nc = old_to_new[a], old_to_new[b], old_to_new[c]
+            # Ensure CCW for matplotlib Triangulation
+            if (u_arr[nb] - u_arr[na]) * (y_arr[nc] - y_arr[na]) - (y_arr[nb] - y_arr[na]) * (
+                u_arr[nc] - u_arr[na]
+            ) < 0.0:
+                nb, nc = nc, nb
+            tris[i] = (na, nb, nc)
+            mt = reg_mat.get(rid, "")
+            if mt == "SiO2":
+                is_ox[i] = True
+            elif mt == "Silicon":
+                is_si[i] = True
+
+        self.u = u_arr
+        self.y = y_arr
+        self.tris = tris
+        self.is_ox = is_ox
+        self.is_si = is_si
+        self.triang = mtri.Triangulation(u_arr, y_arr, tris)
+        self.finder = self.triang.get_trifinder()
+
+        # Nodal Donor / Acceptor for Silicon
+        d_idx = next((i for i, s in enumerate(m2.sol_names) if s.lower().startswith("don")), None)
+        a_idx = next((i for i, s in enumerate(m2.sol_names) if s.lower().startswith("acc")), None)
+        self.donor = np.zeros(len(used_nodes), dtype=np.float64)
+        self.accept = np.zeros(len(used_nodes), dtype=np.float64)
+        if d_idx is not None and a_idx is not None:
+            for i, old_n in enumerate(used_nodes):
+                vals = m2.nodal_sol.get((old_n, "Si"))
+                if vals is not None:
+                    self.donor[i] = max(0.0, vals[d_idx])
+                    self.accept[i] = max(0.0, vals[a_idx])
+
+    def _window_mask(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
+        mask = np.ones(len(x), dtype=bool)
+        if self.spec.x_range is not None:
+            mask &= (x >= self.spec.x_range[0]) & (x <= self.spec.x_range[1])
+        if self.spec.z_range is not None:
+            mask &= (z >= self.spec.z_range[0]) & (z <= self.spec.z_range[1])
+        return mask
+
+    def _query_coords(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        if self.spec.orientation.upper().startswith("Z"):
+            return z, y
+        return x, y
+
+    def query_is_oxide(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
+        mask = self._window_mask(x, z)
+        out = np.zeros(len(x), dtype=bool)
+        if not np.any(mask):
+            return out
+        uq, yq = self._query_coords(x[mask], y[mask], z[mask])
+        tidx = self.finder(uq, yq)
+        hit = tidx >= 0
+        ox_hit = np.zeros(len(uq), dtype=bool)
+        ox_hit[hit] = self.is_ox[tidx[hit]]
+        out[mask] = ox_hit
+        return out
+
+    def query_doping(
+        self, x: np.ndarray, y: np.ndarray, z: np.ndarray
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        n = len(x)
+        valid = np.zeros(n, dtype=bool)
+        d_out = np.zeros(n, dtype=np.float64)
+        a_out = np.zeros(n, dtype=np.float64)
+        mask = self._window_mask(x, z)
+        if not np.any(mask):
+            return valid, d_out, a_out
+
+        idx_all = np.where(mask)[0]
+        uq, yq = self._query_coords(x[idx_all], y[idx_all], z[idx_all])
+        tidx = self.finder(uq, yq)
+        hit_si = (tidx >= 0) & self.is_si[np.maximum(tidx, 0)]
+        if not np.any(hit_si):
+            return valid, d_out, a_out
+
+        sel = idx_all[hit_si]
+        ts = self.tris[tidx[hit_si]]  # (K, 3)
+        u0, u1, u2 = self.u[ts[:, 0]], self.u[ts[:, 1]], self.u[ts[:, 2]]
+        y0, y1, y2 = self.y[ts[:, 0]], self.y[ts[:, 1]], self.y[ts[:, 2]]
+        up, yp = uq[hit_si], yq[hit_si]
+
+        det = (y1 - y2) * (u0 - u2) + (u2 - u1) * (y0 - y2)
+        det = np.where(np.abs(det) < 1e-30, 1e-30, det)
+        w0 = np.clip(((y1 - y2) * (up - u2) + (u2 - u1) * (yp - y2)) / det, 0.0, 1.0)
+        w1 = np.clip(((y2 - y0) * (up - u2) + (u0 - u2) * (yp - y2)) / det, 0.0, 1.0)
+        w2 = np.clip(1.0 - w0 - w1, 0.0, 1.0)
+        wsum = w0 + w1 + w2
+        w0, w1, w2 = w0 / wsum, w1 / wsum, w2 / wsum
+
+        valid[sel] = True
+        d_out[sel] = w0 * self.donor[ts[:, 0]] + w1 * self.donor[ts[:, 1]] + w2 * self.donor[ts[:, 2]]
+        a_out[sel] = w0 * self.accept[ts[:, 0]] + w1 * self.accept[ts[:, 1]] + w2 * self.accept[ts[:, 2]]
+        return valid, d_out, a_out
+
 
 @dataclass
 class Mesh2D:
@@ -138,6 +304,7 @@ def extrude_tif2d_to_tif3d(
     sti_depth_um: float = 0.35,
     drop_elec_regions: bool = True,
     body_contact_name: Optional[str] = "body",
+    extra_cuts: Sequence[CutSpec] = (),
 ) -> dict:
     """Extrude a 2D Genius TIF mesh into a 3D PRISM6 TIF3D mesh.
 
@@ -236,9 +403,13 @@ def extrude_tif2d_to_tif3d(
     y_si_bot = max(si_ys)
     y_sti_bot = y_si_top + sti_depth_um
 
-    # Ensure we have an oxide region to assign STI prisms to
+    # Prepare any additional 2D cuts (multi-cut 3D synthesis)
+    prepared_cuts = [_PreparedCut(cs, y_si_top) for cs in extra_cuts]
+    needs_oxide_reg = (z_sti is not None) or any(pc.spec.apply_material for pc in prepared_cuts)
+
+    # Ensure we have an oxide region to assign STI/LOCOS prisms to
     sti_ox_reg_idx: Optional[int] = None
-    if z_sti is not None:
+    if needs_oxide_reg:
         for i, (m3, name, _) in enumerate(reg_list):
             if m3 == "SiO2":
                 sti_ox_reg_idx = i
@@ -315,6 +486,24 @@ def extrude_tif2d_to_tif3d(
     if donor_idx is None or accept_idx is None:
         raise ValueError(f"Could not find Donor/Accept in 2D TIF solution header: {m2.sol_names}")
 
+    # Precompute 2D triangle centroids for fast vectorized slab material classification
+    n_tris_2d = len(tris_2d)
+    tri_cx = np.array(
+        [(coords_2d[a][0] + coords_2d[b][0] + coords_2d[c][0]) / 3.0 for _, a, b, c in tris_2d],
+        dtype=np.float64,
+    )
+    tri_cy = np.array(
+        [(coords_2d[a][1] + coords_2d[b][1] + coords_2d[c][1]) / 3.0 for _, a, b, c in tris_2d],
+        dtype=np.float64,
+    )
+    tri_is_si = np.array([nr in si_reg_indices for nr, _, _, _ in tris_2d], dtype=bool)
+    # Map undirected edge -> owning 2D triangle index (for active-only S/D contact check)
+    edge_to_tri: Dict[Tuple[int, int], int] = {}
+    for ti, (_, na, nb, nc) in enumerate(tris_2d):
+        for u, v in ((na, nb), (nb, nc), (nc, na)):
+            key = (u, v) if u < v else (v, u)
+            edge_to_tri[key] = ti
+
     # Extrude into 3D PRISM6!
     nz = len(z_planes)
     n_slabs = nz - 1
@@ -322,10 +511,12 @@ def extrude_tif2d_to_tif3d(
 
     # Track semiconductor (node3d, reg3d) pairs that need doping records
     semicon_regs = {i for i, (m3, _, _) in enumerate(reg_list) if m3 in ("Silicon", "PolySi")}
-    semicon_node_reg: Dict[Tuple[int, int], Tuple[int, str]] = {}
+    semicon_node_reg: Dict[Tuple[int, int], Tuple[int, str, int, int]] = {}  # -> (old_nid, orig_mat, n2_idx, k_plane)
 
     prisms: List[Tuple[int, int, int, int, int, int, int]] = []
     qfaces: List[Tuple[int, int, int, int, int]] = []
+
+    mat_cuts = [pc for pc in prepared_cuts if pc.spec.apply_material]
 
     for k in range(n_slabs):
         z0, z1 = z_planes[k], z_planes[k + 1]
@@ -334,12 +525,17 @@ def extrude_tif2d_to_tif3d(
         off0 = k * n2d
         off1 = (k + 1) * n2d
 
-        for nr, na, nb, nc in tris_2d:
-            reg_3d = nr
-            if in_sti and nr in si_reg_indices:
-                cy = (coords_2d[na][1] + coords_2d[nb][1] + coords_2d[nc][1]) / 3.0
-                if cy < y_sti_bot:
-                    reg_3d = sti_ox_reg_idx
+        # Determine which Silicon triangles become Oxide on this Z-slab
+        carve_to_ox = np.zeros(n_tris_2d, dtype=bool)
+        if in_sti:
+            carve_to_ox |= tri_is_si & (tri_cy < y_sti_bot)
+        if mat_cuts:
+            z_arr = np.full(n_tris_2d, z_mid, dtype=np.float64)
+            for pc in mat_cuts:
+                carve_to_ox |= tri_is_si & pc.query_is_oxide(tri_cx, tri_cy, z_arr)
+
+        for ti, (nr, na, nb, nc) in enumerate(tris_2d):
+            reg_3d = sti_ox_reg_idx if carve_to_ox[ti] else nr
 
             p0, p1, p2 = off0 + na, off0 + nb, off0 + nc
             p3, p4, p5 = off1 + na, off1 + nb, off1 + nc
@@ -347,15 +543,65 @@ def extrude_tif2d_to_tif3d(
 
             if reg_3d in semicon_regs:
                 orig_mat = reg_list[reg_3d][2]
-                for n2_idx, n3_idx in ((na, p0), (nb, p1), (nc, p2), (na, p3), (nb, p4), (nc, p5)):
-                    semicon_node_reg[(n3_idx, reg_3d)] = (used_old_nodes[n2_idx], orig_mat)
+                for n2_idx, n3_idx, kp in (
+                    (na, p0, k),
+                    (nb, p1, k),
+                    (nc, p2, k),
+                    (na, p3, k + 1),
+                    (nb, p4, k + 1),
+                    (nc, p5, k + 1),
+                ):
+                    semicon_node_reg[(n3_idx, reg_3d)] = (used_old_nodes[n2_idx], orig_mat, n2_idx, kp)
 
         # Contact quad faces on this slab
         for u, v, cname, active_only in contact_edges_2d:
+            key = (u, v) if u < v else (v, u)
+            owner_ti = edge_to_tri.get(key)
+            if owner_ti is not None and carve_to_ox[owner_ti]:
+                continue
             if active_only and in_sti:
                 continue
             bc_id = contact_to_bc[cname]
             qfaces.append((off0 + u, off0 + v, off1 + v, off1 + u, bc_id))
+
+    # Assemble 3D nodal doping and fuse any additional cuts
+    sorted_semicon = sorted(semicon_node_reg.items())
+    n_sol = len(sorted_semicon)
+    sol_donor = np.zeros(n_sol, dtype=np.float64)
+    sol_accept = np.zeros(n_sol, dtype=np.float64)
+    sol_x = np.zeros(n_sol, dtype=np.float64)
+    sol_y = np.zeros(n_sol, dtype=np.float64)
+    sol_z = np.zeros(n_sol, dtype=np.float64)
+    sol_is_si = np.zeros(n_sol, dtype=bool)
+
+    for idx_s, ((n3_idx, reg_3d), (old_nid, orig_mat, n2_idx, kp)) in enumerate(sorted_semicon):
+        vals = m2.nodal_sol.get((old_nid, orig_mat))
+        if vals is None:
+            vals = m2.nodal_sol.get((old_nid, "Si"), [0.0, 0.0])
+        sol_donor[idx_s] = max(0.0, vals[donor_idx])
+        sol_accept[idx_s] = max(0.0, vals[accept_idx])
+        sol_x[idx_s], sol_y[idx_s] = coords_2d[n2_idx]
+        sol_z[idx_s] = z_planes[kp]
+        sol_is_si[idx_s] = reg_3d in si_reg_indices
+
+    if prepared_cuts and np.any(sol_is_si):
+        si_idx = np.where(sol_is_si)[0]
+        sx, sy, sz = sol_x[si_idx], sol_y[si_idx], sol_z[si_idx]
+        for pc in prepared_cuts:
+            valid, d_cut, a_cut = pc.query_doping(sx, sy, sz)
+            if not np.any(valid):
+                continue
+            hit_global = si_idx[valid]
+            blend = pc.spec.blend.lower()
+            if blend == "add":
+                sol_donor[hit_global] += d_cut[valid]
+                sol_accept[hit_global] += a_cut[valid]
+            elif blend == "replace":
+                sol_donor[hit_global] = d_cut[valid]
+                sol_accept[hit_global] = a_cut[valid]
+            else:  # "max" (envelope)
+                sol_donor[hit_global] = np.maximum(sol_donor[hit_global], d_cut[valid])
+                sol_accept[hit_global] = np.maximum(sol_accept[hit_global], a_cut[valid])
 
     # Write TIF3D file
     tif3d_path = Path(tif3d_path)
@@ -381,14 +627,8 @@ def extrude_tif2d_to_tif3d(
 
         out.write("s 2 Donor Acceptor\n")
         out.write("u 2 cm^-3 cm^-3\n")
-        for (n3_idx, reg_3d), (old_nid, orig_mat) in sorted(semicon_node_reg.items()):
-            vals = m2.nodal_sol.get((old_nid, orig_mat))
-            if vals is None:
-                # Fallback to Si doping if material key differs
-                vals = m2.nodal_sol.get((old_nid, "Si"), [0.0, 0.0])
-            donor = max(0.0, vals[donor_idx])
-            accept = max(0.0, vals[accept_idx])
-            out.write(f"n {n3_idx} {reg_3d} {donor:.8e} {accept:.8e}\n")
+        for idx_s, ((n3_idx, reg_3d), _) in enumerate(sorted_semicon):
+            out.write(f"n {n3_idx} {reg_3d} {sol_donor[idx_s]:.8e} {sol_accept[idx_s]:.8e}\n")
 
     return {
         "n2d_nodes": n2d,

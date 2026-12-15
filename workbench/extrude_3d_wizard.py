@@ -6,7 +6,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from extrude_3d import extrude_tif2d_to_tif3d, graded_z_planes, parse_tif2d
+from extrude_3d import CutSpec, extrude_tif2d_to_tif3d, graded_z_planes, parse_tif2d
 from ui_theme import fit_window, px
 
 
@@ -98,15 +98,141 @@ def build_3d_genius_deck(
     return "\n".join(lines) + "\n"
 
 
+class _AddCutDialog:
+    """Modal sub-dialog to configure one additional 2D cut for multi-cut 3D synthesis."""
+
+    def __init__(self, parent, initial_dir: str):
+        self.result: CutSpec | None = None
+        self.win = tk.Toplevel(parent)
+        self.win.title("Add 2D Cut to 3D Structure")
+        self.win.transient(parent)
+        self.win.grab_set()
+        fit_window(self.win, 500, 340)
+
+        body = ttk.Frame(self.win, padding=px(14))
+        body.pack(fill="both", expand=True)
+
+        self.tif_var = tk.StringVar(value="")
+        self.orient_var = tk.StringVar(value="Z-Y (width cut)")
+        self.blend_var = tk.StringVar(value="max")
+        self.mat_var = tk.BooleanVar(value=True)
+        self.align_var = tk.BooleanVar(value=True)
+        self.shift_var = tk.StringVar(value="0.0")
+        self.xlo_var = tk.StringVar(value="")
+        self.xhi_var = tk.StringVar(value="")
+        self.zlo_var = tk.StringVar(value="")
+        self.zhi_var = tk.StringVar(value="")
+        self._initial_dir = initial_dir
+
+        f0 = ttk.Frame(body)
+        f0.pack(fill="x", pady=px(3))
+        ttk.Label(f0, text="2D cut .tif").pack(side="left")
+        ttk.Entry(f0, textvariable=self.tif_var).pack(side="left", fill="x", expand=True, padx=px(6, 6))
+        ttk.Button(f0, text="Browse…", command=self._browse).pack(side="left")
+
+        f1 = ttk.Frame(body)
+        f1.pack(fill="x", pady=px(4))
+        ttk.Label(f1, text="Orientation").pack(side="left")
+        ttk.Combobox(
+            f1,
+            textvariable=self.orient_var,
+            values=("Z-Y (width cut)", "X-Y (Z-band slice)"),
+            state="readonly",
+            width=18,
+        ).pack(side="left", padx=px(4, 12))
+        ttk.Label(f1, text="Doping blend").pack(side="left")
+        ttk.Combobox(
+            f1,
+            textvariable=self.blend_var,
+            values=("max", "add", "replace"),
+            state="readonly",
+            width=9,
+        ).pack(side="left", padx=px(4, 0))
+
+        f2 = ttk.Frame(body)
+        f2.pack(fill="x", pady=px(4))
+        ttk.Checkbutton(f2, text="Carve Oxide (LOCOS / STI)", variable=self.mat_var).pack(side="left", padx=px(0, 12))
+        ttk.Checkbutton(f2, text="Auto-align Si top Y", variable=self.align_var).pack(side="left")
+
+        f3 = ttk.Frame(body)
+        f3.pack(fill="x", pady=px(4))
+        ttk.Label(f3, text="Origin shift (µm)").pack(side="left")
+        ttk.Entry(f3, textvariable=self.shift_var, width=8).pack(side="left", padx=px(4, 8))
+        ttk.Label(f3, text="(coord_3d = u_cut - shift)", style="Muted.TLabel").pack(side="left")
+
+        f4 = ttk.Frame(body)
+        f4.pack(fill="x", pady=px(4))
+        ttk.Label(f4, text="Optional X range").pack(side="left")
+        ttk.Entry(f4, textvariable=self.xlo_var, width=7).pack(side="left", padx=px(4, 2))
+        ttk.Label(f4, text="..").pack(side="left")
+        ttk.Entry(f4, textvariable=self.xhi_var, width=7).pack(side="left", padx=px(2, 12))
+        ttk.Label(f4, text="Z range").pack(side="left")
+        ttk.Entry(f4, textvariable=self.zlo_var, width=7).pack(side="left", padx=px(4, 2))
+        ttk.Label(f4, text="..").pack(side="left")
+        ttk.Entry(f4, textvariable=self.zhi_var, width=7).pack(side="left", padx=px(2, 0))
+
+        btns = ttk.Frame(body)
+        btns.pack(fill="x", side="bottom", pady=px(10, 0))
+        ttk.Button(btns, text="Cancel", command=self.win.destroy).pack(side="right")
+        ttk.Button(btns, text="Add Cut", style="Primary.TButton", command=self._ok).pack(side="right", padx=px(0, 8))
+
+        self.win.wait_window()
+
+    def _browse(self):
+        chosen = filedialog.askopenfilename(
+            parent=self.win,
+            title="Select additional 2D cut (.tif)",
+            initialdir=self._initial_dir,
+            filetypes=[("Genius 2D TIF", "*.tif"), ("All files", "*")],
+        )
+        if chosen:
+            self.tif_var.set(chosen)
+
+    def _ok(self):
+        p = Path(self.tif_var.get().strip())
+        if not p.is_file():
+            messagebox.showerror("Missing File", "Select an existing 2D .tif file.", parent=self.win)
+            return
+        try:
+            shift = float(self.shift_var.get() or "0")
+            xr = (
+                (float(self.xlo_var.get()), float(self.xhi_var.get()))
+                if self.xlo_var.get().strip() and self.xhi_var.get().strip()
+                else None
+            )
+            zr = (
+                (float(self.zlo_var.get()), float(self.zhi_var.get()))
+                if self.zlo_var.get().strip() and self.zhi_var.get().strip()
+                else None
+            )
+        except ValueError:
+            messagebox.showerror("Invalid Number", "Shift and X/Z ranges must be numbers.", parent=self.win)
+            return
+
+        orient = "Z-Y" if self.orient_var.get().startswith("Z") else "X-Y"
+        self.result = CutSpec(
+            tif_path=p,
+            orientation=orient,
+            blend=self.blend_var.get(),
+            apply_material=self.mat_var.get(),
+            x_range=xr,
+            z_range=zr,
+            origin_shift=shift,
+            align_si_top=self.align_var.get(),
+        )
+        self.win.destroy()
+
+
 class Extrude3DWizard:
     """Dialog for extruding a 2D Genius TIF into a 3D PRISM6 STI structure and Genius deck."""
 
     def __init__(self, app, initial_tif: Path | None = None):
         self.app = app
+        self.extra_cuts: list[CutSpec] = []
         self.win = tk.Toplevel(app.root)
-        self.win.title("Extrude 2D Device to 3D (PRISM6 / STI)")
+        self.win.title("Extrude 2D Device to 3D (PRISM6 / Multi-Cut)")
         self.win.transient(app.root)
-        fit_window(self.win, 620, 620)
+        fit_window(self.win, 660, 740)
 
         body = ttk.Frame(self.win, padding=px(16))
         body.pack(fill="both", expand=True)
@@ -208,6 +334,27 @@ class Extrude3DWizard:
         ttk.Entry(r3, textvariable=self.ymax_var, width=7).pack(side="left", padx=px(4, 10))
         ttk.Button(r3, text="Auto-crop to gate", command=self._auto_crop).pack(side="left")
 
+        # --- Section 2b: Additional 2D Cuts (Multi-Cut 3D Synthesis) ---
+        mc_f = ttk.LabelFrame(body, text="Additional 2D Cuts (Optional Multi-Cut 3D Synthesis)", padding=px(8))
+        mc_f.pack(fill="x", pady=px(0, 8))
+        cols = ("file", "orient", "blend", "mat", "shift", "range")
+        self.cut_tree = ttk.Treeview(mc_f, columns=cols, show="headings", height=3)
+        for col, text, w in (
+            ("file", "2D Cut File", 180),
+            ("orient", "Orient", 55),
+            ("blend", "Blend", 60),
+            ("mat", "Oxide", 50),
+            ("shift", "Shift", 55),
+            ("range", "Window (X / Z)", 160),
+        ):
+            self.cut_tree.heading(col, text=text)
+            self.cut_tree.column(col, width=px(w), anchor="w")
+        self.cut_tree.pack(side="left", fill="x", expand=True)
+        mc_btns = ttk.Frame(mc_f)
+        mc_btns.pack(side="right", fill="y", padx=px(6, 0))
+        ttk.Button(mc_btns, text="+ Add Cut…", command=self._add_cut).pack(fill="x", pady=px(0, 4))
+        ttk.Button(mc_btns, text="Remove", command=self._remove_cut).pack(fill="x")
+
         # --- Section 3: 3D Genius Simulation ---
         sim_f = ttk.LabelFrame(body, text="3D Genius Deck Options", padding=px(10))
         sim_f.pack(fill="x", pady=px(0, 8))
@@ -300,6 +447,38 @@ class Extrude3DWizard:
         except Exception as exc:
             self.info_var.set(f"Could not inspect {tif_path.name}: {exc}")
 
+    def _add_cut(self):
+        dlg = _AddCutDialog(self.win, self.out_dir_var.get() or str(Path.cwd()))
+        if dlg.result is not None:
+            cs = dlg.result
+            self.extra_cuts.append(cs)
+            win_parts = []
+            if cs.x_range:
+                win_parts.append(f"X:[{cs.x_range[0]:g},{cs.x_range[1]:g}]")
+            if cs.z_range:
+                win_parts.append(f"Z:[{cs.z_range[0]:g},{cs.z_range[1]:g}]")
+            self.cut_tree.insert(
+                "",
+                "end",
+                values=(
+                    cs.tif_path.name,
+                    cs.orientation,
+                    cs.blend,
+                    "Yes" if cs.apply_material else "No",
+                    f"{cs.origin_shift:g}",
+                    " ".join(win_parts) or "Full",
+                ),
+            )
+
+    def _remove_cut(self):
+        sel = self.cut_tree.selection()
+        if not sel:
+            return
+        idx = self.cut_tree.index(sel[0])
+        self.cut_tree.delete(sel[0])
+        if 0 <= idx < len(self.extra_cuts):
+            self.extra_cuts.pop(idx)
+
     def _run_extrusion(self) -> tuple[Path, dict]:
         tif_path = Path(self.tif_var.get().strip())
         if not tif_path.is_file():
@@ -344,6 +523,7 @@ class Extrude3DWizard:
             z_sti=(W / 2.0) if use_iso else None,
             sti_depth_um=sti_d,
             body_contact_name="body" if self.body_contact_var.get() else None,
+            extra_cuts=self.extra_cuts,
         )
         self.info_var.set(
             f"Extruded {tif3d_path.name}: {info['n3d_nodes']:,} nodes, {info['n3d_prisms']:,} prisms, "

@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from workbench.extrude_3d import extrude_tif2d_to_tif3d, graded_z_planes
+from workbench.extrude_3d import CutSpec, extrude_tif2d_to_tif3d, graded_z_planes
 
 
 def find_genius() -> tuple[Path, Path]:
@@ -265,6 +265,81 @@ END
     assert p2.returncode == 0, f"Generated 3D wizard deck failed (rc={p2.returncode}):\n{p2.stdout}\n{p2.stderr}"
     assert (work / "mos3d.vtu").stat().st_size > 1000
     print("PASS test_3d_wizard_deck_and_staging: generated deck ran & exported mos3d.vtu")
+
+    # Test multi-cut 3D synthesis: combine Base X-Y + Z-Y LOCOS/PFIELD cut + X-Y Z-band cut!
+    # Cut 2 (Z-Y): u in [0, 0.30], y in [0.00, 0.40]; Oxide for u > 0.15 & y < 0.18, PFIELD Na=5e18 under Oxide
+    us = [0.0, 0.15, 0.30]
+    ys_c2 = [0.00, 0.18, 0.40]
+    c2_lines = ["h TIF V1.0"]
+    for iy, y in enumerate(ys_c2):
+        for iu, u in enumerate(us):
+            c2_lines.append(f"c {iy * len(us) + iu + 1} {u:.6f} {y:.6f}")
+    c2_lines.append("r 1 Si silicon")
+    c2_lines.append("r 2 Ox oxide")
+    tid2 = 1
+    for iy in range(len(ys_c2) - 1):
+        for iu in range(len(us) - 1):
+            a = iy * len(us) + iu + 1
+            b = a + 1
+            c = a + len(us) + 1
+            d = a + len(us)
+            reg2 = 2 if (iu == 1 and iy == 0) else 1
+            c2_lines.append(f"t {tid2} {reg2} {a} {b} {c}"); tid2 += 1
+            c2_lines.append(f"t {tid2} {reg2} {a} {c} {d}"); tid2 += 1
+    c2_lines.append("s 2 Accept Donor")
+    for iy, y in enumerate(ys_c2):
+        for iu, u in enumerate(us):
+            nid = iy * len(us) + iu + 1
+            na_val = 5.0e18 if u >= 0.15 else 1.0e17
+            c2_lines.append(f"n {nid} Si {na_val:.4e} 1.0e10")
+            c2_lines.append(f"n {nid} Ox 0.0 0.0")
+    cut_zy = work / "cut_zy_locos.tif"
+    cut_zy.write_text("\n".join(c2_lines) + "\n")
+
+    # Cut 3 (X-Y, Z-band [0.0, 0.08]): local Donor=2e18 pocket
+    c3_lines = ["h TIF V1.0"]
+    for iy, y in enumerate(ys_c2):
+        for ix, x in enumerate([0.0, 0.25, 0.50]):
+            c3_lines.append(f"c {iy * 3 + ix + 1} {x:.6f} {y:.6f}")
+    c3_lines.append("r 1 Si silicon")
+    tid3 = 1
+    for iy in range(len(ys_c2) - 1):
+        for ix in range(2):
+            a = iy * 3 + ix + 1
+            b, c, d = a + 1, a + 4, a + 3
+            c3_lines.append(f"t {tid3} 1 {a} {b} {c}"); tid3 += 1
+            c3_lines.append(f"t {tid3} 1 {a} {c} {d}"); tid3 += 1
+    c3_lines.append("s 2 Accept Donor")
+    for n in range(1, 10):
+        c3_lines.append(f"n {n} Si 1.0e17 2.0e18")
+    cut_xy = work / "cut_xy_zband.tif"
+    cut_xy.write_text("\n".join(c3_lines) + "\n")
+
+    multi_tif3d = work / "multi_3d.tif3d"
+    minfo = extrude_tif2d_to_tif3d(
+        tif2d,
+        multi_tif3d,
+        z_planes=[0.0, 0.075, 0.15, 0.225, 0.30],
+        z_sti=None,  # oxide carving comes purely from Cut 2 (Z-Y)!
+        extra_cuts=[
+            CutSpec(tif_path=cut_zy, orientation="Z-Y", blend="max", apply_material=True),
+            CutSpec(tif_path=cut_xy, orientation="X-Y", blend="max", apply_material=False, z_range=(0.0, 0.08)),
+        ],
+    )
+    # Verify both PFIELD acceptor (5e18) and Z-band donor (2e18) were fused into multi_3d.tif3d
+    txt = multi_tif3d.read_text()
+    assert "5.00000000e+18" in txt, "Z-Y cut PFIELD acceptor doping not fused"
+    assert "2.00000000e+18" in txt, "X-Y Z-band cut donor doping not fused"
+
+    multi_deck = ew.build_3d_genius_deck(
+        multi_tif3d.name, minfo, linear_solver="BCGS", vandort=False, sweep="Equilibrium only", export_vtu=True
+    )
+    multi_inp = work / "multi_3d.inp"
+    multi_inp.write_text(multi_deck)
+    p3 = run_genius(exe, gdir, multi_inp)
+    assert p3.returncode == 0, f"Multi-cut 3D solve failed (rc={p3.returncode}):\n{p3.stdout}\n{p3.stderr}"
+    assert (work / "multi_3d.vtu").stat().st_size > 1000
+    print(f"PASS test_multi_cut_3d_synthesis: 3 cuts fused -> {minfo['n3d_nodes']} nodes, {minfo['n3d_prisms']} prisms")
 
 
 def main() -> int:
