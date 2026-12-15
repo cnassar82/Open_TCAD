@@ -30,4 +30,5 @@ def build(bld):
                  features  = 'cxx',
                  use       = 'opt hook_common PETSC CGNS VTK AMS',
                  target    = fout,
+                 install_path = '${PREFIX}/lib',
                )

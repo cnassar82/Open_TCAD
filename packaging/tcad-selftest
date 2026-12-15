@@ -89,6 +89,8 @@ def check_genius(folder):
     vtu = folder / "diode_forward.vtu"
     if not vtu.is_file() or "<UnstructuredGrid>" not in vtu.read_text(errors="replace"):
         return "Genius ran but wrote no .vtu structure"
+    if not (folder / "forward_iv.dat").is_file():
+        return f"Genius ran but wrote no I-V curve (missing {home / 'lib' / 'gnuplot_hook.so'}?)"
     import genius_vtu
     data = genius_vtu.read(vtu)
     if "potential[V]" not in data["point"] or not len(data["points"]):
