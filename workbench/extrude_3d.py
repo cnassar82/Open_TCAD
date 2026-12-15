@@ -145,13 +145,29 @@ class _PreparedCut:
         y_min_ox = float(self.y[self.tris[ox_idx]].min())
         if y_min_ox >= base_y_si_top:
             return base_y_si_top
-        ys = np.linspace(y_min_ox, base_y_si_top, 80)
+        # Scan UPWARD from base_y_si_top through the contiguous Oxide layer touching Silicon,
+        # stopping as soon as we leave Oxide (into PolySi or air). This captures the true
+        # LOCOS bird's-beak elevation while ignoring any oxide/spacer sitting ABOVE PolySi!
+        ys = np.linspace(base_y_si_top, y_min_ox, 120)
         us = np.full_like(ys, float(z_val))
         tidx = self.finder(us, ys)
         hit_ox = (tidx >= 0) & self.is_ox[np.maximum(tidx, 0)]
-        if np.any(hit_ox):
-            return float(ys[hit_ox][0])
-        return base_y_si_top
+        # Walk upward from Silicon surface: allow 1 step tolerance at the Si/Ox interface,
+        # then follow the contiguous Oxide run upward.
+        y_top = base_y_si_top
+        started = False
+        for k in range(len(ys)):
+            if hit_ox[k]:
+                started = True
+                y_top = float(ys[k])
+            elif started:
+                break
+            elif k > 2:
+                break
+        # Ignore thin gate oxide (< 25 nm) so active channel stays flat
+        if base_y_si_top - y_top < 0.025:
+            return base_y_si_top
+        return y_top
 
     def query_is_oxide(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
         mask = self._window_mask(x, z)
