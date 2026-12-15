@@ -207,7 +207,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Open TCAD 3D Viewer</title>
+<title>Open TCAD 2.5D Viewer</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { display: flex; height: 100vh; overflow: hidden; background: #12161f; color: #e6ecf5; }
@@ -247,8 +247,8 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
 <div id="sidebar">
   <div>
-    <h1 id="title">Open TCAD 3D Viewer</h1>
-    <div class="meta" id="meta">Loading 3D mesh…</div>
+    <h1 id="title">Open TCAD 2.5D Viewer</h1>
+    <div class="meta" id="meta">Loading 2.5D mesh…</div>
   </div>
 
   <div class="card">
@@ -280,11 +280,11 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   </div>
 
   <div class="card">
-    <h2>Live 3D Cutaway (GPU 60 FPS)</h2>
+    <h2>Live 2.5D Cutaway (GPU 60 FPS)</h2>
     <div class="row"><label style="width:28px">X ≤</label><input type="range" id="cutX" step="any"><span class="val" id="cutXVal"></span></div>
     <div class="row"><label style="width:28px">Y ≥</label><input type="range" id="cutY" step="any"><span class="val" id="cutYVal"></span></div>
     <div class="row"><label style="width:28px">Z ≤</label><input type="range" id="cutZ" step="any"><span class="val" id="cutZVal"></span></div>
-    <button onclick="resetCuts()">Reset 3D Cuts</button>
+    <button onclick="resetCuts()">Reset 2.5D Cuts</button>
   </div>
 
   <div class="card">
@@ -301,7 +301,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       <span class="val" id="slicePosVal"></span>
     </div>
     <div class="row">
-      <label><input type="checkbox" id="showSlicePlane" checked> Show cut plane in 3D</label>
+      <label><input type="checkbox" id="showSlicePlane" checked> Show cut plane in 2.5D</label>
     </div>
     <button class="primary" onclick="open2DSlice()">Show 2D Slice</button>
   </div>
@@ -888,7 +888,7 @@ if __name__ == "__main__":
         p, sv._read_vtu_array, sv._vtu_region_map, sv.Region
     )
     url, _ = launch_webgl_viewer(s3d, open_browser=True, block=False)
-    print(f"Open TCAD 3D WebGL Viewer running at {url} (Ctrl+C to stop)", flush=True)
+    print(f"Open TCAD 2.5D WebGL Viewer running at {url} (Ctrl+C to stop)", flush=True)
     try:
         threading.Event().wait()
     except KeyboardInterrupt:

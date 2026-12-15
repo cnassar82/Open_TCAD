@@ -2202,11 +2202,11 @@ def launch_gui(
 
     structure_filetypes = [
         ("Structures and electrical results", "*.str *.vtu *.tif *.tif3d *.dat *.csv *.tsv *.measurement.json"),
-        ("TCAD structures (2D and 3D)", "*.str *.vtu *.tif *.tif3d"),
+        ("TCAD structures (2D and 2.5D)", "*.str *.vtu *.tif *.tif3d"),
         ("Electrical results (Genius .dat, CSV, workbench test)", "*.dat *.csv *.tsv *.measurement.json"),
         ("SUPREM structure", "*.str"),
-        ("VTK unstructured grid (2D/3D)", "*.vtu"),
-        ("3D TIF3D mesh", "*.tif3d"),
+        ("VTK unstructured grid (2D/2.5D)", "*.vtu"),
+        ("2.5D TIF3D mesh", "*.tif3d"),
         ("Medici/Genius TIF", "*.tif"),
         ("All files", "*.*"),
     ]
@@ -2388,14 +2388,14 @@ def launch_gui(
     )
 
     # --- 3D view & 2D/3D cut controls (shown only when a 3D mesh is loaded) ---
-    ttk.Label(controls_3d, text="3D:").pack(side=tk.LEFT)
-    webgl_btn = ttk.Button(controls_3d, text="Interactive 3D (WebGL 60 FPS)", style="Primary.TButton")
+    ttk.Label(controls_3d, text="2.5D:").pack(side=tk.LEFT)
+    webgl_btn = ttk.Button(controls_3d, text="Interactive 2.5D (WebGL 60 FPS)", style="Primary.TButton")
     webgl_btn.pack(side=tk.LEFT, padx=px(4, 10))
     ttk.Radiobutton(
         controls_3d, text="2D Slice", variable=view_mode_var, value="2D Slice"
     ).pack(side=tk.LEFT, padx=px(2, 4))
     ttk.Radiobutton(
-        controls_3d, text="Inline 3D", variable=view_mode_var, value="3D View"
+        controls_3d, text="Inline 2.5D", variable=view_mode_var, value="3D View"
     ).pack(side=tk.LEFT, padx=px(2, 10))
 
     slice_frame = ttk.Frame(controls_3d)
@@ -2416,7 +2416,7 @@ def launch_gui(
     slice_apply_btn.pack(side=tk.LEFT, padx=px(2, 6))
 
     cut3d_frame = ttk.Frame(controls_3d)
-    ttk.Label(cut3d_frame, text="3D Cut X≤").pack(side=tk.LEFT)
+    ttk.Label(cut3d_frame, text="2.5D Cut X≤").pack(side=tk.LEFT)
     clip_x_entry = ttk.Entry(cut3d_frame, textvariable=clip_xmax_var, width=7)
     clip_x_entry.pack(side=tk.LEFT, padx=px(2, 6))
     ttk.Label(cut3d_frame, text="Y≥").pack(side=tk.LEFT)
@@ -2549,9 +2549,9 @@ def launch_gui(
             except ImportError:
                 import webgl_3d
             url, _ = webgl_3d.launch_webgl_viewer(structure_3d, open_browser=True, block=False)
-            status.set(f"Opened interactive 60 FPS WebGL 3D viewer at {url}")
+            status.set(f"Opened interactive 60 FPS WebGL 2.5D viewer at {url}")
         except Exception as exc:
-            messagebox.showerror("WebGL 3D Viewer Failed", str(exc), parent=root)
+            messagebox.showerror("WebGL 2.5D Viewer Failed", str(exc), parent=root)
 
     webgl_btn.configure(command=_open_webgl_3d)
     slice_slider.configure(command=_on_slice_slider_move)
@@ -2697,7 +2697,7 @@ def launch_gui(
         ax.set_xlabel("X [um]")
         ax.set_ylabel("Z [um]")
         ax.set_zlabel("-Y [um]")
-        ax.set_title(f"{structure_3d.path.name} (3D): {title_field}")
+        ax.set_title(f"{structure_3d.path.name} (2.5D): {title_field}")
         canvas.draw_idle()
 
     def redraw(*_):

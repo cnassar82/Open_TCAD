@@ -32,7 +32,7 @@
       "type": "nmos",
       "gate_length_um": 2.0,
       "width_um": 2.0,
-      "description": "X-Y channel cut (Source -> 2.0 um Gate -> Drain, base 3D mesh)"
+      "description": "X-Y channel cut (Source -> 2.0 um Gate -> Drain, base 2.5D mesh)"
     },
     "nmos_2x2_zy": {
       "cell": "NMOS_2X2",

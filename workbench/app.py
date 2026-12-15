@@ -311,7 +311,7 @@ class Workbench:
         process_menu.add_command(label="Set up starting structure", command=self.open_structure_wizard)
         process_menu.add_command(label="Import GDS mask edges", command=self.open_mask_wizard)
         process_menu.add_command(label="Assign contacts to checkpoint", command=self.choose_contact_structure)
-        process_menu.add_command(label="Extrude 2D device to 3D…", command=self.open_extrude_3d_wizard)
+        process_menu.add_command(label="Extrude 2D device to 2.5D…", command=self.open_extrude_3d_wizard)
         process_menu.add_command(label="Inspect process", command=self.inspect_process)
         process_menu.add_command(label="Inspect saved process folder", command=self.inspect_saved_process)
         process_menu.add_command(label="Run with step log", command=lambda: self.submit(trace=True))
@@ -325,7 +325,7 @@ class Workbench:
             electrical_menu.add_command(label=f"{kind}", command=lambda value=kind: ElectricalWizard(self, value))
         electrical_menu.add_separator()
         electrical_menu.add_command(label="Assign contacts to checkpoint", command=self.choose_contact_structure)
-        electrical_menu.add_command(label="Extrude 2D device to 3D…", command=self.open_extrude_3d_wizard)
+        electrical_menu.add_command(label="Extrude 2D device to 2.5D…", command=self.open_extrude_3d_wizard)
 
         def update_process_menu(*_):
             if self.engine.get() == "SUPREM4":

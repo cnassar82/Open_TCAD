@@ -104,7 +104,7 @@ class _AddCutDialog:
     def __init__(self, parent, initial_dir: str):
         self.result: CutSpec | None = None
         self.win = tk.Toplevel(parent)
-        self.win.title("Add 2D Cut to 3D Structure")
+        self.win.title("Add 2D Cut to 2.5D Structure")
         self.win.transient(parent)
         self.win.grab_set()
         fit_window(self.win, 500, 340)
@@ -230,7 +230,7 @@ class Extrude3DWizard:
         self.app = app
         self.extra_cuts: list[CutSpec] = []
         self.win = tk.Toplevel(app.root)
-        self.win.title("Extrude 2D Device to 3D (PRISM6 / Multi-Cut)")
+        self.win.title("Extrude 2D Device to 2.5D (PRISM6 / Multi-Cut)")
         self.win.transient(app.root)
         fit_window(self.win, 660, 740)
 
@@ -239,7 +239,7 @@ class Extrude3DWizard:
 
         ttk.Label(
             body,
-            text="Extrude a 2D Genius device.tif along Z into 3D PRISM6 elements with optional STI carving.",
+            text="Extrude a 2D Genius device.tif along Z into 2.5D PRISM6 elements with optional STI/LOCOS carving or multi-cut fusion.",
             style="Muted.TLabel",
             wraplength=px(560),
         ).pack(anchor="w", pady=px(0, 10))
@@ -249,7 +249,7 @@ class Extrude3DWizard:
         self.out_dir_var = tk.StringVar(
             value=str(initial_tif.parent) if initial_tif else str(app.path.parent if app.path else Path.cwd())
         )
-        self.name_var = tk.StringVar(value="device_3d")
+        self.name_var = tk.StringVar(value="device_2p5d")
         self.width_var = tk.StringVar(value="0.25")
         self.iso_var = tk.StringVar(value="STI trench")
         self.sti_depth_var = tk.StringVar(value="0.35")
@@ -288,7 +288,7 @@ class Extrude3DWizard:
         ttk.Entry(io_f, textvariable=self.name_var, width=22).grid(row=2, column=1, sticky="w", pady=px(2))
 
         # --- Section 2: 3D Geometry & Isolation ---
-        geo_f = ttk.LabelFrame(body, text="3D Width & Isolation Geometry (Half-Width Symmetry Z = 0)", padding=px(10))
+        geo_f = ttk.LabelFrame(body, text="2.5D Width & Isolation Geometry (Half-Width Symmetry Z = 0)", padding=px(10))
         geo_f.pack(fill="x", pady=px(0, 8))
 
         r0 = ttk.Frame(geo_f)
@@ -335,7 +335,7 @@ class Extrude3DWizard:
         ttk.Button(r3, text="Auto-crop to gate", command=self._auto_crop).pack(side="left")
 
         # --- Section 2b: Additional 2D Cuts (Multi-Cut 3D Synthesis) ---
-        mc_f = ttk.LabelFrame(body, text="Additional 2D Cuts (Optional Multi-Cut 3D Synthesis)", padding=px(8))
+        mc_f = ttk.LabelFrame(body, text="Additional 2D Cuts (Optional Multi-Cut 2.5D Synthesis)", padding=px(8))
         mc_f.pack(fill="x", pady=px(0, 8))
         cols = ("file", "orient", "blend", "mat", "shift", "range")
         self.cut_tree = ttk.Treeview(mc_f, columns=cols, show="headings", height=3)
@@ -356,7 +356,7 @@ class Extrude3DWizard:
         ttk.Button(mc_btns, text="Remove", command=self._remove_cut).pack(fill="x")
 
         # --- Section 3: 3D Genius Simulation ---
-        sim_f = ttk.LabelFrame(body, text="3D Genius Deck Options", padding=px(10))
+        sim_f = ttk.LabelFrame(body, text="2.5D Genius Deck Options", padding=px(10))
         sim_f.pack(fill="x", pady=px(0, 8))
 
         s0 = ttk.Frame(sim_f)
@@ -366,7 +366,7 @@ class Extrude3DWizard:
             side="left", padx=px(4, 12)
         )
         ttk.Checkbutton(s0, text="van Dort QM", variable=self.vandort_var).pack(side="left", padx=px(0, 10))
-        ttk.Checkbutton(s0, text="Export 3D VTK (.vtu)", variable=self.vtu_var).pack(side="left")
+        ttk.Checkbutton(s0, text="Export 2.5D VTK (.vtu)", variable=self.vtu_var).pack(side="left")
 
         s1 = ttk.Frame(sim_f)
         s1.pack(fill="x", pady=px(2))
@@ -394,9 +394,9 @@ class Extrude3DWizard:
         btns.pack(fill="x", side="bottom")
         ttk.Button(btns, text="Cancel", command=self.win.destroy).pack(side="right")
         ttk.Button(
-            btns, text="Create & Open 3D Deck", style="Primary.TButton", command=self._create_and_open
+            btns, text="Create & Open 2.5D Deck", style="Primary.TButton", command=self._create_and_open
         ).pack(side="right", padx=px(0, 8))
-        ttk.Button(btns, text="Preview 3D Structure", command=self._preview_3d).pack(side="right", padx=px(0, 8))
+        ttk.Button(btns, text="Preview 2.5D Structure", command=self._preview_3d).pack(side="right", padx=px(0, 8))
 
         if initial_tif and initial_tif.is_file():
             self._auto_crop()
@@ -417,7 +417,7 @@ class Extrude3DWizard:
     def _browse_dir(self):
         chosen = filedialog.askdirectory(
             parent=self.win,
-            title="Choose output folder for 3D mesh & deck",
+            title="Choose output folder for 2.5D mesh & deck",
             initialdir=self.out_dir_var.get() or str(Path.cwd()),
         )
         if chosen:
@@ -537,7 +537,7 @@ class Extrude3DWizard:
             viewer = Path(__file__).resolve().parents[1] / "suprem_viewer" / "suprem_viewer.py"
             self.app.launch([sys.executable, str(viewer), str(tif3d_path)])
         except Exception as exc:
-            messagebox.showerror("3D Preview Failed", str(exc), parent=self.win)
+            messagebox.showerror("2.5D Preview Failed", str(exc), parent=self.win)
 
     def _create_and_open(self):
         try:
@@ -557,9 +557,9 @@ class Extrude3DWizard:
             deck_path.write_text(deck_text, encoding="utf-8")
             self.app.load_generated_device(deck_path, tif3d_path)
             self.app.status.set(
-                f"Created 3D deck {deck_path.name} ({info['n3d_nodes']:,} nodes, {info['n3d_prisms']:,} prisms). "
+                f"Created 2.5D deck {deck_path.name} ({info['n3d_nodes']:,} nodes, {info['n3d_prisms']:,} prisms). "
                 "Click Run deck to simulate."
             )
             self.win.destroy()
         except Exception as exc:
-            messagebox.showerror("3D Extrusion Failed", str(exc), parent=self.win)
+            messagebox.showerror("2.5D Extrusion Failed", str(exc), parent=self.win)
