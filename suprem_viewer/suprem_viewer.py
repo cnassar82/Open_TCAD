@@ -2609,10 +2609,17 @@ def launch_gui(
         if field == "Material":
             mat_colors = {
                 "silicon": (0.56, 0.58, 0.62, 0.92),
+                "si": (0.56, 0.58, 0.62, 0.92),
                 "oxide": (0.22, 0.52, 0.88, 0.25 if fade_oxide_var.get() else 0.85),
+                "sio2": (0.22, 0.52, 0.88, 0.25 if fade_oxide_var.get() else 0.85),
+                "ox": (0.22, 0.52, 0.88, 0.25 if fade_oxide_var.get() else 0.85),
                 "nitride": (0.20, 0.70, 0.36, 0.70),
+                "si3n4": (0.20, 0.70, 0.36, 0.70),
+                "oxni": (0.20, 0.70, 0.36, 0.70),
                 "poly": (0.85, 0.22, 0.20, 0.95),
+                "polysi": (0.85, 0.22, 0.20, 0.95),
                 "aluminum": (0.78, 0.80, 0.84, 0.95),
+                "elec": (0.78, 0.80, 0.84, 0.95),
             }
             fallback_cmap = matplotlib.colormaps["tab10"]
             legend_seen = {}

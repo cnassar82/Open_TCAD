@@ -69,10 +69,19 @@ def _build_mesh_payload(s3d) -> Dict[str, Any]:
 
     mat_defaults = {
         "silicon": [0.56, 0.58, 0.62, 1.0],
+        "si": [0.56, 0.58, 0.62, 1.0],
         "oxide": [0.22, 0.52, 0.88, 0.28],
+        "sio2": [0.22, 0.52, 0.88, 0.28],
+        "ox": [0.22, 0.52, 0.88, 0.28],
         "nitride": [0.20, 0.70, 0.36, 0.70],
+        "si3n4": [0.20, 0.70, 0.36, 0.70],
+        "oxni": [0.20, 0.70, 0.36, 0.70],
         "poly": [0.85, 0.22, 0.20, 1.0],
+        "polysi": [0.85, 0.22, 0.20, 1.0],
+        "npolysi": [0.85, 0.22, 0.20, 1.0],
+        "ppolysi": [0.85, 0.22, 0.20, 1.0],
         "aluminum": [0.78, 0.80, 0.84, 1.0],
+        "elec": [0.78, 0.80, 0.84, 1.0],
     }
 
     regions_out = []
@@ -755,7 +764,8 @@ async function init() {
     const z0Buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, z0Buf); gl.bufferData(gl.ARRAY_BUFFER, z0, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
 
-    const isOxide = r.name.toLowerCase().includes("oxide");
+    const mLow = r.name.toLowerCase();
+    const isOxide = mLow.includes("oxide") || mLow === "sio2" || mLow === "ox";
     const rec = { id: r.id, name: r.name, rgba: r.rgba, alpha: isOxide ? 0.85 : 1.0, isOxide, visible: true, nVerts: r.n_verts, vao, valBuf, rawFields };
     REGIONS.push(rec);
 
