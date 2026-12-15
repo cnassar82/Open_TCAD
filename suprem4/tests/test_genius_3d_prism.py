@@ -247,6 +247,25 @@ END
     assert p.returncode == 0, f"3D STI extrude failed (rc={p.returncode}):\n{p.stdout}\n{p.stderr}"
     print(f"PASS test_2d_to_3d_sti_extrude: {info['n3d_nodes']} nodes, {info['n3d_prisms']} prisms")
 
+    # Verify Workbench 3D wizard deck builder, auto-crop, and runner TIF3DFile staging
+    sys.path.insert(0, str(ROOT / "workbench"))
+    import extrude_3d_wizard as ew
+    import runner as wb_runner
+
+    xlo, xhi, ymax = ew.suggest_crop_window(tif2d)
+    assert xlo <= xhi and ymax > 0.0
+    gen_deck = ew.build_3d_genius_deck(
+        "mos3d.tif3d", info, linear_solver="BCGS", vandort=False, sweep="Equilibrium only", export_vtu=True
+    )
+    gen_inp = work / "gen_3d.inp"
+    gen_inp.write_text(gen_deck)
+    staged = wb_runner.local_tif_inputs(gen_inp, gen_deck)
+    assert work / "mos3d.tif3d" in staged, f"TIF3DFile not staged: {staged}"
+    p2 = run_genius(exe, gdir, gen_inp)
+    assert p2.returncode == 0, f"Generated 3D wizard deck failed (rc={p2.returncode}):\n{p2.stdout}\n{p2.stderr}"
+    assert (work / "mos3d.vtu").stat().st_size > 1000
+    print("PASS test_3d_wizard_deck_and_staging: generated deck ran & exported mos3d.vtu")
+
 
 def main() -> int:
     exe, gdir = find_genius()

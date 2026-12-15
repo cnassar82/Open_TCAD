@@ -59,7 +59,7 @@ def local_tif_inputs(path: Path, deck: str) -> list[Path]:
     for line in deck.splitlines():
         if not re.match(r"\s*IMPORT\s", line, re.I):
             continue
-        matched = re.search(r"""\bTIFFile\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
+        matched = re.search(r"""\bTIF(?:3D)?File\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
         if not matched:
             continue
         relative = Path(next(value for value in matched.groups() if value))

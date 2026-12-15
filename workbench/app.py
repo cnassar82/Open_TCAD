@@ -311,6 +311,7 @@ class Workbench:
         process_menu.add_command(label="Set up starting structure", command=self.open_structure_wizard)
         process_menu.add_command(label="Import GDS mask edges", command=self.open_mask_wizard)
         process_menu.add_command(label="Assign contacts to checkpoint", command=self.choose_contact_structure)
+        process_menu.add_command(label="Extrude 2D device to 3D…", command=self.open_extrude_3d_wizard)
         process_menu.add_command(label="Inspect process", command=self.inspect_process)
         process_menu.add_command(label="Inspect saved process folder", command=self.inspect_saved_process)
         process_menu.add_command(label="Run with step log", command=lambda: self.submit(trace=True))
@@ -324,6 +325,7 @@ class Workbench:
             electrical_menu.add_command(label=f"{kind}", command=lambda value=kind: ElectricalWizard(self, value))
         electrical_menu.add_separator()
         electrical_menu.add_command(label="Assign contacts to checkpoint", command=self.choose_contact_structure)
+        electrical_menu.add_command(label="Extrude 2D device to 3D…", command=self.open_extrude_3d_wizard)
 
         def update_process_menu(*_):
             if self.engine.get() == "SUPREM4":
@@ -724,6 +726,31 @@ class Workbench:
             from contact_wizard import ContactWizard
 
             ContactWizard(self, path)
+        except (ImportError, OSError, RuntimeError, ValueError, KeyError, IndexError) as error:
+            self.error(error)
+
+    def open_extrude_3d_wizard(self):
+        initial_tif = None
+        selected = self.artifacts.selection()
+        directory = self.directory()
+        if selected and directory is not None:
+            cand = directory / selected[0]
+            if cand.is_file() and cand.suffix.lower() == ".tif":
+                initial_tif = cand
+        if initial_tif is None:
+            for item in self.inputs:
+                p = Path(item)
+                if p.is_file() and p.suffix.lower() == ".tif":
+                    initial_tif = p
+                    break
+        if initial_tif is None and self.path is not None:
+            cand = self.path.parent / "device.tif"
+            if cand.is_file():
+                initial_tif = cand
+        try:
+            from extrude_3d_wizard import Extrude3DWizard
+
+            Extrude3DWizard(self, initial_tif=initial_tif)
         except (ImportError, OSError, RuntimeError, ValueError, KeyError, IndexError) as error:
             self.error(error)
 
