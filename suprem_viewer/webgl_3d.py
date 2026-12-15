@@ -291,6 +291,9 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
       <input type="range" id="slicePos" step="any">
       <span class="val" id="slicePosVal"></span>
     </div>
+    <div class="row">
+      <label><input type="checkbox" id="showSlicePlane" checked> Show cut plane in 3D</label>
+    </div>
     <button class="primary" onclick="open2DSlice()">Show 2D Slice</button>
   </div>
 
@@ -462,6 +465,31 @@ gl.linkProgram(prog);
 const U = {};
 ["uMVP","uMirrorSign","uClipMax","uUseScalar","uMatColor","uMinVal","uMaxVal","uHideZ0","uWire","uAlpha"].forEach(k => U[k] = gl.getUniformLocation(prog, k));
 
+// Simple unclipped overlay shader for the 3D cut-plane indicator + border
+const PVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+uniform mat4 uMVP;
+void main() { gl_Position = uMVP * vec4(aPos, 1.0); }`;
+const PFS = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+out vec4 fragColor;
+void main() { fragColor = uColor; }`;
+const planeProg = gl.createProgram();
+gl.attachShader(planeProg, compile(gl.VERTEX_SHADER, PVS));
+gl.attachShader(planeProg, compile(gl.FRAGMENT_SHADER, PFS));
+gl.linkProgram(planeProg);
+const uPlaneMVP = gl.getUniformLocation(planeProg, "uMVP");
+const uPlaneCol = gl.getUniformLocation(planeProg, "uColor");
+const planeVao = gl.createVertexArray();
+const planeBuf = gl.createBuffer();
+gl.bindVertexArray(planeVao);
+gl.bindBuffer(gl.ARRAY_BUFFER, planeBuf);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
 let DATA = null;
 let REGIONS = [];
 let cam = { elev: 26, azim: -52, dist: 3.0, target: [0,0,0], defaultDist: 3.0, defaultTarget: [0,0,0] };
@@ -577,6 +605,53 @@ function render() {
     }
   }
   gl.depthMask(true);
+
+  // Draw glowing 3D indicator plane for the selected 2D Planar Slice
+  if (document.getElementById("showSlicePlane").checked) {
+    const ax = document.getElementById("sliceAxis").value;
+    const pos = parseFloat(document.getElementById("slicePos").value);
+    const b = DATA.bounds;
+    const padX = 0.04 * Math.max(b.x[1] - b.x[0], 0.1);
+    const padY = 0.04 * Math.max(b.y[1] - b.y[0], 0.1);
+    const zLo = mirrorZ ? -b.z[1] : b.z[0];
+    const zHi = b.z[1];
+    const padZ = 0.04 * Math.max(zHi - zLo, 0.1);
+    const x0 = b.x[0] - padX, x1 = b.x[1] + padX;
+    const y0 = -b.y[1] - padY, y1 = -b.y[0] + padY; // display Y = -tcadY
+    const z0 = zLo - padZ, z1 = zHi + padZ;
+
+    let c0, c1, c2, c3;
+    if (ax === "x") {
+      c0 = [pos, y0, z0]; c1 = [pos, y1, z0]; c2 = [pos, y1, z1]; c3 = [pos, y0, z1];
+    } else if (ax === "y") {
+      const py = -pos;
+      c0 = [x0, py, z0]; c1 = [x1, py, z0]; c2 = [x1, py, z1]; c3 = [x0, py, z1];
+    } else {
+      c0 = [x0, y0, pos]; c1 = [x1, y0, pos]; c2 = [x1, y1, pos]; c3 = [x0, y1, pos];
+    }
+    const quad = new Float32Array([...c0, ...c1, ...c2, ...c0, ...c2, ...c3]);
+    const border = new Float32Array([...c0, ...c1, ...c2, ...c3]);
+
+    gl.useProgram(planeProg);
+    gl.uniformMatrix4fv(uPlaneMVP, false, mvp);
+    gl.bindVertexArray(planeVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, planeBuf);
+
+    // Translucent cyan fill
+    gl.depthMask(false);
+    gl.bufferData(gl.ARRAY_BUFFER, quad, gl.DYNAMIC_DRAW);
+    gl.uniform4f(uPlaneCol, 0.15, 0.85, 1.0, 0.22);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // Bright cyan border outline (drawn even through geometry so cut location is unmistakable)
+    gl.disable(gl.DEPTH_TEST);
+    gl.bufferData(gl.ARRAY_BUFFER, border, gl.DYNAMIC_DRAW);
+    gl.uniform4f(uPlaneCol, 0.25, 0.95, 1.0, 0.95);
+    gl.drawArrays(gl.LINE_LOOP, 0, 4);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.bindVertexArray(null);
+  }
 }
 
 // Smooth Orbit + Pan + Zoom mouse interactions
@@ -705,11 +780,11 @@ async function init() {
   ["cutX","cutY","cutZ","slicePos"].forEach(id => {
     document.getElementById(id).addEventListener("input", e => {
       document.getElementById(id + "Val").textContent = Number(e.target.value).toFixed(3);
-      if (id !== "slicePos") render();
+      render();
     });
   });
-  document.getElementById("sliceAxis").addEventListener("change", syncSliceSlider);
-  ["mirrorZ","wireframe","fadeOx"].forEach(id => document.getElementById(id).addEventListener("change", render));
+  document.getElementById("sliceAxis").addEventListener("change", () => { syncSliceSlider(); render(); });
+  ["mirrorZ","wireframe","fadeOx","showSlicePlane"].forEach(id => document.getElementById(id).addEventListener("change", render));
   ["fieldSel","log10","absVal"].forEach(id => document.getElementById(id).addEventListener("change", updateScalarBuffers));
 }
 init();
