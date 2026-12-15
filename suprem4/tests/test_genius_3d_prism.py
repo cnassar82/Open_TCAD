@@ -132,6 +132,38 @@ END
     assert (work / "res3d.vtu").stat().st_size > 1000, "VTK output missing or empty"
     print(f"PASS test_3d_prism_resistor: Ia={i_anode:.4e} A, Ic={i_cathode:.4e} A")
 
+    # Also verify 3D viewer engine: TIF3D + 3D VTU detection, 2D X/Y/Z planar slices,
+    # 1D line cut on a 2D slice, and 3D cutaway surface extraction!
+    from suprem_viewer import suprem_viewer as sv
+    from suprem_viewer import viewer_3d as v3d
+
+    assert v3d.is_3d_structure(work / "res3d.tif3d"), "TIF3D not detected as 3D"
+    assert v3d.is_3d_structure(work / "res3d.vtu"), "3D VTU not detected as 3D"
+
+    s3_tif = v3d.read_tif3d(work / "res3d.tif3d", sv.Region)
+    s3_vtu = v3d.read_vtu_3d(work / "res3d.vtu", sv._read_vtu_array, sv._vtu_region_map, sv.Region)
+    assert len(s3_tif.prisms) == 32 and len(s3_vtu.prisms) == 32
+    assert "potential[V]" in s3_vtu.point_fields
+
+    # 2D slices along Z, X, and Y
+    for ax, pos in (("z", 1.0), ("x", 0.5), ("y", 0.25)):
+        s2d, labels = v3d.slice_plane(s3_vtu, ax, pos, sv.SupremStructure)
+        assert len(s2d.triangles) > 0, f"Empty {ax}-slice"
+        assert "potential[V]" in s2d.point_fields
+        # Linear voltage drop across x in [0, 1] from 0.2 V (anode) to 0.0 V (cathode)
+        if ax == "x":
+            psi = s2d.point_fields["potential[V]"]
+            # At x = 0.5, potential should be ~0.1 V (midway between anode & cathode, + built-in)
+            assert float(psi.max() - psi.min()) < 1e-3, f"Non-uniform potential on x=0.5 slice: {psi}"
+
+    # 3D cutaway faces with X and Z clipping + Mirror Z=0
+    polys_full, _, _ = v3d.extract_3d_cutaway_faces(s3_vtu, field="potential[V]")
+    polys_cut, _, fvals = v3d.extract_3d_cutaway_faces(
+        s3_vtu, clip_x=(0.0, 0.55), clip_z=(0.0, 1.1), mirror_z=True, field="potential[V]"
+    )
+    assert len(polys_full) > 0 and len(polys_cut) > 0 and len(fvals) == len(polys_cut)
+    print(f"PASS test_3d_viewer_cuts: Z/X/Y 2D slices + 3D cutaway ({len(polys_cut)} faces)")
+
 
 def test_2d_to_3d_sti_extrude(exe: Path, gdir: Path, tmp: Path) -> None:
     """Verify 2D TIF -> 3D STI PRISM6 extrusion (with Si/Ox/PolySi + IALM + STI carving)."""

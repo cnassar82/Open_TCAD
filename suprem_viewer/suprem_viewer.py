@@ -2201,11 +2201,12 @@ def launch_gui(
     import matplotlib.tri as mtri
 
     structure_filetypes = [
-        ("Structures and electrical results", "*.str *.vtu *.tif *.dat *.csv *.tsv *.measurement.json"),
-        ("TCAD structures", "*.str *.vtu *.tif"),
+        ("Structures and electrical results", "*.str *.vtu *.tif *.tif3d *.dat *.csv *.tsv *.measurement.json"),
+        ("TCAD structures (2D and 3D)", "*.str *.vtu *.tif *.tif3d"),
         ("Electrical results (Genius .dat, CSV, workbench test)", "*.dat *.csv *.tsv *.measurement.json"),
         ("SUPREM structure", "*.str"),
-        ("VTK unstructured grid", "*.vtu"),
+        ("VTK unstructured grid (2D/3D)", "*.vtu"),
+        ("3D TIF3D mesh", "*.tif3d"),
         ("Medici/Genius TIF", "*.tif"),
         ("All files", "*.*"),
     ]
@@ -2237,7 +2238,25 @@ def launch_gui(
             return
         root.deiconify()
 
-    structure = read_structure(path)
+    try:
+        from suprem_viewer import viewer_3d as v3d
+    except ImportError:
+        import viewer_3d as v3d
+
+    def load_any_structure(fpath: str | Path):
+        p = Path(fpath)
+        if v3d.is_3d_structure(p):
+            if p.suffix.lower() == ".tif3d":
+                s3d = v3d.read_tif3d(p, Region)
+            else:
+                s3d = v3d.read_vtu_3d(p, _read_vtu_array, _vtu_region_map, Region)
+            (_, _), (_, _), (z0, z1) = s3d.bounds
+            zmid = 0.5 * (z0 + z1)
+            s2d, labels = v3d.slice_plane(s3d, "z", zmid, SupremStructure)
+            return s2d, s3d, labels
+        return read_structure(p), None, ("x [um]", "y [um]")
+
+    structure, structure_3d, slice_labels = load_any_structure(path)
     last_dir = str(structure.path.parent)
     root.title(f"SUPREM Structure Viewer - {structure.path.name}")
 
@@ -2249,6 +2268,18 @@ def launch_gui(
     line_controls.pack(side=tk.TOP, fill=tk.X)
     thickness_controls = ttk.Frame(root, padding=px(8, 0, 8, 8))
     thickness_controls.pack(side=tk.TOP, fill=tk.X)
+    controls_3d = ttk.Frame(root, padding=px(8, 0, 8, 8))
+    # Packed dynamically only when a 3D structure is loaded
+
+    view_mode_var = tk.StringVar(value="3D View" if structure_3d is not None else "2D Slice")
+    slice_axis_var = tk.StringVar(value="Z cut (X-Y)")
+    slice_pos_var = tk.StringVar(value="0")
+    clip_xmax_var = tk.StringVar(value="")
+    clip_ymin_var = tk.StringVar(value="")
+    clip_zmax_var = tk.StringVar(value="")
+    mirror_z_var = tk.BooleanVar(value=False)
+    fade_oxide_var = tk.BooleanVar(value=True)
+    cam_angles = [24.0, -52.0]  # [elev, azim] preserved across 3D redraws
 
     field_var = tk.StringVar(value="Material")
     log_var = tk.BooleanVar(value=False)
@@ -2356,6 +2387,49 @@ def launch_gui(
         side=tk.LEFT, padx=px(4, 8)
     )
 
+    # --- 3D view & 2D/3D cut controls (shown only when a 3D mesh is loaded) ---
+    ttk.Label(controls_3d, text="3D:").pack(side=tk.LEFT)
+    ttk.Radiobutton(
+        controls_3d, text="3D View", variable=view_mode_var, value="3D View"
+    ).pack(side=tk.LEFT, padx=px(4, 2))
+    ttk.Radiobutton(
+        controls_3d, text="2D Slice", variable=view_mode_var, value="2D Slice"
+    ).pack(side=tk.LEFT, padx=px(2, 10))
+
+    slice_frame = ttk.Frame(controls_3d)
+    ttk.Label(slice_frame, text="Plane").pack(side=tk.LEFT)
+    slice_axis_box = ttk.Combobox(
+        slice_frame,
+        textvariable=slice_axis_var,
+        values=["Z cut (X-Y)", "X cut (Z-Y)", "Y cut (X-Z)"],
+        state="readonly",
+        width=12,
+    )
+    slice_axis_box.pack(side=tk.LEFT, padx=px(4, 6))
+    slice_slider = ttk.Scale(slice_frame, from_=0.0, to=1.0, orient=tk.HORIZONTAL, length=150)
+    slice_slider.pack(side=tk.LEFT, padx=px(2, 4))
+    slice_pos_entry = ttk.Entry(slice_frame, textvariable=slice_pos_var, width=8)
+    slice_pos_entry.pack(side=tk.LEFT, padx=px(2, 4))
+    slice_apply_btn = ttk.Button(slice_frame, text="Slice")
+    slice_apply_btn.pack(side=tk.LEFT, padx=px(2, 6))
+
+    cut3d_frame = ttk.Frame(controls_3d)
+    ttk.Label(cut3d_frame, text="3D Cut X≤").pack(side=tk.LEFT)
+    clip_x_entry = ttk.Entry(cut3d_frame, textvariable=clip_xmax_var, width=7)
+    clip_x_entry.pack(side=tk.LEFT, padx=px(2, 6))
+    ttk.Label(cut3d_frame, text="Y≥").pack(side=tk.LEFT)
+    clip_y_entry = ttk.Entry(cut3d_frame, textvariable=clip_ymin_var, width=7)
+    clip_y_entry.pack(side=tk.LEFT, padx=px(2, 6))
+    ttk.Label(cut3d_frame, text="Z≤").pack(side=tk.LEFT)
+    clip_z_entry = ttk.Entry(cut3d_frame, textvariable=clip_zmax_var, width=7)
+    clip_z_entry.pack(side=tk.LEFT, padx=px(2, 6))
+    ttk.Checkbutton(cut3d_frame, text="Mirror Z=0", variable=mirror_z_var).pack(side=tk.LEFT, padx=px(4, 4))
+    ttk.Checkbutton(cut3d_frame, text="Fade Oxide", variable=fade_oxide_var).pack(side=tk.LEFT, padx=px(2, 6))
+    cut3d_apply_btn = ttk.Button(cut3d_frame, text="Cut")
+    cut3d_apply_btn.pack(side=tk.LEFT, padx=px(2, 2))
+    cut3d_reset_btn = ttk.Button(cut3d_frame, text="Reset")
+    cut3d_reset_btn.pack(side=tk.LEFT, padx=px(2, 4))
+
     fig = Figure(figsize=(10, 6), dpi=100, layout="constrained")
     ax = fig.add_subplot(111)
     canvas = _tk_figure_canvas(fig, root)
@@ -2371,8 +2445,243 @@ def launch_gui(
         structure.points[:, 0], structure.points[:, 1], structure.triangles
     )
 
+    def _slice_axis_code() -> str:
+        s = slice_axis_var.get().strip().lower()
+        if s.startswith("x"):
+            return "x"
+        if s.startswith("y"):
+            return "y"
+        return "z"
+
+    def _update_slice_range(reset_pos: bool = True):
+        if structure_3d is None:
+            return
+        bx, by, bz = structure_3d.bounds
+        lo, hi = {"x": bx, "y": by, "z": bz}[_slice_axis_code()]
+        slice_slider.configure(from_=lo, to=hi)
+        if reset_pos:
+            mid = 0.5 * (lo + hi)
+            slice_slider.set(mid)
+            slice_pos_var.set(f"{mid:.6g}")
+
+    def _update_3d_mode_frames(*_):
+        slice_frame.pack_forget()
+        cut3d_frame.pack_forget()
+        if structure_3d is None:
+            return
+        if view_mode_var.get() == "3D View":
+            cut3d_frame.pack(side=tk.LEFT, padx=px(4, 0))
+        else:
+            slice_frame.pack(side=tk.LEFT, padx=px(4, 0))
+
+    def sync_3d_controls():
+        if structure_3d is not None:
+            bx, by, bz = structure_3d.bounds
+            clip_xmax_var.set(f"{bx[1]:.6g}")
+            clip_ymin_var.set(f"{by[0]:.6g}")
+            clip_zmax_var.set(f"{bz[1]:.6g}")
+            mirror_z_var.set(abs(bz[0]) < 1e-6 and bz[1] > 0.0)
+            _update_slice_range(reset_pos=True)
+            view_mode_var.set("3D View")
+            if not controls_3d.winfo_ismapped():
+                controls_3d.pack(side=tk.TOP, fill=tk.X, before=canvas.get_tk_widget())
+            _update_3d_mode_frames()
+        else:
+            if controls_3d.winfo_ismapped():
+                controls_3d.pack_forget()
+            view_mode_var.set("2D Slice")
+
+    def apply_2d_slice(*_):
+        nonlocal structure, triangulation, slice_labels
+        if structure_3d is None:
+            return
+        try:
+            pos = float(slice_pos_var.get())
+        except ValueError:
+            status.set("Slice position must be a number.")
+            return
+        ax_code = _slice_axis_code()
+        try:
+            new_s2d, new_labels = v3d.slice_plane(structure_3d, ax_code, pos, SupremStructure)
+        except Exception as exc:
+            status.set(f"Slice error: {exc}")
+            return
+        structure = new_s2d
+        slice_labels = new_labels
+        triangulation = mtri.Triangulation(
+            structure.points[:, 0], structure.points[:, 1], structure.triangles
+        )
+        u0, u1 = float(np.nanmin(structure.points[:, 0])), float(np.nanmax(structure.points[:, 0]))
+        v0, v1 = float(np.nanmin(structure.points[:, 1])), float(np.nanmax(structure.points[:, 1]))
+        um = 0.5 * (u0 + u1)
+        line_x0_var.set(f"{um:.6g}")
+        line_y0_var.set(f"{v0:.6g}")
+        line_x1_var.set(f"{um:.6g}")
+        line_y1_var.set(f"{v1:.6g}")
+        thickness_x0_var.set(f"{u0:.6g}")
+        thickness_x1_var.set(f"{u1:.6g}")
+        redraw()
+
+    def reset_3d_cuts():
+        if structure_3d is None:
+            return
+        bx, by, bz = structure_3d.bounds
+        clip_xmax_var.set(f"{bx[1]:.6g}")
+        clip_ymin_var.set(f"{by[0]:.6g}")
+        clip_zmax_var.set(f"{bz[1]:.6g}")
+        redraw()
+
+    def _on_slice_slider_move(val):
+        slice_pos_var.set(f"{float(val):.5g}")
+
+    def _on_slice_axis_change(*_):
+        _update_slice_range(reset_pos=True)
+        apply_2d_slice()
+
+    slice_slider.configure(command=_on_slice_slider_move)
+    slice_slider.bind("<ButtonRelease-1>", lambda *_: apply_2d_slice())
+    slice_pos_entry.bind("<Return>", apply_2d_slice)
+    slice_axis_box.bind("<<ComboboxSelected>>", _on_slice_axis_change)
+    slice_apply_btn.configure(command=apply_2d_slice)
+    cut3d_apply_btn.configure(command=lambda: redraw())
+    cut3d_reset_btn.configure(command=reset_3d_cuts)
+    for ent in (clip_x_entry, clip_y_entry, clip_z_entry):
+        ent.bind("<Return>", lambda *_: redraw())
+
+    def _draw_3d():
+        nonlocal ax
+        from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+        from matplotlib.patches import Patch
+
+        if hasattr(ax, "elev") and hasattr(ax, "azim"):
+            cam_angles[0] = float(ax.elev)
+            cam_angles[1] = float(ax.azim)
+
+        fig.clear()
+        ax = fig.add_subplot(111, projection="3d")
+        bx, by, bz = structure_3d.bounds
+        try:
+            cx_hi = float(clip_xmax_var.get()) if clip_xmax_var.get().strip() else bx[1]
+            cy_lo = float(clip_ymin_var.get()) if clip_ymin_var.get().strip() else by[0]
+            cz_hi = float(clip_zmax_var.get()) if clip_zmax_var.get().strip() else bz[1]
+        except ValueError:
+            status.set("3D cut limits must be numbers.")
+            canvas.draw_idle()
+            return
+
+        clip_x = (bx[0], cx_hi) if cx_hi < bx[1] - 1e-9 else None
+        clip_y = (cy_lo, by[1]) if cy_lo > by[0] + 1e-9 else None
+        clip_z = (bz[0], cz_hi) if cz_hi < bz[1] - 1e-9 else None
+
+        field = field_var.get()
+        polys, f_regs, f_vals = v3d.extract_3d_cutaway_faces(
+            structure_3d,
+            clip_x=clip_x,
+            clip_y=clip_y,
+            clip_z=clip_z,
+            mirror_z=mirror_z_var.get(),
+            field=field,
+        )
+        if not polys:
+            status.set("No 3D cells remain inside the current 3D cut bounds.")
+            canvas.draw_idle()
+            return
+
+        edge_col = "#222222" if mesh_var.get() else "none"
+        lw = 0.15 if mesh_var.get() else 0.0
+
+        if field == "Material":
+            mat_colors = {
+                "silicon": (0.30, 0.47, 0.66, 0.92),
+                "poly": (0.96, 0.52, 0.09, 0.95),
+                "oxide": (0.45, 0.72, 0.70, 0.22 if fade_oxide_var.get() else 0.85),
+                "nitride": (0.55, 0.45, 0.75, 0.60),
+                "aluminum": (0.65, 0.65, 0.68, 0.95),
+            }
+            fallback_cmap = matplotlib.colormaps["tab10"]
+            legend_seen = {}
+            # Group polygons by region so translucent oxide renders cleanly
+            for rid in sorted(set(int(r) for r in f_regs)):
+                reg_obj = structure_3d.regions.get(rid)
+                mname = reg_obj.material if reg_obj else f"region_{rid}"
+                rgba = mat_colors.get(mname.lower(), (*fallback_cmap(rid % 10)[:3], 0.85))
+                r_polys = [polys[i] for i in range(len(polys)) if f_regs[i] == rid]
+                ax.add_collection3d(
+                    Poly3DCollection(r_polys, facecolors=[rgba], edgecolors=edge_col, linewidths=lw)
+                )
+                if mname not in legend_seen:
+                    legend_seen[mname] = Patch(facecolor=rgba[:3], alpha=min(1.0, rgba[3] + 0.2), label=mname)
+            ax.legend(handles=list(legend_seen.values()), loc="upper left", fontsize=8.5)
+            title_field = "Material"
+            status.set(
+                f"3D Material: {len(polys)} exposed faces, "
+                f"points={len(structure_3d.points)}, prisms={len(structure_3d.prisms)}, tets={len(structure_3d.tets)}"
+            )
+        else:
+            vals = f_vals.copy()
+            if abs_var.get():
+                vals = np.abs(vals)
+            if log_var.get():
+                pos = np.where(vals > 0, vals, np.nan)
+                vals = np.log10(pos)
+                title_field = f"log10({field})"
+            else:
+                title_field = field
+            finite = vals[np.isfinite(vals)]
+            vmin = float(finite.min()) if finite.size else 0.0
+            vmax = float(finite.max()) if finite.size else 1.0
+            if not auto_scale_var.get():
+                try:
+                    if min_var.get().strip():
+                        vmin = float(min_var.get())
+                    if max_var.get().strip():
+                        vmax = float(max_var.get())
+                except ValueError:
+                    pass
+            else:
+                min_var.set(f"{vmin:.6g}")
+                max_var.set(f"{vmax:.6g}")
+            if vmax <= vmin:
+                vmax = vmin + 1.0
+            cmap = matplotlib.colormaps["viridis"]
+            norm = matplotlib.colors.Normalize(vmin=vmin, vmax=vmax)
+            fcolors = cmap(norm(np.nan_to_num(vals, nan=vmin)))
+            if fade_oxide_var.get():
+                for i, r in enumerate(f_regs):
+                    reg_obj = structure_3d.regions.get(int(r))
+                    if reg_obj and reg_obj.material.lower() == "oxide":
+                        fcolors[i, 3] = 0.20
+            ax.add_collection3d(
+                Poly3DCollection(polys, facecolors=fcolors, edgecolors=edge_col, linewidths=lw)
+            )
+            sm = matplotlib.cm.ScalarMappable(cmap=cmap, norm=norm)
+            sm.set_array([])
+            fig.colorbar(sm, ax=ax, shrink=0.72, pad=0.08, label=title_field)
+            status.set(
+                f"3D {title_field}: min={vmin:.6g}, max={vmax:.6g}, {len(polys)} faces"
+            )
+
+        z_lo = -bz[1] if mirror_z_var.get() else bz[0]
+        z_hi = bz[1]
+        ax.set_xlim(bx[0], bx[1])
+        ax.set_ylim(z_lo, z_hi)
+        ax.set_zlim(-by[1], -by[0])
+        dx = max(bx[1] - bx[0], 1e-3)
+        dz = max(z_hi - z_lo, 1e-3)
+        dy = max(by[1] - by[0], 1e-3)
+        ax.set_box_aspect([dx, dz, dy])
+        ax.view_init(elev=cam_angles[0], azim=cam_angles[1])
+        ax.set_xlabel("X [um]")
+        ax.set_ylabel("Z [um]")
+        ax.set_zlabel("-Y [um]")
+        ax.set_title(f"{structure_3d.path.name} (3D): {title_field}")
+        canvas.draw_idle()
+
     def redraw(*_):
         nonlocal ax
+        if structure_3d is not None and view_mode_var.get() == "3D View":
+            _draw_3d()
+            return
         fig.clear()
         ax = fig.add_subplot(111)
         field = field_var.get()
@@ -2396,9 +2705,14 @@ def launch_gui(
                 canvas.draw_idle()
                 return
 
-        ax.set_title(f"{structure.path.name}: {title_field}")
-        ax.set_xlabel("x [um]")
-        ax.set_ylabel("y [um]")
+        if structure_3d is not None:
+            ax.set_title(f"{structure.path.name} ({slice_axis_var.get()} = {slice_pos_var.get()} um): {title_field}")
+            ax.set_xlabel(slice_labels[0])
+            ax.set_ylabel(slice_labels[1])
+        else:
+            ax.set_title(f"{structure.path.name}: {title_field}")
+            ax.set_xlabel("x [um]")
+            ax.set_ylabel("y [um]")
         try:
             y_stretch = float(y_stretch_var.get())
             if y_stretch <= 0.0:
@@ -2408,7 +2722,8 @@ def launch_gui(
             canvas.draw_idle()
             return
         ax.set_aspect(y_stretch, adjustable="datalim", anchor="C")
-        ax.invert_yaxis()
+        if structure_3d is None or _slice_axis_code() != "y":
+            ax.invert_yaxis()
 
         if field == "Material":
             cmap = matplotlib.colormaps["tab20"].resampled(
@@ -2488,7 +2803,7 @@ def launch_gui(
             fig.savefig(filename, dpi=180)
 
     def open_file(*_):
-        nonlocal structure, triangulation, last_dir
+        nonlocal structure, structure_3d, slice_labels, triangulation, last_dir
         chosen = filedialog.askopenfilename(
             parent=root,
             title="Open Structure File",
@@ -2507,11 +2822,13 @@ def launch_gui(
                 messagebox.showerror("Open Electrical Result Failed", str(exc), parent=root)
             return
         try:
-            new_structure = read_structure(chosen)
+            new_structure, new_s3d, new_labels = load_any_structure(chosen)
         except Exception as exc:
             messagebox.showerror("Open Structure Failed", str(exc), parent=root)
             return
         structure = new_structure
+        structure_3d = new_s3d
+        slice_labels = new_labels
         update_depletion_state()
         last_dir = str(structure.path.parent)
         root.title(f"SUPREM Structure Viewer - {structure.path.name}")
@@ -2532,6 +2849,7 @@ def launch_gui(
         line_y1_var.set(f"{y1:.6g}")
         thickness_x0_var.set(f"{x0:.6g}")
         thickness_x1_var.set(f"{x1:.6g}")
+        sync_3d_controls()
         redraw()
 
     def read_line_inputs() -> tuple[float, float, float, float, int]:
@@ -2776,6 +3094,15 @@ def launch_gui(
     junction_var.trace_add("write", redraw)
     depletion_var.trace_add("write", redraw)
     auto_scale_var.trace_add("write", redraw)
+
+    def _on_view_mode_change(*_):
+        _update_3d_mode_frames()
+        redraw()
+
+    view_mode_var.trace_add("write", _on_view_mode_change)
+    mirror_z_var.trace_add("write", redraw)
+    fade_oxide_var.trace_add("write", redraw)
+    sync_3d_controls()
     redraw()
     root.mainloop()
 

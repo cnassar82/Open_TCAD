@@ -9,7 +9,11 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
   - Extended `TIF3D` (`src/contrib/tif3d/tif3d.{h,cc}`, `src/solution/tif3d_io.cc`) to parse 6-node prisms (`p`) and 4-node quad boundary faces (`q`) and automatically discover outer Neumann boundaries and region-to-region interfaces via `mesh.find_neighbors()`.
   - Added `workbench/extrude_3d.py` to crop and extrude any 2D Genius `device.tif` into a 3D `PRISM6` `TIF3D` mesh with graded $Z$-spacing and optional 3D Shallow Trench Isolation (STI) carving (`z > W/2` half-width symmetry).
   - Verified 3D `DDML1` + `IALM` + `GENIUS_VANDORT=1` on Narrow-Width **UCB CMOS180 STI NMOS** ($L = 0.30\,\mu\text{m}$, $W = 2.50, 0.50, 0.25, 0.15\,\mu\text{m}$), reproducing the 3D STI Inverse Narrow-Width Effect ($\Delta V_T = -130\,\text{mV}$ from $2.50\,\mu\text{m}$ to $0.15\,\mu\text{m}$, $SS$: $79.7 \to 76.6\,\text{mV/dec}$, $I_{\text{off}}/W \propto 1/W$).
-  - Added automated 3D regression test `suprem4/tests/test_genius_3d_prism.py` (wired into `tests/run_all.sh`) verifying 3D resistor current conservation/accuracy, VTK export, and 2D→3D STI extrusion + `IALM` solve.
+  - Added automated 3D regression test `suprem4/tests/test_genius_3d_prism.py` (wired into `tests/run_all.sh`) verifying 3D resistor current conservation/accuracy, VTK export, 2D→3D STI extrusion + `IALM` solve, and 3D viewer 2D/3D cuts.
+- **3D Structure Viewer with 2D & 3D cuts (`suprem_viewer/viewer_3d.py`, `suprem_viewer/suprem_viewer.py`, `workbench/app.py`):**
+  - Added native 3D `.vtu` (`VTK_WEDGE`/`VTK_TETRA`/`VTK_HEXAHEDRON`) and `.tif3d` support to the Structure Viewer and Workbench file pickers.
+  - **3D View mode:** Interactive 3D orbit/zoom with **3D cutaway box/plane cuts** (`X ≤`, `Y ≥`, `Z ≤`), `Mirror Z=0` symmetry toggle, translucent `Fade Oxide` toggle, and scalar field colormaps (`Material`, `potential[V]`, `electron[cm^-3]`, `Net Doping`, `log10`, `abs`).
+  - **2D Slice mode:** Exact linear-interpolated **2D planar cuts** along `Z` (`X–Y`), `X` (`Z–Y`), or `Y` (`X–Z`) with an interactive slider, feeding directly into the full 2D viewer (including 1D line cuts, junctions, depletion overlays, and thickness extraction).
 
 ## [0.2.0] — 2026-12-14
 

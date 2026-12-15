@@ -75,7 +75,7 @@ def project_title(path):
 SAMPLE = Path(__file__).with_name("templates") / "starter.in"   # the deck shown at start-up
 VIEWER = ROOT / "suprem_viewer/suprem_viewer.py"
 PLOT_FILES = {".csv", ".tsv", ".dat"}
-MESH_FILES = {".str", ".vtu"}
+MESH_FILES = {".str", ".vtu", ".tif3d"}
 CARDS = {
     "SUPREM4": {
         "Mesh line": "line x loc=0.0 spac=0.1 tag=left",
@@ -2079,7 +2079,7 @@ class Workbench:
         name = filedialog.askopenfilename(
             parent=self.root, initialdir=self.path.parent if self.path else PROJECTS,
             filetypes=[
-                ("TCAD results", "*.str *.vtu *.csv *.tsv *.dat *.log *.json *.txt *.sol"),
+                ("TCAD results", "*.str *.vtu *.tif3d *.csv *.tsv *.dat *.log *.json *.txt *.sol"),
                 ("All files", "*"),
             ],
         )
