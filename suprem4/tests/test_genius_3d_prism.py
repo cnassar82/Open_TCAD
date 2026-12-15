@@ -115,9 +115,18 @@ END
     p = run_genius(exe, gdir, inp)
     assert p.returncode == 0, f"3D resistor failed (rc={p.returncode}):\n{p.stdout}\n{p.stderr}"
 
+    iv_file = work / "res3d_iv.dat"
+    if not iv_file.is_file():
+        log_txt = (work / "res3d.inp.log").read_text(errors="replace")[-3000:] if (work / "res3d.inp.log").is_file() else "(no log)"
+        raise AssertionError(
+            f"Missing {iv_file.name}; work files={sorted(x.name for x in work.iterdir())}; "
+            f"gdir={gdir} (gnuplot_hook.so={(gdir / 'lib' / 'gnuplot_hook.so').is_file()})\n"
+            f"LOG:\n{log_txt}\nSTDOUT:\n{p.stdout[-1500:]}\nSTDERR:\n{p.stderr[-1500:]}"
+        )
+
     rows = [
         [float(x) for x in ln.split()]
-        for ln in (work / "res3d_iv.dat").read_text().splitlines()
+        for ln in iv_file.read_text().splitlines()
         if ln.strip() and not ln.strip().startswith("#")
     ]
     assert len(rows) >= 2, "Missing IV rows"
