@@ -77,7 +77,7 @@ phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap
 # Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
-mask name=ACTIVE gds=3/0 edge.spac=0.05
+mask name=ACTIVE gds=3/0 edge.spac=0.025 halo=0.35 halo.spac=0.035
 mask name=POLY gds=4/0 edge.spac=0.02
 mask name=NLDD gds=5/0
 mask name=PLDD gds=6/0
