@@ -129,6 +129,30 @@ class _PreparedCut:
             return z, y
         return x, y
 
+    def query_oxide_top(self, z_val: float, base_y_si_top: float) -> float:
+        """Return the minimum (highest) Oxide Y at horizontal coordinate `z_val` for a Z-Y cut.
+
+        Returns `base_y_si_top` if no Oxide rises above `base_y_si_top` at `z_val`.
+        """
+        if not self.spec.orientation.upper().startswith("Z"):
+            return base_y_si_top
+        if self.spec.z_range is not None and not (self.spec.z_range[0] <= z_val <= self.spec.z_range[1]):
+            return base_y_si_top
+        # Sample along Y above base_y_si_top using the triangulation finder
+        ox_idx = np.where(self.is_ox)[0]
+        if not len(ox_idx):
+            return base_y_si_top
+        y_min_ox = float(self.y[self.tris[ox_idx]].min())
+        if y_min_ox >= base_y_si_top:
+            return base_y_si_top
+        ys = np.linspace(y_min_ox, base_y_si_top, 80)
+        us = np.full_like(ys, float(z_val))
+        tidx = self.finder(us, ys)
+        hit_ox = (tidx >= 0) & self.is_ox[np.maximum(tidx, 0)]
+        if np.any(hit_ox):
+            return float(ys[hit_ox][0])
+        return base_y_si_top
+
     def query_is_oxide(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
         mask = self._window_mask(x, z)
         out = np.zeros(len(x), dtype=bool)
@@ -603,15 +627,39 @@ def extrude_tif2d_to_tif3d(
                 sol_donor[hit_global] = np.maximum(sol_donor[hit_global], d_cut[valid])
                 sol_accept[hit_global] = np.maximum(sol_accept[hit_global], a_cut[valid])
 
+    # Compute optional vertical LOCOS bird's-beak elevation dy_bump(z_k) <= 0 (rises above y_si_top)
+    # for each Z-plane from any Z-Y cut with apply_material=True.
+    plane_dy_bump = np.zeros(nz, dtype=np.float64)
+    if mat_cuts:
+        for k, z_val in enumerate(z_planes):
+            y_top_best = y_si_top
+            for pc in mat_cuts:
+                y_top = pc.query_oxide_top(z_val, y_si_top)
+                if y_top < y_top_best:
+                    y_top_best = y_top
+            plane_dy_bump[k] = y_top_best - y_si_top  # <= 0 (upward in +Y-down coords)
+
     # Write TIF3D file
     tif3d_path = Path(tif3d_path)
     tif3d_path.parent.mkdir(parents=True, exist_ok=True)
+    y_taper_depth = 0.25  # smooth vertical taper from y_si_top down into field oxide
     with open(tif3d_path, "w", encoding="utf-8") as out:
         out.write("h TIF3D V1.1\n")
         for k, z in enumerate(z_planes):
             off = k * n2d
+            dy_b = float(plane_dy_bump[k])
             for i, (x, y) in enumerate(coords_2d):
-                out.write(f"c {off + i} {x:.8g} {y:.8g} {z:.8g}\n")
+                if dy_b < -1e-6:
+                    if y <= y_si_top:
+                        y_out = y + dy_b
+                    elif y < y_si_top + y_taper_depth:
+                        frac = 1.0 - (y - y_si_top) / y_taper_depth
+                        y_out = y + dy_b * frac
+                    else:
+                        y_out = y
+                else:
+                    y_out = y
+                out.write(f"c {off + i} {x:.8g} {y_out:.8g} {z:.8g}\n")
 
         for r_idx, (mat3d, name, _) in enumerate(reg_list):
             out.write(f"r {r_idx} {mat3d} {name}\n")
