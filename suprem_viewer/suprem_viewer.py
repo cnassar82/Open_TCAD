@@ -700,7 +700,7 @@ def scalar_values(structure: SupremStructure, field: str) -> np.ndarray:
             if name in point_fields or name in cell_fields:
                 return scalar_values(structure, name)
     elif field == "NetDoping":
-        for name in ("net_doping[cm-3]", "NetDoping", "net_doping"):
+        for name in ("net_doping[cm-3]", "NetDoping", "net_doping", "Net Doping"):
             if name in point_fields or name in cell_fields:
                 return scalar_values(structure, name)
 
@@ -939,7 +939,7 @@ def node_field_values(
     has its own value. VTU and TIF files have one value per point. terms=[(solution, sign), ...]
     sums SUPREM solutions instead of `field` (the net chemical doping of a process step)."""
     point_fields = structure.point_fields or {}
-    aliases = {"NetDoping": ("net_doping[cm-3]", "NetDoping", "net_doping"),
+    aliases = {"NetDoping": ("net_doping[cm-3]", "NetDoping", "net_doping", "Net Doping"),
                "Donor": ("Nd[cm-3]", "Donor", "donor"), "Acceptor": ("Na[cm-3]", "Acceptor", "acceptor")}
     if terms is None:
         for name in (field, *aliases.get(field, ())):
@@ -3195,7 +3195,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--line-save", help="save the 1-D line profile PNG")
     parser.add_argument("--line-csv", help="save the 1-D line profile CSV")
     parser.add_argument("--list", action="store_true", help="list available fields and exit")
-    parser.add_argument("--gui", action="store_true", help="open the Tk viewer (default)")
+    parser.add_argument("--gui", action="store_true", help="open the viewer (default with no batch option)")
+    parser.add_argument("--tk", action="store_true",
+                        help="the previous Tk viewer instead of the browser viewer (webapp/)")
+    parser.add_argument("--no-browser", action="store_true",
+                        help="browser viewer: print its address instead of opening a browser")
     parser.add_argument(
         "--plot",
         action="store_true",
@@ -3219,6 +3223,18 @@ def main(argv: list[str]) -> int:
         and not args.line_save
         and not args.line_csv
     ):
+        if not args.tk:
+            sys.path.insert(0, str(Path(__file__).resolve().parent / "webapp"))
+            import server as web_server
+
+            view = {k: v for k, v in {
+                "field": args.field if args.field != "Material" else None, "log": args.log10 or None,
+                "abs": args.abs_first or None, "mesh": args.mesh or None, "junction": args.junction or None,
+                "depletion": args.depletion or None, "contours": args.contours or None, "vmin": args.vmin,
+                "vmax": args.vmax, "y_stretch": args.y_stretch if args.y_stretch != 1.0 else None}.items()
+                if v is not None}
+            return web_server.launch(args.structure, args.initial_dir, open_browser=not args.no_browser,
+                                     view=view or None)
         launch_gui(
             args.structure,
             initial_vmin=args.vmin,

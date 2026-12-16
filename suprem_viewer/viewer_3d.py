@@ -33,6 +33,9 @@ class Structure3D:
     regions: dict  # reg_id -> Region(index, material_id, material)
     point_fields: Dict[str, np.ndarray]
     cell_fields: Dict[str, np.ndarray]
+    # file cell index of each tet / prism / hex (cell_fields are in file order, which may
+    # interleave cell types and hold boundary faces); None: cell_fields are [tets, prisms, hexes]
+    cell_index: Optional[Dict[str, np.ndarray]] = None
 
     @property
     def fields(self) -> List[str]:
@@ -294,6 +297,8 @@ def read_vtu_3d(path: str | Path, read_vtu_array_fn, vtu_region_map_fn, region_c
     tets, tet_regs = _gather(tet_mask, 4)
     prisms, prism_regs = _gather(prism_mask, 6)
     hexes, hex_regs = _gather(hex_mask, 8)
+    cell_index = {"tets": np.where(tet_mask)[0], "prisms": np.where(prism_mask)[0],
+                  "hexes": np.where(hex_mask)[0]}
 
     # Synthesize Net Doping if Na and Nd are present
     nd_key = next((k for k in point_data if k.lower().startswith("nd[") or k.lower() == "nd"), None)
@@ -313,6 +318,7 @@ def read_vtu_3d(path: str | Path, read_vtu_array_fn, vtu_region_map_fn, region_c
         regions=regions,
         point_fields=point_data,
         cell_fields=cell_data,
+        cell_index=cell_index,
     )
 
 

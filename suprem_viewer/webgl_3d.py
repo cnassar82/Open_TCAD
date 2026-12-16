@@ -65,17 +65,22 @@ def _box_column_surface(pts, hexes, regs):
     for quad, r in zip(hq[keep], hr[keep]):
         tris += [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]
         tri_regs += [int(r), int(r)]
-    # nodes on every vertical corner line (x, z), sorted by y
-    order = np.lexsort((q[:, 1], q[:, 2], q[:, 0]))
-    qo = q[order]
-    brk = np.nonzero((np.diff(qo[:, 0]) != 0) | (np.diff(qo[:, 2]) != 0))[0] + 1
-    lines: Dict[Tuple[int, int], Tuple[np.ndarray, np.ndarray]] = {}
-    for seg in np.split(np.arange(len(order)), brk):
-        ys = qo[seg, 1]
-        # nodes a rounding apart (cell ends written ~1e-7 um apart) would make
-        # hairline triangles with meaningless normals: keep one per height
-        first = np.concatenate([[True], np.diff(ys) > 1])
-        lines[(int(qo[seg[0], 0]), int(qo[seg[0], 2]))] = (ys[first], order[seg][first])
+    # nodes of each region's cells on every vertical corner line (r, x, z), sorted by y. A wall of
+    # region r uses r's own nodes only: where regions keep separate nodes at an interface, a node of
+    # the other region carries the other material's values (oxide doping on a poly wall)
+    lines: Dict[Tuple[int, int, int], Tuple[np.ndarray, np.ndarray]] = {}
+    for r in np.unique(regs):
+        nodes = np.unique(hexes[regs == r])
+        qn = q[nodes]
+        order = np.lexsort((qn[:, 1], qn[:, 2], qn[:, 0]))
+        qo = qn[order]
+        brk = np.nonzero((np.diff(qo[:, 0]) != 0) | (np.diff(qo[:, 2]) != 0))[0] + 1
+        for seg in np.split(np.arange(len(order)), brk):
+            ys = qo[seg, 1]
+            # nodes a rounding apart (cell ends written ~1e-7 um apart) would make
+            # hairline triangles with meaningless normals: keep one per height
+            first = np.concatenate([[True], np.diff(ys) > 1])
+            lines[(int(r), int(qo[seg[0], 0]), int(qo[seg[0], 2]))] = (ys[first], nodes[order[seg]][first])
     # merged y-intervals of each region per column (x0, x1, z0, z1)
     cols: Dict[Tuple[int, int, int, int], Dict[int, List[List[int]]]] = {}
     for k in np.lexsort((lo[:, 1], hi[:, 2], lo[:, 2], hi[:, 0], lo[:, 0])):
@@ -106,7 +111,7 @@ def _box_column_surface(pts, hexes, regs):
 
     def chain(line, y0, y1):
         ys, ids = lines[line]
-        i0, i1 = np.searchsorted(ys, y0 - 1), np.searchsorted(ys, y1 + 1)
+        i0, i1 = np.searchsorted(ys, y0 - 1), np.searchsorted(ys, y1 + 1, side="right")
         return ys[i0:i1], ids[i0:i1]
 
     def strip(la, lb, y0, y1, r):
@@ -126,10 +131,10 @@ def _box_column_surface(pts, hexes, regs):
         x0, y0, z0 = (int(v) for v in lo[k])
         x1, y1, z1 = (int(v) for v in hi[k])
         r = int(regs[k])
-        for nb, la, lb in ((by_x1.get((x0, z0, z1)), (x0, z0), (x0, z1)),
-                           (by_x0.get((x1, z0, z1)), (x1, z0), (x1, z1)),
-                           (by_z1.get((x0, x1, z0)), (x0, z0), (x1, z0)),
-                           (by_z0.get((x0, x1, z1)), (x0, z1), (x1, z1))):
+        for nb, la, lb in ((by_x1.get((x0, z0, z1)), (r, x0, z0), (r, x0, z1)),
+                           (by_x0.get((x1, z0, z1)), (r, x1, z0), (r, x1, z1)),
+                           (by_z1.get((x0, x1, z0)), (r, x0, z0), (r, x1, z0)),
+                           (by_z0.get((x0, x1, z1)), (r, x0, z1), (r, x1, z1))):
             for a, b in uncovered(nb, r, y0, y1):
                 strip(la, lb, a, b, r)
     return np.array(tris, dtype=np.int64).reshape(-1, 3), np.array(tri_regs, dtype=np.int64)
@@ -973,6 +978,35 @@ init();
 """
 
 
+def _json_safe(o):
+    """NaN / inf -> None everywhere (json.dumps would write NaN, which browsers reject)."""
+    if isinstance(o, dict):
+        return {k: _json_safe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_json_safe(v) for v in o]
+    if isinstance(o, np.ndarray):
+        return _json_safe(o.tolist())
+    if isinstance(o, (float, np.floating)):
+        return float(o) if np.isfinite(o) else None
+    if isinstance(o, np.integer):
+        return int(o)
+    return o
+
+
+def _loopback_host_ok(host_header, bound, port) -> bool:
+    """On a loopback bind the Host header must name a loopback host and our port (no DNS
+    rebinding: a web page elsewhere cannot read this server through its own name)."""
+    if bound not in ("127.0.0.1", "localhost", "::1"):
+        return True
+    if not host_header:
+        return False
+    u = urllib.parse.urlsplit("//" + host_header)
+    try:
+        return (u.hostname or "") in ("127.0.0.1", "localhost", "::1") and (u.port or 80) == port
+    except ValueError:
+        return False
+
+
 def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) -> Tuple[str, socketserver.TCPServer]:
     """Start a local WebGL2 server for `s3d` and open it in the default browser.
 
@@ -981,7 +1015,7 @@ def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) 
     Windows/macOS/Linux can open `http://localhost:8765/` with native GPU WebGL2.
     """
     global _ACTIVE_SERVER
-    payload_bytes = json.dumps(_build_mesh_payload(s3d)).encode("utf-8")
+    payload_bytes = json.dumps(_json_safe(_build_mesh_payload(s3d)), allow_nan=False).encode("utf-8")
     html_bytes = _HTML_TEMPLATE.encode("utf-8")
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -990,6 +1024,11 @@ def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) 
 
         def do_GET(self):
             parsed = urllib.parse.urlparse(self.path)
+            if not _loopback_host_ok(self.headers.get("Host"), *self.server.server_address[:2]):
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if parsed.path in ("/", "/index.html"):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -1003,14 +1042,14 @@ def launch_webgl_viewer(s3d, *, open_browser: bool = True, block: bool = False) 
                 self.end_headers()
                 self.wfile.write(payload_bytes)
             elif parsed.path == "/api/slice":
-                qs = urllib.parse.parse_qs(parsed.query)
-                axis = qs.get("axis", ["x"])[0]
-                pos = float(qs.get("pos", ["0"])[0])
-                field = qs.get("field", ["Material"])[0]
-                log10 = qs.get("log10", ["0"])[0] == "1"
-                abs_v = qs.get("abs", ["0"])[0] == "1"
-                mesh = qs.get("mesh", ["0"])[0] == "1"
                 try:
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    axis = qs.get("axis", ["x"])[0]
+                    pos = float(qs.get("pos", ["0"])[0])
+                    field = qs.get("field", ["Material"])[0]
+                    log10 = qs.get("log10", ["0"])[0] == "1"
+                    abs_v = qs.get("abs", ["0"])[0] == "1"
+                    mesh = qs.get("mesh", ["0"])[0] == "1"
                     png = _render_slice_png(s3d, axis, pos, field, log10, abs_v, mesh)
                     self.send_response(200)
                     self.send_header("Content-Type", "image/png")

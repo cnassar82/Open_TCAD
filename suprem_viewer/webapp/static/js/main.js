@@ -1,0 +1,120 @@
+// App shell: sidebar (files, open panes, recent), workspace, inspector, status bar.
+
+import { h, toast, basename } from "./util.js";
+import * as api from "./api.js";
+import { Workspace, WINDOW_ID, readList } from "./workspace.js";
+import { FileBrowser } from "./files.js";
+import { Structure2DPane } from "./panes/structure2d.js";
+import { Structure3DPane } from "./panes/structure3d.js";
+import { ProfilePane } from "./panes/profile.js";
+import { ThicknessPane } from "./panes/thickness.js";
+import { CurvesPane } from "./panes/curves.js";
+
+// script errors: shown to the user and kept in the server log, never silent
+const report = (kind, message) => {
+  toast(`${kind === "webgl" ? "" : "Viewer error: "}${String(message).split("\n")[0]}`, "error", 9000);
+  api.post("log", { kind, message: String(message) }).catch(() => {});
+};
+window.addEventListener("error", (e) => report("error", e.error && e.error.stack ? e.error.stack : e.message));
+window.addEventListener("unhandledrejection", (e) => report("error", e.reason && e.reason.stack ? e.reason.stack : e.reason));
+window.addEventListener("otv-webgl-lost", (e) => report("webgl", e.detail));
+
+const $ = (id) => document.getElementById(id);
+
+const ws = new Workspace({ panesEl: $("panes"), inspectorEl: $("inspector-body"), statusEl: $("status-text"), docsEl: $("docs") });
+ws.register("structure2d", (w, s) => new Structure2DPane(w, s));
+ws.register("structure3d", (w, s) => new Structure3DPane(w, s));
+ws.register("profile", (w, s) => new ProfilePane(w, s));
+ws.register("thickness", (w, s) => new ThicknessPane(w, s));
+ws.register("curves", (w, s) => new CurvesPane(w, s));
+window.otv = ws;     // for the console and the tests
+
+// theme
+const setTheme = (t) => {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("otv.theme", t);
+  for (const p of ws.panes) (p.view || p.chart)?.render?.();
+};
+setTheme(localStorage.getItem("otv.theme") || "dark");
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+// sidebar
+const params = new URLSearchParams(location.search);
+const fb = new FileBrowser($("files"), { dir: params.get("dir"), onOpen: (p) => ws.openPath(p) });
+$("open-btn").addEventListener("click", () => fb.search.focus());
+const renderRecent = () => {
+  const list = readList("otv.recent");
+  $("recent").replaceChildren(...list.map((p) => h("div", { class: "doc", title: p, onclick: () => ws.openPath(p) }, h("span", { class: "pane-icon" }, "↺"), h("span", { class: "name" }, basename(p)))));
+  if (!list.length) $("recent").append(h("div", { class: "muted pad" }, "Nothing yet"));
+};
+renderRecent();
+window.addEventListener("otv-recent", renderRecent);
+$("toggle-side").addEventListener("click", () => document.body.classList.toggle("no-side"));
+$("toggle-insp").addEventListener("click", () => document.body.classList.toggle("no-insp"));
+for (const head of document.querySelectorAll(".side-head")) head.addEventListener("click", () => head.parentElement.classList.toggle("closed"));
+ws.showInspector(null);
+ws.layout();
+ws.updateDocs();
+
+// keyboard
+window.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("input, select, textarea")) return;
+  const p = ws.active;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "o") {
+    e.preventDefault();
+    document.body.classList.remove("no-side");       // the file list must be visible to type in it
+    fb.search.focus();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;     // browser shortcuts (Ctrl+P, Ctrl+Z, ...) stay
+  if (e.key === "f" && p) { if (p.view) p.view.fit(); else p.chart?.resetView(); }
+  else if (e.key === "Escape" && ws.maxed) ws.maximize(ws.maxed);
+  else if (p instanceof Structure2DPane && "pzlt".includes(e.key)) {
+    const tool = { p: "pan", z: "zoom", l: "line", t: "xrange" }[e.key];
+    p.st.tool = tool;
+    p.view.setTool(tool);
+    p.refreshInspector();
+  } else if (p instanceof Structure2DPane && e.key === "m") p.set({ mesh: !p.st.mesh }, true);
+});
+
+// start-up: ?open=path, or ?pane=spec (a popped-out pane)
+(async () => {
+  if (params.get("pane")) {
+    try {
+      const spec = JSON.parse(params.get("pane"));
+      document.body.classList.add("no-side");
+      ws.create(spec.kind, spec);
+    } catch (e) { toast("Could not restore the pane: " + e.message, "error"); }
+  }
+  let view = null;
+  try { view = params.get("view") ? JSON.parse(params.get("view")) : null; } catch (e) { view = null; }
+  for (const path of params.getAll("open")) await ws.openPath(path, view);
+})();
+
+// The main window checks in every 2 s: it keeps the server alive, receives files other programs
+// ask to show (so a launch opens them here, not in a new browser window) and notices a restarted
+// server (its documents are gone: reload and reopen the files that were open).
+const isMain = !params.get("pane");
+let instance = null;
+let pinging = false;                    // a slow answer never stacks a second request
+const ping = () => {
+  if (pinging) return;
+  pinging = true;
+  return api.get("ping", { main: isMain ? "1" : "0", win: WINDOW_ID, docs: ws.docIds().join(",") }).then(async (r) => {
+  document.body.classList.remove("offline");
+  if (instance && r.instance !== instance && isMain) {
+    const files = [...new Set(ws.panes.filter((p) => p.doc && !p.doc.parent && p.doc.path).map((p) => p.doc.path))];
+    const q = new URLSearchParams();
+    for (const f of [...files, ...r.open.map((o) => o.path)]) q.append("open", f);
+    location.replace(`${location.pathname}?${q}`);
+    return;
+  }
+  instance = r.instance;
+  for (const o of r.open || []) {
+    await ws.openPath(o.path, o.view);
+    window.focus();
+  }
+}).catch(() => document.body.classList.add("offline")).finally(() => { pinging = false; });
+};
+ping();
+setInterval(ping, isMain ? 2000 : 10000);

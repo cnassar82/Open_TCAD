@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open TCAD Viewer</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header id="top">
+  <button class="icon" id="toggle-side" title="Show / hide the sidebar">☰</button>
+  <div class="brand"><span class="logo">◆</span> Open TCAD <span class="muted">Viewer</span></div>
+  <button id="open-btn" title="Find a file (Ctrl+O)">Open…</button>
+  <div class="spacer"></div>
+  <span id="offline" title="The viewer server is not answering">server stopped</span>
+  <button class="icon" id="theme" title="Light / dark">◐</button>
+  <button class="icon" id="toggle-insp" title="Show / hide the inspector">⚙</button>
+</header>
+<aside id="side">
+  <div class="side-sec grow">
+    <div class="side-head">Files</div>
+    <div id="files" class="side-body"></div>
+  </div>
+  <div class="side-sec">
+    <div class="side-head">Open panes</div>
+    <div id="docs" class="side-body"></div>
+  </div>
+  <div class="side-sec closed">
+    <div class="side-head">Recent</div>
+    <div id="recent" class="side-body"></div>
+  </div>
+</aside>
+<main id="panes" class="empty"></main>
+<aside id="inspector"><div id="inspector-body"></div></aside>
+<footer id="status"><span id="status-text"></span></footer>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
