@@ -67,6 +67,23 @@
       "gate_length_um": 2.0,
       "width_um": 2.0,
       "description": "Z-Y width cut through S/D diffusion (Active 0..1.0 um -> LOCOS + PFIELD without poly)"
+    },
+    "nmos_2x2_3d": {
+      "cell": "NMOS_2X2",
+      "window": [
+        [
+          0.0,
+          -1.6
+        ],
+        [
+          10.15,
+          3.9
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 2.0,
+      "width_um": 2.0,
+      "description": "Full 3D window (process3d): active, gate with pad, contacts"
     }
   }
 }

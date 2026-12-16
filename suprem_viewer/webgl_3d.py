@@ -30,6 +30,111 @@ _ACTIVE_SERVER: socketserver.TCPServer | None = None
 _ACTIVE_LOCK = threading.Lock()
 
 
+_HEX_SIDES = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+
+
+def _box_column_surface(pts, hexes, regs):
+    """Region surfaces of a mesh of axis-aligned boxes stacked in columns (process3d), or
+    None for any other hexahedral mesh.
+
+    Such meshes do not conform across columns: each column has its own depth cells. So
+    side walls are drawn only over the depth ranges where the neighbouring column holds a
+    different region, and each wall strip is triangulated through every node on its two
+    vertical edges (zipper), so the surface is watertight without sliver triangles.
+    Horizontal faces are kept when no box of the same region shares them."""
+    hexes = np.asarray(hexes, dtype=np.int64)
+    regs = np.asarray(regs, dtype=np.int64)
+    tol = 1e-6 * max(1.0, float(np.abs(pts).max()))
+    q = np.round(pts / tol).astype(np.int64)
+    c = q[hexes]                                            # (M, 8, 3)
+    lo, hi = c.min(axis=1), c.max(axis=1)
+    if not np.all((np.abs(c - lo[:, None, :]) <= 1) | (np.abs(c - hi[:, None, :]) <= 1)):
+        return None
+    tris: List[Tuple[int, int, int]] = []
+    tri_regs: List[int] = []
+    # horizontal faces (constant y): vertex matching per region
+    sides = np.array(_HEX_SIDES)
+    quads = hexes[:, sides].reshape(-1, 4)
+    qreg = np.repeat(regs, len(_HEX_SIDES))
+    cq = q[quads]
+    horiz = np.all(np.abs(cq[:, :, 1] - cq[:, :1, 1]) <= 1, axis=1)
+    hq, hr = quads[horiz], qreg[horiz]
+    keys = np.column_stack([hr, np.sort(hq, axis=1)])
+    _, inv, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+    keep = counts[inv.ravel()] == 1
+    for quad, r in zip(hq[keep], hr[keep]):
+        tris += [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]
+        tri_regs += [int(r), int(r)]
+    # nodes on every vertical corner line (x, z), sorted by y
+    order = np.lexsort((q[:, 1], q[:, 2], q[:, 0]))
+    qo = q[order]
+    brk = np.nonzero((np.diff(qo[:, 0]) != 0) | (np.diff(qo[:, 2]) != 0))[0] + 1
+    lines: Dict[Tuple[int, int], Tuple[np.ndarray, np.ndarray]] = {}
+    for seg in np.split(np.arange(len(order)), brk):
+        ys = qo[seg, 1]
+        # nodes a rounding apart (cell ends written ~1e-7 um apart) would make
+        # hairline triangles with meaningless normals: keep one per height
+        first = np.concatenate([[True], np.diff(ys) > 1])
+        lines[(int(qo[seg[0], 0]), int(qo[seg[0], 2]))] = (ys[first], order[seg][first])
+    # merged y-intervals of each region per column (x0, x1, z0, z1)
+    cols: Dict[Tuple[int, int, int, int], Dict[int, List[List[int]]]] = {}
+    for k in np.lexsort((lo[:, 1], hi[:, 2], lo[:, 2], hi[:, 0], lo[:, 0])):
+        key = (int(lo[k, 0]), int(hi[k, 0]), int(lo[k, 2]), int(hi[k, 2]))
+        ivs = cols.setdefault(key, {}).setdefault(int(regs[k]), [])
+        if ivs and lo[k, 1] - ivs[-1][1] <= 1:
+            ivs[-1][1] = max(ivs[-1][1], int(hi[k, 1]))
+        else:
+            ivs.append([int(lo[k, 1]), int(hi[k, 1])])
+    by_x0 = {(k[0], k[2], k[3]): k for k in cols}
+    by_x1 = {(k[1], k[2], k[3]): k for k in cols}
+    by_z0 = {(k[0], k[1], k[2]): k for k in cols}
+    by_z1 = {(k[0], k[1], k[3]): k for k in cols}
+
+    def uncovered(nb, r, y0, y1):
+        out, cur = [], y0
+        for a, b in (cols[nb].get(r, ()) if nb is not None else ()):
+            if b <= cur + 1 or a >= y1 - 1:
+                continue
+            if a > cur + 1:
+                out.append((cur, a))
+            cur = max(cur, b)
+            if cur >= y1 - 1:
+                break
+        if cur < y1 - 1:
+            out.append((cur, y1))
+        return out
+
+    def chain(line, y0, y1):
+        ys, ids = lines[line]
+        i0, i1 = np.searchsorted(ys, y0 - 1), np.searchsorted(ys, y1 + 1)
+        return ys[i0:i1], ids[i0:i1]
+
+    def strip(la, lb, y0, y1, r):
+        ya, ia = chain(la, y0, y1)
+        yb, ib = chain(lb, y0, y1)
+        if len(ia) < 1 or len(ib) < 1 or len(ia) + len(ib) < 3:
+            return
+        i = j = 0
+        while i < len(ia) - 1 or j < len(ib) - 1:
+            if j >= len(ib) - 1 or (i < len(ia) - 1 and ya[i + 1] <= yb[j + 1]):
+                tris.append((ia[i], ib[j], ia[i + 1])); i += 1
+            else:
+                tris.append((ia[i], ib[j], ib[j + 1])); j += 1
+            tri_regs.append(r)
+
+    for k in range(len(hexes)):
+        x0, y0, z0 = (int(v) for v in lo[k])
+        x1, y1, z1 = (int(v) for v in hi[k])
+        r = int(regs[k])
+        for nb, la, lb in ((by_x1.get((x0, z0, z1)), (x0, z0), (x0, z1)),
+                           (by_x0.get((x1, z0, z1)), (x1, z0), (x1, z1)),
+                           (by_z1.get((x0, x1, z0)), (x0, z0), (x1, z0)),
+                           (by_z0.get((x0, x1, z1)), (x0, z1), (x1, z1))):
+            for a, b in uncovered(nb, r, y0, y1):
+                strip(la, lb, a, b, r)
+    return np.array(tris, dtype=np.int64).reshape(-1, 3), np.array(tri_regs, dtype=np.int64)
+
+
 def _build_mesh_payload(s3d) -> Dict[str, Any]:
     """Extract exposed per-region triangle meshes + nodal fields into compact base64 Float32 arrays."""
     pts = s3d.points  # (N, 3) in (x, y, z) um
@@ -65,6 +170,25 @@ def _build_mesh_payload(s3d) -> Dict[str, Any]:
             lst.append((verts[0], verts[1], verts[2]))
             lst.append((verts[0], verts[2], verts[3]))
 
+    # Hexahedra (process3d structures): exposed quads per region, vectorised (VTK corner
+    # order: 0-1-2-3 one face, 4-5-6-7 the opposite one)
+    hexes = getattr(s3d, "hexes", None)
+    if hexes is not None and len(hexes):
+        surf = _box_column_surface(pts, hexes, s3d.hex_regions)
+        if surf is None:                                  # general hex mesh: vertex matching
+            quads = np.asarray(hexes, dtype=np.int64)[:, np.array(_HEX_SIDES)].reshape(-1, 4)
+            regs = np.repeat(np.asarray(s3d.hex_regions, dtype=np.int64), len(_HEX_SIDES))
+            keys = np.column_stack([regs, np.sort(quads, axis=1)])
+            _, inv, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+            exposed = counts[inv.ravel()] == 1
+            quads, regs = quads[exposed], regs[exposed]
+            tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+            tri_regs = np.concatenate([regs, regs])
+        else:
+            tris, tri_regs = surf
+        for r in np.unique(tri_regs):
+            region_tris.setdefault(int(r), []).extend(map(tuple, tris[tri_regs == r].tolist()))
+
     # Transform to display coords (X, -Y, Z) so +Y depth points downward and Y-up is standard WebGL
     bx, by, bz = s3d.bounds
     cx = 0.5 * (bx[0] + bx[1])
@@ -90,6 +214,7 @@ def _build_mesh_payload(s3d) -> Dict[str, Any]:
 
     regions_out = []
     field_names = list(s3d.point_fields.keys())
+    n_hex = int(len(getattr(s3d, "hexes", ())))
     for rid in sorted(region_tris):
         tris = np.array(region_tris[rid], dtype=np.int32)  # (T, 3)
         flat_idx = tris.reshape(-1)  # (3T,)
@@ -101,7 +226,8 @@ def _build_mesh_payload(s3d) -> Dict[str, Any]:
         p0 = pos[0::3]
         p1 = pos[1::3]
         p2 = pos[2::3]
-        nrm = np.cross(p1 - p0, p2 - p0)
+        p64 = pts[flat_idx] * np.array([1.0, -1.0, 1.0])   # normals in float64: thin
+        nrm = np.cross(p64[1::3] - p64[0::3], p64[2::3] - p64[0::3])  # slivers stay exact
         nlen = np.linalg.norm(nrm, axis=1, keepdims=True)
         nrm = np.where(nlen > 1e-12, nrm / np.maximum(nlen, 1e-12), np.array([[0.0, 1.0, 0.0]], dtype=np.float32))
         nrm_flat = np.repeat(nrm.astype(np.float32), 3, axis=0)
@@ -141,7 +267,12 @@ def _build_mesh_payload(s3d) -> Dict[str, Any]:
         "n_points": int(len(pts)),
         "n_prisms": int(len(s3d.prisms)),
         "n_tets": int(len(s3d.tets)),
-        "default_mirror_z": bool(abs(bz[0]) < 1e-6 and bz[1] > 0.0),
+        "n_hexes": int(len(getattr(s3d, "hexes", ()))),
+        # mirror only for 2.5D half-domain extrusions; process3d hex windows are not symmetric
+        "default_mirror_z": bool(abs(bz[0]) < 1e-6 and bz[1] > 0.0 and not n_hex),
+        # process structures carry a deep substrate: open on the top part
+        "default_depth": float(by[0] + min(by[1] - by[0], max(1.0, 0.3 * max(bx[1] - bx[0], bz[1] - bz[0]))))
+        if n_hex else float(by[1]),
         "regions": regions_out,
     }
 
@@ -287,6 +418,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     <h2>Live 2.5D Cutaway (GPU 60 FPS)</h2>
     <div class="row"><label style="width:28px">X ≤</label><input type="range" id="cutX" step="any"><span class="val" id="cutXVal"></span></div>
     <div class="row"><label style="width:28px">Y ≥</label><input type="range" id="cutY" step="any"><span class="val" id="cutYVal"></span></div>
+    <div class="row"><label style="width:28px">Y ≤</label><input type="range" id="cutYb" step="any"><span class="val" id="cutYbVal"></span></div>
     <div class="row"><label style="width:28px">Z ≤</label><input type="range" id="cutZ" step="any"><span class="val" id="cutZVal"></span></div>
     <button onclick="resetCuts()">Reset 2.5D Cuts</button>
   </div>
@@ -424,6 +556,8 @@ in vec3 vNrm;
 in float vVal;
 in float vZ0;
 uniform vec3 uClipMax;   // (xMax, -yMin, zMax)
+uniform float uYBottom;  // -yMax
+uniform float uClipTol;  // cuts resting on a domain face must not nibble it (float32)
 uniform float uUseScalar;
 uniform vec4 uMatColor;
 uniform float uMinVal;
@@ -431,7 +565,17 @@ uniform float uMaxVal;
 uniform float uHideZ0;
 uniform float uWire;
 uniform float uAlpha;
+uniform float uSigned;
 out vec4 fragColor;
+
+// signed doping: blue (acceptor) - light grey (|N| small) - red (donor), as the 2D viewer
+vec3 diverging(float t) {
+  t = clamp(t, 0.0, 1.0);
+  const vec3 b = vec3(0.12, 0.30, 0.78);
+  const vec3 w = vec3(0.86, 0.86, 0.86);
+  const vec3 r = vec3(0.78, 0.14, 0.12);
+  return t < 0.5 ? mix(b, w, t * 2.0) : mix(w, r, (t - 0.5) * 2.0);
+}
 
 vec3 viridis(float t) {
   t = clamp(t, 0.0, 1.0);
@@ -448,15 +592,17 @@ vec3 viridis(float t) {
 
 void main() {
   if (uHideZ0 > 0.5 && vZ0 > 0.5) discard;
-  if (vWorld.x > uClipMax.x + 1e-6) discard;
-  if (vWorld.y > uClipMax.y + 1e-6) discard;
-  if (abs(vWorld.z) > uClipMax.z + 1e-6) discard;
+  if (vWorld.x > uClipMax.x + uClipTol) discard;
+  if (vWorld.y > uClipMax.y + uClipTol) discard;
+  if (vWorld.y < uYBottom - uClipTol) discard;
+  if (abs(vWorld.z) > uClipMax.z + uClipTol) discard;
   if (uWire > 0.5) {
     fragColor = vec4(0.08, 0.10, 0.14, 0.45);
     return;
   }
+  float tt = (vVal - uMinVal) / max(uMaxVal - uMinVal, 1e-12);
   vec3 base = uUseScalar > 0.5
-    ? viridis((vVal - uMinVal) / max(uMaxVal - uMinVal, 1e-12))
+    ? (uSigned > 0.5 ? diverging(tt) : viridis(tt))
     : uMatColor.rgb;
   vec3 n = gl_FrontFacing ? vNrm : -vNrm;
   vec3 l1 = normalize(vec3(0.55, 0.80, 0.45));
@@ -476,7 +622,7 @@ gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
 gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog);
 const U = {};
-["uMVP","uMirrorSign","uClipMax","uUseScalar","uMatColor","uMinVal","uMaxVal","uHideZ0","uWire","uAlpha"].forEach(k => U[k] = gl.getUniformLocation(prog, k));
+["uMVP","uMirrorSign","uClipMax","uUseScalar","uMatColor","uMinVal","uMaxVal","uHideZ0","uWire","uAlpha","uSigned","uYBottom","uClipTol"].forEach(k => U[k] = gl.getUniformLocation(prog, k));
 
 // Simple unclipped overlay shader for the 3D cut-plane indicator + border
 const PVS = `#version 300 es
@@ -506,7 +652,11 @@ gl.bindVertexArray(null);
 let DATA = null;
 let REGIONS = [];
 let cam = { elev: 26, azim: -52, dist: 3.0, target: [0,0,0], defaultDist: 3.0, defaultTarget: [0,0,0] };
-let scalarMin = 0, scalarMax = 1;
+let scalarMin = 0, scalarMax = 1, scalarSigned = 0;
+const VIRIDIS_CSS = "linear-gradient(to top," + VIRIDIS.map(c => `rgb(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)})`).join(",") + ")";
+const DIVERGING_CSS = "linear-gradient(to top, rgb(31,77,199), rgb(219,219,219), rgb(199,36,31))";
+function isNetDoping(f) { return /^net ?doping/i.test(f); }
+function isDopingLike(f) { return isNetDoping(f) || /\[cm-3\]|^(nd|na|donor|acceptor)\b/i.test(f); }
 
 function resize() {
   const dpr = window.devicePixelRatio || 1;
@@ -526,6 +676,8 @@ function updateScalarBuffers() {
     render();
     return;
   }
+  // Net Doping in log10 without abs: signed decades sign(N) log10(max(|N|, 1)), as the 2D viewer
+  const signed = isNetDoping(field) && useLog && !useAbs;
   let mn = Infinity, mx = -Infinity;
   for (const r of REGIONS) {
     const raw = r.rawFields[field];
@@ -533,15 +685,18 @@ function updateScalarBuffers() {
     for (let i = 0; i < raw.length; i++) {
       let v = raw[i];
       if (useAbs) v = Math.abs(v);
-      if (useLog) v = v > 0 ? Math.log10(v) : NaN;
+      if (signed) v = Math.sign(v) * Math.log10(Math.max(Math.abs(v), 1.0));
+      else if (useLog) v = v > 0 ? Math.log10(v) : NaN;
       out[i] = v;
       if (Number.isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; }
     }
     r.dispVals = out;
   }
   if (!Number.isFinite(mn)) { mn = 0; mx = 1; }
+  if (signed) { const m = Math.max(Math.abs(mn), Math.abs(mx), 1); mn = -m; mx = m; }
   if (mx <= mn) mx = mn + 1;
-  scalarMin = mn; scalarMax = mx;
+  scalarMin = mn; scalarMax = mx; scalarSigned = signed ? 1 : 0;
+  document.getElementById("cb-grad").style.background = signed ? DIVERGING_CSS : VIRIDIS_CSS;
   for (const r of REGIONS) {
     const arr = new Float32Array(r.dispVals.length);
     for (let i = 0; i < arr.length; i++) arr[i] = Number.isFinite(r.dispVals[i]) ? r.dispVals[i] : mn;
@@ -549,7 +704,8 @@ function updateScalarBuffers() {
     gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
   }
   cb.style.display = "flex";
-  document.getElementById("cb-title").textContent = useLog ? `log10(${field})` : field;
+  document.getElementById("cb-title").textContent = signed
+    ? `${field} (signed log10: + donor, − acceptor)` : (useLog ? `log10(${field})` : field);
   document.getElementById("cb-max").textContent = mx.toPrecision(4);
   document.getElementById("cb-mid").textContent = (0.5*(mn+mx)).toPrecision(4);
   document.getElementById("cb-min").textContent = mn.toPrecision(4);
@@ -588,7 +744,11 @@ function render() {
   gl.useProgram(prog);
   gl.uniformMatrix4fv(U.uMVP, false, mvp);
   gl.uniform3f(U.uClipMax, cutX, -cutY, cutZ);
+  gl.uniform1f(U.uYBottom, -parseFloat(document.getElementById("cutYb").value));
+  { const b = DATA.bounds;
+    gl.uniform1f(U.uClipTol, 1e-5 * Math.max(b.x[1]-b.x[0], b.y[1]-b.y[0], b.z[1]-b.z[0])); }
   gl.uniform1f(U.uUseScalar, useScalar);
+  gl.uniform1f(U.uSigned, scalarSigned);
   gl.uniform1f(U.uMinVal, scalarMin);
   gl.uniform1f(U.uMaxVal, scalarMax);
   gl.uniform1f(U.uHideZ0, mirrorZ ? 1.0 : 0.0);
@@ -712,6 +872,7 @@ function resetCuts() {
   const b = DATA.bounds;
   setSlider("cutX", b.x[0], b.x[1], b.x[1]);
   setSlider("cutY", b.y[0], b.y[1], b.y[0]);
+  setSlider("cutYb", b.y[0], b.y[1], DATA.default_depth);
   setSlider("cutZ", b.z[0], b.z[1], b.z[1]);
   render();
 }
@@ -743,7 +904,7 @@ async function init() {
   const res = await fetch("/api/mesh");
   DATA = await res.json();
   document.getElementById("title").textContent = DATA.name;
-  document.getElementById("meta").textContent = `${DATA.n_points.toLocaleString()} nodes · ${DATA.n_prisms.toLocaleString()} prisms · ${DATA.n_tets.toLocaleString()} tets`;
+  document.getElementById("meta").textContent = `${DATA.n_points.toLocaleString()} nodes · ${DATA.n_prisms.toLocaleString()} prisms · ${DATA.n_tets.toLocaleString()} tets` + (DATA.n_hexes ? ` · ${DATA.n_hexes.toLocaleString()} hexes` : ``);
 
   const sel = document.getElementById("fieldSel");
   DATA.fields.forEach(f => { const o = document.createElement("option"); o.value = f; o.textContent = f; sel.appendChild(o); });
@@ -784,14 +945,15 @@ async function init() {
   }
 
   const b = DATA.bounds;
-  const span = Math.hypot(b.x[1]-b.x[0], b.y[1]-b.y[0], (DATA.default_mirror_z ? 2 : 1)*(b.z[1]-b.z[0]));
+  const yb = DATA.default_depth;            // frame the part shown by default
+  const span = Math.hypot(b.x[1]-b.x[0], yb-b.y[0], (DATA.default_mirror_z ? 2 : 1)*(b.z[1]-b.z[0]));
   cam.defaultDist = Math.max(span * 1.45, 0.5);
-  cam.defaultTarget = [DATA.center[0], DATA.center[1], DATA.default_mirror_z ? 0.0 : DATA.center[2]];
+  cam.defaultTarget = [DATA.center[0], -0.5*(b.y[0]+yb), DATA.default_mirror_z ? 0.0 : DATA.center[2]];
   resetCamera();
   resetCuts();
   syncSliceSlider();
 
-  ["cutX","cutY","cutZ","slicePos"].forEach(id => {
+  ["cutX","cutY","cutYb","cutZ","slicePos"].forEach(id => {
     document.getElementById(id).addEventListener("input", e => {
       document.getElementById(id + "Val").textContent = Number(e.target.value).toFixed(3);
       render();
@@ -799,6 +961,9 @@ async function init() {
   });
   document.getElementById("sliceAxis").addEventListener("change", () => { syncSliceSlider(); render(); });
   ["mirrorZ","wireframe","fadeOx","showSlicePlane"].forEach(id => document.getElementById(id).addEventListener("change", render));
+  document.getElementById("fieldSel").addEventListener("change", () => {
+    if (isDopingLike(document.getElementById("fieldSel").value)) document.getElementById("log10").checked = true;
+  });
   ["fieldSel","log10","absVal"].forEach(id => document.getElementById(id).addEventListener("change", updateScalarBuffers));
 }
 init();

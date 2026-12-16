@@ -1,0 +1,417 @@
+"""Run a SUPREM-IV process deck in 3D on a GDS device window.
+
+    python -m process3d DECK DEVICES.json DEVICE [--out DIR]
+
+The deck is the same `process.in` the 2D flow renders per cutline: `mask name=… gds=…`
+cards map layers, `maskgrid spac=` sets the coarse lateral spacing, `line y` cards set the
+depth range. Each `structure outfile=NAME.str` writes NAME.vtu (3D structure) in DIR.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import time
+import warnings
+from pathlib import Path
+
+import numpy as np
+
+from . import masks as mk
+from .columns import ColumnMesh
+from .export import write_hex_vtu
+from .diffuse import Diffuser
+from .implant import implant as do_implant_3d
+from .models import Models
+from .oxidize import oxidize
+from .grid import graded_lines
+from .stack import MATERIALS, Layer, Stack, material_name
+
+maskdeck = mk.maskdeck
+IMPURITIES = {"boron", "phosphorus", "arsenic", "antimony", "bf2", "indium", "germanium",
+              "carbon", "fluorine", "interst", "vacancy", "trap", "nitrogen", "gallium",
+              "beryllium", "magnesium", "selenium", "silicon", "tin", "zinc", "cesium",
+              "gold", "generic"}
+IGNORED = {"option", "method", "boundary", "regrid", "print.1d", "plot.1d", "plot.2d",
+           "select", "contour", "echo", "pause", "set", "unset", "source", "comment",
+           "electrode", "profile", "savefile", "loadfile", "material", "mode", "printf"}
+
+
+class DeckError(ValueError):
+    pass
+
+
+class Process3D:
+    def __init__(self, deck: str, layout: mk.Layout3D | None, out_dir: Path, *, log=print):
+        self.deck = deck
+        self.layout = layout
+        self.out = Path(out_dir)
+        self.log = log
+        self.mask_layers = maskdeck.parse_layers(deck)
+        self.maskgrid = {}
+        self.ylines: list[tuple[float, float, str | None]] = []
+        self.regions: list[tuple[str, dict]] = []
+        self.model_cards: list[str] = []
+        self.models = Models()
+        self.stack: Stack | None = None
+        self.mesh: ColumnMesh | None = None
+        self.substrate_doping: dict[str, float] = {}
+        self.skipped: dict[str, int] = {}
+        self.outputs: list[Path] = []
+        self._prev_oxidizing = False
+
+    # ---------------------------------------------------------------- driver
+    def run(self):
+        self.out.mkdir(parents=True, exist_ok=True)
+        for number, raw in enumerate(self.deck.splitlines(), 1):
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            command, params = maskdeck.tokens(line)
+            words = line.split()
+            try:
+                if command == "quit":
+                    break
+                handler = getattr(self, "do_" + command.replace(".", "_"), None)
+                if handler is not None:
+                    handler(params, words, line)
+                elif command in IMPURITIES or command in MATERIALS or command == "oxide":
+                    self.model_cards.append(line)
+                    self.models.card(line)
+                elif command in IGNORED:
+                    pass
+                else:
+                    self._skip(command, line)
+            except DeckError as exc:
+                raise DeckError(f"line {number}: {exc}") from None
+        if self.skipped:
+            self.log("process3d: not simulated in 3D yet: "
+                     + ", ".join(f"{k} x{v}" for k, v in sorted(self.skipped.items())))
+        return self.outputs
+
+    def _skip(self, what, line):
+        self.skipped[what] = self.skipped.get(what, 0) + 1
+        if self.skipped[what] == 1:
+            self.log(f"process3d: skipping `{line}` (not simulated in 3D yet)")
+
+    def _geometry(self, op):
+        """Apply op(stack) to a copy of the stack and carry the doping over."""
+        new = self.stack.copy()
+        op(new)
+        self.mesh = self.mesh.remapped(new)
+        self.stack = new
+
+    def _need_stack(self, line):
+        if self.stack is None:
+            raise DeckError(f"`{line}` comes before `initialize`")
+        return self.stack
+
+    # ----------------------------------------------------------------- grid
+    def do_mask(self, params, words, line):
+        pass  # parsed up front by maskdeck.parse_layers
+
+    def do_maskgrid(self, params, words, line):
+        self.maskgrid = {k: float(v) for k, v in params.items() if v is not True}
+
+    def do_line(self, params, words, line):
+        axis = words[1].lower() if len(words) > 1 else ""
+        if axis == "y":
+            self.ylines.append((float(params["loc"]), float(params.get("spac", 0.1)),
+                                params.get("tag") if isinstance(params.get("tag"), str) else None))
+
+    def do_region(self, params, words, line):
+        self.regions.append((material_name(words[1]), params))
+
+    def _y_of(self, value):
+        tags = {tag: loc for loc, _, tag in self.ylines if tag}
+        if isinstance(value, str) and value in tags:
+            return tags[value]
+        return float(value)
+
+    def _column_grid(self):
+        if self.layout is None:
+            raise DeckError("a 3D run needs a device window (layout)")
+        spac = self.maskgrid.get("spac", 0.1)
+        ax, az = [], []
+        W, L = self.layout.width_x, self.layout.width_z
+        for name, layer in self.mask_layers.items():
+            polys = self.layout.polygons.get(name, [])
+            if layer.edge_spacing is not None:
+                for p in mk.transformed(polys, grow=layer.grow, shrink=layer.shrink):
+                    x, z = mk.edge_anchors([p], W, L, layer.edge_spacing)
+                    ax += x
+                    az += z
+            if layer.halo is not None:
+                for p in polys:
+                    p = np.asarray(p)
+                    for lo, hi, acc in ((p[:, 0].min(), p[:, 0].max(), ax),
+                                        (p[:, 1].min(), p[:, 1].max(), az)):
+                        for v in (lo - layer.halo, 0.5 * (lo + hi), hi + layer.halo):
+                            acc.append((float(v), layer.halo_spacing))
+        xe = graded_lines(0.0, W, ax, spac=spac, ratio=1.3,
+                          end_spac=self.maskgrid.get("left.spac", spac))
+        ze = graded_lines(0.0, L, az, spac=spac, ratio=1.3)
+        return xe, ze
+
+    # ------------------------------------------------------------ initialize
+    def do_initialize(self, params, words, line):
+        if not self.ylines:
+            raise DeckError("`line y` cards are needed before initialize")
+        xe, ze = self._column_grid()
+        y_top = min(loc for loc, _, _ in self.ylines)
+        y_bottom = max(loc for loc, _, _ in self.ylines)
+        layers = []
+        for material, p in self.regions:
+            lo = self._y_of(p.get("ylo", y_top))
+            hi = self._y_of(p.get("yhi", y_bottom))
+            layers.append((hi, lo, material))
+        if not layers:
+            layers = [(y_bottom, y_top, "silicon")]
+        layers.sort(reverse=True)  # deepest first
+        stack = Stack(xe, ze, layers[0][0], layers[0][2], y_top=layers[0][1])
+        for bottom, top, material in layers[1:]:
+            stack.layers.append(type(stack.layers[0])(material, np.full(stack.shape, bottom - top)))
+        self.stack = stack
+        self.orient = int(float(params.get("orient", 100)))
+        for key, value in params.items():
+            if key in IMPURITIES and key != "silicon":
+                self.substrate_doping[key] = float(params.get("conc", value if value is not True else 0))
+        self.mesh = ColumnMesh(stack, [(loc, sp) for loc, sp, _ in self.ylines])
+        for species, conc in self.substrate_doping.items():
+            self.mesh.add_field(species)[:] = conc   # as SUPREM: every initial region
+        nx, nz = stack.shape
+        self.log(f"process3d: {nx} x {nz} columns ({nx * nz}), window "
+                 f"{self.layout.width_x:g} x {self.layout.width_z:g} um, {self.layout.source}")
+
+    # ------------------------------------------------------- deposit / etch
+    def do_deposit(self, params, words, line):
+        stack = self._need_stack(line)
+        material = material_name(words[1])
+        thick = float(params.get("thick", params.get("thickness", 0)))
+        if thick <= 0 and len(words) > 2 and re.fullmatch(r"[-+.\deE]+", words[2]):
+            thick = float(words[2])  # `deposit oxynitride 0.003`
+        self._geometry(lambda st: st.deposit(material, thick))
+
+    def _openings(self, params, line):
+        name = str(params["mask"]).upper()
+        if name not in self.mask_layers:
+            raise DeckError(f"mask {name} has no `mask name=` card")
+        layer = self.mask_layers[name]
+        invert = params.get("invert") is True
+        bias = float(params.get("bias", 0.0))
+        grow = float(params.get("grow", 0.0)) + layer.grow
+        shrink = float(params.get("shrink", 0.0)) + layer.shrink
+        # bias moves opening edges outward: grows a clear-field opening, shrinks the drawn
+        # shapes of an inverted (dark-field) one
+        grow += -bias if invert else bias
+        polys = mk.transformed(self.layout.drawn(name), grow=grow, shrink=shrink)
+        drawn = mk.coverage(polys, self.stack.xc, self.stack.zc)
+        return ~drawn if invert else drawn
+
+    def do_etch(self, params, words, line):
+        stack = self._need_stack(line)
+        if len(words) < 2 or "=" in words[1]:
+            raise DeckError(f"etch needs a material: {line}")
+        material = material_name(words[1])
+        where = self._openings(params, line) if "mask" in params else None
+        thick = float(params["thick"]) if "thick" in params else None
+        self._geometry(lambda st: self._etch(st, material, where, thick, params, line))
+
+    def _etch(self, stack, material, where, thick, params, line):
+        if params.get("cmp") is True:
+            if material:
+                top = stack.interfaces()
+                ys = [top[k + 1][l.T > 1e-6].min() for k, l in enumerate(stack.layers)
+                      if l.material == material and (l.T > 1e-6).any()]
+                if not ys:
+                    raise DeckError(f"cmp: no {material} to stop on")
+                sel = float(params.get("selectivity", 0.0))
+                plane = min(ys) + (float(params.get("overpolish", 0.0)) / sel if sel > 0 else 0.0)
+            else:
+                plane = float(params["y"])
+            stack.cmp(plane)
+        elif params.get("all") is True:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                stack.etch_all(material)
+            for w in caught:
+                self.log(f"process3d: {w.message}")
+        elif params.get("isotropic") is True:
+            if thick is None:
+                raise DeckError(f"isotropic etch needs thick=: {line}")
+            stack.etch_isotropic(material, thick, where)
+        elif params.get("dry") is True:
+            if thick is None:
+                raise DeckError(f"dry etch needs thick=: {line}")
+            stack.etch_dry(material, thick, where)
+        elif where is not None:
+            stack.remove_top_run(material, np.inf, where)
+        elif any(k in params for k in ("left", "right", "start", "continue", "done")):
+            raise DeckError(f"polygon etches have no 3D meaning; use mask=: {line}")
+        else:
+            raise DeckError(f"unsupported etch form: {line}")
+
+    # ------------------------------------------------------------ not yet 3D
+    def do_implant(self, params, words, line):
+        self._need_stack(line)
+        ion = words[1].lower() if len(words) > 1 and "=" not in words[1] else ""
+        if ion not in ("boron", "bf2", "phosphorus", "arsenic", "antimony"):
+            self._skip(f"implant {ion}", line)
+            return
+        model = ("dualpearson" if params.get("dualpearson") is True else
+                 "gauss" if params.get("gauss") is True else "pearson")
+        for key in ("damage", "plus.n", "amorph.thr", "range", "std.dev"):
+            if key in params:
+                self.log(f"process3d: implant {key}= is not modelled in 3D yet (ignored)")
+        do_implant_3d(self.mesh, ion, float(params["dose"]), float(params["energy"]),
+                      tilt=float(params.get("angle", 0.0)),
+                      rotation=float(params.get("rotation", 0.0)), model=model,
+                      mult_rot=int(float(params.get("mult.rot", 1))), log=self.log)
+
+    OXIDIZING = ("dryo2", "weto2", "steam", "o2", "h2o")
+
+    def _oxide_volume(self):
+        st = self.stack
+        area = np.diff(st.xe)[:, None] * np.diff(st.ze)[None, :]
+        return sum(float((l.T * area).sum()) for l in st.layers if l.material == "oxide")
+
+    def do_diffuse(self, params, words, line):
+        self._need_stack(line)
+        minutes = float(params.get("time", 0.0))
+        if minutes <= 0:
+            return
+        T0 = float(params["temp"]) + 273.0
+        T1 = float(params["t.final"]) + 273.0 if "t.final" in params else (
+            T0 + float(params["t.rate"]) * minutes if "t.rate" in params else T0)
+        duration = minutes * 60.0
+        ambient = next((a for a in self.OXIDIZING if params.get(a) is True), None)
+
+        def temp(t):
+            return T0 + (T1 - T0) * min(t / duration, 1.0)
+        t0 = time.time()
+        # SUPREM-IV coats bare silicon / poly with a native oxide at the start of every
+        # oxidation that does not continue an oxidation (diffuse.c, NativeOxide), and the
+        # growth starts from it
+        if ambient and not (params.get("continue") is True and self._prev_oxidizing):
+            self._native_oxide()
+        self._prev_oxidizing = bool(ambient)
+        if ambient:
+            before = self._oxide_volume()
+            steps = oxidize(self, "weto2" if ambient in ("weto2", "steam", "h2o") else "dryo2",
+                            temp, duration, orient=self.orient, log=self.log)
+            grown = (self._oxide_volume() - before) / (self.layout.width_x * self.layout.width_z)
+            self.log(f"process3d: {ambient} grew {grown * 1e4:.1f} A mean oxide")
+        else:
+            steps = Diffuser(self.mesh, self.models, log=self.log).anneal(temp, duration)
+        self.log(f"process3d: diffuse {minutes:g} min {T0 - 273:g}"
+                 + (f"->{T1 - 273:g}" if T1 != T0 else "") + f" C: {steps} steps, {time.time() - t0:.1f} s")
+
+    NATIVE_MIN = 0.002   # um: SUPREM4_NATIVE_MIN_UM default with the geometry core (2D flows)
+
+    def _native_oxide(self):
+        t = max(self.models.native_oxide(), self.NATIVE_MIN)
+
+        def op(stack):
+            bare = np.isin(stack.top_material(), ("silicon", "poly"))
+            stack.layers.append(Layer("oxide", np.where(bare, t, 0.0)))
+            stack._drop_empty()
+        self._geometry(op)
+
+    # --------------------------------------------------------------- output
+    def do_structure(self, params, words, line):
+        stack = self._need_stack(line)
+        name = params.get("outfile")
+        if not isinstance(name, str):
+            return
+        path = self.out / (Path(name).stem + ".vtu")
+        write_mesh_vtu(path, self.mesh)
+        save_state(path.with_suffix(".p3d.npz"), self.mesh)
+        self.outputs.append(path)
+        self.log(f"process3d: wrote {path.name} ({self.mesh.n} cells, layers "
+                 + " ".join(l.material for l in stack.layers) + ")")
+
+
+DONORS = ("phosphorus", "arsenic", "antimony")
+ACCEPTORS = ("boron",)
+
+
+VIEW_BINS = np.concatenate([[0.0], 0.004 * 1.5 ** np.arange(40)])   # um below the column top
+
+
+def view_cells(mesh: ColumnMesh):
+    """Dose-conserving merge of the cells of each column into viewing cells: one per layer
+    and geometric depth bin (4 nm at the surface, x1.5 per bin)."""
+    surf = mesh.y0[mesh.start[:-1]]
+    depth = 0.5 * (mesh.y0 + mesh.y1) - surf[mesh.col]
+    b = np.searchsorted(VIEW_BINS, depth, side="right")
+    key = (mesh.col.astype(np.int64) * 64 + mesh.layer) * 64 + b
+    new = np.concatenate([[True], key[1:] != key[:-1]])   # cells are ordered: runs
+    gid = np.cumsum(new) - 1
+    first = np.nonzero(new)[0]
+    last = np.concatenate([first[1:], [mesh.n]]) - 1
+    h = mesh.h
+    fields = {}
+    for k, v in mesh.fields.items():
+        fields[k] = np.bincount(gid, v * h) / np.bincount(gid, h)
+    return first, last, fields
+
+
+def save_state(path, mesh: ColumnMesh):
+    """Exact structure for device meshing: column grid, layer stack and the per-cell
+    profiles (the .vtu holds only display-merged cells)."""
+    st = mesh.stack
+    arrays = {"xe": st.xe, "ze": st.ze, "y_bottom": np.array(st.y_bottom),
+              "layer_material": np.array([l.material for l in st.layers]),
+              "layer_T": np.stack([l.T for l in st.layers]),
+              "col": mesh.col, "y0": mesh.y0, "y1": mesh.y1, "layer": mesh.layer,
+              "start": mesh.start}
+    for k, v in mesh.fields.items():
+        arrays["field_" + k] = v
+    np.savez_compressed(path, **arrays)
+
+
+def load_state(path) -> dict:
+    """The arrays save_state wrote; fields as a dict under "fields"."""
+    with np.load(path, allow_pickle=False) as z:
+        out = {k: z[k] for k in z.files if not k.startswith("field_")}
+        out["fields"] = {k[6:]: z[k] for k in z.files if k.startswith("field_")}
+    out["layer_material"] = [str(m) for m in out["layer_material"]]
+    return out
+
+
+def write_mesh_vtu(path, mesh: ColumnMesh):
+    st = mesh.stack
+    first, last, merged = view_cells(mesh)
+    ix, iz = np.divmod(mesh.col[first], st.shape[1])
+    boxes = np.column_stack([st.xe[ix], st.xe[ix + 1], mesh.y0[first], mesh.y1[last],
+                             st.ze[iz], st.ze[iz + 1]])
+    mat = mesh.mat[first]
+    n = len(first)
+    fields = {f"{k}[cm-3]": v for k, v in merged.items()}
+    nd = sum((merged[k] for k in DONORS if k in merged), np.zeros(n))
+    na = sum((merged[k] for k in ACCEPTORS if k in merged), np.zeros(n))
+    semi = np.isin(mat, ("silicon", "poly"))
+    fields["Nd[cm-3]"] = np.where(semi, nd, 0.0)
+    fields["Na[cm-3]"] = np.where(semi, na, 0.0)
+    fields["Net Doping"] = fields["Nd[cm-3]"] - fields["Na[cm-3]"]
+    write_hex_vtu(path, boxes, list(mat), point_fields=fields)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("deck")
+    ap.add_argument("devices")
+    ap.add_argument("device")
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args(argv)
+    deck = Path(args.deck).read_text()
+    layers = maskdeck.parse_layers(deck)
+    layout = mk.load_layout3d(args.devices, args.device, {n: l.gds for n, l in layers.items()})
+    out = Path(args.out or Path(args.deck).parent / f"out3d_{args.device}")
+    t0 = time.time()
+    Process3D(deck, layout, out).run()
+    print(f"process3d: done in {time.time() - t0:.1f} s -> {out}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
