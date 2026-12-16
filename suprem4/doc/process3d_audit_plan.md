@@ -287,3 +287,12 @@ All F1–F5 done. `test_process3d_*` + `test_genius_tet4_fvm.py`: 61 passed, 2 s
 - **F3** Each column uses its oxidising layer's thin-oxide C and L (poly: `<111>`). Poly in dry O2 at 900 °C for 30 min now grows exactly the `<111>` silicon oxide; before it grew 13 % too little. Test: `test_poly_oxidises_like_111_silicon`.
 - **F4** gdstk is imported only for a grow or shrink. Test: `test_transformed_without_gdstk`.
 - **F5** The Picard undershoot flag is judged on the last iterate. In `Prism6_FVM`, a zero axis falls back to the end-triangle normal, and a singular LU zeroes the reconstruction (as in Tet4). Edge directions in both cells use `unit(true)`, because zero-length edges hit `unit()`'s assert before the LU guard.
+
+
+### Remaining Edge Case (post-`e76c4a0`)
+
+- [x] **F6 (LOW) — `grow()` inserting a new oxide below a higher oxidizing layer shifts its index relative to pre-`grow` `ks` (`process3d/oxidize.py:144-160, 428-460`)**
+  - If a single substep oxidizes two different layer indices (e.g. `k = 0` and `k = 2`) **and** the lower layer (`k = 0`) has no oxide layer directly above it (`stack.layers[1].material != "oxide"`, e.g. bare silicon next to a bare poly/nitride layer with no gate/pad oxide), `stack.layers.insert(k + 1, Layer("oxide", add))` shifts higher layer indices (`2 -> 3`). The pre-`grow` `ks` passed to `semi_top_new` and `moving_interface(..., ks=ks)` would then be off by 1 for those upper columns.
+  - **Fix:** Have `grow()` return `(grown, ks_new)` where `ks_new = ks.copy()` increments `ks_new[ks_new > k] += 1` whenever a new oxide layer is inserted at `k + 1` (and use `ks_new` for `semi_top_new` and `moving_interface()`).
+
+F6 result (2026-12-16): confirmed and fixed as suggested. `grow()` returns `(grown, ks_new)`; `semi_top_new` and `moving_interface` use `ks_new`. The remap's followed layers and OED keep the pre-growth `ks`, because they read the old stack. Reproduced with bare silicon next to nitride + bare poly: the oxide inserted above the silicon made the poly columns point at the nitride. The nitride holds no dopant and has no oxide above it, so doses and oxide thicknesses did not change. What was lost is the poly's interface coupling: 1.68e16 cm⁻² of phosphorus in the poly-column oxide, against 2.306e16 for the same poly stack in every column (−27 %). The fix reproduces the reference exactly. Test: `test_grow_reports_shifted_layer_indices`. `test_process3d_*` + `test_genius_tet4_fvm.py`: 62 passed, 2 skipped (gdstk).

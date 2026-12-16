@@ -379,17 +379,50 @@ def test_used_up_poly_does_not_oxidise_the_substrate():
     assert (ks == 2).all()
     dx = np.full(ks.shape, 0.01)                         # far more than 2 nm of poly can give
     new = stack.copy()
-    grown = grow(new, dx, ks)
+    grown, ks_g = grow(new, dx, ks)
+    np.testing.assert_array_equal(ks_g, ks)              # the oxide above the poly existed already
     np.testing.assert_allclose(grown, 0.002 / SI_RATIO, rtol=1e-12)
     assert new.thickness("poly").max() < 1e-12
     follow = stack.layers[2].uids
     mesh = st.mesh.remapped(new, transfer=slab_keeper(follow), follow_top=follow)
-    sinks = moving_interface(mesh, grown / 10.0, lambda n, m: (None, 0.0), ["boron"], ks=ks)
+    sinks = moving_interface(mesh, grown / 10.0, lambda n, m: (None, 0.0), ["boron"], ks=ks_g)
     touched = set()
     for a, b_, *_ in sinks[None] + sinks.get("boron", []):
         touched |= set(np.asarray(a).tolist()) | set(np.asarray(b_).tolist())
     touched.discard(-1)
     assert not (mesh.mat[sorted(touched)] == "silicon").any() if touched else True
+
+
+def test_grow_reports_shifted_layer_indices():
+    """Re-audit F6: bare silicon in some columns and bare poly over nitride in others oxidise
+    in one substep. The oxide inserted above the silicon moves the poly up one index; grow()
+    reports the new indices. With the old indices the poly columns lost their interface
+    coupling: 27 % less phosphorus in their oxide than the same poly stack everywhere."""
+    from process3d.oxidize import grow
+    def stack(cols):
+        st = Stack(np.linspace(0, 1, 4), np.linspace(0, 0.2, 3), 3.0)
+        mask = np.zeros(st.shape, bool)
+        mask[cols] = True
+        st.layers.append(Layer("nitride", np.where(mask, 0.01, 0.0)))
+        st.layers.append(Layer("poly", np.where(mask, 0.1, 0.0)))
+        return st, mask
+    st, mask = stack(slice(0, 2))
+    ks, *_ = oxidizing_interface(st)
+    new = st.copy()
+    _, ks_g = grow(new, np.full(ks.shape, 0.005), ks)
+    assert {new.layers[k].material for k in ks_g[mask]} == {"poly"}
+    assert {new.layers[k].material for k in ks_g[~mask]} == {"silicon"}
+
+    def p_in_oxide(cols):
+        st, _ = stack(cols)
+        s_ = State(st)
+        s_.mesh.add_field("phosphorus")[s_.mesh.mat == "poly"] = 1e20
+        oxidize(s_, "dryo2", lambda t: 1173.0, 600.0, oed=False, **QUIET)
+        m = s_.mesh
+        sel = (m.col == 0) & (m.mat == "oxide")
+        return float((m.fields["phosphorus"] * m.h)[sel].sum())
+    ref = p_in_oxide(slice(None))                         # poly everywhere: no index shift
+    assert abs(p_in_oxide(slice(0, 2)) / ref - 1) < 1e-3
 
 
 def test_poly_oxidises_like_111_silicon():

@@ -120,10 +120,13 @@ def oxidant(stack: Stack, ks, x, semi_top, opened, B, BA_of, stiff=1.0):
 
 
 # --------------------------------------------------------------- the stack
-def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray) -> np.ndarray:
+def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray):
     """Consume SI_RATIO dx of each column's top semiconductor, add dx of oxide above it.
-    A layer used up (thin poly or SOI) stops the growth there: returns the oxide grown."""
+    A layer used up (thin poly or SOI) stops the growth there. Returns (oxide grown, ks in
+    the grown stack): a new oxide layer inserted above layer k moves every layer above k
+    up by one, so a higher oxidising layer of another column changes its index."""
     grown = np.zeros(np.shape(dx))
+    ks_new = np.array(ks, copy=True)
     for k in sorted(set(ks[ks >= 0].ravel().tolist()), reverse=True):
         sel = (ks == k) & (dx > 0)
         if not sel.any():
@@ -137,7 +140,8 @@ def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray) -> np.ndarray:
             stack.layers[k + 1].T = stack.layers[k + 1].T + add
         else:
             stack.layers.insert(k + 1, Layer("oxide", add))
-    return grown
+            ks_new[ks_new > k] += 1
+    return grown, ks_new
 
 
 def slab_keeper(follow):
@@ -431,12 +435,12 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         rate = dx / dt
         new = stack.copy()
         # what really grew (a used-up poly or SOI layer stops it), at the top of the layer
-        # that oxidised. grow() inserts layers above ks only, so ks still names that layer
-        dx = grow(new, dx, ks)
+        # that oxidised (ks_g: its index in the grown stack)
+        dx, ks_g = grow(new, dx, ks)
         rate = dx / dt
         y_if = new.interfaces()
         ii, jj = np.meshgrid(np.arange(ks.shape[0]), np.arange(ks.shape[1]), indexing="ij")
-        semi_top_new = np.where(ks >= 0, y_if[np.maximum(ks, 0) + 1, ii, jj], np.nan)
+        semi_top_new = np.where(ks_g >= 0, y_if[np.maximum(ks_g, 0) + 1, ii, jj], np.nan)
         Tm = T_of_t(t + 0.5 * dt)
 
         def seg(name, mat, Tm=Tm):
@@ -460,7 +464,7 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         diffuser = Diffuser(state.mesh, models, log=log)
         diffuser.supersat = s           # OED: I and V parts of D per charge state
         diffuser.last_dt = last_dt
-        diffuser.sinks = moving_interface(state.mesh, dx / dt, seg, species, ks=ks)
+        diffuser.sinks = moving_interface(state.mesh, dx / dt, seg, species, ks=ks_g)
         up = next(iter(diffuser.sinks.get(species[0], [])), None) if species else None
         if up is not None:
             diffuser.blocked_faces = diffuser.face_index(up[0], up[1])
