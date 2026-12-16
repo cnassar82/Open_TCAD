@@ -86,12 +86,13 @@ def load_layout3d(devices_file, device: str, layer_map: dict) -> Layout3D:
 def transformed(polys, *, grow: float = 0.0, shrink: float = 0.0,
                 shift_x: float = 0.0, shift_z: float = 0.0):
     """Grow / shrink (um per side, square corners) and shift drawn polygons. Touching
-    shapes are united first, so a shrink does not open a slit between them."""
-    import gdstk
-
+    shapes are united first, so a shrink does not open a slit between them. gdstk is
+    needed only for a grow or shrink (a synthetic layout without it can still shift)."""
     polys = [np.asarray(p, float) + (shift_x, shift_z) for p in polys]
     d = grow - shrink
     if abs(d) > 1e-12 and polys:
+        import gdstk
+
         polys = [p.points for p in gdstk.offset([gdstk.Polygon(p) for p in polys], d,
                                                 join="miter", use_union=True)]
     return polys

@@ -1,14 +1,21 @@
 // Calls to the local viewer server. Binary answers come as one container:
 // "OTV1" | u32 header length | header JSON | 8-byte aligned arrays (listed in header.arrays).
 
-// The server's token: the launcher opens the page with ?t=...; it is kept for this origin (pop-out
+// The server's token: the launcher opens the page with #t=... (a fragment: never sent to a server,
+// so in no request log; ?t= of older launchers works too). It is kept for this origin (pop-out
 // windows and reloads find it there) and taken out of the address bar.
 const TOKEN = (() => {
   const u = new URL(location.href);
-  const t = u.searchParams.get("t");
+  const frag = new URLSearchParams(u.hash.slice(1));
+  const t = frag.get("t") || u.searchParams.get("t");
   try {
-    if (t) localStorage.setItem("otv.token", t);
-    if (t) { u.searchParams.delete("t"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+    if (t) {
+      localStorage.setItem("otv.token", t);
+      frag.delete("t");
+      u.searchParams.delete("t");
+      const rest = frag.toString();
+      history.replaceState(null, "", u.pathname + u.search + (rest ? "#" + rest : ""));
+    }
     return t || localStorage.getItem("otv.token") || "";
   } catch (e) { return t || ""; }
 })();

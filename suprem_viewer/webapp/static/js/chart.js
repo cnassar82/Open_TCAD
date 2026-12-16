@@ -112,8 +112,10 @@ export class Chart {
   }
 
   _draw() {
+    if (this.destroyed) return;
     const ctx = this.ctx, th = theme(), dpr = window.devicePixelRatio || 1;
     const W = this.el.clientWidth, H = this.el.clientHeight;
+    if (W && H) fitCanvas(this.c, W, H);                  // devicePixelRatio may change
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = th.bg;
     ctx.fillRect(0, 0, W, H);

@@ -24,10 +24,13 @@ precision highp float;
 in vec3 v_world; in vec3 v_eye; in float v_t;
 uniform vec3 u_lo; uniform vec3 u_hi;
 uniform vec4 u_col; uniform int u_mode; uniform float u_alpha; uniform float u_shade;
+uniform highp sampler2D u_near; uniform int u_useNear;
 ${LUT_GLSL}
 out vec4 o;
 void main() {
   if (any(lessThan(v_world, u_lo)) || any(greaterThan(v_world, u_hi))) discard;
+  // a see-through region shows its nearest surface only: u_near holds that surface's depth
+  if (u_useNear == 1 && gl_FragCoord.z > texelFetch(u_near, ivec2(gl_FragCoord.xy), 0).r + 1.0e-7) discard;
   // face light from the screen-space normal; lines and edge-on triangles have none (no NaN)
   float light = 1.0;
   if (u_shade > 0.0) {
@@ -141,6 +144,7 @@ export class View3D {
       for (const i of this.isos || []) { if (i.pbuf) gl.deleteBuffer(i.pbuf); if (i.ibuf) gl.deleteBuffer(i.ibuf); }
       if (this.lutTex) gl.deleteTexture(this.lutTex);
       if (this.planeBuf) { gl.deleteBuffer(this.planeBuf.p); gl.deleteBuffer(this.planeBuf.i); }
+      if (this.near) { gl.deleteFramebuffer(this.near.fb); gl.deleteTexture(this.near.tex); }
       gl.deleteProgram(this.prog.p);
       const ext = gl.getExtension("WEBGL_lose_context");
       this.lost = true;
@@ -362,6 +366,8 @@ export class View3D {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.uniform1i(P.u.u_lut, 0);
+    gl.uniform1i(P.u.u_near, 1);
+    gl.uniform1i(P.u.u_useNear, 0);
     gl.uniform4fv(P.u.u_nan, [0.71, 0.71, 0.71, 1]);
     const clip = this._clipTol();
     gl.uniform3fv(P.u.u_lo, [clip[0][0], clip[1][0], clip[2][0]]);
@@ -424,48 +430,95 @@ export class View3D {
         for (const r of this.regions) if (r.visible && r.edgeBuf) drawIdx(r.edgeBuf, r.nEdge, gl.LINES);
       }
     }
-    // see-through regions and isos, then the cut plane
+    // see-through regions and isos, then the cut plane. The depth buffer keeps the opaque scene
+    // only: anything see-through is drawn without writing depth, so a region behind or inside
+    // another one, the caps, the mirrored copy and the plane all still show through it.
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    // Each see-through region shows its nearest surface only (depth pre-pass, then colour where the
-    // depth matches), so its own layers never blend out of order; regions go back to front.
     const { eye } = this._matrices();
+    const see = [];
+    for (const mz of copies) for (const r of this.regions) {
+      if (!r.visible || r.opacity >= 0.999 || !r.outerBuf) continue;
+      let d = 0;
+      if (r.box) {
+        const c = [(r.box[0] + r.box[3]) / 2, -((r.box[1] + r.box[4]) / 2) * this.yStretch, ((r.box[2] + r.box[5]) / 2) * mz];
+        d = Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]);
+      }
+      see.push({ mz, r, d });
+    }
+    see.sort((a, b) => b.d - a.d);                          // back to front
+    // see-through isos first: they lie inside regions, whose nearest surface then blends over them
     for (const mz of copies) {
+      setModel(mz);
+      for (const iso of this.isos) if (iso.opacity < 0.999) this._drawIso(iso);
+    }
+    const near = see.length ? this._nearTarget() : null;
+    for (const { mz, r } of see) {
       setModel(mz);
       bindMesh();
       gl.uniform1f(P.u.u_shade, 1);
-      const see = this.regions.filter((r) => r.visible && r.opacity < 0.999 && r.outerBuf);
-      const far = (r) => {
-        if (!r.box) return 0;
-        const c = [(r.box[0] + r.box[3]) / 2, -((r.box[1] + r.box[4]) / 2) * this.yStretch, ((r.box[2] + r.box[5]) / 2) * mz];
-        return -Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]);
-      };
-      see.sort((a, b) => far(a) - far(b));
-      // see-through isos first: they lie inside regions, whose nearest surface then blends over them
-      for (const iso of this.isos) if (iso.opacity < 0.999) this._drawIso(iso);
-      for (const r of see) {
-        const [cr, cg, cb] = hexToRgb(r.colour);
-        gl.uniform4fv(P.u.u_col, [cr, cg, cb, 1]);
-        gl.uniform1i(P.u.u_mode, this.mode && r.field ? 1 : 0);
-        gl.uniform1f(P.u.u_alpha, r.opacity);
-        gl.colorMask(false, false, false, false);
-        gl.depthMask(true);
-        gl.depthFunc(gl.LESS);
-        drawIdx(r.outerBuf.buf, r.outerBuf.n);
-        gl.colorMask(true, true, true, true);
-        gl.depthMask(false);
-        gl.depthFunc(gl.EQUAL);
-        drawIdx(r.outerBuf.buf, r.outerBuf.n);
-        gl.depthFunc(gl.LEQUAL);
-      }
+      gl.uniform1i(P.u.u_mode, this.mode && r.field ? 1 : 0);
+      // 1) the region's nearest surface into its own depth texture (the opaque scene does not
+      //    matter here: the colour pass tests against it in the main depth buffer)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, near.fb);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);                  // no feedback loop while it is the target
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LESS);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.uniform1i(P.u.u_useNear, 0);
+      drawIdx(r.outerBuf.buf, r.outerBuf.n);
+      // 2) colour where the region's surface is that nearest one and in front of the opaque scene
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, near.tex);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.enable(gl.BLEND);
       gl.depthMask(false);
-      if (cutting) { gl.uniform1f(P.u.u_shade, 0.35); this._drawCaps(true); gl.uniform1f(P.u.u_shade, 1); }
+      gl.depthFunc(gl.LEQUAL);
+      gl.uniform1i(P.u.u_useNear, 1);
+      const [cr, cg, cb] = hexToRgb(r.colour);
+      gl.uniform4fv(P.u.u_col, [cr, cg, cb, 1]);
+      gl.uniform1f(P.u.u_alpha, r.opacity);
+      drawIdx(r.outerBuf.buf, r.outerBuf.n);
+      gl.uniform1i(P.u.u_useNear, 0);
+    }
+    if (cutting) {
+      for (const mz of copies) {
+        setModel(mz);
+        gl.uniform1f(P.u.u_shade, 0.35);
+        this._drawCaps(true);
+        gl.uniform1f(P.u.u_shade, 1);
+      }
     }
     if (this.plane) this._drawPlane(view, proj);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     this._overlay(th);
+  }
+
+  // offscreen depth target, canvas sized, for the nearest surface of one see-through region
+  _nearTarget() {
+    const gl = this.gl, W = this.glc.width, H = this.glc.height;
+    if (this.near && this.near.W === W && this.near.H === H) return this.near;
+    if (this.near) { gl.deleteFramebuffer(this.near.fb); gl.deleteTexture(this.near.tex); }
+    const tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);                           // unit 0 holds the colour map
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, W, H);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
+    this.near = { fb, tex, W, H };
+    return this.near;
   }
 
   // the clip box widened by a hair: faces lying on it (the outer walls) must not flicker away

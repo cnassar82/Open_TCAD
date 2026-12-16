@@ -256,3 +256,34 @@ coverage ones (acceptor-only doping, view_cells, hybrid surface-following).
 - P3.4 (follow-up): with dual Pearson the lateral blur dominated (5.3 of 12.7 s). Blur and
   unshear restricted to each channel's nonzero level band, blur in float32, unshear as two
   separable 1D passes: 15.2 → 6.9 s, same result to 1.5e-6.
+
+
+---
+
+## Re-Audit Follow-Up (2026-12-16, post-`78102cf`)
+
+Verified P0–P3 fixes and new tests (`test_process3d_*.py` + `test_genius_tet4_fvm.py` all pass). Remaining partial items and new edge-case bugs to address:
+
+- [x] **F1 (HIGH) — Full consumption of poly/SOI over a silicon substrate still corrupts the substrate (`process3d/oxidize.py:123-136, 189, 420-455`)**
+  - `grow()` caps consumption at `eat = min(SI_RATIO * dx, semi.T)` but does not return the actual `grown = eat / SI_RATIO`. Once the poly/SOI layer reaches `T <= EPS`, `oxidizing_interface(new)` drops `ks` down to the silicon substrate underneath, so `moving_interface()` and `spread_grown()` apply the poly's uncapped `dx` to the substrate and gate/buried oxide.
+  - **Fix:** Return `grown` from `grow()`, pass the pre-`grow` `ks` into `moving_interface(state.mesh, grown / dt, seg, species, ks=ks)`, and compute `semi_top_new` from `new.interfaces()` using the original `ks`.
+- [x] **F2 (MEDIUM) — Zero-uptake sink (`sg == 0`) becomes `area * w` when `P >= 690` (`process3d/diffuse.py:483-489`)**
+  - `eP = np.exp(-np.minimum(P, 700.0))` drops below `tiny = 1e-300` for `P >= 690.8`, so `eP * area / np.maximum(0.0, tiny)` evaluates to `~1e-4 * area` instead of `+inf`.
+  - **Fix:** `sg = np.where(sg > 0, area / (lead + eP * area / np.maximum(sg, tiny)), 0.0)`.
+- [x] **F3 (MEDIUM) — Poly thin-oxide growth still uses silicon `(C, L)` (`process3d/oxidize.py:393-401, 417`)**
+  - `models.oxide_rates(..., material="poly")` computes `<111>` `(C_poly, L_poly)`, but `oxidize.py:394` only unpacks `BA_poly`. Unpack `C_poly, L_poly` and select per-column `(C_col, L_col)` for poly vs silicon.
+- [x] **F4 (MEDIUM) — `masks.transformed()` unconditionally imports `gdstk` (`process3d/masks.py:90`)**
+  - `deck.py:_column_grid()` now calls `mk.transformed()` even when `grow == shrink == 0`, breaking synthetic `Layout3D` runs without `gdstk`. Move `import gdstk` inside `if abs(d) > 1e-12 and polys:`.
+- [x] **F5 (LOW) — Minor robustness guards:**
+  - `process3d/diffuse.py:562, 572`: Reset `under = False` at the start of each Picard iteration so a transient iteration-0 undershoot does not reject a converged non-negative step.
+  - `Genius-TCAD-Open/src/geom/cell_prism6_fvm.cc:53-55, 195`: Guard `axis.size() > 0` before `axis.unit()`, and add `lu.isNonsingular()` guard in `Prism6_FVM::prepare_for_vector_reconstruct()` (matching `Tet4_FVM`).
+
+### Re-audit results (2026-12-16)
+
+All F1–F5 done. `test_process3d_*` + `test_genius_tet4_fvm.py`: 61 passed, 2 skipped (gdstk not installed); 3 new tests.
+
+- **F1** Measured on 20 nm poly over 10 nm oxide on 1e17 boron silicon, wet O2 at 1000 °C, 200 s. The poly is used up in substep 6. That substep coupled the substrate to the poly's 13.4 nm growth, and 0.245 % of the substrate boron dose went into the oxide; after the fix the loss is 0.110 %. What remains is the substrate's own oxidation in substep 7 (0.76 nm of silicon consumed) plus segregation. `grow()` returns the growth it actually made. `moving_interface(..., ks=)` and `semi_top_new` use the layer that oxidised. An empty oxidising layer (every column used up) no longer crashes. Test: `test_used_up_poly_does_not_oxidise_the_substrate`; with the old behaviour the flows touch 2184 substrate cells.
+- **F2** `sg == 0` stays 0. For P = 695 the old expression gave 0.986 × area × w.
+- **F3** Each column uses its oxidising layer's thin-oxide C and L (poly: `<111>`). Poly in dry O2 at 900 °C for 30 min now grows exactly the `<111>` silicon oxide; before it grew 13 % too little. Test: `test_poly_oxidises_like_111_silicon`.
+- **F4** gdstk is imported only for a grow or shrink. Test: `test_transformed_without_gdstk`.
+- **F5** The Picard undershoot flag is judged on the last iterate. In `Prism6_FVM`, a zero axis falls back to the end-triangle normal, and a singular LU zeroes the reconstruction (as in Tet4). Edge directions in both cells use `unit(true)`, because zero-length edges hit `unit()`'s assert before the LU guard.

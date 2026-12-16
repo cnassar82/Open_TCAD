@@ -38,6 +38,7 @@ export class Structure3DPane extends Pane {
     try {
       this.loading(true, "Loading 3D structure…");
       const { header: meta, arrays } = await api.bin("scene", { id: this.doc.id });
+      if (this._destroyed) return;                    // closed while it loaded
       this.meta = meta;
       if (this.st.field === undefined) this.st.field = defaultField(meta);
       if (!this.st.opts) this.st.opts = defaultOpts(this.st.field ? fieldInfo(meta, this.st.field) : null);
@@ -60,13 +61,15 @@ export class Structure3DPane extends Pane {
       }
       this._applyRegions();
       await this.apply();
+      if (this._destroyed) return;
       await this.updateIsos();
+      if (this._destroyed) return;
       this._applyClip();
       this.loading(false);
       this.refreshInspector();
       const c = meta.cells;
       this.status(`${meta.n_points.toLocaleString()} points · ${c.prisms ? c.prisms.toLocaleString() + " prisms " : ""}${c.tets ? c.tets.toLocaleString() + " tets " : ""}${c.hexes ? c.hexes.toLocaleString() + " hexes" : ""}`);
-    } catch (e) { this.error(e); }
+    } catch (e) { if (!this._destroyed) this.error(e); }
   }
 
   async fieldData(name) {

@@ -1002,7 +1002,9 @@ def _loopback_host_ok(host_header, bound, port) -> bool:
         return False
     u = urllib.parse.urlsplit("//" + host_header)
     try:
-        return (u.hostname or "") in ("127.0.0.1", "localhost", "::1") and (u.port or 80) == port
+        return (u.netloc == host_header and u.username is None and not u.path and not u.query
+                and not u.fragment and (u.hostname or "") in ("127.0.0.1", "localhost", "::1")
+                and (u.port or 80) == port)
     except ValueError:
         return False
 

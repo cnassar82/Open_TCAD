@@ -493,7 +493,7 @@ export class View2D {
       const r = el.getBoundingClientRect();
       const X = e.clientX - r.left, Y = e.clientY - r.top;
       const [wx, wy] = this.toWorld(X, Y);
-      const f = Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015));
+      const f = Math.exp(Math.max(-2, Math.min(2, -e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
       this.view.s = this._limitScale(this.view.s * f);
       const [nx, ny] = this.toWorld(X, Y);
       this.view.cx += wx - nx;

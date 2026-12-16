@@ -365,6 +365,49 @@ def test_consumed_poly_keeps_dose():
     assert total(st.mesh, "phosphorus") / b0 > 0.99
 
 
+def test_used_up_poly_does_not_oxidise_the_substrate():
+    """Re-audit F1: a poly film used up within a substep stops the growth there, and the
+    interface coupling stays with the poly; the substrate under the gate oxide keeps its
+    lattice and dose (it used to take the poly's whole substep growth)."""
+    from process3d.oxidize import grow, moving_interface, slab_keeper
+    stack = Stack(np.linspace(0, 1, 4), np.linspace(0, 0.2, 3), 3.0)
+    stack.deposit("oxide", 0.01)
+    stack.deposit("poly", 0.002)
+    st = State(stack)
+    st.mesh.add_field("boron")[st.mesh.mat == "silicon"] = 1e17
+    ks, *_ = oxidizing_interface(stack)
+    assert (ks == 2).all()
+    dx = np.full(ks.shape, 0.01)                         # far more than 2 nm of poly can give
+    new = stack.copy()
+    grown = grow(new, dx, ks)
+    np.testing.assert_allclose(grown, 0.002 / SI_RATIO, rtol=1e-12)
+    assert new.thickness("poly").max() < 1e-12
+    follow = stack.layers[2].uids
+    mesh = st.mesh.remapped(new, transfer=slab_keeper(follow), follow_top=follow)
+    sinks = moving_interface(mesh, grown / 10.0, lambda n, m: (None, 0.0), ["boron"], ks=ks)
+    touched = set()
+    for a, b_, *_ in sinks[None] + sinks.get("boron", []):
+        touched |= set(np.asarray(a).tolist()) | set(np.asarray(b_).tolist())
+    touched.discard(-1)
+    assert not (mesh.mat[sorted(touched)] == "silicon").any() if touched else True
+
+
+def test_poly_oxidises_like_111_silicon():
+    """Re-audit F3: poly takes SUPREM's <111> oxide parameters, the thin-oxide C and L as
+    well as B/A, on any wafer orientation (with the silicon C, L it grew 13 % too little in
+    dry O2 at 900 C, 30 min)."""
+    def run(poly, orient):
+        stack = Stack(np.linspace(0, 1, 4), np.linspace(0, 0.2, 3), 3.0)
+        if poly:
+            stack.deposit("poly", 0.2)
+        st = State(stack)
+        oxidize(st, "dryo2", lambda t: 1173.0, 1800.0, orient=orient, oed=False, **QUIET)
+        return st.stack.thickness("oxide").mean()
+    si111 = run(False, 111)
+    assert abs(run(True, 100) / si111 - 1) < 1e-9
+    assert run(False, 100) < 0.8 * si111
+
+
 def test_boron_activation_transient_matches_suprem():
     """Implanted boron above act.thresh starts inactive and activates with act.tau (about
     5 min at 900 C), so it hardly moves at first. B 5e15 10 keV, 5 min 900 C N2 against

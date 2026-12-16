@@ -133,7 +133,7 @@ void Tet4_FVM::prepare_for_vector_reconstruct()
   TNT::Array2D<Real> A(6, 3, 0.0);
   for (unsigned int e = 0; e < 6; ++e)
   {
-    Point dir = (this->point(edge_nodes_map[e][1]) - this->point(edge_nodes_map[e][0])).unit();
+    Point dir = (this->point(edge_nodes_map[e][1]) - this->point(edge_nodes_map[e][0])).unit(true);   // a zero-length edge: zero row
     A[e][0] = dir(0);
     A[e][1] = dir(1);
     A[e][2] = dir(2);

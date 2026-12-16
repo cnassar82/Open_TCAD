@@ -120,8 +120,10 @@ def oxidant(stack: Stack, ks, x, semi_top, opened, B, BA_of, stiff=1.0):
 
 
 # --------------------------------------------------------------- the stack
-def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray):
-    """Consume SI_RATIO dx of each column's top semiconductor, add dx of oxide above it."""
+def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray) -> np.ndarray:
+    """Consume SI_RATIO dx of each column's top semiconductor, add dx of oxide above it.
+    A layer used up (thin poly or SOI) stops the growth there: returns the oxide grown."""
+    grown = np.zeros(np.shape(dx))
     for k in sorted(set(ks[ks >= 0].ravel().tolist()), reverse=True):
         sel = (ks == k) & (dx > 0)
         if not sel.any():
@@ -130,10 +132,12 @@ def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray):
         eat = np.where(sel, np.minimum(SI_RATIO * dx, semi.T), 0.0)
         semi.T = semi.T - eat
         add = np.where(sel, eat / SI_RATIO, 0.0)
+        grown = grown + add
         if k + 1 < len(stack.layers) and stack.layers[k + 1].material == "oxide":
             stack.layers[k + 1].T = stack.layers[k + 1].T + add
         else:
             stack.layers.insert(k + 1, Layer("oxide", add))
+    return grown
 
 
 def slab_keeper(follow):
@@ -177,17 +181,20 @@ def slab_keeper(follow):
     return transfer
 
 
-def moving_interface(mesh: ColumnMesh, v_ox, seg, species):
+def moving_interface(mesh: ColumnMesh, v_ox, seg, species, ks=None):
     """One-way couplings for the moving oxidising interface in its own frame:
     the lattice of the top semiconductor layer flows up at v_si = SI_RATIO v_ox (implicit
     upwind; substrate bottom: bulk inflow), and the top semiconductor cell loses
     m_eff v_ox C_s to the oxide cell above, m_eff = (v_si + h) / (v_ox + h / m) (interface
-    segregation with transport h; no data: m_eff = v_si / v_ox, the consumed content)."""
+    segregation with transport h; no data: m_eff = v_si / v_ox, the consumed content).
+    ks: the layer that oxidised in each column (from before the growth: a layer used up in
+    the substep must not hand its growth to the one below)."""
     v = v_ox.ravel()
     st = mesh.stack
     area = (np.diff(st.xe)[:, None] * np.diff(st.ze)[None, :]).ravel()
-    ks, *_ = oxidizing_interface(st)
-    ks = ks.ravel()
+    if ks is None:
+        ks, *_ = oxidizing_interface(st)
+    ks = np.asarray(ks).ravel()
     grow_col = (v > 0) & (ks >= 0)
     in_layer = grow_col[mesh.col] & (mesh.layer == ks[mesh.col])
     i = np.arange(mesh.n - 1)
@@ -196,8 +203,11 @@ def moving_interface(mesh: ColumnMesh, v_ox, seg, species):
     g_up = SI_RATIO * v[mesh.col[up_to]] * area[mesh.col[up_to]]
     flows = [(up_from, up_to, g_up)]
     idx = np.nonzero(in_layer)[0]
-    first = idx[np.r_[True, mesh.col[idx][1:] != mesh.col[idx][:-1]]]
-    last = idx[np.r_[mesh.col[idx][1:] != mesh.col[idx][:-1], True]]
+    if idx.size:
+        first = idx[np.r_[True, mesh.col[idx][1:] != mesh.col[idx][:-1]]]
+        last = idx[np.r_[mesh.col[idx][1:] != mesh.col[idx][:-1], True]]
+    else:                                   # every oxidising layer used up in this substep
+        first = last = idx
     sub = ks[mesh.col[last]] == 0
     b = last[sub]
     flows.append((b, np.full(len(b), -1), -SI_RATIO * v[mesh.col[b]] * area[mesh.col[b]]))
@@ -391,13 +401,16 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         stack = state.stack
         ks, x, semi_top, opened = oxidizing_interface(stack)
         B, BA, C, L = models.oxide_rates(ambient, orient, T)
-        BA_poly = models.oxide_rates(ambient, orient, T, material="poly")[1]
+        _, BA_poly, C_poly, L_poly = models.oxide_rates(ambient, orient, T, material="poly")
         u, k_lin = oxidant(stack, ks, x, semi_top, opened, B,
                            lambda m: BA if m == "silicon" else BA_poly, stiff)
         dg = np.where(ks >= 0, k_lin * u, 0.0)                    # oxide growth rate, um/s
         # thin-oxide regime (Massoud): a surface reaction too, so it needs oxidant at the
         # interface; u ~ 1 on open thin oxide, u ~ 0 under a mask (no growth there)
-        thin = np.where(ks >= 0, u * C * np.exp(-x / L), 0.0)
+        # each column with its oxidising layer's thin-oxide terms (poly: the <111> ones)
+        poly = np.array([[k >= 0 and stack.layers[k].material == "poly" for k in row] for row in ks])
+        C_col, L_col = np.where(poly, C_poly, C), np.where(poly, L_poly, L)
+        thin = np.where(ks >= 0, u * C_col * np.exp(-x / L_col), 0.0)
         rate = dg + thin
         # substep: no column's growth rate may change by much (x doubles at most)
         rmax = float(rate.max())
@@ -414,11 +427,16 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
             d_dg = 2.0 * dg * dt / (1.0 + np.sqrt(1.0 + 4.0 * dg * dg * dt / B))
         else:
             d_dg = dg * dt                   # no parabolic limit (B = 0: reaction only)
-        dx = d_dg + np.where(thin > 0, L * np.log1p(thin * dt / L), 0.0)
+        dx = d_dg + np.where(thin > 0, L_col * np.log1p(thin * dt / L_col), 0.0)
         rate = dx / dt
         new = stack.copy()
-        grow(new, dx, ks)
-        _, _, semi_top_new, _ = oxidizing_interface(new)
+        # what really grew (a used-up poly or SOI layer stops it), at the top of the layer
+        # that oxidised. grow() inserts layers above ks only, so ks still names that layer
+        dx = grow(new, dx, ks)
+        rate = dx / dt
+        y_if = new.interfaces()
+        ii, jj = np.meshgrid(np.arange(ks.shape[0]), np.arange(ks.shape[1]), indexing="ij")
+        semi_top_new = np.where(ks >= 0, y_if[np.maximum(ks, 0) + 1, ii, jj], np.nan)
         Tm = T_of_t(t + 0.5 * dt)
 
         def seg(name, mat, Tm=Tm):
@@ -442,7 +460,7 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         diffuser = Diffuser(state.mesh, models, log=log)
         diffuser.supersat = s           # OED: I and V parts of D per charge state
         diffuser.last_dt = last_dt
-        diffuser.sinks = moving_interface(state.mesh, dx / dt, seg, species)
+        diffuser.sinks = moving_interface(state.mesh, dx / dt, seg, species, ks=ks)
         up = next(iter(diffuser.sinks.get(species[0], [])), None) if species else None
         if up is not None:
             diffuser.blocked_faces = diffuser.face_index(up[0], up[1])

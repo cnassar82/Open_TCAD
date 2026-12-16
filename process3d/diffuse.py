@@ -486,7 +486,9 @@ class Diffuser:
                     eP = np.exp(-np.minimum(P, 700.0))
                     lead = np.where(w > 0, -np.expm1(-np.minimum(P, 700.0)) / np.maximum(w, tiny),
                                     dh / Ds)
-                    sg = area / (lead + eP * area / np.maximum(sg, tiny))
+                    # no uptake stays none (e^-P underflows for P > ~690: eP A / tiny is then
+                    # finite and would make a sink of A w)
+                    sg = np.where(sg > 0, area / (lead + eP * area / np.maximum(sg, tiny)), 0.0)
                 to = sj >= 0
                 srows += [si, sj[to]]
                 scols += [si, si[to]]
@@ -562,6 +564,7 @@ class Diffuser:
         under = False
         for it in range(picard):
             change = 0.0
+            under = False            # judged on the last iterate: an early undershoot may settle
             for s in species:
                 A, _ = self.matrix(s, T, eta, dt_eff, enhance.get(s) if enhance else None,
                                    conc=new[s])

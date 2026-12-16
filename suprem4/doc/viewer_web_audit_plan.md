@@ -176,3 +176,47 @@ Departures from the plan:
 - **P2.3** The probe bucket grid has an entry budget (3 × cells, at least 1 M) with int32 arrays. On 1 M hexes the first probe takes 5.7 s with no memory peak; later probes take about 0.2 ms.
 - **P3.5** Fade/Hide insulators, Reset and the reference_dir auto-discovery are done. Drag-to-resize splitters are not done; they are optional.
 - Also fixed: a keydown handler crash (`e.target.closest`) when the event target is `window`.
+
+
+---
+
+## Re-Audit Follow-Up (2026-12-16, post-`3746d03`)
+
+Verified P0–P3 fixes and new tests (`test_viewer_web.py`: 24/24 passed). New regressions and remaining edge-case items to address:
+
+- [x] **F1 (HIGH) — Translucent depth pre-pass corrupts the shared depth buffer (`suprem_viewer/webapp/static/js/view3d.js:433-466`)**
+  - Writing translucent regions into the main depth buffer (`gl.depthMask(true)`) without restoring the opaque-only depth buffer occludes `_drawPlane()` (cut-plane preview), `_drawCaps(true)` (translucent clip caps), mirrored `mz = -1` translucent copies behind `mz = 1`, and overlapping/nested translucent regions (e.g., nitride/metal inside oxide).
+  - **Fix:** Keep `gl.depthMask(false)` throughout the translucent pass and sort `(mz, region)` pairs back-to-front instead of writing translucent depths into the shared depth buffer.
+- [x] **F2 (MEDIUM) — Overlapping `Structure2DPane.moveCut()` calls leak server docs and orphan child Profile/Thickness panes (`suprem_viewer/webapp/static/js/panes/structure2d.js:211-242`)**
+  - If an earlier `moveCut()`'s `load()` returns `false`, it returns without calling `this.ws.releaseDoc(old)`; the later `moveCut()` then fails `p.doc.id === old.id` and permanently detaches child panes still on the original doc.
+  - **Fix:** Call `this.ws.releaseDoc(old)` when `load()` returns `false`; match child panes by `p.source === this && p.fetch`, updating `p.doc = this.doc` and releasing each child's previous doc.
+- [x] **F3 (MEDIUM) — `Doc3D._plane()` clamps all out-of-bounds positions into the mesh (`suprem_viewer/webapp/model.py:678-680`)**
+  - `min(max(float(value), lo + 2*eps), hi - 2*eps)` silently slices out-of-bounds positions (`-100`, `999`) at the boundary, and lets `value = Infinity` reach `json.dumps(..., allow_nan=False)` (HTTP 500).
+  - **Fix:** Raise `ValueError` on non-finite `value` and only nudge inward when `abs(v - lo) <= 2*eps` or `abs(v - hi) <= 2*eps`.
+- [x] **F4 (MEDIUM) — `Store._new_id()` race without `self.lock` (`suprem_viewer/webapp/model.py:876-878, 923-950`)**
+  - Acquire `self.lock` inside `_new_id()` so concurrent `/api/open` or `/api/cut` requests cannot generate duplicate doc IDs.
+- [x] **F5 (MEDIUM) — `user_token()` mismatch when `TOKEN_FILE` is unwritable (`suprem_viewer/webapp/server.py:59-77, 437, 486-494`)**
+  - If `~/.cache/open_tcad` is unwritable (e.g., read-only `$HOME` in Docker), each `user_token()` call generates a new random token so `App.token` and `page_url()` disagree (all API calls `403`).
+  - **Fix:** Cache the in-process token in a module global, create `TOKEN_FILE` with `O_CREAT | O_EXCL` (re-reading on `FileExistsError`), and pass `app.token` into `page_url()`.
+- [x] **F6 (LOW–MEDIUM) — Remaining frontend lifecycle / input guards:**
+  - `structure3d.js:37-70`: Add `if (this._destroyed) return;` after `await api.bin("scene", ...)` and before `_applyClip()`.
+  - `structure2d.js:54-58`: Re-check `seq !== this._loadSeq || this._destroyed` after `await this.apply()`.
+  - `chart.js:114-120`: Add `if (this.destroyed) return;` and `if (W && H) fitCanvas(this.c, W, H);` at the start of `_draw()`.
+  - `view2d.js:496-497`: Clamp wheel zoom exponent to `[-2, 2]` (matching `view3d.js:706`).
+- [x] **F7 (LOW) — Minor backend & security hardening:**
+  - `server.py:368`: Reject `Origin: null` (remove `origin != "null"`).
+  - `server.py:487` & `api.js:6-15`: Prefer `#t=<token>` (URL fragment) over `?t=<token>` so the token is never logged in HTTP request lines (`OPEN_TCAD_VIEWER_LOG=1`).
+  - `server.py:329-331` & `webgl_3d.py:1003-1005`: Verify `u.netloc == host_header and u.username is None and not u.path and not u.query and not u.fragment` in `_host_ok` / `_loopback_host_ok`.
+  - `server.py:125-139`: Convert `np.bool_` in `_clean()` / `_json_default()`; guard `not np.isfinite(p).all()` in `Doc3D.probe()` (`model.py:827`); capture `_stamp(path)` before `_read(path)` in `Store.open()` (`model.py:920-924`).
+
+### Re-audit results (2026-12-16)
+
+All F1–F7 done. `test_viewer_web.py`: 30 passed (6 new tests; 5 of them fail on `3746d03`). Headless Chrome: full pane run, no console exceptions, no WebGL errors.
+
+- **F1** Implemented differently from the suggested fix, to keep "nearest surface only". Each see-through region writes its nearest-surface depth into its own offscreen `DEPTH_COMPONENT32F` texture. The colour pass discards fragments behind that depth and tests against the opaque-only main depth buffer. Regions × mirror copies are sorted back to front together; caps are drawn per copy. Screenshot check: with oxide and poly see-through and mirror on, the cut plane at x = 5 is hidden behind the oxide in `3746d03` and shows through after the fix. A first version raised INVALID_OPERATION on its first frame: the depth texture had been created on texture unit 0, which replaced the colour map and formed a feedback loop. It is now created on unit 1.
+- **F2** Superseded or failed loads release their old doc. Child panes are matched by `source` and moved from whichever earlier cut they were on. A superseded load no longer reports "document … is not open". CDP check with a delayed first `/api/scene`: in `3746d03` the profile stays on d5, which is never closed; after the fix it follows d10, and d8 and d9 are closed.
+- **F3** Non-finite positions raise an error. Positions more than 1e-6 × extent outside the structure raise "outside the structure" (HTTP 400). Positions on an end face are moved just inside.
+- **F4** `_new_id` takes the store lock. The thread test passes on the old code as well (the GIL makes the race rare), so it does not prove the fix.
+- **F5** The token is cached per process and the file is created with `O_EXCL`; the winner's token is read back. `launch()` passes `app.token` to `page_url`.
+- **F6** As suggested. Also: the 3D pane no longer reports errors after it is closed.
+- **F7** `Origin: null` is rejected. The token now goes in the URL fragment (`#t=`); the page still accepts `?t=` from older launchers. With `OPEN_TCAD_VIEWER_LOG=1`, the request log shows `GET /` without the token. Host checks are strict (`_authority_ok`), and the same rule is in `webgl_3d._loopback_host_ok`. `np.bool_` is handled in JSON, the probe returns nothing for NaN, and the file stamp is taken before the read.

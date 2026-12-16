@@ -16,7 +16,7 @@ Docker: OPEN_TCAD_WEBGL_HOST=0.0.0.0 and OPEN_TCAD_WEBGL_PORT=8765 (published wi
 
 Access: the API reads and lists files, so every API call must carry the user's secret token
 (X-OTV header; kept in ~/.cache/open_tcad/viewer_token, mode 600). The page learns it from the
-address the launcher opens (?t=...) and keeps it in the browser's storage for this origin. On a
+address the launcher opens (#t=..., a fragment) and keeps it in the browser's storage for this origin. On a
 loopback address the Host header must name the loopback host and port (no DNS rebinding), and an
 Origin header, when sent, must match the Host.
 """
@@ -56,24 +56,46 @@ _LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 _DTYPES = {np.dtype(np.float32): "f32", np.dtype(np.int32): "i32", np.dtype(np.uint8): "u8"}
 
 
-def user_token() -> str:
-    """The user's viewer token (created once, readable by the user only)."""
+_TOKEN: str | None = None
+
+
+def _read_token() -> str | None:
     try:
         tok = TOKEN_FILE.read_text().strip()
-        if len(tok) >= 16:
-            return tok
     except OSError:
-        pass
-    tok = secrets.token_urlsafe(24)
-    try:
-        TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = TOKEN_FILE.with_suffix(f".{os.getpid()}.tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(tok)
-        os.replace(tmp, TOKEN_FILE)
-    except OSError:
-        pass
+        return None
+    return tok if len(tok) >= 16 else None
+
+
+def user_token() -> str:
+    """The user's viewer token (created once, readable by the user only). It is kept for the
+    process, so the server and the page address agree even where the file cannot be written."""
+    global _TOKEN
+    if _TOKEN:
+        return _TOKEN
+    tok = _read_token()
+    if tok is None:
+        tok = secrets.token_urlsafe(24)
+        try:
+            TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                # only one process creates it; the others read the winner's token
+                fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w") as f:
+                    f.write(tok)
+            except FileExistsError:
+                won = _read_token()
+                if won:
+                    tok = won
+                else:                                  # an empty or broken file: replace it
+                    tmp = TOKEN_FILE.with_suffix(f".{os.getpid()}.tmp")
+                    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w") as f:
+                        f.write(tok)
+                    os.replace(tmp, TOKEN_FILE)
+        except OSError:
+            pass                                       # unwritable: this process's token only
+    _TOKEN = tok
     return tok
 
 
@@ -107,6 +129,8 @@ def pack(header: dict, arrays: dict[str, np.ndarray]) -> bytes:
 
 
 def _json_default(o):
+    if isinstance(o, np.bool_):
+        return bool(o)
     if isinstance(o, (np.integer,)):
         return int(o)
     if isinstance(o, (np.floating,)):
@@ -134,6 +158,8 @@ def _clean(o):
         return _finite(o)
     if isinstance(o, (np.floating,)):
         return _finite(float(o))
+    if isinstance(o, np.bool_):
+        return bool(o)
     if isinstance(o, (np.integer,)):
         return int(o)
     return o
@@ -326,9 +352,15 @@ def _host_ok(host_header: str | None, bound: str, port: int) -> bool:
         return True
     if not host_header:
         return False
-    u = urllib.parse.urlsplit("//" + host_header)
+    return _authority_ok(host_header, _LOOPBACK, port)
+
+
+def _authority_ok(authority: str, hosts, port: int) -> bool:
+    """host[:port] exactly (no user part, path, query or fragment), host in hosts, port ours."""
+    u = urllib.parse.urlsplit("//" + authority)
     try:
-        return (u.hostname or "") in _LOOPBACK and (u.port or 80) == port
+        return (u.netloc == authority and u.username is None and not u.path and not u.query
+                and not u.fragment and (u.hostname or "") in hosts and (u.port or 80) == port)
     except ValueError:
         return False
 
@@ -365,7 +397,8 @@ def make_handler(app: App):
                 self.close_connection = True
                 return self._json(403, {"error": "unknown host"})
             origin = self.headers.get("Origin")
-            if origin and origin != "null" and urllib.parse.urlsplit(origin).netloc != host:
+            # a page of another site, a sandboxed frame or a file (Origin: null) may not call us
+            if origin and (origin == "null" or urllib.parse.urlsplit(origin).netloc != host):
                 self.close_connection = True
                 return self._json(403, {"error": "cross-origin request"})
             if url.path.startswith("/api/"):
@@ -483,15 +516,18 @@ def running_server() -> str | None:
         return None
 
 
-def page_url(base: str, path: str | None = None, initial_dir: str | None = None, view: dict | None = None) -> str:
-    q = {"t": user_token()}
+def page_url(base: str, path: str | None = None, initial_dir: str | None = None, view: dict | None = None,
+             token: str | None = None) -> str:
+    """The page address. The token goes in the fragment: browsers never send it, so it is in no
+    request line or log."""
+    q = {}
     if path:
         q["open"] = str(Path(path).expanduser().resolve())
     if view:
         q["view"] = json.dumps(view)
     if initial_dir:
         q["dir"] = str(Path(initial_dir).expanduser().resolve())
-    return base + ("?" + urllib.parse.urlencode(q) if q else "")
+    return base + ("?" + urllib.parse.urlencode(q) if q else "") + "#" + urllib.parse.urlencode({"t": token or user_token()})
 
 
 def _post(base: str, route: str, body: dict) -> dict:
@@ -526,13 +562,15 @@ def launch(path: str | None = None, initial_dir: str | None = None, *, open_brow
         print(f"Open TCAD viewer: {target}", flush=True)
         return 0
 
+    app = App()
+
     def ready(url):
-        target = page_url(url, path, initial_dir, view)
+        target = page_url(url, path, initial_dir, view, token=app.token)
         print(f"Open TCAD viewer: {target}", flush=True)
         if open_browser and host not in ("0.0.0.0", "::"):
             threading.Thread(target=webbrowser.open, args=(target,), kwargs={"new": 2}, daemon=True).start()
 
-    serve(ready=ready, idle=host not in ("0.0.0.0", "::"))
+    serve(ready=ready, idle=host not in ("0.0.0.0", "::"), app=app)
     return 0
 
 

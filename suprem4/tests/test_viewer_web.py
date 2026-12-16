@@ -457,3 +457,75 @@ def test_column_walls_use_their_own_region_nodes():
     for r, f in faces.items():
         own = set(np.unique(s3d.hexes[s3d.hex_regions == r]).tolist())
         assert set(np.unique(f["outer"]).tolist()) <= own
+
+
+def test_plane_outside_or_not_finite_is_an_error(api):
+    doc = hex_grid(2)
+    for v in (-100.0, 999.0, float("inf"), float("nan")):
+        with pytest.raises(ValueError):
+            doc.slice("x", v)
+    s2 = doc.slice("x", 1.0 + 1e-8)                  # a slider rounding past the end face still cuts
+    assert tri_area(s2.points, s2.triangles) == pytest.approx(1.0, abs=1e-9)
+    code, err = http_error(lambda: api("cut", {"id": "t3", "axis": "x", "value": -100}))
+    assert code == 400 and "outside" in err["error"]
+    code, _ = http_error(lambda: api("section?id=t3&axis=x&value=inf"))
+    assert code == 400
+
+
+def test_store_ids_unique_under_threads():
+    store = model.Store()
+    ids, lock = [], threading.Lock()
+    def grab():
+        got = [store._new_id() for _ in range(2000)]
+        with lock:
+            ids.extend(got)
+    th = [threading.Thread(target=grab) for _ in range(8)]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join()
+    assert len(set(ids)) == len(ids) == 16000
+
+
+def test_token_stable_when_unwritable(monkeypatch, tmp_path):
+    ro = tmp_path / "ro"
+    ro.mkdir()
+    ro.chmod(0o500)
+    try:
+        monkeypatch.setattr(server, "TOKEN_FILE", ro / "sub" / "viewer_token")
+        monkeypatch.setattr(server, "_TOKEN", None)
+        t1 = server.user_token()
+        assert len(t1) >= 16 and server.user_token() == t1
+        url = server.page_url("http://127.0.0.1:1/", None)
+        assert url.endswith("#t=" + t1) and "?" not in url     # token in the fragment, not the query
+    finally:
+        ro.chmod(0o700)
+
+
+def test_token_file_shared_between_processes(monkeypatch, tmp_path):
+    f = tmp_path / "viewer_token"
+    monkeypatch.setattr(server, "TOKEN_FILE", f)
+    monkeypatch.setattr(server, "_TOKEN", None)
+    t1 = server.user_token()
+    assert f.read_text().strip() == t1 and (f.stat().st_mode & 0o777) == 0o600
+    monkeypatch.setattr(server, "_TOKEN", None)              # another process reads the same token
+    assert server.user_token() == t1
+
+
+def test_api_rejects_null_origin_and_odd_hosts(api):
+    port = api.base.rstrip("/").rsplit(":", 1)[1]
+    assert http_error(lambda: api("ping", extra={"Origin": "null"}))[0] == 403
+    for host in (f"user@127.0.0.1:{port}", f"127.0.0.1:{port}/x", f"127.0.0.1:{port}?a", f"127.0.0.1:{port}#f"):
+        assert not server._host_ok(host, "127.0.0.1", int(port)), host
+    assert server._host_ok(f"127.0.0.1:{port}", "127.0.0.1", int(port))
+    assert server._host_ok(f"localhost:{port}", "127.0.0.1", int(port))
+
+
+def test_json_handles_numpy_bool_and_probe_nan():
+    blob = server.pack({"flag": np.bool_(True), "arr": np.array([True, False])}, {})
+    n = struct.unpack("<I", blob[4:8])[0]
+    head = json.loads(blob[8:8 + n])
+    assert head["flag"] is True and head["arr"] == [True, False]
+    doc = hex_grid(2)
+    assert doc.probe(float("nan"), 0.5, 0.5) is None
+    assert doc.probe(0.5, 0.5, 0.5) is not None

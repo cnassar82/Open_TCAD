@@ -676,8 +676,16 @@ class Doc3D:
             raise ValueError("the structure has no points")
         lo, hi = float(np.nanmin(pts[:, ai])), float(np.nanmax(pts[:, ai]))
         eps = 1e-9 * max(1.0, hi - lo)
-        # a plane on the end face cuts nothing: move it just inside (both ends alike)
-        value = min(max(float(value), lo + 2 * eps), hi - 2 * eps) if hi - lo > 4 * eps else float(value)
+        value = float(value)
+        if not np.isfinite(value):
+            raise ValueError(f"the {axis} position must be a finite number")
+        # a plane on an end face cuts nothing: move it just inside (both ends alike). Slider values
+        # may miss the end by a rounding, so "on the face" allows a little; further out is an error
+        tol = max(2 * eps, 1e-6 * (hi - lo))
+        if value < lo - tol or value > hi + tol:
+            raise ValueError(f"{axis} = {value:g} is outside the structure ({lo:g} to {hi:g})")
+        if hi - lo > 4 * eps:
+            value = min(max(value, lo + 2 * eps), hi - 2 * eps)
         d = pts[:, ai] - value
         d = np.where(np.abs(d) < eps, eps, d)
         return ai, pts, d
@@ -823,6 +831,8 @@ class Doc3D:
             return None
         pts = np.asarray(self.s3d.points, dtype=np.float64)
         p = np.array([x, y, z], dtype=np.float64)
+        if not np.isfinite(p).all():
+            return None
         g = self._probe_grid()
         q = (p - g["lo"]) * g["f"]
         if (q < -1e-9).any() or (q > g["n"] + 1e-9).any():
@@ -874,8 +884,9 @@ class Store:
         self._n = 0
 
     def _new_id(self) -> str:
-        self._n += 1
-        return f"d{self._n}"
+        with self.lock:                      # concurrent /api/open and /api/cut requests
+            self._n += 1
+            return f"d{self._n}"
 
     def get(self, doc_id: str):
         with self.lock:
@@ -920,8 +931,9 @@ class Store:
         existing = self.find(path)
         if existing is not None:
             return existing
+        stamp = _stamp(path)                 # before reading: a write during the read is seen next time
         doc = self._read(path)
-        doc.stamp = _stamp(path)
+        doc.stamp = stamp
         return self._add(doc)
 
     def _read(self, path: Path):

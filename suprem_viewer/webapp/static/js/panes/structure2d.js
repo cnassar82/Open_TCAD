@@ -52,11 +52,16 @@ export class Structure2DPane extends Pane {
       if (view) this.view.setView(view);
       this.setTitle(this.doc.title, this.doc.cut ? `cut ${this.doc.cut.axis}` : "2D");
       await this.apply();
+      if (seq !== this._loadSeq || this._destroyed) return false;
       this.loading(false);
       if (!keepInspector) this.refreshInspector();     // a cut slider being dragged stays alive
       if (this.ws.active === this) this.status(`${meta.n_triangles.toLocaleString()} triangles, ${meta.n_points.toLocaleString()} points`);
       return true;
-    } catch (e) { this.error(e); return false; }
+    } catch (e) {
+      // a superseded load may find its document already closed by the newer cut: not an error
+      if (seq === this._loadSeq && !this._destroyed) this.error(e);
+      return false;
+    }
   }
 
   async fieldData(name) {
@@ -221,16 +226,23 @@ export class Structure2DPane extends Pane {
       this.doc = info;
       this.cache.clear();
       this.depl = null;
-      if (!(await this.load(this.view.view, { keepInspector: fromSlider }))) return;
-      // profiles and layer panes taken from this cut follow it
+      if (!(await this.load(this.view.view, { keepInspector: fromSlider }))) {
+        // superseded or failed: the newer cut moves the child panes; the old doc goes once unused
+        this.ws.releaseDoc(old);
+        return;
+      }
+      // profiles and layer panes taken from this cut follow it, whichever earlier cut they were on
+      // (an overlapping moveCut may have replaced this.doc before they were moved)
+      const left = [old];
       for (const p of this.ws.panes) {
-        if (p.source === this && p.doc && p.doc.id === old.id && p.fetch) {
+        if (p.source === this && p.fetch && p.doc && p.doc.id !== this.doc.id) {
+          left.push(p.doc);
           p.doc = this.doc;
           p.regions = null;
           p.fetch({ keepInspector: true });
         }
       }
-      this.ws.releaseDoc(old);
+      for (const d of left) this.ws.releaseDoc(d);
       // the 3D pane shows where this cut is
       const l3 = this.linked3d;
       if (fromSlider && l3 && this.ws.panes.includes(l3) && l3.st.plane.axis === info.cut.axis) {

@@ -52,7 +52,17 @@ void Prism6_FVM::prepare_for_fvm()
   // prism the projection is the triangle itself.
   Point axis = (this->point(3) - this->point(0)) + (this->point(4) - this->point(1))
              + (this->point(5) - this->point(2));
-  axis = axis.unit();
+  // a collapsed prism (no height) has no side-edge axis: use the end triangle's normal, or
+  // none at all (projection = identity) if that is degenerate too
+  const Real axis_len = axis.size();
+  if (axis_len > 0.0)
+    axis = axis * (1.0 / axis_len);
+  else
+  {
+    const Point nrm = (this->point(1) - this->point(0)).cross(this->point(2) - this->point(0));
+    const Real nrm_len = nrm.size();
+    axis = nrm_len > 0.0 ? nrm * (1.0 / nrm_len) : Point(0.0, 0.0, 0.0);
+  }
   auto proj = [&axis](const Point & p) -> Point { return p - axis * p.dot(axis); };
   const Point pp[3] = { proj(this->point(0)), proj(this->point(1)), proj(this->point(2)) };
   const Point& p0 = pp[0];
@@ -178,7 +188,7 @@ void Prism6_FVM::prepare_for_vector_reconstruct()
   TNT::Array2D<Real> A(9, 3, 0.0);
   for (unsigned int e = 0; e < 9; ++e)
   {
-    Point dir = (this->point(edge_nodes_map[e][1]) - this->point(edge_nodes_map[e][0])).unit();
+    Point dir = (this->point(edge_nodes_map[e][1]) - this->point(edge_nodes_map[e][0])).unit(true);   // a zero-length edge: zero row
     A[e][0] = dir(0);
     A[e][1] = dir(1);
     A[e][2] = dir(2);
@@ -192,6 +202,14 @@ void Prism6_FVM::prepare_for_vector_reconstruct()
   TNT::Array2D<Real> I(3, 3, 0.0);
   I[0][0] = I[1][1] = I[2][2] = 1.0;
   JAMA::LU<Real> lu(AtA);
+  if (!lu.isNonsingular())
+  {
+    // degenerate (flat) prism: no gradient reconstruction (as Tet4_FVM)
+    for (int i = 0; i < 3; ++i)
+      for (int e = 0; e < 9; ++e)
+        least_squares_vector_reconstruct_matrix[i][e] = 0.0;
+    return;
+  }
   TNT::Array2D<Real> invAtA = lu.solve(I);
 
   for (int i = 0; i < 3; ++i)

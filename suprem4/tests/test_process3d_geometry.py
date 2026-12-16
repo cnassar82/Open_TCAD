@@ -182,3 +182,19 @@ if __name__ == "__main__":
         if name.startswith("test_") and callable(fn):
             fn()
             print("ok", name)
+
+
+def test_transformed_without_gdstk(monkeypatch):
+    """Re-audit F4: a plain (or shifted) mask needs no gdstk; only a grow or shrink does."""
+    from process3d import masks as mk
+    monkeypatch.setitem(sys.modules, "gdstk", None)          # import gdstk -> ImportError
+    sq = [np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)]
+    out = mk.transformed(sq, shift_x=0.5)
+    np.testing.assert_allclose(out[0][:, 0], [0.5, 1.5, 1.5, 0.5])
+    assert len(mk.transformed(sq)) == 1
+    try:
+        mk.transformed(sq, grow=0.1)
+    except ImportError:
+        pass
+    else:
+        raise AssertionError("a grow needs gdstk")
