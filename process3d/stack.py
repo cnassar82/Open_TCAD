@@ -118,6 +118,8 @@ class Stack:
         xc, zc = self.xc, self.zc
         nx, nz = H.shape
         best = H + sign * t
+        if float(H.max() - H.min()) <= 1e-12:
+            return best                      # flat: every neighbour gives at most H -+ t
 
         def gaps(edges, cen, n):
             """{offset: (index range of c, gap distance array)} for every offset with gap <= t."""
@@ -149,6 +151,8 @@ class Stack:
             for oz, (zlo, zhi, dz) in gz.items():
                 if ox == 0 and oz == 0:
                     continue
+                if dx.min() ** 2 + dz.min() ** 2 > t * t:
+                    continue                 # this offset pair is out of reach everywhere
                 d2 = dx[:, None] ** 2 + dz[None, :] ** 2
                 ok = d2 <= t * t
                 if not ok.any():
@@ -230,6 +234,8 @@ class Stack:
             bottom, top = y_if[k], y_if[k + 1]
             keep = np.clip(bottom - np.maximum(top, y_plane), 0.0, None)
             layer.T = np.minimum(layer.T, keep)
+            if k > 0:
+                layer.T[layer.T <= EPS] = 0.0   # no sub-EPS slivers left by the plane
         self._drop_empty()
 
     def _drop_empty(self):

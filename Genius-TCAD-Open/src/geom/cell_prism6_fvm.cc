@@ -44,10 +44,20 @@ void Prism6_FVM::prepare_for_fvm()
   for (unsigned int i = 0; i < 6; ++i) { v[i] = 0.0; vt[i] = 0.0; }
   for (unsigned int e = 0; e < 9; ++e) { d[e] = 0.0; dt[e] = 0.0; l[e] = this->edge_length(e); }
 
-  // Bottom triangle (0, 1, 2) 2D Voronoi decomposition
-  const Point& p0 = this->point(0);
-  const Point& p1 = this->point(1);
-  const Point& p2 = this->point(2);
+  // 2D Voronoi decomposition of the bottom triangle (0, 1, 2) projected onto the plane
+  // normal to the extrusion axis (the mean side edge). The prism's volume is that
+  // projected area times the mean side-edge length, also when the end triangles are
+  // tilted (surface-following levels with vertical side edges); the tilted triangle
+  // itself would overstate volumes and vertical-face areas by 1/cos(tilt). For a right
+  // prism the projection is the triangle itself.
+  Point axis = (this->point(3) - this->point(0)) + (this->point(4) - this->point(1))
+             + (this->point(5) - this->point(2));
+  axis = axis.unit();
+  auto proj = [&axis](const Point & p) -> Point { return p - axis * p.dot(axis); };
+  const Point pp[3] = { proj(this->point(0)), proj(this->point(1)), proj(this->point(2)) };
+  const Point& p0 = pp[0];
+  const Point& p1 = pp[1];
+  const Point& p2 = pp[2];
   Real area2d = 0.5 * (p1 - p0).cross(p2 - p0).size();
 
   Point cc;
@@ -74,9 +84,9 @@ void Prism6_FVM::prepare_for_fvm()
   const unsigned int tri_edges[3][2] = {{0,1},{1,2},{2,0}};
   for (unsigned int i = 0; i < 3; ++i)
   {
-    Point a = this->point(tri_edges[i][0]);
-    Point b = this->point(tri_edges[i][1]);
-    Point c = this->point((2 + i) % 3);
+    Point a = pp[tri_edges[i][0]];
+    Point b = pp[tri_edges[i][1]];
+    Point c = pp[(2 + i) % 3];
     Point mid = 0.5 * (a + b);
     l2d[i] = (a - b).size();
     if ((a - c).cos_angle(b - c) < 0.0)
@@ -94,9 +104,9 @@ void Prism6_FVM::prepare_for_fvm()
   if (obtuse_edge != invalid_uint)
   {
     unsigned int obtuse_node = (2 + obtuse_edge) % 3;
-    Point a = this->point(tri_edges[obtuse_edge][0]);
-    Point b = this->point(tri_edges[obtuse_edge][1]);
-    Point c = this->point(obtuse_node);
+    Point a = pp[tri_edges[obtuse_edge][0]];
+    Point b = pp[tri_edges[obtuse_edge][1]];
+    Point c = pp[obtuse_node];
     Real a1 = (a - b).angle(a - c);
     Real a2 = (b - a).angle(b - c);
     Point pre_mid = 0.5 * (a + c);
@@ -127,10 +137,16 @@ void Prism6_FVM::prepare_for_fvm()
     at2d[obtuse_node] = area2d - at2d[n1] - at2d[n2];
   }
 
-  // Average extrusion height dz
-  Real dz = (l[3] + l[4] + l[5]) / 3.0;
+  // Average extrusion height dz (along the axis)
+  Real dz = ((this->point(3) - this->point(0)).dot(axis) + (this->point(4) - this->point(1)).dot(axis)
+           + (this->point(5) - this->point(2)).dot(axis)) / 3.0;
 
-  // Bottom triangle edges (0,1,2) and top triangle edges (6,7,8)
+  // Bottom triangle edges (0,1,2) and top triangle edges (6,7,8): the strip dz/2 x d2d
+  // across the projected bisector. On tilted end faces no two-point weight is exact for
+  // every field direction; this one keeps fields along the tilted surface (channel
+  // current on surface-following meshes) closest and makes Truncation=no and the default
+  // truncation agree (2026-12-16: a weight scaled by l / l_proj, exact for horizontal
+  // fields, read 4 % high on a surface-following MOSFET slice against Kuhn tets)
   for (unsigned int i = 0; i < 3; ++i)
   {
     d[i]      = 0.5 * dz * d2d[i];

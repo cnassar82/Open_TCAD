@@ -14,7 +14,14 @@ import numpy as np
 from .grid import graded_lines, line_spacing
 from .stack import EPS, Stack
 
-KEY = 1000.0  # um: column key spacing for flat interpolation (> any depth span)
+
+
+def column_keys(*meshes):
+    """(stride, y0) for flat per-column keys col * stride + (y - y0): every column's y
+    range maps into its own interval, whatever the depth span of the meshes."""
+    lo = min(float(m.y0.min()) for m in meshes if m.n)
+    hi = max(float(m.y1.max()) for m in meshes if m.n)
+    return (hi - lo) + 1.0, lo
 
 
 class ColumnMesh:
@@ -32,8 +39,13 @@ class ColumnMesh:
         for ix in range(nx):
             for iz in range(nz):
                 ks = np.nonzero(present[:, ix, iz])[0]
+                if not ks.size:
+                    raise ValueError(f"column ({ix}, {iz}) holds no material (no layer thicker "
+                                     f"than {EPS} um)")
                 yi = y_if[:, ix, iz]
-                key = tuple(np.round(np.concatenate([yi[ks], yi[ks + 1]]), 7)) + tuple(ks)
+                # 1e-10 um: columns share cells only if their interfaces agree well below the
+                # remap's 1e-9 um same-position test
+                key = tuple(np.round(np.concatenate([yi[ks], yi[ks + 1]]), 10)) + tuple(ks)
                 hit = cache.get(key)
                 if hit is None:
                     hit = cache[key] = self._column_cells(yi, ks)
@@ -131,10 +143,13 @@ class ColumnMesh:
         shift = np.zeros((nl, ncol))
         lo = np.full((nl, ncol), np.nan)   # old group extent (top, bottom) in old coords
         hi = np.full((nl, ncol), np.nan)
+        gapped = {}                        # new layer -> its old layers, if not contiguous
         for L, layer in enumerate(new_stack.layers):
             group = [k for k, ol in enumerate(old_stack.layers) if ol.uids & layer.uids]
             if not group:
                 continue
+            if max(group) - min(group) + 1 != len(group):
+                gapped[L] = group
             ob, ot = oy[min(group)], oy[max(group) + 1]       # bottom y, top y (old)
             nb, nt = ny[L], ny[L + 1]
             same_bottom = np.abs(nb - ob) < 1e-9
@@ -143,9 +158,10 @@ class ColumnMesh:
             if follow_top and (layer.uids & follow_top):
                 s = nt - ot
             shift[L], lo[L], hi[L] = s, ot, ob
-        # flat cumulative of every old field: keys col*KEY + y at old cell boundaries
-        okey_top = self.col * KEY + self.y0
-        okey_bot = self.col * KEY + self.y1
+        # flat cumulative of every old field: keys col*stride + y at old cell boundaries
+        KEY, y_ref = column_keys(self, new)
+        okey_top = self.col * KEY + (self.y0 - y_ref)
+        okey_bot = self.col * KEY + (self.y1 - y_ref)
         keys = np.empty(2 * self.n)
         keys[0::2], keys[1::2] = okey_top, okey_bot
         L = new.layer
@@ -156,8 +172,9 @@ class ColumnMesh:
         valid = ~np.isnan(a)
         a = np.where(valid, a, 0.0)
         b = np.where(valid, b, 0.0)
-        for name, conc in self.fields.items():
-            q = conc * self.h
+        ka, kb = c * KEY + (a - y_ref), c * KEY + (b - y_ref)
+
+        def mapped(q):
             cum_bot = np.cumsum(q)
             # restart the sum at each column
             base = np.repeat(np.concatenate([[0.0], cum_bot[self.start[1:-1] - 1]]),
@@ -165,8 +182,16 @@ class ColumnMesh:
             cb = cum_bot - base
             vals = np.empty(2 * self.n)
             vals[0::2], vals[1::2] = cb - q, cb
-            Qa = np.interp(c * KEY + a, keys, vals)
-            Qb = np.interp(c * KEY + b, keys, vals)
+            return np.interp(ka, keys, vals), np.interp(kb, keys, vals)
+
+        for name, conc in self.fields.items():
+            q = conc * self.h
+            Qa, Qb = mapped(q)
+            # a new layer merged from old layers with another layer between them: its
+            # extent spans that layer, whose dopant is not its own
+            for Lg, group in gapped.items():
+                sel = L == Lg
+                Qa[sel], Qb[sel] = (v[sel] for v in mapped(np.where(np.isin(self.layer, group), q, 0.0)))
             out = np.where(valid, (Qb - Qa) / np.maximum(new.h, 1e-30), 0.0)
             new.fields[name] = np.maximum(out, 0.0)
         if transfer:

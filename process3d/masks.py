@@ -6,7 +6,10 @@ window instead of a cutline:
     "nmos_3d": {"cell": "NMOS_2X2", "window": [[0, -1.6], [10.15, 2.4]]}
 
 Coordinates inside process3d are relative to the window's lower-left corner: x = GDS x - x0,
-z = GDS y - y0.
+z = GDS y - y0. Polygons are kept out to PAD um beyond the window, so a grow/shrink/shift
+acts on the drawn shapes, not on shapes cut at the window border (a shrink would notch
+them there, a grow or shift could not bring in a shape just outside). Column coverage only
+tests centres inside the window, so nothing needs clipping afterwards.
 """
 from __future__ import annotations
 
@@ -20,6 +23,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "suprem4" / "tools"))
 import maskdeck  # noqa: E402  (mask card syntax shared with the 2D renderer)
+
+PAD = 5.0  # um kept around the window for grow / shrink / shift / halo
 
 
 @dataclass
@@ -39,7 +44,7 @@ class Layout3D:
 
 
 def load_layout3d(devices_file, device: str, layer_map: dict) -> Layout3D:
-    """Clip every mapped GDS layer of `device`'s cell to its window."""
+    """Every mapped GDS layer of `device`'s cell, clipped to its window plus PAD."""
     import gdstk
 
     devices_file = Path(devices_file)
@@ -60,7 +65,7 @@ def load_layout3d(devices_file, device: str, layer_map: dict) -> Layout3D:
     if name not in cells:
         raise ValueError(f"{gds.name}: no cell {name!r}")
     cell = cells[name]
-    box = gdstk.rectangle((x0, y0), (x1, y1))
+    box = gdstk.rectangle((x0 - PAD, y0 - PAD), (x1 + PAD, y1 + PAD))
     layout = Layout3D(x1 - x0, y1 - y0, origin=(x0, y0),
                       source=f"{gds.name}:{name} window ({x0}, {y0})-({x1}, {y1})")
     by_pair = {}
@@ -80,13 +85,15 @@ def load_layout3d(devices_file, device: str, layer_map: dict) -> Layout3D:
 
 def transformed(polys, *, grow: float = 0.0, shrink: float = 0.0,
                 shift_x: float = 0.0, shift_z: float = 0.0):
-    """Grow / shrink (um per side, square corners) and shift drawn polygons."""
+    """Grow / shrink (um per side, square corners) and shift drawn polygons. Touching
+    shapes are united first, so a shrink does not open a slit between them."""
     import gdstk
 
     polys = [np.asarray(p, float) + (shift_x, shift_z) for p in polys]
     d = grow - shrink
     if abs(d) > 1e-12 and polys:
-        polys = [p.points for p in gdstk.offset([gdstk.Polygon(p) for p in polys], d, join="miter")]
+        polys = [p.points for p in gdstk.offset([gdstk.Polygon(p) for p in polys], d,
+                                                join="miter", use_union=True)]
     return polys
 
 
@@ -100,17 +107,26 @@ def coverage(polys, xc: np.ndarray, zc: np.ndarray) -> np.ndarray:
     inside = np.zeros(px.shape, bool)
     for poly in polys:
         p = np.asarray(poly, float)
-        # even-odd ray cast, vectorised over the points
-        xi, zi = p[:, 0], p[:, 1]
-        xj, zj = np.roll(xi, 1), np.roll(zi, 1)
-        hit = np.zeros(px.shape, bool)
-        for a, b, c, d in zip(xi, zi, xj, zj):
-            if b == d:
-                continue
-            cross = ((b > pz) != (d > pz)) & (px < (c - a) * (pz - b) / (d - b) + a)
-            hit ^= cross
-        inside |= hit
+        # bounding-box prefilter: only the points that can be inside
+        cand = ((px >= p[:, 0].min()) & (px <= p[:, 0].max())
+                & (pz >= p[:, 1].min()) & (pz <= p[:, 1].max()) & ~inside)
+        if not cand.any():
+            continue
+        idx = np.nonzero(cand)[0]
+        inside[idx] |= _inside_points(p, px[idx], pz[idx])
     return inside.reshape(X.shape)
+
+
+def _inside_points(p, px, pz):
+    """Even-odd ray cast of points (px, pz) against polygon p (vectorised over points)."""
+    xi, zi = p[:, 0], p[:, 1]
+    xj, zj = np.roll(xi, 1), np.roll(zi, 1)
+    hit = np.zeros(px.shape, bool)
+    for a, b, c, d in zip(xi, zi, xj, zj):
+        if b == d:
+            continue
+        hit ^= ((b > pz) != (d > pz)) & (px < (c - a) * (pz - b) / (d - b) + a)
+    return hit
 
 
 def edge_anchors(polys, width_x: float, width_z: float, spacing: float):

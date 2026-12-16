@@ -12,17 +12,23 @@ VIEWER_NAMES = {"silicon": "Si", "oxide": "SiO2", "nitride": "Si3N4", "poly": "P
                 "photoresist": "Photoresist", "aluminum": "Al", "titanium": "Ti",
                 "tisi2": "TiSi2", "molybdenum": "Mo", "oxynitride": "OxNi", "gaas": "GaAs"}
 
-# VTK hexahedron corner order: bottom face (y0) then top face (y1)? VTK only needs a
-# consistent right-handed ordering: (x0,z0),(x1,z0),(x1,z1),(x0,z1) at y0, then at y1.
-_CORNERS = np.array([[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1],
-                     [0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]])
+# VTK hexahedron corner order: face 0-1-2-3 at y0, wound so that its right-hand normal
+# points to face 4-5-6-7 at y1 (positive Jacobian): (x0,z0),(x0,z1),(x1,z1),(x1,z0).
+_CORNERS = np.array([[0, 0, 0], [0, 0, 1], [1, 0, 1], [1, 0, 0],
+                     [0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]])
+
+
+def _zblock(arr: np.ndarray):
+    """One zlib block (vtkZLibDataCompressor, UInt32 header): (header, compressed bytes,
+    length of their base64 text)."""
+    data = np.ascontiguousarray(arr)
+    comp = zlib.compress(memoryview(data).cast("B"), 6)
+    header = struct.pack("<4I", 1, data.nbytes, data.nbytes, len(comp))
+    return header, comp, 4 * ((len(header) + 2) // 3) + 4 * ((len(comp) + 2) // 3)
 
 
 def _b64(arr: np.ndarray) -> str:
-    """One zlib block (vtkZLibDataCompressor, UInt32 header) as base64."""
-    data = np.ascontiguousarray(arr).tobytes()
-    comp = zlib.compress(data, 6)
-    header = struct.pack("<4I", 1, len(data), len(data), len(comp))
+    header, comp, _ = _zblock(arr)
     return base64.b64encode(header).decode("ascii") + base64.b64encode(comp).decode("ascii")
 
 
@@ -36,19 +42,29 @@ def write_hex_vtu(path, boxes: np.ndarray, material: list, cell_fields: dict | N
     """
     boxes = np.asarray(boxes, float)
     n = len(boxes)
-    lo = boxes[:, [0, 2, 4]]
-    hi = boxes[:, [1, 3, 5]]
-    corners = lo[:, None, :] + _CORNERS[None, :, :] * (hi - lo)[:, None, :]  # (n, 8, 3)
-    pts = corners.reshape(-1, 3)
-    # one int64 key per node: the coordinates ranked per axis (1e-6 um: same value)
-    q = np.round(pts * 1e6).astype(np.int64)
-    key = np.zeros(len(q), np.int64)
+    # one int64 key per node: the coordinates ranked per axis (1e-6 um: same value). The
+    # ranks come from each box's two planes per axis, so no (n, 8, 3) corner array is built
+    key = np.zeros((n, 8), np.int64)
+    coord = []
     for a in range(3):
-        vals, rank = np.unique(q[:, a], return_inverse=True)
-        key = key * (len(vals) + 1) + rank.reshape(-1)
-    uniq, first, inverse = np.unique(key, return_index=True, return_inverse=True)
-    points = pts[first]
-    conn = inverse.reshape(-1).astype(np.int64)
+        two = boxes[:, 2 * a:2 * a + 2]                        # lo, hi
+        q = np.round(two * 1e6).astype(np.int64)
+        vals, first_a, rank = np.unique(q, return_index=True, return_inverse=True)
+        rank = rank.reshape(n, 2)
+        coord.append(two.reshape(-1)[first_a])                  # a coordinate per rank
+        key = key * (len(vals) + 1) + rank[:, _CORNERS[:, a]]
+        del q, rank
+    uniq, inverse = np.unique(key.reshape(-1), return_inverse=True)
+    del key
+    conn = inverse.reshape(-1).astype(np.int32)
+    del inverse
+    # decode each node's ranks back to coordinates
+    sizes = [len(c) + 1 for c in coord]
+    rz = uniq % sizes[2]
+    ry = (uniq // sizes[2]) % sizes[1]
+    rx = uniq // (sizes[2] * sizes[1])
+    points = np.stack([coord[0][rx], coord[1][ry], coord[2][rz]], 1)
+    del uniq, rx, ry, rz
     names = sorted(set(material), key=lambda m: list(VIEWER_NAMES).index(m)
                    if m in VIEWER_NAMES else 99)
     region_of = {m: i for i, m in enumerate(names)}
@@ -60,10 +76,8 @@ def write_hex_vtu(path, boxes: np.ndarray, material: list, cell_fields: dict | N
         # corner value = mean of the boxes sharing the node (cells of one material differ
         # little; doping is continuous)
         for name, v in point_fields.items():
-            acc = np.zeros(len(points))
-            cnt = np.zeros(len(points))
-            np.add.at(acc, conn, np.repeat(np.asarray(v, float), 8))
-            np.add.at(cnt, conn, 1.0)
+            acc = np.bincount(conn, np.repeat(np.asarray(v, float), 8), len(points))
+            cnt = np.bincount(conn, minlength=len(points)).astype(float)
             pf[name] = acc / np.maximum(cnt, 1)
     for name, v in pf.items():
         arrays.append(("PointData", name, "Float32", np.asarray(v, np.float32)))
@@ -71,18 +85,20 @@ def write_hex_vtu(path, boxes: np.ndarray, material: list, cell_fields: dict | N
     for name, v in (cell_fields or {}).items():
         arrays.append(("CellData", name, "Float32", np.asarray(v, np.float32)))
     arrays.append(("Points", "Points", "Float64", points.astype(np.float64)))
-    arrays.append(("Cells", "connectivity", "Int32", conn.astype(np.int32)))
+    arrays.append(("Cells", "connectivity", "Int32", conn))
     arrays.append(("Cells", "offsets", "Int32", np.arange(8, 8 * n + 1, 8, dtype=np.int32)))
     arrays.append(("Cells", "types", "UInt8", np.full(n, 12, np.uint8)))
 
+    # compressed blocks are kept (small); their base64 text is streamed to the file
     blobs, offset, sections = [], 0, {}
     for sec, name, dtype, data in arrays:
-        b = _b64(data)
+        header, comp, nb = _zblock(data)
         comps = ' NumberOfComponents="3"' if sec == "Points" else ""
         sections.setdefault(sec, []).append(
             f'        <DataArray type="{dtype}" Name="{name}"{comps} format="appended" offset="{offset}"/>')
-        blobs.append(b)
-        offset += len(b)
+        blobs.append((header, comp))
+        offset += nb
+    del arrays, pf
 
     def block(sec):
         return "\n".join([f"      <{sec}>", *sections.get(sec, []), f"      </{sec}>"])
@@ -105,11 +121,20 @@ def write_hex_vtu(path, boxes: np.ndarray, material: list, cell_fields: dict | N
     </Piece>
   </UnstructuredGrid>
   <AppendedData encoding="base64">
-   _{"".join(blobs)}
+   _"""
+    tail = """
   </AppendedData>
 </VTKFile>
 """
-    Path(path).write_text(xml)
+    chunk = 3 * (1 << 20)                       # base64 of whole 3-byte groups per chunk
+    with open(path, "w", encoding="ascii", newline="\n") as fh:
+        fh.write(xml)
+        for header, comp in blobs:
+            fh.write(base64.b64encode(header).decode("ascii"))
+            mv = memoryview(comp)
+            for i in range(0, len(comp), chunk):
+                fh.write(base64.b64encode(mv[i:i + chunk]).decode("ascii"))
+        fh.write(tail)
 
 
 def stack_boxes(stack):

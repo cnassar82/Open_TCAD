@@ -60,3 +60,255 @@ def test_flat_gate_unchanged():
     before = mat.copy()
     assert dv._gate_clearance(mat, ye, "poly", "silicon", "oxide") == 0
     assert (mat == before).all()
+
+
+def _two_column_state(top0=0.15, top1=0.25, b0=3e17, b1=1e16, ox=(0.05, 0.15)):
+    from process3d import masks as mk
+    xe = np.array([0.0, 1.0])
+    ze = np.array([0.0, 1.0, 2.0])
+    y_bottom = 3.0
+    T_si = np.array([[y_bottom - top0, y_bottom - top1]])
+    T_ox = np.array([list(ox)])
+    state = dict(xe=xe, ze=ze, y_bottom=y_bottom, layer_material=["silicon", "oxide"],
+                 layer_T=np.stack([T_si, T_ox]))
+    col, y0, y1, layer, start, B = [], [], [], [], [0], []
+    for c, (top, b) in enumerate(((top0, b0), (top1, b1))):
+        edges = np.linspace(top, y_bottom, 60)
+        y0 += list(edges[:-1]); y1 += list(edges[1:]); layer += [0] * 59
+        col += [c] * 59; B += [b] * 59; start.append(start[-1] + 59)
+    state.update(col=np.array(col), y0=np.array(y0), y1=np.array(y1), layer=np.array(layer),
+                 start=np.array(start), fields={"boron": np.array(B)})
+    lay = mk.Layout3D.__new__(mk.Layout3D)
+    lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 2], [0, 2]], float)]}
+    lay.labels = {}
+    return state, lay
+
+
+def test_follow_surface_is_one_level_without_walls():
+    """Surface following: the silicon top is a single mesh level in every column, its
+    nodes sit at the column heights (shared node column: the mean), no silicon box
+    reaches above that level, and the node levels never cross."""
+    state, lay = _two_column_state()
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05), log=lambda *a: None)
+    assert dev.yn is not None
+    js = [int(np.argmax(dev.material[0, :, k] == "silicon")) for k in range(2)]
+    assert js[0] == js[1]                                   # one level: no wall
+    j = js[0]
+    Y = dev.yn
+    assert np.allclose(Y[:, j, 0], 0.15) and np.allclose(Y[:, j, 2], 0.25)
+    assert np.allclose(Y[:, j, 1], 0.20)                    # shared node column: the mean
+    assert np.all(np.diff(Y, axis=1) > 0)
+    # oxide keeps each column's thickness above its own surface (0.05 / 0.15 um)
+    # (physical thickness at the column's own outer node column, to the y-line resolution)
+    for k, kn, t in ((0, 0, 0.05), (1, 2, 0.15)):
+        jo = np.nonzero(dev.material[0, :, k] == "oxide")[0]
+        assert abs((Y[0, j, kn] - Y[0, jo[0], kn]) - t) < 0.021
+
+
+def test_follow_doping_in_own_surface_frame():
+    """Each column's doping is sampled relative to its own surface, so the surface nodes
+    of a column interior carry that column's surface doping."""
+    state, lay = _two_column_state()
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05), log=lambda *a: None)
+    j = int(np.argmax(dev.material[0, :, 0] == "silicon"))
+    acc = dev.acceptor["silicon"]
+    assert np.allclose(acc[:, j, 0], 3e17, rtol=1e-6)
+    assert np.allclose(acc[:, j, 2], 1e16, rtol=1e-6)
+    assert np.allclose(acc[:, j, 1], 0.5 * (3e17 + 1e16), rtol=1e-6)
+
+
+def test_step_node_doping_from_own_silicon():
+    """At a silicon step, nodes on the wall of the higher column take that column's
+    doping only (the lower neighbour has no silicon at that height)."""
+    from process3d import masks as mk
+    xe = np.array([0.0, 1.0])
+    ze = np.array([0.0, 1.0, 2.0])
+    # layers bottom-up: silicon, oxide; column 0 silicon top 0.15, column 1 top 0.25 (y down)
+    y_bottom = 3.0
+    T_si = np.array([[y_bottom - 0.15, y_bottom - 0.25]])
+    T_ox = np.array([[0.05, 0.15]])
+    state = dict(xe=xe, ze=ze, y_bottom=y_bottom, layer_material=["silicon", "oxide"],
+                 layer_T=np.stack([T_si, T_ox]))
+    # per-column 1D cells: silicon only, uniform boron 3e17 (col 0) and 1e16 (col 1)
+    col, y0, y1, layer, start, B = [], [], [], [], [0], []
+    for c, (top, b) in enumerate(((0.15, 3e17), (0.25, 1e16))):
+        edges = np.linspace(top, y_bottom, 60)
+        y0 += list(edges[:-1]); y1 += list(edges[1:]); layer += [0] * 59
+        col += [c] * 59; B += [b] * 59; start.append(start[-1] + 59)
+    state.update(col=np.array(col), y0=np.array(y0), y1=np.array(y1), layer=np.array(layer),
+                 start=np.array(start), fields={"boron": np.array(B)})
+    lay = mk.Layout3D.__new__(mk.Layout3D)
+    lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 2], [0, 2]], float)]}
+    lay.labels = {}
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, follow=False),
+                   log=lambda *a: None)
+    acc = dev.acceptor["silicon"]
+    # wall nodes: below column 0's meshed silicon top, above column 1's
+    top0 = dev.ye[np.argmax(dev.material[0, :, 0] == "silicon")]
+    top1 = dev.ye[np.argmax(dev.material[0, :, 1] == "silicon")]
+    j_wall = [j for j, y in enumerate(dev.ye) if top0 + 1e-9 < y < top1 - 1e-9]
+    assert j_wall, "y lines on the step wall"
+    # middle z node column (k = 1) is shared by both columns: on the wall only column 0 has silicon
+    assert np.allclose(acc[:, j_wall, 1], 3e17, rtol=1e-6)
+
+
+# ------------------------------------------------------------- audit 2026-12-16
+def _state_from_columns(cols, xe=(0.0, 1.0), ze=(0.0, 1.0, 2.0), y_bottom=3.0):
+    """cols: per z column, list of (material, thickness, {species: conc}) bottom-up."""
+    from process3d import masks as mk
+    xe, ze = np.array(xe), np.array(ze)
+    nl = len(cols[0])
+    T = np.zeros((nl, 1, len(cols)))
+    for k, c in enumerate(cols):
+        for L, (_, t, _) in enumerate(c):
+            T[L, 0, k] = t
+    mats = [m for m, _, _ in cols[0]]
+    species = sorted({s for c in cols for _, _, d in c for s in d})
+    col, y0, y1, layer, start = [], [], [], [], [0]
+    F = {s: [] for s in species}
+    for k, c in enumerate(cols):
+        y = y_bottom
+        cells = []
+        for L, (m, t, d) in enumerate(c):
+            if t <= 0:
+                continue
+            edges = np.linspace(y - t, y, max(3, int(t / 0.01)) + 1)
+            cells.append((edges, L, d))
+            y -= t
+        for edges, L, d in reversed(cells):                   # top first
+            n = len(edges) - 1
+            y0 += list(edges[:-1]); y1 += list(edges[1:]); layer += [L] * n; col += [k] * n
+            for s in species:
+                F[s] += [d.get(s, 0.0)] * n
+        start.append(len(col))
+    state = dict(xe=xe, ze=ze, y_bottom=y_bottom, layer_material=mats, layer_T=T,
+                 col=np.array(col), y0=np.array(y0), y1=np.array(y1), layer=np.array(layer),
+                 start=np.array(start), fields={s: np.array(v) for s, v in F.items()})
+    lay = mk.Layout3D.__new__(mk.Layout3D)
+    lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 2], [0, 2]], float)]}
+    lay.labels = {}
+    return state, lay
+
+
+def test_soi_buried_silicon_keeps_its_height():
+    """Surface following snaps only the top silicon onto the reference level; the
+    substrate under the buried oxide keeps its own height (audit P1.3: it was snapped
+    too, collapsing the BOX)."""
+    B = {"boron": 1e16}
+    cols = [[("silicon", 2.75, B), ("oxide", 0.10, {}), ("silicon", 0.05, B), ("oxide", 0.01, {})],
+            [("silicon", 2.75, B), ("oxide", 0.10, {}), ("silicon", 0.06, B), ("oxide", 0.01, {})]]
+    state, lay = _state_from_columns(cols)
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.4, h_bulk=0.02), log=lambda *a: None)
+    Y = dev.node_y()
+    for k in range(2):
+        col = dev.material[0, :, k]
+        box = np.nonzero(col == "oxide")[0]
+        box = box[box > np.argmax(col == "silicon")]           # the buried oxide
+        assert len(box), "buried oxide kept"
+        t = Y[0, box[-1] + 1, k] - Y[0, box[0], k]
+        assert abs(t - 0.10) < 0.021, t
+
+
+def test_depth_beyond_wafer_keeps_body_contact():
+    """depth larger than the simulated wafer: the mesh stops at the wafer bottom and the
+    body contact still has faces (audit P1.5)."""
+    state, lay = _two_column_state()
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=10.0, h_bulk=0.2), log=lambda *a: None)
+    assert dev.ye[-1] <= 3.0 + 1e-9
+    assert dev.contacts.get("body")
+
+
+def test_empty_active_falls_back_to_silicon():
+    state, lay = _two_column_state()
+    lay.polygons = {"ACTIVE": []}
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05), log=lambda *a: None)
+    assert (dev.material == "silicon").any()
+
+
+def test_acceptor_only_equals_with_zero_donor():
+    """Node doping must not depend on whether a donor field exists (audit P1.2: without
+    donors, NaN acceptor samples were averaged in as 0)."""
+    state, lay = _two_column_state()
+    spec = dv.DeviceSpec(depth=0.5, h_bulk=0.05)
+    a = dv.build(state, lay, spec, log=lambda *a: None).acceptor["silicon"]
+    state["fields"]["phosphorus"] = np.zeros_like(state["fields"]["boron"])
+    b = dv.build(state, lay, spec, log=lambda *a: None).acceptor["silicon"]
+    assert np.allclose(a, b)
+
+
+def test_tif3d_writer_checks_and_orients(tmp_path):
+    from process3d import tif3d as T
+    pts = T.tensor_nodes([0.0, 1.0], [0.0, 1.0], [0.0, 1.0])
+    prisms = T.box_prisms(1, 1, 1)
+    bad = prisms[:, [0, 2, 1, 3, 5, 4]]                       # every prism inverted
+    fixed = T.orient_prisms(pts, bad)
+    p0, p1, p2, p3 = (pts[fixed[:, k]] for k in range(4))
+    assert (np.einsum("ij,ij->i", np.cross(p1 - p0, p2 - p0), p3 - p0) > 0).all()
+    import pytest
+    with pytest.raises(ValueError):
+        T.write_tif3d(tmp_path / "a.tif3d", pts, ["silicon"], prisms=prisms)   # no regions
+    with pytest.raises(ValueError):
+        T.write_tif3d(tmp_path / "b.tif3d", pts, ["silicon"], tets=T.kuhn_tets(1, 1, 1),
+                      tet_region=[0, 0])
+    info = T.write_tif3d(tmp_path / "c.tif3d", pts, ["silicon"], prisms=bad,
+                         prism_region=np.zeros(len(bad), int))
+    assert info["prisms"] == 2
+    text = (tmp_path / "c.tif3d").read_text()
+    assert sum(line.startswith("p ") for line in text.splitlines()) == 2
+
+
+def test_genius_deck_truncation_choice(tmp_path):
+    for elements, choice, want in (("kuhn", "auto", "Truncation=no"), ("hybrid", "auto", None),
+                                   ("prism", "auto", None), ("hybrid", "no", "Truncation=no")):
+        dv.write_genius_deck(tmp_path / "d.inp", "d.tif3d", ["silicon", "oxide"], ["gate", "body"],
+                             truncation=dv._truncation(choice, elements))
+        text = (tmp_path / "d.inp").read_text()
+        assert (want in text) if want else ("Truncation" not in text)
+
+
+def test_export_hexes_have_positive_jacobian(tmp_path):
+    """VTK hexahedron: face 0-1-2-3 wound toward face 4-5-6-7 (audit P1.7: inverted)."""
+    from process3d import export as ex
+    c = ex._CORNERS.astype(float)
+    n = np.cross(c[1] - c[0], c[3] - c[0])
+    assert np.dot(n, c[4] - c[0]) > 0
+    ex.write_hex_vtu(tmp_path / "h.vtu", np.array([[0, 1, 0, 2, 0, 3]]), ["silicon"])
+
+
+def test_deck_interfaces_body_and_zero_vds(tmp_path):
+    mat = np.full((2, 3, 1), "", dtype=object)
+    mat[:, 0, :] = "poly"
+    mat[:, 1, :] = "oxide"
+    mat[:, 2, :] = "silicon"
+    pairs = dv.interfaces(mat)
+    assert pairs == [("poly", "oxide"), ("silicon", "oxide")]
+    dv.write_genius_deck(tmp_path / "d.inp", "d.tif3d", ["silicon", "oxide", "nitride", "poly"],
+                         ["gate", "substrate", "drain"], interfaces=pairs, body="substrate",
+                         contact_res=100.0, vds=0.0)
+    text = (tmp_path / "d.inp").read_text()
+    assert "nitride" not in text                              # no interface it does not have
+    assert "ID=substrate Res=0" in text and "ID=drain Res=100" in text
+    assert "prebias" not in text                              # vds = 0: no drain step
+
+
+def test_fill_nearest_by_depth():
+    """Graded y lines: the nearest sampled node by depth, not by index (audit P2.14)."""
+    ye = np.array([0.0, 0.001, 0.002, 0.003, 0.5])
+    arr = np.array([1.0, 0.0, 0.0, 0.0, 5.0]).reshape(1, 5, 1)
+    ok = np.array([True, False, False, False, True]).reshape(1, 5, 1)
+    dv._fill_nearest_y(arr, ok, ye)
+    assert arr.ravel().tolist() == [1.0, 1.0, 1.0, 1.0, 5.0]
+
+
+def test_undoped_semiconductor_gets_node_records(tmp_path):
+    mat = np.full((1, 2, 1), "", dtype=object)
+    mat[0, 0, 0] = "poly"
+    mat[0, 1, 0] = "silicon"
+    z = np.zeros((2, 3, 2))
+    dev = dv.DeviceMesh(np.array([0.0, 1.0]), np.array([0.0, 0.1, 0.2]), np.array([0.0, 1.0]),
+                        mat, {"silicon": z}, {"silicon": z + 1e16})
+    dv.write_tif3d(dev, tmp_path / "u.tif3d")
+    recs = [l.split() for l in (tmp_path / "u.tif3d").read_text().splitlines() if l.startswith("n ")]
+    regions = {l.split()[3]: l.split()[1] for l in (tmp_path / "u.tif3d").read_text().splitlines()
+               if l.startswith("r ")}
+    assert any(r[2] == regions["poly"] for r in recs)

@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 from scipy.special import erf
 
-from .columns import KEY, ColumnMesh
+from .columns import ColumnMesh
 
 ROOT = Path(__file__).resolve().parents[1]
 PRS_DX = 5.0e-4  # um, as SUPREM
@@ -35,6 +35,7 @@ MAT_CODE = {"oxide": 1, "nitride": 2, "silicon": 3, "poly": 4, "oxynitride": 2,
 ION_CODE = {"arsenic": 2, "phosphorus": 3, "antimony": 4, "boron": 5, "bf2": 6}
 ION_NAME = {"arsenic": "As", "phosphorus": "P", "antimony": "Sb", "boron": "B", "bf2": "BF2"}
 SPECIES = {"bf2": "boron"}  # BF2 implants boron
+GAS = -1                    # run marker: a gas gap a tilted ray crosses
 
 
 def data_file(name: str, env: tuple = ()) -> Path:
@@ -241,6 +242,10 @@ class Pearson:
         self.rp = rp
         g2 = gam * gam
         ca = 10.0 * kurt - 12.0 * g2 - 18.0
+        if abs(ca) < 1e-9:
+            # on the Pearson type boundary the coefficients divide by zero: step off it
+            kurt += 1e-6
+            ca = 10.0 * kurt - 12.0 * g2 - 18.0
         self.a0 = -gam * sig * (kurt + 3.0) / ca
         self.b0 = -sig * sig * (4.0 * kurt - 3.0 * g2) / ca
         self.b2 = -(2.0 * kurt - 3.0 * g2 - 6.0) / ca
@@ -384,6 +389,12 @@ def dechannel_survival(ion, energy, tilt, segments):
 
 
 # --------------------------------------------------------------- 3D implant
+def _level_band(a):
+    """[lo, hi) of the last axis holding any nonzero of a (lo >= hi: all zero)."""
+    nzl = np.flatnonzero(a.reshape(-1, a.shape[-1]).any(0))
+    return (int(nzl[0]), int(nzl[-1]) + 1) if nzl.size else (0, 0)
+
+
 def _blur_matrix(edges, sigma):
     """K[i, j]: fraction of source column j's dose landing in column i (reflecting ends)."""
     c = 0.5 * (edges[:-1] + edges[1:])
@@ -410,15 +421,20 @@ def implant(mesh: ColumnMesh, ion: str, dose: float, energy: float, *, tilt=0.0,
     rots = [rotation + k * 360.0 / mult_rot for k in range(max(1, int(mult_rot)))]
     retained = 0.0
     for rot in rots:
-        retained += _implant_once(mesh, ion, field, dose / len(rots), energy, tilt, rot, model, log, dy)
+        retained += _implant_once(mesh, ion, field, dose / len(rots), energy, tilt, rot, model, log, dy,
+                                  total_dose=dose)
     return retained
 
 
-def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
+def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, total_dose=None):
     stack = mesh.stack
     nx, nz = stack.shape
     materials = sorted({l.material for l in stack.layers})
-    t, r = math.radians(abs(tilt)), math.radians(rot)
+    if not abs(tilt) < 90.0:
+        raise ValueError(f"implant tilt {tilt} deg: |tilt| must be below 90")
+    # signed tilt: angle=-t is the beam mirrored through the normal (rotation + 180); the
+    # moments and the dechanneling only see |tilt|
+    t, r = math.radians(tilt), math.radians(rot)
     tx, tz = math.tan(t) * math.cos(r), math.tan(t) * math.sin(r)
 
     # components: (name, {material: Pearson}, {material: (sx, sz)}, weight rule)
@@ -437,7 +453,9 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
         return P, S
 
     if model == "dualpearson":
-        comps2, ratio = dual_lookup(ION_NAME[ion], energy, dose, tilt, rot)
+        # the tables are indexed by the implant's full dose (channeling depends on the
+        # damage of the whole implant), not by one rotation's share
+        comps2, ratio = dual_lookup(ION_NAME[ion], energy, total_dose or dose, tilt, rot)
         Ps, Ss = single_set(False)
         sets = []
         for k in range(2):
@@ -481,7 +499,10 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
         Lk[(ymid[None, None, :] > top) & (ymid[None, None, :] <= bot)] = k
 
     out = np.zeros((len(mat_names), nx, nz, nlev), np.float32)   # cm^-3 per material channel
+    dxw, dzw = np.diff(stack.xe), np.diff(stack.ze)
+    cell_w = (dxw[:, None, None] * dzw[None, :, None]).astype(np.float32)
     for ci, (P, S) in enumerate(sets):
+        comp = np.zeros_like(out)
         cache = {}
         for ix in range(nx):
             for iz in range(nz):
@@ -495,9 +516,12 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
                 for b in change:
                     k = int(col[b])
                     if k < 0:
-                        if runs:
-                            yb.append(float(lev[b]))   # ray leaves into gas (overhang side)
-                        break
+                        if runs and runs[-1] != GAS:
+                            # the ray leaves through a side wall into gas: a gap it crosses
+                            # without stopping (it may re-enter a lower corner)
+                            runs.append(GAS)
+                            yb.append(float(lev[b]))
+                        continue
                     y = float(y_if[k + 1][ixr[ix, b], izr[iz, b]])
                     lo_ = ymid[b - 1] if b > 0 else lev[0]
                     if not (lo_ <= y <= ymid[b]):
@@ -506,46 +530,87 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
                         continue
                     runs.append(layer_mat[k])
                     yb.append(y)
+                if runs and runs[-1] == GAS:
+                    runs.pop()                         # trailing gas: the ray has left
                 if not runs:
                     continue
                 if len(yb) == len(runs):
                     yb.append(float(lev[-1]))
+                yb = yb[:len(runs) + 1]
                 key = (tuple(runs), tuple(np.round(yb, 9)))
                 prof = cache.get(key)
                 if prof is None:
                     prof = cache[key] = _chain(runs, yb, P, mat_names, lev, dose, ion, energy,
                                                tilt, ci, ratio)
                 for m, (j0, j1, v) in prof.items():
-                    out[m, ix, iz, j0:j1] += v
-        # lateral straggle: separable blur per material channel in the sheared plane
-    for mi, m in enumerate(mat_names):
-        if not out[mi].any():
-            continue
-        sx, sz = sets[-1][1][m] if len(sets) == 1 else sets[0][1][m]
-        Kx, Kz = _blur_matrix(stack.xe, sx), _blur_matrix(stack.ze, sz)
-        dxw, dzw = np.diff(stack.xe), np.diff(stack.ze)
-        a = out[mi] * dxw[:, None, None] * dzw[None, :, None]    # dose per column-level
-        a = (Kx @ a.reshape(nx, -1)).reshape(nx, nz, -1)
-        a = np.matmul(Kz[None, :, :], a)                     # (nx, nz, nlev)
-        out[mi] = a / (dxw[:, None, None] * dzw[None, :, None])
-    total_sheared = sum(float((out[mi] * np.diff(stack.xe)[:, None, None] * np.diff(stack.ze)[None, :, None]).sum() * dy)
-                        for mi, m in enumerate(mat_names) if m != "photoresist")
+                    comp[m, ix, iz, j0:j1] += v
+        # lateral straggle: separable blur per material channel in the sheared plane, with
+        # this component's own spreads (dual Pearson: channeling straggle differs)
+        for mi, m in enumerate(mat_names):
+            lo, hi = _level_band(comp[mi])
+            if lo >= hi:
+                continue
+            sx, sz = S[m]
+            Kx = _blur_matrix(stack.xe, sx).astype(np.float32)
+            Kz = _blur_matrix(stack.ze, sz).astype(np.float32)
+            a = comp[mi][:, :, lo:hi] * cell_w                 # dose per column-level
+            a = (Kx @ a.reshape(nx, -1)).reshape(nx, nz, -1)
+            a = np.matmul(Kz[None, :, :], a)                     # (nx, nz, band)
+            out[mi][:, :, lo:hi] += a / cell_w
+        del comp
 
-    # unshear into the column cells: real column (x, z) at level y reads sheared (x - tx y, z - tz y)
-    def sheared_value(mi, ix, iz):
-        if tx == 0 and tz == 0:
-            return out[mi][ix, iz]
-        xs = xc[ix] - tx * ymid
-        zs = zc[iz] - tz * ymid
-        fx = np.interp(xs, xc, np.arange(nx))
-        fz = np.interp(zs, zc, np.arange(nz))
+    # unshear into the real columns: real column (x, z) at level y reads sheared
+    # (x - tx y, z - tz y); bilinear, so each material channel is renormalised to its
+    # sheared dose (interpolation error only)
+    cell_a = (dxw[:, None] * dzw[None, :])[:, :, None]
+    if tx != 0 or tz != 0:
+        fx = np.interp(xc[:, None] - tx * ymid[None, :], xc, np.arange(nx))    # (nx, nlev)
+        fz = np.interp(zc[:, None] - tz * ymid[None, :], zc, np.arange(nz))    # (nz, nlev)
         i0, k0 = np.floor(fx).astype(int), np.floor(fz).astype(int)
         i1, k1 = np.minimum(i0 + 1, nx - 1), np.minimum(k0 + 1, nz - 1)
-        wx, wz = fx - i0, fz - k0
-        L = np.arange(nlev)
-        o = out[mi]
-        return ((1 - wx) * (1 - wz) * o[i0, k0, L] + wx * (1 - wz) * o[i1, k0, L]
-                + (1 - wx) * wz * o[i0, k1, L] + wx * wz * o[i1, k1, L])
+        wx = (fx - i0).astype(np.float32)[:, None, :]
+        wz = (fz - k0).astype(np.float32)[None, :, :]
+        L = np.arange(nlev)[None, None, :]
+        Kall, Iall = np.arange(nz)[None, :, None], np.arange(nx)[:, None, None]
+        I0, I1, K0, K1 = i0[:, None, :], i1[:, None, :], k0[None, :, :], k1[None, :, :]
+        for mi in range(len(mat_names)):
+            o = out[mi]
+            lo, hi = _level_band(o)
+            if lo >= hi:
+                continue
+            ob = o[:, :, lo:hi]
+            sheared = float((ob * cell_a).sum())
+            # bilinear, separable: x weights depend on (x, level), z weights on (z, level);
+            # levels outside the band of this channel are zero before and after
+            Lb = L[:, :, lo:hi] - lo
+            t = (1 - wx[:, :, lo:hi]) * ob[I0[:, :, lo:hi], Kall, Lb] \
+                + wx[:, :, lo:hi] * ob[I1[:, :, lo:hi], Kall, Lb]
+            u = (1 - wz[:, :, lo:hi]) * t[Iall, K0[:, :, lo:hi], Lb] \
+                + wz[:, :, lo:hi] * t[Iall, K1[:, :, lo:hi], Lb]
+            del t
+            got_m = float((u * cell_a).sum())
+            o[:, :, lo:hi] = u * (sheared / got_m) if got_m > 0 else u
+
+    # occupancy of every material in every (column, level) of the real geometry
+    occ = np.zeros((len(mat_names), nx, nz, nlev), np.float32)
+    for k, l in enumerate(stack.layers):
+        lo_ = np.maximum(y_if[k + 1][:, :, None], lev[None, None, :-1])
+        hi_ = np.minimum(y_if[k][:, :, None], lev[None, None, 1:])
+        occ[layer_mat[k]] += np.clip(hi_ - lo_, 0.0, None) / dy
+    # lateral spill: dose of material m blurred into a level of a column that holds no m
+    # (beside a gate, under a raised neighbour) goes to the solid that is there, in
+    # proportion to its share of the level; into gas it has left the wafer
+    solid = occ.sum(0)
+    for mi in range(len(mat_names)):
+        stray = np.where(occ[mi] <= 1e-6, out[mi], 0.0)
+        if not stray.any():
+            continue
+        out[mi] -= stray
+        share = np.where(solid > 1e-6, stray / np.maximum(solid, 1e-6), 0.0)
+        for mj in range(len(mat_names)):
+            if mj != mi:
+                out[mj] += share * occ[mj]
+    del occ, solid
 
     added = np.zeros(mesh.n)
     nzc = nz
@@ -560,7 +625,7 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
         mlayers = [k for k, l in enumerate(stack.layers) if l.material == m]
         for c in cols:
             ix, iz = divmod(int(c), nzc)
-            prof = sheared_value(mi, ix, iz)
+            prof = out[mi][ix, iz]
             if not prof.any():
                 continue
             cum = np.concatenate([[0.0], np.cumsum(prof) * dy])
@@ -569,21 +634,19 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy):
             tops = np.array([y_if[k + 1][ix, iz] for k in mlayers])
             bots = np.array([y_if[k][ix, iz] for k in mlayers])
 
-            def occ(y):
+            def occ_above(y):
                 y = np.asarray(y, float)[..., None]
                 return np.clip(np.minimum(y, bots) - tops, 0.0, None).sum(-1)
-            o_lev = occ(lev)
-            # levels with no m in this column cannot hold m: drop them (lateral spill)
+            o_lev = occ_above(lev)
+            # levels without m carry no dose of m now (spill moved above); drop them so
+            # the occupancy is strictly increasing for the interpolation
             keep = np.concatenate([[True], np.diff(o_lev) > 1e-12])
             sel = np.arange(mesh.start[c], mesh.start[c + 1])
             sel = sel[is_m[sel]]
-            a = np.interp(occ(mesh.y0[sel]), o_lev[keep], cum[keep])
-            b = np.interp(occ(mesh.y1[sel]), o_lev[keep], cum[keep])
+            a = np.interp(occ_above(mesh.y0[sel]), o_lev[keep], cum[keep])
+            b = np.interp(occ_above(mesh.y1[sel]), o_lev[keep], cum[keep])
             added[sel] += (b - a) / hcell[sel]
     vol = mesh.volume()
-    got = float((added * vol).sum())
-    if got > 0 and total_sheared > 0:
-        added *= total_sheared / got      # unshear interpolation is not exactly conservative
     field += added
     area = float(np.diff(stack.xe).sum() * np.diff(stack.ze).sum())
     kept = float((added * vol).sum()) * 1e-4 / area   # cm^-3 um -> cm^-2
@@ -600,7 +663,8 @@ def _chain(runs, yb, P, mat_names, lev, dose, ion, energy, tilt, comp, ratio):
         w = 1.0
     else:
         cos_t = max(math.cos(math.radians(tilt)), 1e-9)
-        segs = [(mat_names[m], (yb[i + 1] - yb[i]) / cos_t) for i, m in enumerate(runs)]
+        segs = [(mat_names[m], (yb[i + 1] - yb[i]) / cos_t) for i, m in enumerate(runs)
+                if m != GAS]
         f = dechannel_survival(ion, energy, tilt, segs)
         w = (f * ratio, f * (1 - ratio), 1.0 - f)[comp]
     col_dose = dose * w
@@ -608,14 +672,21 @@ def _chain(runs, yb, P, mat_names, lev, dose, ion, energy, tilt, comp, ratio):
     if col_dose <= 0:
         return out
     y0 = yb[0]
-    dosofar, bias = 0.0, 0.0
+    dosofar, bias, gap = 0.0, 0.0, 0.0
     for i, m in enumerate(runs):
         if dosofar > col_dose:
             break
+        if m == GAS:
+            gap += yb[i + 1] - yb[i]           # crossed without stopping
+            continue
         p = P[mat_names[m]]
+        if not p.area > 0:
+            continue                       # degenerate moments: no profile in m
         top, bot = yb[i] - y0, yb[i + 1] - y0
         if dosofar != 0.0:
             bias = top - p.zeqv(dosofar / col_dose)
+        else:
+            bias = gap
         j0 = max(int((yb[i] - lev[0]) / dy), 0)
         j1 = min(int(math.ceil((yb[i + 1] - lev[0]) / dy)), len(lev) - 1)
         if j1 <= j0:

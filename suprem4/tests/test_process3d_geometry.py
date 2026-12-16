@@ -83,6 +83,100 @@ def test_mask_coverage():
     assert cov.tolist() == [[False, False], [True, True], [False, False]]
 
 
+# ------------------------------------------------------------- audit 2026-12-16
+def test_grid_ends_exact_and_guards():
+    """An anchor within TOL of an end must not move the end (audit P1.10)."""
+    import pytest
+    xe = graded_lines(0.0, 1.0, [(1.0 - 5e-7, 0.01), (5e-7, 0.01)], spac=0.1)
+    assert xe[0] == 0.0 and xe[-1] == 1.0 and np.all(np.diff(xe) > 0)
+    assert graded_lines(0.0, 5e-7).tolist() == [0.0, 5e-7]
+    with pytest.raises(ValueError):
+        graded_lines(0.0, 1.0, spac=0.0)
+    lo_hi = graded_lines(0.0, 1.0, spac=0.1, end_spac=0.01, end_spac_hi=0.05)
+    assert abs(np.diff(lo_hi)[0] - 0.01) < 2e-3 and abs(np.diff(lo_hi)[-1] - 0.05) < 1e-2
+
+
+def test_shrink_unites_touching_shapes():
+    import pytest
+    pytest.importorskip("gdstk")
+    from process3d.masks import transformed
+    a = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)
+    b = a + (1.0, 0.0)                                       # touches a along x = 1
+    polys = transformed([a, b], shrink=0.1)
+    cov = coverage(polys, np.array([1.0]), np.array([0.5]))
+    assert cov[0, 0]                                         # no slit at the shared edge
+
+
+def _layout_gds(tmp_path):
+    import json
+    import gdstk
+    lib = gdstk.Library(unit=1e-6)
+    cell = lib.new_cell("TOP")
+    cell.add(gdstk.rectangle((-1.0, 0.0), (2.0, 4.0), layer=1))   # crosses the left border
+    cell.add(gdstk.rectangle((5.05, 0.0), (6.0, 4.0), layer=2))   # just right of the window
+    lib.write_gds(str(tmp_path / "t.gds"))
+    (tmp_path / "dev.json").write_text(json.dumps(
+        {"gds": "t.gds", "devices": {"d": {"cell": "TOP", "window": [[0, 0], [5, 4]]}}}))
+    from process3d import masks as mk
+    return mk.load_layout3d(tmp_path / "dev.json", "d", {"A": (1, 0), "B": (2, 0)})
+
+
+def test_mask_transform_before_window_clip(tmp_path):
+    """grow/shrink act on the drawn shapes, not on shapes cut at the window (audit P1.8):
+    a shrink does not notch a shape at the window border, a grow brings in a shape that
+    lies just outside."""
+    import pytest
+    pytest.importorskip("gdstk")
+    from process3d import masks as mk
+    lay = _layout_gds(tmp_path)
+    xc, zc = np.array([0.05, 1.0, 4.97]), np.array([2.0])
+    shr = mk.coverage(mk.transformed(lay.polygons["A"], shrink=0.2), xc, zc)
+    assert shr[0, 0] and shr[1, 0]                           # x = 0.05 stays covered
+    grown = mk.coverage(mk.transformed(lay.polygons["B"], grow=0.1), xc, zc)
+    assert grown[2, 0]                                       # 5.05 - 0.1 < 4.97
+
+
+def _deck_run(deck, tmp_path):
+    from process3d import masks as mk
+    from process3d.deck import Process3D
+    lay = mk.Layout3D(1.0, 0.4, polygons={}, labels={})
+    p = Process3D(deck, lay, tmp_path, log=lambda *a: None)
+    p.run()
+    return p
+
+
+def test_deck_continuation_cmp_and_implant_order(tmp_path):
+    """Backslash continuations join; `etch cmp y=` works without a material; the implant
+    species may stand anywhere on the card (audit P2.12)."""
+    deck = """maskgrid spac=0.2
+line y loc=0 spac=0.005
+line y loc=2 \\
+     spac=0.2
+initialize boron conc=1e15
+deposit oxide thick=0.3
+etch cmp y=-0.1
+implant dose=1e13 energy=20 boron
+"""
+    p = _deck_run(deck, tmp_path)
+    assert np.allclose(p.stack.thickness("oxide"), 0.1)
+    dose = (p.mesh.fields["boron"] * p.mesh.volume()).sum() * 1e-4 / 0.4
+    assert dose > 0.99e13
+
+
+def test_view_cells_many_layers():
+    """Viewing cells split at every layer change, whatever the layer count (audit P1.10:
+    the key packing wrapped at 64 layers)."""
+    from process3d.columns import ColumnMesh
+    from process3d.deck import view_cells
+    s = Stack(np.array([0.0, 1.0]), np.array([0.0, 1.0]), 1.0)
+    for k in range(70):
+        s.deposit("oxide" if k % 2 else "nitride", 0.001)
+    m = ColumnMesh(s, [(0, 0.01), (1, 0.1)], h_if=0.0005)
+    first, last, _ = view_cells(m)
+    assert all(len(set(m.layer[a:b + 1])) == 1 for a, b in zip(first, last))
+    assert len(set(m.layer[first])) == len(s.layers)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

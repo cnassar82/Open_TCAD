@@ -189,6 +189,203 @@ def test_oed_matches_suprem_two_dim():
             assert abs(np.interp(d, y, c) / value - 1) < tol, (oed, d, np.interp(d, y, c))
 
 
+# ------------------------------------------------------------- audit 2026-12-16
+def test_no_oed_under_poly_gate():
+    """Re-oxidising a poly gate injects no interstitials into the channel under the gate
+    oxide (audit P0.2): with OED on, the channel boron equals the OED-off run."""
+    out = {}
+    for oed in (False, True):
+        stack = Stack(np.linspace(0, 1, 4), np.linspace(0, 0.2, 3), 3.0)
+        stack.deposit("oxide", 0.01)
+        stack.deposit("poly", 0.2)
+        st = State(stack)
+        st.mesh.add_field("boron")[:] = 1e15
+        implant(st.mesh, "boron", 1e13, 30, **QUIET)
+        oxidize(st, "dryo2", lambda t: T1000, 1800.0, oed=oed, **QUIET)
+        out[oed] = column(st.mesh, "boron")[1]
+    assert np.allclose(out[True], out[False], rtol=1e-6), np.abs(out[True] / out[False] - 1).max()
+
+
+def test_dry_oxidation_masked_by_nitride():
+    """Dry oxidation does not grow the pad oxide far under the nitride (audit P0.3: the
+    thin-oxide term grew 5.8 nm everywhere under the mask)."""
+    st, xc = locos_state()
+    oxidize(st, "dryo2", lambda t: T1000, 3600.0, oed=False, **QUIET)
+    _, x, _, _ = oxidizing_interface(st.stack)
+    assert abs(np.interp(0.3, xc, x[:, 0]) - 0.02) < 2e-4
+    assert np.interp(1.8, xc, x[:, 0]) > 0.05                # open: grows
+
+
+def test_heavy_ptype_low_temperature_finite():
+    """n/ni = h + sqrt(h^2 + 1) cancels to 0 for p-type with |net| >> ni (audit P0.4: 0,
+    then inf/NaN in D and the field). The solid-solubility clamp keeps real anneals away
+    from it, so force the ratio: ni 1e10, no clamp, B 1e20."""
+    from process3d.diffuse import electrons
+    st = flat_state()
+    st.models.ni = lambda mat, T: 1e10
+    st.models.solid_solubility = lambda sp_, T: None
+    st.mesh.add_field("boron")[:] = 1e20
+    eta = electrons(st.models, st.mesh.fields, st.mesh, 623.0)
+    si = st.mesh.mat == "silicon"
+    assert np.all(np.isfinite(eta)) and np.allclose(eta[si], 1e10 / 1e20, rtol=1e-9, atol=0)
+    st.mesh.fields["boron"][:] = 0.0
+    st.mesh.add_field("phosphorus")[:] = 1e20
+    eta = electrons(st.models, st.mesh.fields, st.mesh, 623.0)
+    assert np.allclose(eta[si], 1e20 / 1e10, rtol=1e-9, atol=0)
+
+
+def test_slow_diffuser_no_top_cell_pileup():
+    """Arsenic at 900 C under fast oxidation (Peclet 5 in the top half cell): the uptake
+    carries the lattice flow, no artificial top-cell pile-up (audit P0.5: 4.5x the exact
+    Grove-Leistiko-Sah value)."""
+    T = 1173.0
+    M = Models()
+    M.card("arsenic oxide D.0=0 Dix.0=0 Dip.0=0 Dim.0=0 Dimm.0=0")
+    seg = M.segregation
+    M.segregation = lambda s, a, b, T, seg=seg: (lambda r: (r[0], 1e3) if r[0] else r)(seg(s, a, b, T))
+    B = 0.4 / 3600.0
+    M.oxide_rates = lambda amb, o, T, material="silicon": (B, 1e3, 0.0, 1.0)
+    st = flat_state(models=M)
+    st.mesh.add_field("arsenic")[:] = 1e16
+    before = total(st.mesh, "arsenic")
+    oxidize(st, "weto2", lambda t: T, 3600.0, oed=False, **QUIET)
+    assert abs(total(st.mesh, "arsenic") / before - 1) < 1e-5
+    _, c, _ = column(st.mesh, "arsenic")
+    # exact: interface 3.5e16 in a boundary layer thinner than the cell (average 3.48e16)
+    assert c[0] < 4e16 and c[1] < 1.3e16, c[:3]
+
+
+def test_oed_retards_vacancy_phosphorus():
+    """Phosphorus has no Fi card: its neutral part is interstitial (Dix), its n/ni and
+    (n/ni)^2 parts vacancy (Dvm, Dvmm). Interstitial supersaturation must enhance intrinsic
+    P and retard n+ P (audit P1.9: one intrinsic Fi enhanced both)."""
+    st = flat_state()
+    m = st.mesh
+    d = Diffuser(m, st.models, **QUIET)
+    si = m.mat == "silicon"
+    for conc, enhanced in ((1e15, True), (2e20, False)):
+        m.fields.clear()
+        m.add_field("phosphorus")[:] = conc
+        from process3d.diffuse import electrons
+        eta = electrons(st.models, m.fields, m, T1000)
+        d.supersat = None
+        D0 = d.diffusivity("phosphorus", T1000, eta)[si]
+        d.supersat = np.where(si, 1.0, 0.0)                  # C_I = 2 C_I*
+        D1 = d.diffusivity("phosphorus", T1000, eta)[si]
+        assert (D1 > D0).all() if enhanced else (D1 < D0).all(), (conc, D1[0] / D0[0])
+    # boron keeps its card Fi = 0.94
+    m.fields.clear()
+    m.add_field("boron")[:] = 1e15
+    eta = electrons(st.models, m.fields, m, T1000)
+    d.supersat = None
+    D0 = d.diffusivity("boron", T1000, eta)[si]
+    d.supersat = np.where(si, 1.0, 0.0)
+    D1 = d.diffusivity("boron", T1000, eta)[si]
+    assert np.allclose(D1 / D0, 0.94 * 2 + 0.06 / 2)
+
+
+def test_oed_reaches_under_mask_on_coarse_columns():
+    """Columns wider than the 0.2 um OED blocks: no empty block may cut the lateral
+    interstitial flow under a nitride mask (audit P1.9: s was exactly 0 there)."""
+    from process3d.oxidize import supersaturation
+
+    def edge_s(n):
+        xe = np.linspace(0, 3.9, n + 1)
+        stack = Stack(xe, np.array([0.0, 0.1]), 3.0)
+        xc = stack.xc
+        stack.layers.append(Layer("oxide", np.full(stack.shape, 0.02)))
+        stack.layers.append(Layer("nitride", np.where(xc[:, None] < 1.95, 0.1, 0.0) * np.ones((1, 1))))
+        m = ColumnMesh(stack, [(0, 0.005), (0.5, 0.02), (3, 0.2)])
+        v = np.where(xc[:, None] < 1.95, 0.0, 1e-5) * np.ones((1, 1))
+        s = supersaturation(m, Models(), T1000, v, 1e-5)
+        nz = stack.shape[1]
+        top = [s[np.nonzero((m.col == i * nz) & (m.mat == "silicon"))[0][0]] for i in range(len(xc))]
+        return np.interp([0.45, 1.05, 1.65], xc, top)
+    fine, coarse = edge_s(78), edge_s(13)                     # 0.05 and 0.3 um columns
+    assert (fine > 0.05).all()
+    assert np.allclose(coarse, fine, rtol=0.05), (fine, coarse)
+
+
+def test_segregation_split_cards():
+    """Seg on `A /B`, Trn on `B /A`: both used (audit P2.9: Trn read as 0)."""
+    M = Models()
+    M.card("boron silicon /oxide Seg.0=1126 Seg.E=0.91 Trn.0=0")
+    M.card("boron oxide /silicon Trn.0=7.4e-7 Trn.E=0")
+    m, h = M.segregation("boron", "silicon", "oxide", T1000)
+    assert m is not None and h > 0
+    assert abs(h / (math.sqrt(m) * 7.4e-7) - 1) < 1e-12
+
+
+def test_above_solubility_matches_suprem():
+    """Boron and arsenic diffuse as their active part (SUPREM BAsblock_set), arsenic with
+    its clusters C / (1 + (Ctn n)^2), and implanted boron above act.thresh activates with
+    act.tau (SUPREM activation kinetics: about 5 min at 900 C). Audit P2.8: the inactive
+    part diffused (B tail 680x at 0.16 um). SUPREM-IV `method fermi` 2026-12-16, line grid
+    as BG, P / B 1e15 background, 30 min N2. Boron: SUPREM with formula="0.5" (0.5 s
+    steps): its default ~100 s steps against tau ~300 s leave a split error (B at 0.16 um
+    1.1e17 instead of 6.7e17). Arsenic (no kinetics): SUPREM's default steps."""
+    cases = (("boron", "phosphorus", 10, 1173.0,
+              {0.02: 6.932e20, 0.06: 3.246e20, 0.08: 9.255e19, 0.10: 6.372e19, 0.12: 4.887e19,
+               0.15: 5.627e18, 0.17: 3.142e16, 0.18: 1.397e15}, 4.782e15,
+              {0.02: 0.03, 0.15: 0.2, 0.17: 0.3, 0.18: 0.3}, (0.1811, 0.002)),
+             ("arsenic", "boron", 50, 1273.0, {0.02: 6.268e19, 0.05: 9.226e19, 0.08: 1.051e20,
+                                                0.12: 1.044e20, 0.16: 8.741e19, 0.20: 5.802e19,
+                                                0.25: 1.24e19}, 1.9228e15, {}, None))
+    for sp_, bg, E, T, ref, dose_ref, tols, xj in cases:
+        st = flat_state()
+        m = st.mesh
+        m.add_field(bg)[:] = 1e15
+        implant(m, sp_, 5e15, E, **QUIET)
+        Diffuser(m, st.models, **QUIET).anneal(lambda t: T, 1800.0)
+        y, c, _ = column(m, sp_)
+        tol = 0.03
+        for d, v in ref.items():
+            tol = tols.get(d, tol)
+            assert abs(np.interp(d, y, c) / v - 1) < tol, (sp_, d, np.interp(d, y, c), v)
+        assert abs(total(m, sp_) * 1e-4 / 0.2 / dose_ref - 1) < 0.02
+        if xj:
+            i = int(np.nonzero(c < 1e15)[0][0])
+            got = np.interp(1e15, [c[i], c[i - 1]], [y[i], y[i - 1]])
+            assert abs(got - xj[0]) < xj[1], (got, xj)
+
+def test_consumed_poly_keeps_dose():
+    """A 20 nm doped poly film oxidised away in wet O2 keeps its dose (audit P2.5: the
+    slab keeper lost the dose of a vanished layer, 14 % was kept). The remainder is
+    phosphorus leaving through the oxide to the gas (~0.5 %)."""
+    stack = Stack(np.linspace(0, 1, 4), np.linspace(0, 0.2, 3), 3.0)
+    stack.deposit("oxide", 0.01)
+    stack.deposit("poly", 0.02)
+    st = State(stack)
+    m = st.mesh
+    f = m.add_field("phosphorus")
+    f[m.mat == "poly"] = 1e20
+    b0 = total(m, "phosphorus")
+    oxidize(st, "weto2", lambda t: T1000, 1800.0, oed=False, **QUIET)
+    assert st.stack.thickness("poly").max() < 1e-6
+    assert total(st.mesh, "phosphorus") / b0 > 0.99
+
+
+def test_boron_activation_transient_matches_suprem():
+    """Implanted boron above act.thresh starts inactive and activates with act.tau (about
+    5 min at 900 C), so it hardly moves at first. B 5e15 10 keV, 5 min 900 C N2 against
+    SUPREM-IV `method fermi formula="0.25"` (converged steps) 2026-12-16; without the
+    kinetics 3D had 3.8e19 at 0.10 um (SUPREM 5.0e18)."""
+    ref = {0.06: 4.556e20, 0.08: 6.333e19, 0.09: 3.874e19, 0.10: 4.986e18, 0.11: 7.850e17,
+           0.12: 3.966e16}
+    st = flat_state()
+    m = st.mesh
+    m.add_field("phosphorus")[:] = 1e15
+    implant(m, "boron", 5e15, 10, **QUIET)
+    Diffuser(m, st.models, **QUIET).anneal(lambda t: 1173.0, 300.0)
+    y, c, _ = column(m, "boron")
+    for d, v in ref.items():
+        assert abs(np.interp(d, y, c) / v - 1) < 0.05, (d, np.interp(d, y, c), v)
+    # the stored active state: at most the boron, and below it in the plateau
+    a = m.fields["active_boron"]
+    assert (a <= m.fields["boron"] * (1 + 1e-9)).all()
+    assert np.interp(0.04, y, column(m, "active_boron")[1]) < 0.5 * np.interp(0.04, y, c)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

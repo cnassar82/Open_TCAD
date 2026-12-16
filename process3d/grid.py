@@ -7,17 +7,24 @@ TOL = 1e-6  # um: positions closer than this are one line
 
 
 def graded_lines(lo: float, hi: float, anchors=(), *, spac: float = 0.1,
-                 ratio: float = 1.3, end_spac: float | None = None, cap=None) -> np.ndarray:
+                 ratio: float = 1.3, end_spac: float | None = None, cap=None,
+                 end_spac_hi: float | None = None) -> np.ndarray:
     """Lines from lo to hi with a line on every anchor.
 
     anchors: iterable of (position, spacing). Spacing grows away from each anchor by at most
     `ratio` per cell and never exceeds `spac` or cap(x) (optional callable). The ends get
-    `end_spac` (default `spac`).
+    `end_spac` (default `spac`); `end_spac_hi`, if given, the hi end instead.
     """
     if hi <= lo:
         raise ValueError(f"empty interval [{lo}, {hi}]")
+    if not spac > 0 or (end_spac is not None and not end_spac > 0) \
+            or (end_spac_hi is not None and not end_spac_hi > 0):
+        raise ValueError(f"grid spacing must be positive (spac={spac}, end_spac={end_spac})")
+    if hi - lo <= TOL:
+        return np.array([lo, hi], float)
     end = spac if end_spac is None else end_spac
-    pts = [(lo, end), (hi, end)]
+    end_hi = end if end_spac_hi is None else end_spac_hi
+    pts = [(lo, end), (hi, end_hi)]
     pts += [(float(p), float(s)) for p, s in anchors if lo - TOL <= p <= hi + TOL]
     pts.sort()
     merged: list[list[float]] = []
@@ -27,6 +34,10 @@ def graded_lines(lo: float, hi: float, anchors=(), *, spac: float = 0.1,
             merged[-1][1] = min(merged[-1][1], s)
         else:
             merged.append([p, s])
+    # the ends stay exactly lo and hi (an anchor within TOL of an end merged into it)
+    merged[0][0], merged[-1][0] = lo, hi
+    if len(merged) == 1:
+        merged.append([hi, end_hi])
     pos = np.array([m[0] for m in merged])
     sp = np.array([max(m[1], 1e-5) for m in merged])
     g = max(ratio - 1.0, 1e-3)

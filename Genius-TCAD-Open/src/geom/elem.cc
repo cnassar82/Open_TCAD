@@ -36,12 +36,12 @@
 
 #include "cell_prism6.h"
 #include "cell_prism6_fvm.h"
+#include "cell_tet4.h"
+#include "cell_tet4_fvm.h"
 
 #ifdef COGENDA_COMMERCIAL_PRODUCT
-  #include "cell_tet4.h"
   #include "cell_pyramid5.h"
   #include "cell_hex8.h"
-  #include "cell_tet4_fvm.h"
   #include "cell_pyramid5_fvm.h"
   #include "cell_hex8_fvm.h"
 #endif
@@ -123,8 +123,6 @@ AutoPtr<Elem> Elem::build(const ElemType type,
         break;
       }
 
-#ifdef COGENDA_COMMERCIAL_PRODUCT
-      // 3D elements
       case TET4:
       {
         elem = new Tet4(p);
@@ -135,6 +133,9 @@ AutoPtr<Elem> Elem::build(const ElemType type,
         elem = new Tet4_FVM(p);
         break;
       }
+
+#ifdef COGENDA_COMMERCIAL_PRODUCT
+      // 3D elements
 
       case HEX8:
       {
@@ -159,8 +160,6 @@ AutoPtr<Elem> Elem::build(const ElemType type,
       }
 
 #else
-      case TET4:
-      case TET4_FVM:
       case HEX8:
       case HEX8_FVM:
       case PYRAMID5:
@@ -254,8 +253,6 @@ AutoPtr<Elem> Elem::build_clone(const ElemType type, Elem* p)
         break;
       }
 
-#ifdef COGENDA_COMMERCIAL_PRODUCT
-      // 3D elements
       case TET4:
       {
         elem = new ElemClone<Tet4>(p);
@@ -266,6 +263,9 @@ AutoPtr<Elem> Elem::build_clone(const ElemType type, Elem* p)
         elem = new ElemClone<Tet4_FVM>(p);
         break;
       }
+
+#ifdef COGENDA_COMMERCIAL_PRODUCT
+      // 3D elements
 
       case HEX8:
       {
@@ -290,8 +290,6 @@ AutoPtr<Elem> Elem::build_clone(const ElemType type, Elem* p)
       }
 
 #else
-      case TET4:
-      case TET4_FVM:
       case HEX8:
       case HEX8_FVM:
       case PYRAMID5:
@@ -1418,9 +1416,9 @@ size_t Elem::memory_size (const ElemType t)
     case QUAD4_CY_FVM :      return sizeof(Quad4_CY_FVM);
     case PRISM6       :      return sizeof(Prism6);
     case PRISM6_FVM   :      return sizeof(Prism6_FVM);
-#ifdef COGENDA_COMMERCIAL_PRODUCT
     case TET4         :      return sizeof(Tet4);
     case TET4_FVM     :      return sizeof(Tet4_FVM);
+#ifdef COGENDA_COMMERCIAL_PRODUCT
     case PYRAMID5     :      return sizeof(Pyramid5);
     case PYRAMID5_FVM :      return sizeof(Pyramid5_FVM);
     case HEX8         :      return sizeof(Hex8);

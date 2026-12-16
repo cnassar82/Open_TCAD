@@ -61,10 +61,25 @@ class Process3D:
         self._prev_oxidizing = False
 
     # ---------------------------------------------------------------- driver
+    def _lines(self):
+        """(line number, card) with comments removed and trailing-backslash continuations
+        joined (SUPREM-IV syntax)."""
+        pending, first = "", None
+        for number, raw in enumerate(self.deck.splitlines(), 1):
+            line = raw.split("#", 1)[0].rstrip()
+            if first is None:
+                first = number
+            if line.endswith("\\"):
+                pending += line[:-1] + " "
+                continue
+            yield first, (pending + line).strip()
+            pending, first = "", None
+        if pending.strip():
+            yield first, pending.strip()
+
     def run(self):
         self.out.mkdir(parents=True, exist_ok=True)
-        for number, raw in enumerate(self.deck.splitlines(), 1):
-            line = raw.split("#", 1)[0].strip()
+        for number, line in self._lines():
             if not line:
                 continue
             command, params = maskdeck.tokens(line)
@@ -120,6 +135,10 @@ class Process3D:
                                 params.get("tag") if isinstance(params.get("tag"), str) else None))
 
     def do_region(self, params, words, line):
+        lateral = [k for k in ("xlo", "xhi") if k in params]
+        if lateral:
+            self.log(f"process3d: region {', '.join(lateral)}= ignored (regions span the window "
+                     f"in 3D): {line}")
         self.regions.append((material_name(words[1]), params))
 
     def _y_of(self, value):
@@ -135,9 +154,11 @@ class Process3D:
         ax, az = [], []
         W, L = self.layout.width_x, self.layout.width_z
         for name, layer in self.mask_layers.items():
-            polys = self.layout.polygons.get(name, [])
+            # the shapes as the deck uses them: the layer's own grow/shrink/shift
+            polys = mk.transformed(self.layout.polygons.get(name, []), grow=layer.grow,
+                                   shrink=layer.shrink, shift_x=self._shift(layer, {}))
             if layer.edge_spacing is not None:
-                for p in mk.transformed(polys, grow=layer.grow, shrink=layer.shrink):
+                for p in polys:
                     x, z = mk.edge_anchors([p], W, L, layer.edge_spacing)
                     ax += x
                     az += z
@@ -149,7 +170,8 @@ class Process3D:
                         for v in (lo - layer.halo, 0.5 * (lo + hi), hi + layer.halo):
                             acc.append((float(v), layer.halo_spacing))
         xe = graded_lines(0.0, W, ax, spac=spac, ratio=1.3,
-                          end_spac=self.maskgrid.get("left.spac", spac))
+                          end_spac=self.maskgrid.get("left.spac", spac),
+                          end_spac_hi=self.maskgrid.get("right.spac", self.maskgrid.get("left.spac", spac)))
         ze = graded_lines(0.0, L, az, spac=spac, ratio=1.3)
         return xe, ze
 
@@ -190,6 +212,10 @@ class Process3D:
         thick = float(params.get("thick", params.get("thickness", 0)))
         if thick <= 0 and len(words) > 2 and re.fullmatch(r"[-+.\deE]+", words[2]):
             thick = float(words[2])  # `deposit oxynitride 0.003`
+        doped = [k for k in params if k in IMPURITIES and k != "silicon"]
+        if doped or "conc" in params:
+            self.log(f"process3d: in-situ deposit doping is not modelled in 3D yet (the "
+                     f"{material} is undoped): {line}")
         self._geometry(lambda st: st.deposit(material, thick))
 
     def _openings(self, params, line):
@@ -204,15 +230,32 @@ class Process3D:
         # bias moves opening edges outward: grows a clear-field opening, shrinks the drawn
         # shapes of an inverted (dark-field) one
         grow += -bias if invert else bias
-        polys = mk.transformed(self.layout.drawn(name), grow=grow, shrink=shrink)
+        polys = mk.transformed(self.layout.drawn(name), grow=grow, shrink=shrink,
+                               shift_x=self._shift(layer, params))
         drawn = mk.coverage(polys, self.stack.xc, self.stack.zc)
         return ~drawn if invert else drawn
+
+    @staticmethod
+    def _shift(layer, params):
+        """x shift (um, + right) of the mask layer's shapes, as the 2D renderer: shift +
+        shift.right - shift.left, from the mask card and the etch card together."""
+        def get(key):
+            return float(getattr(layer, key.replace(".", "_"), 0.0)) + float(params.get(key, 0.0))
+        return get("shift") + get("shift.right") - get("shift.left")
 
     def do_etch(self, params, words, line):
         stack = self._need_stack(line)
         if len(words) < 2 or "=" in words[1]:
             raise DeckError(f"etch needs a material: {line}")
-        material = material_name(words[1])
+        if words[1].lower() == "cmp":
+            material = None                          # `etch cmp y=...`: plane only
+            if "y" not in params:
+                raise DeckError(f"etch cmp without a material needs y=: {line}")
+        else:
+            material = material_name(words[1])
+        if params.get("all") is True and "mask" in params:
+            raise DeckError(f"etch ... all removes the material everywhere; mask= has no "
+                            f"meaning with it: {line}")
         where = self._openings(params, line) if "mask" in params else None
         thick = float(params["thick"]) if "thick" in params else None
         self._geometry(lambda st: self._etch(st, material, where, thick, params, line))
@@ -254,8 +297,10 @@ class Process3D:
     # ------------------------------------------------------------ not yet 3D
     def do_implant(self, params, words, line):
         self._need_stack(line)
-        ion = words[1].lower() if len(words) > 1 and "=" not in words[1] else ""
-        if ion not in ("boron", "bf2", "phosphorus", "arsenic", "antimony"):
+        ions = ("boron", "bf2", "phosphorus", "arsenic", "antimony")
+        named = [w.lower() for w in words[1:] if "=" not in w and w.lower() in IMPURITIES]
+        ion = next((w for w in named if w in ions), named[0] if named else "")
+        if ion not in ions:
             self._skip(f"implant {ion}", line)
             return
         model = ("dualpearson" if params.get("dualpearson") is True else
@@ -311,8 +356,11 @@ class Process3D:
     def _native_oxide(self):
         t = max(self.models.native_oxide(), self.NATIVE_MIN)
 
+        bare = np.isin(self.stack.top_material(), ("silicon", "poly"))
+        if not bare.any():
+            return                            # nothing exposed: no remesh
+
         def op(stack):
-            bare = np.isin(stack.top_material(), ("silicon", "poly"))
             stack.layers.append(Layer("oxide", np.where(bare, t, 0.0)))
             stack._drop_empty()
         self._geometry(op)
@@ -344,8 +392,9 @@ def view_cells(mesh: ColumnMesh):
     surf = mesh.y0[mesh.start[:-1]]
     depth = 0.5 * (mesh.y0 + mesh.y1) - surf[mesh.col]
     b = np.searchsorted(VIEW_BINS, depth, side="right")
-    key = (mesh.col.astype(np.int64) * 64 + mesh.layer) * 64 + b
-    new = np.concatenate([[True], key[1:] != key[:-1]])   # cells are ordered: runs
+    # cells are ordered: a viewing cell starts where column, layer or bin changes
+    new = np.concatenate([[True], (mesh.col[1:] != mesh.col[:-1]) | (mesh.layer[1:] != mesh.layer[:-1])
+                          | (b[1:] != b[:-1])])
     gid = np.cumsum(new) - 1
     first = np.nonzero(new)[0]
     last = np.concatenate([first[1:], [mesh.n]]) - 1

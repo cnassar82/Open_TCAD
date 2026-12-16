@@ -109,6 +109,102 @@ quit
     assert np.abs(err).max() < 0.08, err
 
 
+def _sheet(s, m, species="boron", material="silicon"):
+    nz = s.shape[1]
+    out = np.zeros(s.shape[0])
+    v = m.fields[species] * m.h
+    sel = m.mat == material
+    np.add.at(out, m.col[sel] // nz, v[sel])
+    return out * 1e-4
+
+
+def _gate(tilt):
+    """0.1 um poly gate on 5 nm oxide, uniform x grid (mirror symmetric about x = 1)."""
+    s = Stack(np.linspace(0, 2, 201), [0, 0.1], 2.0)
+    s.deposit("oxide", 0.005)
+    s.deposit("poly", 0.2)
+    s.etch_dry("poly", 1.0, where=(np.abs(s.xc - 1.0) > 0.05)[:, None])
+    m = ColumnMesh(s, BG, h_if=0.0005)
+    implant(m, "boron", 1e13, 40, tilt=tilt, **QUIET)
+    return s, m
+
+
+def test_negative_tilt_mirrors_positive():
+    """angle=-7 is the mirror image of angle=+7 (audit P0.6.1: the sign was dropped)."""
+    sp, mp = _gate(7.0)
+    sn, mn = _gate(-7.0)
+    a, b = _sheet(sp, mp), _sheet(sn, mn)
+    assert np.abs(a - b[::-1]).max() < 1e-6 * a.max()
+    assert np.abs(a - b).max() > 0.05 * a.max()             # and they do differ
+
+
+def test_narrow_gate_keeps_far_field_dose():
+    """Dose blurred out of a narrow gate into gas is not rescaled into the far-field
+    silicon (audit P0.6.3: global rescaling gave +2.4 %)."""
+    s, m = _gate(0.0)
+    far = np.abs(s.xc - 1.0) > 0.5
+    assert abs(_sheet(s, m)[far].mean() / 1e13 - 1) < 3e-3
+
+
+def test_no_surface_spike_at_silicon_step():
+    """Lateral straggle out of the high side of a 0.1 um silicon step must not pile into
+    the top cell of the low side (audit P0.6.2: it was 3x the cell below)."""
+    s = Stack(np.linspace(0, 2, 201), [0, 0.1], 2.0)
+    s.etch_dry("silicon", 0.1, where=(s.xc > 1.0)[:, None])
+    m = ColumnMesh(s, BG, h_if=0.0005)
+    implant(m, "boron", 1e13, 40, **QUIET)
+    nz = s.shape[1]
+    for ix in range(100, 106):
+        sel = np.nonzero((m.col == ix * nz) & (m.mat == "silicon"))[0]
+        c = m.fields["boron"][sel]
+        assert c[0] < 1.1 * c[3], (ix, c[:4])
+    d = window_dose(m) / 1e13
+    assert 0.99 < d <= 1.0 + 1e-9, d                        # a little leaves into the gas
+
+
+def test_tilted_ray_crosses_thin_fin():
+    """A 45 deg ray clipping a 20 nm wide poly fin re-enters the silicon behind it with
+    its equivalent depth (audit P0.6.5: it stopped at the side wall: a dark shadow)."""
+    s = Stack(np.linspace(0, 2, 401), [0, 0.1], 2.0)
+    s.deposit("poly", 0.3)
+    s.etch_dry("poly", 1.0, where=(np.abs(s.xc - 1.0) > 0.01)[:, None])
+    m = ColumnMesh(s, BG, h_if=0.0005)
+    implant(m, "boron", 1e13, 10, tilt=45, **QUIET)
+    d = _sheet(s, m) / 1e13
+    shadow = (s.xc > 1.1) & (s.xc < 1.29)
+    assert 0.3 < d[shadow].min() and d[shadow].max() < 0.95, d[shadow]
+    assert abs(d[s.xc > 1.5].mean() - 1) < 1e-3
+
+
+def test_dual_pearson_lateral_tail_per_component():
+    """Behind a screen oxide part of a dual-Pearson implant is dechanneled: under a mask
+    edge the sheet dose is f Phi(x / s_chan) + (1 - f) Phi(x / s_amorph), each component
+    blurred with its own lateral straggle (audit P0.6.4: all with one sigma, the tail 0.1 um
+    under the mask was half the expected)."""
+    import math
+    from scipy.special import erfc
+    from process3d.implant import dechannel_survival, dual_lookup, moments
+    s = Stack(np.linspace(0, 1.0, 201), [0, 0.05], 2.0)
+    s.deposit("oxide", 0.03)
+    s.deposit("photoresist", 1.5)
+    s.etch_dry("photoresist", 2.0, where=(s.xc > 0.5)[:, None])
+    m = ColumnMesh(s, [(0, 0.002), (1.0, 0.01), (2, 0.1)])
+    implant(m, "boron", 1e13, 40, model="dualpearson", **QUIET)
+    sel = m.mat == "silicon"
+    sh = np.zeros(s.shape[0])
+    np.add.at(sh, m.col[sel] // s.shape[1], (m.fields["boron"] * m.h)[sel])
+    sh /= sh[-20:].mean()
+    c, _ = dual_lookup("B", 40, 1e13, 0, 0)
+    f = dechannel_survival("boron", 40, 0, [("oxide", 0.03), ("silicon", 1.0)])
+    s_c = moments("boron", "silicon", 40, 0, dual_comp=c[0])[4]
+    s_a = moments("boron", "silicon", 40, 0)[4]
+    assert 0.1 < f < 0.9 and abs(s_c / s_a - 1) > 0.1
+    for ix in (80, 90, 95, 105):                       # 0.1 um under the mask .. open side
+        phi = lambda sg: 0.5 * erfc(-(s.xc[ix] - 0.5) / (math.sqrt(2) * sg))
+        want = f * phi(s_c) + (1 - f) * phi(s_a)
+        assert abs(sh[ix] / want - 1) < 0.05, (s.xc[ix], sh[ix], want)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

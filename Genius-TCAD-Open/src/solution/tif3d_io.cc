@@ -119,9 +119,12 @@ void TIF3DIO::read (const std::string& filename)
 
     // fill tets
     const std::vector<TIF3D::Tet_t>  & tif_tets  = tif3d_reader.tif_tets();
+    std::vector<Elem *> tet_elems;
+    tet_elems.reserve(tif_tets.size());
     for(unsigned int n=0; n<tif_tets.size(); ++n)
     {
       Elem* elem = mesh.add_elem(Elem::build(TET4).release());
+      tet_elems.push_back(elem);
 
       const TIF3D::Tet_t & tet =  tif_tets[n];
       // tet elem node
@@ -162,11 +165,28 @@ void TIF3DIO::read (const std::string& filename)
       prism_elems.push_back(elem);
     }
 
-    if( !prism_elems.empty() )
+    if( !prism_elems.empty() || !tet_elems.empty() )
     {
       // Find all element neighbors so outer Neumann faces and region interfaces
-      // are discovered automatically even when TIF3D only lists electrode faces.
+      // are discovered automatically even when TIF3D only lists electrode faces
+      // (prism, tet and mixed prism/tet meshes).
       mesh.find_neighbors();
+
+      for(unsigned int n=0; n<tet_elems.size(); ++n)
+      {
+        Elem* elem = tet_elems[n];
+        for(unsigned int s=0; s<4; ++s)
+        {
+          TIF3D::Face_t f;
+          f.point1 = elem->get_node(elem->side_node(s, 0))->id();
+          f.point2 = elem->get_node(elem->side_node(s, 1))->id();
+          f.point3 = elem->get_node(elem->side_node(s, 2))->id();
+          if( face_table.find(f) != face_table.end() ) continue;   // labeled in the tet loop
+          const Elem * nb = elem->neighbor(s);
+          if( nb == NULL || nb->subdomain_id() != elem->subdomain_id() )
+            mesh.boundary_info->add_side(elem, s, -1);
+        }
+      }
 
       for(unsigned int n=0; n<prism_elems.size(); ++n)
       {

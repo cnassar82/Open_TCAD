@@ -23,6 +23,8 @@ SPECIES = ("boron", "phosphorus", "arsenic", "antimony", "interst", "vacancy", "
 
 def _mat(word: str):
     w = word.lower().lstrip("/")
+    if len(w) < 2:
+        return None                 # a one-letter word names no material
     if w in ("gas", "ambient"):
         return "gas"
     if w.startswith("oxyn"):
@@ -76,8 +78,9 @@ class Models:
         if "ss.clear" in flags:
             self.ss[species] = []
         if "ss.temp" in params and "ss.conc" in params:
-            self.ss.setdefault(species, []).append((float(params["ss.temp"]) + 273.0,
-                                                    float(params["ss.conc"])))
+            T_ss = float(params["ss.temp"]) + 273.0
+            tab = [e for e in self.ss.get(species, []) if abs(e[0] - T_ss) > 1e-9]
+            self.ss[species] = tab + [(T_ss, float(params["ss.conc"]))]   # redefinition replaces
         vals = _floats(params)
         mat = next((m for kind, m in mats if kind == "mat"), None)
         other = next((m for kind, m in mats if kind == "other"), None)
@@ -106,6 +109,18 @@ class Models:
                 terms[power] = d
         return terms, p.get("fi", None)
 
+    def diff_terms_iv(self, species, material, T):
+        """({power: D_I}, {power: D_V}) cm^2/s: the interstitial and vacancy parts of every
+        charge state kept apart (OED scales them by C_I/C_I* and C_V/C_V*)."""
+        p = self.bulk.get((species, material), {})
+        out = ({}, {})
+        for name, power in (("x", 0), ("m", 1), ("mm", 2), ("p", -1), ("pp", -2)):
+            for side, kind in enumerate(("i", "v")):
+                d0 = p.get(f"d{kind}{name}.0", 0.0)
+                if d0:
+                    out[side][power] = d0 * math.exp(-p.get(f"d{kind}{name}.e", 0.0) / (KB * T))
+        return out
+
     def interstitial_fraction(self, species, material, T):
         """Fraction of the diffusivity through interstitials (Fi, else the I/V split)."""
         p = self.bulk.get((species, material), {})
@@ -127,18 +142,19 @@ class Models:
         """(m, h) for flux a->b = h (C_a - C_b / m), as SUPREM's Ptboundary.
 
         A card `species A /B Seg.0=..` sets Seg(B, A); Seg(A, B) is its inverse; Trn is
-        symmetric. Returns (None, 0) when no data (no transport)."""
-        if (species, b, a) in self.pair and "seg.0" in self.pair[(species, b, a)]:
-            q = self.pair[(species, b, a)]
-            m = q["seg.0"] * math.exp(-q.get("seg.e", 0.0) / (KB * T))
-            trn = q.get("trn.0", 0.0) * math.exp(-q.get("trn.e", 0.0) / (KB * T))
-        elif (species, a, b) in self.pair and "seg.0" in self.pair[(species, a, b)]:
-            q = self.pair[(species, a, b)]
-            s = q["seg.0"] * math.exp(-q.get("seg.e", 0.0) / (KB * T))
+        symmetric. Seg and Trn are looked up independently in either card order, so a
+        deck that sets Trn on `/A B` keeps the Seg of `A /B`. Returns (None, 0) when no
+        data (no transport)."""
+        ba, ab = self.pair.get((species, b, a), {}), self.pair.get((species, a, b), {})
+        if "seg.0" in ba:
+            m = ba["seg.0"] * math.exp(-ba.get("seg.e", 0.0) / (KB * T))
+        elif "seg.0" in ab:
+            s = ab["seg.0"] * math.exp(-ab.get("seg.e", 0.0) / (KB * T))
             m = 1.0 / s if s > 0 else 0.0
-            trn = q.get("trn.0", 0.0) * math.exp(-q.get("trn.e", 0.0) / (KB * T))
         else:
             return None, 0.0
+        q = ba if "trn.0" in ba else ab
+        trn = q.get("trn.0", 0.0) * math.exp(-q.get("trn.e", 0.0) / (KB * T))
         if not m > 0:
             return None, 0.0
         return m, math.sqrt(m) * trn
@@ -219,7 +235,10 @@ class Models:
         orient_eff = 111 if material == "poly" else orient
         fac = by_orient.get(orient_eff, {}).get("ori.fac", 1.0) / by_orient.get(111, {}).get("ori.fac", 1.0)
         BA *= fac
-        thin = by_orient.get(orient_eff, {})
+        # thin-oxide parameters: orientation-independent cards, then the orientation's
+        # (poly uses <111>)
+        thin = {k: v for k, v in gen.items() if k.startswith("thinox")}
+        thin.update(by_orient.get(orient_eff, {}))
         C = thin.get("thinox.0", 0.0) * math.exp(-thin.get("thinox.e", 0.0) / (KB * T)) if not wet else 0.0
         L = thin.get("thinox.l", 1.0)
         return B / 60.0, BA / 60.0, C / 60.0, L

@@ -139,7 +139,9 @@ def grow(stack: Stack, dx: np.ndarray, ks: np.ndarray):
 def slab_keeper(follow):
     """transfer(old, new) for the moving-interface remap: a following semiconductor layer
     that is not the substrate drops a slab at its bottom; put its dose back into the
-    layer's bottom cell (the substrate instead takes bulk inflow during the substep)."""
+    layer's bottom cell (the substrate instead takes bulk inflow during the substep). In a
+    column where the layer is used up (a thin poly gate or SOI film oxidised through), the
+    dose goes to the bottom cell of the oxide that replaced it (the layer above)."""
     def transfer(old: ColumnMesh, new: ColumnMesh):
         ncol = new.stack.shape[0] * new.stack.shape[1]
         for L, layer in enumerate(new.stack.layers):
@@ -147,17 +149,31 @@ def slab_keeper(follow):
                 continue
             olds = [k for k, ol in enumerate(old.stack.layers) if ol.uids & layer.uids]
             osel = np.isin(old.layer, olds)
-            nsel = new.layer == L
-            if not nsel.any():
+            if not osel.any():
                 continue
-            bottom = np.zeros(new.n, bool)
+            nsel = new.layer == L
+            # receiving cell per column: the layer's bottom cell, else (layer gone) the
+            # lowest cell above it
+            target = np.full(ncol, -1)
             idx = np.nonzero(nsel)[0]
-            last = np.r_[new.col[idx][1:] != new.col[idx][:-1], True]
-            bottom[idx[last]] = True
+            if idx.size:
+                last = np.r_[new.col[idx][1:] != new.col[idx][:-1], True]
+                target[new.col[idx[last]]] = idx[last]
+            above = np.nonzero(new.layer > L)[0]
+            if above.size:
+                # cells are top first in a column: the last cell above L is the lowest
+                last = np.r_[new.col[above][1:] != new.col[above][:-1], True]
+                cols = new.col[above[last]]
+                free = target[cols] < 0
+                target[cols[free]] = above[last][free]
             for name, f in new.fields.items():
+                if name not in DONORS and name not in ACCEPTORS:
+                    continue      # e.g. the stored active state: not a dose to keep
                 lost = (np.bincount(old.col[osel], (old.fields[name] * old.h)[osel], ncol)
                         - np.bincount(new.col[nsel], (f * new.h)[nsel], ncol))
-                f[bottom] += np.maximum(lost[new.col[bottom]], 0.0) / new.h[bottom]
+                ok = (target >= 0) & (lost > 0)
+                t = target[ok]
+                np.add.at(f, t, lost[ok] / new.h[t])
     return transfer
 
 
@@ -198,7 +214,7 @@ def moving_interface(mesh: ColumnMesh, v_ox, seg, species):
             m, h = seg(name, mat)
             if m is not None:
                 meff = np.where(sel, (vs + h) / (vo + h / m), meff)
-        out[name] = [(top, top - 1, meff * vo * area[mesh.col[top]], area[mesh.col[top]])]
+        out[name] = [(top, top - 1, meff * vo * area[mesh.col[top]], area[mesh.col[top]], vs)]
     return out
 
 
@@ -215,7 +231,15 @@ def spread_grown(mesh: ColumnMesh, top_n, grown, species, before):
     for name in species:
         f = mesh.fields[name]
         gain = np.bincount(mesh.col[ok], (f[ok] - before[name][ok]) * mesh.h[ok], ncol)
-        f[ok] = before[name][ok] + gain[mesh.col[ok]] * w[ok] / wsum[mesh.col[ok]] / mesh.h[ok]
+        new = before[name][ok] + gain[mesh.col[ok]] * w[ok] / wsum[mesh.col[ok]] / mesh.h[ok]
+        if (new < 0).any():
+            # a net loss larger than a cell's old content: take it from the slice in
+            # proportion to the content instead (stays >= 0 and conservative)
+            old_c = np.bincount(mesh.col[ok], before[name][ok] * mesh.h[ok], ncol)
+            scale = np.where(old_c > 0, np.maximum(old_c + gain, 0.0) / np.maximum(old_c, 1e-300), 0.0)
+            bad = np.bincount(mesh.col[ok], new < 0, ncol) > 0
+            new = np.where(bad[mesh.col[ok]], before[name][ok] * scale[mesh.col[ok]], new)
+        f[ok] = new
 
 
 # ---------------------------------------------------------------- OED
@@ -243,7 +267,7 @@ def supersaturation(mesh: ColumnMesh, models: Models, T, v_ox, v_max, *, block=0
     ks_ox = models.pair_value("interst", "silicon", "oxide", "ksurf", T) * 1e4   # um/s
     krat = models.pair_value("interst", "silicon", "oxide", "krat", T)
     kpow = models.pair_value("interst", "silicon", "oxide", "kpow", T, 1.0)
-    if DI <= 0:
+    if DI <= 0 or Cs <= 0:
         return np.zeros(mesh.n)
     # silicon top/bottom per column (first / last silicon cell) and what lies on top
     col = mesh.col
@@ -260,12 +284,23 @@ def supersaturation(mesh: ColumnMesh, models: Models, T, v_ox, v_max, *, block=0
     above = first - 1
     ok = (above >= 0) & (col[np.maximum(above, 0)] == col[first])
     under_ox[col[first[ok]]] = mesh.mat[above[ok]] == "oxide"
-    # coarse grid: lateral blocks (uniform over the window), depth bins
+    # coarse grid: lateral blocks of whole columns, at least `block` wide (every block
+    # holds a column: no empty block cuts the lateral conduction on a coarse grid), depth
+    # bins
     def blocks(e):
-        nb = max(1, int(round((e[-1] - e[0]) / block)))
-        edges = np.linspace(e[0], e[-1], nb + 1)
-        cen = 0.5 * (e[1:] + e[:-1])
-        return np.clip(np.searchsorted(edges, cen) - 1, 0, nb - 1), np.diff(edges), nb
+        w = np.diff(e)
+        ids = np.zeros(len(w), np.int64)
+        b, acc = 0, 0.0
+        for i, wi in enumerate(w):
+            if acc >= block - 1e-12:
+                b, acc = b + 1, 0.0
+            ids[i] = b
+            acc += wi
+        if b > 0 and acc < 0.5 * block:          # a narrow last block joins its neighbour
+            ids[ids == b] = b - 1
+            b -= 1
+        nb = b + 1
+        return ids, np.bincount(ids, w, nb), nb
     bxi, wx, nbx = blocks(st.xe)
     bzi, wz, nbz = blocks(st.ze)
     bcol = (bxi[:, None] * nbz + bzi[None, :]).ravel()                  # column -> block
@@ -326,8 +361,11 @@ def supersaturation(mesh: ColumnMesh, models: Models, T, v_ox, v_max, *, block=0
     dead = np.repeat(~live, nd)
     diag[dead] = 1.0
     rhs[dead] = 0.0
-    A = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
-                      shape=(N, N)) + sp.diags(diag)
+    if vals:
+        A = sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
+                          shape=(N, N)) + sp.diags(diag)
+    else:                                   # one block, one bin: no conduction terms
+        A = sp.diags(diag)
     sc = spsolve(A.tocsc(), rhs).reshape(nb, nd)
     # back to the dopant cells: linear in depth within the cell's block
     out = np.zeros(mesh.n)
@@ -340,17 +378,6 @@ def supersaturation(mesh: ColumnMesh, models: Models, T, v_ox, v_max, *, block=0
     b_ = bcol[col[cells]]
     out[cells] = (1 - w) * sc[b_, k] + w * sc[b_, k1]
     return np.maximum(out, 0.0)
-
-
-def oed_factors(mesh, models, T, s):
-    out = {}
-    for sp_ in mesh.fields:
-        if sp_ not in DONORS and sp_ not in ACCEPTORS:
-            continue
-        fi = models.interstitial_fraction(sp_, "silicon", T)
-        f = np.where(mesh.mat == "silicon", fi * (1 + s) + (1 - fi) / (1 + s), 1.0)
-        out[sp_] = f
-    return out
 
 
 # ------------------------------------------------------------------ driver
@@ -368,7 +395,9 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         u, k_lin = oxidant(stack, ks, x, semi_top, opened, B,
                            lambda m: BA if m == "silicon" else BA_poly, stiff)
         dg = np.where(ks >= 0, k_lin * u, 0.0)                    # oxide growth rate, um/s
-        thin = np.where((ks >= 0) & (u > 0), C * np.exp(-x / L), 0.0)
+        # thin-oxide regime (Massoud): a surface reaction too, so it needs oxidant at the
+        # interface; u ~ 1 on open thin oxide, u ~ 0 under a mask (no growth there)
+        thin = np.where(ks >= 0, u * C * np.exp(-x / L), 0.0)
         rate = dg + thin
         # substep: no column's growth rate may change by much (x doubles at most)
         rmax = float(rate.max())
@@ -381,7 +410,10 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         # oxidant solve: rate = B / (2x + A_eff)), plus the exact thin-oxide integral
         # (x + d)^2 + A_eff (x + d) = x^2 + A_eff x + B dt with 2x + A_eff = B / dg, in the
         # cancellation-free form (dg -> 0 gives d -> dg dt)
-        d_dg = 2.0 * dg * dt / (1.0 + np.sqrt(1.0 + 4.0 * dg * dg * dt / B))
+        if B > 0:
+            d_dg = 2.0 * dg * dt / (1.0 + np.sqrt(1.0 + 4.0 * dg * dg * dt / B))
+        else:
+            d_dg = dg * dt                   # no parabolic limit (B = 0: reaction only)
         dx = d_dg + np.where(thin > 0, L * np.log1p(thin * dt / L), 0.0)
         rate = dx / dt
         new = stack.copy()
@@ -399,11 +431,16 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
         state.stack = new
         species = [n_ for n_ in state.mesh.fields if n_ in DONORS or n_ in ACCEPTORS]
         before = {n_: state.mesh.fields[n_].copy() for n_ in species}
-        enh = None
+        s = None
         if oed:
-            s = supersaturation(state.mesh, models, Tm, rate, BA + C)
-            enh = oed_factors(state.mesh, models, Tm, s)
+            # interstitials are injected only where the silicon itself oxidises: a column
+            # whose oxidising layer is poly (gate re-oxidation) injects into the poly, not
+            # into the channel under the gate oxide (that interface only recombines)
+            ks_si = np.array([[stack.layers[k].material == "silicon" if k >= 0 else False
+                               for k in row] for row in ks])
+            s = supersaturation(state.mesh, models, Tm, np.where(ks_si, rate, 0.0), BA + C)
         diffuser = Diffuser(state.mesh, models, log=log)
+        diffuser.supersat = s           # OED: I and V parts of D per charge state
         diffuser.last_dt = last_dt
         diffuser.sinks = moving_interface(state.mesh, dx / dt, seg, species)
         up = next(iter(diffuser.sinks.get(species[0], [])), None) if species else None
@@ -414,7 +451,7 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
             watch = np.ones(state.mesh.n, bool)
             watch[up[1]] = False
             diffuser.watch = watch
-        diffuser.anneal(lambda tt: T_of_t(t + tt), dt, enhance_fn=(lambda *_: enh) if enh else None)
+        diffuser.anneal(lambda tt: T_of_t(t + tt), dt)
         spread_grown(state.mesh, semi_top_new, dx, species, before)
         last_dt = diffuser.last_dt
         t += dt
