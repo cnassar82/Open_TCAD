@@ -98,7 +98,8 @@ function completer(vocabulary) {
  * options: doc, firstLine (number of the first line), onChange(text), onSave(text) (Ctrl+S),
  *          onDone(text) (Ctrl+Enter), onCancel() (Escape), vocabulary {command: [{name, detail}]},
  *          placeholder, readOnly, minHeight, maxHeight
- * Gives {view, text(), set(text), focus(), insert(text), setVocabulary(v), destroy()}.
+ * Gives {view, text(), set(text), focus(), insert(text), selection(), replaceRange(from, to, text),
+ *        setFirstLine(n), setVocabulary(v), destroy()}.
  */
 export function createEditor(parent, options = {}) {
   let vocabulary = options.vocabulary || null;
@@ -146,6 +147,25 @@ export function createEditor(parent, options = {}) {
       const prefix = atStart || at === 0 ? "" : "\n";
       const block = prefix + text.replace(/\n?$/, atStart ? "\n" : "");
       view.dispatch({ changes: { from: at, insert: block }, selection: { anchor: at + block.length }, scrollIntoView: true });
+      view.focus();
+    },
+    // the selected text (the word at the cursor when nothing is selected), and its range
+    selection() {
+      const { state } = view;
+      let { from, to } = state.selection.main;
+      if (from === to) {
+        const line = state.doc.lineAt(from);
+        const re = /[-+.\w]+/g;
+        let m;
+        while ((m = re.exec(line.text))) {
+          const a = line.from + m.index, b = a + m[0].length;
+          if (a <= from && from <= b) { from = a; to = b; break; }
+        }
+      }
+      return { from, to, text: state.sliceDoc(from, to) };
+    },
+    replaceRange(from, to, text) {
+      view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true });
       view.focus();
     },
     setFirstLine(n) { view.dispatch({ effects: gutter.reconfigure(lineNumbers({ formatNumber: (k) => String(k + n - 1) })) }); },

@@ -77,7 +77,46 @@ window.addEventListener("keydown", (e) => {
   } else if (p instanceof Structure2DPane && e.key === "m") p.set({ mesh: !p.st.mesh }, true);
 });
 
-// start-up: ?open=path, or ?pane=spec (a popped-out pane)
+// Compare structures (wafers of a DOE): the first opens as a structure with a vertical cut through
+// its middle, and the profile of that cut draws the same line through the others.
+// spec: {items: [{path, label}], fields?: [...]}
+async function showCompare(spec) {
+  const items = (spec.items || []).filter((it) => it && typeof it.path === "string");
+  if (!items.length) return;
+  const [first, ...rest] = items;
+  const pane = await ws.openPath(first.path);
+  if (!pane || !(pane instanceof Structure2DPane) || !(await pane.ready)) return;
+  pane.setTitle(first.label ? `${first.label} · ${pane.doc.title}` : pane.doc.title, "2D");
+  const prof = pane.openProfile(pane._cut1Line(), true);
+  if (!prof) return;
+  prof.label = first.label || null;
+  if (Array.isArray(spec.fields) && spec.fields.length) prof.fields = spec.fields;
+  await prof.addCompare(rest);
+  prof.refreshInspector();
+}
+
+// Embedded in another page of this server (the Wafer Fab's docked viewer): no file list, not the
+// main window, and commands by postMessage from the same origin:
+//   {type: "open", paths: [...], replace}   {type: "compare", items: [...], fields, replace}
+const embedded = params.get("embed") === "1";
+if (embedded) document.body.classList.add("no-side", "embedded");
+window.addEventListener("message", async (e) => {
+  if (e.origin !== location.origin || !e.data || typeof e.data !== "object") return;
+  const m = e.data;
+  if (m.replace && ["open", "compare"].includes(m.type)) for (const p of [...ws.panes]) ws.close(p);
+  if (m.type === "open" && Array.isArray(m.paths)) {
+    for (const path of m.paths) if (typeof path === "string") await ws.openPath(path);
+  } else if (m.type === "compare") {
+    await showCompare(m);
+  } else if (m.type === "theme" && ["dark", "light"].includes(m.theme)) {
+    setTheme(m.theme);
+  } else if (m.type === "inspector") {
+    document.body.classList.toggle("no-insp", !m.show);
+    ws.layout();
+  }
+});
+
+// start-up: ?open=path, ?compare={items}, or ?pane=spec (a popped-out pane)
 (async () => {
   if (params.get("pane")) {
     try {
@@ -89,12 +128,15 @@ window.addEventListener("keydown", (e) => {
   let view = null;
   try { view = params.get("view") ? JSON.parse(params.get("view")) : null; } catch (e) { view = null; }
   for (const path of params.getAll("open")) await ws.openPath(path, view);
+  if (params.get("compare")) {
+    try { await showCompare(JSON.parse(params.get("compare"))); } catch (e) { toast("Could not compare: " + e.message, "error"); }
+  }
 })();
 
 // The main window checks in every 2 s: it keeps the server alive, receives files other programs
 // ask to show (so a launch opens them here, not in a new browser window) and notices a restarted
 // server (its documents are gone: reload and reopen the files that were open).
-const isMain = !params.get("pane");
+const isMain = !params.get("pane") && !embedded;
 let instance = null;
 let pinging = false;                    // a slow answer never stacks a second request
 const ping = () => {

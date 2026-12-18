@@ -27,7 +27,7 @@ export class Structure2DPane extends Pane {
       onTool: (kind, d) => this._tool(kind, d),
     });
     this.view.setTool(this.st.tool);
-    this.load(spec.view);
+    this.ready = this.load(spec.view);      // resolves true once the structure is shown
   }
 
   spec() {
@@ -198,6 +198,7 @@ export class Structure2DPane extends Pane {
       pane.short = `P${this.profiles.length}`;
     }
     this.apply();
+    return pane;
   }
 
   unlinkProfile(pane) {

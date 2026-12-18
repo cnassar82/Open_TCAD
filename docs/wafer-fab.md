@@ -1,6 +1,6 @@
 # Wafer Fab (preview)
 
-The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits the design, shows the split tree and runs the wafers.
+The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits the design, shows the split tree, runs the wafers and compares them in a docked Viewer.
 
 Open it from the repository root, optionally with a deck:
 
@@ -47,9 +47,13 @@ Point at a cell to see its tools: **✎** edits its cards, **+** adds a step bel
 The deck says what may vary: `{{name=default}}` factor values (type them in a cell, or use **Mark factor** in the Workbench) and cell variants. The **DOE** panel chooses what this experiment uses:
 
 - **Devices** of a mask deck (cells and cuts of `layout/devices.json`).
-- **Factors**: the levels of each factor, separated by commas or spaces. An empty field keeps the default.
+- **Factors**: the levels of each factor, separated by commas or spaces. An empty field keeps the default. **⋯** fills in levels from a range, evenly spaced or (log) evenly spaced in decades: `1e13` to `1e15` with 3 levels gives `1e13, 1e14, 1e15`.
 - **Cell variants**: the variants a cell's wafers get. **Bypass a cell in some wafers** adds a choice between the cell *as written* and *skip*.
 - **Pruned wafers**: select a node and click **Prune these wafers** to leave its combinations out.
+
+Clicking a split badge on a recipe card (such as `dose ×3`) shows its setting in the DOE panel.
+
+**Making things vary.** In a cell editor or **Deck file**, put the cursor on a number (or select it) and click **{{ }} Factor**: the value becomes `{{name=value}}` and appears under Factors. **⑂** on a recipe card adds a variant, another way to do that cell's step. The variant editor starts from a copy of what the cell runs now. The cell's lines become the first variant (`base` by default), the new one is written commented out, and the DOE then compares both. Click a variant's name on the card to edit it, delete it, or make it the one a plain run of the deck uses (**Use in plain runs**). Deleting the second-to-last variant gives a plain cell back.
 
 Every combination of the choices is a wafer. **Save design** writes the design beside the deck as `<deck>.fab.json` (`process.fab.json`) and leaves the deck unchanged.
 
@@ -83,6 +87,12 @@ Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoo
 
 **Status.** Node dots are grey (pending), amber (queued), blue (running), green (finished) or red (failed). **Workers** (DOE panel, default 2) sets how many runs go at once. Keep it at or below your CPU cores. A failed run marks its unfinished nodes failed, and the node panel shows the end of its log. Nodes that finished before the failure stay finished.
 
-**Results.** Click a finished node: **Open the structure after this cell in the Viewer** opens it in a Viewer tab, and the node panel lists the files of the run that produced it, such as the deck's own `structure outfile=` saves.
+**Results.** Click a finished node: **Show the structure** opens it in the docked Viewer below the recipe (↗ beside it opens a Viewer tab instead). The node panel lists the files of the run that produced it, such as the deck's own `structure outfile=` saves; click one to show it in the dock, or Ctrl+click it for a tab. **▤ Viewer** in the top bar shows or hides the dock, drag its top edge to resize it, ⚙ shows the Viewer's settings panel, and ↗ opens what the dock shows in a Viewer tab.
+
+## Comparing wafers
+
+Ctrl+click nodes in the wafer flow to pick them (they get an orange ring), or use **Pick this node** in the node panel. **Compare** opens the first picked structure in the dock with a vertical cut through its middle, and the profile of that cut draws the same line through every other picked structure, one colour per wafer. **Compare all at this cell** does the same for every node of the selected node's row. Wafers that have not run are left out. Each wafer is named by its numbers and the choices that tell it from the others, for example `W4 dose=2e13 anneal skip`.
+
+In the profile, the cut moves through all the structures at once. The **depth from the silicon surface** axis lines up wafers whose films differ. **Save CSV** writes one block of rows per structure. The same comparison works in the Viewer on its own: in a profile's **Compare structures** section, **Add structure…** adds any 2D structure file.
 
 The server keeps running while wafers run, even with no Wafer Fab window open. Stopping the server stops its runs.

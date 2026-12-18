@@ -58,6 +58,7 @@ export class Pane {
   inspector() { return h("div", { class: "empty" }, "No settings"); }
   refreshInspector() { if (this.ws.active === this) this.ws.showInspector(this); }
   spec() { return null; }
+  extraDocs() { return []; }      // server documents this pane shows besides its own (compared structures)
   destroy() {}
   status(msg) { this.ws.status(msg); }
   loading(on, msg = "Loading…") {
@@ -132,6 +133,7 @@ export class Workspace {
     pane.el.remove();
     this.panes = this.panes.filter((p) => p !== pane);
     if (!keepDoc) this.releaseDoc(pane.doc);
+    for (const d of pane.extraDocs()) this.releaseDoc(d);
     if (this.maxed === pane) this.maxed = null;
     if (this.active === pane) this.activate(this.panes[this.panes.length - 1] || null);
     if (!this.panes.length) this.status("");
@@ -142,14 +144,16 @@ export class Workspace {
   // documents the panes of this window show (the server keeps them while any window does)
   docIds() {
     const ids = new Set();
-    for (const p of this.panes) if (p.doc && p.doc.id) { ids.add(p.doc.id); if (p.doc.parent) ids.add(p.doc.parent); }
+    for (const p of this.panes) {
+      for (const d of [p.doc, ...p.extraDocs()]) if (d && d.id) { ids.add(d.id); if (d.parent) ids.add(d.parent); }
+    }
     return [...ids];
   }
 
   // close a server document once no pane here uses it (nor a cut of it); then its parent likewise
   releaseDoc(doc) {
     if (!doc || !doc.id) return;
-    const used = (id) => this.panes.some((p) => p.doc && (p.doc.id === id || p.doc.parent === id));
+    const used = (id) => this.panes.some((p) => [p.doc, ...p.extraDocs()].some((d) => d && (d.id === id || d.parent === id)));
     if (used(doc.id)) return;
     api.post("close", { id: doc.id, win: WINDOW_ID }).catch(() => {});
     if (doc.parent && !used(doc.parent)) api.post("close", { id: doc.parent, win: WINDOW_ID }).catch(() => {});

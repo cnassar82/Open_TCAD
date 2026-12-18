@@ -19,7 +19,8 @@
   <div class="spacer"></div>
   <span id="wafer-count" class="badge"></span>
   <span id="offline" title="The viewer server is not answering">server stopped</span>
-  <a class="icon-link" href="/" target="_blank" title="Open the Viewer in a new tab">Viewer ↗</a>
+  <button class="icon" id="dock-toggle" title="Show / hide the docked Viewer">▤ Viewer</button>
+  <a class="icon-link" href="/" target="_blank" title="Open the Viewer in a new tab">↗</a>
   <button class="icon" id="theme" title="Light / dark">◐</button>
   <button class="icon" id="toggle-insp" title="Show / hide the DOE panel">⚙</button>
 </header>
@@ -41,6 +42,16 @@
     <div id="flow"><svg id="tree"></svg></div>
   </div>
   <div id="deck-pane"><div id="deck-bar"></div><div id="deck-editor"></div></div>
+  <div id="dock" hidden>
+    <div id="dock-resize" title="Drag to resize"></div>
+    <div id="dock-head"><span class="fab-head-label">Viewer</span> <span id="dock-title" class="muted"></span>
+      <span class="spacer"></span>
+      <button class="icon" id="dock-insp" title="Show / hide the Viewer's settings panel">⚙</button>
+      <button class="icon" id="dock-tab" title="Open what the dock shows in a Viewer tab">↗</button>
+      <button class="icon" id="dock-close" title="Close the docked Viewer">✕</button>
+    </div>
+    <iframe id="dock-frame" title="Docked Viewer"></iframe>
+  </div>
 </main>
 <aside id="inspector"><div id="inspector-body"></div></aside>
 <footer id="status"><span id="status-text"></span></footer>

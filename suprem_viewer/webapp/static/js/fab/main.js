@@ -7,7 +7,9 @@ import * as api from "../api.js";
 import { section, row, toggle, button, buttons, note, kv, table } from "../ui.js";
 import { renderRecipe, addMenu } from "./recipe.js";
 import { TreeView } from "./tree.js";
+import { SERIES_COLOURS as SERIES } from "../chart.js";
 import { openWizard } from "./wizard.js";
+import { openVariant } from "./variant.js";
 
 const $ = (id) => document.getElementById(id);
 const WINDOW_ID = Math.random().toString(36).slice(2, 12);
@@ -27,6 +29,7 @@ const state = {
   base: null,
   editing: null,       // id of the cell whose cards are in the editor
   view: "cells",       // or "deck": the whole file in one editor
+  marked: new Set(),   // ids of the nodes picked for comparison
 };
 const deckDirty = () => state.path && state.text !== state.savedText;
 let cellEditor = null, editorHost = null, deckEditor = null, vocabulary = null;
@@ -43,7 +46,9 @@ async function editorLib() {
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem("otv.theme", t);
+  themeToDock?.(t);
 }
+let themeToDock = null;     // set once the docked Viewer exists (below)
 setTheme(localStorage.getItem("otv.theme") || "dark");
 $("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 $("toggle-insp").addEventListener("click", () => { document.body.classList.toggle("no-insp"); layout(); });
@@ -63,7 +68,18 @@ const status = (text) => { $("status-text").textContent = text; };
 
 // ---- views
 const treeView = new TreeView($("tree"), $("flow"), {
-  onSelect: (node) => {
+  onSelect: (node, e) => {
+    if (node && e && (e.ctrlKey || e.metaKey || e.shiftKey)) {      // pick wafers to compare
+      toggleMark(node.id);
+      state.selectedNode = node.id;
+      state.selectedCell = node.cell;
+      state.tab = "node";
+      loadNodeInfo();
+      treeView.select(state.selectedNode);
+      renderRecipeNow();
+      renderInspector();
+      return;
+    }
     state.selectedNode = node ? node.id : null;
     state.nodeInfo = null;
     if (node) { state.selectedCell = node.cell; state.tab = "node"; loadNodeInfo(); }
@@ -196,6 +212,7 @@ const preview = debounce(async () => {
     const t = await api.post("fab/tree", { path: state.path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
     state.tree = t;
     if (state.selectedNode && !t.nodes.some((n) => n.id === state.selectedNode)) state.selectedNode = null;
+    for (const id of [...state.marked]) if (!t.nodes.some((n) => n.id === id)) state.marked.delete(id);
     treeView.selected = state.selectedNode;
     renderAll();
   } catch (e) {
@@ -228,6 +245,58 @@ function levelsInput(name, def) {
   return input;
 }
 
+// levels from a range: count values from..to, evenly spaced or (log) evenly spaced in log10
+function sweepLevels(from, to, count, log) {
+  const n = Math.round(count);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || !(n >= 2 && n <= 50)) throw new Error("Enter from, to and 2 to 50 levels.");
+  if (log && (from <= 0 || to <= 0)) throw new Error("A log sweep needs positive from and to.");
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    out.push(log ? from * Math.pow(to / from, t) : from + (to - from) * t);
+  }
+  return out.map(levelText);
+}
+function levelText(v) {
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a >= 1e4 || a < 1e-3) {
+    const [m, e] = v.toExponential(3).split("e");
+    return `${String(Number(m))}e${Number(e)}`;
+  }
+  return String(Number(v.toPrecision(4)));
+}
+
+function sweepBox(name, def) {
+  const box = h("div", { class: "sweep" });
+  const num = (v, ph) => { const i = h("input", { type: "text", class: "num", placeholder: ph }); i.value = v; return i; };
+  const from = num(def, "from"), to = num("", "to"), count = num("3", "levels");
+  const log = h("input", { type: "checkbox" });
+  log.checked = /e/i.test(def);
+  box.append(from, h("span", { class: "muted" }, "to"), to, count, h("label", { class: "muted small" }, log, " log"),
+    button("Set", () => {
+      try {
+        state.design.factors[name] = sweepLevels(Number(from.value), Number(to.value), Number(count.value), log.checked);
+        changed();
+      } catch (e) { toast(e.message, "error"); }
+    }, { small: true }));
+  return box;
+}
+
+function focusDimension(key) {
+  state.tab = "doe";
+  document.body.classList.remove("no-insp");
+  renderInspector();
+  layout();
+  const el = [...document.querySelectorAll("#inspector [data-dim]")].find((x) => x.dataset.dim === key);
+  if (!el) return;
+  el.scrollIntoView({ block: "center" });
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
+  el.querySelector("input")?.focus();
+}
+
 function choiceChips(cell) {
   const names = [...(cell.variants.length ? cell.variants : ["on"]), "skip"];
   const chosen = new Set(state.design.cells[cell.id] || []);
@@ -245,7 +314,7 @@ function doePanel() {
   if (t.problems.length) out.push(section("Problems", [h("div", { class: "problems" }, t.problems.map((p) => h("div", {}, p)))]));
   if (t.masked) {
     const chosen = new Set(d.devices.length ? d.devices : (t.design.devices || []));
-    out.push(section("Devices (mask sets)", [
+    out.push(section("Devices (mask sets)", [h("span", { "data-dim": "device" }),
       t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle(name, chosen.has(name), (v) => {
         const cur = new Set(d.devices.length ? d.devices : (t.design.devices || []));
         v ? cur.add(name) : cur.delete(name);
@@ -257,7 +326,13 @@ function doePanel() {
   }
   const factors = Object.entries(t.flow.factors);
   out.push(section("Factors", factors.length
-    ? factors.map(([name, def]) => row(name, levelsInput(name, def)))
+    ? factors.map(([name, def]) => {
+      const sweep = h("div", { hidden: true }, sweepBox(name, def));
+      return h("div", { "data-dim": name },
+        row(name, h("div", { class: "levels-row" }, levelsInput(name, def), h("button", { class: "icon", title: "Levels from a range (linear or log)",
+          onclick: () => { sweep.hidden = !sweep.hidden; } }, "⋯"))),
+        sweep);
+    })
     : [note("The flow has no factors. To sweep a value, write it as {{name=default}} in a cell (✎), for example dose={{dose=1e13}}.")]));
   const variantCells = t.flow.cells.filter((c) => c.variants.length || (d.cells[c.id] || []).length);
   const skipSel = h("select", {}, h("option", { value: "" }, "Bypass a cell in some wafers…"),
@@ -268,8 +343,8 @@ function doePanel() {
     changed();
   });
   out.push(section("Cell variants", [
-    ...variantCells.map((c) => h("div", {}, h("div", { class: "note" }, `${c.index + 1}. ${c.title}`), choiceChips(c))),
-    variantCells.length ? null : note("No cell has variants. Variants are written in the flow (#%% variant name=...)."),
+    ...variantCells.map((c) => h("div", { "data-dim": "cell:" + c.id }, h("div", { class: "note" }, `${c.index + 1}. ${c.title}`), choiceChips(c))),
+    variantCells.length ? null : note("No cell has variants. Add one with ⑂ on a cell: another way to do its step."),
     skipSel,
   ]));
   out.push(section(`Pruned wafers (${d.prune.length})`, d.prune.length
@@ -295,7 +370,7 @@ function doePanel() {
 }
 
 // ---- editing the deck: cell operations on the page's text (fab/edit), saved on request (fab/save)
-const STRUCTURAL = new Set(["insert", "move", "off", "on", "rename"]);
+const STRUCTURAL = new Set(["insert", "move", "off", "on", "rename", "variant-add", "variant-edit", "variant-choose", "variant-delete"]);
 const cellOf = (id) => state.tree?.flow.cells.find((c) => c.id === id);
 const cellBody = (id) => cellOf(id)?.body ?? "";
 
@@ -323,6 +398,24 @@ const editActions = {
     applyEdit(op, args);
   },
   open: (id) => openCellEditor(id),
+  variant: async (cell, name) => {
+    if (state.editing) { toast("Apply or cancel the cell you are editing first."); return; }
+    const { createEditor } = await editorLib();
+    openVariant({ cell, name, createEditor, vocabulary, act: async (op, args) => {
+      const r = await applyEdit(op, args);
+      // a new variant joins the DOE beside what the cell ran so far (unless the design chose already)
+      if (r && op === "variant-add" && !state.design.cells[cell.id]) {
+        const now = r.tree.flow.cells.find((c) => c.id === cell.id);
+        if (now && now.active_variant) {
+          state.design.cells[cell.id] = [now.active_variant, args.name];
+          changed();
+          toast(`The DOE now compares ${now.active_variant} and ${args.name} at cell ${now.index + 1} (Save design to keep it).`, "info", 6000);
+        }
+      }
+      return r;
+    } });
+  },
+  dimension: (key) => focusDimension(key),
   remove: (cell) => {
     if (state.editing) { toast("Apply or cancel the cell you are editing first."); return; }
     if (confirm(`Delete cell ${cell.index + 1}, “${cell.title}”? (Nothing is written until you save the deck.)`)) applyEdit("delete", { cell: cell.id });
@@ -339,6 +432,27 @@ const editActions = {
       onInsert: (text, title) => applyEdit("insert", { at, title, body: text + "\n" }) });
   },
 };
+
+// turn the selected value (or the number at the cursor) into a DOE factor {{name=value}}
+const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+function factorButton(target) {
+  const b = h("button", { title: "Make the selected value a DOE factor, {{name=value}}, so the DOE can sweep it" }, "{{ }} Factor");
+  b.addEventListener("click", () => {
+    const ed = target();
+    if (!ed) return;
+    const sel = ed.selection();
+    const value = sel.text.trim();
+    if (!NUMBER.test(value)) { toast("Select a number in the cards (or put the cursor on it), then click Factor.", "error", 6000); return; }
+    const line = ed.view.state.doc.lineAt(sel.from);
+    const before = line.text.slice(0, sel.from - line.from);
+    const guess = (/([A-Za-z][\w.]*)\s*=\s*$/.exec(before)?.[1] || "value").replace(/\W/g, "_");
+    const name = prompt(`Factor name for ${value}`, guess);
+    if (name === null) return;
+    if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(name.trim())) { toast("A factor name is letters, digits and underscores.", "error"); return; }
+    ed.replaceRange(sel.from, sel.to, `{{${name.trim()}=${value}}}`);
+  });
+  return b;
+}
 
 function wizardButton(target) {
   const b = h("button", { title: "Write cards with a process wizard, at the cursor" }, "Wizard ▾");
@@ -370,6 +484,7 @@ async function openCellEditor(id) {
     h("div", { class: "cell-edit-bar" },
       h("label", {}, "Title ", title),
       h("span", { class: "spacer" }),
+      factorButton(() => cellEditor),
       wizardButton(() => cellEditor),
       h("button", { title: "Close without changing the cell (Esc)", onclick: () => closeCellEditor(true) }, "Cancel"),
       h("button", { class: "primary", title: "Put the cards into the deck (Ctrl+Enter); Save deck writes the file", onclick: apply }, "Apply")));
@@ -425,7 +540,7 @@ async function setView(view) {
   if (view === "deck") {
     const { createEditor } = await editorLib();
     if (!deckEditor) {
-      $("deck-bar").replaceChildren(wizardButton(() => deckEditor),
+      $("deck-bar").replaceChildren(wizardButton(() => deckEditor), factorButton(() => deckEditor),
         h("span", { class: "muted" }, "Ctrl+S saves · Ctrl+F finds · Ctrl+Space completes"));
       deckEditor = createEditor($("deck-editor"), { doc: state.text, vocabulary, height: "100%", onSave: () => saveDeck(),
         onChange: (text) => { state.text = text; renderStatusOnly(); updateFromDeck(); } });
@@ -442,6 +557,130 @@ function renderStatusOnly() {
   $("save-deck").classList.toggle("primary", !!deckDirty());
 }
 for (const b of document.querySelectorAll("#view-switch button")) b.addEventListener("click", () => setView(b.dataset.view));
+
+// ---- the docked Viewer: an embedded Viewer page (?embed=1) that takes commands by postMessage
+const dock = {
+  frame: null, ready: false, queue: [], last: null,
+  show(on = true) {
+    $("dock").hidden = !on;
+    $("dock-toggle").classList.toggle("on", on);
+    if (on && !this.frame) {
+      this.frame = $("dock-frame");
+      this.frame.addEventListener("load", () => { this.ready = true; for (const m of this.queue.splice(0)) this.frame.contentWindow.postMessage(m, location.origin); });
+      this.frame.src = "/?embed=1";
+      this.post({ type: "theme", theme: document.documentElement.dataset.theme });
+      this.post({ type: "inspector", show: localStorage.getItem("fab.dockInsp") !== "0" });
+    }
+    layout();
+  },
+  post(m) {
+    if (this.ready) this.frame.contentWindow.postMessage(m, location.origin);
+    else this.queue.push(m);
+  },
+  // show files, or a comparison, in the dock (replacing what it showed)
+  open(paths, title) {
+    this.last = { type: "open", paths };
+    this.show(true);
+    this.post({ type: "open", paths, replace: true });
+    $("dock-title").textContent = title || paths.map(basename).join(", ");
+  },
+  compare(items, title) {
+    this.last = { type: "compare", items };
+    this.show(true);
+    this.post({ type: "compare", items, replace: true });
+    $("dock-title").textContent = title;
+  },
+  tabUrl() {
+    if (!this.last) return "/";
+    if (this.last.type === "compare") return "/?compare=" + encodeURIComponent(JSON.stringify({ items: this.last.items }));
+    return viewerLink(this.last.paths);
+  },
+};
+themeToDock = (t) => { if (dock.frame) dock.post({ type: "theme", theme: t }); };
+$("dock-toggle").addEventListener("click", () => dock.show($("dock").hidden));
+$("dock-close").addEventListener("click", () => dock.show(false));
+$("dock-tab").addEventListener("click", () => window.open(dock.tabUrl(), "_blank"));
+$("dock-insp").addEventListener("click", () => {
+  const show = localStorage.getItem("fab.dockInsp") === "0";
+  localStorage.setItem("fab.dockInsp", show ? "1" : "0");
+  dock.post({ type: "inspector", show });
+});
+(() => {                       // drag the top edge to resize; the height is kept
+  const saved = Number(localStorage.getItem("fab.dockHeight"));
+  if (saved > 100) $("dock").style.height = saved + "px";
+  let start = null;
+  $("dock-resize").addEventListener("pointerdown", (e) => {
+    start = { y: e.clientY, h: $("dock").offsetHeight };
+    $("dock-resize").setPointerCapture(e.pointerId);
+    document.body.classList.add("dock-drag");
+  });
+  $("dock-resize").addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const hgt = Math.max(140, Math.min(window.innerHeight - 160, start.h + start.y - e.clientY));
+    $("dock").style.height = hgt + "px";
+  });
+  $("dock-resize").addEventListener("pointerup", () => {
+    if (!start) return;
+    start = null;
+    document.body.classList.remove("dock-drag");
+    localStorage.setItem("fab.dockHeight", String($("dock").offsetHeight));
+    layout();
+  });
+})();
+
+// ---- comparing wafers: nodes picked with Ctrl+click (or every wafer of a cell)
+function toggleMark(id) {
+  state.marked.has(id) ? state.marked.delete(id) : state.marked.add(id);
+  treeView.marked = state.marked;
+  treeView.draw();
+}
+
+// a short name for each node: its wafers, and the DOE choices that tell it from the others
+function compareLabels(nodes) {
+  const keys = [...new Set(nodes.flatMap((n) => Object.keys(n.common)))];
+  const differ = keys.filter((k) => new Set(nodes.map((n) => n.common[k])).size > 1);
+  return nodes.map((n) => {
+    const parts = differ.filter((k) => n.common[k] !== undefined)
+      .map((k) => (k.startsWith("cell:") ? `${k.slice(5)} ${n.common[k]}` : `${k}=${n.common[k]}`));
+    return `W${n.label}` + (parts.length ? " " + parts.join(" ") : "");
+  });
+}
+
+async function compareNodes(nodes) {
+  const infos = await Promise.all(nodes.map((n) => api.post("fab/node", { path: state.path, key: n.key }).catch(() => null)));
+  const ok = nodes.map((n, i) => ({ n, path: infos[i]?.checkpoint })).filter((x) => x.path);
+  const missing = nodes.length - ok.length;
+  if (ok.length < 2) {
+    toast(`Comparing needs at least two wafers that have run${missing ? ` (${missing} of these have not)` : ""}.`, "error", 6000);
+    return;
+  }
+  const labels = compareLabels(ok.map((x) => x.n));
+  const cell = state.tree.flow.cells[ok[0].n.row];
+  dock.compare(ok.map((x, i) => ({ path: x.path, label: labels[i] })),
+    `${ok.length} wafers after ${cell.index + 1}. ${cell.title}` + (missing ? ` (${missing} not run yet, left out)` : ""));
+}
+
+function compareSection(n) {
+  const t = state.tree;
+  const marked = t.nodes.filter((x) => state.marked.has(x.id));
+  const sameRow = t.nodes.filter((x) => x.row === n.row);
+  const labels = compareLabels(marked);
+  return section("Compare wafers", [
+    marked.length ? h("div", { class: "compare-pick" }, marked.map((x, i) => h("div", {},
+      h("span", { class: "swatch-dot", style: { background: SERIES[i % SERIES.length] } }),
+      h("span", {}, `${labels[i]} · cell ${x.row + 1}`),
+      h("button", { class: "icon", title: "Leave out", onclick: () => { toggleMark(x.id); renderInspector(); } }, "✕")))) : null,
+    buttons(
+      button(state.marked.has(n.id) ? "Unpick this node" : "Pick this node", () => { toggleMark(n.id); renderInspector(); },
+        { title: "Or Ctrl+click nodes in the wafer flow" }),
+      marked.length >= 2 ? button(`Compare ${marked.length}`, () => compareNodes(marked), { primary: true,
+        title: "Cut every picked structure along the same line in the docked Viewer" }) : null,
+      marked.length ? button("Clear", () => { state.marked.clear(); treeView.marked = state.marked; treeView.draw(); renderInspector(); }) : null),
+    sameRow.length > 1 ? buttons(button(`Compare all ${sameRow.length} at this cell`, () => compareNodes(sameRow),
+      { title: "Every node of this row of the wafer flow" })) : null,
+    note("Ctrl+click nodes to pick them. The docked Viewer cuts each picked structure along the same line, one colour per wafer."),
+  ]);
+}
 
 // ---- running wafers
 async function startRun(mode, extra = {}) {
@@ -533,6 +772,7 @@ function nodePanel() {
         }, { title: "Leave these wafers out of the DOE (Save design to keep it)" })),
     ]),
     resultSection(n),
+    compareSection(n),
     dims.length ? section("Wafer choices", [table(["#", ...dims], wafers.map((w) => [w.number, ...dims.map((k) => w.choice[k])]))]) : null,
   ];
 }
@@ -543,15 +783,19 @@ function resultSection(n) {
   const parts = [h("div", {}, "Status: ", h("span", { class: "status-" + st }, st))];
   if (info?.error) parts.push(h("div", { class: "problems" }, info.error));
   if (info?.checkpoint) {
-    parts.push(h("a", { class: "open-link", href: viewerLink([info.checkpoint]), target: "_blank", title: info.checkpoint },
-      "Open the structure after this cell in the Viewer ↗"));
+    const cell = state.tree.flow.cells[n.row];
+    parts.push(buttons(
+      button("Show the structure", () => dock.open([info.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title}`),
+        { primary: true, title: "In the docked Viewer: " + info.checkpoint }),
+      h("a", { class: "icon-link", href: viewerLink([info.checkpoint]), target: "_blank", title: "In a Viewer tab" }, "↗")));
   } else if (st === "pending") {
     parts.push(note("Not run yet. Run wafers, or Run to this node."));
   }
   if (info?.files?.length) {
     parts.push(h("div", { class: "note" }, "Files of the run that produced it:"),
       h("div", { class: "files" }, info.files.map((f) => VIEWABLE.test(f.name)
-        ? h("a", { href: viewerLink([f.path]), target: "_blank", title: f.path }, f.name)
+        ? h("a", { href: viewerLink([f.path]), target: "_blank", title: f.path + "\n(Ctrl+click: in a Viewer tab)",
+          onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); dock.open([f.path], f.name); } }, f.name)
         : h("span", { class: "muted", title: f.path }, f.name))));
   }
   if (info?.log_tail) parts.push(h("div", { class: "note" }, "Log (end):"), h("pre", { class: "log" }, info.log_tail));

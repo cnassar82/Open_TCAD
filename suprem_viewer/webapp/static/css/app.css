@@ -165,3 +165,14 @@ body.offline #offline { display: inline; }
 
 .pane-strip { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
 .pane-strip .slider { flex: 1; max-width: 520px; }
+
+/* profile pane: structures compared along one line */
+.compare-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.compare-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.compare-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swatch-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+
+/* embedded in the Wafer Fab's dock: the fab page has the controls */
+body.embedded { grid-template-rows: 0 minmax(0, 1fr) 22px; grid-template-columns: 0 minmax(0, 1fr) 270px; }
+body.embedded.no-insp { grid-template-columns: 0 minmax(0, 1fr) 0; }
+body.embedded #top { display: none; }

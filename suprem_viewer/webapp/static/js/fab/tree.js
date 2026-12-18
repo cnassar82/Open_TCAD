@@ -21,6 +21,7 @@ export class TreeView {
     this.tree = null;
     this.rows = [];
     this.selected = null;
+    this.marked = new Set();    // nodes picked for comparison (Ctrl+click)
     this._pan();
   }
 
@@ -102,7 +103,8 @@ export class TreeView {
       const w = Math.max(36, n.label.length * 7 + 24);
       const key = n.id + ":" + n.row;
       const g = el("g", {
-        class: "node" + (n.passthrough ? " pass" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : ""),
+        class: "node" + (n.passthrough ? " pass" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
+          + (this.marked.has(n.id) ? " mark" : ""),
         transform: `translate(${p.x - w / 2},${p.y - NODE_H / 2})`,
       });
       const tip = `Wafers ${n.label} · ${tree.flow.cells[n.row].title}\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "");
@@ -110,7 +112,7 @@ export class TreeView {
       g.append(el("rect", { width: w, height: NODE_H, rx: 11 }));
       g.append(el("circle", { class: "dot st-" + n.status, cx: 11, cy: NODE_H / 2, r: 4 }));
       g.append(el("text", { x: 20, y: NODE_H / 2 + 4 }, n.label));
-      g.addEventListener("click", (e) => { e.stopPropagation(); this.onSelect(n); });
+      g.addEventListener("click", (e) => { e.stopPropagation(); this.onSelect(n, e); });
       nodes.append(g);
     }
   }

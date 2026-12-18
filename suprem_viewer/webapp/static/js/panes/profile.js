@@ -17,6 +17,9 @@ export class ProfilePane extends Pane {
     this.opts = { log: true, abs: false, samples: 500, xaxis: "distance", depth: false, bands: true, ...(spec.opts || {}) };
     this.overlays = spec.overlays || [];   // {label, x, y} reference data
     this.shift = spec.shift || 0;
+    // other structures drawn along the same line (wafers of a DOE): {path, label, doc, data, regions, error}
+    this.label = spec.label || null;
+    this.compare = (spec.compare || []).filter((c) => c && typeof c.path === "string" && c.path).map((c) => ({ path: c.path, label: c.label || basename(c.path), doc: null, data: null }));
     // position strip above the plot (also in the side panel): the cut moves with it
     this.strip = h("div", { class: "pane-strip" });
     this.chartEl = h("div", { class: "chart-host" });
@@ -26,7 +29,45 @@ export class ProfilePane extends Pane {
   }
 
   spec() {
-    return { kind: "profile", doc: this.doc, line: this.line, fields: this.fields, opts: this.opts, overlays: this.overlays, shift: this.shift };
+    return { kind: "profile", doc: this.doc, line: this.line, fields: this.fields, opts: this.opts, overlays: this.overlays, shift: this.shift,
+      label: this.label, compare: this.compare.map((c) => ({ path: c.path, label: c.label })) };
+  }
+
+  extraDocs() { return this.compare.map((c) => c.doc).filter(Boolean); }
+
+  // add structures to compare (the same line through each); paths already shown are skipped
+  async addCompare(items) {
+    const have = new Set([this.doc.path, ...this.compare.map((c) => c.path)]);
+    for (const it of items) {
+      if (!it || typeof it.path !== "string" || !it.path || have.has(it.path)) continue;
+      have.add(it.path);
+      this.compare.push({ path: it.path, label: it.label || basename(it.path), doc: null, data: null });
+    }
+    await this.fetch();
+  }
+
+  removeCompare(i) {
+    const [c] = this.compare.splice(i, 1);
+    if (c && c.doc) this.ws.releaseDoc(c.doc);
+    this.ws.updateDocs();
+    this.fetch();
+  }
+
+  // the profile of one compared structure (opened on first use; a 3D file cannot be compared)
+  async _compareProfile(c, L) {
+    try {
+      if (!c.doc) {
+        const info = await api.post("open", { path: c.path });
+        if (info.kind !== "2d") throw new Error("only 2D structures can be compared along a line");
+        c.doc = info;
+        this.ws.updateDocs();
+      }
+      c.data = await api.post("profile", { id: c.doc.id, fields: this.fields, ...L, samples: this.opts.samples });
+      c.error = null;
+    } catch (e) {
+      c.data = null;
+      c.error = e.message;
+    }
   }
 
   setLine(line) {
@@ -38,7 +79,10 @@ export class ProfilePane extends Pane {
     const token = (this._fetchToken = (this._fetchToken || 0) + 1);
     try {
       const L = { ...this.line };
-      const data = await api.post("profile", { id: this.doc.id, fields: this.fields, ...L, samples: this.opts.samples });
+      const [data] = await Promise.all([
+        api.post("profile", { id: this.doc.id, fields: this.fields, ...L, samples: this.opts.samples }),
+        ...this.compare.map((c) => this._compareProfile(c, L)),
+      ]);
       if (token !== this._fetchToken || this._destroyed) return;   // a newer position is on its way (slider)
       if (!this.regions) {
         const { header } = await api.bin("scene", { id: this.doc.id });
@@ -48,7 +92,9 @@ export class ProfilePane extends Pane {
       }
       this.data = data;
       const tag = this.short ? `${this.short} · ` : "";
-      this.setTitle(`${tag}${this.doc.title}  (${fmt(L.x0, 4)}, ${fmt(L.y0, 4)}) → (${fmt(L.x1, 4)}, ${fmt(L.y1, 4)})`, "profile");
+      const vs = this.compare.length ? ` vs ${this.compare.length} more` : "";
+      this.setTitle(`${tag}${this.label || this.doc.title}${vs}  (${fmt(L.x0, 4)}, ${fmt(L.y0, 4)}) → (${fmt(L.x1, 4)}, ${fmt(L.y1, 4)})`,
+        this.compare.length ? "compare" : "profile");
       this.draw();
       if (!keepInspector) { this.refreshInspector(); this._buildStrip(); }
       else this._syncStrip();
@@ -143,8 +189,7 @@ export class ProfilePane extends Pane {
     ]);
   }
 
-  _x() {
-    const d = this.data;
+  _x(d = this.data) {
     const ax = this._axis();
     if (this.opts.xaxis === "x" && ax !== "v") return d.x;      // never a constant coordinate
     if (this.opts.xaxis === "y" && ax !== "h") return d.y;
@@ -158,10 +203,32 @@ export class ProfilePane extends Pane {
     return this.opts.abs ? Math.abs(v) : v;
   }
 
+  // several structures: one colour per structure, one dash per field (NetDoping: p-type dotted)
+  _compareSeries() {
+    const DASH = [null, [7, 4], [2, 3], [10, 3, 2, 3]];
+    const sets = [{ label: this.label || this.doc.title, data: this.data }, ...this.compare.filter((c) => c.data)];
+    const series = [];
+    sets.forEach((set, si) => {
+      const xs = this._x(set.data), colour = SERIES_COLOURS[si % SERIES_COLOURS.length];
+      this.fields.filter((f) => set.data.series[f]).forEach((f, fi) => {
+        const name = this.fields.length > 1 ? `${set.label} · ${f}` : set.label;
+        const raw = set.data.series[f];
+        if (this.opts.log && f === "NetDoping") {
+          series.push({ label: name + " (n)", colour, dash: DASH[fi % DASH.length], x: xs, y: raw.map((v) => (v !== null && v > 0 ? v : NaN)), format: (v) => fmt(v, 5) });
+          series.push({ label: name + " (p)", colour, dash: [1, 3], x: xs, y: raw.map((v) => (v !== null && v < 0 ? -v : NaN)), format: (v) => fmt(v, 5) });
+        } else {
+          series.push({ label: name, colour, dash: DASH[fi % DASH.length], x: xs, y: raw.map((v) => this._y(v)), format: (v) => fmt(v, 5) });
+        }
+      });
+    });
+    return series.filter((q) => q.y.some((v) => Number.isFinite(v)));     // no empty legend entries
+  }
+
   draw() {
     const d = this.data;
     if (!d || !this.regions) return;
     const xs = this._x();
+    if (this.compare.length) return this._drawCompare();
     const shown = this.fields.filter((f) => d.series[f]);     // a field just added arrives with the next fetch
     const series = shown.map((f, i) => ({
       label: f, colour: SERIES_COLOURS[i % SERIES_COLOURS.length], x: xs, y: d.series[f].map((v) => this._y(v)),
@@ -197,6 +264,42 @@ export class ProfilePane extends Pane {
     this.chart.set({ series, bands, xFixed: [lo, hi], xlog: false, ylog: this.opts.log, xlabel: xl, ylabel: (this.opts.abs && !this.opts.log ? `|${yl}|` : yl) + (this.fields.every((f) => /cm-3|Doping|Donor|Acceptor|Boron|Phosph|Arsenic|Antimony/i.test(f)) ? " (cm⁻³)" : "") });
   }
 
+  _drawCompare() {
+    const series = this._compareSeries();
+    this.overlays.forEach((o, i) => {
+      series.push({ label: o.label, colour: ["#111", "#b43a62", "#2f7d32", "#7a4fb5", "#c77700", "#00838f"][i % 6], marker: true,
+        x: o.x.map((v) => (v === null ? NaN : v + this.shift)), y: o.y.map((v) => this._y(v)) });
+    });
+    let lo = Infinity, hi = -Infinity;
+    for (const s of series) for (const v of s.x) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const xl = this.opts.xaxis === "distance" ? (this.opts.depth ? "depth below the silicon surface (µm)" : "distance (µm)") : `${this.opts.xaxis} (µm)`;
+    const yl = this.fields.length === 1 ? this.fields[0] : "value";
+    // no material bands: the structures' layers differ along the line
+    this.chart.set({ series, bands: [], xFixed: [lo, hi], xlog: false, ylog: this.opts.log, xlabel: xl,
+      ylabel: (this.opts.abs && !this.opts.log ? `|${yl}|` : yl) + (this.fields.every((f) => /cm-3|Doping|Donor|Acceptor|Boron|Phosph|Arsenic|Antimony/i.test(f)) ? " (cm⁻³)" : "") });
+  }
+
+  async pickCompare() {
+    const path = await pickFile({ title: "Structure to compare along this line", start: this.doc.path, filter: (e) => e.type === "structure" });
+    if (path) this.addCompare([{ path }]);
+  }
+
+  _compareSection() {
+    const items = [{ label: this.label || this.doc.title, path: this.doc.path, main: true }, ...this.compare];
+    return section("Compare structures", [
+      h("div", { class: "compare-list" }, items.map((c, i) => h("div", { class: "compare-item", title: c.path },
+        h("span", { class: "swatch-dot", style: { background: SERIES_COLOURS[i % SERIES_COLOURS.length] } }),
+        h("span", { class: "compare-label" }, c.label),
+        c.error ? h("span", { class: "muted small", title: c.error }, " (not shown)") : null,
+        c.main ? h("span", { class: "muted small" }, " (this structure)")
+          : h("button", { class: "icon", title: "Stop comparing", onclick: () => this.removeCompare(i - 1) }, "✕")))),
+      buttons(button("Add structure…", () => this.pickCompare(), { small: true })),
+      note(this.compare.length
+        ? "Each structure is cut along the same line. Use depth from the silicon surface to line up wafers whose films differ."
+        : "Draw the same cut through other structures (wafers of a DOE) in this plot."),
+    ]);
+  }
+
   inspector() {
     const fields = (this.allFields || []).map((f) => f.name);
     const out = [];
@@ -218,6 +321,7 @@ export class ProfilePane extends Pane {
       buttons(button("Reset zoom", () => this.chart.resetView(), { small: true })),
     ]));
     out.splice(0, 0, this._positionSection());
+    out.splice(1, 0, this._compareSection());
     const L = this.line;
     out.push(section("Line", [
       row("from", number(L.x0, (v) => { L.x0 = v; this.fetch(); this._redrawSource(); }), number(L.y0, (v) => { L.y0 = v; this.fetch(); this._redrawSource(); })),
@@ -253,6 +357,15 @@ export class ProfilePane extends Pane {
   saveCsv() {
     const d = this.data;
     if (!d || !this.regions) return toast("Nothing to save yet", "error");
+    if (this.compare.length) {        // long format: one block of rows per structure
+      const fields = this.fields;
+      const rows = [["structure", "path", "distance_um", "x_um", "y_um", ...fields]];
+      for (const set of [{ label: this.label || this.doc.title, path: this.doc.path, data: d }, ...this.compare.filter((c) => c.data)]) {
+        set.data.distance.forEach((v, i) => rows.push([set.label, set.path, v, set.data.x[i], set.data.y[i],
+          ...fields.map((f) => (set.data.series[f] ? set.data.series[f][i] : ""))]));
+      }
+      return download("profiles.csv", new Blob([csv(rows)], { type: "text/csv" }));
+    }
     const fields = this.fields.filter((f) => d.series[f]);
     const head = ["distance_um", "x_um", "y_um", "material", ...fields];
     const rows = d.distance.map((v, i) => [v, d.x[i], d.y[i], (this.regions.find((r) => r.id === d.region[i]) || {}).material || "",

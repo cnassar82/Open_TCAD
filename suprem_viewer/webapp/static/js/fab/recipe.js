@@ -69,9 +69,9 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
       const where = d.row === cell.index ? "" : `\nSet in cell ${d.row + 1}; the decks first differ here.`;
       badges.push(idle(d)
         ? h("span", { class: "badge", title: `${d.levels.join(", ")}: these levels give the same deck, so they do not split the wafers.` }, `${DIM_LABEL[d.kind](d)} ×${d.levels.length} · no split`)
-        : h("span", { class: "badge split", title: `${d.levels.length} levels: ${d.levels.join(", ")}${where}` }, `${DIM_LABEL[d.kind](d)} ×${d.levels.length}`));
+        : h("span", { class: "badge split" + (edit ? " link" : ""), title: `${d.levels.length} levels: ${d.levels.join(", ")}${where}` + (edit ? "\nClick to set them in the DOE panel" : ""),
+          onclick: edit ? (e) => { e.stopPropagation(); edit.dimension(d.key); } : null }, `${DIM_LABEL[d.kind](d)} ×${d.levels.length}`));
     }
-    if (cell.variants.length) badges.push(h("span", { class: "badge", title: `Variants: ${cell.variants.join(", ")} (active: ${cell.active_variant})` }, `⑂ ${cell.variants.length}`));
     if (cell.checkpoint) badges.push(h("span", { class: "badge ckpt", title: "Checkpoint this cell saves" }, cell.checkpoint));
     if (cell.problems.length) badges.push(h("span", { class: "badge warn", title: cell.problems.join("\n") }, "!"));
     const factors = cell.factors.length ? h("span", {}, "factors: ", cell.factors.join(", ")) : null;
@@ -91,6 +91,7 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
         edit ? h("span", { class: "cell-tools", onclick: (e) => e.stopPropagation() },
           h("button", { class: "icon", title: "Edit the cards of this cell", disabled: editing === cell.id || busy, onclick: () => edit.open(cell.id) }, "✎"),
           h("button", { class: "icon", title: "Add a step below this cell", onclick: (e) => addMenu(e.currentTarget, (op) => edit.add(cell.index + 1, op)) }, "+"),
+          h("button", { class: "icon", title: "Add a variant: another way to do this step, for the DOE to choose", disabled: cell.off || busy, onclick: () => edit.variant(cell, null) }, "⑂"),
           h("button", { class: "icon", title: "Move up", disabled: cell.index === 0, onclick: () => edit.op("move", { cell: cell.id, to: cell.index - 1 }) }, "↑"),
           h("button", { class: "icon", title: "Move down", disabled: cell.index === cells.length - 1, onclick: () => edit.op("move", { cell: cell.id, to: cell.index + 1 }) }, "↓"),
           h("button", { class: "icon" + (cell.off ? " on" : ""), title: cell.off ? "Turn this cell on again" : "Turn this cell off (its lines are commented out with #%>)", onclick: () => edit.op(cell.off ? "on" : "off", { cell: cell.id }) }, "⊘"),
@@ -98,7 +99,13 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
       h("div", { class: "cell-meta" },
         h("span", {}, `${cell.id} · lines ${cell.first}–${cell.last}`),
         commands ? h("span", {}, commands) : h("span", {}, "no process step"),
-        factors, cell.off ? h("span", {}, "off") : null),
+        factors, cell.off ? h("span", {}, "off") : null,
+        cell.variants.length ? h("span", { class: "variant-chips", onclick: (e) => e.stopPropagation() }, "variants:",
+          cell.variants.map((v) => h(edit ? "button" : "span", {
+            class: "chip-v" + (v === cell.active_variant ? " active" : ""),
+            title: (v === cell.active_variant ? "Used by a plain run of the deck. " : "") + (edit ? "Click to edit" : ""),
+            onclick: edit && !cell.off ? () => edit.variant(cell, v) : null,
+          }, v))) : null),
       cell.problems.length ? h("div", { class: "cell-problems" }, cell.problems.map((p) => h("div", {}, p))) : null,
       editing === cell.id && editorHost ? editorHost : codeBlock(cell));
     if (editing === cell.id) el.classList.add("open", "editing");

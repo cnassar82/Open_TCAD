@@ -207,6 +207,42 @@ def test_cell_edits():
         raise AssertionError(f"{op} {args} did not fail")
 
 
+def test_variant_edits():
+    # a plain cell gets variants: its lines become `base`, the new one is commented out
+    text = fab_flow.add_variant(VARIANT_DECK, "imp", "low", "implant boron dose=5e12 energy=30\n")
+    imp = fab_flow.parse(text).cell("imp")
+    assert [v.name for v in imp.variants] == ["base", "low"] and imp.active_variant == "base" and not imp.problems
+    assert "#%> implant boron dose=5e12 energy=30" in text
+    flow = fab_flow.parse(text)
+    assert flow.variant_body(imp.variants[1]) == "implant boron dose=5e12 energy=30\n"
+    assert "\nimplant boron dose=5e12" in fab_flow.assemble(flow, {"imp": "low"})
+    # the plain run's variant can change; editing an inactive one keeps it commented out
+    chosen = fab_flow.choose_variant(text, "imp", "low")
+    assert fab_flow.parse(chosen).cell("imp").active_variant == "low"
+    assert fab_flow.choose_variant(chosen, "imp", "base") == text
+    edited = fab_flow.edit_variant(text, "imp", "low", "implant boron dose=6e12 energy=30")
+    assert "#%> implant boron dose=6e12 energy=30\n" in edited and not fab_flow.parse(edited).cell("imp").problems
+    # deleting down to one variant gives the plain cell back
+    assert fab_flow.delete_variant(text, "imp", "low") == VARIANT_DECK
+    back = fab_flow.delete_variant(chosen, "imp", "low")
+    assert fab_flow.parse(back).cell("imp").variants == [] and "\nimplant boron dose={{dose=1e13}}" in back
+    three = fab_flow.add_variant(VARIANT_DECK, "ox", "fast", "diffuse time=5 temp=1100 dryo2\n")
+    ox = fab_flow.parse(three).cell("ox")
+    assert [v.name for v in ox.variants] == ["dry", "wet", "fast"] and ox.active_variant == "dry" and not ox.problems
+    assert fab_flow.parse(fab_flow.delete_variant(three, "ox", "dry")).cell("ox").active_variant == "wet"
+    # a deck without markers gets them first, so the variants stay in their cell
+    plain = fab_flow.add_variant(DECK, "anneal", "hot", "diffuse time=10 temp=1050\nselect z=boron\nstructure outfile=anneal.str\n")
+    cells = fab_flow.parse(plain).cells
+    assert [c.id for c in cells] == ["initial", "pad", "implant", "anneal"]
+    assert [v.name for v in cells[-1].variants] == ["base", "hot"] and not cells[-1].problems
+    for bad in (("imp", "skip", "x"), ("imp", "on", "x"), ("imp", "2nd", "x"), ("ox", "wet", "x")):
+        try:
+            fab_flow.add_variant(VARIANT_DECK, bad[0], bad[1], bad[2])
+        except ValueError:
+            continue
+        raise AssertionError(f"variant {bad} was accepted")
+
+
 def test_wizard_cards():
     import process_cards
     from suprem_cards import catalog, key_file
@@ -456,6 +492,12 @@ def test_fab_api():
             assert edit["cell"] == "clean" and deck.read_text() == DECK
             assert [c["id"] for c in edit["tree"]["flow"]["cells"]][:2] == ["initial", "clean"]
             assert error("fab/edit", {"path": str(deck), "text": DECK, "op": "delete", "args": {"cell": "nope"}})[0] == 400
+            variant = call("fab/edit", {"path": str(deck), "text": DECK, "op": "variant-add",
+                                        "args": {"cell": "anneal", "name": "hot", "body": "diffuse time=10 temp=1050\n"}})
+            anneal = variant["tree"]["flow"]["cells"][-1]
+            assert anneal["variants"] == ["base", "hot"] and anneal["variant_bodies"]["hot"] == "diffuse time=10 temp=1050\n"
+            assert error("fab/edit", {"path": str(deck), "text": variant["text"], "op": "variant-add",
+                                      "args": {"cell": "anneal", "name": "skip", "body": ""}})[0] == 400
             saved = call("fab/save", {"path": str(deck), "text": edit["text"], "base": opened["base"]})
             assert deck.read_text() == edit["text"] and saved["base"] != opened["base"]
             code, message = error("fab/save", {"path": str(deck), "text": DECK, "base": opened["base"]})

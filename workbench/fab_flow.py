@@ -163,7 +163,13 @@ class Flow:
     def summary(self) -> dict:
         return {"explicit": self.explicit, "factors": self.factors, "problems": self.problems,
                 "cells": [{**cell.summary(), "text": self.cell_text(cell), "body": self.body(cell),
-                           "body_first": cell.start + cell.explicit + 1} for cell in self.cells]}
+                           "body_first": cell.start + cell.explicit + 1,
+                           "variant_bodies": {v.name: self.variant_body(v) for v in cell.variants}}
+                          for cell in self.cells]}
+
+    def variant_body(self, variant: Variant) -> str:
+        """A variant's lines as it runs when chosen (without the `#%> ` of an inactive variant)."""
+        return "".join(comment_in(line) for line in self.lines[variant.start + 1:variant.end])
 
 
 # ---- parsing
@@ -487,7 +493,110 @@ def set_off(text: str, cell_id: str, off: bool) -> str:
     return "".join(lines)
 
 
-EDITS = {"replace", "insert", "delete", "move", "rename", "off", "on", "explicit"}
+VARIANT_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _variant_name(name: str) -> str:
+    if not VARIANT_NAME.fullmatch(name or "") or name in {SKIP, AS_WRITTEN}:
+        raise ValueError("Give the variant a name of letters, digits and underscores "
+                         f"(`{SKIP}` and `{AS_WRITTEN}` are DOE choices).")
+    return name
+
+
+def _on_cell(text: str, cell_id: str) -> tuple[Flow, Cell]:
+    flow = _explicit(text, cell_id=cell_id)
+    cell = flow.cell(cell_id)
+    if cell.off:
+        raise ValueError(f"Cell `{cell_id}` is off. Turn it on to change its variants.")
+    if cell.problems and cell.variants:
+        raise ValueError(f"Fix cell `{cell_id}` first: {cell.problems[0]}")
+    return flow, cell
+
+
+def _variant_lines(name: str, body: str, active: bool) -> list[str]:
+    lines = [f"#%% variant name={name}\n"]
+    for line in _lines(body):
+        if MARKER.match(line.rstrip("\r\n")):
+            raise ValueError("A variant cannot hold `#%%` marker lines.")
+        lines.append(line if active or not line.strip() else comment_out(line))
+    return lines
+
+
+def add_variant(text: str, cell_id: str, name: str, body: str, *, current: str = "base") -> str:
+    """Add an inactive variant to a cell. A cell without variants first gets its lines as the
+    variant `current` (still the one a plain run uses)."""
+    flow, cell = _on_cell(text, cell_id)
+    name = _variant_name(name)
+    lines = list(flow.lines)
+    if not cell.variants:
+        current = _variant_name(current)
+        if current == name:
+            raise ValueError("The two variants need different names.")
+        start = cell.start + cell.explicit
+        lines[start:start] = [f"#%% variant name={current}\n"]
+        flow = parse("".join(lines))
+        cell = flow.cell(cell_id)
+        lines = list(flow.lines)
+    if name in {v.name for v in cell.variants}:
+        raise ValueError(f"Cell `{cell_id}` already has a variant `{name}`.")
+    end = cell.end
+    if end > 0 and lines[end - 1] and not lines[end - 1].endswith(("\n", "\r")):
+        lines[end - 1] += "\n"
+    lines[end:end] = _variant_lines(name, body, False)
+    return "".join(lines)
+
+
+def edit_variant(text: str, cell_id: str, name: str, body: str) -> str:
+    """Replace the lines of a variant (given as they run; an inactive one is written commented out)."""
+    flow, cell = _on_cell(text, cell_id)
+    variant = next((v for v in cell.variants if v.name == name), None)
+    if variant is None:
+        raise ValueError(f"Cell `{cell_id}` has no variant `{name}`.")
+    lines = list(flow.lines)
+    lines[variant.start:variant.end] = _variant_lines(name, body, variant.active)
+    return "".join(lines)
+
+
+def choose_variant(text: str, cell_id: str, name: str) -> str:
+    """Make a variant the one a plain run of the deck uses (the others are commented out)."""
+    flow, cell = _on_cell(text, cell_id)
+    if name not in {v.name for v in cell.variants}:
+        raise ValueError(f"Cell `{cell_id}` has no variant `{name}`.")
+    lines = list(flow.lines)
+    for variant in cell.variants:
+        if variant.active == (variant.name == name):
+            continue
+        for i in range(variant.start + 1, variant.end):
+            if lines[i].strip():
+                lines[i] = comment_in(lines[i]) if variant.name == name else comment_out(lines[i])
+    return "".join(lines)
+
+
+def delete_variant(text: str, cell_id: str, name: str) -> str:
+    """Remove a variant. If it was the active one the first other variant becomes active; when one
+    variant is left its marker goes too and the cell is a plain cell again."""
+    flow, cell = _on_cell(text, cell_id)
+    variant = next((v for v in cell.variants if v.name == name), None)
+    if variant is None:
+        raise ValueError(f"Cell `{cell_id}` has no variant `{name}`.")
+    rest = [v for v in cell.variants if v.name != name]
+    if variant.active and rest:
+        text = choose_variant(text, cell_id, rest[0].name)
+        flow, cell = _on_cell(text, cell_id)
+        variant = next(v for v in cell.variants if v.name == name)
+    lines = list(flow.lines)
+    del lines[variant.start:variant.end]
+    text = "".join(lines)
+    if len(rest) == 1:
+        flow, cell = _on_cell(text, cell_id)
+        lines = list(flow.lines)
+        del lines[cell.variants[0].start]
+        text = "".join(lines)
+    return text
+
+
+EDITS = {"replace", "insert", "delete", "move", "rename", "off", "on", "explicit",
+         "variant-add", "variant-edit", "variant-choose", "variant-delete"}
 
 
 def edit(text: str, op: str, args: dict) -> tuple[str, str | None]:
@@ -509,6 +618,16 @@ def edit(text: str, op: str, args: dict) -> tuple[str, str | None]:
         return move_cell(text, cell_id, int(args.get("to", 0))), cell_id
     if op == "rename":
         return rename_cell(text, cell_id, str(args.get("title", ""))), cell_id
+    if op.startswith("variant-"):
+        name = str(args.get("name", ""))
+        if op == "variant-add":
+            return add_variant(text, cell_id, name, str(args.get("body", "")),
+                               current=str(args.get("current") or "base")), cell_id
+        if op == "variant-edit":
+            return edit_variant(text, cell_id, name, str(args.get("body", ""))), cell_id
+        if op == "variant-choose":
+            return choose_variant(text, cell_id, name), cell_id
+        return delete_variant(text, cell_id, name), cell_id
     return set_off(text, cell_id, op == "off"), cell_id
 
 
