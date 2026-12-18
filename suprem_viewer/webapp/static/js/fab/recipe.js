@@ -1,0 +1,82 @@
+// The process recipe: one card per cell of the deck (fab_flow), with split badges from the DOE tree.
+
+import { h } from "../util.js";
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// one deck line as highlighted HTML
+export function highlight(line) {
+  const t = line.replace(/\r?\n$/, "");
+  const lead = t.trimStart();
+  if (lead.startsWith("#%>")) return `<span class="off">${esc(t)}</span>`;
+  if (lead.startsWith("#%%") || lead.startsWith("#%")) return `<span class="dir">${esc(t)}</span>`;
+  if (lead.startsWith("#|")) return `<span class="nt">${esc(t)}</span>`;
+  if (lead.startsWith("#") || lead.startsWith("!")) return `<span class="cm">${esc(t)}</span>`;
+  let code = t, comment = "";
+  const m = /\s[#!]/.exec(t);
+  if (m) { code = t.slice(0, m.index); comment = t.slice(m.index); }
+  let html = esc(code).replace(/\{\{([A-Za-z_][A-Za-z_0-9]*)=([^}]*)\}\}/g, '<span class="fx">{{$1=$2}}</span>');
+  html = html.replace(/^(\s*)([A-Za-z][\w.]*)/, '$1<span class="kw">$2</span>');
+  return html + (comment ? `<span class="cm">${esc(comment)}</span>` : "");
+}
+
+function codeBlock(cell) {
+  const lines = cell.text.split(/(?<=\n)/);
+  const html = lines.map((l, i) => `<span class="ln">${cell.first + i}</span>${highlight(l)}`).join("\n");
+  return h("pre", { class: "cell-code", html });
+}
+
+const DIM_LABEL = { device: () => "devices", factor: (d) => d.key, cell: () => "variants" };
+
+// badges of the DOE dimensions that split at this cell, and whether the tree really splits here
+// (split_row, from fab_doe: the first row where wafers differing only in that choice part; -1 never,
+// null when pruning left no such pair: then the badge stays where the choice is set)
+function splitInfo(cell, tree) {
+  const at = (d) => (d.split_row === null || d.split_row === undefined || d.split_row < 0 ? d.row : d.split_row);
+  const dims = (tree.dimensions || []).filter((d) => d.levels.length > 1 && at(d) === cell.index);
+  const count = (row) => (tree.nodes || []).filter((n) => n.row === row).length;
+  const splits = cell.index === 0 ? count(0) > 1 : count(cell.index) > count(cell.index - 1);
+  return { dims, splits, idle: (d) => d.split_row === -1 };
+}
+
+export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect }) {
+  root.replaceChildren();
+  const cells = tree.flow?.cells || [];
+  for (const cell of cells) {
+    const { dims, splits, idle } = splitInfo(cell, tree);
+    const badges = [];
+    for (const d of dims) {
+      const where = d.row === cell.index ? "" : `\nSet in cell ${d.row + 1}; the decks first differ here.`;
+      badges.push(idle(d)
+        ? h("span", { class: "badge", title: `${d.levels.join(", ")}: these levels give the same deck, so they do not split the wafers.` }, `${DIM_LABEL[d.kind](d)} ×${d.levels.length} · no split`)
+        : h("span", { class: "badge split", title: `${d.levels.length} levels: ${d.levels.join(", ")}${where}` }, `${DIM_LABEL[d.kind](d)} ×${d.levels.length}`));
+    }
+    if (cell.variants.length) badges.push(h("span", { class: "badge", title: `Variants: ${cell.variants.join(", ")} (active: ${cell.active_variant})` }, `⑂ ${cell.variants.length}`));
+    if (cell.checkpoint) badges.push(h("span", { class: "badge ckpt", title: "Checkpoint this cell saves" }, cell.checkpoint));
+    if (cell.problems.length) badges.push(h("span", { class: "badge warn", title: cell.problems.join("\n") }, "!"));
+    const factors = cell.factors.length ? h("span", {}, "factors: ", cell.factors.join(", ")) : null;
+    const commands = summarize(cell.commands);
+    const el = h("div", {
+      class: "cell" + (splits ? " split" : "") + (cell.off ? " off" : "") + (open.has(cell.id) ? " open" : "") + (selectedCell === cell.id ? " sel" : ""),
+      "data-cell": cell.id,
+    },
+      h("div", { class: "cell-head", title: "Click to show or hide the cards", onclick: () => { onToggle(cell.id); onSelect(cell.id); } },
+        h("span", { class: "cell-num" }, String(cell.index + 1)),
+        h("span", { class: "cell-title" }, cell.title),
+        h("span", { class: "cell-badges" }, badges)),
+      h("div", { class: "cell-meta" },
+        h("span", {}, `${cell.id} · lines ${cell.first}–${cell.last}`),
+        commands ? h("span", {}, commands) : h("span", {}, "no process step"),
+        factors, cell.off ? h("span", {}, "off") : null),
+      cell.problems.length ? h("div", { class: "cell-problems" }, cell.problems.map((p) => h("div", {}, p))) : null,
+      codeBlock(cell));
+    root.append(el);
+  }
+}
+
+function summarize(commands) {
+  const counts = new Map();
+  for (const c of commands) counts.set(c, (counts.get(c) || 0) + 1);
+  const steps = [...counts].filter(([c]) => !["method", "option"].includes(c));
+  return steps.map(([c, n]) => (n > 1 ? `${c} ×${n}` : c)).join(" · ");
+}

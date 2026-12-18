@@ -23,6 +23,7 @@ nav:
   - Installation: installation.md
   - Getting Started: getting-started.md
   - Workbench Guide: workbench.md
+  - Wafer Fab (preview): wafer-fab.md
   - Process Modeling: process-modeling.md
   - Mask-Driven Decks: mask-decks.md
   - Device Simulation: device-simulation.md

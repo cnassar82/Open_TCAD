@@ -1,0 +1,74 @@
+/* Open TCAD Wafer Fab: the viewer's theme (app.css variables) with the recipe and wafer-flow panes. */
+body.fab { grid-template-columns: 0 minmax(0, 1fr) 330px; }
+body.fab.no-insp { grid-template-columns: 0 minmax(0, 1fr) 0; }
+#top select#deck-select { max-width: 340px; }
+.icon-link { color: var(--fg2); text-decoration: none; font-size: 12px; padding: 2px 6px; border-radius: 5px; border: 1px solid transparent; }
+.icon-link:hover { color: var(--fg); border-color: var(--line2); background: var(--bg3); }
+
+#fab-main { grid-area: main; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#fab-heads, #fab-rows { display: grid; grid-template-columns: minmax(380px, 46%) minmax(0, 1fr); }
+#fab-heads { border-bottom: 1px solid var(--line); background: var(--bg2); }
+.fab-head { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.7px; color: var(--muted); min-height: 32px; }
+.fab-head .muted { text-transform: none; letter-spacing: 0; }
+.flow-head { border-left: 1px solid var(--line); }
+#fab-rows { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; align-items: start; }
+#recipe { padding: 10px 10px 40px 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#flow { position: relative; align-self: stretch; overflow: hidden; border-left: 1px solid var(--line);
+  background: var(--bg); cursor: grab; touch-action: pan-y; }
+#flow.panning { cursor: grabbing; }
+#tree { position: absolute; left: 0; top: 0; overflow: visible; }
+
+/* recipe cells */
+.cell { position: relative; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.cell.sel { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.cell.split { box-shadow: 4px 4px 0 -1px var(--bg2), 4px 4px 0 0 var(--line2), 8px 8px 0 -1px var(--bg2), 8px 8px 0 0 var(--line); margin-right: 8px; }
+.cell.off { opacity: 0.55; }
+.cell-head { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; height: 40px; cursor: pointer; user-select: none; }
+.cell-num { flex: none; width: 24px; height: 22px; border-radius: 6px; background: var(--bg3); color: var(--fg2); font-size: 11px;
+  display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.cell-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.cell-badges { display: flex; gap: 4px; flex: none; }
+.badge.split { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line2)); }
+.badge.ckpt { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; }
+.badge.warn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, var(--line2)); }
+.cell-meta { padding: 0 10px 8px 38px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.cell-problems { padding: 0 10px 8px 38px; color: var(--danger); font-size: 12px; }
+.cell-code { display: none; margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--bg); overflow-x: auto;
+  font: 12px/1.45 ui-monospace, "JetBrains Mono", Menlo, monospace; color: var(--fg); border-radius: 0 0 8px 8px; max-height: 420px; }
+.cell.open .cell-code { display: block; }
+.cell-code .ln { display: inline-block; width: 3.2em; color: var(--muted); opacity: 0.6; user-select: none; text-align: right; padding-right: 0.9em; }
+.cell-code .cm { color: var(--muted); } .cell-code .nt { color: color-mix(in srgb, var(--accent) 70%, var(--fg2)); }
+.cell-code .off { color: var(--muted); text-decoration: line-through; opacity: 0.7; }
+.cell-code .dir { color: #f59e0b; } .cell-code .kw { color: var(--accent); font-weight: 600; }
+.cell-code .fx { color: #f59e0b; background: color-mix(in srgb, #f59e0b 14%, transparent); border-radius: 3px; }
+
+/* wafer flow (SVG) */
+#tree .guide { stroke: var(--line); stroke-dasharray: 2 4; }
+#tree .edge { fill: none; stroke: var(--line2); stroke-width: 1.6; }
+#tree .edge.hl { stroke: var(--accent); stroke-width: 2.2; }
+#tree .node { cursor: pointer; }
+#tree .node rect { fill: var(--bg2); stroke: var(--line2); stroke-width: 1.2; }
+#tree .node.pass rect { stroke-dasharray: 3 3; fill: var(--bg); }
+#tree .node:hover rect { stroke: var(--accent); }
+#tree .node.sel rect { stroke: var(--accent); stroke-width: 2; fill: color-mix(in srgb, var(--accent) 16%, var(--bg2)); }
+#tree .node.hl rect { stroke: var(--accent); }
+#tree .node text { fill: var(--fg); font: 600 11.5px Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#tree .node.pass text { fill: var(--fg2); font-weight: 500; }
+#tree .dot { stroke: var(--bg2); stroke-width: 1.5; }
+#tree .st-pending { fill: var(--muted); } #tree .st-queued { fill: #f59e0b; } #tree .st-running { fill: var(--accent); }
+#tree .st-ok { fill: var(--ok); } #tree .st-error { fill: var(--danger); }
+#tree .st-running { animation: fabpulse 1s ease-in-out infinite; }
+@keyframes fabpulse { 50% { opacity: 0.35; } }
+#tree .wafer-label { fill: var(--muted); font: 10.5px Inter, system-ui, sans-serif; }
+
+/* DOE / node panel */
+.levels { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.problems { color: var(--danger); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.prune-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.prune-item code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-tabs { display: flex; gap: 2px; padding: 6px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg2); z-index: 1; }
+.insp-tabs button { border-color: transparent; background: none; color: var(--fg2); }
+.insp-tabs button.on { color: var(--fg); background: var(--bg3); border-color: var(--line2); }
+code { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 11.5px; }

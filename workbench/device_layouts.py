@@ -9,31 +9,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import file_dialogs
 
-from runner import NUMBER, maskdeck
+from runner import NUMBER, maskdeck, DEVICES_FILE, find_devices_file, first_device  # noqa: F401
 from ui_theme import code_widget, fit_window, px, style_table
-
-DEVICES_FILE = "devices.json"
-
-
-def find_devices_file(deck_path: Path | None) -> Path | None:
-    """A devices file next to the deck or in its layout/ folder."""
-    if deck_path is None:
-        return None
-    for candidate in (deck_path.parent / "layout" / DEVICES_FILE, deck_path.parent / DEVICES_FILE):
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def first_device(path: Path) -> list[str]:
-    """The devices a mask deck runs when opened: the layout's "default_devices", else its first device."""
-    try:
-        data, devices = maskdeck.read_devices(path)
-    except (OSError, ValueError):
-        return []
-    chosen = [name for name in data.get("default_devices") or [] if name in devices]
-    return chosen or list(devices)[:1]
-
 
 class DeviceDialog:
     """Edit a devices file and pick the devices a run uses."""

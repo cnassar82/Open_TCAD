@@ -47,7 +47,8 @@ for t in \
     suprem4/tests/test_parallel_tests.py \
     suprem4/tests/test_run_guard.py \
     suprem4/tests/test_run_status.py \
-    suprem4/tests/test_transfer_metrics.py
+    suprem4/tests/test_transfer_metrics.py \
+    suprem4/tests/test_fab.py
 do
     echo "  run  $t"
     "$PY" "$ROOT/$t"

@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Virtual wafer fab: deck cells (fab_flow), node keys, the DOE tree (fab_doe) and its viewer API.
+
+No simulator runs here: cells and keys come from rendering decks, as Run deck renders them.
+Run directly (plain asserts) or with pytest.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "workbench"), str(ROOT / "suprem_viewer" / "webapp")]
+import fab_doe  # noqa: E402
+import fab_flow  # noqa: E402
+from deck_points import cards  # noqa: E402
+
+DECK = """option quiet
+line x loc=0 spac=0.1 tag=left
+line x loc=1 spac=0.1 tag=right
+line y loc=0 spac=0.01 tag=top
+line y loc=2 spac=0.2 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+initialize boron conc=1e15
+structure outfile=initial.str
+#| @step initial.str title="Start"
+
+# pad oxide
+diffuse time=10 temp=1000 dryo2
+structure outfile=inside_chain.str
+diffuse time=5 temp=1000 nitrogen continue
+structure outfile=pad.str
+# implant
+implant boron dose={{dose=1e13}} energy=30
+structure outfile=implant.str
+#| ### Implant
+# anneal
+diffuse time=10 temp=950
+print.1d boron
+structure outfile=anneal.str
+quit
+"""
+
+FIXED = {"engine": "test-engine", "environment": {}}
+
+
+def tree(text, design=None, deck=None):
+    result = fab_doe.build_tree(deck, text, design or fab_doe.Design(), **FIXED)
+    for node in result["nodes"]:     # depth-first numbering: every node holds a contiguous range
+        assert node["wafers"] == list(range(node["wafers"][0], node["wafers"][-1] + 1)), node["label"]
+    return result
+
+
+def labels(result, row):
+    return [n["label"] for n in result["nodes"] if n["row"] == row]
+
+
+def keys_of(text, values=None, variants=None):
+    flow = fab_flow.parse(text)
+    root = fab_flow.root_key(None, text, **FIXED)
+    return fab_flow.wafer_keys(flow, values or {}, variants or {}, root)[0]
+
+
+# ---- cells
+
+def test_implicit_cells():
+    flow = fab_flow.parse(DECK)
+    assert [c.id for c in flow.cells] == ["initial", "pad", "implant", "anneal"]
+    assert [c.title for c in flow.cells] == ["Start", "pad oxide", "Implant", "anneal"]
+    # the save inside the diffuse ... continue chain is not a boundary; quit joins the last cell
+    assert flow.cells[1].checkpoint == "pad.str"
+    assert flow.cells[-1].end == len(flow.lines)
+    assert flow.cells[2].factors == ["dose"] and flow.factors == {"dose": "1e13"}
+    # the trailing #| notes stay with the cell they describe, the plain comment starts the next
+    assert flow.lines[flow.cells[1].start].startswith("# pad oxide")
+    assert not flow.problems and not any(c.problems for c in flow.cells)
+
+
+def test_polygon_and_single_cell():
+    deck = DECK.replace("structure outfile=implant.str",
+                        "etch oxide start x=0 y=-1\nstructure outfile=poly.str\n"
+                        "etch continue x=1 y=-1\netch done x=1 y=0\nstructure outfile=implant.str")
+    assert "poly" not in [c.id for c in fab_flow.parse(deck).cells]
+    plain = "option quiet\ninitialize boron conc=1e15\nquit\n"
+    flow = fab_flow.parse(plain)
+    assert len(flow.cells) == 1 and fab_flow.to_text(flow) == plain
+
+
+def test_round_trip_shipped_decks():
+    examples = json.loads((ROOT / "decks" / "examples.json").read_text())["examples"]
+    for name in examples:
+        text = (ROOT / "decks" / name / "process.in").read_text(encoding="utf-8")
+        flow = fab_flow.parse(text)
+        assert fab_flow.to_text(flow) == text, name
+        assert len(flow.cells) > 1, name
+        assert not flow.problems and not any(c.problems for c in flow.cells), name
+        explicit = fab_flow.to_text(flow, explicit=True)
+        again = fab_flow.parse(explicit)
+        assert again.explicit
+        assert [(c.id, c.title, c.checkpoint) for c in again.cells] == \
+               [(c.id, c.title, c.checkpoint) for c in flow.cells], name
+        sig = lambda t: [c.signature for c in cards(t)[1]]
+        assert sig(explicit) == sig(text), name           # markers are comments: same deck
+        assert fab_flow.to_text(again) == explicit
+
+
+VARIANT_DECK = """option quiet
+line x loc=0 spac=0.1 tag=left
+line x loc=1 spac=0.1 tag=right
+line y loc=0 spac=0.01 tag=top
+line y loc=2 spac=0.2 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+initialize boron conc=1e15
+#%% cell id=ox title="Oxidation"
+# shared comment
+#%% variant name=dry
+diffuse time=10 temp=1000 dryo2
+#%% variant name=wet
+#%> diffuse time=10 temp=1000 weto2
+#%% cell id=imp title="Implant"
+implant boron dose={{dose=1e13}} energy=30
+quit
+"""
+
+
+def test_explicit_cells_and_variants():
+    flow = fab_flow.parse(VARIANT_DECK)
+    assert flow.explicit and [c.id for c in flow.cells] == ["setup", "ox", "imp"]
+    ox = flow.cell("ox")
+    assert [v.name for v in ox.variants] == ["dry", "wet"] and ox.active_variant == "dry"
+    wet = fab_flow.assemble(flow, {"ox": "wet"})
+    assert "\ndiffuse time=10 temp=1000 weto2\n" in wet and "#%> diffuse time=10 temp=1000 dryo2" in wet
+    assert len(wet.splitlines()) == len(VARIANT_DECK.splitlines())
+    skipped = fab_flow.assemble(flow, {"ox": "skip"})
+    assert "\ndiffuse" not in skipped and "# shared comment" in skipped
+    assert fab_flow.assemble(flow, {"ox": "on"}) == VARIANT_DECK
+    both = VARIANT_DECK.replace("#%> diffuse", "diffuse")
+    assert any("exactly one variant" in p for c in fab_flow.parse(both).cells for p in c.problems)
+    reserved = VARIANT_DECK.replace("name=wet", "name=skip")
+    assert any("DOE choices" in p for c in fab_flow.parse(reserved).cells for p in c.problems)
+
+
+# ---- node keys
+
+def test_keys_change_only_downstream():
+    base = keys_of(DECK)
+    later = keys_of(DECK.replace("temp=950", "temp=1000"))
+    assert later[:3] == base[:3] and later[3] != base[3]
+    earlier = keys_of(DECK.replace("time=10 temp=1000 dryo2", "time=12 temp=1000 dryo2"))
+    assert earlier[0] == base[0] and all(a != b for a, b in zip(earlier[1:], base[1:]))
+    # output-only cards and comments do not change keys
+    assert keys_of(DECK.replace("print.1d boron", "print.1d phosphorus").replace("# anneal", "# hot")) == base
+    # a different build or settings starts a different chain
+    flow = fab_flow.parse(DECK)
+    other = fab_flow.root_key(None, DECK, engine="other", environment={})
+    assert fab_flow.wafer_keys(flow, {}, {}, other)[0][0] != base[0]
+
+
+def test_tree_splits_where_the_factor_acts():
+    result = tree(DECK, fab_doe.Design(factors={"dose": ["1e13", "2e13", "5e13"]}))
+    assert not result["problems"]
+    assert labels(result, 0) == labels(result, 1) == ["1–3"]
+    assert labels(result, 2) == labels(result, 3) == ["1", "2", "3"]
+    assert result["nodes"][0]["parent"] is None
+    row2 = [n for n in result["nodes"] if n["row"] == 2]
+    assert {n["parent"] for n in row2} == {result["nodes"][1]["id"]}
+    # equal levels render the same deck: one node
+    same = tree(DECK, fab_doe.Design(factors={"dose": ["1e13", "1.0e13"]}))
+    assert labels(same, 3) == ["1", "2"]          # the texts differ, so these are not merged
+    one = tree(DECK, fab_doe.Design(factors={"dose": ["1e13"]}))
+    assert labels(one, 3) == ["1"]
+
+
+def test_variants_skip_and_prune():
+    design = fab_doe.Design(factors={"dose": ["1e13", "2e13"]}, cells={"ox": ["dry", "wet", "skip"]},
+                            prune=[{"cell:ox": "skip", "dose": "2e13"}])
+    result = tree(VARIANT_DECK, design)
+    assert not result["problems"], result["problems"]
+    assert [d["key"] for d in result["dimensions"]] == ["cell:ox", "dose"]
+    assert len(result["wafers"]) == 5
+    assert labels(result, 1) == ["1–2", "3–4", "5"]
+    skip = [n for n in result["nodes"] if n["row"] == 1 and n["label"] == "5"][0]
+    assert skip["passthrough"] and skip["common"]["cell:ox"] == "skip"
+    assert labels(result, 2) == ["1", "2", "3", "4", "5"]
+    # skipping a cell without variants: "on" keeps it as written
+    plain = tree(DECK, fab_doe.Design(cells={"anneal": ["on", "skip"]}))
+    assert labels(plain, 3) == ["1", "2"] and not plain["problems"]
+
+
+def test_numbering_follows_the_tree():
+    # the factor is first named above the variant split but acts only below it, so in factorial
+    # order (dose, then ox) the dry wafers would be 1 and 3
+    deck = VARIANT_DECK.replace("initialize boron conc=1e15", "initialize boron conc=1e15\n# dose {{dose=1e13}} below")
+    result = tree(deck, fab_doe.Design(factors={"dose": ["1e13", "2e13"]}, cells={"ox": ["dry", "skip"]}))
+    assert [d["key"] for d in result["dimensions"]] == ["dose", "cell:ox"]
+    assert labels(result, 1) == ["1–2", "3–4"] and labels(result, 2) == ["1", "2", "3", "4"]
+    assert [w["choice"]["cell:ox"] for w in result["wafers"]] == ["dry", "dry", "skip", "skip"]
+    # where each choice starts to matter, not where it is set
+    assert {d["key"]: d["split_row"] for d in result["dimensions"]} == {"dose": 2, "cell:ox": 1}
+
+
+def test_split_rows():
+    same = tree(DECK, fab_doe.Design(factors={"dose": ["1e13", "1e13"]}))
+    assert len(same["wafers"]) == 1                                  # repeated levels collapse
+    design = fab_doe.Design(factors={"dose": ["1e13", "2e13"]}, cells={"anneal": ["on", "skip"]},
+                            prune=[{"dose": "2e13", "cell:anneal": "on"}, {"dose": "1e13", "cell:anneal": "skip"}])
+    pruned = tree(DECK, design)
+    # no two remaining wafers differ in one choice only: no split row is claimed for either
+    assert {d["key"]: d["split_row"] for d in pruned["dimensions"]} == {"dose": None, "cell:anneal": None}
+    echo = DECK.replace("print.1d boron", "print.1d boron\n# {{note=1}}")
+    idle = tree(echo, fab_doe.Design(factors={"note": ["1", "2"]}))
+    assert [d["split_row"] for d in idle["dimensions"]] == [-1] and labels(idle, 3) == ["1–2"]
+
+
+def test_design_validation():
+    for bad in ({"version": 9}, {"workers": 0}, {"prune": [{}]}, {"factors": {"dose": "1e13"}}, []):
+        try:
+            fab_doe.Design.from_json(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {bad}")
+    design = fab_doe.Design(factors={"nope": ["1"], "dose": ["x", "1e13"]}, cells={"ghost": ["skip"]},
+                            prune=[{"dose": "7"}])
+    problems = tree(DECK, design)["problems"]
+    assert any("no factor `nope`" in p for p in problems)
+    assert any("`x` is not a finite number" in p for p in problems)
+    assert any("no cell `ghost`" in p for p in problems)
+    assert any("Prune entry" in p for p in problems)
+    assert fab_doe.ranges([1, 2, 3, 5, 7, 8]) == "1–3, 5, 7–8"
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = Path(tmp) / "process.in"
+        deck.write_text(DECK)
+        assert fab_doe.load_design(deck).to_json() == fab_doe.Design().to_json()
+        saved = fab_doe.Design(factors={"dose": ["1e13", "2e13"]}, workers=3)
+        assert fab_doe.save_design(deck, saved).name == "process.fab.json"
+        assert fab_doe.load_design(deck).to_json() == saved.to_json()
+
+
+def test_mask_deck_shares_until_the_masks_differ():
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        if "pytest" in sys.modules:
+            import pytest
+            pytest.skip("gdstk is not installed")
+        return "SKIP (gdstk is not installed)"
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "adv"
+        shutil.copytree(ROOT / "decks" / "rit_advcmos2014", project,
+                        ignore=shutil.ignore_patterns("results", "reference", "__pycache__"))
+        deck = project / "process.in"
+        text = deck.read_text().replace("implant boron dose=3e+12", "implant boron dose={{vt_dose=3e12}}")
+        deck.write_text(text)
+        result = tree(text, fab_doe.Design(devices=["nmos", "pmos"], factors={"vt_dose": ["2e12", "3e12", "4e12"]}),
+                      deck=deck)
+        assert not result["problems"], result["problems"]
+        cells = [c["id"] for c in result["flow"]["cells"]]
+        wells, threshold = cells.index("wells"), cells.index("threshold")
+        assert all(labels(result, r) == ["1–6"] for r in range(wells))   # same mesh and steps until the wells
+        assert labels(result, wells) == ["1–3", "4–6"]
+        # the PWELL boron VT implant is dropped on the PMOS cut: its three wafers stay one node
+        assert labels(result, threshold) == ["1", "2", "3", "4–6"]
+        # bypassing a later cell splits the PMOS wafers by that choice only (vt_dose has no effect)
+        bypass = tree(text, fab_doe.Design(devices=["nmos", "pmos"], factors={"vt_dose": ["2e12", "4e12"]},
+                                           cells={"reox": ["on", "skip"]}), deck=deck)
+        assert labels(bypass, cells.index("reox")) == ["1", "2", "3", "4", "5–6", "7–8"]
+        rows = {d["key"]: d["split_row"] for d in bypass["dimensions"]}
+        assert rows == {"device": wells, "vt_dose": threshold, "cell:reox": cells.index("reox")}
+        # pruning PMOS's bypass must not move the reox split up to the wells (the GUI badge bug)
+        pruned = tree(text, fab_doe.Design(devices=["nmos", "pmos"], factors={"vt_dose": ["2e12", "4e12"]},
+                                           cells={"reox": ["on", "skip"]},
+                                           prune=[{"device": "pmos", "cell:reox": "skip"}]), deck=deck)
+        assert {d["key"]: d["split_row"] for d in pruned["dimensions"]}["cell:reox"] == cells.index("reox")
+
+
+# ---- viewer API
+
+def test_fab_api():
+    import server
+    app = server.App(token="fab-test-token-0123456789")
+    httpd = server._Server(("127.0.0.1", 0), server.make_handler(app))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/"
+
+    def call(route, body=None, token=True):
+        headers = {"X-OTV": app.token} if token else {}
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(base + "api/" + route, data=data, headers=headers,
+                                     method="GET" if data is None else "POST")
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read())
+
+    def error(route, body=None, token=True):
+        try:
+            call(route, body, token)
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read()).get("error", "")
+        raise AssertionError(f"{route} did not fail")
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            deck = Path(tmp) / "process.in"
+            deck.write_text(DECK)
+            assert error("fab/open", {"path": str(deck)}, token=False)[0] == 403
+            opened = call("fab/open", {"path": str(deck)})
+            assert opened["text"] == DECK and len(opened["tree"]["flow"]["cells"]) == 4
+            assert opened["tree"]["design_file"].endswith("process.fab.json")
+            design = {"factors": {"dose": ["1e13", "2e13"]}, "workers": 2}
+            preview = call("fab/tree", {"path": str(deck), "design": design})
+            assert len(preview["wafers"]) == 2 and not (Path(tmp) / "process.fab.json").exists()
+            edited = call("fab/tree", {"path": str(deck), "design": design, "text": DECK.replace("temp=950", "temp=900")})
+            assert edited["wafers"][0]["keys"][:3] == preview["wafers"][0]["keys"][:3]
+            assert edited["wafers"][0]["keys"][3] != preview["wafers"][0]["keys"][3]
+            call("fab/design-save", {"path": str(deck), "design": design})
+            assert json.loads((Path(tmp) / "process.fab.json").read_text())["factors"] == design["factors"]
+            assert len(call("fab/open", {"path": str(deck)})["tree"]["wafers"]) == 2
+            other = Path(tmp) / "notes.txt"
+            other.write_text("x")
+            assert error("fab/open", {"path": str(other)})[0] == 400
+            assert error("fab/design-save", {"path": str(deck), "design": {"workers": "many"}})[0] == 400
+        page = urllib.request.urlopen(base + "fab.html", timeout=5).read()
+        assert b"Open TCAD Wafer Fab" in page
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def main():
+    tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]
+    for name, fn in tests:
+        skipped = fn()
+        print(f"{skipped.replace('SKIP', 'SKIP ' + name, 1)}" if isinstance(skipped, str) else f"PASS {name}")
+    print(f"PASS fab: {len(tests)} tests")
+
+
+if __name__ == "__main__":
+    main()

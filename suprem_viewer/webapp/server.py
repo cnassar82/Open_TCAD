@@ -45,6 +45,7 @@ import numpy as np
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 import model  # noqa: E402
+from fabapi import FabAPI  # noqa: E402
 
 STATIC = _HERE / "static"
 STATE_FILE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "open_tcad" / "viewer.json"
@@ -176,7 +177,7 @@ def classify(path: Path) -> str:
     return "other"
 
 
-class App:
+class App(FabAPI):
     def __init__(self, token: str | None = None):
         self.token = token or user_token()
         self.store = model.Store()
@@ -517,10 +518,15 @@ def running_server() -> str | None:
 
 
 def page_url(base: str, path: str | None = None, initial_dir: str | None = None, view: dict | None = None,
-             token: str | None = None) -> str:
+             token: str | None = None, fab: str | None = None) -> str:
     """The page address. The token goes in the fragment: browsers never send it, so it is in no
     request line or log."""
     q = {}
+    if fab is not None:                    # the wafer fab page, optionally with a deck
+        if fab:
+            q["deck"] = str(Path(fab).expanduser().resolve())
+        return (base + "fab.html" + ("?" + urllib.parse.urlencode(q) if q else "") + "#"
+                + urllib.parse.urlencode({"t": token or user_token()}))
     if path:
         q["open"] = str(Path(path).expanduser().resolve())
     if view:
@@ -539,16 +545,16 @@ def _post(base: str, route: str, body: dict) -> dict:
 
 
 def launch(path: str | None = None, initial_dir: str | None = None, *, open_browser: bool = True,
-           view: dict | None = None) -> int:
+           view: dict | None = None, fab: str | None = None) -> int:
     """Show `path` in the viewer: in a running server's window, or a new server and window.
     view: first look of the structure (field, log, abs, mesh, junction, depletion, contours, vmin,
     vmax, y_stretch), as the command line options give it."""
     base = running_server()
     host = os.environ.get("OPEN_TCAD_WEBGL_HOST", "127.0.0.1").strip()
     if base:
-        target = page_url(base, path, initial_dir, view)
+        target = page_url(base, path, initial_dir, view, fab=fab)
         shown = False
-        if path:
+        if path and fab is None:
             try:
                 shown = _post(base, "request_open", {"path": str(Path(path).expanduser().resolve()),
                                                      "view": view}).get("has_window", False)
@@ -565,7 +571,7 @@ def launch(path: str | None = None, initial_dir: str | None = None, *, open_brow
     app = App()
 
     def ready(url):
-        target = page_url(url, path, initial_dir, view, token=app.token)
+        target = page_url(url, path, initial_dir, view, token=app.token, fab=fab)
         print(f"Open TCAD viewer: {target}", flush=True)
         if open_browser and host not in ("0.0.0.0", "::"):
             threading.Thread(target=webbrowser.open, args=(target,), kwargs={"new": 2}, daemon=True).start()
@@ -580,8 +586,10 @@ def main(argv=None):
     p.add_argument("path", nargs="?")
     p.add_argument("--initial-dir")
     p.add_argument("--no-browser", action="store_true")
+    p.add_argument("--fab", nargs="?", const="", metavar="DECK",
+                   help="open the virtual wafer fab (optionally with a process deck)")
     a = p.parse_args(argv)
-    return launch(a.path, a.initial_dir, open_browser=not a.no_browser)
+    return launch(a.path, a.initial_dir, open_browser=not a.no_browser, fab=a.fab)
 
 
 if __name__ == "__main__":

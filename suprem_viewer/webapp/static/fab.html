@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open TCAD Wafer Fab</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/fab.css">
+</head>
+<body class="fab no-side">
+<header id="top">
+  <div class="brand"><span class="logo">◆</span> Open TCAD <span class="muted">Wafer Fab</span></div>
+  <select id="deck-select" title="Process decks of your projects folder"></select>
+  <button id="open-path" title="Open a process deck (.in) by its path">Open…</button>
+  <button id="reload" class="icon" title="Read the deck and its design again">⟳</button>
+  <div class="spacer"></div>
+  <span id="wafer-count" class="badge"></span>
+  <span id="offline" title="The viewer server is not answering">server stopped</span>
+  <a class="icon-link" href="/" target="_blank" title="Open the Viewer in a new tab">Viewer ↗</a>
+  <button class="icon" id="theme" title="Light / dark">◐</button>
+  <button class="icon" id="toggle-insp" title="Show / hide the DOE panel">⚙</button>
+</header>
+<main id="fab-main">
+  <div id="fab-heads">
+    <div class="fab-head recipe-head">Process recipe <span id="deck-name" class="muted"></span></div>
+    <div class="fab-head flow-head">Wafer flow
+      <span class="spacer"></span>
+      <button class="icon" id="zoom-out" title="Narrower (Ctrl+wheel)">−</button>
+      <button class="icon" id="zoom-fit" title="Fit the wafers to the width">⤢</button>
+      <button class="icon" id="zoom-in" title="Wider (Ctrl+wheel)">+</button>
+    </div>
+  </div>
+  <div id="fab-rows">
+    <div id="recipe"></div>
+    <div id="flow"><svg id="tree"></svg></div>
+  </div>
+</main>
+<aside id="inspector"><div id="inspector-body"></div></aside>
+<footer id="status"><span id="status-text"></span></footer>
+<script type="module" src="/js/fab/main.js"></script>
+</body>
+</html>
