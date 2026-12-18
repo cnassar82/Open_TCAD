@@ -156,9 +156,14 @@ class Flow:
     def cell_text(self, cell: Cell) -> str:
         return "".join(self.lines[cell.start:cell.end])
 
+    def body(self, cell: Cell) -> str:
+        """The lines of a cell without its `#%% cell` marker: what the cell editor edits."""
+        return "".join(self.lines[cell.start + cell.explicit:cell.end])
+
     def summary(self) -> dict:
         return {"explicit": self.explicit, "factors": self.factors, "problems": self.problems,
-                "cells": [{**cell.summary(), "text": self.cell_text(cell)} for cell in self.cells]}
+                "cells": [{**cell.summary(), "text": self.cell_text(cell), "body": self.body(cell),
+                           "body_first": cell.start + cell.explicit + 1} for cell in self.cells]}
 
 
 # ---- parsing
@@ -307,7 +312,8 @@ def parse(text: str) -> Flow:
         cell.problems += _variants(lines, cell)
         cell.title = params.get("title") or _title(lines, cell, statements)
         if cell.off:
-            live = [line for line in lines[start + 1:end] if line.strip() and not is_off(line)]
+            live = [line for line in lines[start + 1:end]
+                    if line.strip() and not is_off(line) and not MARKER.match(line.rstrip("\r\n"))]
             if live:
                 cell.problems.append(f"Cell `{cell.id}` is off but line {start + 1 + lines[start + 1:end].index(live[0]) + 1} "
                                      f"is not commented out with `{OFF.strip()}`.")
@@ -339,6 +345,171 @@ def to_text(flow: Flow, *, explicit: bool | None = None) -> str:
             out.append(f"#%% cell id={quote(cell.id)} title={quote(cell.title)}{flags}\n")
         out.extend(body)
     return "".join(out)
+
+
+# ---- editing (the wafer fab page): each operation takes the deck text and gives the new text
+
+def _lines(body: str) -> list[str]:
+    """Lines of an edited body, the last one ended, so cells can be put side by side."""
+    lines = body.splitlines(keepends=True)
+    if lines and not lines[-1].endswith(("\n", "\r")):
+        lines[-1] += "\n"
+    return lines
+
+
+def _explicit(text: str, *, cell_id: str | None = None, at: int | None = None) -> Flow:
+    """The flow with `#%% cell` markers where an edit needs them: on every cell of a deck without
+    markers, and on the setup lines above the first marker when the edit moves or changes them,
+    or puts a cell before them (insert, move, rename and off need markers)."""
+    flow = parse(text)
+    first = flow.cells[0] if flow.cells else None
+    unmarked_setup = first is not None and not first.explicit
+    if not flow.explicit or (unmarked_setup and (cell_id == first.id or at == 0)):
+        flow = parse(to_text(flow, explicit=True))
+    return flow
+
+
+def _join(flow: Flow, parts: list[list[str]]) -> str:
+    return "".join(line for part in parts for line in part)
+
+
+def _cells(flow: Flow) -> list[list[str]]:
+    parts = [flow.lines[cell.start:cell.end] for cell in flow.cells]
+    for part in parts[:-1]:
+        if part and not part[-1].endswith(("\n", "\r")):
+            part[-1] += "\n"
+    return parts
+
+
+def replace_cell(text: str, cell_id: str, body: str) -> str:
+    """Replace the body of a cell (its marker line, if any, stays)."""
+    flow = parse(text)
+    cell = flow.cell(cell_id)
+    parts = _cells(flow)
+    head = parts[cell.index][:1] if cell.explicit else []
+    parts[cell.index] = head + _lines(body)
+    return _join(flow, parts)
+
+
+def delete_cell(text: str, cell_id: str) -> str:
+    flow = parse(text)
+    cell = flow.cell(cell_id)
+    parts = _cells(flow)
+    del parts[cell.index]
+    return _join(flow, parts)
+
+
+def new_cell_id(flow: Flow, title: str) -> str:
+    base = SLUG.sub("_", title.strip().lower()).strip("_")[:24] or "step"
+    if not re.match(r"[A-Za-z_]", base):
+        base = "c_" + base
+    used = {cell.id for cell in flow.cells}
+    name, n = base, 2
+    while name in used:
+        name, n = f"{base}_{n}", n + 1
+    return name
+
+
+def insert_cell(text: str, at: int, body: str, title: str) -> tuple[str, str]:
+    """Insert a cell before cell `at` (at the end when `at` is the cell count); gives (text, its id).
+    A deck without markers gets a `#%% cell` marker on every cell first, so the new cell stays one."""
+    flow = _explicit(text, at=at)
+    if not 0 <= at <= len(flow.cells):
+        raise ValueError("No such place in the recipe.")
+    title = " ".join(title.split()) or "New step"
+    cell_id = new_cell_id(flow, title)
+    parts = _cells(flow)
+    if parts and parts[-1] and not parts[-1][-1].endswith(("\n", "\r")):
+        parts[-1][-1] += "\n"
+    parts.insert(at, [f"#%% cell id={quote(cell_id)} title={quote(title)}\n", *_lines(body)])
+    return _join(flow, parts), cell_id
+
+
+def move_cell(text: str, cell_id: str, to: int) -> str:
+    """Move a cell so that it becomes cell number `to` (0-based)."""
+    flow = _explicit(text, cell_id=cell_id, at=to)
+    cell = flow.cell(cell_id)
+    if not 0 <= to < len(flow.cells):
+        raise ValueError("No such place in the recipe.")
+    parts = _cells(flow)
+    if parts and parts[-1] and not parts[-1][-1].endswith(("\n", "\r")):
+        parts[-1][-1] += "\n"
+    part = parts.pop(cell.index)
+    parts.insert(to, part)
+    return _join(flow, parts)
+
+
+MARKER_WORD = re.compile(r"""(?:[^\s"']+|"(?:\\.|[^"\\])*"|'[^']*')+""")
+
+
+def _set_marker(line: str, *, title: str | None = None, off: bool | None = None) -> str:
+    """A `#%% cell` line with a new title or off flag; its other words stay as written."""
+    body, newline = _split_newline(line)
+    match = MARKER.match(body)
+    words = MARKER_WORD.findall(match[2])
+    if title is not None:
+        words = [w for w in words if not w.casefold().startswith("title=")]
+        words.insert(1 if words and words[0].casefold().startswith("id=") else 0, f"title={quote(title)}")
+    if off is not None:
+        words = [w for w in words if w.casefold() != "off"] + (["off"] if off else [])
+    return "#%% cell " + " ".join(words) + (newline or "\n")
+
+
+def rename_cell(text: str, cell_id: str, title: str) -> str:
+    title = " ".join(title.split())
+    if not title:
+        raise ValueError("Give the cell a title.")
+    flow = _explicit(text, cell_id=cell_id)
+    cell = flow.cell(cell_id)
+    lines = list(flow.lines)
+    lines[cell.start] = _set_marker(lines[cell.start], title=title)
+    return "".join(lines)
+
+
+def set_off(text: str, cell_id: str, off: bool) -> str:
+    """Turn a cell off (each of its deck lines gets one more `#%> ` prefix, so lines that were
+    already commented out, like the inactive variants, come back unchanged) or on again."""
+    flow = _explicit(text, cell_id=cell_id)
+    cell = flow.cell(cell_id)
+    if cell.off == off:
+        return flow.text
+    lines = list(flow.lines)
+    lines[cell.start] = _set_marker(lines[cell.start], off=off)
+    for i in range(cell.start + 1, cell.end):
+        line = lines[i]
+        if not line.strip() or MARKER.match(line.rstrip("\r\n")):
+            continue
+        if off:
+            body, newline = _split_newline(line)
+            lines[i] = OFF + body + newline
+        else:
+            lines[i] = comment_in(line)
+    return "".join(lines)
+
+
+EDITS = {"replace", "insert", "delete", "move", "rename", "off", "on", "explicit"}
+
+
+def edit(text: str, op: str, args: dict) -> tuple[str, str | None]:
+    """One editing operation of the wafer fab page: (new text, the id of the cell it concerns)."""
+    cell_id = args.get("cell")
+    if op not in EDITS:
+        raise ValueError(f"Unknown edit `{op}`.")
+    if op == "explicit":
+        return to_text(parse(text), explicit=True), None
+    if op == "insert":
+        return insert_cell(text, int(args.get("at", 0)), str(args.get("body", "")), str(args.get("title", "")))
+    if not isinstance(cell_id, str):
+        raise ValueError("Name the cell to edit.")
+    if op == "replace":
+        return replace_cell(text, cell_id, str(args.get("body", ""))), cell_id
+    if op == "delete":
+        return delete_cell(text, cell_id), None
+    if op == "move":
+        return move_cell(text, cell_id, int(args.get("to", 0))), cell_id
+    if op == "rename":
+        return rename_cell(text, cell_id, str(args.get("title", ""))), cell_id
+    return set_off(text, cell_id, op == "off"), cell_id
 
 
 # ---- wafer decks and node keys

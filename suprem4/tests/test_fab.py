@@ -146,6 +146,100 @@ def test_explicit_cells_and_variants():
     assert any("DOE choices" in p for c in fab_flow.parse(reserved).cells for p in c.problems)
 
 
+def test_cell_edits():
+    # off and on again gives the file back byte for byte, inactive variants included
+    off = fab_flow.set_off(VARIANT_DECK, "ox", True)
+    flow = fab_flow.parse(off)
+    ox = flow.cell("ox")
+    assert ox.off and not ox.problems, ox.problems
+    assert "#%> #%> diffuse time=10 temp=1000 weto2" in off and "#%% variant name=wet" in off
+    assert "\ndiffuse" not in fab_flow.assemble(flow, {})
+    assert fab_flow.set_off(off, "ox", False) == VARIANT_DECK
+    assert fab_flow.parse(fab_flow.set_off(off, "ox", False)).cell("ox").active_variant == "dry"
+
+    # insert and move keep every cell's lines; markers keep the cells apart
+    text, new_id = fab_flow.insert_cell(VARIANT_DECK, 2, "deposit nitride thick=0.1", "Nitride cap")
+    flow = fab_flow.parse(text)
+    assert new_id == "nitride_cap" and [c.id for c in flow.cells] == ["setup", "ox", "nitride_cap", "imp"]
+    assert flow.cell("nitride_cap").title == "Nitride cap" and flow.cell("nitride_cap").commands == ["deposit"]
+    again, second = fab_flow.insert_cell(text, 4, "etch nitride all", "Nitride cap")
+    assert second == "nitride_cap_2" and fab_flow.parse(again).cells[-1].id == "nitride_cap_2"
+    moved = fab_flow.move_cell(text, "imp", 1)
+    assert [c.id for c in fab_flow.parse(moved).cells] == ["setup", "imp", "ox", "nitride_cap"]
+    assert sorted(moved.splitlines()) == sorted(text.splitlines())
+    assert fab_flow.move_cell(moved, "imp", 3) == fab_flow.move_cell(text, "imp", 3)
+
+    # a cell put above the unmarked setup lines does not swallow them: the setup gets its marker
+    top, first_id = fab_flow.insert_cell(VARIANT_DECK, 0, "# structure cards", "Structure")
+    assert [c.id for c in fab_flow.parse(top).cells] == ["structure", "setup", "ox", "imp"]
+    assert fab_flow.parse(top).cell("setup").commands[:1] == ["option"]
+    up = fab_flow.move_cell(VARIANT_DECK, "imp", 0)
+    assert [c.id for c in fab_flow.parse(up).cells] == ["imp", "setup", "ox"]
+
+    # an unended last line does not run into the cell moved after it
+    unended = VARIANT_DECK.rstrip("\n")
+    assert "quit\n#%% cell id=ox" in fab_flow.move_cell(unended, "ox", 2)
+
+    # replace keeps the marker; delete; rename re-quotes
+    replaced = fab_flow.replace_cell(VARIANT_DECK, "imp", "implant phosphorus dose=1e12 energy=50")
+    imp = fab_flow.parse(replaced).cell("imp")
+    assert imp.title == "Implant" and fab_flow.parse(replaced).body(imp) == "implant phosphorus dose=1e12 energy=50\n"
+    assert [c.id for c in fab_flow.parse(fab_flow.delete_cell(VARIANT_DECK, "ox")).cells] == ["setup", "imp"]
+    renamed = fab_flow.rename_cell(VARIANT_DECK, "ox", 'Gate "pad" oxide ü')
+    assert fab_flow.parse(renamed).cell("ox").title == 'Gate "pad" oxide ü'
+    assert renamed.count("\n") == VARIANT_DECK.count("\n")
+
+    # a deck without markers: replace and delete stay implicit, structural edits write markers
+    plain = fab_flow.parse(DECK)
+    anneal = plain.cell("anneal")
+    edited = fab_flow.replace_cell(DECK, "anneal", plain.body(anneal).replace("temp=950", "temp=900"))
+    assert edited == DECK.replace("temp=950", "temp=900") and not fab_flow.parse(edited).explicit
+    marked, _ = fab_flow.insert_cell(DECK, 1, "", "Clean")
+    ids = [c.id for c in fab_flow.parse(marked).cells]
+    assert ids == ["initial", "clean", "pad", "implant", "anneal"], ids
+    assert fab_flow.parse(marked).cell("initial").title == "Start"
+    assert fab_flow.edit(DECK, "explicit", {})[0].count("#%% cell") == 4
+    for op, args in (("replace", {}), ("move", {"cell": "pad", "to": 9}), ("spin", {"cell": "pad"})):
+        try:
+            fab_flow.edit(DECK, op, args)
+        except ValueError:
+            continue
+        raise AssertionError(f"{op} {args} did not fail")
+
+
+def test_wizard_cards():
+    import process_cards
+    from suprem_cards import catalog, key_file
+    try:
+        cards = catalog(key_file())
+    except (OSError, ValueError) as error:
+        return f"SKIP (no SUPREM4 catalog: {error})"
+    implant = process_cards.step_command(cards, "Implant", {"impurity": "arsenic", "dose": "{{d=5e15}}",
+                                                            "energy": "60", "model": "pearson", "angle": "7"})
+    assert implant == "implant dose={{d=5e15}} energy=60 arsenic pearson angle=7", implant
+    etch = process_cards.step_command(cards, "Etch", {"material": "photoresist", "mask": "POLY", "invert": "On",
+                                                      "bias": "0.05"}, mode="mask")
+    assert etch == "etch photoresist mask=POLY invert bias=0.05"
+    for op, values, mode, message in (
+            ("Deposit", {"material": "oxide", "thick": "-1", "divisions": "3"}, "all", "Thickness must be positive."),
+            ("Etch", {"time": "2"}, "physical", "Enter at least one positive material etch rate."),
+            ("Diffuse", {"temp": "900", "time": "10", "ambient": "nitrogen", "pressure": "0"}, "all",
+             "Furnace pressure must be positive.")):
+        try:
+            process_cards.step_command(cards, op, values, mode=mode)
+        except ValueError as error:
+            assert str(error) == message, error
+        else:
+            raise AssertionError(f"{op} {values} did not fail")
+    names = [f["name"] for f in process_cards.etch_fields(cards["etch"], "mask", "mask name=POLY gds=4/0\n")]
+    assert names[:3] == ["material", "mask", "invert"]
+    mask = process_cards.etch_fields(cards["etch"], "mask", "mask name=POLY gds=4/0\n")[1]
+    assert mask["choices"] == [{"value": "POLY", "label": "POLY"}] and mask["free"]
+    assert process_cards.model_command(cards, "method", {"defectm": "fermi"}) == "method fermi"
+    structure = process_cards.structure_cards({f["name"]: f["default"] for f in process_cards.structure_fields(cards)})
+    assert structure.startswith("mode two.dim\nline x loc=0 spac=0.1 tag=left") and "initialize orient=100" in structure
+
+
 # ---- node keys
 
 def test_keys_change_only_downstream():
@@ -354,6 +448,36 @@ def test_fab_api():
             other.write_text("x")
             assert error("fab/open", {"path": str(other)})[0] == 400
             assert error("fab/design-save", {"path": str(deck), "design": {"workers": "many"}})[0] == 400
+
+            # cell edits work on the page's text; saving checks the file is the one the page read
+            opened = call("fab/open", {"path": str(deck)})
+            edit = call("fab/edit", {"path": str(deck), "text": opened["text"], "op": "insert",
+                                     "args": {"at": 1, "title": "Clean", "body": "etch oxide all\n"}})
+            assert edit["cell"] == "clean" and deck.read_text() == DECK
+            assert [c["id"] for c in edit["tree"]["flow"]["cells"]][:2] == ["initial", "clean"]
+            assert error("fab/edit", {"path": str(deck), "text": DECK, "op": "delete", "args": {"cell": "nope"}})[0] == 400
+            saved = call("fab/save", {"path": str(deck), "text": edit["text"], "base": opened["base"]})
+            assert deck.read_text() == edit["text"] and saved["base"] != opened["base"]
+            code, message = error("fab/save", {"path": str(deck), "text": DECK, "base": opened["base"]})
+            assert code == 400 and "changed on disk" in message and deck.read_text() == edit["text"]
+            call("fab/save", {"path": str(deck), "text": DECK, "base": saved["base"]})
+            assert deck.read_text() == DECK
+
+            # wizards: fields, and cards or the reason there are none yet
+            try:
+                fields = call("fab/wizard", {"op": "Implant"})
+            except urllib.error.HTTPError as e:
+                fields = None
+                assert "catalog" in json.loads(e.read()).get("error", "").lower()
+            if fields is not None:
+                assert fields["fields"][0]["name"] == "impurity" and "method" in fields["model_cards"]
+                cards = call("fab/wizard-cards", {"op": "Implant", "values": {"impurity": "boron", "dose": "1e13",
+                              "energy": "30"}, "models": [{"card": "method", "values": {"defectm": "fermi"}}]})
+                assert cards == {"text": "method fermi\nimplant dose=1e13 energy=30 boron"}, cards
+                assert call("fab/wizard-cards", {"op": "Implant", "values": {}})["error"].startswith("Choose an implant")
+                etch = call("fab/wizard", {"op": "Etch", "mode": "mask", "text": "mask name=ACT gds=1/0\n"})
+                assert etch["fields"][1]["choices"][0]["value"] == "ACT"
+                assert call("fab/wizard", {"op": "Structure"})["fields"][0]["name"] == "origin"
         page = urllib.request.urlopen(base + "fab.html", timeout=5).read()
         assert b"Open TCAD Wafer Fab" in page
     finally:

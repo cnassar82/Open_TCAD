@@ -20,9 +20,11 @@ export function highlight(line) {
   return html + (comment ? `<span class="cm">${esc(comment)}</span>` : "");
 }
 
+// the cell's lines without its #%% cell marker (title and off are in the card's head), file line numbers
 function codeBlock(cell) {
-  const lines = cell.text.split(/(?<=\n)/);
-  const html = lines.map((l, i) => `<span class="ln">${cell.first + i}</span>${highlight(l)}`).join("\n");
+  const lines = (cell.body ?? cell.text).split(/(?<=\n)/);
+  const first = cell.body_first ?? cell.first;
+  const html = lines.map((l, i) => `<span class="ln">${first + i}</span>${highlight(l)}`).join("\n");
   return h("pre", { class: "cell-code", html });
 }
 
@@ -39,9 +41,27 @@ function splitInfo(cell, tree) {
   return { dims, splits, idle: (d) => d.split_row === -1 };
 }
 
-export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun }) {
+// the steps "+" offers: a wizard, or an empty cell to type in
+export const ADD_CHOICES = [
+  ["Deposit", "Deposit a film"], ["Implant", "Ion implant"], ["Diffuse", "Anneal (inert ambient)"],
+  ["Oxidize", "Oxidation"], ["Etch", "Etch"], ["Model", "Model or coefficient cards"],
+  ["Structure", "Starting structure (mesh, substrate)"], ["Empty", "Empty cell (type the cards)"],
+];
+
+export function addMenu(anchor, onPick) {
+  document.querySelector(".add-menu")?.remove();
+  const r = anchor.getBoundingClientRect();
+  const menu = h("div", { class: "add-menu", style: { left: `${Math.min(r.left, innerWidth - 260)}px`, top: `${r.bottom + 4}px` } },
+    ADD_CHOICES.map(([op, label]) => h("button", { onclick: () => { menu.remove(); onPick(op); } }, label)));
+  document.body.append(menu);
+  const away = (e) => { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("mousedown", away, true); } };
+  setTimeout(() => document.addEventListener("mousedown", away, true), 0);
+}
+
+export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun, editing, editorHost, edit }) {
   root.replaceChildren();
   const cells = tree.flow?.cells || [];
+  const busy = document.body.classList.contains("running");
   for (const cell of cells) {
     const { dims, splits, idle } = splitInfo(cell, tree);
     const badges = [];
@@ -67,14 +87,26 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
         onRun ? h("span", { class: "cell-run", onclick: (e) => e.stopPropagation() },
           h("button", { class: "small", title: "Run this cell for every wafer (and the cells above it that have not run)", onclick: () => onRun("cell", cell.index) }, "▶"),
           h("button", { class: "small", title: "Run up to here: this cell and every cell above it", onclick: () => onRun("to", cell.index) }, "⇥"),
-          h("button", { class: "small", title: "Run from here: this cell and every cell below it again, reusing the cells above", onclick: () => onRun("from", cell.index) }, "⤓")) : null),
+          h("button", { class: "small", title: "Run from here: this cell and every cell below it again, reusing the cells above", onclick: () => onRun("from", cell.index) }, "⤓")) : null,
+        edit ? h("span", { class: "cell-tools", onclick: (e) => e.stopPropagation() },
+          h("button", { class: "icon", title: "Edit the cards of this cell", disabled: editing === cell.id || busy, onclick: () => edit.open(cell.id) }, "✎"),
+          h("button", { class: "icon", title: "Add a step below this cell", onclick: (e) => addMenu(e.currentTarget, (op) => edit.add(cell.index + 1, op)) }, "+"),
+          h("button", { class: "icon", title: "Move up", disabled: cell.index === 0, onclick: () => edit.op("move", { cell: cell.id, to: cell.index - 1 }) }, "↑"),
+          h("button", { class: "icon", title: "Move down", disabled: cell.index === cells.length - 1, onclick: () => edit.op("move", { cell: cell.id, to: cell.index + 1 }) }, "↓"),
+          h("button", { class: "icon" + (cell.off ? " on" : ""), title: cell.off ? "Turn this cell on again" : "Turn this cell off (its lines are commented out with #%>)", onclick: () => edit.op(cell.off ? "on" : "off", { cell: cell.id }) }, "⊘"),
+          h("button", { class: "icon", title: "Delete this cell", onclick: () => edit.remove(cell) }, "✕")) : null),
       h("div", { class: "cell-meta" },
         h("span", {}, `${cell.id} · lines ${cell.first}–${cell.last}`),
         commands ? h("span", {}, commands) : h("span", {}, "no process step"),
         factors, cell.off ? h("span", {}, "off") : null),
       cell.problems.length ? h("div", { class: "cell-problems" }, cell.problems.map((p) => h("div", {}, p))) : null,
-      codeBlock(cell));
+      editing === cell.id && editorHost ? editorHost : codeBlock(cell));
+    if (editing === cell.id) el.classList.add("open", "editing");
     root.append(el);
+  }
+  if (edit) {
+    root.append(h("div", { class: "add-step" },
+      h("button", { title: "Add a step at the end of the recipe", onclick: (e) => addMenu(e.currentTarget, (op) => edit.add(cells.length, op)) }, "+ Add step")));
   }
 }
 

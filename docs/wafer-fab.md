@@ -1,6 +1,6 @@
 # Wafer Fab (preview)
 
-The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview reads decks and designs, edits the design, shows the split tree and runs the wafers. Editing cells and the process wizards come in later releases; until then, edit decks in the [Workbench](workbench.md) and reload them here (⟳).
+The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits the design, shows the split tree and runs the wafers.
 
 Open it from the repository root, optionally with a deck:
 
@@ -29,9 +29,22 @@ diffuse time=20 temp=900 dryo2
 
 The variant whose lines are not commented out with `#%> ` is the one a plain run uses. Every fab marker is a comment, so the file stays a deck that the Workbench, `maskdeck.py render` and SUPREM-IV run unchanged.
 
+## Editing the deck
+
+Point at a cell to see its tools: **✎** edits its cards, **+** adds a step below it, **↑ ↓** move it, **⊘** turns it off or on again, and **✕** deletes it. **+ Add step** at the end of the recipe adds a last step. Edits change the page's copy of the deck; the split tree follows them at once, and the file changes only when you click **Save deck** (Ctrl+S).
+
+- **The cell editor** shows the cell's lines with the line numbers of the file. **Apply** (Ctrl+Enter) puts them into the deck, **Cancel** (Esc) leaves the cell as it was. The title field renames the cell.
+- **Deck file** (top right of the recipe) shows the whole file in one editor, for edits across cells. **Cells** goes back to the cards.
+- Both editors complete SUPREM-IV commands and their parameters from the build you run (Ctrl+Space), and find text with Ctrl+F.
+- **Wizard ▾** in an editor writes cards at the cursor. **+** and **+ Add step** open the same wizards and add their cards as a new cell: deposit, implant, anneal, oxidation, etch (including mask etches with the deck's mask names), model and coefficient cards, and the starting structure. The wizards check the values as you type and show the cards they write.
+- A deck without cell markers stays without them when you edit or delete cells. Adding, moving, renaming or turning off a cell writes a `#%% cell` line before every cell first, so the cells stay as they were; the page asks once.
+- Turning a cell off comments out each of its lines with one more `#%> `, so turning it on again gives back exactly the lines you had, inactive variants included.
+- **Save deck** writes the file only if nobody changed it since the page read it. If another editor did, the page says so and keeps your edits: copy what you need from **Deck file**, then reload (⟳).
+- Wafers run the saved deck. **Run wafers** with unsaved edits asks to save first. The deck cannot be saved while its wafers run.
+
 ## Design of experiments
 
-The deck says what may vary: `{{name=default}}` factor values (Workbench: **Mark factor**) and cell variants. The **DOE** panel chooses what this experiment uses:
+The deck says what may vary: `{{name=default}}` factor values (type them in a cell, or use **Mark factor** in the Workbench) and cell variants. The **DOE** panel chooses what this experiment uses:
 
 - **Devices** of a mask deck (cells and cuts of `layout/devices.json`).
 - **Factors**: the levels of each factor, separated by commas or spaces. An empty field keeps the default.

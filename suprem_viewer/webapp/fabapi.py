@@ -6,6 +6,7 @@ like the rest of the API (server.py).
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import threading
@@ -15,6 +16,7 @@ _WORKBENCH = Path(__file__).resolve().parents[2] / "workbench"
 DECK_SUFFIXES = {".in"}
 MAX_DECK = 4 << 20
 _RUNNER_LOCK = threading.Lock()
+_SAVE_LOCK = threading.Lock()
 
 
 def _modules():
@@ -23,6 +25,35 @@ def _modules():
     import fab_doe       # noqa: E402  (imported on first use: the viewer starts without the workbench)
     import tcad_paths    # noqa: E402
     return fab_doe, tcad_paths
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _read(deck: Path) -> str:
+    return deck.read_text(encoding="utf-8", errors="replace")
+
+
+def _fab_flow():
+    _modules()
+    import fab_flow      # noqa: E402
+    return fab_flow
+
+
+def _cards():
+    """The process wizard's fields and cards, and the SUPREM4 catalog they come from (cached)."""
+    global _CATALOG
+    _modules()
+    import process_cards  # noqa: E402
+    import suprem_cards   # noqa: E402
+    with _RUNNER_LOCK:
+        if _CATALOG is None:
+            _CATALOG = suprem_cards.catalog(suprem_cards.key_file())
+    return process_cards, _CATALOG
+
+
+_CATALOG = None
 
 
 def _fab_run():
@@ -100,7 +131,7 @@ class FabAPI:
         """The deck, its saved design (or the default one) and the split tree."""
         fab_doe, _ = _modules()
         deck = _deck(b.get("path") or q.get("path"))
-        text = deck.read_text(encoding="utf-8", errors="replace")
+        text = _read(deck)
         problems = []
         try:
             design = fab_doe.load_design(deck)
@@ -108,7 +139,7 @@ class FabAPI:
             design, problems = fab_doe.Design(), [str(error)]
         tree = self._tree(deck, text, design)
         tree["problems"] = problems + tree["problems"]
-        return {"text": text, "mtime": os.stat(deck).st_mtime, "tree": tree}
+        return {"text": text, "base": _digest(text), "mtime": os.stat(deck).st_mtime, "tree": tree}
 
     def h_fab_tree(self, q, b):
         """The split tree of an edited (unsaved) deck text and design, for a live preview."""
@@ -125,6 +156,117 @@ class FabAPI:
         design = fab_doe.Design.from_json(b.get("design") or {})
         fab_doe.save_design(deck, design)
         return self._tree(deck, deck.read_text(encoding="utf-8", errors="replace"), design)
+
+    # ---- editing the deck: operations on the page's (unsaved) text, and saving it
+
+    def h_fab_edit(self, q, b):
+        """One cell operation (fab_flow.edit) on the page's text; nothing is written."""
+        fab_doe, _ = _modules()
+        deck = _deck(b.get("path"))
+        text = _text(b.get("text"))
+        args = b.get("args") or {}
+        if not isinstance(args, dict):
+            raise ValueError("args must be an object.")
+        try:
+            text, cell = _fab_flow().edit(text, str(b.get("op") or ""), args)
+        except KeyError as error:
+            raise ValueError(error.args[0]) from None
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        return {"text": text, "cell": cell, "tree": self._tree(deck, text, design)}
+
+    def h_fab_save(self, q, b):
+        """Write the page's text to the deck, if the file is still the one the page read (base)."""
+        fab_doe, _ = _modules()
+        deck = _deck(b.get("path"))
+        text = _text(b.get("text"))
+        base = b.get("base")
+        runner = self._runner()
+        with _SAVE_LOCK:
+            current = _read(deck)
+            if base != _digest(current):
+                raise ValueError("The deck changed on disk since the page read it (another editor?). "
+                                 "Reload it, or copy your edits first.")
+            if runner.busy_deck(deck):
+                raise ValueError("The wafers of this deck are running. Stop them before saving the deck.")
+            tmp = deck.with_name(f".{deck.name}.{os.getpid()}.tmp")
+            tmp.write_text(text, encoding="utf-8", newline="")
+            os.replace(tmp, deck)
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        return {"base": _digest(text), "mtime": os.stat(deck).st_mtime, "tree": self._tree(deck, text, design)}
+
+    # ---- process wizards (process_cards: the same fields and cards as the Tk workbench's wizards)
+
+    def h_fab_wizard(self, q, b):
+        """The fields of a wizard: op Deposit, Implant, Diffuse, Oxidize, Etch (with mode), Structure
+        or Model (with card)."""
+        process_cards, catalog = _cards()
+        op = str(b.get("op") or q.get("op") or "")
+        if op == "Structure":
+            return {"op": op, "fields": process_cards.structure_fields(catalog)}
+        if op == "Model":
+            name = str(b.get("card") or "method")
+            return {"op": op, "card": name, "cards": process_cards.model_cards(catalog),
+                    "fields": process_cards.model_fields(catalog, name)}
+        if op not in process_cards.OPERATIONS:
+            raise ValueError(f"No wizard `{op}`.")
+        out = {"op": op, "model_cards": process_cards.model_cards(catalog)}
+        if op == "Etch":
+            mode = str(b.get("mode") or "all")
+            text = b.get("text") if isinstance(b.get("text"), str) else ""
+            out.update(mode=mode, modes=[{"value": k, "label": v} for k, v in process_cards.ETCH_MODES.items()],
+                       fields=process_cards.etch_fields(catalog[process_cards.card_name(op)], mode, text))
+        else:
+            out["fields"] = process_cards.step_fields(catalog, op)
+        return out
+
+    def h_fab_vocabulary(self, q, b):
+        """Commands of the SUPREM4 build and their parameters, for the editor's completion."""
+        _, catalog = _cards()
+        import suprem_cards  # noqa: E402
+        out = {}
+
+        def walk(items, into, seen):
+            for item in items:      # a choice group's name is not a word of the deck: its options are
+                if item.kind != suprem_cards.CHOICE and item.name not in seen:
+                    seen.add(item.name)
+                    into.append({"name": item.name, "detail": item.description})
+                walk(item.children, into, seen)
+
+        for name, card in catalog.items():
+            out[name] = []
+            walk(card.children, out[name], set())
+        return {"commands": out}
+
+    def h_fab_wizard_cards(self, q, b):
+        """The deck cards of a filled-in wizard: {text} or {error} (a form still being filled in)."""
+        process_cards, catalog = _cards()
+        op = str(b.get("op") or "")
+        values = b.get("values") or {}
+        models = b.get("models") or []
+        if not isinstance(values, dict) or not isinstance(models, list):
+            raise ValueError("values must be an object and models a list.")
+        values = {str(k): str(v) for k, v in values.items()}
+        try:
+            if op == "Structure":
+                return {"text": process_cards.structure_cards(
+                    {f["name"]: values.get(f["name"], f["default"]) for f in process_cards.structure_fields(catalog)})}
+            lines = []
+            for model in models:
+                if not isinstance(model, dict) or not isinstance(model.get("values"), dict):
+                    raise ValueError("Each model card needs its card name and values.")
+                card = process_cards.model_command(catalog, str(model.get("card")),
+                                                   {str(k): str(v) for k, v in model["values"].items()})
+                if card:
+                    lines.append(card)
+            if op == "Model":
+                if not lines:
+                    raise ValueError("Fill in at least one parameter of the model card.")
+            else:
+                lines.append(process_cards.step_command(catalog, op, values, mode=str(b.get("mode") or "all")))
+            return {"text": "\n".join(lines)}
+        except (ValueError, KeyError, StopIteration) as error:
+            message = str(error) if isinstance(error, ValueError) else "Choose a valid option."
+            return {"text": "", "error": message}
 
     # ---- running wafers (fab_run)
 

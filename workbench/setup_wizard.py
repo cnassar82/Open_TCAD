@@ -7,58 +7,9 @@ import tkinter as tk
 
 from layout import fmt, invert_intervals, layer_pairs, mask_commands, merge_mesh_lines, read_layout, section
 from process_wizard import CardForm, ProcessWizard
-from suprem_cards import catalog, key_file, numeric_literal
+from process_cards import number, structure_cards, structure_fields  # noqa: F401  (number: doping.py)
+from suprem_cards import catalog, key_file
 from ui_theme import ACCENT, EDGE, FG, MUTED, PANEL, code_widget, fit_window, px
-
-
-def number(label, value, positive=False):
-    parsed = numeric_literal(value)
-    if parsed is None or "{{" in value or (positive and parsed <= 0):
-        raise ValueError(f"{label} requires a {'positive ' if positive else ''}number.")
-    return parsed
-
-
-# Model sets for a new deck: SUPREM-IV's own defaults, or the calibrated set
-# (suprem4/data/models/calibrated_2026.mod, suprem4/doc/ucb_cmos161_benchmark.md)
-MODEL_FILE = Path(__file__).resolve().parents[1] / "suprem4" / "data" / "models" / "calibrated_2026.mod"
-MODEL_SETS = ("SUPREM-IV defaults", "Calibrated 2026 (CMOS161)")
-
-
-def structure_cards(values):
-    def get(key, label, positive=False):
-        return number(label, values[key], positive)
-
-    left = get("origin", "Left X")
-    width = get("width", "Width", True)
-    depth = get("depth", "Depth", True)
-    sx = get("dx", "Lateral spacing", True)
-    surface = get("surface", "Surface spacing", True)
-    bulk = get("bulk", "Backside spacing", True)
-    ratio = get("ratio", "Mesh growth ratio", True)
-    if ratio <= 1:
-        raise ValueError("Mesh growth ratio must be greater than 1.")
-    right = left + width
-    if not isfinite(right) or right <= left:
-        raise ValueError("Choose a width with a distinct, finite right edge.")
-
-    def mesh_line(axis, location, spacing, tag=""):
-        return f"line {axis} loc={fmt(location)} spac={fmt(spacing)}" + (f" tag={tag}" if tag else "")
-
-    commands = ["mode two.dim", mesh_line("x", left, sx, "left"), mesh_line("x", right, sx, "right"),
-                mesh_line("y", 0, surface, "surf"), mesh_line("y", depth, bulk, "back"),
-                f"region {values['material']} xlo=left xhi=right ylo=surf yhi=back"]
-    for boundary, tag in (("surface_bc", "surf"), ("back_bc", "back")):
-        if selected := values[boundary]:
-            commands.append(f"boundary {selected} xlo=left xhi=right ylo={tag} yhi={tag}")
-    initialize = f"initialize orient={values['orientation']} interval.r={fmt(ratio)}"
-    if dopant := values["dopant"]:
-        concentration = get("conc", "Background concentration", True)
-        initialize += f" {dopant} conc={fmt(concentration)}"
-    commands.append(initialize)
-    if values.get("models", MODEL_SETS[0]) != MODEL_SETS[0]:
-        # the calibrated set, written into the deck (self-contained; same cards as 'source <file>')
-        commands += ["", *MODEL_FILE.read_text().strip().splitlines()]
-    return "\n".join(commands)
 
 
 class SetupDialog:
@@ -102,31 +53,12 @@ class SetupDialog:
 class StructureWizard(SetupDialog):
     def __init__(self, app):
         cards = catalog(key_file())
-        materials = tuple(item.name for item in cards["region"]["mater"].children)
-        dopants = tuple(item.name for item in cards["initialize"]["impurity"].children)
-        boundary = tuple(item.name for item in cards["boundary"]["type"].children)
         super().__init__(app, "Set up starting structure")
         region = ttk.Frame(self.body)
         region.pack(fill="both", expand=True)
         self.form = CardForm(ProcessWizard.scroll_form(region), self.refresh)
-        for name, label, default, hint in (
-            ("origin", "Left X (µm)", "0", "Use the same X origin for the GDS cross-section."),
-            ("width", "Width (µm)", "3", "Lateral extent of the simulation window."),
-            ("depth", "Depth (µm)", "5", "Depth below the surface, which is at Y = 0."),
-            ("dx", "Lateral spacing (µm)", "0.1", ""),
-            ("surface", "Surface spacing (µm)", "0.02", ""),
-            ("bulk", "Backside spacing (µm)", "0.25", ""),
-            ("ratio", "Mesh growth ratio", "1.5", "Maximum ratio between adjacent mesh intervals."),
-        ):
-            self.form.field(name, label, hint, default=default)
-        self.form.field("material", "Substrate material", choices=materials, default="silicon")
-        self.form.field("orientation", "Crystal orientation", choices=("100", "110", "111"), default="100")
-        self.form.field("dopant", "Background dopant", choices=("", *dopants), default="boron")
-        self.form.field("conc", "Concentration (cm⁻³)", default="1e15")
-        self.form.field("surface_bc", "Top boundary", choices=("", *boundary), default="exposed")
-        self.form.field("back_bc", "Bottom boundary", choices=("", *boundary), default="backside")
-        self.form.field("models", "Model set", "Calibrated: OED, Fair-Tsai P vacancy split, boron segregation, "
-                        "activation kinetics, poly activation limits (calibrated_2026.mod).", choices=MODEL_SETS, default=MODEL_SETS[1])
+        for item in structure_fields(cards):
+            self.form.spec(item)
         self.preview_box()
         self.footer("Start new deck", self.start_deck)
         self.refresh()

@@ -500,6 +500,10 @@ class FabRunner:
         with self.lock:
             return self.runs.get(str(Path(deck).resolve()))
 
+    def busy_deck(self, deck: Path) -> bool:
+        run = self.get(deck)
+        return run is not None and run.active
+
     def busy(self) -> bool:
         with self.lock:
             return any(run.active for run in self.runs.values())
