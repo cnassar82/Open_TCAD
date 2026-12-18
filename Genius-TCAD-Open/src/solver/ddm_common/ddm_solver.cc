@@ -49,6 +49,8 @@ DDMSolverBase::DDMSolverBase(SimulationSystem & system): FVM_FlexNonlinearSolver
   _vandort = 0;    // built at the first snes_solve (2026-12-02, audit G1)
   ksp_rtol_solve = SolverSpecify::ksp_rtol;
   last_pnorm = std::numeric_limits<PetscReal>::max();
+  ksp_post_chain = 0;
+  ksp_post_chain_ctx = 0;
 
   // do clear
   potential_norm            = 0.0;
@@ -77,15 +79,41 @@ DDMSolverBase::DDMSolverBase(SimulationSystem & system): FVM_FlexNonlinearSolver
 
 #if PETSC_VERSION_GE(3, 6, 0)
   #include <petsc/private/snesimpl.h>     // snes->numLinearSolveFailures
+  #include <petsc/private/kspimpl.h>      // ksp->postsolve (audit GF1)
 #endif
 
 namespace
 {
-  PetscErrorCode __ddm_ksp_post_solve(KSP, Vec, Vec, void * ctx)
+  PetscErrorCode __ddm_ksp_post_solve(KSP ksp, Vec b, Vec x, void * ctx)
   {
-    static_cast<DDMSolverBase *>(ctx)->ksp_post_solve();
+    DDMSolverBase * solver = static_cast<DDMSolverBase *>(ctx);
+    // a post-solve PETSc installed itself (Eisenstat-Walker: KSPPostSolve_SNESEW) runs first
+    if(solver->ksp_post_chain)
+    {
+      PetscErrorCode ierr = solver->ksp_post_chain(ksp, b, x, solver->ksp_post_chain_ctx);
+      if(ierr) return ierr;
+    }
+    solver->ksp_post_solve();
     return 0;
   }
+
+  // start of every Newton iteration, after SNESSetUp: put ksp_post_solve back if PETSc replaced it (audit GF1)
+  PetscErrorCode __ddm_snes_update(SNES snes, PetscInt)
+  {
+    void * ctx = 0;
+    SNESGetFunction(snes, PETSC_NULL, PETSC_NULL, &ctx);
+    if(ctx) static_cast<DDMSolverBase *>(static_cast<FVM_FlexNonlinearSolver *>(ctx))->hook_ksp_post_solve();
+    return 0;
+  }
+}
+
+
+void DDMSolverBase::hook_ksp_post_solve()
+{
+  if(ksp->postsolve == __ddm_ksp_post_solve) return;
+  ksp_post_chain = ksp->postsolve;
+  ksp_post_chain_ctx = ksp->postctx;
+  KSPSetPostSolve(ksp, __ddm_ksp_post_solve, this);
 }
 
 
@@ -121,7 +149,13 @@ int DDMSolverBase::create_solver()
   // Override with -ddm_snes_max_linear_solve_fail (the DDM solvers use the ddm_ options prefix). ksp_post_solve stops at once on failures that give no usable
   // step (audit G0.5).
   SNESSetMaxLinearSolveFailures(snes, 3);
-  KSPSetPostSolve(ksp, __ddm_ksp_post_solve, this);
+  // PETSc puts its Eisenstat-Walker post-solve in the KSP's single post-solve slot: 3.24 when SNESGetKSP creates
+  // the KSP (before this point), older versions in SNESSetUp. Chain to it instead of replacing it, here and at
+  // the start of every Newton iteration (audit GF1).
+  ksp_post_chain = 0;
+  ksp_post_chain_ctx = 0;
+  hook_ksp_post_solve();
+  SNESSetUpdate(snes, __ddm_snes_update);
 
   // user can do further adjusment from command line
   SNESSetFromOptions (snes);
@@ -679,6 +713,8 @@ void DDMSolverBase::ksp_post_solve()
     PetscInt maxf;
     SNESGetMaxLinearSolveFailures(snes, &maxf);
     snes->numLinearSolveFailures = std::max(snes->numLinearSolveFailures, maxf - 1);
+    MESSAGE << "------> linear solver " << KSPConvergedReasons[r] << " (residual " << ksp_default_convergence.rnorm0()
+            << " -> " << rn << "): no usable step\n";
   }
   RECORD();
 }

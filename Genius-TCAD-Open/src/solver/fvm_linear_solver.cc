@@ -605,13 +605,7 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
       }
       else
       {
-#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
-      MESSAGE<< "Using Hypre/Euclid ILU preconditioner..."<<std::endl;
-      RECORD();
-      ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);
-      ierr = PCHYPRESetType (pc, "euclid");       genius_assert(!ierr);
-      return;
-#else
+      // one process: PETSc's own ILU (diagonal shift and fill), not Hypre/Euclid (audit GF2)
       ierr = PCSetType (pc, (char*) PCILU);            genius_assert(!ierr);
       ierr = PCFactorSetReuseFill(pc, PETSC_TRUE);     genius_assert(!ierr);
       ierr = PCFactorSetReuseOrdering(pc, PETSC_TRUE); genius_assert(!ierr);
@@ -628,7 +622,6 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
 #endif  
       //ierr = set_petsc_option("-pc_factor_diagonal_fill", "0");
       return;
-#endif
       }
 
     case SolverSpecify::ILUT_PRECOND:

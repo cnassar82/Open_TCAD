@@ -195,6 +195,15 @@ public:
   void ksp_post_solve();
 
   /**
+   * put ksp_post_solve back in the KSP's post-solve slot if SNESSetUp took it, chaining to the one it installed
+   */
+  void hook_ksp_post_solve();
+
+  /// the post-solve PETSc installed (KSPPostSolve_SNESEW when ksp.ew is on), run before ksp_post_solve
+  PetscErrorCode (*ksp_post_chain)(KSP, Vec, Vec, void *);
+  void * ksp_post_chain_ctx;
+
+  /**
    * van Dort shifts saved with each converged DC sweep point, and their projection to the next point with the
    * weights of the solution projection, so the outer loop rarely needs a second solve (2026-12-17)
    */
