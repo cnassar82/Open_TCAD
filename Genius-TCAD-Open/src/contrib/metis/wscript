@@ -2,6 +2,7 @@ def build(bld):
   bld.objects( source    = bld.path.ant_glob('*.c'),
                 includes  = '. ../../..',
                 features  = 'c',
+                cflags    = ['-std=gnu89', '-w', '-fvisibility=hidden'],   # METIS 4.0 (1998) C; hidden: no clash with a METIS 5 in PETSc/MUMPS
                 use       = 'opt',
                 target    = 'metis_objs',
              )

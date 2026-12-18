@@ -490,6 +490,43 @@ void DDM1Solver::projection_positive_density_check(Vec x, Vec xo)
 
 
 
+void DDM1Solver::projection_log_density(Vec x, Vec xs1, Vec xs2, Vec xs3, PetscScalar w1, PetscScalar w2, PetscScalar w3)
+{
+  PetscScalar *xx;
+  const PetscScalar *a, *b, *c;
+  VecGetArray(x, &xx);
+  VecGetArrayRead(xs1, &a);
+  VecGetArrayRead(xs2, &b);
+  VecGetArrayRead(xs3, &c);
+  for(unsigned int n=0; n<_system.n_regions(); n++)
+  {
+    const SimulationRegion * region = _system.region(n);
+    if( region->type() != SemiconductorRegion ) continue;
+    SimulationRegion::const_processor_node_iterator it = region->on_processor_nodes_begin();
+    SimulationRegion::const_processor_node_iterator it_end = region->on_processor_nodes_end();
+    for(; it!=it_end; ++it)
+    {
+      const unsigned int o = (*it)->local_offset();
+      for(unsigned int d=1; d<=2; ++d)
+      {
+        const unsigned int i = o + d;
+        if( !(a[i] > 0) || (w2 != 0.0 && !(b[i] > 0)) || (w3 != 0.0 && !(c[i] > 0)) ) continue;
+        double l = w1*std::log(a[i]) + (w2 != 0.0 ? w2*std::log(b[i]) : 0.0) + (w3 != 0.0 ? w3*std::log(c[i]) : 0.0);
+        // at most a factor e^10 away from the last solution
+        const double l1 = std::log(a[i]);
+        l = std::max(l1 - 10.0, std::min(l1 + 10.0, l));
+        xx[i] = std::exp(l);
+      }
+    }
+  }
+  VecRestoreArrayRead(xs3, &c);
+  VecRestoreArrayRead(xs2, &b);
+  VecRestoreArrayRead(xs1, &a);
+  VecRestoreArray(x, &xx);
+}
+
+
+
 /*------------------------------------------------------------------
  * test if BDF2 can be used for next time step
  */

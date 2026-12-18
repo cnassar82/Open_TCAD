@@ -24,23 +24,18 @@
 #include "genius_common.h"
 #include "fvm_flex_pde_solver.h"
 
-#ifdef COGENDA_COMMERCIAL_PRODUCT
-  #include "fvm_flex_parallel_dof_map.h"
-#else
-  #include "fvm_flex_serial_dof_map.h"
-#endif
+// the open source release shipped only the serial map; the parallel one is ours
+#include "fvm_flex_parallel_dof_map.h"
+#include "fvm_flex_serial_dof_map.h"
 
 
 
 void FVM_FlexPDESolver::build_dof_map()
 {
-#ifdef COGENDA_COMMERCIAL_PRODUCT
-    // for commercial version
+  if (Genius::n_processors() > 1)
     set_parallel_dof_map();
-#else
-    // for open source version
+  else
     set_serial_dof_map();
-#endif
 }
 
 

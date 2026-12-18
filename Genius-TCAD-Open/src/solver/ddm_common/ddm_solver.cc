@@ -47,6 +47,8 @@ using PhysicalUnit::um;
 DDMSolverBase::DDMSolverBase(SimulationSystem & system): FVM_FlexNonlinearSolver(system)
 {
   _vandort = 0;    // built at the first snes_solve (2026-12-02, audit G1)
+  ksp_rtol_solve = SolverSpecify::ksp_rtol;
+  last_pnorm = std::numeric_limits<PetscReal>::max();
 
   // do clear
   potential_norm            = 0.0;
@@ -73,6 +75,20 @@ DDMSolverBase::DDMSolverBase(SimulationSystem & system): FVM_FlexNonlinearSolver
   nonlinear_iteration       = 0;
 }
 
+#if PETSC_VERSION_GE(3, 6, 0)
+  #include <petsc/private/snesimpl.h>     // snes->numLinearSolveFailures
+#endif
+
+namespace
+{
+  PetscErrorCode __ddm_ksp_post_solve(KSP, Vec, Vec, void * ctx)
+  {
+    static_cast<DDMSolverBase *>(ctx)->ksp_post_solve();
+    return 0;
+  }
+}
+
+
 int DDMSolverBase::create_solver()
 {
   set_nonlinear_solver_type ( SolverSpecify::NS );
@@ -91,7 +107,21 @@ int DDMSolverBase::create_solver()
 
   // rtol   = SolverSpecify::ksp_rtol  - the relative convergence tolerance (relative decrease in the residual norm)
   // abstol = 1e-20                    - the absolute convergence tolerance (absolute size of the residual norm)
-  KSPSetTolerances(ksp, SolverSpecify::ksp_rtol, 1e-20, PETSC_DEFAULT, std::max(50, std::min(1000, static_cast<int>(n_global_dofs/10))) );
+  // the iteration limit set here (-ksp_max_it overrides it) is kept by petsc_ksp_convergence_test (audit G0.4)
+  KSPSetTolerances(ksp, SolverSpecify::ksp_rtol, 1e-20, PETSC_DEFAULT, std::max(200, std::min(1000, static_cast<int>(n_global_dofs/10))) );
+
+  // inexact Newton: PETSc sets each linear solve's rtol (Eisenstat-Walker);
+  // petsc_ksp_convergence_test keeps that value instead of ksp_rtol
+  SNESKSPSetUseEW(snes, SolverSpecify::ksp_ew ? PETSC_TRUE : PETSC_FALSE);
+
+  // A failed linear solve (GMRES DIVERGED_BREAKDOWN near convergence, DIVERGED_ITS) does not end the Newton
+  // solve: Newton takes the best linear iterate as its step and the residual/update convergence test below
+  // decides. Only the 3rd failure in one solve counts as divergence and triggers the bias-step recovery.
+  // Halving the bias step on the first failure hits the same breakdown again (2026-12-17).
+  // Override with -ddm_snes_max_linear_solve_fail (the DDM solvers use the ddm_ options prefix). ksp_post_solve stops at once on failures that give no usable
+  // step (audit G0.5).
+  SNESSetMaxLinearSolveFailures(snes, 3);
+  KSPSetPostSolve(ksp, __ddm_ksp_post_solve, this);
 
   // user can do further adjusment from command line
   SNESSetFromOptions (snes);
@@ -304,12 +334,23 @@ PetscReal DDMSolverBase::common_model_voltage() const
 
 struct DDMVanDortState
 {
-  struct Node { FVM_Node * node; FVM_Node * sa; FVM_Node * sb; double t; double G; double base_c; double base_v; double shift; };
+  // sa/sb: mesh node ids of the nearest interface side point (the side may live on another processor)
+  struct Node { FVM_Node * node; unsigned int sa; unsigned int sb; double t; double G; double base_c; double base_v; double shift; };
+  // faces of the elements this processor owns (their field is computed here)
   struct Face { const Elem * elem; double n[3]; double w; std::vector<FVM_Node *> fnodes; };
+  // every processor's faces, same order on all processors (2026-12-17, MPI): weight and node ids
+  struct GFace { double w; std::vector<unsigned int> ids; };
   bool on; bool lsq; int strict; double beta, lambda, tol, e0, kT; int maxit; double where_x, where_y;
   unsigned int unconverged, solves;
   std::vector<Node> nodes;
   std::vector<Face> faces;
+  std::vector<GFace> gfaces;
+  // converged shifts of the last three DC sweep points (s.nodes order), newest first (2026-12-17)
+  std::vector<double> hist[3];
+  unsigned int n_hist = 0;
+  // [begin, end) of each region's own sides in faces; gfaces holds the regions in the same order, each region's
+  // sides gathered over all processors, so update must gather En region by region too (2026-12-17, audit G0.1)
+  std::vector<std::pair<unsigned int, unsigned int> > franges;
   std::vector<FVM_Node *> surf;
   DDMVanDortState(): on(false), lsq(false), strict(0), beta(4.1e-8), lambda(2.5e-7), tol(1e-3), e0(1e2), kT(0.025852), maxit(8),
     where_x(0), where_y(0), unconverged(0), solves(0) {}
@@ -349,6 +390,12 @@ namespace
     s.e0 = env_or("GENIUS_VANDORT_E0", 1e2);
     s.strict = (int)env_or("GENIUS_VANDORT_STRICT", 0);
     s.lsq = getenv("GENIUS_VANDORT_FIELD") && std::string(getenv("GENIUS_VANDORT_FIELD")) == "lsq";
+    if(s.lsq && Genius::n_processors() > 1)
+    {
+      MESSAGE << "van Dort QM: GENIUS_VANDORT_FIELD=lsq is serial only; using the Si-side normal field\n";
+      RECORD();
+      s.lsq = false;
+    }
     s.kT = PhysicalUnit::kb * system.T_external() / PhysicalUnit::eV;
     std::string mats = getenv("GENIUS_VANDORT_MATERIALS") ? getenv("GENIUS_VANDORT_MATERIALS") : "Si";
     std::set<std::string> matset;
@@ -379,7 +426,8 @@ namespace
       for(SimulationRegion::const_element_iterator it = sregion->elements_begin(); it != sregion->elements_end(); ++it)
       {
         const Elem * elem = *it;
-        if(!elem->on_local() || !sregion->is_elem_on_insulator_interface(elem)) continue;
+        // owned elements only: each side is counted once over all processors (2026-12-17, MPI)
+        if(!elem->on_processor() || !sregion->is_elem_on_insulator_interface(elem)) continue;
         std::vector<unsigned int> sides;
         std::vector<SimulationRegion *> iregions;
         sregion->elem_on_insulator_interface(elem, sides, iregions);
@@ -399,18 +447,55 @@ namespace
         }
       }
       s.surf.insert(s.surf.end(), surfset.begin(), surfset.end());
+      s.franges.push_back(std::make_pair(f0, (unsigned int)s.faces.size()));
+
+      // gather the sides of all processors: record = w, n_nodes, 4 ids, 4 x 3 coordinates (2026-12-17, MPI)
+      const unsigned int REC = 2 + 4 + 12;
+      std::vector<double> rec;
+      for(unsigned int k = f0; k < s.faces.size(); ++k)
+      {
+        const DDMVanDortState::Face & f = s.faces[k];
+        genius_assert(f.fnodes.size() <= 4);
+        std::vector<double> r(REC, 0.0);
+        r[0] = f.w; r[1] = f.fnodes.size();
+        for(unsigned int i = 0; i < f.fnodes.size(); ++i)
+        {
+          const Node & q = *f.fnodes[i]->root_node();
+          r[2 + i] = q.id();
+          r[6 + 3*i] = q(0); r[7 + 3*i] = q(1); r[8 + 3*i] = q(2);
+        }
+        rec.insert(rec.end(), r.begin(), r.end());
+      }
+      Parallel::allgather(rec);
+      const unsigned int g0 = s.gfaces.size();
+      std::vector<std::vector<Point> > gpts;
+      for(unsigned int k = 0; k + REC <= rec.size(); k += REC)
+      {
+        DDMVanDortState::GFace g;
+        g.w = rec[k];
+        std::vector<Point> pts;
+        for(unsigned int i = 0; i < (unsigned int)rec[k+1]; ++i)
+        {
+          g.ids.push_back((unsigned int)rec[k+2+i]);
+          pts.push_back(Point(rec[k+6+3*i], rec[k+7+3*i], rec[k+8+3*i]));
+        }
+        s.gfaces.push_back(g);
+        gpts.push_back(pts);
+      }
 
       for(SimulationRegion::local_node_iterator it = region->on_local_nodes_begin(); it != region->on_local_nodes_end(); ++it)
       {
         const Node & p = *(*it)->root_node();
         // nearest point on the interface sides: point-to-segment for 2-node sides, vertices otherwise
-        FVM_Node * sa = 0; FVM_Node * sb = 0; double st = 0, bd = dmax;
-        for(unsigned int k = f0; k < s.faces.size(); ++k)
+        const unsigned int none = invalid_uint;
+        unsigned int sa = none, sb = none; double st = 0, bd = dmax;
+        for(unsigned int k = g0; k < s.gfaces.size(); ++k)
         {
-          const std::vector<FVM_Node *> & fn = s.faces[k].fnodes;
+          const std::vector<unsigned int> & fn = s.gfaces[k].ids;
+          const std::vector<Point> & fp = gpts[k - g0];
           if(fn.size() == 2)
           {
-            const Node & a = *fn[0]->root_node(); const Node & b = *fn[1]->root_node();
+            const Point & a = fp[0]; const Point & b = fp[1];
             double ab[3] = { b(0)-a(0), b(1)-a(1), b(2)-a(2) }, ap[3] = { p(0)-a(0), p(1)-a(1), p(2)-a(2) };
             double l2 = ab[0]*ab[0] + ab[1]*ab[1] + ab[2]*ab[2];
             double t = l2 > 0 ? (ap[0]*ab[0] + ap[1]*ab[1] + ap[2]*ab[2]) / l2 : 0.0;
@@ -423,16 +508,16 @@ namespace
           {
             for(unsigned int i = 0; i < fn.size(); ++i)
             {
-              const Node & q = *fn[i]->root_node();
+              const Point & q = fp[i];
               double d = std::sqrt((p(0)-q(0))*(p(0)-q(0)) + (p(1)-q(1))*(p(1)-q(1)) + (p(2)-q(2))*(p(2)-q(2)));
               if(d < bd) { bd = d; sa = sb = fn[i]; st = 0.0; }
             }
           }
         }
-        if(!sa) continue;
+        if(sa == none) continue;
         double nr = std::abs((*it)->node_data()->Net_doping()) / nmax;
         double taper = 1.0 / (1.0 + nr*nr*nr*nr);
-        if(taper < 1e-6) { ++nskip; continue; }
+        if(taper < 1e-6) { if((*it)->on_processor()) ++nskip; continue; }
         double a2 = (bd / (s.lambda * cm)) * (bd / (s.lambda * cm));
         DDMVanDortState::Node v;
         v.node = *it; v.sa = sa; v.sb = sb; v.t = st;
@@ -444,7 +529,7 @@ namespace
             warm.shift.find(std::make_pair(r, (*it)->root_node()->id()));
           if(w != warm.shift.end())
           {
-            v.shift = w->second; ++nwarm;
+            v.shift = w->second; if((*it)->on_processor()) ++nwarm;
             v.node->node_data()->dEcStrain() = v.base_c + v.shift * PhysicalUnit::eV;
             v.node->node_data()->dEvStrain() = v.base_v - v.shift * PhysicalUnit::eV;
           }
@@ -452,8 +537,13 @@ namespace
         s.nodes.push_back(v);
       }
     }
-    MESSAGE << "van Dort QM: " << nreg << " region(s), " << s.surf.size() << " interface nodes, " << s.faces.size()
-            << " interface sides, " << s.nodes.size() << " nodes within " << 5.0 * s.lambda * 1e7 << " nm (" << nskip
+    // counts over all processors (owned nodes only) (2026-12-17, MPI)
+    unsigned int n_surf = 0, n_qm = 0;
+    for(unsigned int k = 0; k < s.surf.size(); ++k) if(s.surf[k]->on_processor()) ++n_surf;
+    for(unsigned int k = 0; k < s.nodes.size(); ++k) if(s.nodes[k].node->on_processor()) ++n_qm;
+    Parallel::sum(n_surf); Parallel::sum(n_qm); Parallel::sum(nskip); Parallel::sum(nwarm);
+    MESSAGE << "van Dort QM: " << nreg << " region(s), " << n_surf << " interface nodes, " << s.gfaces.size()
+            << " interface sides, " << n_qm << " nodes within " << 5.0 * s.lambda * 1e7 << " nm (" << nskip
             << " degenerate skipped, doping taper NMAX " << nmax / std::pow(cm, -3) << " cm-3), beta " << s.beta
             << " eV cm, lambda " << s.lambda * 1e7 << " nm, E0 " << s.e0 << " V/cm, kT " << s.kT << " eV, field "
             << (s.lsq ? "lsq (legacy)" : "Si-side normal") << ", " << nwarm << " warm-started\n";
@@ -469,7 +559,7 @@ namespace
     PetscScalar * lxx;
     VecGetArray(lx, &lxx);
     const double Vcm = PhysicalUnit::V / PhysicalUnit::cm;
-    std::map<FVM_Node *, double> field;     // V/cm
+    std::map<unsigned int, double> field;     // V/cm, by mesh node id
     if(s.lsq)
     {
       // legacy node least-squares gradient (underestimates |Es|, kept only for A/B comparison)
@@ -485,25 +575,39 @@ namespace
         }
       }
       for(unsigned int k = 0; k < s.surf.size(); ++k)
-        field[s.surf[k]] = s.surf[k]->gradient(POTENTIAL, false).size() / Vcm;
+        field[s.surf[k]->root_node()->id()] = s.surf[k]->gradient(POTENTIAL, false).size() / Vcm;
       for(std::map<FVM_Node *, double>::iterator it = saved.begin(); it != saved.end(); ++it)
         it->first->node_data()->psi() = it->second;
     }
     else
     {
-      // Si-side normal field E.n of the interface elements, side-length weighted per node (2026-12-02, audit G1)
-      std::map<FVM_Node *, std::pair<double, double> > acc;
-      for(unsigned int k = 0; k < s.faces.size(); ++k)
+      // Si-side normal field E.n of the interface elements, side-length weighted per node (2026-12-02, audit G1).
+      // Each processor evaluates the sides of its own elements; the values are gathered in the order of
+      // s.gfaces (2026-12-17, MPI).
+      std::vector<double> En;
+      for(unsigned int r = 0; r < s.franges.size(); ++r)
       {
-        const DDMVanDortState::Face & f = s.faces[k];
-        std::vector<PetscScalar> psi(f.elem->n_nodes());
-        for(unsigned int nd = 0; nd < f.elem->n_nodes(); ++nd) psi[nd] = lxx[f.elem->get_fvm_node(nd)->local_offset()];
-        VectorValue<PetscScalar> E = - f.elem->gradient(psi);
-        double En = E(0)*f.n[0] + E(1)*f.n[1] + E(2)*f.n[2];
-        for(unsigned int i = 0; i < f.fnodes.size(); ++i)
-        { std::pair<double, double> & a = acc[f.fnodes[i]]; a.first += f.w * En; a.second += f.w; }
+        std::vector<double> Er;
+        for(unsigned int k = s.franges[r].first; k < s.franges[r].second; ++k)
+        {
+          const DDMVanDortState::Face & f = s.faces[k];
+          std::vector<PetscScalar> psi(f.elem->n_nodes());
+          for(unsigned int nd = 0; nd < f.elem->n_nodes(); ++nd) psi[nd] = lxx[f.elem->get_fvm_node(nd)->local_offset()];
+          VectorValue<PetscScalar> E = - f.elem->gradient(psi);
+          Er.push_back(E(0)*f.n[0] + E(1)*f.n[1] + E(2)*f.n[2]);
+        }
+        Parallel::allgather(Er);    // same per-region order as the gfaces gather in vandort_init
+        En.insert(En.end(), Er.begin(), Er.end());
       }
-      for(std::map<FVM_Node *, std::pair<double, double> >::iterator it = acc.begin(); it != acc.end(); ++it)
+      genius_assert(En.size() == s.gfaces.size());
+      std::map<unsigned int, std::pair<double, double> > acc;
+      for(unsigned int k = 0; k < s.gfaces.size(); ++k)
+      {
+        const DDMVanDortState::GFace & g = s.gfaces[k];
+        for(unsigned int i = 0; i < g.ids.size(); ++i)
+        { std::pair<double, double> & a = acc[g.ids[i]]; a.first += g.w * En[k]; a.second += g.w; }
+      }
+      for(std::map<unsigned int, std::pair<double, double> >::iterator it = acc.begin(); it != acc.end(); ++it)
         field[it->first] = std::fabs(it->second.first / it->second.second) / Vcm;
     }
     VecRestoreArray(lx, &lxx);
@@ -528,6 +632,15 @@ namespace
       v.node->node_data()->dEcStrain() = v.base_c + shift * PhysicalUnit::eV;
       v.node->node_data()->dEvStrain() = v.base_v - shift * PhysicalUnit::eV;
     }
+    // every processor must take the same outer-loop decision (2026-12-17, MPI)
+    if(Genius::n_processors() > 1)
+    {
+      std::vector<double> w(3);
+      w[0] = dmax; w[1] = s.where_x; w[2] = s.where_y;
+      Parallel::allgather(w);
+      for(unsigned int k = 0; k + 2 < w.size(); k += 3)
+        if(w[k] >= dmax) { dmax = w[k]; s.where_x = w[k+1]; s.where_y = w[k+2]; }
+    }
     return dmax;
   }
 
@@ -544,9 +657,65 @@ namespace
 }
 
 
+void DDMSolverBase::ksp_post_solve()
+{
+  KSPConvergedReason r;
+  KSPGetConvergedReason(ksp, &r);
+  if(r >= 0) return;
+  // NaN/Inf already stops SNES (SNESCheckKSPSolve). A breakdown or the iteration limit leaves the best Krylov
+  // iterate, a usable inexact step if it reduced the linear residual; anything else (PC failure, indefinite
+  // PC/matrix, DTOL, ...) or no reduction gives no usable step: count it as the last allowed failure.
+  PetscReal rn = 0;
+  KSPGetResidualNorm(ksp, &rn);
+  const bool usable = (r == KSP_DIVERGED_BREAKDOWN || r == KSP_DIVERGED_ITS) && rn < ksp_default_convergence.rnorm0();
+  if(r == KSP_DIVERGED_NANORINF) return;
+  if(usable)
+  {
+    MESSAGE << "------> linear solver " << KSPConvergedReasons[r] << " (residual " << ksp_default_convergence.rnorm0()
+            << " -> " << rn << "): step taken\n";
+  }
+  else
+  {
+    PetscInt maxf;
+    SNESGetMaxLinearSolveFailures(snes, &maxf);
+    snes->numLinearSolveFailures = std::max(snes->numLinearSolveFailures, maxf - 1);
+  }
+  RECORD();
+}
+
+
 DDMSolverBase::~DDMSolverBase()
 {
   vandort_release();
+}
+
+
+void DDMSolverBase::vandort_history_push()
+{
+  if(!_vandort || !_vandort->on) return;
+  DDMVanDortState & s = *_vandort;
+  s.hist[2].swap(s.hist[1]);
+  s.hist[1].swap(s.hist[0]);
+  s.hist[0].resize(s.nodes.size());
+  for(unsigned int k = 0; k < s.nodes.size(); ++k) s.hist[0][k] = s.nodes[k].shift;
+  s.n_hist = std::min(3u, s.n_hist + 1);
+}
+
+
+void DDMSolverBase::vandort_predict(PetscScalar w1, PetscScalar w2, PetscScalar w3, int order)
+{
+  if(!_vandort || !_vandort->on) return;
+  DDMVanDortState & s = *_vandort;
+  if((int)s.n_hist < order + 1) return;
+  for(unsigned int i = 0; i <= (unsigned int)order; ++i)
+    if(s.hist[i].size() != s.nodes.size()) return;
+  std::vector<double> sh(s.nodes.size());
+  for(unsigned int k = 0; k < s.nodes.size(); ++k)
+  {
+    double v = w1 * s.hist[0][k] + w2 * s.hist[1][k] + (order > 1 ? w3 * s.hist[2][k] : 0.0);
+    sh[k] = std::max(0.0, v);
+  }
+  vandort_set_shifts(s, sh);
 }
 
 
@@ -841,6 +1010,9 @@ int DDMSolverBase::solve_dcsweep()
 
     // saved solutions and vscan values for solution projection.
     Vec xs1, xs2, xs3;
+    // log-density and van Dort shift projection (2026-12-17, audit G1.4); GENIUS_PREDICT_LEGACY=1: densities
+    // projected linearly, shifts not projected
+    const bool predict_log = !(getenv("GENIUS_PREDICT_LEGACY") && atoi(getenv("GENIUS_PREDICT_LEGACY")));
     PetscScalar Vs1=Vscan, Vs2=Vscan, Vs3=Vscan;
     std::stack<PetscScalar> V_retry;
     VecDuplicate ( x,&xs1 );
@@ -897,6 +1069,7 @@ int DDMSolverBase::solve_dcsweep()
         VecCopy ( xs2,xs3 );
         VecCopy ( xs1,xs2 );
         VecCopy ( x,xs1 );
+        vandort_history_push();
 
         if ( V_retry.empty() )
         {
@@ -985,6 +1158,7 @@ int DDMSolverBase::solve_dcsweep()
           VecAXPY ( x,cn,xs1 );
           VecAXPY ( x,cn1,xs2 );
           VecAXPY ( x,cn2,xs3 );
+          if(predict_log) { this->projection_log_density ( x,xs1,xs2,xs3,1.0+cn,cn1,cn2 ); vandort_predict(1.0+cn,cn1,cn2,2); }
           this->projection_positive_density_check ( x,xs1 );
         }
         else if ( SolverSpecify::DC_Cycles>=2 )
@@ -992,6 +1166,7 @@ int DDMSolverBase::solve_dcsweep()
           // linear projection
           VecAXPY ( x, hn/hn1,xs1 );
           VecAXPY ( x,-hn/hn1,xs2 );
+          if(predict_log) { this->projection_log_density ( x,xs1,xs2,xs3,1.0+hn/hn1,-hn/hn1,0.0 ); vandort_predict(1.0+hn/hn1,-hn/hn1,0.0,1); }
           this->projection_positive_density_check ( x,xs1 );
         }
       }
@@ -2190,6 +2365,9 @@ void DDMSolverBase::petsc_snes_convergence_test ( PetscInt its, PetscReal , Pets
 
   *reason = SNES_CONVERGED_ITERATING;
 
+  // update norm of the step just taken (none yet at its 0): gates the Eisenstat-Walker linear tolerance
+  last_pnorm = its ? pnorm : std::numeric_limits<PetscReal>::max();
+
   // the first iteration
   if ( !its )
   {
@@ -2388,8 +2566,25 @@ void DDMSolverBase::petsc_snes_convergence_test ( PetscInt its, PetscReal , Pets
 void DDMSolverBase::petsc_ksp_convergence_test ( PetscInt its, PetscReal rnorm, KSPConvergedReason* reason )
 {
 
-  PetscInt kspit = std::max(200, std::min(1000, static_cast<int>(n_global_dofs/10)));
-  PetscScalar rtol = SolverSpecify::ksp_rtol;
+  // iteration limit from create_solver or -ksp_max_it; no longer reset here (audit G0.4)
+  PetscInt kspit;
+  {
+    PetscReal r, a, d;
+    KSPGetTolerances(ksp, &r, &a, &d, &kspit);
+  }
+  // at the first iteration of each solve, take the rtol PETSc set for it
+  // (Eisenstat-Walker when enabled); later calls must not reset it to ksp_rtol
+  if(its == 0)
+  {
+    PetscBool ew = PETSC_FALSE;
+    SNESKSPGetUseEW(snes, &ew);
+    PetscReal r, a, d; PetscInt m;
+    KSPGetTolerances(ksp, &r, &a, &d, &m);
+    // only in Newton's local phase: a loose solve of a large (damped) step stalls the equilibrium solve
+    ksp_rtol_solve = (ew && last_pnorm < SolverSpecify::ksp_ew_gate) ? std::max(r, (PetscReal)SolverSpecify::ksp_rtol)
+                                                                       : SolverSpecify::ksp_rtol;
+  }
+  PetscScalar rtol = ksp_rtol_solve;
   PetscScalar abstol = std::max ( SolverSpecify::ksp_atol_fnorm*function_norm, SolverSpecify::ksp_atol);
 
   if(its > static_cast<PetscInt>(0.3*kspit))
@@ -2400,14 +2595,7 @@ void DDMSolverBase::petsc_ksp_convergence_test ( PetscInt its, PetscReal rnorm, 
     abstol *= 1e3;
 
   KSPSetTolerances(ksp, rtol, abstol, 1e10, kspit );
-  KSPDefaultConverged ( ksp, its, rnorm, reason, this );
-
-  // stupid code, but KSPSetTolerances does NOT affect KSPDefaultConverged here!
-  // seems KSPDefaultConverged cache the value...
-  if(*reason == 0)
-  {
-    if(rnorm < abstol) *reason = KSP_CONVERGED_ATOL;
-  }
+  ksp_default_convergence(ksp, its, rnorm, reason);
 
   /*
    * it is impossible to change inner linear solver during snes iteration

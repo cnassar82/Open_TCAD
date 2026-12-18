@@ -770,6 +770,8 @@ void PetscMatrix<T>::flush_buf()
   
   // we have to set this flag since preallocation may not be exact
   ierr = MatSetOption(_mat, MAT_NEW_NONZERO_LOCATIONS, PETSC_TRUE); genius_assert(!ierr);
+  // preallocation is an estimate (exact in serial, not in parallel): allow new nonzeros
+  ierr = MatSetOption(_mat, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE); genius_assert(!ierr);
   
   // extra flag
   ierr = MatSetFromOptions(_mat); genius_assert(!ierr);

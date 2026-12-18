@@ -133,6 +133,37 @@ def main():
     del os.environ["TCAD_GENIUS_JOBS"]
     assert I.genius_workers() == max(1, (os.cpu_count() or 2) - 1)
     print("PASS parallel Genius tests: worker limit, completion, cancel, overlap with the next process")
+    multicore()
+
+
+def multicore():
+    """Genius CPU cores (MPI): the setting, the mpirun launcher, and side-by-side tests sharing the cores."""
+    import shutil
+    import tcad_paths
+    cpus = os.cpu_count() or 1
+    assert tcad_paths.genius_cores() == 1 and tcad_paths.genius_launcher(1) == []
+    tcad_paths.save_settings({"genius_cores": 2})
+    try:
+        assert tcad_paths.genius_cores() == min(2, cpus)
+        assert I.genius_workers() == max(1, (cpus - 1) // min(2, cpus))
+        os.environ["TCAD_GENIUS_CORES"] = "999"                  # clamped to the machine
+        assert tcad_paths.genius_cores() == cpus
+        os.environ["TCAD_GENIUS_CORES"] = "x"                    # unreadable: one process
+        assert tcad_paths.genius_cores() == 1
+        del os.environ["TCAD_GENIUS_CORES"]
+        if shutil.which("mpirun"):
+            launcher = tcad_paths.genius_launcher(2)
+            assert launcher[1:3] == ["-np", "2"], launcher
+        else:
+            try:
+                tcad_paths.genius_launcher(2)
+            except ValueError as error:
+                assert "mpirun" in str(error)
+            else:
+                raise AssertionError("missing mpirun must be reported")
+    finally:
+        tcad_paths.save_settings({})
+    print("PASS Genius CPU cores: setting, clamping, mpirun launcher, shared workers")
 
 
 if __name__ == "__main__":

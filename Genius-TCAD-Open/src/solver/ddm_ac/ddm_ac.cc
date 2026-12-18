@@ -98,6 +98,8 @@ int DDMACSolver::create_solver()
   }
   // we have to set this flag since preallocation is not exact
   ierr = MatSetOption(J_, MAT_NEW_NONZERO_LOCATIONS, PETSC_TRUE); genius_assert(!ierr);
+  // preallocation is an estimate (exact in serial, not in parallel): allow new nonzeros
+  ierr = MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE); genius_assert(!ierr);
 
 
   // extra matrix for store A
@@ -116,6 +118,8 @@ int DDMACSolver::create_solver()
   }
   // we have to set this flag since preallocation is not exact
   ierr = MatSetOption(A_, MAT_NEW_NONZERO_LOCATIONS, PETSC_TRUE); genius_assert(!ierr);
+  // preallocation is an estimate (exact in serial, not in parallel): allow new nonzeros
+  ierr = MatSetOption(A_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE); genius_assert(!ierr);
 
 
   // extra matrix for transformation matrix, each row has only 2 entry

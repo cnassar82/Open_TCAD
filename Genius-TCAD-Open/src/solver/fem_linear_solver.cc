@@ -446,7 +446,7 @@ void FEM_LinearSolver::set_petsc_preconditioner_type(SolverSpecify::Precondition
     case SolverSpecify::ILU_PRECOND:
       if (Genius::n_processors()>1)
       {
-#ifdef PETSC_HAVE_LIBHYPRE
+#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
       MESSAGE<< "Using Hypre/Euclid ILU preconditioner..."<<std::endl;
       RECORD();
       ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);
@@ -462,7 +462,7 @@ void FEM_LinearSolver::set_petsc_preconditioner_type(SolverSpecify::Precondition
       }
       else
       {
-#ifdef PETSC_HAVE_LIBHYPRE
+#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
       MESSAGE<< "Using Hypre/Euclid ILU preconditioner..."<<std::endl;
       RECORD();
       ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);
@@ -514,7 +514,7 @@ void FEM_LinearSolver::set_petsc_preconditioner_type(SolverSpecify::Precondition
         RECORD();
         ierr = PCSetType (pc, (char*) PCASM);       genius_assert(!ierr);
         ierr = set_petsc_option("-sub_pc_type","ilu"); genius_assert(!ierr);
-        ierr = set_petsc_option("-sub_pc_factor_mat_solver_package","superlu"); genius_assert(!ierr);
+        ierr = set_petsc_option("-sub_pc_factor_mat_solver_type","superlu"); genius_assert(!ierr);
         ierr = set_petsc_option("-mat_superlu_rowperm","LargeDiag", false); genius_assert(!ierr);
         ierr = set_petsc_option("-mat_superlu_ilu_droptol","1e-4", false); genius_assert(!ierr);
         ierr = set_petsc_option("-mat_superlu_ilu_filltol","1e-2", false); genius_assert(!ierr);
@@ -631,7 +631,7 @@ void FEM_LinearSolver::set_petsc_preconditioner_type(SolverSpecify::Precondition
         MESSAGE<< "Using ASM + LU(MUMPS) preconditioner..."<<std::endl;    RECORD();
         ierr = set_petsc_option("-sub_ksp_type","preonly"); genius_assert(!ierr);
         ierr = set_petsc_option("-sub_pc_type","lu"); genius_assert(!ierr);
-        ierr = set_petsc_option("-sub_pc_factor_mat_solver_package","mumps"); genius_assert(!ierr);
+        ierr = set_petsc_option("-sub_pc_factor_mat_solver_type","mumps"); genius_assert(!ierr);
 #else
         MESSAGE<< "Using ASM + ILU preconditioner..."<<std::endl;    RECORD();
         ierr = set_petsc_option("-sub_pc_type","ilu"); genius_assert(!ierr);
@@ -662,7 +662,7 @@ void FEM_LinearSolver::set_petsc_preconditioner_type(SolverSpecify::Precondition
 
     case SolverSpecify::BOOMERAMG_PRECOND:
     {
-#ifdef PETSC_HAVE_LIBHYPRE
+#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
       MESSAGE<< "Using Hypre/BoomerAMG preconditioner..."<<std::endl;
       RECORD();
       ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);

@@ -16,6 +16,7 @@ from collections import namedtuple
 from deck_report import REPORT_FILES
 from contact_export import CONDUCTORS, DeviceModels, build_edges, contact_mesh, export_device
 import device_deck
+import tcad_paths
 from electrical import BIPOLAR, MEASUREMENTS, PREFIX, measurement_cards
 from make_genius_contacts import ContactSpec, find_body_edges, parse_suprem
 from measurements import evaluate_response, response_recipe
@@ -672,12 +673,12 @@ def device_runs(project, current, values, flow=True):
 
 
 def genius_workers():
-    """Genius tests run at once: one per core, one core left for the desktop and SUPREM-IV
-    (the open-source Genius solves on a single core). TCAD_GENIUS_JOBS overrides it."""
+    """Genius tests run at once: the cores, less one for the desktop and SUPREM-IV, shared out at
+    tcad_paths.genius_cores() per test (Settings: Genius CPU cores). TCAD_GENIUS_JOBS overrides it."""
     try:
         return max(1, int(os.environ["TCAD_GENIUS_JOBS"]))
     except (KeyError, ValueError):
-        return max(1, (os.cpu_count() or 2) - 1)
+        return max(1, ((os.cpu_count() or 2) - 1) // tcad_paths.genius_cores())
 
 
 class DeviceRun:

@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "config.h"
+#include "ksp_default_converged.h"
 #include "enum_petsc_type.h"
 #include "fvm_pde_solver.h"
 //#include "petscis.h"
@@ -327,6 +328,11 @@ protected:
    * the KSP context for a SNES solver
    */
   KSP            ksp;
+
+  /**
+   * PETSc default KSP convergence rules with their own state (audit G0.4)
+   */
+  KSPDefaultConvergence ksp_default_convergence;
 
   /**
    * the PC context for KSP solver

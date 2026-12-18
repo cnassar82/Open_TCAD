@@ -193,6 +193,8 @@ namespace SolverSpecify
    * relative error tolerance
    */
   double   ksp_rtol;
+  bool     ksp_ew;
+  double   ksp_ew_gate;
 
   /**
    * abs error tolerance
@@ -738,6 +740,8 @@ namespace SolverSpecify
     snes_rtol                 = 1e-5;
 
     ksp_rtol                  = 1e-8;
+    ksp_ew                    = false;
+    ksp_ew_gate               = 1e-1;
     ksp_atol                  = 1e-15;
     ksp_atol_fnorm            = 1e-7;
     ksp_singular              = false;

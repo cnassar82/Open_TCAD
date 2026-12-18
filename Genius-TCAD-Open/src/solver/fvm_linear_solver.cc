@@ -144,6 +144,8 @@ void FVM_LinearSolver::setup_linear_data()
 
   // we have to set this flag since preallocation is not exact
   ierr = MatSetOption(A, MAT_NEW_NONZERO_LOCATIONS, PETSC_TRUE); genius_assert(!ierr);
+  // preallocation is an estimate (exact in serial, not in parallel): allow new nonzeros
+  ierr = MatSetOption(A, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE); genius_assert(!ierr);
 
   // indicates when MatSetValue with ADD_VALUES mode, the 0 entries will be ignored
   // since I uas ADD_VALUES 0 for keeping nonzero pattern, do not use this parameter!
@@ -312,11 +314,7 @@ PetscInt FVM_LinearSolver::get_linear_iteration() const
  */
 void FVM_LinearSolver::petsc_ksp_convergence_test(PetscInt its, PetscReal rnorm, KSPConvergedReason* reason)
 {
-#if PETSC_VERSION_GE(3,5,0)
-  KSPConvergedDefault(ksp, its, rnorm, reason, this);
-#else
-  KSPDefaultConverged(ksp, its, rnorm, reason, this);
-#endif
+  ksp_default_convergence(ksp, its, rnorm, reason);
 }
 
 
@@ -591,7 +589,7 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
     case SolverSpecify::ILU_PRECOND:
       if (Genius::n_processors()>1)
       {
-#ifdef PETSC_HAVE_LIBHYPRE
+#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
       MESSAGE<< "Using Hypre/Euclid ILU preconditioner..."<<std::endl;
       RECORD();
       ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);
@@ -607,7 +605,7 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
       }
       else
       {
-#ifdef PETSC_HAVE_LIBHYPRE
+#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
       MESSAGE<< "Using Hypre/Euclid ILU preconditioner..."<<std::endl;
       RECORD();
       ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);
@@ -660,7 +658,7 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
         RECORD();
         ierr = PCSetType (pc, (char*) PCASM);       genius_assert(!ierr);
         ierr = set_petsc_option("-sub_pc_type","ilu"); genius_assert(!ierr);
-        ierr = set_petsc_option("-sub_pc_factor_mat_solver_package","superlu"); genius_assert(!ierr);
+        ierr = set_petsc_option("-sub_pc_factor_mat_solver_type","superlu"); genius_assert(!ierr);
         ierr = set_petsc_option("-mat_superlu_rowperm","LargeDiag", false); genius_assert(!ierr);
         ierr = set_petsc_option("-mat_superlu_ilu_droptol","1e-4", false); genius_assert(!ierr);
         ierr = set_petsc_option("-mat_superlu_ilu_filltol","1e-2", false); genius_assert(!ierr);
@@ -778,7 +776,7 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
         MESSAGE<< "Using ASM + LU(MUMPS) preconditioner..."<<std::endl;    RECORD();
         ierr = set_petsc_option("-sub_ksp_type","preonly"); genius_assert(!ierr);
         ierr = set_petsc_option("-sub_pc_type","lu"); genius_assert(!ierr);
-        ierr = set_petsc_option("-sub_pc_factor_mat_solver_package","mumps"); genius_assert(!ierr);
+        ierr = set_petsc_option("-sub_pc_factor_mat_solver_type","mumps"); genius_assert(!ierr);
 #else
         MESSAGE<< "Using ASM + ILU preconditioner..."<<std::endl;    RECORD();
         ierr = set_petsc_option("-sub_pc_type","ilu"); genius_assert(!ierr);
@@ -807,7 +805,7 @@ void FVM_LinearSolver::set_petsc_preconditioner_type()
 
     case SolverSpecify::BOOMERAMG_PRECOND:
     {
-#ifdef PETSC_HAVE_LIBHYPRE
+#if defined(PETSC_HAVE_HYPRE) || defined(PETSC_HAVE_LIBHYPRE)
       MESSAGE<< "Using Hypre/BoomerAMG preconditioner..."<<std::endl;
       RECORD();
       ierr = PCSetType (pc, (char*) PCHYPRE);     genius_assert(!ierr);

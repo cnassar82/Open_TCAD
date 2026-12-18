@@ -29,17 +29,19 @@
 #include "parallel.h"
 
 
-#if (defined(PETSC_HAVE_PARMETIS) || defined(PETSC_HAVE_METIS))
-
+// METIS: the copy bundled in contrib/metis (METIS 4.0) is always built (2026-12-17, MPI). The system
+// PETSc does not provide METIS (PETSC_HAVE_METIS undefined), and without it the elements were split by
+// their index order (LinearPartitioner): unbalanced, with long processor interfaces.
+#define GENIUS_BUNDLED_METIS 1
 namespace Metis
 {
   extern "C"
   {
-#     include "metis.h"
+    // METIS 4.0 interface (contrib/metis/proto.h, idxtype = int)
+    void METIS_PartGraphKway(int *, int *, int *, int *, int *, int *, int *, int *, int *, int *, int *);
+    void METIS_PartGraphRecursive(int *, int *, int *, int *, int *, int *, int *, int *, int *, int *, int *);
   }
 }
-
-#endif
 
 #include "linear_partitioner.h"
 
@@ -59,7 +61,7 @@ void MetisPartitioner::_do_partition (MeshBase& mesh,
   }
 
 
-#if (defined(PETSC_HAVE_PARMETIS) || defined(PETSC_HAVE_METIS))
+#if defined(GENIUS_BUNDLED_METIS)
 
   START_LOG("partition()", "MetisPartitioner");
 
@@ -68,11 +70,14 @@ void MetisPartitioner::_do_partition (MeshBase& mesh,
     Cluster * cluster = _clusters[c];
 
     const unsigned int n_elem        = cluster->elems.size();
+    if(n_elem == 0) continue;
     std::vector<int> part(n_elem);  // here stores the partition vector of the graph
-    int metis_error=0;
+    // METIS needs more vertices than parts (METIS 4 returns early, part[] unset) and METIS 4 reports no
+    // error, so such clusters take the linear partition below (2026-12-17, audit G0.3)
+    int metis_error = (n_elem <= n_pieces) ? 1 : 0;
 
     // only the first process do the partition
-    if(_serial_partition || Genius::is_first_processor())
+    if(!metis_error && (_serial_partition || Genius::is_first_processor()))
     {
       // build the graph
       std::vector<int> xadj;          // the adjacency structure of the graph
@@ -113,9 +118,13 @@ void MetisPartitioner::_do_partition (MeshBase& mesh,
           // adjacency corresponds to a face neighbor
           for (unsigned int ms=0; ms<elem->n_neighbors(); ms++)
           {
+            // keep every face neighbor of the cluster, across region interfaces too: the strongly coupled
+            // Si/SiO2 interface must not become a processor cut by accident (2026-12-17, MPI)
             const Elem * neighbor = elem->neighbor(ms);
-            if(neighbor && neighbor->subdomain_id() == elem->subdomain_id())
-              adjncy.push_back (cluster->elem_id_map.find(neighbor)->second);
+            if(!neighbor) continue;
+            std::map<const Elem *, unsigned int>::const_iterator nb = cluster->elem_id_map.find(neighbor);
+            if(nb != cluster->elem_id_map.end())
+              adjncy.push_back (nb->second);
           }
         }
 
@@ -130,7 +139,7 @@ void MetisPartitioner::_do_partition (MeshBase& mesh,
 
 
 
-#if PETSC_VERSION_GE(3,3,0)
+#if !defined(GENIUS_BUNDLED_METIS)
       // METIS-5 interface
       if (n_pieces <= 8)
         metis_error = Metis::METIS_PartGraphRecursive(&n, &ncon, &xadj[0], &adjncy[0], &vwgt[0], NULL/*vsize*/, NULL/*adjwgt*/,
@@ -141,9 +150,13 @@ void MetisPartitioner::_do_partition (MeshBase& mesh,
 
       if(metis_error == Metis::METIS_OK) metis_error = 0;
 #else
-      // old METIS-4 interface
-      Metis::METIS_PartGraphKway(&n, &xadj[0], &adjncy[0], &vwgt[0], NULL, &wgtflag, &numflag,
-                                             &nparts, &options[0], &edgecut, &part[0]);
+      // METIS-4 interface (bundled copy): recursive bisection for few parts, k-way otherwise
+      if (n_pieces <= 8)
+        Metis::METIS_PartGraphRecursive(&n, &xadj[0], &adjncy[0], &vwgt[0], NULL, &wgtflag, &numflag,
+                                        &nparts, &options[0], &edgecut, &part[0]);
+      else
+        Metis::METIS_PartGraphKway(&n, &xadj[0], &adjncy[0], &vwgt[0], NULL, &wgtflag, &numflag,
+                                   &nparts, &options[0], &edgecut, &part[0]);
 #endif
     }
 
@@ -176,15 +189,11 @@ void MetisPartitioner::_do_partition (MeshBase& mesh,
     else // linear partition
     {
       const unsigned int n_elem     = cluster->elems.size();
-      const unsigned int blksize    = n_elem/n_pieces;
 
       for (unsigned int n=0; n<n_elem; ++n)
       {
-        short int processor_id;
-        if ((n/blksize) < n_pieces)
-          processor_id = n/blksize;
-        else
-          processor_id = 0;
+        // balanced blocks; n_elem/n_pieces was 0 (a division by zero) for small regions
+        short int processor_id = static_cast<short int>((static_cast<unsigned long long>(n) * n_pieces) / n_elem);
 
         Elem * elem = const_cast<Elem *>(cluster->elems[n]);
         elem->processor_id() = processor_id;

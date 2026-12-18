@@ -55,7 +55,7 @@ Genius solves a 1 µm wide slice: currents are per µm of width. Reports and the
 | `test icvce` | IC–VCE family at fixed base currents (bipolar, current-driven base) | `ib`, `vce.stop`, `vce.step` |
 | `test custom` | your own `SOLVE` cards, no extraction | `prefix` |
 
-Every test takes `prefix=` and the electrode names (`drain`, `gate`, `source`, `body`; for the bipolar tests `emitter`, `base`, `collector`). Biases are written in the device's own polarity: a PMOS file has negative voltages. The tests of a device run side by side, one per core (`TCAD_GENIUS_JOBS` overrides the count), and output families alternate the sweep direction so each curve starts from the converged end of the previous one.
+Every test takes `prefix=` and the electrode names (`drain`, `gate`, `source`, `body`; for the bipolar tests `emitter`, `base`, `collector`). Biases are written in the device's own polarity: a PMOS file has negative voltages. The tests of a device run side by side, one per core, or one per *Genius CPU cores* cores when that Setting is above 1 (`TCAD_GENIUS_JOBS` overrides the count), and output families alternate the sweep direction so each curve starts from the converged end of the previous one.
 
 The quasi-static C–V sweeps the gate in DC, integrates the gate charge with Gauss's law ($Q_g = \varepsilon_{\text{ox}} E_y$) over the gate-oxide triangles of each exported `.vtu` (around `x_center` ± `half_width`) and differentiates $C = dQ_g/dV_g$. This avoids upstream Genius's AC solver, which is unreliable on unstructured process meshes.
 

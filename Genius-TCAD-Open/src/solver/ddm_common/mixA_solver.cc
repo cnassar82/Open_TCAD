@@ -1767,11 +1767,7 @@ void MixASolverBase::petsc_ksp_convergence_test ( PetscInt its, PetscReal rnorm,
     abstol *= 1e4;
 
   KSPSetTolerances(ksp, rtol, abstol, 1e10, kspit );
-#if PETSC_VERSION_GE(3,5,0)
-  KSPConvergedDefault(ksp, its, rnorm, reason, this);
-#else
-  KSPDefaultConverged(ksp, its, rnorm, reason, this);
-#endif
+  ksp_default_convergence(ksp, its, rnorm, reason);
   // stupid code, but KSPSetTolerances does NOT affect KSPDefaultConverged here!
   // seems KSPDefaultConverged cache the value...
   if(*reason == 0)

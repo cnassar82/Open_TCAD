@@ -1121,6 +1121,12 @@
     <parameter name="ksp.atol.fnorm" type="num" default="1e-07">
       <description></description>
     </parameter>
+    <parameter name="ksp.ew" type="bool" default="false">
+      <description>inexact Newton: Eisenstat-Walker relative tolerance for each linear solve (ksp.rtol is the floor)</description>
+    </parameter>
+    <parameter name="ksp.ew.gate" type="num" default="0.1">
+      <description>ksp.ew applies only after a Newton step whose update norm (Lg(dx) column) is below this value</description>
+    </parameter>
     <parameter name="ksp.rtol" type="num" default="1e-08">
       <description></description>
     </parameter>

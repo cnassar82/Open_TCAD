@@ -91,22 +91,22 @@ void FEM_PDESolver::set_parallel_dof_map()
     global_index_array.push_back(global_offset + i);
   }
 
-  // since we konw the block_size, we can assign global offset to each region node
-  // search for all the regions again...
-  std::vector<unsigned int> offset_in_partition;
-  offset_in_partition.resize(Genius::n_processors(), 0);
-  for (nd = mesh.active_nodes_begin(); nd!=nd_end; ++nd )
+  // global dof of owned nodes from this block's offset; ghost nodes take theirs from the owner by node id
+  // (remote nodes may be deleted on a distributed mesh, so counting over all nodes is wrong) (2026-12-17, audit G0.2)
+  std::map<unsigned int, unsigned int> owned_offsets;
+  for (nd = mesh.local_nodes_begin(); nd!=nd_end; ++nd )
   {
     Node * node = (*nd);
-    genius_assert(node!=NULL);
-
-    unsigned int processor_id = node->processor_id();
-    // the global offset of this partition
-    unsigned int partition_offset = std::accumulate(block_size.begin(), block_size.begin()+processor_id, 0 );
-
-    node->global_dof_id() = partition_offset + offset_in_partition[processor_id];
-
-    offset_in_partition[processor_id] += this->node_dofs();
+    if( node->processor_id() != Genius::processor_id() ) continue;
+    node->global_dof_id() = global_offset + node->local_dof_id();
+    owned_offsets.insert(std::make_pair(node->id(), node->global_dof_id()));
+  }
+  Parallel::allgather(owned_offsets);
+  for(std::map<Node *, unsigned int>::iterator g = ghost_map.begin(); g!=ghost_map.end(); ++g)
+  {
+    std::map<unsigned int, unsigned int>::const_iterator o = owned_offsets.find(g->first->id());
+    genius_assert( o != owned_offsets.end() );
+    g->first->global_dof_id() = o->second;
   }
 
 
@@ -263,13 +263,10 @@ void FEM_PDESolver::set_serial_dof_map()
 
 void FEM_PDESolver::build_dof_map()
 {
-#ifdef COGENDA_COMMERCIAL_PRODUCT
-  // for commercial version
-  set_parallel_dof_map();
-#else
-  // for open source version
-  set_serial_dof_map();
-#endif
+  if (Genius::n_processors() > 1)
+    set_parallel_dof_map();
+  else
+    set_serial_dof_map();
 }
 
 

@@ -116,6 +116,39 @@ def genius() -> tuple[Path, Path]:
     return binary, home
 
 
+def genius_cores() -> int:
+    """CPU cores (MPI processes) one Genius run uses: Settings "genius_cores", TCAD_GENIUS_CORES overrides.
+
+    1 (the default) runs Genius directly. More splits each run's mesh over that many processes; on a
+    laptop the sparse solves are limited by memory bandwidth, so 2 gives about 1.2-1.4x on a large 3D
+    device and small 2D devices gain nothing."""
+    value = os.environ.get("TCAD_GENIUS_CORES") or load_settings().get("genius_cores") or 1
+    try:
+        cores = int(value)
+    except (TypeError, ValueError):
+        return 1
+    return max(1, min(cores, os.cpu_count() or 1))
+
+
+def genius_launcher(cores: int) -> list[str]:
+    """The command prefix that starts one Genius run on `cores` MPI processes ([] for one process).
+
+    Processes are not pinned to cores (--bind-to none): several Genius runs may share the machine.
+    Raises ValueError when mpirun is missing."""
+    if cores <= 1:
+        return []
+    import shutil
+    mpirun = shutil.which("mpirun")
+    if not mpirun:
+        raise ValueError(f"Genius is set to use {cores} CPU cores, but mpirun was not found. "
+                         "Install Open MPI or set Genius CPU cores to 1 in Settings.")
+    command = [mpirun, "-np", str(cores)]
+    if "openmpi" in os.path.realpath(mpirun) or "openmpi" in Path(mpirun).name:
+        # more processes than physical cores is allowed (hyperthreads), and no pinning
+        command += ["--oversubscribe", "--bind-to", "none"]
+    return command
+
+
 def projects_dir() -> Path:
     """Persistent user projects directory (default ``~/tcad_projects``).
 

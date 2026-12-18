@@ -121,14 +121,6 @@ int main(int argc, char ** args)
   //show the GENIUS Log
   show_logo();
 
-#ifndef COGENDA_COMMERCIAL_PRODUCT
-  if( Genius::n_processors() > 1 )
-  {
-    PetscPrintf(PETSC_COMM_WORLD,"ERROR: Open Source Version does not support multi-processor.\n");
-    Genius::clean_processors();
-    exit(0);
-  }
-#endif
 
   // record the start time
   PetscLogDouble t_start;

@@ -191,6 +191,17 @@ namespace SolverSpecify
   extern double   ksp_rtol;
 
   /**
+   * inexact Newton: choose each linear solve's relative tolerance by
+   * Eisenstat-Walker; ksp_rtol stays the floor
+   */
+  extern bool     ksp_ew;
+
+  /**
+   * Eisenstat-Walker only after a Newton step whose update norm is below this value
+   */
+  extern double   ksp_ew_gate;
+
+  /**
    * abs error tolerance
    */
   extern double   ksp_atol;

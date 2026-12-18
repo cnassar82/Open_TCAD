@@ -472,6 +472,8 @@ int SolverControl::set_method ( const Parser::Card & c )
 
   // ksp convergence test
   SolverSpecify::ksp_rtol                  = c.get_real("ksp.rtol", 1e-8);
+  SolverSpecify::ksp_ew                    = c.get_bool("ksp.ew", false);
+  SolverSpecify::ksp_ew_gate               = c.get_real("ksp.ew.gate", 1e-1);
   SolverSpecify::ksp_atol                  = c.get_real("ksp.atol", 1e-15);
   SolverSpecify::ksp_atol_fnorm            = c.get_real("ksp.atol.fnorm", 1e-7);
   SolverSpecify::ksp_singular              = c.get_bool("ksp.singular", false);

@@ -150,6 +150,13 @@ public:
   virtual void projection_positive_density_check(Vec , Vec )  {}
 
   /**
+   * DC sweep predictor for the carrier densities: replace the polynomial projection of n and p by the same
+   * projection of ln n, ln p (weights w1, w2, w3 of the saved solutions xs1..xs3, summing to 1); the linear
+   * projection of the densities overshoots or turns negative across turn-on (2026-12-17, audit G1.4)
+   */
+  virtual void projection_log_density(Vec , Vec , Vec , Vec , PetscScalar , PetscScalar , PetscScalar )  {}
+
+  /**
    * compute the abs and relative error norm of the solution
    * each derived DDM solver should override it.
    */
@@ -181,6 +188,18 @@ public:
    * ksp convergence criteria for dd solvers
    */
   virtual void petsc_ksp_convergence_test(PetscInt its, PetscReal rnorm, KSPConvergedReason* reason);
+
+  /**
+   * after each linear solve: decide whether a failed solve may still give Newton its step (audit G0.5)
+   */
+  void ksp_post_solve();
+
+  /**
+   * van Dort shifts saved with each converged DC sweep point, and their projection to the next point with the
+   * weights of the solution projection, so the outer loop rarely needs a second solve (2026-12-17)
+   */
+  void vandort_history_push();
+  void vandort_predict(PetscScalar w1, PetscScalar w2, PetscScalar w3, int order);
 
 protected:
 
@@ -363,6 +382,17 @@ protected:
    * nonlinear function norm
    */
   PetscScalar function_norm;
+
+  /**
+   * relative tolerance of the current linear solve: SolverSpecify::ksp_rtol,
+   * or the Eisenstat-Walker value PETSc sets before each solve when ksp.ew is on
+   */
+  PetscReal ksp_rtol_solve;
+
+  /**
+   * update norm (Lg(dx) column) of the last Newton step; ksp.ew applies only below ksp.ew.gate
+   */
+  PetscReal last_pnorm;
 
   /**
    * nonlinear norm of each functions

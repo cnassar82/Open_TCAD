@@ -49,15 +49,11 @@ void LinearPartitioner::_do_partition (MeshBase& mesh, const unsigned int n_piec
     Cluster * cluster = _clusters[c];
 
     const unsigned int n_elem     = cluster->elems.size();
-    const unsigned int blksize    = n_elem/n_pieces;
 
     for (unsigned int n=0; n<n_elem; ++n)
     {
-      short int processor_id;
-      if ((n/blksize) < n_pieces)
-        processor_id = n/blksize;
-      else
-        processor_id = 0;
+      // balanced blocks; n_elem/n_pieces was 0 (a division by zero) for small regions
+      short int processor_id = static_cast<short int>((static_cast<unsigned long long>(n) * n_pieces) / n_elem);
 
       Elem * elem = const_cast<Elem *>(cluster->elems[n]);
       elem->processor_id() = processor_id;

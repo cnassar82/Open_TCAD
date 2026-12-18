@@ -224,6 +224,8 @@ public:
    */
   virtual void projection_positive_density_check(Vec x, Vec xo);
 
+  virtual void projection_log_density(Vec x, Vec xs1, Vec xs2, Vec xs3, PetscScalar w1, PetscScalar w2, PetscScalar w3);
+
   /**
    * compute the abs and relative error norm of the solution
    */

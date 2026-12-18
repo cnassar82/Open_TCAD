@@ -204,6 +204,8 @@ def prepare_batch(path: Path, deck: str, engine: str, cases: list[dict], inputs:
         "created": datetime.now().isoformat(timespec="seconds"),
         "source": str(path), "engine": engine, "binary": str(binary),
         "genius_home": str(home) if home else None,
+        # MPI launcher of a Genius run (Settings: Genius CPU cores); [] runs it directly.
+        "launcher": tcad_paths.genius_launcher(tcad_paths.genius_cores()) if engine == "Genius" else [],
         # Saved Settings options for this engine, recorded so a run shows what it used.
         "env": tcad_paths.suprem_environment() if engine == "SUPREM4" else deck_environment(deck),
         "inputs": [str(relative) for _, relative in inputs],
@@ -422,6 +424,9 @@ class Job:
             env = os.environ.copy()
             env.update(self.batch.get("env") or {})
             if self.batch["engine"] == "Genius":
+                launcher = self.batch.get("launcher") or []
+                if launcher:
+                    command = ([stdbuf, "-oL", "-eL"] if stdbuf else []) + launcher + [binary]
                 command.extend(["-i", self.batch["deck"]])
                 env["GENIUS_DIR"] = self.batch["genius_home"]
                 env.pop("DISPLAY", None)

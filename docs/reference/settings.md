@@ -31,6 +31,7 @@ The slow-step rule is off by default: wall time per diffusion step depends on ho
 ## Workbench Paths & Display
 
 - **SUPREM-IV launcher / Genius executable / Genius data folder / Projects folder / Run folder override:** Auto-detected from the installed prefix (`PREFIX/bin/suprem4`, `PREFIX/lib/genius/bin/genius.LINUX`) or source checkout; override only when testing a custom build.
+- **Genius CPU cores (MPI processes per run):** splits each Genius run over this many processes with `mpirun` (Open MPI); empty means 1. Results are the same as on one core. It pays off on large 3D devices only, because the sparse solves are limited by memory bandwidth: on a 4-core laptop, 2 cores give about 1.2–1.4× on a 500k-unknown 3D device. Device tests that run side by side share the cores, so fewer of them run at once.
 - **UI scale:** Overrides automatic Xft DPI scaling (`1.0` = 96 DPI).
 
 ## Additional Built-In SUPREM-IV Defaults (Developer Reference)

@@ -28,6 +28,7 @@
 #include "boundary_info.h"
 #include "elem.h"
 #include "surface_locator_sphere.h"
+#include "genius_env.h"
 
 #define DEBUG
 
@@ -83,6 +84,29 @@ void SurfaceLocatorSphere::init ()
   std::vector<unsigned short int> sides;
   std::vector<short int>          bds;
   _mesh.boundary_info->build_active_side_list (elems, sides, bds);
+
+  // (2026-12-17) region surface from the mesh itself: every side of a region element without a neighbor or
+  // with a neighbor in another region.  The boundary list stores an interface side on one of its two
+  // elements, and in parallel which one depends on the partition, so a region could miss interface sides
+  // (dmin wrong near them).  Only where the mesh is complete: processor 0 keeps every element; elsewhere
+  // remote neighbors are NULL and would look like surfaces.
+  if( subdomain_locator() && Genius::processor_id() == 0 )
+  {
+    elems.clear(); sides.clear(); bds.clear();
+    MeshBase::const_element_iterator el = _mesh.active_elements_begin();
+    const MeshBase::const_element_iterator el_end = _mesh.active_elements_end();
+    for(; el != el_end; ++el)
+    {
+      const Elem * elem = *el;
+      if( elem->subdomain_id() != _subdomain ) continue;
+      for(unsigned int ms=0; ms<elem->n_sides(); ++ms)
+      {
+        const Elem * neighbor = elem->neighbor(ms);
+        if( neighbor && neighbor->subdomain_id() == _subdomain ) continue;
+        elems.push_back(elem->id()); sides.push_back(ms); bds.push_back(-1);
+      }
+    }
+  }
 
 
   // build the bounding box of element
@@ -194,7 +218,9 @@ bool SurfaceLocatorSphere::_is_elem_in_voxel(const Voxel * voxel, const Elem * e
 }
 
 
-#if 0
+// (2026-12-17) exact search: every voxel within (nearest voxel + 2 radius) is searched.  The fast
+// version below searched only the nearest non-empty voxel, so the distance could be wrong by up to a
+// voxel size (bounding box / 100) and changed between runs (kd-tree ties); dmin feeds mobility models.
 std::pair<const Elem*, unsigned int> SurfaceLocatorSphere::operator() (const Point& p, Point & project_point, const Real dist) const
 {
   // find the nearest voxel which is not empty by kdtree
@@ -215,7 +241,7 @@ std::pair<const Elem*, unsigned int> SurfaceLocatorSphere::operator() (const Poi
   _exact_dist->find_within_range((&temp), d, std::back_inserter(voting_voxel));
   genius_assert(!voting_voxel.empty());
 
-  std::set<const Elem *> voting_elem;
+  std::set<const Elem *> voting_elem;   // the minimum distance does not depend on the order
   for(unsigned int n=0 ; n<voting_voxel.size() ; ++n)
   {
     const Voxel * voxel = voting_voxel[n];
@@ -248,9 +274,8 @@ std::pair<const Elem*, unsigned int> SurfaceLocatorSphere::operator() (const Poi
   return _surface_to_volume_element_map.find(nearest_elem)->second;;
 
 }
-#endif
 
-
+#if 0
 std::pair<const Elem*, unsigned int> SurfaceLocatorSphere::operator() (const Point& p, Point & project_point, const Real dist) const
 {
   // find the nearest voxel which is not empty by kdtree
@@ -288,3 +313,6 @@ std::pair<const Elem*, unsigned int> SurfaceLocatorSphere::operator() (const Poi
   return _surface_to_volume_element_map.find(nearest_elem)->second;;
 
 }
+#endif
+
+

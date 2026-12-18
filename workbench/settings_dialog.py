@@ -4,6 +4,7 @@ Everything a user would otherwise set as an environment variable lives here; val
 tcad_paths.SETTINGS_FILE and an empty field keeps the built-in default.
 """
 
+import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -30,6 +31,8 @@ class SettingsDialog:
         self.path_row(paths, "suprem4", "SUPREM-IV launcher", suprem)
         self.path_row(paths, "genius", "Genius executable", genius)
         self.path_row(paths, "genius_dir", "Genius data folder (GENIUS_DIR)", genius_dir, folder=True)
+        self.entry(paths, "genius_cores", "Genius CPU cores (MPI processes per run)", self.saved.get("genius_cores", ""),
+                   f"Empty: 1. Up to {os.cpu_count() or 1}; for large 3D devices")
         self.path_row(paths, "projects", "Projects folder (takes effect after a restart)",
                       tcad_paths.projects_dir(), folder=True)
         self.path_row(paths, "runs", "Run folder override (empty: <project>/runs)",
@@ -72,7 +75,8 @@ class SettingsDialog:
         ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=px(3))
         ttk.Entry(frame, textvariable=variable).grid(row=row, column=1, sticky="ew", padx=px(8), pady=px(3))
         if hint:
-            ttk.Label(frame, text=hint, style="Muted.TLabel").grid(row=row, column=2, sticky="w")
+            # wrapped, so a long hint cannot squeeze the entry column to nothing
+            ttk.Label(frame, text=hint, style="Muted.TLabel", wraplength=px(240)).grid(row=row, column=2, sticky="w")
         self.values[key] = variable
         return variable
 
@@ -91,8 +95,8 @@ class SettingsDialog:
 
     def collect(self):
         settings = {key: value for key, value in self.saved.items()
-                    if key not in {"suprem4", "genius", "genius_dir", "projects", "runs", "ui_scale",
-                                   "suprem_options", "run_limits"}}
+                    if key not in {"suprem4", "genius", "genius_dir", "genius_cores", "projects", "runs",
+                                   "ui_scale", "suprem_options", "run_limits"}}
         for key, variable in self.values.items():
             value = variable.get().strip()
             if not value:
@@ -104,6 +108,10 @@ class SettingsDialog:
                 except ValueError:
                     raise ValueError(f"Enter a number for “{name}”.") from None
                 settings.setdefault(group, {})[name] = value
+            elif key == "genius_cores":
+                if not value.isdigit() or not 1 <= int(value) <= (os.cpu_count() or 1):
+                    raise ValueError(f"Enter Genius CPU cores as a whole number from 1 to {os.cpu_count() or 1}.")
+                settings[key] = int(value)
             elif key == "ui_scale":
                 try:
                     scale = float(value)

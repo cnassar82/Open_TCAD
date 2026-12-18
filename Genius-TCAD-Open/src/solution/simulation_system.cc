@@ -73,7 +73,7 @@
 
 
 SimulationSystem::SimulationSystem(MeshBase & mesh)
-  : _mesh(mesh), _cylindrical_mesh(false), _distributed_mesh(true), _resistive_metal_mode(false), _block_partition(true),
+  : _mesh(mesh), _cylindrical_mesh(false), _distributed_mesh(true), _resistive_metal_mode(false), _block_partition(false),
     _bcs(0), _electrical_source(0),
     _field_source(0), _spice_ckt(0), _global_z_width(false)
 {
@@ -87,7 +87,7 @@ SimulationSystem::SimulationSystem(MeshBase & mesh)
 
 
 SimulationSystem::SimulationSystem(MeshBase & mesh, Parser::InputParser & _decks)
-  :  _T_external(300.0), _mesh(mesh), _cylindrical_mesh(false), _distributed_mesh(true), _resistive_metal_mode(false), _block_partition(true),
+  :  _T_external(300.0), _mesh(mesh), _cylindrical_mesh(false), _distributed_mesh(true), _resistive_metal_mode(false), _block_partition(false),
     _bcs(0), _electrical_source(0),
     _field_source(0), _spice_ckt(0), _global_z_width(false), _z_width(1.0)
 {
@@ -160,7 +160,9 @@ SimulationSystem::SimulationSystem(MeshBase & mesh, Parser::InputParser & _decks
       _cylindrical_mesh = c.get_bool("cylindricalmesh", false);
       _distributed_mesh = c.get_bool("distributedmesh", true);
       _resistive_metal_mode = c.get_bool("resistivemetal", false);
-      _block_partition = c.get_bool("blockpartition", true);
+      // default off (2026-12-17, MPI): per-material clusters were split independently, so the processor
+      // cuts of silicon and oxide did not line up and the gate interface became a cut (5x GMRES iterations)
+      _block_partition = c.get_bool("blockpartition", false);
 
       double res = c.get_real("leakage.res", 1e100)*PhysicalUnit::V/PhysicalUnit::A;
       double cap = c.get_real("leakage.cap", 0.0)*PhysicalUnit::C/PhysicalUnit::V;
@@ -513,6 +515,11 @@ void SimulationSystem::build_region_fvm_mesh()
     // prepare for partition
     if(_block_partition)
       mesh.subdomain_cluster(this->build_subdomain_cluster());
+
+    // partition weight of each region, before the partition uses it (it was set only after, in
+    // build_region_fvm_mesh(2), so every element weighed the same) (2026-12-17, MPI)
+    for(unsigned int s=0; s<mesh.n_subdomains(); ++s)
+      mesh.set_subdomain_weight(s, Material::material_weight(mesh.subdomain_material(s)));
 
     // partition the mesh.
     mesh.partition(Genius::n_processors());
@@ -1040,6 +1047,46 @@ void SimulationSystem::build_region_fvm_mesh()
   {
     SimulationRegion * region = _simulation_regions[n];
     if(region->type() != SemiconductorRegion) continue;
+
+    if(Genius::n_processors() > 1)
+    {
+      // (2026-12-17, MPI) processors other than 0 deleted the remote elements, so their surface locator
+      // misses surface sides and gave wrong distances near partition borders (dmin feeds mobility models,
+      // e.g. IALM).  Processor 0 keeps the whole mesh: it computes dmin for every node of the region and
+      // broadcasts it by mesh node id.
+      std::vector<unsigned int> ids;
+      std::vector<Real> dist;
+      if(Genius::processor_id() == 0)
+      {
+        std::set<unsigned int> nodes;
+        MeshBase::const_element_iterator el = _mesh.active_elements_begin();
+        const MeshBase::const_element_iterator el_end = _mesh.active_elements_end();
+        for(; el != el_end; ++el)
+          if((*el)->subdomain_id() == n)
+            for(unsigned int i = 0; i < (*el)->n_nodes(); ++i) nodes.insert((*el)->node(i));
+        for(std::set<unsigned int>::const_iterator nd = nodes.begin(); nd != nodes.end(); ++nd)
+        {
+          const Point p = _mesh.point(*nd);
+          Point project_point;
+          std::pair<const Elem*, unsigned int> surface_elem_pair = surface_locator(p, n, project_point);
+          if( !surface_elem_pair.first ) continue;
+          ids.push_back(*nd);
+          dist.push_back((p-project_point).size());
+        }
+      }
+      Parallel::broadcast(ids);
+      Parallel::broadcast(dist);
+      std::map<unsigned int, Real> dmin;
+      for(unsigned int k = 0; k < ids.size(); ++k) dmin[ids[k]] = dist[k];
+      SimulationRegion::processor_node_iterator it = region->on_local_nodes_begin();
+      SimulationRegion::processor_node_iterator it_end = region->on_local_nodes_end();
+      for(; it!=it_end; ++it)
+      {
+        std::map<unsigned int, Real>::const_iterator d = dmin.find((*it)->root_node()->id());
+        if(d != dmin.end()) (*it)->node_data()->dmin() = d->second;
+      }
+      continue;
+    }
 
     SimulationRegion::processor_node_iterator it = region->on_local_nodes_begin();
     SimulationRegion::processor_node_iterator it_end = region->on_local_nodes_end();
