@@ -77,9 +77,16 @@ DDMSolverBase::DDMSolverBase(SimulationSystem & system): FVM_FlexNonlinearSolver
   nonlinear_iteration       = 0;
 }
 
+// private headers: snes->numLinearSolveFailures, ksp->postsolve/postctx (audit GF1)
 #if PETSC_VERSION_GE(3, 6, 0)
-  #include <petsc/private/snesimpl.h>     // snes->numLinearSolveFailures
-  #include <petsc/private/kspimpl.h>      // ksp->postsolve (audit GF1)
+  #include <petsc/private/snesimpl.h>
+  #include <petsc/private/kspimpl.h>
+#elif PETSC_VERSION_LE(3, 2, 0)
+  #include "private/snesimpl.h"
+  #include "private/kspimpl.h"
+#else
+  #include "petsc-private/snesimpl.h"
+  #include "petsc-private/kspimpl.h"
 #endif
 
 namespace

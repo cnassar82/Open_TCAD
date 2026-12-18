@@ -135,7 +135,7 @@ int main(int argc, char ** args)
   {
     PetscPrintf(PETSC_COMM_WORLD,"usage: mpirun -n [1-9]+ genius -i card_file [petsc_option]\n");
     Genius::clean_processors();
-    exit(0);
+    exit(1);
   }
 
 
@@ -144,7 +144,7 @@ int main(int argc, char ** args)
   {
     PetscPrintf(PETSC_COMM_WORLD,"ERROR: User should set environment variable GENIUS_DIR.\n");
     Genius::clean_processors();
-    exit(0);
+    exit(1);
   }
   Genius::set_genius_dir(getenv("GENIUS_DIR"));
 
@@ -164,7 +164,7 @@ int main(int argc, char ** args)
     {
       PetscPrintf(PETSC_COMM_WORLD,"ERROR: I want an input file to tell me what to do.\n");
       Genius::clean_processors();
-      exit(0);
+      exit(1);
     }
     Genius::set_input_file(petsc_arg_buffer);
     delete [] petsc_arg_buffer;
@@ -189,18 +189,25 @@ int main(int argc, char ** args)
 
   MESSAGE<<"Genius boot with " << Genius::n_processors() << " MPI thread.\n\n";  RECORD();
 
-  // test if input file can be opened on processor 0 for read
-  if ( Genius::processor_id() == 0 )
+  // test if input file can be opened on processor 0 for read; every processor
+  // learns the answer, so all of them stop together (others would wait in the
+  // broadcast below for ever)
   {
+    bool input_ok = true;
+    if ( Genius::processor_id() == 0 )
+    {
 #ifdef WINDOWS
-    if ( _access( Genius::input_file(),  04 ) == -1 )
+      input_ok = ( _access( Genius::input_file(),  04 ) != -1 );
 #else
-    if ( access( Genius::input_file(),  R_OK ) == -1 )
+      input_ok = ( access( Genius::input_file(),  R_OK ) != -1 );
 #endif
+    }
+    Parallel::broadcast(input_ok);
+    if ( !input_ok )
     {
       PetscPrintf(PETSC_COMM_WORLD,"ERROR: I can't read input file '%s', access failed.\n", Genius::input_file() );
       Genius::clean_processors();
-      exit(0);
+      exit(1);
     }
   }
 
@@ -230,7 +237,7 @@ int main(int argc, char ** args)
   {
     PetscPrintf(PETSC_COMM_WORLD,"ERROR: I can't read pattern file at %s, access failed.\n", pattern_file.c_str() );
     Genius::clean_processors();
-    exit(0);
+    exit(1);
   }
 
 
@@ -252,7 +259,7 @@ int main(int argc, char ** args)
 
     PetscPrintf(PETSC_COMM_WORLD,"ERROR: I can't parse input file.\n");
     Genius::clean_processors();
-    exit(0);
+    exit(1);
   }
 
   // remove preprocessed file

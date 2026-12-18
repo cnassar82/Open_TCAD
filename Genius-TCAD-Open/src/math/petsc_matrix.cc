@@ -751,12 +751,12 @@ void PetscMatrix<T>::flush_buf()
   if (Genius::n_processors()==1)
   {
     // alloc memory for sequence matrix here
-    ierr = MatSeqAIJSetPreallocation(_mat, 0, &n_nz[0]); genius_assert(!ierr);
+    ierr = MatSeqAIJSetPreallocation(_mat, 0, n_nz.data()); genius_assert(!ierr);
   }
   else
   {
     // alloc memory for parallel matrix here
-    ierr = MatMPIAIJSetPreallocation(_mat, 0, &n_nz[0], 0, &n_oz[0]); genius_assert(!ierr);
+    ierr = MatMPIAIJSetPreallocation(_mat, 0, n_nz.data(), 0, n_oz.data()); genius_assert(!ierr);
   }
 
   // indicates when PetscUtils::MatZeroRows() is called the zeroed entries are kept in the nonzero structure

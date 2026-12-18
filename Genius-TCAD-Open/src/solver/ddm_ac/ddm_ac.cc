@@ -88,13 +88,13 @@ int DDMACSolver::create_solver()
   if ( Genius::n_processors() >1 )
   {
     ierr = MatSetType ( J_, MATMPIAIJ );  genius_assert ( !ierr );
-    ierr = MatMPIAIJSetPreallocation ( J_, 0, &n_nz[0], 0, &n_oz[0] );  genius_assert ( !ierr );
+    ierr = MatMPIAIJSetPreallocation ( J_, 0, n_nz.data(), 0, n_oz.data() );  genius_assert ( !ierr );
   }
   else
   {
     ierr = MatSetType ( J_, MATSEQAIJ );    genius_assert ( !ierr );
     // alloc memory for sequence matrix here
-    ierr = MatSeqAIJSetPreallocation ( J_, 0, &n_nz[0] );    genius_assert ( !ierr );
+    ierr = MatSeqAIJSetPreallocation ( J_, 0, n_nz.data() );    genius_assert ( !ierr );
   }
   // we have to set this flag since preallocation is not exact
   ierr = MatSetOption(J_, MAT_NEW_NONZERO_LOCATIONS, PETSC_TRUE); genius_assert(!ierr);
@@ -108,13 +108,13 @@ int DDMACSolver::create_solver()
   if ( Genius::n_processors() >1 )
   {
     ierr = MatSetType ( A_, MATMPIAIJ );  genius_assert ( !ierr );
-    ierr = MatMPIAIJSetPreallocation ( A_, 0, &n_nz[0], 0, &n_oz[0] );  genius_assert ( !ierr );
+    ierr = MatMPIAIJSetPreallocation ( A_, 0, n_nz.data(), 0, n_oz.data() );  genius_assert ( !ierr );
   }
   else
   {
     ierr = MatSetType ( A_, MATSEQAIJ );    genius_assert ( !ierr );
     // alloc memory for sequence matrix here
-    ierr = MatSeqAIJSetPreallocation ( A_, 0, &n_nz[0] );    genius_assert ( !ierr );
+    ierr = MatSeqAIJSetPreallocation ( A_, 0, n_nz.data() );    genius_assert ( !ierr );
   }
   // we have to set this flag since preallocation is not exact
   ierr = MatSetOption(A_, MAT_NEW_NONZERO_LOCATIONS, PETSC_TRUE); genius_assert(!ierr);

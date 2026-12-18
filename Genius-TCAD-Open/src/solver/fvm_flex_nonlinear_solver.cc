@@ -203,11 +203,11 @@ void FVM_FlexNonlinearSolver::setup_nonlinear_data()
 
   // create the index for vector statter
 #if PETSC_VERSION_GE(3,2,0)
-  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), &global_index_array[0] , PETSC_COPY_VALUES, &gis); genius_assert(!ierr);
-  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  &local_index_array[0] ,  PETSC_COPY_VALUES, &lis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), global_index_array.data() , PETSC_COPY_VALUES, &gis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  local_index_array.data() ,  PETSC_COPY_VALUES, &lis); genius_assert(!ierr);
 #else
-  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), &global_index_array[0] , &gis); genius_assert(!ierr);
-  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  &local_index_array[0] ,  &lis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), global_index_array.data() , &gis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  local_index_array.data() ,  &lis); genius_assert(!ierr);
 #endif
 
   // it seems we can free global_index_array and local_index_array to save the memory

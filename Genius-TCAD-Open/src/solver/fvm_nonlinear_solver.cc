@@ -202,11 +202,11 @@ void FVM_NonlinearSolver::setup_nonlinear_data()
 
   // create the index for vector statter
 #if PETSC_VERSION_GE(3,2,0)
-  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), &global_index_array[0] , PETSC_COPY_VALUES, &gis); genius_assert(!ierr);
-  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  &local_index_array[0] ,  PETSC_COPY_VALUES, &lis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), global_index_array.data() , PETSC_COPY_VALUES, &gis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  local_index_array.data() ,  PETSC_COPY_VALUES, &lis); genius_assert(!ierr);
 #else
-  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), &global_index_array[0] , &gis); genius_assert(!ierr);
-  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  &local_index_array[0] ,  &lis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_WORLD, global_index_array.size(), global_index_array.data() , &gis); genius_assert(!ierr);
+  ierr = ISCreateGeneral(PETSC_COMM_SELF,  local_index_array.size(),  local_index_array.data() ,  &lis); genius_assert(!ierr);
 #endif
 
   // it seems we can free global_index_array and local_index_array to save the memory
@@ -229,13 +229,13 @@ void FVM_NonlinearSolver::setup_nonlinear_data()
   {
     ierr = MatSetType(J,MATMPIAIJ); genius_assert(!ierr);
     // alloc memory for parallel matrix here
-    ierr = MatMPIAIJSetPreallocation(J, 0, &n_nz[0], 0, &n_oz[0]); genius_assert(!ierr);
+    ierr = MatMPIAIJSetPreallocation(J, 0, n_nz.data(), 0, n_oz.data()); genius_assert(!ierr);
   }
   else
   {
     ierr = MatSetType(J,MATSEQAIJ); genius_assert(!ierr);
     // alloc memory for sequence matrix here
-    ierr = MatSeqAIJSetPreallocation(J, 0, &n_nz[0]); genius_assert(!ierr);
+    ierr = MatSeqAIJSetPreallocation(J, 0, n_nz.data()); genius_assert(!ierr);
   }
 
 

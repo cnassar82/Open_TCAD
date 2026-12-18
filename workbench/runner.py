@@ -432,6 +432,7 @@ class Job:
                 env.pop("DISPLAY", None)
                 env.setdefault("HWLOC_COMPONENTS", "-gl")
                 env.setdefault("OMP_NUM_THREADS", "1")
+                env.setdefault("OPENBLAS_NUM_THREADS", "1")   # one BLAS thread per MPI rank
                 env["OMPI_MCA_orte_tmpdir_base"] = str(directory)
             elif self.batch["engine"] == "SUPREM4":
                 env.setdefault("OMP_WAIT_POLICY", "passive")

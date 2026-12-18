@@ -213,3 +213,15 @@ device before deciding; it stays off by default here (one change at a time).
 Id matches the previous run to < 3e-6 from Vg = 0.3 V up at both drains (Id(3.3 V) 29.87 uA and
 688.5 uA); below 1e-12 A (Vg <= 0.2 V, Vd = 0.05 V) it moves by up to 46 %, the solver-tolerance floor
 seen before. Vt, SS, DIBL and the website figures are unchanged.
+
+## External review of 64b30ff/5f960d5 (2026-12-18)
+
+| # | Finding | Verdict | Action and check |
+|---|---|---|---|
+| 1 | Workbench Genius runs lack `OPENBLAS_NUM_THREADS=1` | Not reproduced: the Ubuntu pthread OpenBLAS falls back to `OMP_NUM_THREADS=1`, which the runner sets (3 threads per rank with or without it, np 2) | Set it anyway in `workbench/runner.py`, so the limit doesn't depend on the BLAS build |
+| 2 | Missing input file deadlocks MPI (rank 0 exits, others wait in a broadcast) | Reproduced: np 2 hung until killed | `main.cc`: rank 0 checks, broadcasts the result, all ranks stop together. Every error exit in `main` now returns 1 (was 0, so the workbench recorded "Completed"). np 2 now exits 1 in 1 s |
+| 3 | `&v[0]` on an empty vector when a rank owns no DOFs | Valid (undefined behaviour) | `v.data()` in the fvm/fem/explicit/AC solvers and `petsc_matrix.cc` |
+| 4 | `GENIUS_VANDORT_FIELD=lsq` not gathered across ranks | Already handled: `lsq` is switched off for np > 1, with a log message | None |
+| 5 | Private PETSc struct use not guarded before 3.6 | Valid (older builds only) | Header paths for PETSc ≤ 3.2 and 3.3–3.5, the same pattern as mix_solver.cc |
+
+Check: the base deck on 1 rank gives bit-identical I–V before and after (normal and legacy predictor). On 2 ranks the committed and fixed binaries agree to 4.5e-15 relative, which is ordinary run-to-run round-off. The runner tests (run_guard, run_status, deck_points) pass.
