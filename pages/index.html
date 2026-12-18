@@ -109,6 +109,7 @@
     <a class="link optional" href="#today">What's new</a>
     <a class="link optional" href="#ai">AI</a>
     <a class="link" href="#calibration">Calibration</a>
+    <a class="link" href="#process3d">3D</a>
     <a class="link" href="manual/">Manual</a>
     <a class="link" href="https://github.com/cnassar82/Open_TCAD">GitHub</a>
   </div>
@@ -497,7 +498,65 @@
   </div>
 </section>
 
-<section id="start" class="alt">
+<section id="process3d" class="alt">
+  <div class="wrap">
+    <p class="kicker">New in v0.4 (in development)</p>
+    <h2>Now in 3D: the whole transistor, from the same process deck</h2>
+    <p class="lead">The 0.4 µm NMOS from CMOS161 above, built in three dimensions. The new 3D process engine reads the
+      same process deck and the same GDS layout as the 2D flow. It etches, deposits, implants, diffuses and oxidizes
+      across the whole layout window, so the LOCOS edges along the transistor's width are in the structure too. Genius
+      then solves the full 3D device on several CPU cores.</p>
+    <figure>
+      <img src="img/ucb161_nmos_l04_3d_structure.png" alt="3D UCB CMOS161 NMOS, cut through the middle of the channel, coloured by net doping" loading="lazy">
+      <figcaption><span class="when">Run 17 Dec 2026, v0.4 branch</span>The finished NMOS (L = 0.4 µm, W = 2.5 µm), cut
+        open through the middle of the channel and coloured by net doping. The poly gate climbs over the field oxide,
+        and the source and drain end at the LOCOS bird's beak. The oxide is drawn see-through, and depth is
+        stretched 2×. Process window 8.55 × 6 µm in 7029 columns, 3 h 23 min on a 4-core desktop.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/ucb161_nmos_l04_3d_mesh.png" alt="Genius 3D device mesh of the NMOS: prisms refined at the junctions and the channel" loading="lazy">
+      <figcaption><span class="when">Run 17 Dec 2026, v0.4 branch</span>The device mesh handed to Genius, with the oxide
+        hidden. Each layer of prisms follows the silicon surface. In plan view the triangles are fine where the doping
+        changes (junctions, channel, active-area edge) and coarse elsewhere: 80,284 nodes for the whole transistor.</figcaption>
+    </figure>
+    <div class="figs2">
+      <figure>
+        <img src="img/ucb161_nmos_l04_3d_idvg_log.png" alt="3D NMOS ID-VG at VD 0.05 and 3.3 V on log axes against measured" loading="lazy">
+        <figcaption><span class="when">Run 17 Dec 2026, v0.4 branch</span>Transfer curves of the 3D transistor against
+          Berkeley's measurement. The threshold and slope at VD = 0.05 V follow the measurement; at VD = 3.3 V the 3D
+          device turns on too early (DIBL too strong, below).</figcaption>
+      </figure>
+      <figure>
+        <img src="img/ucb161_nmos_l04_3d_idvg_lin.png" alt="3D NMOS ID-VG at VD 0.05 and 3.3 V on linear axes against measured" loading="lazy">
+        <figcaption><span class="when">Run 17 Dec 2026, v0.4 branch</span>The same curves on linear axes. The 3D current at
+          VG = 3.3 V is 8 % low at VD = 3.3 V and 16 % low at VD = 0.05 V.</figcaption>
+      </figure>
+    </div>
+    <h3>3D against Berkeley's measurements (L = 0.4 µm, W = 2.5 µm)</h3>
+    <table>
+      <thead><tr><th>Quantity</th><th>3D simulated</th><th>Measured</th><th>Difference</th></tr></thead>
+      <tbody>
+        <tr><td>VT, VD = 0.05 V</td><td class="num">0.692 V</td><td class="num">0.710 V</td><td class="num ok">−18 mV</td></tr>
+        <tr><td>Subthreshold swing, VD = 3.3 V</td><td class="num">92 mV/dec</td><td class="num">83 mV/dec</td><td class="num mid">+11 %</td></tr>
+        <tr><td>VT, VD = 3.3 V</td><td class="num">0.582 V</td><td class="num">0.650 V</td><td class="num mid">−68 mV</td></tr>
+        <tr><td>VT drop from VD = 0.05 V to 3.3 V</td><td class="num">110 mV</td><td class="num">60 mV</td><td class="num no">1.8×</td></tr>
+        <tr><td>ID at VG = VD = 3.3 V</td><td class="num">688 µA</td><td class="num">744 µA</td><td class="num mid">−8 %</td></tr>
+      </tbody>
+    </table>
+    <p class="note">VT here is the gate voltage at a fixed drain current, read the same way from the simulated and the
+      measured curves. Each sweep ran on 2 CPU cores: 30 min at VD = 0.05 V and 51 min at VD = 3.3 V.
+      Pictures and curves are from the Open TCAD viewer.</p>
+    <h3>What's still open in 3D</h3>
+    <ul>
+      <li><b>DIBL.</b> The 3D threshold drops 1.8× as much as measured when the drain goes to 3.3 V, while the 2D run
+        drops less than measured. The lateral source/drain doping in the 3D process is the first suspect.</li>
+      <li><b>Strong inversion.</b> The 3D current is 8–16 % low at VG = 3.3 V, where the 2D run is within about 10 %.</li>
+      <li><b>Speed.</b> One 3D I–V curve takes 30–50 minutes on a desktop. Faster Jacobian assembly is the next step.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="start">
   <div class="wrap">
     <p class="kicker">Get started</p>
     <h2>Try it</h2>
