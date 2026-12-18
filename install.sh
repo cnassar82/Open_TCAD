@@ -4,7 +4,8 @@
 #   ./install.sh [--prefix DIR] [--projects DIR] [--jobs N] [--deps print|install|skip] [--no-genius]
 #                [--no-workbench] [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
 #
-# The result is PREFIX/bin/tcad-workbench, the program users start (also in the desktop menu). The
+# The result is PREFIX/bin/tcad-workbench, the program users start (also in the desktop menu), and
+# PREFIX/bin/tcad-fab, the Wafer Fab in the browser. The
 # simulators (PREFIX/bin/suprem4, PREFIX/lib/genius) are what the workbench runs; see INSTALL.md.
 set -euo pipefail
 
@@ -187,7 +188,10 @@ for part in workbench suprem_viewer process_flows Manuals docs; do
     [ -e "$SRC/$part" ] || continue
     rm -rf "${SHARE:?}/$part"
     mkdir -p "$SHARE/$part"
-    (cd "$SRC/$part" && tar --exclude='__pycache__' --exclude='*.pyc' --exclude='results' --exclude='variants' -cf - .) |
+    # node_modules: the build tools of the page's editor (suprem_viewer/webapp/editor-src); the page
+    # uses the bundle they made, static/vendor/codemirror.js
+    (cd "$SRC/$part" && tar --exclude='__pycache__' --exclude='*.pyc' --exclude='results' --exclude='variants' \
+                            --exclude='node_modules' -cf - .) |
         (cd "$SHARE/$part" && tar -xf -)
 done
 rm -rf "${SHARE:?}/decks"
@@ -218,6 +222,13 @@ prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 exec "$prefix/venv/bin/python" "$prefix/share/open-tcad/workbench/app.py" "$@"
 EOF
 chmod 755 "$PREFIX/bin/tcad-workbench"
+cat > "$PREFIX/bin/tcad-fab" <<'EOF'
+#!/bin/sh
+# Start the Open TCAD Wafer Fab in the browser: tcad-fab [DECK]
+prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec "$prefix/venv/bin/python" "$prefix/share/open-tcad/suprem_viewer/webapp/server.py" --fab "$@"
+EOF
+chmod 755 "$PREFIX/bin/tcad-fab"
 install -m 755 "$SRC/packaging/tcad-selftest" "$PREFIX/bin/tcad-selftest"
 sed -i "1s|.*|#!$PREFIX/venv/bin/python|" "$PREFIX/bin/tcad-selftest"
 
@@ -226,6 +237,7 @@ if [ "$DESKTOP" = 1 ]; then
     mkdir -p "$apps" "$SHARE/icons"
     cp "$SRC/packaging/open-tcad.svg" "$SHARE/icons/open-tcad.svg"
     sed -e "s|@PREFIX@|$PREFIX|g" "$SRC/packaging/open-tcad.desktop" > "$apps/open-tcad.desktop"
+    sed -e "s|@PREFIX@|$PREFIX|g" "$SRC/packaging/open-tcad-fab.desktop" > "$apps/open-tcad-fab.desktop"
     command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
 fi
 
@@ -240,4 +252,6 @@ echo "Projects directory: $PROJECTS"
 echo "Start the workbench from your applications menu (Open TCAD Workbench) or with:"
 echo "  $PREFIX/bin/tcad-workbench"
 echo "Then choose Examples to open one of the example projects."
+echo "The Wafer Fab opens in your browser: Open TCAD Wafer Fab in the menu, or"
+echo "  $PREFIX/bin/tcad-fab"
 [ -z "$PYTHON_WARNING" ] || printf '\nWarning: %s\n' "$PYTHON_WARNING" >&2

@@ -58,8 +58,8 @@ What `install.sh` does:
 1. Installs system build and runtime dependencies (use `--deps print` to review the package command first, or `--deps skip` if already installed).
 2. Compiles **SUPREM-IV** (native 64-bit, geometry core, AMD ordering, UMFPACK finite-element solver) and installs its launcher and data files into `PREFIX/share/open-tcad/suprem4/`.
 3. Compiles **Genius** against the distribution's PETSc, OpenMPI, and CGNS packages, using the built-in native `.vtu` writer (no VTK 5.8 build required).
-4. Creates `PREFIX/venv` with the Python packages from `requirements.txt`, installs `PREFIX/bin/tcad-workbench`, and registers an **Open TCAD Workbench** desktop application entry (`~/.local/share/applications/open-tcad.desktop`).
-5. Runs `tcad-selftest` to verify SUPREM-IV, mask-deck rendering, and Genius end to end.
+4. Creates `PREFIX/venv` with the Python packages from `requirements.txt`, installs `PREFIX/bin/tcad-workbench` and `PREFIX/bin/tcad-fab`, and registers the **Open TCAD Workbench** and **Open TCAD Wafer Fab** desktop application entries (`~/.local/share/applications/open-tcad.desktop` and `open-tcad-fab.desktop`).
+5. Runs `tcad-selftest` to verify SUPREM-IV, mask-deck rendering, Genius and the Wafer Fab page end to end.
 
 Useful flags:
 
@@ -81,6 +81,8 @@ After installation finishes, launch the workbench from your desktop application 
 ```bash
 ~/open-tcad/bin/tcad-workbench
 ```
+
+The **Wafer Fab** (preview) opens in your browser: **Open TCAD Wafer Fab** in the menu, or `~/open-tcad/bin/tcad-fab`, optionally followed by a process deck.
 
 ---
 

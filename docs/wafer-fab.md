@@ -2,11 +2,13 @@
 
 The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. It creates projects, edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits device layouts and the design, shows the split tree, runs the wafers and compares them in a docked Viewer.
 
-Open it from the repository root, optionally with a deck:
+Start **Open TCAD Wafer Fab** from your application menu, or `tcad-fab` from a shell, optionally with a deck:
 
 ```sh
-python3 suprem_viewer/webapp/server.py --fab decks/rit_advcmos2014/process.in
+~/open-tcad/bin/tcad-fab ~/tcad_projects/my_cmos/process.in
 ```
+
+From a source checkout, use `python3 suprem_viewer/webapp/server.py --fab [DECK]` with a Python that has `gdstk`.
 
 It uses the same local server, access token and theme as the Viewer. **↗** opens the Viewer in another tab. The deck list shows the `.in` files of the projects in your projects folder.
 

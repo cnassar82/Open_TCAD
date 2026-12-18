@@ -46,6 +46,8 @@ Start the workbench from your application menu (**Open TCAD Workbench**) or via:
 ~/open-tcad/bin/tcad-workbench
 ```
 
+The [Wafer Fab](wafer-fab.md) (preview) opens in your browser: **Open TCAD Wafer Fab** in the menu, or `~/open-tcad/bin/tcad-fab`, optionally followed by a process deck.
+
 ### Installer Options
 
 | Option | Description |

@@ -6,7 +6,8 @@
 1. SUPREM-IV: a 1D boron-in-n implant and anneal must form a p-n junction.
 2. Mask decks: the RIT AdvCmos example renders for its NMOS device.
 3. Genius: the starter diode deck solves equilibrium and a forward sweep and writes a .vtu file.
-4. Workbench Python (the one running this check, as tcad-workbench does): its packages import, and its
+4. Wafer Fab: its server starts, serves the page and its editor, and answers the page's first API call.
+5. Workbench Python (the one running this check, as tcad-workbench does): its packages import, and its
    Tk draws scalable Xft fonts (a warning, not a failure: without Xft the text is only blurry).
 The workbench's own path lookup (tcad_paths) finds the programs, so this checks what the GUI will use.
 """
@@ -102,6 +103,50 @@ class Warn(str):
     """A problem that does not stop the installation from working."""
 
 
+def check_fab(folder):
+    """Start the Wafer Fab server as tcad-fab does (on its own: a private cache folder, so it starts
+    no matter what else runs), load the page and its editor, and list the decks."""
+    import json
+    import time
+    import urllib.parse
+    import urllib.request
+    server = Path(tcad_paths.ROOT) / "suprem_viewer/webapp/server.py"
+    env = {**os.environ, "XDG_CACHE_HOME": str(folder / "fab-cache"), "OPEN_TCAD_WEBGL_PORT": "0"}
+    env.pop("OPEN_TCAD_WEBGL_HOST", None)
+    with open(folder / "fab.log", "w") as log:
+        process = subprocess.Popen([sys.executable, str(server), "--no-browser", "--fab"], env=env,
+                                   stdout=log, stderr=subprocess.STDOUT)
+    try:
+        url = None
+        for _ in range(150):
+            time.sleep(0.2)
+            for line in (folder / "fab.log").read_text().splitlines():
+                if line.startswith("Open TCAD viewer: "):
+                    url = line.split(": ", 1)[1]
+            if url or process.poll() is not None:
+                break
+        if url is None:
+            return "the Wafer Fab server did not start (see fab.log)"
+        page, fragment = url.split("#", 1)
+        base = page.split("fab.html")[0]
+        token = urllib.parse.parse_qs(fragment)["t"][0]
+        for path in ("fab.html", "vendor/codemirror.js", "js/fab/main.js"):
+            with urllib.request.urlopen(base + path, timeout=10) as r:
+                if r.status != 200 or not r.read():
+                    return f"the Wafer Fab server gave no {path}"
+        request = urllib.request.Request(base + "api/fab/decks", headers={"X-OTV": token})
+        with urllib.request.urlopen(request, timeout=30) as r:
+            if "decks" not in json.loads(r.read()):
+                return "the Wafer Fab gave no deck list"
+        return None
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
 def check_workbench_python():
     import importlib
     missing = []
@@ -128,6 +173,7 @@ def main():
     for name, check in (("SUPREM-IV process simulation", lambda: check_suprem(folder)),
                         ("Mask deck rendering", check_masks),
                         ("Genius device simulation", lambda: check_genius(folder)),
+                        ("Wafer Fab (browser)", lambda: check_fab(folder)),
                         ("Workbench Python and fonts", check_workbench_python)):
         try:
             problem = check()

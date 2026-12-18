@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Open TCAD Wafer Fab
+GenericName=Virtual wafer fab (browser)
+Comment=Process recipes, design of experiments and wafer split runs in the browser
+Exec=@PREFIX@/bin/tcad-fab
+Icon=@PREFIX@/share/open-tcad/icons/open-tcad.svg
+Terminal=false
+Categories=Science;Engineering;Electronics;
