@@ -1,6 +1,6 @@
 # Wafer Fab (preview)
 
-The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview reads decks and designs, edits the design, and shows the split tree. Running wafers from the tree, editing cells and the process wizards come in later releases; until then, edit and run decks in the [Workbench](workbench.md).
+The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview reads decks and designs, edits the design, shows the split tree and runs the wafers. Editing cells and the process wizards come in later releases; until then, edit decks in the [Workbench](workbench.md) and reload them here (⟳).
 
 Open it from the repository root, optionally with a deck:
 
@@ -52,3 +52,24 @@ Each node is a group of wafers that are identical up to that row, so they are si
 Wafers are numbered depth-first through the tree, so every node holds a contiguous range such as `4–6`. A dashed node has no process step for its wafers in that cell (a bypassed cell).
 
 Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoom it, and ⤢ fits all wafers to the width.
+
+## Running wafers
+
+**▶ Run wafers** runs every wafer of the design as it is in the DOE panel (saved or not) on the deck as saved on disk. The buttons on a recipe card, shown when you point at it, run part of the flow:
+
+- **▶ Run cell** runs that cell for every wafer, and any cells above it that have not run.
+- **⇥ Run up to here** runs that cell and every cell above it.
+- **⤓ Run from here** runs that cell and every cell below it again, even when they have already run, and reuses the cells above.
+- **Run to this node** (node panel) runs only the wafers of the selected node, up to its cell.
+
+**■ Stop** stops the run. The nodes that finished are kept, and the stopped ones go back to pending.
+
+**Shared work.** A node runs once for all of its wafers. The wafers below a split restart from the structure their node saved: a chain of cells with no split between them runs as one straight SUPREM-IV run, and a run restarts only where wafers split. Each restart replays the `method`, `option` and model cards before it, as [Restart](workbench.md#restart-from-a-checkpoint) does. The test flows match straight runs of the same decks exactly, including a split right before an oxidation, though the Workbench guide notes a difference of about 3×10⁻⁴ for some restarts followed by oxidation. Wafers cannot split between a diffusion and its `diffuse … continue`.
+
+**Reuse.** Finished nodes are kept in the project's `runs/fab/` folder: `nodes/` holds each node's structure, and `segments/` holds the runs that produced them, with their logs and output files. A node is reused for as long as its key is unchanged: the steps of its cell and every cell above it, the SUPREM-IV build and data files, the SUPREM-IV options in **Settings**, and the input files the deck reads. Editing a cell therefore runs that cell and everything below it again, never what is above. Delete `runs/fab/` to start over.
+
+**Status.** Node dots are grey (pending), amber (queued), blue (running), green (finished) or red (failed). **Workers** (DOE panel, default 2) sets how many runs go at once. Keep it at or below your CPU cores. A failed run marks its unfinished nodes failed, and the node panel shows the end of its log. Nodes that finished before the failure stay finished.
+
+**Results.** Click a finished node: **Open the structure after this cell in the Viewer** opens it in a Viewer tab, and the node panel lists the files of the run that produced it, such as the deck's own `structure outfile=` saves.
+
+The server keeps running while wafers run, even with no Wafer Fab window open. Stopping the server stops its runs.

@@ -19,6 +19,7 @@ const state = {
   open: new Set(),
   selectedCell: null,
   selectedNode: null,
+  nodeInfo: null,      // fab/node answer for the selected node
   tab: "doe",
 };
 
@@ -48,7 +49,8 @@ const status = (text) => { $("status-text").textContent = text; };
 const treeView = new TreeView($("tree"), $("flow"), {
   onSelect: (node) => {
     state.selectedNode = node ? node.id : null;
-    if (node) { state.selectedCell = node.cell; state.tab = "node"; }
+    state.nodeInfo = null;
+    if (node) { state.selectedCell = node.cell; state.tab = "node"; loadNodeInfo(); }
     treeView.select(state.selectedNode);
     renderRecipeNow();
     renderInspector();
@@ -65,6 +67,7 @@ function renderRecipeNow() {
     open: state.open,
     onToggle: (id) => { state.open.has(id) ? state.open.delete(id) : state.open.add(id); },
     onSelect: (id) => { state.selectedCell = id; renderRecipeNow(); },
+    onRun: (mode, row) => startRun(mode, { row }),
   });
   layout();
 }
@@ -87,8 +90,12 @@ function renderAll() {
   const rows = t.flow.cells.length, wafers = t.wafers.length;
   const runs = t.nodes.filter((n) => !n.passthrough).length;
   $("wafer-count").textContent = wafers ? `${wafers} wafer${wafers === 1 ? "" : "s"}` : "no wafers";
+  const done = t.nodes.filter((n) => n.status === "ok").length, failed = t.nodes.filter((n) => n.status === "error").length;
   status(`${rows} cells · ${wafers} wafers · ${t.nodes.length} nodes, ${runs} to simulate`
     + (wafers ? ` (${wafers * rows} wafer-steps without sharing)` : "")
+    + ` · ${done} done` + (failed ? `, ${failed} failed` : "")
+    + (t.run?.message && !t.run.active ? ` · last run: ${t.run.message}` : "")
+    + (t.run?.active ? " · running…" : "")
     + (dirty() ? " · design not saved" : ""));
   renderRecipeNow();
   if (treeView._fitted !== wafers) { treeView.fit(); treeView._fitted = wafers; }   // refit when the wafer count changes
@@ -129,6 +136,7 @@ async function openDeck(path) {
     state.saved = JSON.stringify(r.tree.design);
     state.design = JSON.parse(state.saved);
     state.selectedNode = null;
+    state.nodeInfo = null;
     state.open.clear();
     treeView._fitted = null;
     treeView.selected = null;
@@ -138,6 +146,7 @@ async function openDeck(path) {
     history.replaceState(null, "", u.pathname + u.search + u.hash);
     ensureOption(state.path);
     renderAll();
+    if (r.tree.run?.active) watchRun();
   } catch (e) {
     toast(e.message, "error", 7000);
     status(e.message);
@@ -231,13 +240,86 @@ function doePanel() {
     ? d.prune.map((p, i) => h("div", { class: "prune-item" }, h("code", { title: JSON.stringify(p) }, Object.entries(p).map(([k, v]) => `${k}=${v}`).join("  ")),
       h("button", { class: "icon", title: "Put these wafers back", onclick: () => { d.prune.splice(i, 1); changed(); } }, "✕")))
     : [note("Select a node in the wafer flow and click Prune to leave its wafers out.")]));
+  const workers = h("input", { type: "number", min: 1, max: 64, step: 1, class: "num", style: { width: "70px" },
+    title: "How many SUPREM-IV runs go at once (at most your CPU cores)" });
+  workers.value = d.workers;
+  workers.addEventListener("change", () => {
+    const n = Math.round(Number(workers.value));
+    d.workers = Number.isFinite(n) ? Math.min(64, Math.max(1, n)) : 2;
+    workers.value = d.workers;
+    changed();
+  });
   out.push(section("Design", [
+    row("Workers", workers),
     note(`Saved beside the deck as ${basename(t.design_file || "")}. The deck file is not changed.`),
     buttons(button("Save design", saveDesign, { primary: true }),
       button("Revert", () => { state.design = JSON.parse(state.saved); changed(); }, { title: "Back to the saved design" })),
   ]));
   return out;
 }
+
+// ---- running wafers
+async function startRun(mode, extra = {}) {
+  if (!state.path) return;
+  try {
+    const r = await api.post("fab/run", { path: state.path, design: state.design, mode, ...extra });
+    state.tree = r.tree;
+    renderAll();
+    const n = r.segments.length;
+    toast(n ? `Running ${n} segment${n === 1 ? "" : "s"} (${r.tree.nodes.filter((x) => ["queued", "running"].includes(x.status)).length} nodes)` : r.tree.run.message);
+    if (r.tree.run.active) watchRun();
+  } catch (e) {
+    toast(e.message, "error", 8000);
+  }
+}
+$("run-all").addEventListener("click", () => startRun("all"));
+$("stop-run").addEventListener("click", async () => {
+  try { await api.post("fab/stop", { path: state.path }); toast("Stopping…"); } catch (e) { toast(e.message, "error"); }
+});
+
+let watching = null;
+function setRunning(on) {
+  document.body.classList.toggle("running", on);
+  $("stop-run").hidden = !on;
+}
+function watchRun() {
+  setRunning(true);
+  if (watching) return;
+  const path = state.path;
+  const tick = async () => {
+    if (state.path !== path) { watching = null; setRunning(false); return; }
+    let r;
+    try { r = await api.post("fab/status", { path }); } catch (e) { watching = setTimeout(tick, 2000); return; }
+    for (const n of state.tree.nodes) if (r.statuses[n.key]) n.status = r.statuses[n.key];
+    state.tree.run = r.run;
+    treeView.draw();
+    if (state.selectedNode) loadNodeInfo();
+    if (r.run && r.run.active) {
+      status(`Running… ${Object.entries(r.run.segments).map(([k, v]) => `${v} ${k}`).join(", ")} segments`);
+      watching = setTimeout(tick, 1000);
+      return;
+    }
+    watching = null;
+    setRunning(false);
+    toast(r.run?.message || "Finished.", r.run?.errors?.length ? "error" : "info", 6000);
+    preview();                       // the cache's statuses, and anything the run changed
+  };
+  watching = setTimeout(tick, 500);
+}
+
+async function loadNodeInfo() {
+  const node = state.tree?.nodes.find((n) => n.id === state.selectedNode);
+  if (!node) return;
+  try {
+    const info = await api.post("fab/node", { path: state.path, key: node.key });
+    if (state.selectedNode !== node.id) return;
+    state.nodeInfo = info;
+    if (state.tab === "node") renderInspector();
+  } catch (e) { /* the panel keeps what it has */ }
+}
+
+const viewerLink = (paths) => "/?" + paths.map((p) => "open=" + encodeURIComponent(p)).join("&");
+const VIEWABLE = /\.(str|vtu|tif3d|dat|csv|tsv)$/i;
 
 function nodePanel() {
   const t = state.tree;
@@ -251,16 +333,39 @@ function nodePanel() {
       kv([["Cell", `${cell.index + 1}. ${cell.title}`], ["Status", n.status], ["Node key", h("code", {}, n.id)],
         ["Step", n.passthrough ? "nothing to simulate (pass-through)" : "simulated once for these wafers"]]),
       Object.keys(n.common).length ? kv(Object.entries(n.common).map(([k, v]) => [k, v])) : null,
-      buttons(button("Prune these wafers", () => {
-        for (const w of wafers) state.design.prune.push({ ...w.choice });
-        state.selectedNode = null;
-        state.tab = "doe";
-        changed();
-      }, { title: "Leave these wafers out of the DOE (Save design to keep it)" })),
-      note("Structures and results open here once the wafers have been run."),
+      buttons(
+        button("Run to this node", () => startRun("node", { key: n.key }), { title: "Run these wafers up to this cell" }),
+        button("Prune these wafers", () => {
+          for (const w of wafers) state.design.prune.push({ ...w.choice });
+          state.selectedNode = null;
+          state.tab = "doe";
+          changed();
+        }, { title: "Leave these wafers out of the DOE (Save design to keep it)" })),
     ]),
+    resultSection(n),
     dims.length ? section("Wafer choices", [table(["#", ...dims], wafers.map((w) => [w.number, ...dims.map((k) => w.choice[k])]))]) : null,
   ];
+}
+
+function resultSection(n) {
+  const info = state.nodeInfo && state.nodeInfo.key === n.key ? state.nodeInfo : null;
+  const st = info?.status || n.status;
+  const parts = [h("div", {}, "Status: ", h("span", { class: "status-" + st }, st))];
+  if (info?.error) parts.push(h("div", { class: "problems" }, info.error));
+  if (info?.checkpoint) {
+    parts.push(h("a", { class: "open-link", href: viewerLink([info.checkpoint]), target: "_blank", title: info.checkpoint },
+      "Open the structure after this cell in the Viewer ↗"));
+  } else if (st === "pending") {
+    parts.push(note("Not run yet. Run wafers, or Run to this node."));
+  }
+  if (info?.files?.length) {
+    parts.push(h("div", { class: "note" }, "Files of the run that produced it:"),
+      h("div", { class: "files" }, info.files.map((f) => VIEWABLE.test(f.name)
+        ? h("a", { href: viewerLink([f.path]), target: "_blank", title: f.path }, f.name)
+        : h("span", { class: "muted", title: f.path }, f.name))));
+  }
+  if (info?.log_tail) parts.push(h("div", { class: "note" }, "Log (end):"), h("pre", { class: "log" }, info.log_tail));
+  return section("Result", parts);
 }
 
 function renderInspector() {

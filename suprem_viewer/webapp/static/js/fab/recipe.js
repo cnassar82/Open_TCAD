@@ -39,7 +39,7 @@ function splitInfo(cell, tree) {
   return { dims, splits, idle: (d) => d.split_row === -1 };
 }
 
-export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect }) {
+export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun }) {
   root.replaceChildren();
   const cells = tree.flow?.cells || [];
   for (const cell of cells) {
@@ -63,7 +63,11 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
       h("div", { class: "cell-head", title: "Click to show or hide the cards", onclick: () => { onToggle(cell.id); onSelect(cell.id); } },
         h("span", { class: "cell-num" }, String(cell.index + 1)),
         h("span", { class: "cell-title" }, cell.title),
-        h("span", { class: "cell-badges" }, badges)),
+        h("span", { class: "cell-badges" }, badges),
+        onRun ? h("span", { class: "cell-run", onclick: (e) => e.stopPropagation() },
+          h("button", { class: "small", title: "Run this cell for every wafer (and the cells above it that have not run)", onclick: () => onRun("cell", cell.index) }, "▶"),
+          h("button", { class: "small", title: "Run up to here: this cell and every cell above it", onclick: () => onRun("to", cell.index) }, "⇥"),
+          h("button", { class: "small", title: "Run from here: this cell and every cell below it again, reusing the cells above", onclick: () => onRun("from", cell.index) }, "⤓")) : null),
       h("div", { class: "cell-meta" },
         h("span", {}, `${cell.id} · lines ${cell.first}–${cell.last}`),
         commands ? h("span", {}, commands) : h("span", {}, "no process step"),

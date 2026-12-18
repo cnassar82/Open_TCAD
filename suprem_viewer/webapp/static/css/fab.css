@@ -72,3 +72,14 @@ body.fab.no-insp { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .insp-tabs button { border-color: transparent; background: none; color: var(--fg2); }
 .insp-tabs button.on { color: var(--fg); background: var(--bg3); border-color: var(--line2); }
 code { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 11.5px; }
+
+/* running */
+.cell-run { display: flex; gap: 1px; flex: none; opacity: 0; transition: opacity 0.1s; }
+.cell:hover .cell-run, .cell.sel .cell-run { opacity: 1; }
+.cell-run button { padding: 1px 5px; font-size: 11px; }
+body.running .cell-run button, body.running #run-all { opacity: 0.4; pointer-events: none; }
+.log { margin: 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; max-height: 320px;
+  overflow: auto; font: 11px/1.4 ui-monospace, "JetBrains Mono", Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.files a, .open-link { color: var(--accent); text-decoration: none; } .files a:hover, .open-link:hover { text-decoration: underline; }
+.files { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.status-ok { color: var(--ok); } .status-error { color: var(--danger); } .status-running { color: var(--accent); } .status-queued { color: #f59e0b; }

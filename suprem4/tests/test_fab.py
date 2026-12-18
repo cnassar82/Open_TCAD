@@ -42,7 +42,7 @@ structure outfile=implant.str
 #| ### Implant
 # anneal
 diffuse time=10 temp=950
-print.1d boron
+select z=boron
 structure outfile=anneal.str
 quit
 """
@@ -155,7 +155,7 @@ def test_keys_change_only_downstream():
     earlier = keys_of(DECK.replace("time=10 temp=1000 dryo2", "time=12 temp=1000 dryo2"))
     assert earlier[0] == base[0] and all(a != b for a, b in zip(earlier[1:], base[1:]))
     # output-only cards and comments do not change keys
-    assert keys_of(DECK.replace("print.1d boron", "print.1d phosphorus").replace("# anneal", "# hot")) == base
+    assert keys_of(DECK.replace("select z=boron", "select z=phosphorus").replace("# anneal", "# hot")) == base
     # a different build or settings starts a different chain
     flow = fab_flow.parse(DECK)
     other = fab_flow.root_key(None, DECK, engine="other", environment={})
@@ -213,7 +213,7 @@ def test_split_rows():
     pruned = tree(DECK, design)
     # no two remaining wafers differ in one choice only: no split row is claimed for either
     assert {d["key"]: d["split_row"] for d in pruned["dimensions"]} == {"dose": None, "cell:anneal": None}
-    echo = DECK.replace("print.1d boron", "print.1d boron\n# {{note=1}}")
+    echo = DECK.replace("select z=boron", "select z=boron\n# {{note=1}}")
     idle = tree(echo, fab_doe.Design(factors={"note": ["1", "2"]}))
     assert [d["split_row"] for d in idle["dimensions"]] == [-1] and labels(idle, 3) == ["1–2"]
 
@@ -277,6 +277,36 @@ def test_mask_deck_shares_until_the_masks_differ():
                                            cells={"reox": ["on", "skip"]},
                                            prune=[{"device": "pmos", "cell:reox": "skip"}]), deck=deck)
         assert {d["key"]: d["split_row"] for d in pruned["dimensions"]}["cell:reox"] == cells.index("reox")
+
+
+def test_segment_deck():
+    import fab_run
+    import runner
+    flow = fab_flow.parse(DECK)
+    rendered = runner.render_case(DECK, {"dose": "2e13"}, None, {})[0]
+    top = fab_run.segment_deck(flow, rendered, [0, 1], restart=False)
+    assert "initialize boron" in top and "implant boron" not in top and "infile" not in top
+    assert top.count("structure outfile=fab-row") == 2 and "printf fab_saved_row 2" in top
+    assert top.index("structure outfile=fab-row001.str") < top.index("diffuse time=10 temp=1000 dryo2")
+    branch = fab_run.segment_deck(flow, rendered, [2, 3], restart=True)
+    lines = branch.splitlines()
+    assert "option quiet" in lines and f"structure infile={fab_run.PARENT_FILE}" in lines
+    assert "initialize boron conc=1e15" not in lines and "line x loc=0 spac=0.1 tag=left" not in lines
+    assert "implant boron dose=2e13 energy=30" in lines and "quit" not in lines
+    assert lines[-2:] == ["structure outfile=fab-row004.str", "printf fab_saved_row 4"]
+    # a split between a diffusion and its `continue` cannot restart
+    chained = DECK.replace("structure outfile=inside_chain.str\n", "#%% cell id=late\n", 1)
+    chained = "#%% cell id=top\n" + chained
+    late = fab_flow.parse(chained)
+    assert any("cannot be cut" in p for c in late.cells for p in c.problems)
+    marked = runner.render_case(chained, {"dose": "1e13"}, None, {})[0]
+    row = [c.id for c in late.cells].index("late")
+    try:
+        fab_run.segment_deck(late, marked, [row], restart=True)
+    except ValueError as error:
+        assert "continue" in str(error)
+    else:
+        raise AssertionError("a restart before diffuse ... continue was accepted")
 
 
 # ---- viewer API

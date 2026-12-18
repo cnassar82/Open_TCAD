@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Wafer fab runs against the real SUPREM4 binary (workbench/fab_run.py).
+
+Wafers that share the steps above a split are simulated once; each branch restarts from the saved
+structure of the node above it and must end exactly where a straight run of its deck ends. Finished
+nodes are cached by key; an edited cell runs again with everything below it; a failure or a stop
+leaves the nodes above it intact.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()   # before tcad_paths: settings in a scratch folder
+os.environ.pop("TCAD_RUNS", None)
+sys.path[:0] = [str(ROOT / "workbench"), str(ROOT / "suprem_viewer" / "webapp"), str(Path(__file__).parent)]
+import fab_doe  # noqa: E402
+import fab_flow  # noqa: E402
+import fab_run  # noqa: E402
+import runner  # noqa: E402
+from test_deck_points import same_structure  # noqa: E402
+from test_fab import DECK  # noqa: E402
+
+DOSES = fab_doe.Design(factors={"dose": ["1e13", "2e13"]}, workers=2)
+
+
+def wait(run, limit=600):
+    deadline = time.monotonic() + limit
+    while run.active:
+        assert time.monotonic() < deadline, "the wafer fab run timed out"
+        time.sleep(0.1)
+    return run.summary()
+
+
+def project(tmp: Path, name: str, text: str) -> Path:
+    folder = tmp / name
+    folder.mkdir()
+    deck = folder / "process.in"
+    deck.write_text(text)
+    return deck
+
+
+def statuses(deck, design):
+    tree = fab_doe.build_tree(deck, deck.read_text(), design)
+    fab_run.annotate(tree, deck, None)
+    return [(n["row"], n["label"], n["status"]) for n in tree["nodes"]], tree
+
+
+def straight(tmp: Path, text: str, values: dict, name: str) -> Path:
+    folder, batch = runner.prepare_batch(tmp / "process.in", text, "SUPREM4", [values], [], destination=tmp / name)
+    job = runner.Job(folder, batch)
+    while not job.done:
+        job.tick()
+        time.sleep(0.05)
+    assert batch["cases"][0]["status"] == "Completed", (folder / "case-001" / "run.log").read_text()[-2000:]
+    return folder / "case-001"
+
+
+def check_shared_and_exact(tmp: Path):
+    for label, text, factor, levels, split in [
+        ("implant", DECK, "dose", ["1e13", "2e13"], 2),
+        ("oxidation", DECK.replace("diffuse time=10 temp=1000 dryo2", "diffuse time={{ox=10}} temp=1000 dryo2"),
+         "ox", ["10", "20"], 1),
+    ]:
+        deck = project(tmp, f"exact_{label}", text)
+        design = fab_doe.Design(factors={factor: levels}, workers=2)
+        run, tree = fab_run.FabRunner().start(deck, design, "all")
+        summary = wait(run)
+        assert summary["message"] == "Finished.", summary
+        rows = list(range(4))
+        assert [s.rows for s in run.segments] == [rows[:split], rows[split:], rows[split:]], [s.rows for s in run.segments]
+        branch = (run.segments[1].folder / "case-001" / "process.in").read_text()
+        assert f"structure infile={fab_run.PARENT_FILE}" in branch and "initialize" not in branch
+        assert "option quiet" in branch                                   # setup cards replayed
+        flow = fab_flow.parse(text)
+        for wafer in tree["wafers"]:
+            last = next(n for n in tree["nodes"] if n["row"] == 3 and wafer["number"] in n["wafers"])
+            cached = Path(fab_run.node_info(deck, last["key"])["checkpoint"])
+            assert cached.name == "anneal.str"
+            reference = straight(tmp / f"exact_{label}", text, {**flow.factors, **wafer["choice"]},
+                                 f"straight{wafer['number']}")
+            error = same_structure(reference / "anneal.str", cached)
+            print(f"  split before {label}, wafer {wafer['number']}: worst relative difference vs straight run {error:.3g}")
+            assert error < 1e-6, error
+
+
+def check_cache_and_edits(tmp: Path):
+    deck = project(tmp, "cache", DECK)
+    runs = fab_run.FabRunner()
+    run, _ = runs.start(deck, DOSES, "all")
+    assert wait(run)["message"] == "Finished."
+    again, _ = runs.start(deck, DOSES, "all")
+    assert not again.segments and not again.active and "already" in again.message
+    # an edited last cell runs again for both wafers, from the cached nodes above it
+    deck.write_text(DECK.replace("temp=950", "temp=900"))
+    nodes, _ = statuses(deck, DOSES)
+    assert [s for r, _, s in nodes if r < 3] == ["ok"] * 4 and [s for r, _, s in nodes if r == 3] == ["pending"] * 2
+    edited, _ = runs.start(deck, DOSES, "all")
+    assert [s.rows for s in edited.segments] == [[3], [3]]
+    assert wait(edited)["message"] == "Finished."
+    assert all(s == "ok" for _, _, s in statuses(deck, DOSES)[0])
+    # Run from here runs the cells from that row down again, even though they are cached
+    forced, _ = runs.start(deck, DOSES, "from", row=2)
+    assert [s.rows for s in forced.segments] == [[2, 3], [2, 3]]
+    assert wait(forced)["message"] == "Finished."
+
+
+def check_modes(tmp: Path):
+    deck = project(tmp, "modes", DECK)
+    runs = fab_run.FabRunner()
+    run, _ = runs.start(deck, DOSES, "to", row=1)
+    assert [s.rows for s in run.segments] == [[0, 1]]
+    wait(run)
+    nodes, tree = statuses(deck, DOSES)
+    assert [s for r, _, s in nodes] == ["ok", "ok", "pending", "pending", "pending", "pending"]
+    one = next(n for n in tree["nodes"] if n["row"] == 2 and n["wafers"] == [2])
+    run, _ = runs.start(deck, DOSES, "node", key=one["key"])
+    assert [s.rows for s in run.segments] == [[2]] and run.segments[0].keys == [one["key"]]
+    wait(run)
+    run, _ = runs.start(deck, DOSES, "cell", row=3)      # wafer 1 needs its row 2 too
+    assert sorted(s.rows for s in run.segments) == [[2, 3], [3]], [s.rows for s in run.segments]
+    wait(run)
+    assert all(s == "ok" for _, _, s in statuses(deck, DOSES)[0])
+
+
+def check_failure(tmp: Path):
+    deck = project(tmp, "failure", DECK.replace("select z=boron", "print.1d boron"))   # rejected by SUPREM4
+    run, tree = fab_run.FabRunner().start(deck, DOSES, "all")
+    summary = wait(run)
+    assert len(summary["errors"]) == 2 and "failed" in summary["message"], summary
+    nodes, _ = statuses(deck, DOSES)
+    assert [s for r, _, s in nodes] == ["ok", "ok", "ok", "ok", "error", "error"], nodes
+    bad = next(n for n in tree["nodes"] if n["row"] == 3)
+    info = fab_run.node_info(deck, bad["key"])
+    assert info["status"] == "error" and "print.1d" in info["log_tail"] and info["checkpoint"] is None
+    good = next(n for n in tree["nodes"] if n["row"] == 2)
+    assert fab_run.node_info(deck, good["key"])["checkpoint"].endswith("/implant.str")
+
+
+def check_stop(tmp: Path):
+    slow = DECK.replace("diffuse time=10 temp=950", "diffuse time=600 temp=1100")
+    deck = project(tmp, "stop", slow)
+    run, _ = fab_run.FabRunner().start(deck, DOSES, "all")
+    deadline = time.monotonic() + 60
+    while not any(s.status == "running" and s.rows[0] == 2 for s in run.segments):
+        assert time.monotonic() < deadline and run.active, run.summary()
+        time.sleep(0.05)
+    run.stop()
+    summary = wait(run, 30)
+    assert summary["message"] == "Stopped." and not summary["errors"], summary
+    nodes, _ = statuses(deck, DOSES)
+    assert [s for r, _, s in nodes if r < 2] == ["ok", "ok"]
+    assert all(s == "pending" for r, _, s in nodes if r == 3), nodes
+    for segment in run.segments:
+        if segment.job is not None:
+            assert segment.job.process is None                       # the simulator is gone
+
+
+def check_changed_deck_is_refused(tmp: Path):
+    deck = project(tmp, "changed", DECK)
+    run, _ = fab_run.FabRunner().start(deck, DOSES, "to", row=1)
+    wait(run)
+    # the deck changes between drawing the tree and running it: the planned keys no longer match
+    # what the segments render, so the runner refuses them and records why
+    tree = fab_doe.build_tree(deck, DECK, DOSES)
+    segments = fab_run.plan(tree, fab_run.fab_root(deck), {n["key"] for n in tree["nodes"]}, set())
+    assert [s.rows for s in segments] == [[2, 3], [2, 3]]
+    run = fab_run.FabRun(deck, DECK.replace("energy=30", "energy=31"), tree, segments, 2)
+    run.start()
+    summary = wait(run)
+    assert summary["errors"] and all("changed since the wafer flow was drawn" in e["error"] for e in summary["errors"]), summary
+
+
+def check_api(tmp: Path):
+    import server
+    deck = project(tmp, "api", DECK)
+    app = server.App(token="fab-run-token-0123456789")
+    httpd = server._Server(("127.0.0.1", 0), server.make_handler(app))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/api/"
+
+    def call(route, body):
+        req = urllib.request.Request(base + route, data=json.dumps(body).encode(), method="POST",
+                                     headers={"X-OTV": app.token, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+
+    try:
+        design = DOSES.to_json()
+        started = call("fab/run", {"path": str(deck), "design": design, "mode": "all"})
+        assert len(started["segments"]) == 3 and started["tree"]["run"]["active"]
+        assert app.busy()
+        try:
+            call("fab/run", {"path": str(deck), "design": design})
+            raise AssertionError("a second run of the same deck was accepted")
+        except urllib.error.HTTPError as e:
+            assert e.code == 400 and "running" in json.loads(e.read())["error"]
+        deadline = time.monotonic() + 120
+        while True:
+            state = call("fab/status", {"path": str(deck)})
+            if not state["run"]["active"]:
+                break
+            assert time.monotonic() < deadline
+            time.sleep(0.2)
+        assert state["run"]["message"] == "Finished." and not app.busy()
+        tree = call("fab/tree", {"path": str(deck), "design": design})
+        assert all(n["status"] == "ok" for n in tree["nodes"])
+        info = call("fab/node", {"path": str(deck), "key": tree["nodes"][-1]["key"]})
+        assert info["checkpoint"] and Path(info["checkpoint"]).is_file() and info["log_tail"]
+        assert any(f["name"] == "anneal.str" for f in info["files"])
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        app.shutdown_runs()
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for check in (check_shared_and_exact, check_cache_and_edits, check_modes, check_failure, check_stop,
+                      check_changed_deck_is_refused, check_api):
+            started = time.monotonic()
+            check(tmp)
+            print(f"PASS {check.__name__} ({time.monotonic() - started:.1f} s)")
+    print("PASS wafer fab runs")
+
+
+if __name__ == "__main__":
+    main()

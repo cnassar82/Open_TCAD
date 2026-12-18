@@ -481,7 +481,7 @@ def serve(*, host=None, port=None, idle=True, ready=None, app=None):
         def watchdog():
             while True:
                 time.sleep(5)
-                if time.time() - app.last_ping > IDLE_SECONDS:
+                if time.time() - app.last_ping > IDLE_SECONDS and not app.busy():   # wafers still running
                     httpd.shutdown()
                     return
         threading.Thread(target=watchdog, daemon=True).start()
@@ -491,6 +491,7 @@ def serve(*, host=None, port=None, idle=True, ready=None, app=None):
         httpd.serve_forever(poll_interval=0.5)
     finally:
         httpd.server_close()
+        app.shutdown_runs()          # stop the wafer fab's simulations: no window could follow them
         try:
             if json.loads(STATE_FILE.read_text()).get("pid") == os.getpid():
                 STATE_FILE.unlink()

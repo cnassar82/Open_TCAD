@@ -1,0 +1,588 @@
+"""Run the wafers of a fab DOE: segments between splits, a node cache, and a pool of workers.
+
+A node of the tree (fab_doe) is a group of wafers that are identical up to a cell. Running it means
+producing the structure at the end of that cell once, for all of them. The runner does that in
+segments: a segment is a chain of nodes with no split between them, run as ONE straight SUPREM4 run
+that saves the structure at the end of each of its cells. A segment that starts below the first row
+restarts from its parent node's saved structure (the method/option/model cards before it replayed,
+as deck_points.restart_deck does), so wafers branch from a split without repeating the shared steps,
+and restarts happen only at splits (restarting where oxidation follows differs from a straight run by
+about 3e-4, docs/workbench.md).
+
+The cache is content addressed: <project>/runs/fab/nodes/<key>/ holds node.json and the structure at
+the end of the node's cell, named after the cell (<cell id>.str, so Viewer panes tell them apart).
+A node's key changes with its cell, every cell above it, the SUPREM4 build and settings, and the
+staged input files (fab_flow), so a finished node is never run again and an edited cell runs again
+with everything below it, never what is above.
+
+Segments run through runner.prepare_batch and runner.Job, as Run deck does: one batch folder per
+segment under <project>/runs/fab/segments/, with the same run limits and failure detection. A node
+is finished when the log shows the marker printed after its save (`printf fab_saved_row N`, so the
+save statement has completed) with no failure before it, and the saved structure is complete. When a segment fails,
+its remaining nodes are marked failed; when it is stopped, they stay pending.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import threading
+import time
+
+import deck_points
+from deck_points import cards, unmark
+import fab_doe
+import fab_flow
+import runner
+import tcad_paths
+
+PARENT_FILE = "fab-parent.str"
+MARK = "fab_saved_row"                       # printed after each save: SUPREM4 has finished the save
+MARK_LINE = re.compile(r"^" + MARK + r" (\d+)\s*$")
+DROP = {"quit", "exit", "bye", "logout"}     # would end the run before the segment's last saves
+STATUSES = ("pending", "queued", "running", "ok", "error")
+
+
+def save_name(row: int) -> str:
+    return f"fab-row{row + 1:03}.str"
+
+
+def fab_root(deck: Path) -> Path:
+    return tcad_paths.project_runs_dir(Path(deck)) / "fab"
+
+
+def node_dir(root: Path, key: str) -> Path:
+    return root / "nodes" / key[:32]
+
+
+def checkpoint_path(root: Path, key: str, data: dict) -> Path:
+    return node_dir(root, key) / Path(data.get("file") or "checkpoint.str").name
+
+
+def read_node(root: Path, key: str) -> dict | None:
+    try:
+        data = json.loads((node_dir(root, key) / "node.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if data.get("key") != key:
+        return None
+    if data.get("status") == "ok" and not deck_points.complete_structure(checkpoint_path(root, key, data)):
+        return None
+    return data
+
+
+def cached_status(root: Path, key: str) -> str:
+    data = read_node(root, key)
+    return data["status"] if data and data.get("status") in {"ok", "error"} else "pending"
+
+
+def write_node(root: Path, key: str, info: dict, checkpoint: Path | None = None) -> None:
+    """Replace a node's cache entry atomically (a reader sees the old entry or the new one)."""
+    final = node_dir(root, key)
+    final.parent.mkdir(parents=True, exist_ok=True)
+    temporary = final.with_name(final.name + f".tmp{os.getpid()}-{threading.get_ident()}")
+    shutil.rmtree(temporary, ignore_errors=True)
+    temporary.mkdir()
+    if checkpoint is not None:
+        name = f"{info.get('cell') or 'checkpoint'}.str"
+        info = {**info, "file": name}
+        try:
+            os.link(checkpoint, temporary / name)
+        except OSError:
+            shutil.copy2(checkpoint, temporary / name)
+    (temporary / "node.json").write_text(json.dumps({**info, "key": key}, indent=2) + "\n", encoding="utf-8")
+    old = final.with_name(final.name + f".old{os.getpid()}-{threading.get_ident()}")
+    if final.exists():
+        final.rename(old)
+    temporary.rename(final)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+# ---- planning
+
+@dataclass
+class Segment:
+    rows: list[int]
+    keys: list[str]                  # node keys of those rows
+    parent: str | None               # the node it restarts from (None: from the top of the deck)
+    choice: dict                     # a wafer of its last node (they all render these rows alike)
+    status: str = "waiting"          # waiting | running | ok | error | canceled
+    folder: Path | None = None
+    job: runner.Job | None = None
+    saved: int = 0                   # rows of this segment whose node is finished
+    error: str = ""
+    log_pos: int = 0                 # bytes of run.log read so far
+    log_rest: bytes = b""            # an unfinished last line
+    failed: bool = False             # the log has shown a failure
+    marked: set = field(default_factory=set)   # rows whose save marker the log has shown
+
+    @property
+    def id(self) -> str:
+        return self.keys[-1][:16]
+
+
+def scope_nodes(tree: dict, mode: str, *, row: int | None = None, key: str | None = None) -> tuple[set[str], set[str]]:
+    """(the node keys a run is asked for, the ones of them to run again even if cached).
+
+    all: every node. to: every node up to `row` ("Run up to here"). cell: the nodes of `row`
+    ("Run cell"). from: every node from `row` down, run again ("Run from here"). node: one node
+    ("Run to this node"). Nodes above the asked ones run too when they are not cached.
+    """
+    nodes = tree["nodes"]
+    if mode == "all":
+        return {n["key"] for n in nodes}, set()
+    if mode in {"to", "cell", "from"}:
+        if row is None or not 0 <= row < len(tree["flow"]["cells"]):
+            raise ValueError("Name the cell to run.")
+        pick = {"to": lambda n: n["row"] <= row, "cell": lambda n: n["row"] == row,
+                "from": lambda n: n["row"] >= row}[mode]
+        chosen = {n["key"] for n in nodes if pick(n)}
+        return chosen, (chosen if mode == "from" else set())
+    if mode == "node":
+        if not any(n["key"] == key for n in nodes):
+            raise ValueError("That node is not in the wafer flow any more; reload the deck.")
+        return {key}, set()
+    raise ValueError(f"Unknown run mode `{mode}`.")
+
+
+def plan(tree: dict, root: Path, wanted: set[str], force: set[str]) -> list[Segment]:
+    """The segments that produce every wanted node that is not cached (or is forced)."""
+    nodes = {n["key"]: n for n in tree["nodes"]}
+    parent_of = {}
+    by_short = {(n["row"], n["id"]): n["key"] for n in tree["nodes"]}
+    children: dict[str, list[str]] = {}
+    for n in tree["nodes"]:
+        parent = by_short.get((n["row"] - 1, n["parent"])) if n["parent"] else None
+        parent_of[n["key"]] = parent
+        if parent:
+            children.setdefault(parent, []).append(n["key"])
+    need = set()
+    for key in wanted:
+        if key in force or cached_status(root, key) != "ok":
+            need.add(key)
+    for key in list(need):                   # missing ancestors run too
+        parent = parent_of[key]
+        while parent and parent not in need and cached_status(root, parent) != "ok":
+            need.add(parent)
+            parent = parent_of[parent]
+    segments = []
+    for key in sorted(need, key=lambda k: (nodes[k]["row"], min(nodes[k]["wafers"]))):
+        if parent_of[key] in need:
+            continue                          # inside another segment, or after one
+        chain = [key]
+        while len(children.get(chain[-1], [])) == 1 and children[chain[-1]][0] in need:
+            chain.append(children[chain[-1]][0])
+        last = nodes[chain[-1]]
+        segments.append(Segment([nodes[k]["row"] for k in chain], chain, parent_of[key],
+                                tree["wafers"][last["wafers"][0] - 1]["choice"]))
+    # a split below a segment's last node starts new segments from it
+    for segment in list(segments):
+        _branch(segment, segments, children, need, nodes, tree)
+    return segments
+
+
+def _branch(segment, segments, children, need, nodes, tree):
+    for child in children.get(segment.keys[-1], []):
+        if child not in need or any(s.keys[0] == child for s in segments):
+            continue
+        chain = [child]
+        while len(children.get(chain[-1], [])) == 1 and children[chain[-1]][0] in need:
+            chain.append(children[chain[-1]][0])
+        last = nodes[chain[-1]]
+        new = Segment([nodes[k]["row"] for k in chain], chain, segment.keys[-1],
+                      tree["wafers"][last["wafers"][0] - 1]["choice"])
+        segments.append(new)
+        _branch(new, segments, children, need, nodes, tree)
+
+
+# ---- the deck a segment runs
+
+def segment_deck(flow: fab_flow.Flow, rendered: str, rows: list[int], restart: bool) -> str:
+    """The deck of one segment, cut from a wafer's rendered, marked deck (runner.render_case):
+    the statements of cells rows[0]..rows[-1], each cell followed by a save of its structure, and,
+    when `restart`, the setup cards before them replayed in front of `structure infile=`."""
+    lines, origins = unmark(rendered)
+    statements = cards(rendered)[1]
+    owner = fab_flow.cell_of_line(flow)
+    first, last = rows[0], rows[-1]
+
+    def cell_of(origin) -> int:
+        return owner[origin[0] - 1] if origin[0] >= 1 else 0
+
+    dropped, replay = set(), []
+    for card in statements:
+        cell = owner[card.first - 1]
+        if card.command in DROP:
+            dropped.update(range(card.start, card.end))
+        if cell >= first:
+            continue
+        if card.kind == "state" or card.command in {"set", "unset"}:
+            replay.extend(lines[card.start:card.end])
+        elif restart and card.kind == "shell" and card.command not in DROP:
+            raise ValueError(f"Line {card.first}: the wafer fab cannot replay `{card.command}` before a split.")
+        elif restart and card.kind == "unknown":
+            raise ValueError(f"Line {card.first}: `{card.text.split()[0]}` is not a SUPREM4 command, so a "
+                             "run cannot restart after it.")
+    if restart:
+        following = next((c for c in statements if owner[c.first - 1] >= first and c.compared), None)
+        if following is not None and following.command == "diffuse" and deck_points.continues(following):
+            raise ValueError(f"Line {following.first} continues the diffusion of the cell above "
+                             "(diffuse ... continue): the wafers cannot split there.")
+    title = flow.cells[first].title if first == last else f"{flow.cells[first].title} … {flow.cells[last].title}"
+    out = [f"# Open TCAD wafer fab: cells {first + 1}–{last + 1} ({title})"]
+    if restart:
+        out += ["# Setup cards replayed before loading the structure of the cell above (a structure file "
+                "does not hold them):", *replay, f"structure infile={PARENT_FILE}"]
+    current = first
+    for index, line in enumerate(lines):
+        cell = cell_of(origins[index])
+        if cell < first or cell > last or index in dropped:
+            continue
+        while cell > current:
+            out += save_cards(current)
+            current += 1
+        out.append(line)
+    while current <= last:
+        out += save_cards(current)
+        current += 1
+    return "\n".join(out) + "\n"
+
+
+def save_cards(row: int) -> list[str]:
+    return [f"structure outfile={save_name(row)}", f"printf {MARK} {row + 1}"]
+
+
+# ---- running
+
+class FabRun:
+    """One run of a deck's wafers: its segments, run by a worker thread, at most `workers` at once."""
+
+    def __init__(self, deck: Path, text: str, tree: dict, segments: list[Segment], workers: int):
+        self.deck = Path(deck)
+        self.text = text
+        self.tree = tree
+        self.flow = fab_flow.parse(text)
+        self.root_key = fab_flow.root_key(self.deck, text)
+        self.layout = Path(tree["layout"]) if tree.get("layout") else None
+        self.root = fab_root(self.deck)
+        self.segments = segments
+        self.workers = max(1, workers)
+        self.lock = threading.Lock()
+        self.stopping = False
+        self.started = datetime.now().isoformat(timespec="seconds")
+        self.finished: str | None = None
+        self.message = ""
+        self.thread = threading.Thread(target=self._loop, daemon=True, name=f"fab {self.deck.name}")
+
+    @property
+    def active(self) -> bool:
+        return self.finished is None
+
+    def start(self):
+        self.thread.start()
+
+    def stop(self):
+        self.stopping = True
+
+    def statuses(self) -> dict[str, str]:
+        """Status of the nodes this run is producing."""
+        out = {}
+        with self.lock:
+            for s in self.segments:
+                for i, key in enumerate(s.keys):
+                    if i < s.saved:
+                        out[key] = "ok"
+                    elif s.status == "running":
+                        out[key] = "running" if i == s.saved else "queued"
+                    elif s.status == "waiting":
+                        out[key] = "queued"
+                    elif s.status == "error":
+                        out[key] = "error"
+                    else:
+                        out[key] = "pending"
+        return out
+
+    def summary(self) -> dict:
+        with self.lock:
+            counts = {}
+            for s in self.segments:
+                counts[s.status] = counts.get(s.status, 0) + 1
+            return {"active": self.active, "started": self.started, "finished": self.finished,
+                    "segments": counts, "message": self.message,
+                    "errors": [{"node": s.keys[min(s.saved, len(s.keys) - 1)], "error": s.error}
+                               for s in self.segments if s.status == "error"]}
+
+    # the worker thread
+
+    def _ready(self, segment: Segment) -> bool:
+        return segment.parent is None or cached_status(self.root, segment.parent) == "ok"
+
+    def _blocked(self, segment: Segment) -> bool:
+        """Its parent is produced by a segment of this run that failed or was stopped."""
+        return any(segment.parent in s.keys[s.saved:] and s.status in {"error", "canceled"}
+                   for s in self.segments)
+
+    def _loop(self):
+        try:
+            while True:
+                with self.lock:
+                    running = [s for s in self.segments if s.status == "running"]
+                    waiting = [s for s in self.segments if s.status == "waiting"]
+                if self.stopping:
+                    for s in running:
+                        if s.job:
+                            s.job.cancel()
+                    with self.lock:
+                        for s in waiting:
+                            s.status = "canceled"
+                for s in running:
+                    self._tick(s)
+                if not self.stopping:
+                    for s in waiting:
+                        if self._blocked(s):
+                            with self.lock:
+                                s.status = "canceled"
+                        elif self._ready(s) and sum(x.status == "running" for x in self.segments) < self.workers:
+                            self._launch(s)
+                with self.lock:
+                    if all(s.status not in {"waiting", "running"} for s in self.segments):
+                        break
+                time.sleep(0.2)
+        except Exception as error:  # keep the record honest: a crash of the loop fails the run
+            self.message = f"The wafer fab runner stopped: {type(error).__name__}: {error}"
+            with self.lock:
+                for s in self.segments:
+                    if s.status == "running" and s.job:
+                        s.job.cancel()
+                    if s.status in {"waiting", "running"}:
+                        s.status = "canceled"
+        finally:
+            self.finished = datetime.now().isoformat(timespec="seconds")
+            failed = sum(s.status == "error" for s in self.segments)
+            if not self.message:
+                self.message = ("Stopped." if self.stopping else
+                                f"{failed} segment{'s' if failed != 1 else ''} failed." if failed else "Finished.")
+
+    def _launch(self, segment: Segment):
+        values, variants = fab_doe.split_values(segment.choice)
+        deck = fab_flow.assemble(self.flow, variants)
+        full = {**self.flow.factors, **values}
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        folder = self.root / "segments" / f"{stamp}-{segment.id}"
+        parent_checkpoint = (checkpoint_path(self.root, segment.parent, read_node(self.root, segment.parent) or {})
+                             if segment.parent else None)
+
+        def cut(index, values, rendered, case_dir):
+            keys = fab_flow.chain_keys(self.root_key, fab_flow.cell_signatures(self.flow, rendered))
+            if [keys[r] for r in segment.rows] != segment.keys:
+                raise ValueError("The deck, its layout or the settings changed since the wafer flow was drawn. "
+                                 "Reload the deck and run again.")
+            if parent_checkpoint is not None:
+                if not deck_points.complete_structure(parent_checkpoint):
+                    raise ValueError(f"The structure of the cell above is missing: {parent_checkpoint}")
+                shutil.copy2(parent_checkpoint, case_dir / PARENT_FILE)
+            return segment_deck(self.flow, rendered, segment.rows, restart=parent_checkpoint is not None)
+
+        try:
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            inputs = runner.local_suprem_inputs(self.deck, deck)
+            batch_folder, batch = runner.prepare_batch(
+                self.deck, deck, "SUPREM4", [full], inputs, destination=folder,
+                layout=self.layout, cut=cut,
+                meta={"fab": {"rows": segment.rows, "keys": segment.keys, "parent": segment.parent,
+                              "choice": segment.choice}})
+        except (OSError, ValueError, KeyError) as error:
+            with self.lock:
+                segment.status, segment.error = "error", str(error)
+            self._fail_rest(segment)
+            return
+        with self.lock:
+            segment.folder = batch_folder
+            segment.job = runner.Job(batch_folder, batch)
+            segment.status = "running"
+        self._tick(segment)
+
+    def _case(self, segment: Segment) -> Path:
+        return segment.folder / segment.job.batch["cases"][0]["name"]
+
+    def _tick(self, segment: Segment):
+        job = segment.job
+        job.tick()
+        self._collect(segment)
+        if not job.done:
+            return
+        case = job.batch["cases"][0]
+        if case["status"] == "Completed":
+            self._collect(segment)
+            with self.lock:
+                if segment.saved == len(segment.keys):
+                    segment.status = "ok"
+                else:
+                    segment.status = "error"
+                    segment.error = (f"SUPREM4 finished without saving the structure of cell "
+                                     f"{segment.rows[segment.saved] + 1}.")
+        elif case["status"] == "Canceled":
+            with self.lock:
+                segment.status = "canceled"
+            return
+        else:
+            with self.lock:
+                segment.status = "error"
+                segment.error = case.get("error") or "SUPREM4 reported an error; see the log."
+        if segment.status == "error":
+            self._fail_rest(segment)
+
+    def _read_log(self, segment: Segment, log: Path):
+        """Read what the log gained: save markers, and whether a failure came before them."""
+        try:
+            with log.open("rb") as stream:
+                stream.seek(segment.log_pos)
+                data = stream.read()
+        except OSError:
+            return
+        segment.log_pos += len(data)
+        data = segment.log_rest + data
+        lines = data.split(b"\n")
+        segment.log_rest = lines.pop()
+        if segment.job.done:                  # the process is gone: its last line is complete
+            lines.append(segment.log_rest)
+            segment.log_rest = b""
+        for raw in lines:
+            line = raw.decode("utf-8", errors="replace")
+            if runner.FAILURE.search(line) and not runner.MPI_WARNING.search(line):
+                segment.failed = True
+            found = MARK_LINE.match(line)
+            if found and not segment.failed:
+                segment.marked.add(int(found[1]) - 1)
+
+    def _collect(self, segment: Segment):
+        """Finish the nodes whose structure the running segment has saved, in order."""
+        case_dir = self._case(segment)
+        self._read_log(segment, case_dir / "run.log")
+        while segment.saved < len(segment.keys):
+            row = segment.rows[segment.saved]
+            saved = case_dir / save_name(row)
+            if row not in segment.marked or not deck_points.complete_structure(saved):
+                return
+            key = segment.keys[segment.saved]
+            node = next(n for n in self.tree["nodes"] if n["key"] == key)
+            write_node(self.root, key, {
+                "status": "ok", "row": row, "cell": self.flow.cells[row].id, "wafers": node["wafers"],
+                "choice": segment.choice, "deck": str(self.deck), "segment": str(segment.folder),
+                "case": case_dir.name, "save": save_name(row),
+                "finished": datetime.now().isoformat(timespec="seconds")}, checkpoint=saved)
+            with self.lock:
+                segment.saved += 1
+
+    def _fail_rest(self, segment: Segment):
+        for i in range(segment.saved, len(segment.keys)):
+            key, row = segment.keys[i], segment.rows[i]
+            write_node(self.root, key, {
+                "status": "error", "row": row, "cell": self.flow.cells[row].id, "choice": segment.choice,
+                "deck": str(self.deck), "segment": str(segment.folder) if segment.folder else None,
+                "case": "case-001", "error": segment.error,
+                "finished": datetime.now().isoformat(timespec="seconds")})
+
+
+class FabRunner:
+    """The runs of every deck open in the wafer fab (one at a time per deck)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.runs: dict[str, FabRun] = {}
+
+    def get(self, deck: Path) -> FabRun | None:
+        with self.lock:
+            return self.runs.get(str(Path(deck).resolve()))
+
+    def busy(self) -> bool:
+        with self.lock:
+            return any(run.active for run in self.runs.values())
+
+    def start(self, deck: Path, design: fab_doe.Design, mode: str, *, row=None, key=None) -> tuple[FabRun, dict]:
+        deck = Path(deck).resolve()
+        with self.lock:
+            current = self.runs.get(str(deck))
+            if current is not None and current.active:
+                raise ValueError("The wafers of this deck are running. Stop them first.")
+        text = deck.read_text(encoding="utf-8", errors="replace")
+        tree = fab_doe.build_tree(deck, text, design)
+        if tree["problems"]:
+            raise ValueError("Fix these first: " + " ".join(tree["problems"]))
+        if not tree["nodes"]:
+            raise ValueError("The design has no wafers.")
+        wanted, force = scope_nodes(tree, mode, row=row, key=key)
+        segments = plan(tree, fab_root(deck), wanted, force)
+        run = FabRun(deck, text, tree, segments, design.workers)
+        with self.lock:
+            self.runs[str(deck)] = run
+        if segments:
+            run.start()
+        else:
+            run.finished = run.started
+            run.message = "Every wafer asked for has already been run (cached)."
+        return run, tree
+
+    def stop(self, deck: Path) -> bool:
+        run = self.get(deck)
+        if run is None or not run.active:
+            return False
+        run.stop()
+        return True
+
+    def shutdown(self, timeout: float = 10.0):
+        with self.lock:
+            runs = list(self.runs.values())
+        for run in runs:
+            if run.active:
+                run.stop()
+        for run in runs:
+            if run.thread.is_alive():
+                run.thread.join(timeout)
+
+
+def annotate(tree: dict, deck: Path, run: FabRun | None) -> dict:
+    """Set every node's status: the run's for the nodes it produces, else the cache's."""
+    root = fab_root(deck)
+    live = run.statuses() if run is not None and run.active else {}
+    for node in tree["nodes"]:
+        node["status"] = live.get(node["key"]) or cached_status(root, node["key"])
+    return tree
+
+
+def node_info(deck: Path, key: str, run: FabRun | None = None, tail: int = 200) -> dict:
+    """What the GUI shows for a node: status, structure, log and the files of its segment."""
+    root = fab_root(deck)
+    data = read_node(root, key) or {}
+    status = (run.statuses().get(key) if run is not None and run.active else None) or data.get("status") or "pending"
+    info = {"key": key, "status": status, "error": data.get("error"), "finished": data.get("finished"),
+            "checkpoint": None, "log": None, "log_tail": "", "files": [], "segment": data.get("segment")}
+    if run is not None and run.active and key in run.statuses():
+        for s in run.segments:
+            if key in s.keys and s.folder is not None:
+                info["segment"] = str(s.folder)
+    if data.get("status") == "ok":
+        info["checkpoint"] = str(checkpoint_path(root, key, data))
+    if info["segment"]:
+        case_dir = Path(info["segment"]) / data.get("case", "case-001")
+        log = case_dir / "run.log"
+        if log.is_file():
+            info["log"] = str(log)
+            with log.open("rb") as stream:
+                stream.seek(0, os.SEEK_END)
+                size = stream.tell()
+                stream.seek(max(0, size - 64 * 1024))
+                text = stream.read().decode("utf-8", errors="replace")
+            info["log_tail"] = "\n".join(text.splitlines()[-tail:])
+        if case_dir.is_dir():
+            files = []
+            for path in sorted(case_dir.iterdir()):
+                if path.is_file() and path.suffix.lower() in runner.ARTIFACTS and not path.name.startswith("fab-"):
+                    files.append({"name": path.name, "path": str(path), "size": path.stat().st_size})
+            info["files"] = files
+    return info

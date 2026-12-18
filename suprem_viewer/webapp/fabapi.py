@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from pathlib import Path
 
 _WORKBENCH = Path(__file__).resolve().parents[2] / "workbench"
 DECK_SUFFIXES = {".in"}
 MAX_DECK = 4 << 20
+_RUNNER_LOCK = threading.Lock()
 
 
 def _modules():
@@ -21,6 +23,12 @@ def _modules():
     import fab_doe       # noqa: E402  (imported on first use: the viewer starts without the workbench)
     import tcad_paths    # noqa: E402
     return fab_doe, tcad_paths
+
+
+def _fab_run():
+    _modules()
+    import fab_run       # noqa: E402
+    return fab_run
 
 
 def _deck(value) -> Path:
@@ -43,6 +51,22 @@ def _text(value) -> str:
 
 
 class FabAPI:
+    _fab_runner = None
+
+    def _runner(self):
+        with _RUNNER_LOCK:          # request threads: one runner per server
+            if self._fab_runner is None:
+                self._fab_runner = _fab_run().FabRunner()
+            return self._fab_runner
+
+    def busy(self) -> bool:
+        """Wafers are running: the server must not stop when its windows go quiet."""
+        return self._fab_runner is not None and self._fab_runner.busy()
+
+    def shutdown_runs(self):
+        if self._fab_runner is not None:
+            self._fab_runner.shutdown()
+
     def h_fab_decks(self, q, b):
         """Process decks of the projects folder (one level down: <project>/*.in)."""
         _, tcad_paths = _modules()
@@ -67,6 +91,9 @@ class FabAPI:
         tree = fab_doe.build_tree(deck, text, design)
         tree["path"] = str(deck)
         tree["design_file"] = str(fab_doe.design_path(deck))
+        run = self._runner().get(deck)
+        _fab_run().annotate(tree, deck, run)
+        tree["run"] = run.summary() if run is not None else None
         return tree
 
     def h_fab_open(self, q, b):
@@ -98,3 +125,41 @@ class FabAPI:
         design = fab_doe.Design.from_json(b.get("design") or {})
         fab_doe.save_design(deck, design)
         return self._tree(deck, deck.read_text(encoding="utf-8", errors="replace"), design)
+
+    # ---- running wafers (fab_run)
+
+    def h_fab_run(self, q, b):
+        """Run the wafers of the saved deck with the given design: mode all, to, cell, from or node."""
+        fab_doe, _ = _modules()
+        deck = _deck(b.get("path"))
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        row = b.get("row")
+        if row is not None and (not isinstance(row, int) or isinstance(row, bool)):
+            raise ValueError("row must be a cell index.")
+        run, tree = self._runner().start(deck, design, str(b.get("mode") or "all"), row=row,
+                                         key=b.get("key") if isinstance(b.get("key"), str) else None)
+        tree["path"] = str(deck)
+        tree["design_file"] = str(fab_doe.design_path(deck))
+        _fab_run().annotate(tree, deck, run)
+        tree["run"] = run.summary()
+        return {"tree": tree, "segments": [{"rows": s.rows, "parent": s.parent} for s in run.segments]}
+
+    def h_fab_status(self, q, b):
+        """The live status of the nodes a deck's run is producing (empty when nothing runs)."""
+        deck = _deck(b.get("path") or q.get("path"))
+        run = self._runner().get(deck)
+        if run is None:
+            return {"run": None, "statuses": {}}
+        return {"run": run.summary(), "statuses": run.statuses() if run.active else {}}
+
+    def h_fab_stop(self, q, b):
+        deck = _deck(b.get("path"))
+        return {"stopping": self._runner().stop(deck)}
+
+    def h_fab_node(self, q, b):
+        """A node's status, saved structure, log tail and the files of the run that produced it."""
+        deck = _deck(b.get("path"))
+        key = b.get("key")
+        if not isinstance(key, str) or len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
+            raise ValueError("Name a node by its key.")
+        return _fab_run().node_info(deck, key, self._runner().get(deck))
