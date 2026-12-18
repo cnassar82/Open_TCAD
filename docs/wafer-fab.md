@@ -1,6 +1,6 @@
 # Wafer Fab (preview)
 
-The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. This preview edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits the design, shows the split tree, runs the wafers and compares them in a docked Viewer.
+The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. It creates projects, edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits device layouts and the design, shows the split tree, runs the wafers and compares them in a docked Viewer.
 
 Open it from the repository root, optionally with a deck:
 
@@ -8,7 +8,18 @@ Open it from the repository root, optionally with a deck:
 python3 suprem_viewer/webapp/server.py --fab decks/rit_advcmos2014/process.in
 ```
 
-It uses the same local server, access token and theme as the Viewer. **Viewer ↗** opens the Viewer in another tab. The deck list shows the `.in` files of the projects in your projects folder.
+It uses the same local server, access token and theme as the Viewer. **↗** opens the Viewer in another tab. The deck list shows the `.in` files of the projects in your projects folder.
+
+## Projects and devices
+
+**New project…** creates a project folder in your projects folder (or the folder you give): `process.in`, a `genius/` folder for device simulation files and, with a GDS layout, `layout/` with a copy of the GDS (and its KLayout `.lyp`) and `layout/devices.json`. With a GDS, the deck starts with a `mask name=… gds=…` card for every layer drawn in it (named from the `.lyp` when there is one) and `maskgrid` for the X mesh. This is the same project the Workbench's New project makes.
+
+A mask deck runs one case per **device**: a GDS cell and a straight cut through it. **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:
+
+- Pick a device on the left, or **Add device**, then fill in its name, GDS cell and cut. The cell is drawn on the deck's mask layers: drag across it to draw the cut (straight across or down; hold Shift for any angle). **Deck X at cut start** places the cut in the deck's X coordinates.
+- **Mask openings along the cut** lists where each mask is drawn along the cut, in deck X, and the GDS labels it crosses, as you type.
+- **Apply** (or **Add**) puts the device into the list. **Save devices file** writes `layout/devices.json`, only if no one changed it since the dialog read it, and not while the deck's wafers run.
+- A mask deck without a devices file asks for its GDS layout and writes `layout/devices.json` beside the deck, naming the GDS where it is.
 
 ## Cells
 
@@ -46,7 +57,7 @@ Point at a cell to see its tools: **✎** edits its cards, **+** adds a step bel
 
 The deck says what may vary: `{{name=default}}` factor values (type them in a cell, or use **Mark factor** in the Workbench) and cell variants. The **DOE** panel chooses what this experiment uses:
 
-- **Devices** of a mask deck (cells and cuts of `layout/devices.json`).
+- **Devices** of a mask deck (cells and cuts of `layout/devices.json`; **Devices…** edits them).
 - **Factors**: the levels of each factor, separated by commas or spaces. An empty field keeps the default. **⋯** fills in levels from a range, evenly spaced or (log) evenly spaced in decades: `1e13` to `1e15` with 3 levels gives `1e13, 1e14, 1e15`.
 - **Cell variants**: the variants a cell's wafers get. **Bypass a cell in some wafers** adds a choice between the cell *as written* and *skip*.
 - **Pruned wafers**: select a node and click **Prune these wafers** to leave its combinations out.

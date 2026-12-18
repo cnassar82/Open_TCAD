@@ -10,6 +10,7 @@ import { TreeView } from "./tree.js";
 import { SERIES_COLOURS as SERIES } from "../chart.js";
 import { openWizard } from "./wizard.js";
 import { openVariant } from "./variant.js";
+import { openNewProject, openDevices } from "./project.js";
 
 const $ = (id) => document.getElementById(id);
 const WINDOW_ID = Math.random().toString(36).slice(2, 12);
@@ -142,10 +143,12 @@ function renderAll() {
 }
 
 // ---- deck loading
+let projectsDir = null;
 async function loadDecks() {
   const sel = $("deck-select");
   try {
     const r = await api.get("fab/decks");
+    projectsDir = r.projects;
     sel.replaceChildren(h("option", { value: "" }, r.decks.length ? "Choose a process deck…" : "No decks in your projects folder"),
       ...r.decks.map((d) => h("option", { value: d.path }, d.name)));
   } catch (e) {
@@ -164,6 +167,24 @@ $("open-path").addEventListener("click", () => {
   if (p) openDeck(p.trim());
 });
 $("reload").addEventListener("click", () => state.path && openDeck(state.path));
+$("new-project").addEventListener("click", () => openNewProject({ projectsDir, onCreated: async (r) => {
+  await loadDecks();
+  await openDeck(r.deck);
+  if (state.path === r.deck && r.masks) {
+    toast("Project created. Add a device (a GDS cell and a cut through it) for each structure to simulate.", "info", 8000);
+    editDevices();
+  } else if (state.path === r.deck) {
+    toast("Project created: " + r.deck);
+  }
+} }));
+
+function editDevices() {
+  if (!state.path) return;
+  openDevices({ path: state.path, design: state.design, onSaved: (r) => {
+    state.tree = r.tree;
+    renderAll();
+  } });
+}
 
 function unsavedWork() {
   const parts = [];
@@ -320,8 +341,9 @@ function doePanel() {
         v ? cur.add(name) : cur.delete(name);
         d.devices = t.devices.filter((x) => cur.has(x));
         changed();
-      }))) : note("No devices: add them to layout/devices.json with the Tk workbench's Devices dialog."),
+      }))) : note("No devices yet: add them with Devices…"),
       note("Each device is a GDS cell and cut. Devices share nodes for as long as their decks render the same."),
+      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a cut line per device" })),
     ]));
   }
   const factors = Object.entries(t.flow.factors);
@@ -808,7 +830,7 @@ function renderInspector() {
   const tabs = h("div", { class: "insp-tabs" },
     h("button", { class: state.tab === "doe" ? "on" : "", onclick: () => { state.tab = "doe"; renderInspector(); } }, "DOE"),
     h("button", { class: state.tab === "node" ? "on" : "", onclick: () => { state.tab = "node"; renderInspector(); } }, "Node"));
-  body.replaceChildren(tabs, ...(state.tab === "doe" ? doePanel() : nodePanel()));
+  body.replaceChildren(tabs, ...(state.tab === "doe" ? doePanel() : nodePanel()).filter(Boolean));
 }
 
 window.addEventListener("beforeunload", (e) => { if (unsavedWork().length) { e.preventDefault(); e.returnValue = ""; } });

@@ -243,13 +243,86 @@ def test_variant_edits():
         raise AssertionError(f"variant {bad} was accepted")
 
 
+def _skip(reason):
+    """Skip a test: under pytest as pytest does, else by returning the SKIP line main() prints."""
+    if "pytest" in sys.modules:
+        import pytest
+        pytest.skip(reason)
+    return f"SKIP ({reason})"
+
+
+def _gds(folder):
+    import gdstk
+    library = gdstk.Library(unit=1e-6)
+    cell = library.new_cell("NMOS")
+    cell.add(gdstk.rectangle((1, -1), (5, 1), layer=1))
+    cell.add(gdstk.rectangle((2.8, -2), (3.2, 2), layer=2))
+    library.new_cell("EMPTY")
+    gds = Path(folder) / "chip.gds"
+    library.write_gds(str(gds))
+    return gds
+
+
+def test_device_specs():
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        return _skip("gdstk is not installed")
+    import device_specs
+    import maskdeck
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = Path(tmp) / "process.in"
+        deck.write_text("mask name=ACT gds=1/0\nmask name=POLY gds=2/0\n")
+        path = device_specs.new_file(deck, _gds(tmp))
+        assert path == Path(tmp) / "layout" / "devices.json"
+        data = json.loads(path.read_text())
+        assert data == {"gds": "../chip.gds", "devices": {}}
+        assert device_specs.cells(device_specs.gds_path(path, data)) == ["EMPTY", "NMOS"]
+        name, entry = device_specs.device_entry({"name": "nmos", "cell": "NMOS", "x0": "0", "y0": "0", "x1": "6",
+                                                 "y1": "0", "origin": "", "description": "long channel"})
+        assert entry == {"cell": "NMOS", "cut": [[0.0, 0.0], [6.0, 0.0]], "description": "long channel"}
+        data = device_specs.set_device(data, None, name, entry)
+        layers = maskdeck.parse_layers(deck.read_text())
+        lines = device_specs.preview_lines(path, data, ["nmos"], layers)
+        assert lines[0] == "nmos: cut 6 µm, deck X 0 to 6" and lines[1].split() == ["ACT", "1–5"], lines
+        assert lines[2].split() == ["POLY", "2.8–3.2"], lines
+        pic = device_specs.picture(device_specs.gds_path(path, data), "NMOS", layers)
+        assert pic["bbox"] == [1.0, -2.0, 5.0, 2.0] and [len(x["polygons"]) for x in pic["layers"]] == [1, 1]
+        # rename in place keeps the order and the keys the form does not edit
+        data["devices"]["pmos"] = {"cell": "NMOS", "cut": [[0, 0], [6, 0]], "default": True}
+        data = device_specs.set_device(data, "pmos", "pmos2", device_specs.device_entry(
+            device_specs.form_values("pmos2", data["devices"]["pmos"]), data["devices"]["pmos"])[1])
+        assert list(data["devices"]) == ["nmos", "pmos2"] and data["devices"]["pmos2"]["default"] is True
+        assert device_specs.check_devices(data) == data
+        for values, message in (({"name": "2 bad"}, "device name"), ({"name": "a", "x0": "x"}, "numbers"),
+                                ({"name": "a", "x0": "1", "y0": "1", "x1": "1", "y1": "1"}, "distinct")):
+            try:
+                device_specs.device_entry({"x0": "0", "y0": "0", "x1": "1", "y1": "0", **values})
+            except ValueError as error:
+                assert message in str(error), error
+            else:
+                raise AssertionError(values)
+        try:
+            device_specs.set_device(data, None, "nmos", entry)
+        except ValueError as error:
+            assert "already exists" in str(error)
+        else:
+            raise AssertionError("duplicate device accepted")
+        try:
+            device_specs.new_file(deck, Path(tmp) / "chip.gds")
+        except ValueError as error:
+            assert "already has" in str(error)
+        else:
+            raise AssertionError("second devices file accepted")
+
+
 def test_wizard_cards():
     import process_cards
     from suprem_cards import catalog, key_file
     try:
         cards = catalog(key_file())
     except (OSError, ValueError) as error:
-        return f"SKIP (no SUPREM4 catalog: {error})"
+        return _skip(f"no SUPREM4 catalog: {error}")
     implant = process_cards.step_command(cards, "Implant", {"impurity": "arsenic", "dose": "{{d=5e15}}",
                                                             "energy": "60", "model": "pearson", "angle": "7"})
     assert implant == "implant dose={{d=5e15}} energy=60 arsenic pearson angle=7", implant
@@ -520,6 +593,29 @@ def test_fab_api():
                 etch = call("fab/wizard", {"op": "Etch", "mode": "mask", "text": "mask name=ACT gds=1/0\n"})
                 assert etch["fields"][1]["choices"][0]["value"] == "ACT"
                 assert call("fab/wizard", {"op": "Structure"})["fields"][0]["name"] == "origin"
+            # new project from a GDS, then its devices (needs gdstk)
+            try:
+                import gdstk  # noqa: F401
+            except ImportError:
+                gdstk = None
+            if gdstk is not None:
+                made = call("fab/project-new", {"name": "chip", "location": tmp, "gds": str(_gds(tmp))})
+                new_deck = Path(made["deck"])
+                assert made["masks"] and new_deck == Path(tmp) / "chip" / "process.in" and new_deck.is_file()
+                assert error("fab/project-new", {"name": "chip", "location": tmp})[1].endswith("is not empty.")
+                devices = call("fab/devices", {"path": str(new_deck)})
+                assert devices["cells"] == ["EMPTY", "NMOS"] and devices["data"]["devices"] == {}
+                values = {"name": "nmos", "cell": "NMOS", "x0": "0", "y0": "0", "x1": "6", "y1": "0"}
+                checked = call("fab/device-check", {"path": str(new_deck), "data": devices["data"], "values": values})
+                assert checked["openings"][0].startswith("nmos: cut 6 µm"), checked
+                assert "error" in call("fab/device-check", {"path": str(new_deck), "data": devices["data"],
+                                                            "values": {**values, "x1": "0"}})
+                pic = call("fab/device-picture", {"path": str(new_deck), "data": devices["data"], "cell": "NMOS"})
+                assert len(pic["layers"]) == 2
+                saved = call("fab/devices-save", {"path": str(new_deck), "data": checked["data"], "base": devices["base"]})
+                assert saved["tree"]["devices"] == ["nmos"] and saved["data"]["devices"]["nmos"]["cell"] == "NMOS"
+                assert "changed on disk" in error("fab/devices-save", {"path": str(new_deck), "data": checked["data"],
+                                                                       "base": devices["base"]})[1]
         page = urllib.request.urlopen(base + "fab.html", timeout=5).read()
         assert b"Open TCAD Wafer Fab" in page
     finally:

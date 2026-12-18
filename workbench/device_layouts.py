@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import file_dialogs
 
+import device_specs
 from runner import NUMBER, maskdeck, DEVICES_FILE, find_devices_file, first_device  # noqa: F401
 from ui_theme import code_widget, fit_window, px, style_table
 
@@ -86,17 +87,11 @@ class DeviceDialog:
         return (self.path.parent / name) if name and self.path else None
 
     def cells(self, spec=None):
-        gds = self.gds_path(spec)
-        if gds is None or not gds.is_file():
-            return []
         try:
-            import gdstk
+            return device_specs.cells(self.gds_path(spec))
         except ImportError:
             self.status.configure(text="Install gdstk to read GDS cells (see workbench/README.md).")
             return []
-        if self.library is None or self.library[0] != gds:
-            self.library = (gds, sorted(cell.name for cell in gdstk.read_gds(str(gds), unit=1e-6).cells))
-        return self.library[1]
 
     def load(self, path, select=()):
         try:
@@ -166,26 +161,7 @@ class DeviceDialog:
 
     def preview(self):
         names = self.selected()
-        lines = []
-        if not self.layers:
-            lines.append("The deck in the editor has no `mask name=... gds=...` cards.")
-        for name in names[:4]:
-            try:
-                cut = maskdeck.load_layout(self.path, name, {n: l.gds for n, l in self.layers.items()})
-            except ImportError:
-                lines.append("Install gdstk to read GDS layouts (see workbench/README.md).")
-                break
-            except (OSError, ValueError) as error:
-                lines.append(f"{name}: {error}")
-                continue
-            o = cut.origin
-            lines.append(f"{name}: cut {cut.length:g} µm, deck X {o:g} to {o + cut.length:g}")
-            for layer, intervals in cut.layers.items():
-                spans = ", ".join(f"{o + lo:g}–{o + hi:g}" for lo, hi in intervals) or "—"
-                lines.append(f"  {layer:<9} {spans}")
-            for text, (layer, (lo, hi)) in sorted(cut.labels.items()):
-                lines.append(f"  label {text!r} on {layer} at {o + lo:g}–{o + hi:g}")
-            lines.append("")
+        lines = device_specs.preview_lines(self.path, self.data, names, self.layers) if self.path else []
         self.text.configure(state="normal")
         self.text.delete("1.0", "end")
         self.text.insert("1.0", "\n".join(lines) if names else "Select devices to see their mask openings.")
@@ -237,35 +213,15 @@ class DeviceDialog:
         error.grid(row=len(fields), column=0, columnspan=2, sticky="w", pady=px(8, 0))
 
         def accept():
-            import re
             values = {key: var.get().strip() for key, var in variables.items()}
-            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", values["name"]):
-                error.configure(text="Use a device name of letters, digits, '_', '.' or '-'.")
+            try:
+                new_name, entry = device_specs.device_entry(values, spec)
+                self.data = device_specs.set_device(self.data, name, new_name, entry)
+            except ValueError as problem:
+                error.configure(text=str(problem))
                 return
-            numbers = ("x0", "y0", "x1", "y1", "origin")
-            if any(not re.fullmatch(NUMBER, values[key]) for key in numbers):
-                error.configure(text="Enter numbers for the cut coordinates and origin.")
-                return
-            x0, y0, x1, y1, origin = (float(values[key]) for key in numbers)
-            if (x0, y0) == (x1, y1):
-                error.configure(text="The cut needs distinct start and end points.")
-                return
-            if values["name"] != name and values["name"] in self.data["devices"]:
-                error.configure(text=f"A device named {values['name']} already exists.")
-                return
-            entry = {key: value for key, value in spec.items() if key not in {"cell", "cut", "origin", "description"}}
-            entry.update(cell=values["cell"], cut=[[x0, y0], [x1, y1]])
-            if origin:
-                entry["origin"] = origin
-            if values["description"]:
-                entry["description"] = values["description"]
-            devices = self.data["devices"]
-            self.data["devices"] = {(values["name"] if key == name else key): (entry if key == name else item)
-                                    for key, item in devices.items()}
-            if name is None:
-                self.data["devices"][values["name"]] = entry
             form.destroy()
-            self.refresh([values["name"]])
+            self.refresh([new_name])
 
         buttons = ttk.Frame(frame)
         buttons.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="e", pady=px(10, 0))

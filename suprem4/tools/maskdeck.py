@@ -173,10 +173,18 @@ def read_devices(path):
 
 def load_layout(devices_file, device, layer_map):
     """Cut the GDS cell of `device` with every mapped layer."""
+    devices_file = Path(devices_file)
+    data, _ = read_devices(devices_file)
+    return layout_of(devices_file, data, device, layer_map)
+
+
+def layout_of(devices_file, data, device, layer_map):
+    """Cut the GDS cell of `device` of the devices data `data` (as read from, or to be written to,
+    `devices_file`: GDS paths are relative to its folder) with every mapped layer."""
     import gdstk
 
     devices_file = Path(devices_file)
-    data, devices = read_devices(devices_file)
+    devices = data.get("devices") or {}
     if device not in devices:
         raise ValueError(f"{devices_file}: no device {device!r} (have {', '.join(devices)})")
     spec = devices[device]

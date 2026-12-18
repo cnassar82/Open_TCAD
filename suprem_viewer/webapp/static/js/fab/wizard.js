@@ -114,7 +114,7 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
         if (modelFields) render(); else loadModel(state.modelCard);
       } },
         "Models and coefficients" + (state.models.length ? ` (${state.models.length})` : "")),
-    ] : []));
+    ].filter(Boolean) : []));
     if (state.tab === "step") {
       const parts = [];
       if (op === "Etch") {

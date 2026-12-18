@@ -170,3 +170,29 @@ body.dock-drag iframe { pointer-events: none; }
 .sweep input.num { width: 76px; }
 .levels-row { display: flex; gap: 2px; align-items: center; min-width: 0; }
 .levels-row input.levels { flex: 1; min-width: 0; }
+
+/* new project and devices dialogs */
+.pj-small { width: min(640px, 94vw); height: auto; }
+.pj-large { width: min(1180px, 96vw); height: min(780px, 92vh); }
+.pj-body { flex: 1; min-height: 0; overflow: auto; }
+.pj-intro { padding: 10px 14px 0; margin: 0; font-size: 12px; }
+.pj-form { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 12px 14px; }
+.pj-small .wz-notice { padding: 0 14px 10px; }
+.dv-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.dv-head { padding: 8px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.dv-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.dv-list { border-right: 1px solid var(--line); overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.dv-row { display: flex; flex-direction: column; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.dv-row:hover { background: var(--bg3); } .dv-row.on { background: var(--bg3); box-shadow: inset 2px 0 var(--accent); }
+.dv-actions { display: flex; gap: 6px; padding: 8px 2px; }
+.dv-right { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); min-height: 0; overflow: auto; padding: 0 14px 10px 4px; }
+.dv-view { display: flex; flex-direction: column; min-width: 0; padding-top: 8px; }
+.dv-fields { grid-template-columns: 150px minmax(0, 1fr); padding: 8px 0 4px 10px; }
+.dv-apply { display: flex; align-items: center; gap: 10px; justify-content: flex-end; padding: 0 0 6px 10px; }
+.dv-apply .wz-notice { flex: 1; }
+.dv-picwrap { margin-left: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); height: 320px; flex: none; }
+.dv-pic { width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.dv-pic .cut { stroke: #f43f5e; stroke-width: 2.5; stroke-dasharray: 6 4; }
+.dv-legend { margin: 4px 0 2px 10px; }
+.dv-right .note { margin-left: 10px; }
+.dv-open { margin-left: 10px; max-height: 220px; }

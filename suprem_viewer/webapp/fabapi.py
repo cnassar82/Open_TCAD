@@ -7,6 +7,7 @@ like the rest of the API (server.py).
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import sys
 import threading
@@ -193,6 +194,137 @@ class FabAPI:
             os.replace(tmp, deck)
         design = fab_doe.Design.from_json(b.get("design") or {})
         return {"base": _digest(text), "mtime": os.stat(deck).st_mtime, "tree": self._tree(deck, text, design)}
+
+    # ---- new projects and device layouts (new_project, device_specs: the same as the Tk workbench)
+
+    def h_fab_project_new(self, q, b):
+        """Create a project folder (process.in, genius/, and with a GDS layout/) in the projects folder
+        or the given folder; gives its deck."""
+        _, tcad_paths = _modules()
+        import new_project   # noqa: E402
+        name = str(b.get("name") or "").strip()
+        location = str(b.get("location") or "").strip()
+        root = Path(location).expanduser() if location else tcad_paths.projects_dir()
+        gds = str(b.get("gds") or "").strip()
+        try:
+            deck = new_project.create_project(root.absolute() / name, Path(gds).expanduser().absolute() if gds else None)
+        except ImportError:
+            raise ValueError("Reading a GDS layout needs the gdstk package (see workbench/README.md).") from None
+        return {"deck": str(deck), "masks": bool(gds)}
+
+    def _devices(self, deck: Path) -> dict:
+        _modules()
+        import device_specs   # noqa: E402
+        import maskdeck       # noqa: E402
+        text = _read(deck)
+        problems = []
+        try:
+            layers = maskdeck.parse_layers(text)
+        except ValueError as error:
+            layers, problems = {}, [str(error)]
+        path = device_specs.find_devices_file(deck)
+        out = {"file": str(path) if path else None, "masks": {n: "%d/%d" % l.gds for n, l in layers.items()},
+               "problems": problems, "data": None, "cells": [], "gds": None, "base": None}
+        if path is None:
+            return out
+        raw = path.read_text(encoding="utf-8")
+        out["base"] = _digest(raw)
+        try:
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise ValueError("expected an object")
+        except ValueError as error:
+            out["problems"].append(f"{path.name}: {error}")
+            return out
+        data.setdefault("devices", {})
+        out["data"] = data
+        gds = device_specs.gds_path(path, data)
+        out["gds"] = str(gds) if gds else None
+        try:
+            out["cells"] = device_specs.cells(gds)
+        except ImportError:
+            out["problems"].append("Reading GDS cells needs the gdstk package (see workbench/README.md).")
+        except (OSError, ValueError) as error:
+            out["problems"].append(str(error))
+        if gds is not None and not gds.is_file():
+            out["problems"].append(f"GDS file not found: {gds}")
+        return out
+
+    def h_fab_devices(self, q, b):
+        """The deck's devices file (layout/devices.json), its GDS cells and the deck's mask layers."""
+        return self._devices(_deck(b.get("path")))
+
+    def h_fab_devices_new(self, q, b):
+        """Start layout/devices.json for a deck that has none, from a GDS file."""
+        _modules()
+        import device_specs   # noqa: E402
+        deck = _deck(b.get("path"))
+        device_specs.new_file(deck, Path(str(b.get("gds") or "")))
+        return self._devices(deck)
+
+    def h_fab_device_check(self, q, b):
+        """Check a device form (values) as a replacement of device `old` (or a new one) and preview its
+        cut: {name, entry, data, openings} or {error}."""
+        _modules()
+        import device_specs   # noqa: E402
+        import maskdeck       # noqa: E402
+        deck = _deck(b.get("path"))
+        path = device_specs.find_devices_file(deck)
+        data, values = b.get("data"), b.get("values")
+        if path is None or not isinstance(data, dict) or not isinstance(values, dict):
+            raise ValueError("Open the deck's devices file first.")
+        old = b.get("old") if isinstance(b.get("old"), str) else None
+        try:
+            spec = (data.get("devices") or {}).get(old) if old else None
+            name, entry = device_specs.device_entry(values, spec)
+            new = device_specs.set_device(data, old, name, entry)
+        except ValueError as error:
+            return {"error": str(error)}
+        try:
+            layers = maskdeck.parse_layers(_read(deck))
+        except ValueError as error:
+            return {"name": name, "entry": entry, "data": new, "openings": [str(error)]}
+        return {"name": name, "entry": entry, "data": new,
+                "openings": device_specs.preview_lines(path, new, [name], layers)}
+
+    def h_fab_device_picture(self, q, b):
+        """The polygons of a GDS cell on the deck's mask layers, to draw it and choose a cut."""
+        _modules()
+        import device_specs   # noqa: E402
+        import maskdeck       # noqa: E402
+        deck = _deck(b.get("path"))
+        path = device_specs.find_devices_file(deck)
+        data = b.get("data")
+        if path is None or not isinstance(data, dict):
+            raise ValueError("Open the deck's devices file first.")
+        gds = device_specs.gds_path(path, data)
+        if gds is None or not gds.is_file():
+            raise ValueError("The devices file names no GDS file that exists.")
+        try:
+            return device_specs.picture(gds, str(b.get("cell") or ""), maskdeck.parse_layers(_read(deck)))
+        except ImportError:
+            raise ValueError("Reading a GDS layout needs the gdstk package (see workbench/README.md).") from None
+
+    def h_fab_devices_save(self, q, b):
+        """Write the devices file, if it is still the one the page read (base); gives the deck's tree."""
+        fab_doe, _ = _modules()
+        import device_specs   # noqa: E402
+        deck = _deck(b.get("path"))
+        path = device_specs.find_devices_file(deck)
+        if path is None:
+            raise ValueError("This deck has no devices file.")
+        data = device_specs.check_devices(b.get("data"))
+        runner = self._runner()
+        with _SAVE_LOCK:
+            if runner.busy_deck(deck):
+                raise ValueError("The wafers of this deck are running. Stop them before changing its devices.")
+            if b.get("base") != _digest(path.read_text(encoding="utf-8")):
+                raise ValueError("The devices file changed on disk since the page read it. Reopen Devices.")
+            device_specs.save(path, data)
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        out = self._devices(deck)
+        out["tree"] = self._tree(deck, _read(deck), design)
+        return out
 
     # ---- process wizards (process_cards: the same fields and cards as the Tk workbench's wizards)
 
