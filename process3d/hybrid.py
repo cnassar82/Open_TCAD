@@ -168,6 +168,10 @@ def coarsen(dev: DeviceMesh, spec: PlaneSpec = PlaneSpec(), log=print) -> Plane:
         kid = np.nonzero(keep)[0]
         dl = Delaunay(Pall[kid])
         if len(dl.coplanar):
+            # co-circular lattice points can make qhull drop a node: joggled input keeps
+            # every node (audit M0.1)
+            dl = Delaunay(Pall[kid], qhull_options="QJ")
+        if len(dl.coplanar):
             raise RuntimeError(f"Delaunay dropped {len(dl.coplanar)} plane nodes")
         add = set()
         # interpolation error at the nodes not kept
@@ -228,7 +232,13 @@ def coarsen(dev: DeviceMesh, spec: PlaneSpec = PlaneSpec(), log=print) -> Plane:
             Tm = dl.transform[t]
             b2 = (Pall[cand] - Tm[2]) @ Tm[:2].T
             inside = (b2 > -1e-12).all(1) & (b2.sum(1) < 1 + 1e-12)
-            add.update((cand[inside] if inside.any() else cand).tolist())
+            if inside.any():
+                add.update(cand[inside].tolist())
+            elif cand.size:
+                # none inside: only the free node nearest the triangle's centroid (was every free
+                # node of the bounding box) (audit M0.1)
+                c = v.mean(0)
+                add.add(int(cand[np.argmin(((Pall[cand] - c) ** 2).sum(1))]))
         add.update(_encroached_splits(dl, kid, keep, Pall, sig, xe, ze))
         if not add:
             break

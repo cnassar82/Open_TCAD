@@ -64,6 +64,11 @@ class DeviceSpec:
     follow: bool = True              # mesh levels follow the silicon surface (no staircase)
     follow_band: float = 0.05        # rigid shift within this distance of the surface (um)
     follow_blend: float = 0.3        # then blended back to flat over at least this (um)
+    top_cap: float | None = None     # remove everything higher than this above the active Si
+                                     # surface (um); the cut poly top is the gate electrode.
+                                     # None keeps the full stack
+    half_z: bool = False             # keep the lower half of the z window (a symmetry plane
+                                     # at its centre); terminal currents are then half
 
 
 @dataclass
@@ -147,7 +152,9 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
 
     anchors = []
     # every interface of the active columns (gate stack, S/D surface), finely resolved
-    for k in range(nl + 1):
+    # k = 0 is the wafer bottom, not an interface: anchoring it at h_surface undid the bulk
+    # spacing at the body contact (audit M0.1)
+    for k in range(1, nl + 1):
         real = np.zeros(T.shape[1:], bool)
         if k < nl:
             real |= T[k] > 1e-9
@@ -165,14 +172,16 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
     from .grid import graded_lines
     # field / spacer height range: bounded spacing so the staircase follows the shapes
     cap_field = (lambda y: spec.h_field if y < y_si_max + 0.05 else spec.h_bulk)
+    # the bottom (body contact, uniform substrate) needs no refinement: bulk spacing there
     lines = graded_lines(y_top, y_bot, anchors, spac=spec.h_bulk, ratio=spec.ratio,
-                         end_spac=spec.h_field, cap=cap_field)
+                         end_spac=spec.h_field, end_spac_hi=spec.h_bulk, cap=cap_field)
     # merge near-duplicates (keep anchors)
     keep = [lines[0]]
     anc = np.array(sorted(a for a, _ in anchors)) if anchors else np.zeros(0)
     for y in lines[1:]:
         if y - keep[-1] < spec.min_y_gap:
-            if anc.size and np.min(np.abs(anc - y)) < 1e-7 and len(keep) > 1:
+            # an anchor or the bottom line (body contact) replaces the line before it
+            if (y == lines[-1] or (anc.size and np.min(np.abs(anc - y)) < 1e-7)) and len(keep) > 1:
                 keep[-1] = y
             continue
         keep.append(y)
@@ -216,6 +225,44 @@ def _sample(prof, y, ext):
     return res
 
 
+def _check_mirror(state, T, xc, zc_all, nz_all, ix_sel, iz_low, z_sym, tol_dex=0.1, tol_t=0.002):
+    """A half device is valid only if the structure is mirror symmetric about z_sym:
+    compare every kept column with its mirror image (linear in z between the two nearest
+    columns) for the layer thicknesses and the silicon surface doping (log, top three
+    cells). Tilted implants, for one, break the symmetry. Raises ValueError."""
+    prof, species = _profiles(state)
+
+    def surf(c):
+        p = prof[c].get("silicon")
+        if p is None:
+            return np.nan
+        yc, _, _, v = p
+        o = np.argsort(yc)[:3]
+        net = sum((v[s][o] if s in DONORS else -v[s][o]) for s in species) if species else np.zeros(1)
+        return float(np.log10(np.mean(np.abs(net)) + 1.0))
+
+    worst_d, worst_t, where_d, where_t = 0.0, 0.0, None, None
+    for k in iz_low:
+        zm = 2.0 * z_sym - zc_all[k]
+        j = int(np.clip(np.searchsorted(zc_all, zm) - 1, 0, len(zc_all) - 2))
+        w = float(np.clip((zm - zc_all[j]) / (zc_all[j + 1] - zc_all[j]), 0.0, 1.0))
+        for ii, i in enumerate(ix_sel):
+            tm = (1 - w) * T[:, i, j] + w * T[:, i, j + 1]
+            dt = float(np.max(np.abs(T[:, i, k] - tm)))
+            if dt > worst_t:
+                worst_t, where_t = dt, (xc[ii], zc_all[k])
+            a, b0, b1 = surf(i * nz_all + k), surf(i * nz_all + j), surf(i * nz_all + j + 1)
+            if np.isfinite(a) and np.isfinite(b0) and np.isfinite(b1):
+                dd = abs(a - ((1 - w) * b0 + w * b1))
+                if dd > worst_d:
+                    worst_d, where_d = dd, (xc[ii], zc_all[k])
+    if worst_d > tol_dex or worst_t > tol_t:
+        raise ValueError(
+            f"half_z: the structure is not mirror symmetric about z = {z_sym:.4f} um (surface doping "
+            f"differs by up to {worst_d:.2f} dex at x, z = {where_d}, layer thickness by up to "
+            f"{1e3 * worst_t:.1f} nm at {where_t}); mesh the whole device")
+
+
 # ------------------------------------------------------------------------ build
 def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print) -> DeviceMesh:
     xe_all, ze_all, nz_all, T, mats, y_if = _columns(state)
@@ -227,6 +274,14 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
         ix_sel = ix_sel[(xc_all >= spec.crop_x[0]) & (xc_all <= spec.crop_x[1])]
     if spec.crop_z:
         iz_sel = iz_sel[(zc_all >= spec.crop_z[0]) & (zc_all <= spec.crop_z[1])]
+    z_sym = None
+    if spec.half_z:
+        # the window's centre must be a column edge: the cut is the symmetry plane
+        z0, z1 = ze_all[iz_sel[0]], ze_all[iz_sel[-1] + 1]
+        k = int(np.argmin(np.abs(ze_all - 0.5 * (z0 + z1))))
+        z_sym = float(ze_all[k])
+        _check_mirror(state, T, xc_all[ix_sel], zc_all, nz_all, ix_sel, iz_sel[iz_sel < k], z_sym)
+        iz_sel = iz_sel[iz_sel < k]
     xe = xe_all[ix_sel[0]: ix_sel[-1] + 2]
     ze = ze_all[iz_sel[0]: iz_sel[-1] + 2]
     sub = np.ix_(ix_sel, iz_sel)
@@ -278,6 +333,11 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
         for k in range(nl):
             if mats[k] == "silicon":
                 yi[k + 1] = np.where((Tl[k] > 1e-9) & (top_si == k), y_ref, yi[k + 1])
+    y_cap = None
+    if spec.top_cap is not None:
+        si_ref = follow.y_ref if follow else float(np.nanmin(np.where(active, si_top, np.nan)))
+        y_cap = si_ref - spec.top_cap
+        keep_top = np.maximum(keep_top, y_cap)
     ye, y_si_act = _y_lines(Tl, mats, yi, spec, active, keep_top,
                             extra=(follow.y_ref,) if follow else ())
     ym = 0.5 * (ye[1:] + ye[:-1])
@@ -290,11 +350,18 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
         material[inside & (Tl[k][:, None, :] > 1e-9)] = mats[k]
     removed = (ym[None, :, None] < keep_top[:, None, :]) & opened[:, None, :]
     material[removed] = ""
+    if y_cap is not None:
+        material[:, ym < y_cap, :] = ""
     for m in np.unique(material):
         if m and m not in TIF_MATERIAL:
             material[material == m] = ""        # resist / metals left over: not in the device
     notes = []
-    # a thin dielectric between poly and silicon must keep at least one box
+    if y_cap is not None:
+        notes.append(f"stack cut {spec.top_cap:g} um above the active silicon surface")
+    if z_sym is not None:
+        notes.append(f"half device: symmetry plane z = {z_sym:.4f} um; terminal currents are "
+                     "half the full device's (contact resistances doubled in the deck)")
+
     n_fix = _separate(material, "poly", "silicon", "oxide")
     if n_fix:
         notes.append(f"{n_fix} poly boxes touching silicon made oxide (gate oxide thinner than the y lines)")
@@ -655,7 +722,7 @@ def interfaces(material):
 def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=1e10,
                       mobility="IALM", vandort=True, vds=0.05, vg_stop=3.3, vg_step=0.1,
                       gate="gate", drain="drain", out_prefix="idvg", esurface=True,
-                      truncation=None, body="body", interfaces=None):
+                      truncation=None, body="body", interfaces=None, comments=()):
     """Linear-region transfer curve deck. contact_res: ohm per source/drain contact.
     esurface: Genius' interface-normal field split; True for surface-following meshes
     (as in 2D), False for staircase meshes (see below). truncation: Genius' Voronoi
@@ -666,6 +733,7 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
     semis = [r for r in regions if r in SEMI]
     ins = [r for r in regions if r not in SEMI]
     lines = ["# @env GENIUS_VANDORT=1"] if vandort else []
+    lines += [f"# {c}" for c in comments]
     lines += ["GLOBAL TExternal=300 DopingScale=1e18", "", f'IMPORT TIF3DFile="{tif_name}"', ""]
     for c in contacts:
         res = contact_res if c not in (gate, body) else 0.0
@@ -684,8 +752,8 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
     # following meshes keep ESurface on (2D physics; on and off agree there).
     for s in semis:
         lines.append(f"MODEL Region={s} Fermi=false" + ("" if esurface else " ESurface=false"))
-    lines += ["", "METHOD Type=DDML1 NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=80 Damping=Potential "
-              "elec.continuity.tol=1e-15 hole.continuity.tol=1e-15"
+    lines += ["", "METHOD Type=DDML1 NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
+              "elec.continuity.tol=1e-14 hole.continuity.tol=1e-14"
               + (f" Truncation={truncation}" if truncation else ""),
               "SOLVE Type=EQUILIBRIUM"]
     if vds:
@@ -715,7 +783,20 @@ def main(argv=None):
     ap.add_argument("--crop-x", type=float, nargs=2)
     ap.add_argument("--crop-z", type=float, nargs=2)
     ap.add_argument("--depth", type=float, default=2.5)
+    ap.add_argument("--h-field", type=float, default=DeviceSpec.h_field,
+                    help="largest y spacing above the silicon surface (poly, LOCOS, spacers), um")
+    ap.add_argument("--ratio", type=float, default=DeviceSpec.ratio,
+                    help="y spacing growth per level away from the interfaces")
     ap.add_argument("--contact-res", type=float, default=0.0, help="ohm per S/D contact")
+    ap.add_argument("--top-cap", type=float, default=None,
+                    help="cut the stack this far above the active silicon surface (um); the "
+                         "cut poly top is the gate electrode")
+    ap.add_argument("--half-z", action="store_true",
+                    help="mesh the lower half of the z window (symmetry plane at its centre); "
+                         "currents are half the device's, contact resistances are doubled")
+    ap.add_argument("--tol-log", type=float, default=None, help="hybrid plane: doping tolerance (dex)")
+    ap.add_argument("--tol-y", type=float, default=None, help="hybrid plane: level height tolerance (um)")
+    ap.add_argument("--dop-floor", type=float, default=None, help="hybrid plane: doping floor (cm^-3)")
     ap.add_argument("--elements", choices=("prism", "kuhn", "hybrid"), default="prism",
                     help="prism boxes (default), kuhn tets (tet-element validation) or hybrid "
                          "(plane re-triangulated to the data, prisms along y)")
@@ -728,21 +809,28 @@ def main(argv=None):
     layers = maskdeck.parse_layers(Path(a.deck).read_text())
     layout = mk.load_layout3d(a.devices, a.device, {n: l.gds for n, l in layers.items()})
     state = load_state(a.state)
-    spec = DeviceSpec(depth=a.depth, crop_x=tuple(a.crop_x) if a.crop_x else None,
+    spec = DeviceSpec(depth=a.depth, h_field=a.h_field, ratio=a.ratio, top_cap=a.top_cap,
+                      half_z=a.half_z,
+                      crop_x=tuple(a.crop_x) if a.crop_x else None,
                       crop_z=tuple(a.crop_z) if a.crop_z else None)
     dev = build(state, layout, spec)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     if a.elements == "hybrid":
         from . import hybrid
-        plane = hybrid.coarsen(dev)
+        ps = hybrid.PlaneSpec()
+        kw = {k: v for k, v in (("tol_log", a.tol_log), ("tol_y", a.tol_y), ("floor", a.dop_floor))
+              if v is not None}
+        plane = hybrid.coarsen(dev, hybrid.PlaneSpec(**{**ps.__dict__, **kw}))
         info = hybrid.write_tif3d(dev, plane, out / "device.tif3d")
     else:
         info = write_tif3d(dev, out / "device.tif3d", elements=a.elements)
     write_genius_deck(out / "device.inp", "device.tif3d", info["regions"], list(dev.contacts),
-                      contact_res=a.contact_res, esurface=dev.yn is not None,
+                      contact_res=a.contact_res * (2 if spec.half_z else 1),
+                      esurface=dev.yn is not None,
                       truncation=_truncation(a.truncation, a.elements), body=spec.body,
-                      interfaces=info.get("interfaces"))
+                      interfaces=info.get("interfaces"),
+                      comments=[n for n in dev.notes if n.startswith("half device")])
     print(f"device mesh: {len(dev.xe)-1} x {len(dev.ye)-1} x {len(dev.ze)-1} boxes, "
           f"{info['nodes']} nodes, {info['elements']} {info['element_kind']}, regions {info['regions']}, "
           f"contacts " + ", ".join(f"{k} ({len(v)} faces)" for k, v in dev.contacts.items()))

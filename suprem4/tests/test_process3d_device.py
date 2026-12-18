@@ -312,3 +312,38 @@ def test_undoped_semiconductor_gets_node_records(tmp_path):
     regions = {l.split()[3]: l.split()[1] for l in (tmp_path / "u.tif3d").read_text().splitlines()
                if l.startswith("r ")}
     assert any(r[2] == regions["poly"] for r in recs)
+
+
+# ------------------------------------------------------------- audit 2026-12-17
+def test_half_z_symmetric_and_asymmetric():
+    """--half-z keeps the lower half of a mirror-symmetric window and refuses an
+    asymmetric one (the L=0.4 um UCB device: tilted implants, 1.4 dex at the surface)."""
+    import pytest
+    B, P = {"boron": 1e16}, {"boron": 1e16, "phosphorus": 1e19}
+    sym = [[("silicon", 2.85, B), ("oxide", 0.01, {})],
+           [("silicon", 2.85, P), ("oxide", 0.01, {})],
+           [("silicon", 2.85, P), ("oxide", 0.01, {})],
+           [("silicon", 2.85, B), ("oxide", 0.01, {})]]
+    ze = (0.0, 1.0, 2.0, 3.0, 4.0)
+    state, lay = _state_from_columns(sym, ze=ze)
+    lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 4], [0, 4]], float)]}
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True), log=lambda *a: None)
+    assert np.allclose(dev.ze, [0.0, 1.0, 2.0])
+    assert any(n.startswith("half device") for n in dev.notes)
+    asym = [list(c) for c in sym]
+    asym[3] = [("silicon", 2.85, P), ("oxide", 0.01, {})]
+    state, lay = _state_from_columns(asym, ze=ze)
+    with pytest.raises(ValueError, match="not mirror symmetric"):
+        dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True), log=lambda *a: None)
+
+
+def test_top_cap_cuts_stack():
+    """--top-cap removes everything higher than the cap above the active silicon."""
+    B = {"boron": 1e16}
+    cols = [[("silicon", 2.75, B), ("oxide", 0.3, {})], [("silicon", 2.75, B), ("oxide", 0.3, {})]]
+    state, lay = _state_from_columns(cols)
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, top_cap=0.1), log=lambda *a: None)
+    Y = dev.node_y()
+    filled = dev.material != ""
+    top = min(Y[0, np.argmax(filled[0, :, k]), k] for k in range(2))
+    assert abs((3.0 - 2.75) - top - 0.1) < 1e-6, top
