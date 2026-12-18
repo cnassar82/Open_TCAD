@@ -347,3 +347,96 @@ def test_top_cap_cuts_stack():
     filled = dev.material != ""
     top = min(Y[0, np.argmax(filled[0, :, k]), k] for k in range(2))
     assert abs((3.0 - 2.75) - top - 0.1) < 1e-6, top
+
+
+def _sym4(top=None):
+    B, P = {"boron": 1e16}, {"boron": 1e16, "phosphorus": 1e19}
+    return [[("silicon", 2.85, B), ("oxide", 0.01, {})],
+            [("silicon", 2.85, P), ("oxide", 0.01, {})],
+            [("silicon", 2.85, P), ("oxide", 0.01, {})],
+            [("silicon", 2.85, B), ("oxide", 0.01, {})]]
+
+
+def test_half_z_needs_a_centre_edge_and_two_columns():
+    """--half-z refuses a window whose centre is not a column edge or that has one column
+    (it cut off-centre and still doubled the contact resistance; audit MF2)."""
+    import pytest
+    c = [("silicon", 2.85, {"boron": 1e16}), ("oxide", 0.01, {})]
+    state, lay = _state_from_columns([c, c, c], ze=(0.0, 1.0, 2.0, 3.0))
+    with pytest.raises(ValueError, match="not a column edge"):
+        dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True), log=lambda *a: None)
+    state, lay = _state_from_columns([c], ze=(0.0, 1.0))
+    with pytest.raises(ValueError, match="fewer than two"):
+        dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True), log=lambda *a: None)
+
+
+def test_half_z_compares_doping_type():
+    """n and p surfaces of the same magnitude are not mirror images (audit MF3)."""
+    import pytest
+    cols = _sym4()
+    cols[0] = [("silicon", 2.85, {"boron": 1e19}), ("oxide", 0.01, {})]
+    cols[3] = [("silicon", 2.85, {"phosphorus": 1e19}), ("oxide", 0.01, {})]
+    state, lay = _state_from_columns(cols, ze=(0.0, 1.0, 2.0, 3.0, 4.0))
+    lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 4], [0, 4]], float)]}
+    with pytest.raises(ValueError, match="not mirror symmetric"):
+        dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True), log=lambda *a: None)
+
+
+def test_half_z_refuses_contact_on_the_cut_half():
+    """A contact only on the cut-away half, or not mirrored, is refused (audit MF4)."""
+    import pytest
+    for zs, msg in (((3.0, 4.0), "cut-away half"), ((0.0, 1.0), "not mirror symmetric")):
+        state, lay = _state_from_columns(_sym4(), ze=(0.0, 1.0, 2.0, 3.0, 4.0))
+        lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 4], [0, 4]], float)],
+                        "CONTACT": [np.array([[0.2, zs[0]], [0.8, zs[0]], [0.8, zs[1]], [0.2, zs[1]]], float)]}
+        lay.labels = {"drain": ("CONTACT", (0.5, 0.5 * (zs[0] + zs[1])))}
+        with pytest.raises(ValueError, match=msg):
+            dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True), log=lambda *a: None)
+
+
+def _gate_over_locos():
+    """col 0: gate oxide + poly on the channel; col 1: poly on 0.5 um field oxide."""
+    B = {"boron": 1e16}
+    cols = [[("silicon", 2.79, B), ("oxide", 0.01, {}), ("poly", 0.2, {"phosphorus": 1e20})],
+            [("silicon", 2.79, B), ("oxide", 0.5, {}), ("poly", 0.2, {"phosphorus": 1e20})]]
+    state, lay = _state_from_columns(cols)
+    lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float)],
+                    "POLY": [np.array([[0, 0], [1, 0], [1, 2], [0, 2]], float)],
+                    "CONTACT": [np.array([[0.2, 1.2], [0.8, 1.2], [0.8, 1.8], [0.2, 1.8]], float)]}
+    lay.labels = {"gate": ("POLY", (0.5, 1.5))}
+    return state, lay
+
+
+def test_top_cap_validation():
+    """top_cap must be > 0 and must leave some poly (audit MF5)."""
+    import pytest
+    state, lay = _gate_over_locos()
+    for cap, msg in ((0.0, "must be > 0"), (-0.1, "must be > 0"), (0.005, "removes all the poly")):
+        with pytest.raises(ValueError, match=msg):
+            dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, top_cap=cap), log=lambda *a: None)
+
+
+def test_top_cap_gate_pad_over_locos_falls_back_to_poly():
+    """The gate opening sits over field oxide that the cap cuts down to oxide: the gate
+    contact goes on the exposed (cut) poly top instead of vanishing (audit MF5)."""
+    state, lay = _gate_over_locos()
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, top_cap=0.1), log=lambda *a: None)
+    assert "gate" in dev.contacts, dev.notes
+    assert all(dev.material[i, j, k] == "poly" and k == 0 for i, j, k, _ in dev.contacts["gate"])
+    assert any("exposed top of its conductor" in n for n in dev.notes)
+    # without the cap the opening has poly under it: no fallback
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05), log=lambda *a: None)
+    assert all(k == 1 for _, _, k, _ in dev.contacts["gate"])
+
+
+def test_top_cap_without_active_or_follow():
+    """No active area and follow off: the cap is measured from the silicon surface, not NaN
+    (audit MF6)."""
+    c = [("silicon", 2.75, {"boron": 1e16}), ("oxide", 0.3, {})]
+    state, lay = _state_from_columns([c, c])
+    lay.polygons = {}
+    dev = dv.build(state, lay, dv.DeviceSpec(depth=0.5, h_bulk=0.05, top_cap=0.1, follow=False),
+                   log=lambda *a: None)
+    Y = dev.node_y()
+    top = Y[0, np.argmax((dev.material != "")[0, :, 0]), 0]
+    assert abs((3.0 - 2.75) - top - 0.1) < 1e-6, top

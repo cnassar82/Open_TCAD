@@ -94,6 +94,59 @@ def _orient(P, tri):
     return tri
 
 
+class _Tri:
+    """Delaunay triangulation without zero-area triangles (audit MF1).
+
+    Joggled input (qhull QJ) turns collinear points on the window boundary into zero-area
+    slivers whose transforms are NaN. Removing them leaves a conforming mesh: a sliver's long
+    edge is covered by its two short edges. Neighbours, transforms and point location are
+    recomputed on the triangles that remain, with the exact (unjoggled) coordinates."""
+
+    def __init__(self, P: np.ndarray, qhull_options=None):
+        dl = Delaunay(P, qhull_options=qhull_options)
+        self.coplanar = dl.coplanar
+        self._dl = dl
+        v = P[dl.simplices]
+        area = 0.5 * np.abs((v[:, 1, 0] - v[:, 0, 0]) * (v[:, 2, 1] - v[:, 0, 1])
+                            - (v[:, 1, 1] - v[:, 0, 1]) * (v[:, 2, 0] - v[:, 0, 0]))
+        span = P.max(0) - P.min(0)
+        good = area > 1e-12 * max(span[0] * span[1], 1e-300)
+        self.n_degenerate = int((~good).sum())
+        self._old_to_new = np.full(len(dl.simplices), -1, np.int64)
+        self._old_to_new[good] = np.arange(int(good.sum()))
+        self.simplices = dl.simplices[good]
+        self.P = P
+        # transforms (scipy layout: T[:2] maps p - T[2] to the first two barycentrics)
+        a, b, c = (P[self.simplices[:, i]] for i in range(3))
+        M = np.stack([a - c, b - c], 2)                   # columns: a - c, b - c
+        self.transform = np.concatenate([np.linalg.inv(M), c[:, None, :]], 1)
+        # neighbours: neighbors[t, j] shares the edge opposite vertex j, -1 on the boundary
+        n = len(self.simplices)
+        self.neighbors = np.full((n, 3), -1, np.int64)
+        edges = {}
+        for t in range(n):
+            for j in range(3):
+                e = tuple(sorted((self.simplices[t, (j + 1) % 3], self.simplices[t, (j + 2) % 3])))
+                if e in edges:
+                    u, k = edges.pop(e)
+                    self.neighbors[t, j], self.neighbors[u, k] = u, t
+                else:
+                    edges[e] = (t, j)
+
+    def find_simplex(self, pts: np.ndarray) -> np.ndarray:
+        s0 = self._dl.find_simplex(pts)
+        s = np.where(s0 >= 0, self._old_to_new[np.maximum(s0, 0)], -1)
+        for i in np.nonzero((s < 0) & (s0 >= 0))[0]:
+            # found in a removed sliver (on the window edge): the triangle with the largest smallest
+            # barycentric. Points outside the triangulation stay -1, as in scipy.
+            b2 = np.einsum("tij,tj->ti", self.transform[:, :2], pts[i] - self.transform[:, 2])
+            bm = np.minimum(b2.min(1), 1 - b2.sum(1))
+            s[i] = int(np.argmax(bm))
+            if bm[s[i]] < -1e-9:
+                raise RuntimeError(f"plane node {pts[i]} lies outside the triangulation")
+        return s
+
+
 def _encroached_splits(dl, kid, keep, Pall, sig, xe, ze):
     """Lattice nodes that split encroached constrained edges.
 
@@ -166,11 +219,11 @@ def coarsen(dev: DeviceMesh, spec: PlaneSpec = PlaneSpec(), log=print) -> Plane:
 
     for it in range(spec.max_iter):
         kid = np.nonzero(keep)[0]
-        dl = Delaunay(Pall[kid])
+        dl = _Tri(Pall[kid])
         if len(dl.coplanar):
             # co-circular lattice points can make qhull drop a node: joggled input keeps
-            # every node (audit M0.1)
-            dl = Delaunay(Pall[kid], qhull_options="QJ")
+            # every node (audit M0.1); _Tri drops the zero-area slivers it makes (MF1)
+            dl = _Tri(Pall[kid], qhull_options="QJ")
         if len(dl.coplanar):
             raise RuntimeError(f"Delaunay dropped {len(dl.coplanar)} plane nodes")
         add = set()

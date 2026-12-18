@@ -228,18 +228,21 @@ def _sample(prof, y, ext):
 def _check_mirror(state, T, xc, zc_all, nz_all, ix_sel, iz_low, z_sym, tol_dex=0.1, tol_t=0.002):
     """A half device is valid only if the structure is mirror symmetric about z_sym:
     compare every kept column with its mirror image (linear in z between the two nearest
-    columns) for the layer thicknesses and the silicon surface doping (log, top three
-    cells). Tilted implants, for one, break the symmetry. Raises ValueError."""
+    columns) for the layer thicknesses and the silicon surface donor and acceptor
+    concentrations, each on its own (log, top three cells: an n column and its p mirror of
+    the same magnitude differ, audit MF3). Tilted implants, for one, break the symmetry.
+    Raises ValueError."""
     prof, species = _profiles(state)
 
     def surf(c):
         p = prof[c].get("silicon")
         if p is None:
-            return np.nan
+            return np.full(2, np.nan)
         yc, _, _, v = p
         o = np.argsort(yc)[:3]
-        net = sum((v[s][o] if s in DONORS else -v[s][o]) for s in species) if species else np.zeros(1)
-        return float(np.log10(np.mean(np.abs(net)) + 1.0))
+        d = sum((v[s][o] for s in species if s in DONORS), np.zeros(len(o)))
+        a = sum((v[s][o] for s in species if s in ACCEPTORS), np.zeros(len(o)))
+        return np.log10(np.array([np.mean(d), np.mean(a)]) + 1.0)
 
     worst_d, worst_t, where_d, where_t = 0.0, 0.0, None, None
     for k in iz_low:
@@ -252,15 +255,36 @@ def _check_mirror(state, T, xc, zc_all, nz_all, ix_sel, iz_low, z_sym, tol_dex=0
             if dt > worst_t:
                 worst_t, where_t = dt, (xc[ii], zc_all[k])
             a, b0, b1 = surf(i * nz_all + k), surf(i * nz_all + j), surf(i * nz_all + j + 1)
-            if np.isfinite(a) and np.isfinite(b0) and np.isfinite(b1):
-                dd = abs(a - ((1 - w) * b0 + w * b1))
+            if np.isfinite(a).all() and np.isfinite(b0).all() and np.isfinite(b1).all():
+                dd = float(np.max(np.abs(a - ((1 - w) * b0 + w * b1))))
                 if dd > worst_d:
                     worst_d, where_d = dd, (xc[ii], zc_all[k])
     if worst_d > tol_dex or worst_t > tol_t:
         raise ValueError(
-            f"half_z: the structure is not mirror symmetric about z = {z_sym:.4f} um (surface doping "
+            f"half_z: the structure is not mirror symmetric about z = {z_sym:.4f} um (surface donor or acceptor doping "
             f"differs by up to {worst_d:.2f} dex at x, z = {where_d}, layer thickness by up to "
             f"{1e3 * worst_t:.1f} nm at {where_t}); mesh the whole device")
+
+
+def _check_contacts_mirror(layout, spec, xc, ze, z_sym, tol=0.01):
+    """A half device needs every contact on both halves, mirror images of each other: a
+    contact only on the cut-away half would vanish from the deck (audit MF4). Compares,
+    per x row, the contact's width on each side of z_sym. Raises ValueError."""
+    zc = 0.5 * (ze[1:] + ze[:-1])
+    dz = np.diff(ze)
+    low = zc < z_sym
+    for name, cols in _contact_columns(layout, spec, xc, zc).items():
+        wl = (cols[:, low] * dz[low]).sum(1)
+        wu = (cols[:, ~low] * dz[~low]).sum(1)
+        if not wl.any():
+            raise ValueError(f"half_z: contact {name} lies only on the cut-away half (z > {z_sym:.4f} um); "
+                             "mesh the whole device")
+        bad = np.abs(wl - wu) > tol * np.maximum(np.maximum(wl, wu), 1e-12)
+        if bad.any():
+            i = int(np.argmax(np.abs(wl - wu)))
+            raise ValueError(f"half_z: contact {name} is not mirror symmetric about z = {z_sym:.4f} um "
+                             f"(at x = {xc[i]:.4f} um: {wl[i]:.4f} um below, {wu[i]:.4f} um above); "
+                             "mesh the whole device")
 
 
 # ------------------------------------------------------------------------ build
@@ -276,11 +300,18 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
         iz_sel = iz_sel[(zc_all >= spec.crop_z[0]) & (zc_all <= spec.crop_z[1])]
     z_sym = None
     if spec.half_z:
-        # the window's centre must be a column edge: the cut is the symmetry plane
+        # the window's centre must be a column edge: the cut is the symmetry plane (audit MF2)
+        if len(iz_sel) < 2:
+            raise ValueError("half_z: the z window has fewer than two columns; mesh the whole device")
         z0, z1 = ze_all[iz_sel[0]], ze_all[iz_sel[-1] + 1]
-        k = int(np.argmin(np.abs(ze_all - 0.5 * (z0 + z1))))
+        zmid = 0.5 * (z0 + z1)
+        k = int(np.argmin(np.abs(ze_all - zmid)))
         z_sym = float(ze_all[k])
+        if abs(z_sym - zmid) > 1e-6 * max(1.0, z1 - z0):
+            raise ValueError(f"half_z: the window centre z = {zmid:.6f} um is not a column edge (nearest "
+                             f"{z_sym:.6f} um); mesh the whole device or crop z symmetrically")
         _check_mirror(state, T, xc_all[ix_sel], zc_all, nz_all, ix_sel, iz_sel[iz_sel < k], z_sym)
+        _check_contacts_mirror(layout, spec, xc_all[ix_sel], ze_all[iz_sel[0]: iz_sel[-1] + 2], z_sym)
         iz_sel = iz_sel[iz_sel < k]
     xe = xe_all[ix_sel[0]: ix_sel[-1] + 2]
     ze = ze_all[iz_sel[0]: iz_sel[-1] + 2]
@@ -289,7 +320,8 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     nx, nz = len(xc), len(zc)
 
     active = mk.coverage(layout.polygons.get(spec.active_mask, []), xc, zc)
-    contacts_cols = _contact_columns(layout, spec, xc, zc)
+    owner_cols = {}
+    contacts_cols = _contact_columns(layout, spec, xc, zc, owners_out=owner_cols)
 
     # what each column keeps: layers from the bottom up to the topmost semiconductor;
     # dielectric above it is removed where it is poly (electrode on the gate) or where a
@@ -335,7 +367,17 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
                 yi[k + 1] = np.where((Tl[k] > 1e-9) & (top_si == k), y_ref, yi[k + 1])
     y_cap = None
     if spec.top_cap is not None:
-        si_ref = follow.y_ref if follow else float(np.nanmin(np.where(active, si_top, np.nan)))
+        if not spec.top_cap > 0:
+            # at or below the silicon surface the gate contact would sit on the channel (MF5)
+            raise ValueError(f"top_cap must be > 0 um above the silicon surface, not {spec.top_cap}")
+        if follow:
+            si_ref = follow.y_ref
+        else:
+            act = np.where(active, si_top, np.nan)
+            # no active area in the window: the highest silicon surface (MF6)
+            si_ref = float(np.nanmin(act)) if np.isfinite(act).any() else float(np.nanmin(si_top))
+        if not np.isfinite(si_ref):
+            raise ValueError("top_cap: no silicon surface in the window")
         y_cap = si_ref - spec.top_cap
         keep_top = np.maximum(keep_top, y_cap)
     ye, y_si_act = _y_lines(Tl, mats, yi, spec, active, keep_top,
@@ -352,6 +394,10 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     material[removed] = ""
     if y_cap is not None:
         material[:, ym < y_cap, :] = ""
+        had_poly = any(m == "poly" and bool((Tl[k] > 1e-9).any()) for k, m in enumerate(mats))
+        if had_poly and not np.any(material == "poly"):
+            raise ValueError(f"top_cap {spec.top_cap:g} um removes all the poly (it lies higher than the "
+                             "cut, e.g. top_cap not above the gate oxide); raise top_cap")
     for m in np.unique(material):
         if m and m not in TIF_MATERIAL:
             material[material == m] = ""        # resist / metals left over: not in the device
@@ -448,12 +494,13 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
                          f"up to {100 * (1 - math.cos(math.radians(theta)) ** 2):.0f} % "
                          "(non-orthogonal tilted faces; --elements kuhn avoids it)")
     dev = DeviceMesh(xe, ye, ze, material, donor, acceptor, notes=notes, yn=yn)
-    _contacts(dev, contacts_cols, spec)
+    _contacts(dev, contacts_cols, spec, owner_cols)
     return dev
 
 
-def _contact_columns(layout, spec, xc, zc):
-    """contact name -> (nx, nz) columns under it, from the layout labels."""
+def _contact_columns(layout, spec, xc, zc, owners_out=None):
+    """contact name -> (nx, nz) columns under it, from the layout labels. owners_out (a dict)
+    receives, for contacts labelled on a conductor mask, that conductor's own columns."""
     openings = layout.polygons.get(spec.contact_mask, [])
     out = {}
     claimed = set()
@@ -468,6 +515,10 @@ def _contact_columns(layout, spec, xc, zc):
             continue
         claimed.update(hits)
         cols = mk.coverage([openings[i] for i in hits], xc, zc)
+        if owners_out is not None and mask != spec.contact_mask:
+            own = mk.coverage(owners, xc, zc)
+            if own.any():
+                owners_out[name] = own
         if not cols.any() and mask != spec.contact_mask:
             # no opening on it in the window (the opening lies outside a cropped device, a
             # slice of the channel): contact the labelled conductor itself on its exposed
@@ -579,7 +630,11 @@ def _fill_nearest_y(arr, ok, ye=None):
             arr[i, ~o, k] = arr[i, pick[~o], k]
 
 
-def _contacts(dev: DeviceMesh, contacts_cols, spec):
+def _contacts(dev: DeviceMesh, contacts_cols, spec, owner_cols=None):
+    """Contact faces: the top of the topmost box of each opening column, if semiconductor. An
+    opening with no semiconductor left under it (a gate pad over thick field oxide cut away by
+    top_cap) contacts its labelled conductor where that is exposed instead (audit MF5)."""
+    owner_cols = owner_cols or {}
     mat = dev.material
     nx, ny, nz = mat.shape
     filled = mat != ""
@@ -596,11 +651,18 @@ def _contacts(dev: DeviceMesh, contacts_cols, spec):
             dev.notes.append(f"contact {name}: {int(overlap.sum())} columns already belong to "
                              "another contact (left to it)")
         cols = cols & ~owned
-        for i, k in zip(*np.nonzero(cols & has)):
-            j = top_j[i, k]
-            if mat[i, j, k] in SEMI:
-                faces.append((i, j, k, "top"))
-                owned[i, k] = True
+
+        def top_faces(c):
+            return [(i, top_j[i, k], k, "top") for i, k in zip(*np.nonzero(c & has))
+                    if mat[i, top_j[i, k], k] in SEMI]
+        faces = top_faces(cols)
+        if not faces and name in owner_cols:
+            faces = top_faces(owner_cols[name] & ~owned)
+            if faces:
+                dev.notes.append(f"contact {name}: no semiconductor under its opening; contacted on "
+                                 f"the exposed top of its conductor ({len(faces)} columns)")
+        for i, _, k, _ in faces:
+            owned[i, k] = True
         if faces:
             dev.contacts[name] = faces
         else:

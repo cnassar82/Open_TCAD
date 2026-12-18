@@ -152,3 +152,64 @@ restart 100, new predictor, ASMILU2, 2 ranks; the two sweeps ran at the same tim
 
 80k vs 104k Id: -3.4 % at 0.5 V (Vd=3.3), -0.9 % at 0.7 V, -0.3 % from 1 to 3.3 V. The physics gaps to the
 measurement (DIBL 1.8x, strong inversion ~8-10 % low) are unchanged: process/mobility, not the solver.
+
+
+---
+
+## Re-Audit Follow-Up (2026-12-18, pre-commit)
+
+Core Genius fixes (`G0.1`–`G0.4`, `G1.4`) verified clean and `test_process3d_device`/`hybrid`/`genius_tet4_fvm` pass (24/24). Remaining edge-case bugs found in the uncommitted diff to fix before committing:
+
+### Genius C++
+- [x] **GF1 [HIGH] `KSPSetPostSolve` (`G0.5`) is overwritten when `ksp.ew` is enabled (`Genius-TCAD-Open/src/solver/ddm_common/ddm_solver.cc:103-116, 660-684`)**
+  - When `SNESKSPSetUseEW` is active, PETSc's `SNESSetUp()` installs `KSPPostSolve_SNESEW` in the single `ksp->postsolve` slot, overwriting `__ddm_ksp_post_solve`.
+  - **Fix:** After `SNESSetUp`, save any existing `ksp->postsolve`/`ksp->postctx`, install `__ddm_ksp_post_solve`, and chain to the saved callback before calling `ksp_post_solve()`.
+- [x] **GF2 [LOW — Behavioral] `PETSC_HAVE_HYPRE` (`G1.1`) switches serial `ILU_PRECOND` from PETSc `PCILU` to Hypre/Euclid (`fvm_flex_nonlinear_solver.cc:878`, `fvm_nonlinear_solver.cc:924`, `fvm_linear_solver.cc:608`, `fem_linear_solver.cc:465`)**
+  - Hypre/Euclid lacks `MAT_SHIFT_NONZERO` and `PCFactorSetAllowDiagonalFill` that serial `PCILU` had. If native `PCILU` is desired on `np=1` (keeping Hypre for parallel `ILU_PRECOND` and `BOOMERAMG`), remove the `#if defined(PETSC_HAVE_HYPRE)` branch in the `n_processors() == 1` `else` block.
+- [x] **GF3 [MINOR] `ddm_solver.cc:683`:** Move `RECORD()` inside `if(usable)` (or also log the aborted failure reason in the `else` branch).
+
+### `process3d` Meshing
+- [x] **MF1 [HIGH] `Delaunay(..., qhull_options="QJ")` emits zero-area collinear boundary triangles and `NaN` transforms (`process3d/hybrid.py:169-175, 232-235, 250-251`)**
+  - On rectilinear lattices, `QJ` creates degenerate zero-area boundary triangles (e.g., 8/40 on a 5x5 grid with `dl.transform == NaN`) that are not filtered out before `write_tif3d()`.
+  - **Fix:** Compute unjoggled triangle areas in `Pall[kid]` and filter out degenerate triangles (`|area| <= 1e-12 * bbox_area`) in `_encroached_splits`, the straddle loop, and the returned `Plane`.
+- [x] **MF2 [HIGH] `--half-z` silently cuts off-center on odd/non-aligned grids and crashes on `nz == 1` (`process3d/device.py:278-286`)**
+  - `argmin(|ze_all - 0.5*(z0+z1)|)` picks the nearest edge without verifying it is at the midpoint (e.g., 3-column grid silently produces a 1/3-width device while doubling `contact_res`).
+  - **Fix:** Require `len(iz_sel) >= 2` and `abs(z_sym - 0.5*(z0 + z1)) <= 1e-6`, raising `ValueError` otherwise.
+- [x] **MF3 [MEDIUM] `_check_mirror` ignores doping sign (`process3d/device.py:241-242`)**
+  - Uses `log10(mean(abs(net)) + 1.0)`, so opposite-type doping (`1e16` B vs `1e16` P) passes as symmetric. Compare donor and acceptor surface concentrations separately.
+- [x] **MF4 [MEDIUM] `--half-z` silently drops contacts located only on the cut-away upper half (`process3d/device.py:283-292`)**
+  - Compute/check full-window contact openings before cropping `iz_sel` and raise `ValueError` if any contact loses all columns in the lower half (or is asymmetric).
+- [x] **MF5 [MEDIUM] `--top-cap` edge cases for `gate` contact (`process3d/device.py:336-354, 464-476`)**
+  - Validate `spec.top_cap > 0` (`<= 0` places `gate` directly on channel silicon, shorting gate to Si).
+  - Raise `ValueError` if `poly` existed before capping and `top_cap <= tox` removes all poly.
+  - When a `gate` `CONTACT` opening sits over thick LOCOS (cut down to oxide by `top_cap`), fall back to the exposed `POLY` columns so `gate` is not dropped.
+- [x] **MF6 [LOW] `--top-cap` with `follow=False` and empty `ACTIVE` produces `y_cap = NaN` (`process3d/device.py:338`)**
+  - Fall back to `si_top` when `active` has no finite entries.
+
+### Status of the follow-up (2026-12-18)
+
+All nine items are fixed. Genius rebuilt and installed; 71 process3d/tet4/parallel tests pass (2 skipped),
+7 of them new (one per MF item).
+
+| Item | Fix | Check |
+|---|---|---|
+| GF1 | The audit's mechanism is reversed for PETSc 3.24: `SNESGetKSP` installs `KSPPreSolve_SNESEW`/`KSPPostSolve_SNESEW` when it creates the KSP (gdb trace), and *our* `KSPSetPostSolve` in `create_solver` overwrote the EW post-solve. Now `hook_ksp_post_solve()` saves whatever post-solve is installed and chains to it (EW first, then ours); a `SNESSetUpdate` hook repeats this at every Newton iteration for PETSc versions that install it in `SNESSetUp`. | 2D deck, EW off: drain current and linear iterations (1660) bit-identical to the reference. EW on: the equilibrium solve diverged before (MAX_IT at 30 Newton steps, with and without the fix's hook disabled in an A/B build) and now converges; the sweep takes 838 linear iterations instead of 1660, Id within 5e-4 of the reference above Vg = 0. Forced linear failures (`-ddm_ksp_max_it 3`) with EW on still print the "step taken" decisions. |
+| GF2 | Serial `ILU_PRECOND` is PETSc `PCILU` again (shift NONZERO, diagonal fill); Hypre/Euclid only for np > 1. | 2D deck PC=ILU np1: no Euclid in the log, Id within 5e-4 of the reference. |
+| GF3 | The aborted case logs "no usable step" with the residuals. | — |
+| MF1 | `hybrid._Tri`: Delaunay without zero-area triangles; neighbours, transforms (exact coordinates) and point location recomputed on the remaining triangles, so refinement, straddle check, encroachment and the returned plane all use the same clean mesh. | 5x5 lattice with QJ: 8 slivers removed, area exact, 16 boundary edges, neighbours symmetric, every lattice/edge point located. The L=0.4 mesh did not hit QJ: remesh byte-identical. |
+| MF2 | `--half-z` needs >= 2 z columns and a column edge at the window centre (1e-6 relative). | tests |
+| MF3 | `_check_mirror` compares surface donor and acceptor concentrations separately. | test (1e19 B vs 1e19 P refused) |
+| MF4 | `_check_contacts_mirror`: on the full window, every contact must have columns in the kept half and the same width on both sides per x row. | tests (contact only on the cut half; one-sided contact) |
+| MF5 | `top_cap` must be > 0; a cap that removes all the stack's poly is refused; a contact whose opening has no semiconductor left (gate pad over cut-away LOCOS poly) falls back to its labelled conductor's exposed top, with a note. | tests |
+| MF6 | No finite active silicon (follow off): the cap is measured from the highest silicon surface; no silicon at all raises. | test |
+
+Note on S1 (Eisenstat-Walker, rejected earlier as slower/unstable): those measurements ran with the EW
+post-solve missing (GF1). With it restored, EW halves the 2D linear iterations. Re-measure S1 on the 3D
+device before deciding; it stays off by default here (one change at a time).
+
+**NMOS rerun after the follow-up fixes (2026-12-18).** Remeshed with the fixed process3d (byte-identical
+80,004-node mesh), both Id-Vg sweeps on 2 ranks each, run together: Vd = 0.05 V 29 min, Vd = 3.3 V 51 min
+(2 tolerated GMRES breakdowns at converged iterates, 0 recoveries; 14,855 vs 14,941 linear iterations).
+Id matches the previous run to < 3e-6 from Vg = 0.3 V up at both drains (Id(3.3 V) 29.87 uA and
+688.5 uA); below 1e-12 A (Vg <= 0.2 V, Vd = 0.05 V) it moves by up to 46 %, the solver-tolerance floor
+seen before. Vt, SS, DIBL and the website figures are unchanged.

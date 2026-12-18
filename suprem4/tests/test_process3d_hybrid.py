@@ -207,3 +207,25 @@ def test_surface_following_levels_and_poly_corner(tmp_path):
         i, k = int(np.argmin(np.abs(dev.xe - x))), int(np.argmin(np.abs(dev.ze - z)))
         assert abs(np.log10(nd) - np.log10(1e18 * np.exp(10 * dev.xe[i]))) < 1e-6
     assert npoly > 20
+
+
+def test_joggled_lattice_has_no_degenerate_triangles():
+    """qhull QJ on a lattice makes zero-area slivers on the window edge (NaN transforms);
+    the plane triangulation drops them and stays a conforming cover (audit MF1)."""
+    x, z = np.meshgrid(np.arange(5.0), np.arange(5.0), indexing="ij")
+    P = np.c_[x.ravel(), z.ravel()]
+    t = hy._Tri(P, qhull_options="QJ")
+    assert t.n_degenerate > 0                       # the case exists
+    v = P[t.simplices]
+    area = 0.5 * np.abs((v[:, 1, 0] - v[:, 0, 0]) * (v[:, 2, 1] - v[:, 0, 1])
+                        - (v[:, 1, 1] - v[:, 0, 1]) * (v[:, 2, 0] - v[:, 0, 0]))
+    assert area.min() > 0 and abs(area.sum() - 16.0) < 1e-12
+    assert np.isfinite(t.transform).all()
+    nb = t.neighbors
+    assert (nb < 0).sum() == 16                     # the 16 unit edges of the window boundary
+    for i in range(len(nb)):
+        for j in range(3):
+            if nb[i, j] >= 0:
+                assert i in nb[nb[i, j]]
+    edge = np.c_[np.linspace(0, 4, 33), np.zeros(33)]
+    assert (t.find_simplex(np.r_[P, edge]) >= 0).all()
