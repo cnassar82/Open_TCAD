@@ -58,7 +58,7 @@ export function addMenu(anchor, onPick) {
   setTimeout(() => document.addEventListener("mousedown", away, true), 0);
 }
 
-export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun, editing, editorHost, edit, onElectrical }) {
+export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun, editing, editorHost, edit, onElectrical, onElectricalOn }) {
   root.replaceChildren();
   const cells = tree.flow?.cells || [];
   const busy = document.body.classList.contains("running");
@@ -116,7 +116,12 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
       h("button", { title: "Add a step at the end of the recipe", onclick: (e) => addMenu(e.currentTarget, (op) => edit.add(cells.length, op)) }, "+ Add step")));
   }
   if (tree.electrical) root.append(electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }));
-  else if (tree.masked && tree.layout && onElectrical) {     // no device has tests yet: where to add them
+  else if (tree.electrical_off) {
+    root.append(h("div", { class: "elec-none" },
+      h("span", {}, "⚡ Electrical tests are off in this design: the wafers end after the process."),
+      h("span", {}, onElectrical ? h("button", { class: "small", onclick: onElectrical }, "Edit tests") : null, " ",
+        onElectricalOn ? h("button", { class: "small primary", title: "DOE panel → Design → Electrical tests", onclick: onElectricalOn }, "Turn on") : null)));
+  } else if (tree.masked && tree.layout && onElectrical) {     // no device has tests yet: where to add them
     root.append(h("div", { class: "elec-none" },
       h("span", {}, "⚡ Electrical tests: no device has a Genius test file yet, so the wafers stop after the process."),
       h("button", { class: "small primary", onclick: onElectrical }, "Set up tests…")));

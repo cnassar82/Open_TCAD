@@ -543,6 +543,22 @@ def test_electrical_row():
         (project / "layout" / "devices.json").write_text(json.dumps(data))
         plain = tree(text, design, deck=deck)
         assert [n["label"] for n in plain["nodes"] if n.get("kind") == "electrical"] == ["1", "2"]
+        # the design can leave the electrical tests out: no row, and a missing Genius file does not matter
+        off = fab_doe.Design.from_json({**design.to_json(), "electrical": False})
+        assert off.to_json()["electrical"] is False and fab_doe.Design.from_json({}).electrical is True
+        data["devices"]["nmos"]["genius"] = "gone.inp"
+        (project / "layout" / "devices.json").write_text(json.dumps(data))
+        assert tree(text, design, deck=deck)["problems"]
+        quiet = tree(text, off, deck=deck)
+        assert not quiet["problems"] and quiet["electrical_off"] and "electrical" not in quiet
+        assert not any(n.get("kind") == "electrical" for n in quiet["nodes"])
+        assert {n["key"] for n in quiet["nodes"]} == {n["key"] for n in plain["nodes"] if n.get("kind") != "electrical"}
+        try:
+            fab_doe.Design.from_json({"electrical": "no"})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("electrical='no' was accepted")
 
 
 def test_genius_specs():

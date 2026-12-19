@@ -166,7 +166,8 @@ def table(deck: Path, text: str, tree: dict) -> dict:
         if done < len(process):
             values["status"] = f"process {done}/{len(process)} cells"
         elif electrical is None:
-            values["status"] = "process done (no Genius file)"
+            values["status"] = ("process done (electrical tests off)" if tree.get("electrical_off")
+                                else "process done (no Genius file)")
         else:
             values["status"] = {"ok": "done", "error": "electrical failed"}.get(e_status, "process done, electrical not run")
         find = _finder(folders)

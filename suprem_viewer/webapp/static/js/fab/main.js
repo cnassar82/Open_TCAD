@@ -108,6 +108,7 @@ function renderRecipeNow() {
     editorHost,
     edit: editActions,
     onElectrical: () => setView("electrical"),
+    onElectricalOn: () => { state.design.electrical = true; changed(); toast("Electrical tests on: Save design to keep it"); },
   });
   layout();
 }
@@ -396,8 +397,12 @@ function doePanel() {
     workers.value = d.workers;
     changed();
   });
+  const electrical = toggle(d.electrical === false ? "off: wafers end after the process" : "on: run after the process",
+    d.electrical !== false, (on) => { d.electrical = on; changed(); },
+    "Run each device's Genius tests on every wafer after the process (the ⚡ row)");
   out.push(section("Design", [
     row("Workers", workers),
+    t.masked ? row("Electrical tests", electrical) : null,
     note(`Saved beside the deck as ${basename(t.design_file || "")}. The deck file is not changed.`),
     buttons(button("Save design", saveDesign, { primary: true }),
       button("Revert", () => { state.design = JSON.parse(state.saved); changed(); }, { title: "Back to the saved design" })),

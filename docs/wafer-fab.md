@@ -119,6 +119,8 @@ A mask deck whose devices have Genius files (`genius/<device>.inp`, or the file 
 
 An electrical node is cached like a cell. Its key is the wafer's last process node, the Genius file as that wafer renders it (factors substituted) and the Genius build, so editing a test card runs only the electrical row again. Its node panel shows each test's results (VT, Idlin, Ion, Ioff, gm, SS, DIBL, BVDSS) and lists the curves and files; **Show the structure** opens the device mesh. ▶ on the card runs the electrical tests of every wafer, and the process too where it has not run; ⤓ runs them again. A device without a Genius file runs the process only.
 
+**Turning the tests off:** **Electrical tests** in the DOE panel's Design section (or saved as `"electrical": false` in `<deck>.fab.json`) leaves the row out: the wafers end after the process, the Genius files are not checked (a missing one does not stop the run), and the Results table has no electrical values. The ⚡ card then says the tests are off, with **Turn on**. The tests stay editable in the Electrical view, and electrical results already in the cache come back when you turn them on again.
+
 ### Setting up the tests: the Electrical view
 
 **Electrical** (beside Cells, Deck file and Results), **✎ Edit tests** on the ⚡ card, or **Set up tests…** where no device has tests yet, opens the tests of the deck's devices:

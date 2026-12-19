@@ -75,6 +75,8 @@ function render(root) {
       h("b", {}, "Electrical tests"),
       h("span", { class: "muted" }, " · run on each wafer's final structure after the last cell (⚡ row of the wafer flow). "
         + "CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's cut.")),
+    state.ctx.design?.electrical === false ? h("div", { class: "wz-notice" },
+      "The tests are off in this DOE design (DOE panel → Design → Electrical tests): you can edit them, but the wafers end after the process.") : null,
     h("table", { class: "el-devices" },
       h("thead", {}, h("tr", {}, ["Device", "Type", "Genius file", "Check", "", "Labels in its cut"].map((t) => h("th", {}, t)))),
       h("tbody", {}, rows)),

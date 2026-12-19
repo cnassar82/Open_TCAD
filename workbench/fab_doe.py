@@ -47,10 +47,11 @@ class Design:
     cells: dict[str, list[str]] = field(default_factory=dict)
     prune: list[dict[str, str]] = field(default_factory=list)
     workers: int = 2
+    electrical: bool = True          # run the devices' Genius tests after the process (fab_electrical)
 
     def to_json(self) -> dict:
         return {"version": VERSION, "devices": self.devices, "factors": self.factors, "cells": self.cells,
-                "prune": self.prune, "workers": self.workers}
+                "prune": self.prune, "workers": self.workers, "electrical": self.electrical}
 
     @classmethod
     def from_json(cls, data: dict) -> "Design":
@@ -76,8 +77,11 @@ class Design:
         workers = data.get("workers", 2)
         if not isinstance(workers, int) or isinstance(workers, bool) or not 1 <= workers <= 64:
             raise ValueError("workers must be a whole number from 1 to 64.")
+        electrical = data.get("electrical", True)
+        if not isinstance(electrical, bool):
+            raise ValueError("electrical must be true or false.")
         return cls(strings(data.get("devices", []), "devices"), table(data.get("factors", {}), "factors"),
-                   table(data.get("cells", {}), "cells"), [dict(p) for p in prune], workers)
+                   table(data.get("cells", {}), "cells"), [dict(p) for p in prune], workers, electrical)
 
 
 def design_path(deck: Path) -> Path:
@@ -274,7 +278,9 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
                 common[k] = vals.pop()
         node["common"] = common
     result["nodes"] = sorted(nodes.values(), key=lambda n: (n["row"], min(n["wafers"])))
-    if masked and deck is not None:          # the devices' Genius tests: one more row (fab_electrical)
+    if masked and deck is not None and not design.electrical:
+        result["electrical_off"] = True     # the design leaves the Genius tests out: wafers end after the process
+    elif masked and deck is not None:        # the devices' Genius tests: one more row (fab_electrical)
         import fab_electrical
         fab_electrical.add_nodes(result, Path(deck), layout, computed,
                                  lambda wafer: {**flow.factors, **split_values(wafer)[0]})
