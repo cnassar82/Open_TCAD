@@ -116,6 +116,23 @@ def genius() -> tuple[Path, Path]:
     return binary, home
 
 
+def fab_slots() -> int:
+    """SUPREM-IV runs the Wafer Fab starts at once, for all decks together: Settings "fab_slots",
+    default the CPU count (a SUPREM-IV run uses one core). Each design's workers limits its own deck."""
+    try:
+        value = int(load_settings().get("fab_slots") or os.cpu_count() or 2)
+    except (TypeError, ValueError):
+        value = os.cpu_count() or 2
+    return max(1, min(value, 256))
+
+
+def set_fab_slots(value: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 256:
+        raise ValueError("The number of SUPREM-IV runs at once must be a whole number from 1 to 256.")
+    save_settings({**load_settings(), "fab_slots": value})
+    return value
+
+
 def genius_cores() -> int:
     """CPU cores (MPI processes) one Genius run uses: Settings "genius_cores", TCAD_GENIUS_CORES overrides.
 

@@ -454,6 +454,25 @@ class FabAPI:
             return {"run": None, "statuses": {}}
         return {"run": run.summary(), "statuses": run.statuses() if run.active else {}}
 
+    def h_fab_runs(self, q, b):
+        """Every deck's wafer run of this server (running or finished), and the shared limit of
+        SUPREM-IV runs at once: for the page's running indicator, whatever deck it shows."""
+        _, tcad_paths = _modules()
+        runner = self._runner()
+        runs = []
+        for run in runner.all_runs():
+            summary = run.summary()
+            runs.append({"path": str(run.deck), "name": f"{run.deck.parent.name}/{run.deck.name}",
+                         "active": summary["active"], "segments": summary["segments"],
+                         "started": summary["started"], "finished": summary["finished"],
+                         "message": summary["message"], "errors": len(summary["errors"])})
+        return {"runs": runs, "slots": {"limit": tcad_paths.fab_slots(), "used": runner.slots.used}}
+
+    def h_fab_run_limit(self, q, b):
+        """Set how many SUPREM-IV runs the Wafer Fab starts at once, for all decks together."""
+        _, tcad_paths = _modules()
+        return {"limit": tcad_paths.set_fab_slots(b.get("limit"))}
+
     def h_fab_stop(self, q, b):
         deck = _deck(b.get("path"))
         return {"stopping": self._runner().stop(deck)}

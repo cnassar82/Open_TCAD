@@ -259,11 +259,35 @@ def save_cards(row: int) -> list[str]:
 
 # ---- running
 
+class Slots:
+    """SUPREM-IV runs that may go at once across every deck's run (a shared pool; the capacity is
+    read on each request, so a new limit applies to the next segment)."""
+
+    def __init__(self, capacity=lambda: 1 << 30):
+        self.capacity = capacity
+        self.lock = threading.Lock()
+        self.used = 0
+
+    def acquire(self) -> bool:
+        with self.lock:
+            if self.used >= self.capacity():
+                return False
+            self.used += 1
+            return True
+
+    def release(self):
+        with self.lock:
+            self.used = max(0, self.used - 1)
+
+
 class FabRun:
     """One run of a deck's wafers: its segments, run by a worker thread, at most `workers` at once."""
 
-    def __init__(self, deck: Path, text: str, tree: dict, segments: list[Segment], workers: int):
+    def __init__(self, deck: Path, text: str, tree: dict, segments: list[Segment], workers: int,
+                 slots: Slots | None = None):
         self.deck = Path(deck)
+        self.slots = slots or Slots()
+        self.holding: set[int] = set()        # segments holding a slot of the shared pool
         self.text = text
         self.tree = tree
         self.flow = fab_flow.parse(text)
@@ -322,6 +346,14 @@ class FabRun:
     def _ready(self, segment: Segment) -> bool:
         return segment.parent is None or cached_status(self.root, segment.parent) == "ok"
 
+    def _release_slots(self):
+        """Give back the slots of segments that are no longer running (finished, failed, refused)."""
+        with self.lock:
+            done = [id(s) for s in self.segments if id(s) in self.holding and s.status != "running"]
+        for sid in done:
+            self.holding.discard(sid)
+            self.slots.release()
+
     def _blocked(self, segment: Segment) -> bool:
         """Its parent is produced by a segment of this run that failed or was stopped."""
         return any(segment.parent in s.keys[s.saved:] and s.status in {"error", "canceled"}
@@ -342,13 +374,17 @@ class FabRun:
                             s.status = "canceled"
                 for s in running:
                     self._tick(s)
+                self._release_slots()
                 if not self.stopping:
                     for s in waiting:
                         if self._blocked(s):
                             with self.lock:
                                 s.status = "canceled"
-                        elif self._ready(s) and sum(x.status == "running" for x in self.segments) < self.workers:
+                        elif (self._ready(s) and sum(x.status == "running" for x in self.segments) < self.workers
+                              and self.slots.acquire()):
+                            self.holding.add(id(s))
                             self._launch(s)
+                    self._release_slots()
                 with self.lock:
                     if all(s.status not in {"waiting", "running"} for s in self.segments):
                         break
@@ -362,6 +398,9 @@ class FabRun:
                     if s.status in {"waiting", "running"}:
                         s.status = "canceled"
         finally:
+            for _ in self.holding:
+                self.slots.release()
+            self.holding.clear()
             self.finished = datetime.now().isoformat(timespec="seconds")
             failed = sum(s.status == "error" for s in self.segments)
             if not self.message:
@@ -501,9 +540,14 @@ class FabRun:
 class FabRunner:
     """The runs of every deck open in the wafer fab (one at a time per deck)."""
 
-    def __init__(self):
+    def __init__(self, slots: Slots | None = None):
         self.lock = threading.Lock()
         self.runs: dict[str, FabRun] = {}
+        self.slots = slots or Slots(tcad_paths.fab_slots)
+
+    def all_runs(self) -> list[FabRun]:
+        with self.lock:
+            return list(self.runs.values())
 
     def get(self, deck: Path) -> FabRun | None:
         with self.lock:
@@ -531,7 +575,7 @@ class FabRunner:
             raise ValueError("The design has no wafers.")
         wanted, force = scope_nodes(tree, mode, row=row, key=key)
         segments = plan(tree, fab_root(deck), wanted, force)
-        run = FabRun(deck, text, tree, segments, design.workers)
+        run = FabRun(deck, text, tree, segments, design.workers, self.slots)
         with self.lock:
             self.runs[str(deck)] = run
         if segments:

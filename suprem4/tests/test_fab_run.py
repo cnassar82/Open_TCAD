@@ -208,6 +208,26 @@ def check_changed_inputs_are_refused(tmp: Path):
         assert not any((fab_run.fab_root(deck) / "segments").glob("*")), change           # no folders left
 
 
+def check_shared_slots(tmp: Path):
+    """Two decks run at once share one pool of SUPREM-IV runs: with one slot, never more than one
+    segment of either deck runs at a time, and both still finish."""
+    runner = fab_run.FabRunner(fab_run.Slots(lambda: 1))
+    decks = [project(tmp, f"slots{i}", DECK.replace("energy=30", f"energy={30 + i}")) for i in (1, 2)]
+    runs = [runner.start(deck, DOSES, "all")[0] for deck in decks]      # 2 workers each
+    most = 0
+    deadline = time.monotonic() + 600
+    while any(run.active for run in runs):
+        assert time.monotonic() < deadline, "the shared-slot runs timed out"
+        most = max(most, sum(s.status == "running" for run in runs for s in run.segments))
+        assert runner.slots.used <= 1
+        time.sleep(0.05)
+    assert most == 1, most
+    for run in runs:
+        summary = run.summary()
+        assert summary["segments"] == {"ok": 3} and not summary["errors"], summary
+    assert runner.slots.used == 0                     # every slot given back
+
+
 def check_api(tmp: Path):
     import server
     deck = project(tmp, "api", DECK)
@@ -240,6 +260,16 @@ def check_api(tmp: Path):
             assert time.monotonic() < deadline
             time.sleep(0.2)
         assert state["run"]["message"] == "Finished." and not app.busy()
+        listed = call("fab/runs", {})
+        assert [(r["path"], r["active"], r["message"]) for r in listed["runs"]] == [(str(deck.resolve()), False, "Finished.")]
+        assert listed["slots"]["used"] == 0 and listed["slots"]["limit"] >= 1
+        assert call("fab/run-limit", {"limit": 3}) == {"limit": 3}
+        assert call("fab/runs", {})["slots"]["limit"] == 3
+        try:
+            call("fab/run-limit", {"limit": 0})
+            raise AssertionError("a limit of 0 was accepted")
+        except urllib.error.HTTPError as e:
+            assert e.code == 400
         tree = call("fab/tree", {"path": str(deck), "design": design})
         assert all(n["status"] == "ok" for n in tree["nodes"])
         info = call("fab/node", {"path": str(deck), "key": tree["nodes"][-1]["key"]})
@@ -255,7 +285,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for check in (check_shared_and_exact, check_cache_and_edits, check_modes, check_failure, check_stop,
-                      check_changed_deck_is_refused, check_changed_inputs_are_refused, check_api):
+                      check_changed_deck_is_refused, check_changed_inputs_are_refused, check_shared_slots, check_api):
             started = time.monotonic()
             check(tmp)
             print(f"PASS {check.__name__} ({time.monotonic() - started:.1f} s)")

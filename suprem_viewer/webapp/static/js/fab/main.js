@@ -11,6 +11,7 @@ import { SERIES_COLOURS as SERIES } from "../chart.js";
 import { openWizard } from "./wizard.js";
 import { openVariant } from "./variant.js";
 import { openNewProject, openDevices, openExamples } from "./project.js";
+import { watchAllRuns } from "./runs.js";
 
 const $ = (id) => document.getElementById(id);
 const WINDOW_ID = Math.random().toString(36).slice(2, 12);
@@ -155,6 +156,7 @@ async function loadDecks() {
     sel.replaceChildren(h("option", { value: "" }, "Decks unavailable"));
   }
   if (state.path) ensureOption(state.path);
+  allRuns?.refresh();
 }
 function ensureOption(path) {
   const sel = $("deck-select");
@@ -751,7 +753,9 @@ function watchRun() {
     treeView.draw();
     if (state.selectedNode) loadNodeInfo();
     if (r.run && r.run.active) {
-      status(`Running… ${Object.entries(r.run.segments).map(([k, v]) => `${v} ${k}`).join(", ")} segments`);
+      const segs = r.run.segments;
+      status(`Running… ${Object.entries(segs).map(([k, v]) => `${v} ${k}`).join(", ")} segments`
+        + (!segs.running && segs.waiting ? " · waiting for a free SUPREM-IV run: other decks are using them (⟳ running)" : ""));
       watching = setTimeout(tick, 1000);
       return;
     }
@@ -848,4 +852,6 @@ window.addEventListener("beforeunload", (e) => { if (unsavedWork().length) { e.p
 // ---- start
 renderInspector();
 const initial = new URL(location.href).searchParams.get("deck") || localStorage.getItem("fab.deck");
+let allRuns = null;   // set below; loadDecks reads it only after its fetch
 loadDecks().then(() => { if (initial) openDeck(initial); else status("Choose a process deck."); });
+allRuns = watchAllRuns({ badge: $("runs-badge"), select: $("deck-select"), currentPath: () => state.path, openDeck });

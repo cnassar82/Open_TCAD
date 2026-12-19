@@ -203,3 +203,14 @@ body.dock-drag iframe { pointer-events: none; }
 .dv-legend { margin: 4px 0 2px 10px; }
 .dv-right .note { margin-left: 10px; }
 .dv-open { margin-left: 10px; max-height: 220px; }
+
+/* runs of every deck: header badge and its menu */
+.runs-badge { border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--accent); border-color: var(--accent); }
+.runs-menu { position: fixed; z-index: 60; width: min(460px, 94vw); background: var(--bg2); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.runs-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; }
+.runs-row.here { background: var(--bg3); }
+.runs-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.runs-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runs-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); margin-top: 4px; padding: 8px 8px 4px; font-size: 12px; }
+.runs-limit { width: 64px; }
