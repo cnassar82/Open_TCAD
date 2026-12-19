@@ -545,6 +545,124 @@ def test_electrical_row():
         assert [n["label"] for n in plain["nodes"] if n.get("kind") == "electrical"] == ["1", "2"]
 
 
+def test_genius_specs():
+    """The forms of the Electrical view write test, CONTACT and physics cards the parser accepts, in
+    the device's polarity, and a device's starter file reads as Genius tests."""
+    import device_deck
+    import genius_specs
+    for kind in genius_specs.TEST_FORMS:
+        for device_type in ("nmos", "pmos"):
+            form = genius_specs.test_form(kind, device_type, ["body", "drain", "gate", "source"])
+            values = {f["name"]: f["default"] for f in form["fields"]}
+            card = genius_specs.test_card(kind, values)
+            assert card.startswith(f"test {kind}"), card
+            if device_type == "pmos" and kind in {"transfer", "output", "bvdss"}:
+                assert "=-" in card and "=0." not in card.replace("=-0.", ""), card
+    assert genius_specs.test_card("transfer", {"drain_bias": "0.1", "stop": "{{vdd=3.3}}"}).count("{{vdd=3.3}}") == 1
+    try:
+        genius_specs.test_card("output", {"levels": "", "stop": "3"})
+    except ValueError as error:
+        assert "Gate biases" in str(error), error
+    else:
+        raise AssertionError("an output test without gate biases was written")
+    assert genius_specs.contact_card({"id": "gate", "type": "GateContact", "workfunction": "5.25",
+                                      "label": "poly"}) == "CONTACT Type=GateContact ID=gate WorkFunction=5.25 Label=poly"
+    assert genius_specs.contact_card({"id": "drain", "label": "drain"}) == "CONTACT Type=OhmicContact ID=drain"
+    try:
+        genius_specs.contact_card({"id": ""})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a contact without an ID was written")
+    physics = {f["name"]: f["default"] for f in genius_specs.physics_form({"mobility": "IALM", "qf": 1e10})}
+    assert genius_specs.physics_card(physics) == "physics mobility=IALM qf=1e10"
+    for kind in ("nmos", "pmos", "npn"):
+        text = genius_specs.starter("d", kind, ["drain", "gate", "source", "emitter", "base", "collector"])
+        assert genius_specs.check(text) == [], (kind, genius_specs.check(text))
+        parsed = device_deck.parse(text, "d.inp")
+        assert parsed.tests and parsed.contacts
+    assert "WorkFunction=5.29" in genius_specs.starter("p", "pmos", []) and "Label=backside" in genius_specs.starter("n", "nmos", [])
+    assert genius_specs.check("test transfer\n") != []
+
+
+def test_genius_editor_api():
+    """The Electrical view's routes: the devices and their files, create (new or shared), check, save
+    (refused on a stale base) and the forms; the tree then has electrical nodes."""
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        return _skip("gdstk is not installed")
+    import server
+    app = server.App(token="fab-test-token-0123456789")
+    httpd = server._Server(("127.0.0.1", 0), server.make_handler(app))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}/"
+
+    def call(route, body):
+        req = urllib.request.Request(base + "api/" + route, data=json.dumps(body).encode(),
+                                     headers={"X-OTV": app.token}, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read())
+
+    def error(route, body):
+        try:
+            call(route, body)
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read()).get("error", "")
+        raise AssertionError(f"{route} did not fail")
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "sub"
+            shutil.copytree(ROOT / "decks" / "rit_subcmos2014", project,
+                            ignore=shutil.ignore_patterns("results", "reference", "variants", "__pycache__"))
+            for old in (project / "genius").glob("*.inp"):
+                old.unlink()
+            deck = str(project / "process.in")
+            design = {"devices": ["nmos_l2", "pmos_l2"]}
+            info = call("fab/genius", {"path": deck, "design": design})
+            devices = {d["device"]: d for d in info["devices"]}
+            assert info["files"] == {} and not any(d["exists"] for d in devices.values())
+            assert devices["pmos_l2"]["type"] == "pmos" and devices["pmos_l2"]["named"]
+            assert {"drain", "gate", "source"} <= set(devices["nmos_l2"]["labels"])
+            assert "test" in info["vocabulary"] and info["chosen"] == design["devices"]
+            # the deck cannot run while devices.json names a missing file
+            problems = call("fab/tree", {"path": deck, "design": design})["problems"]
+            assert any("Electrical view" in p for p in problems), problems
+            # a new starter file, and a second device sharing it
+            assert call("fab/genius-create", {"path": deck, "device": "nmos_l2"})["file"] == "nmos_l2.inp"
+            assert "exists already" in error("fab/genius-create", {"path": deck, "device": "nmos_l2"})
+            assert "Name the file" in error("fab/genius-create", {"path": deck, "device": "pmos_l2", "name": "../x.inp"})
+            assert call("fab/genius-create", {"path": deck, "device": "pmos_l2", "share": "nmos_l2.inp"})["file"] == "nmos_l2.inp"
+            data = json.loads((project / "layout" / "devices.json").read_text())
+            assert data["devices"]["pmos_l2"]["genius"] == "nmos_l2.inp" and "genius" not in data["devices"]["nmos_l2"]
+            info = call("fab/genius", {"path": deck, "design": design})
+            item = info["files"]["nmos_l2.inp"]
+            assert sorted(item["users"]) == ["nmos_l2", "pmos_l2"] and item["problems"] == []
+            assert item["contacts"] == ["body", "drain", "gate", "source"]
+            # check, form, card, save
+            assert call("fab/genius-check", {"text": "test bogus\n"})["problems"]
+            form = call("fab/genius-form", {"what": "test", "kind": "bvdss", "device_type": "nmos", "contacts": item["contacts"]})
+            card = call("fab/genius-card", {"what": "test", "kind": "bvdss",
+                                            "values": {f["name"]: f["default"] for f in form["fields"]}})["card"]
+            assert card == "test bvdss vds.stop=20"
+            contact = call("fab/genius-form", {"what": "contact", "labels": ["drain"]})
+            assert [c["value"] for c in contact["fields"][2]["choices"]] == ["drain", "backside"]
+            text = item["text"] + card + "\n"
+            saved = call("fab/genius-save", {"path": deck, "file": "nmos_l2.inp", "text": text, "base": item["base"]})
+            assert saved["problems"] == [] and (project / "genius" / "nmos_l2.inp").read_text() == text
+            assert "changed on disk" in error("fab/genius-save", {"path": deck, "file": "nmos_l2.inp", "text": text,
+                                                                  "base": item["base"]})
+            assert "Name the file" in error("fab/genius-save", {"path": deck, "file": "../process.in", "text": "", "base": ""})
+            result = call("fab/tree", {"path": deck, "design": design})
+            assert not result["problems"], result["problems"]
+            assert len([n for n in result["nodes"] if n.get("kind") == "electrical"]) == 2
+            devices = call("fab/devices", {"path": deck})["genius"]
+            assert devices["pmos_l2"] == {"file": "nmos_l2.inp", "exists": True, "named": True}
+    finally:
+        httpd.shutdown()
+
+
 def test_segment_deck():
     import fab_run
     import runner

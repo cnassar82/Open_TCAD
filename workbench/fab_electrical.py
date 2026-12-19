@@ -84,8 +84,9 @@ def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, val
         device = values.get("device")
         try:
             path = genius_file(deck, layout, device)
-        except ValueError as error:
-            result["problems"].append(str(error))
+        except ValueError as error:      # devices.json names a file that is not there
+            result["problems"].append(f"{error} Create it in the Electrical view, or take \"genius\" out of "
+                                      f"the device's entry in layout/devices.json.")
             continue
         if path is None:
             continue

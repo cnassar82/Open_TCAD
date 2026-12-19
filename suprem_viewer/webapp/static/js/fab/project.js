@@ -5,7 +5,7 @@ import { h, debounce, toast, basename } from "../util.js";
 import * as api from "../api.js";
 import { pickFile } from "../files.js";
 
-function modal(title, boxClass) {
+export function modal(title, boxClass) {
   const body = h("div", { class: "pj-body" });
   const foot = h("div", { class: "modal-foot" });
   const overlay = h("div", { class: "modal wz" });
@@ -143,6 +143,15 @@ export async function openDevices({ path, design, onSaved }) {
       ...info.problems.map((p) => h("div", { class: "wz-notice err" }, p))].filter(Boolean));
   }
 
+  // the device's electrical tests (edited in the Electrical view)
+  function geniusNote(n) {
+    const g = info.genius?.[n];
+    if (!g) return h("span", { class: "muted small" }, "new: no tests yet");
+    if (g.exists) return h("span", { class: "small status-ok", title: "Its Genius tests: edit them in the Electrical view" }, "⚡ genius/" + g.file);
+    return g.named ? h("span", { class: "small status-error", title: "devices.json names this file but it does not exist" }, "⚡ missing genius/" + g.file)
+      : h("span", { class: "muted small", title: "No Genius file: the device runs the process only. Electrical view → Create test file" }, "no tests");
+  }
+
   function renderList() {
     const devs = Object.entries(st.data?.devices || {});
     list.replaceChildren(...[
@@ -151,7 +160,8 @@ export async function openDevices({ path, design, onSaved }) {
           h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"), h("span", { class: "muted small" }, "3D window (process3d)"))
         : h("div", { class: "dv-row" + (st.sel === n ? " on" : ""), onclick: () => select(n) },
           h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"),
-          h("span", { class: "muted small" }, spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""))),
+          h("span", { class: "muted small" }, spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""),
+          geniusNote(n))),
       devs.length ? null : h("div", { class: "muted pad" }, "No devices yet."),
       h("div", { class: "dv-actions" },
         h("button", { onclick: () => select(null) }, "Add device"),

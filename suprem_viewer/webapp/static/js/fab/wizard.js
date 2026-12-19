@@ -34,7 +34,7 @@ function control(field, value, onChange) {
   return [el];
 }
 
-function form(fields, values, onChange) {
+export function form(fields, values, onChange) {
   return h("div", { class: "wz-form" }, fields.map((f) => {
     if (!(f.name in values)) values[f.name] = f.default ?? "";
     return h("div", { class: "wz-row" },

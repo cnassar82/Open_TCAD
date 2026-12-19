@@ -119,6 +119,16 @@ A mask deck whose devices have Genius files (`genius/<device>.inp`, or the file 
 
 An electrical node is cached like a cell. Its key is the wafer's last process node, the Genius file as that wafer renders it (factors substituted) and the Genius build, so editing a test card runs only the electrical row again. Its node panel shows each test's results (VT, Idlin, Ion, Ioff, gm, SS, DIBL, BVDSS) and lists the curves and files; **Show the structure** opens the device mesh. ▶ on the card runs the electrical tests of every wafer, and the process too where it has not run; ⤓ runs them again. A device without a Genius file runs the process only.
 
+### Setting up the tests: the Electrical view
+
+**Electrical** (beside Cells, Deck file and Results), **✎ Edit tests** on the ⚡ card, or **Set up tests…** where no device has tests yet, opens the tests of the deck's devices:
+
+- **The devices** of `layout/devices.json`, each with its type, its Genius file (or *none: process only*, or *missing* when `devices.json` names a file that is not there, which stops the deck from running), whether the file reads as Genius tests, and the GDS labels in its cut (what `CONTACT` cards name).
+- **Create test file…** gives a device a starter file for its type: physics (IALM mobility, Qf 1e10, van Dort), contacts on its cut's labels (`body` on the wafer backside unless the cut has a body label; gate work function 4.17 eV for NMOS, 5.29 eV for PMOS), and for a MOSFET a transfer test (VT, gm, SS, Idlin at VDS 0.1 V; DIBL, Idsat and Ioff at 3.3 V) and an output family; Gummel and IC–VCE for a bipolar device. Or it shares the file of another device. A file not named `<device>.inp` is recorded in the device's `devices.json` entry (`"genius"`).
+- **One tab per file** in the deck's editor, checked as you type. **+ Add test…** (transfer, output, BVDSS, C–V; Gummel and IC–VCE for bipolar devices) is a form with the fields and hints of the workbench's Electrical wizard, its biases in the device's own polarity (negative for a PMOS) and its electrodes from the file's contacts. **+ Contact…** adds a `CONTACT` card on a label of the cut (or the backside); **Physics…** sets the physics card. Each form shows the card it writes. A numeric field can hold `{{name=value}}`, which makes it a DOE factor. **Save** (Ctrl+S) writes the file; it is refused while the deck's wafers run, and when the file changed on disk since the page read it.
+
+The Devices dialog shows each device's Genius file as well. Saving a file changes the keys of the electrical nodes that use it, so only the electrical row runs again.
+
 ## Results table
 
 **Results** (beside Cells and Deck file) shows one row per wafer:

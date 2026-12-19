@@ -58,7 +58,7 @@ export function addMenu(anchor, onPick) {
   setTimeout(() => document.addEventListener("mousedown", away, true), 0);
 }
 
-export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun, editing, editorHost, edit }) {
+export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun, editing, editorHost, edit, onElectrical }) {
   root.replaceChildren();
   const cells = tree.flow?.cells || [];
   const busy = document.body.classList.contains("running");
@@ -115,11 +115,16 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
     root.append(h("div", { class: "add-step" },
       h("button", { title: "Add a step at the end of the recipe", onclick: (e) => addMenu(e.currentTarget, (op) => edit.add(cells.length, op)) }, "+ Add step")));
   }
-  if (tree.electrical) root.append(electricalCard(tree, { selectedCell, onSelect, onRun }));
+  if (tree.electrical) root.append(electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }));
+  else if (tree.masked && tree.layout && onElectrical) {     // no device has tests yet: where to add them
+    root.append(h("div", { class: "elec-none" },
+      h("span", {}, "⚡ Electrical tests: no device has a Genius test file yet, so the wafers stop after the process."),
+      h("button", { class: "small primary", onclick: onElectrical }, "Set up tests…")));
+  }
 }
 
 // the electrical row (fab_electrical): each wafer's Genius tests on its final structure, after the cells
-function electricalCard(tree, { selectedCell, onSelect, onRun }) {
+function electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }) {
   const e = tree.electrical;
   const files = Object.entries(e.files || {});
   return h("div", { class: "cell elec" + (selectedCell === e.id ? " sel" : ""), "data-cell": e.id },
@@ -129,7 +134,9 @@ function electricalCard(tree, { selectedCell, onSelect, onRun }) {
       h("span", { class: "cell-badges" }, files.map(([device, file]) => h("span", { class: "badge", title: `${device} runs ${file}` }, `${device}: ${file.split("/").pop()}`))),
       onRun ? h("span", { class: "cell-run", onclick: (ev) => ev.stopPropagation() },
         h("button", { class: "small", title: "Run the electrical tests of every wafer (and its process, where it has not run)", onclick: () => onRun("cell", e.index) }, "▶"),
-        h("button", { class: "small", title: "Run the electrical tests again for every wafer, even where they have run", onclick: () => onRun("from", e.index) }, "⤓")) : null),
+        h("button", { class: "small", title: "Run the electrical tests again for every wafer, even where they have run", onclick: () => onRun("from", e.index) }, "⤓")) : null,
+      onElectrical ? h("span", { class: "cell-tools always", onclick: (ev) => ev.stopPropagation() },
+        h("button", { class: "small", title: "Edit the tests, contacts and physics of each device", onclick: onElectrical }, "✎ Edit tests")) : null),
     h("div", { class: "cell-meta" },
       h("span", {}, "regrid device · contacts from the mask labels · one Genius run per test card"),
       h("span", {}, "edit the tests in " + files.map(([, f]) => f).filter((f, i, all) => all.indexOf(f) === i).join(", "))));

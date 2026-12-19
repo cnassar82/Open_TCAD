@@ -117,6 +117,28 @@ body.deck-mode #deck-pane { display: flex; }
 #results-pane { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 8px 12px 12px; gap: 6px; }
 body.results-mode #fab-rows, body.results-mode .flow-head > *:not(.spacer) { display: none; }
 body.results-mode #results-pane { display: flex; }
+#elec-pane { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 8px 12px 12px; gap: 8px; }
+body.elec-mode #fab-rows, body.elec-mode .flow-head > *:not(.spacer) { display: none; }
+body.elec-mode #elec-pane { display: flex; }
+.el-devices { border-collapse: collapse; font-size: 12.5px; }
+.el-devices th, .el-devices td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.el-devices th { color: var(--muted); font-weight: 500; }
+.el-devices tr.muted td { opacity: 0.65; }
+.el-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.el-tabs button { border-radius: 6px 6px 0 0; border-bottom: none; }
+.el-tabs button.on { background: var(--bg3); font-weight: 600; }
+.el-tabs button.dirty { color: var(--accent); }
+.el-bar { display: flex; gap: 6px; align-items: center; }
+.el-bar .spacer { flex: 1; }
+.el-editor { flex: 1; min-height: 160px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.el-problems { font-size: 12px; }
+.el-box { width: min(820px, 94vw); height: auto; max-height: 90vh; }
+.el-box .pj-body { padding: 10px 14px; overflow-y: auto; }
+.el-preview { font: 12px ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line2); border-radius: 4px; padding: 6px 8px; white-space: pre-wrap; }
+.el-create { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.el-radio { display: inline-flex; gap: 6px; align-items: center; }
+.elec-none { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 8px 0; padding: 10px 12px; border: 1px dashed var(--line2); border-radius: 8px; color: var(--muted); }
+.cell-tools.always { display: inline-flex !important; }
 .results-bar { display: flex; gap: 8px; align-items: center; }
 .results-bar .spacer { flex: 1; }
 .results-scroll { overflow: auto; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 6px; }

@@ -276,6 +276,12 @@ class FabAPI:
             return out
         data.setdefault("devices", {})
         out["data"] = data
+        folder = deck.parent / "genius"       # each device's tests: genius/<device>.inp or the file it names
+        out["genius"] = {}
+        for name, spec in data["devices"].items():
+            named = spec.get("genius") if isinstance(spec, dict) and isinstance(spec.get("genius"), str) else None
+            file = named or f"{name}.inp"
+            out["genius"][name] = {"file": file, "exists": (folder / file).is_file(), "named": bool(named)}
         gds = device_specs.gds_path(path, data)
         out["gds"] = str(gds) if gds else None
         try:
@@ -363,6 +369,106 @@ class FabAPI:
         out = self._devices(deck)
         out["tree"] = self._tree(deck, _read(deck), design)
         return out
+
+    # ---- electrical tests: the devices' Genius files (genius_specs)
+
+    def _genius_context(self, b):
+        fab_doe, _ = _modules()
+        import genius_specs   # noqa: E402
+        deck = _deck(b.get("path"))
+        layout, devices, defaults = fab_doe.available_devices(deck)
+        if layout is None:
+            raise ValueError("This deck has no layout/devices.json: electrical tests belong to its devices.")
+        return genius_specs, deck, layout, devices, defaults
+
+    def h_fab_genius(self, q, b):
+        """Every 2D device of the deck's layout with its Genius file, the files' text (and digest),
+        their problems, contacts and physics, and the labels of each device's cut."""
+        genius_specs, deck, layout, devices, defaults = self._genius_context(b)
+        out = genius_specs.device_files(deck, _read(deck), layout, devices)
+        for item in out["files"].values():
+            item["base"] = _digest(item["text"])
+        design = b.get("design") or {}
+        out["chosen"] = list(design.get("devices") or defaults)
+        out["kinds"] = genius_specs.KINDS_FOR
+        out["titles"] = genius_specs.TITLES
+        out["vocabulary"] = genius_specs.vocabulary()
+        return out
+
+    def h_fab_genius_check(self, q, b):
+        """The parser's problems with an edited (unsaved) Genius file."""
+        _modules()
+        import genius_specs   # noqa: E402
+        return {"problems": genius_specs.check(_text(b.get("text")), str(b.get("file") or ""))}
+
+    def h_fab_genius_save(self, q, b):
+        """Write a Genius file of the deck's genius folder if it is still the one the page read (base,
+        empty for a new file); refused while the deck's wafers run."""
+        genius_specs, deck, layout, devices, _ = self._genius_context(b)
+        name = genius_specs.safe_name(str(b.get("file") or ""))
+        text = _text(b.get("text"))
+        path = deck.parent / "genius" / name
+        with _SAVE_LOCK:
+            if self._runner().busy_deck(deck):
+                raise ValueError("The wafers of this deck are running. Stop them before changing their tests.")
+            current = path.read_text(encoding="utf-8") if path.is_file() else ""
+            if (b.get("base") or "") != (_digest(current) if path.is_file() else ""):
+                raise ValueError(f"genius/{name} changed on disk since the page read it. Reload the electrical tests.")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_name(path.name + ".tmp")
+            temporary.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+            temporary.replace(path)
+        saved = path.read_text(encoding="utf-8")
+        return {"file": name, "base": _digest(saved), "problems": genius_specs.check(saved, name)}
+
+    def h_fab_genius_create(self, q, b):
+        """Give a device a Genius file: a starter file for its type (name) or an existing one (share)."""
+        genius_specs, deck, layout, devices, _ = self._genius_context(b)
+        device = str(b.get("device") or "")
+        if device not in devices:
+            raise ValueError(f"{device or 'That device'} is not a 2D device of {layout.name}.")
+        with _SAVE_LOCK:
+            if self._runner().busy_deck(deck):
+                raise ValueError("The wafers of this deck are running. Stop them first.")
+            name = genius_specs.create_file(deck, layout, device, name=b.get("name") or None,
+                                            share=b.get("share") or None, deck_text=_read(deck))
+        return {"file": name}
+
+    def h_fab_genius_form(self, q, b):
+        """The fields of a card form: what=test (kind, device_type, contacts), contact or physics (text)."""
+        _modules()
+        import genius_specs   # noqa: E402
+        what = str(b.get("what") or "")
+        if what == "test":
+            contacts = [str(c) for c in (b.get("contacts") or []) if isinstance(c, str)]
+            return genius_specs.test_form(str(b.get("kind") or ""), str(b.get("device_type") or "nmos"), contacts)
+        if what == "contact":
+            fields = [dict(f) for f in genius_specs.CONTACT_FORM]
+            labels = [str(x) for x in (b.get("labels") or []) if isinstance(x, str)]
+            for field in fields:
+                if field["name"] == "label":
+                    field["choices"] = [{"value": x, "label": x} for x in [*labels, "backside"]]
+                    field["free"] = True
+            return {"title": "Contact", "fields": fields}
+        if what == "physics":
+            return {"title": "Physics models", "fields": genius_specs.physics_form(
+                genius_specs.file_physics(_text(b.get("text") or "")))}
+        raise ValueError("Ask for what=test, contact or physics.")
+
+    def h_fab_genius_card(self, q, b):
+        """The card a form's values write (checked by the Genius file parser)."""
+        _modules()
+        import genius_specs   # noqa: E402
+        what = str(b.get("what") or "")
+        values = b.get("values") if isinstance(b.get("values"), dict) else {}
+        values = {str(k): str(v) for k, v in values.items() if isinstance(v, (str, int, float))}
+        if what == "test":
+            return {"card": genius_specs.test_card(str(b.get("kind") or ""), values)}
+        if what == "contact":
+            return {"card": genius_specs.contact_card(values)}
+        if what == "physics":
+            return {"card": genius_specs.physics_card(values)}
+        raise ValueError("Ask for what=test, contact or physics.")
 
     # ---- process wizards (process_cards: the same fields and cards as the Tk workbench's wizards)
 

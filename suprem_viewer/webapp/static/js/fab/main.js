@@ -12,6 +12,7 @@ import { openWizard } from "./wizard.js";
 import { openVariant } from "./variant.js";
 import { openNewProject, openDevices, openExamples } from "./project.js";
 import { watchAllRuns } from "./runs.js";
+import { showElectrical, electricalDirty } from "./electrical.js";
 
 const $ = (id) => document.getElementById(id);
 const WINDOW_ID = Math.random().toString(36).slice(2, 12);
@@ -35,6 +36,7 @@ const state = {
 };
 const deckDirty = () => state.path && state.text !== state.savedText;
 let cellEditor = null, editorHost = null, deckEditor = null, vocabulary = null;
+let results = null;                 // the last results table (fab/results)
 
 // the editor bundle (static/vendor/codemirror.js, built from editor-src) loads on first use
 let editorModule = null;
@@ -105,6 +107,7 @@ function renderRecipeNow() {
     editing: state.editing,
     editorHost,
     edit: editActions,
+    onElectrical: () => setView("electrical"),
   });
   layout();
 }
@@ -199,6 +202,7 @@ function unsavedWork() {
   if (deckDirty()) parts.push("the deck");
   if (state.editing && cellEditor && cellEditor.text() !== cellBody(state.editing)) parts.push("the cell being edited");
   if (dirty()) parts.push("the DOE design");
+  if (electricalDirty()) parts.push("the electrical tests");
   return parts;
 }
 
@@ -226,7 +230,9 @@ async function openDeck(path) {
     u.searchParams.set("deck", state.path);
     history.replaceState(null, "", u.pathname + u.search + u.hash);
     ensureOption(state.path);
+    results = null;
     renderAll();
+    if (state.view === "results" || state.view === "electrical") { const v = state.view; state.view = null; setView(v); }
     if (r.tree.run?.active) watchRun();
   } catch (e) {
     toast(e.message, "error", 7000);
@@ -567,9 +573,12 @@ async function setView(view) {
   state.view = view;
   document.body.classList.toggle("deck-mode", view === "deck");
   document.body.classList.toggle("results-mode", view === "results");
-  if (view === "results") {
+  document.body.classList.toggle("elec-mode", view === "electrical");
+  if (view === "results" || view === "electrical") {
     for (const b of document.querySelectorAll("#view-switch button")) b.classList.toggle("on", b.dataset.view === view);
-    return loadResults();
+    if (view === "results") return loadResults();
+    return showElectrical($("elec-pane"), { path: state.path, design: state.design, createEditor: editorLib,
+      onSaved: () => preview() });
   }
   for (const b of document.querySelectorAll("#view-switch button")) b.classList.toggle("on", b.dataset.view === view);
   if (view === "deck") {
@@ -594,7 +603,6 @@ function renderStatusOnly() {
 for (const b of document.querySelectorAll("#view-switch button")) b.addEventListener("click", () => setView(b.dataset.view));
 
 // ---- the results table (fab_results): one row per wafer, its choices and extracted values
-let results = null;
 async function loadResults() {
   if (!state.path) return;
   const pane = $("results-pane");

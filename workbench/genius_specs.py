@@ -1,0 +1,386 @@
+"""The electrical tests of a mask deck's devices, without Tk: what the Wafer Fab page edits.
+
+A device runs `genius/<device>.inp` or the file its devices.json entry names (device_deck). This module
+gives the page
+
+* the devices and their Genius files (device_files), and the GDS labels in each device's cut, which the
+  CONTACT cards name (cut_labels);
+* the forms of the `test` cards (TEST_FORMS: the fields and hints of the workbench's Electrical
+  wizard, biases in the device's own polarity) and the card a form's values write (test_card,
+  checked by device_deck's parser);
+* the forms of the CONTACT and physics cards and the cards they write;
+* a starter file for a device by its type (nmos, pmos, npn), with contacts on the labels of its cut;
+* creating that file and linking it (create_file).
+"""
+
+from __future__ import annotations
+
+from dataclasses import fields
+import json
+from pathlib import Path
+import re
+
+from contact_export import MOBILITY_MODELS, DeviceModels
+import device_deck
+
+SHORT = {short: kind for short, kind in device_deck.KINDS.items()}
+TITLES = {"transfer": "ID–VGS transfer (VT, gm, SS, DIBL, Idlin, Idsat, Ioff)",
+          "output": "ID–VDS output family", "bvdss": "BVDSS (drain breakdown)", "cv": "C–V (quasi-static)",
+          "gummel": "Gummel plot (IC, IB–VBE)", "icvce": "IC–VCE family (gain, Early voltage)"}
+PMOS_LIKE = {"pmos", "pnp", "pfet"}
+BIPOLAR = {"npn", "pnp"}
+
+
+def _f(name, label, hint="", default="", choices=None):
+    out = {"name": name, "label": label, "hint": hint, "default": default}
+    if choices:
+        out["choices"] = [{"value": c, "label": c} for c in choices]
+    return out
+
+
+# One form per test kind: field names are the measurement fields device_deck.test_card writes.
+# Voltages are for an n-type device; negate() gives a p-type device's.
+TEST_FORMS = {
+    "transfer": [
+        _f("drain_bias", "Fixed VDS (V)", "The linear-region drain bias: VT, gm, SS and Idlin.", "0.1"),
+        _f("start", "VGS start (V)", "", "0"),
+        _f("stop", "VGS stop (V)", "Usually the supply. Idlin is the current here at the fixed VDS.", "3.3"),
+        _f("sweep_step", "VGS step (V)", "", "0.05"),
+        _f("drain_bias_high", "High VDS (V)", "Optional. A second sweep at this VDS (the supply) gives DIBL, "
+           "Idsat (Ion) and Ioff.", "3.3"),
+        _f("criterion", "VT current criterion (A/µm)", "Optional. Constant-current VT; leave empty for the "
+           "linear extrapolation only.", "1e-7"),
+        _f("body_biases", "Body biases (V)", "Optional. One curve per VBS, for example 0, -1, -2 (start with 0).", ""),
+        _f("phi_b", "2φF for body effect (V)", "Optional. With body biases, gives γ.", ""),
+        _f("ramp_step", "Ramp step (V)", "Step of the bias ramps between sweeps.", "0.1"),
+    ],
+    "output": [
+        _f("levels", "Gate biases (V)", "Fixed VGS values, separated by commas.", "1, 2, 3.3"),
+        _f("stop", "VDS stop (V)", "The sweep starts at 0 V.", "3.3"),
+        _f("sweep_step", "VDS step (V)", "", "0.1"),
+        _f("ramp_step", "Ramp step (V)", "", "0.1"),
+    ],
+    "bvdss": [
+        _f("stop", "VDS stop (V)", "VGS is held at 0 V. Breakdown is where |ID| reaches the criterion.", "20"),
+        _f("sweep_step", "VDS step (V)", "", "0.1"),
+        _f("criterion", "Drain current criterion (A/µm)", "", "2.5e-4"),
+        _f("impact", "Impact ionization", "", "Existing model", ["Existing model", "Local", "Nonlocal"]),
+    ],
+    "cv": [
+        _f("start", "VG start (V)", "Accumulation end for an NMOS.", "-3"),
+        _f("stop", "VG stop (V)", "", "3"),
+        _f("sweep_step", "VG step (V)", "", "0.1"),
+        _f("x_center", "Charge window centre x (µm)", "Optional. Default: the middle of the gate oxide.", ""),
+        _f("half_width", "Charge window half-width (µm)", "", "0.2"),
+    ],
+    "gummel": [
+        _f("collector_bias", "Fixed VCE (V)", "", "2"),
+        _f("start", "VBE start (V)", "", "0"),
+        _f("stop", "VBE stop (V)", "Gives peak gain, the ideality factors and IS.", "0.9"),
+        _f("sweep_step", "VBE step (V)", "", "0.02"),
+    ],
+    "icvce": [
+        _f("levels", "Base currents (A/µm)", "One IC–VCE curve per base current.", "1e-6, 2e-6, 3e-6, 4e-6"),
+        _f("stop", "VCE stop (V)", "Gives the gain and the Early voltage.", "10"),
+        _f("sweep_step", "VCE step (V)", "", "0.1"),
+    ],
+}
+TERMINALS = {"transfer": ("drain", "gate", "source", "body"), "output": ("drain", "gate", "source"),
+             "bvdss": ("drain", "gate", "source"), "cv": ("gate", "body"),
+             "gummel": ("emitter", "base", "collector"), "icvce": ("emitter", "base", "collector")}
+VOLTAGES = {"drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases", "collector_bias"}
+KINDS_FOR = {"mos": ("transfer", "output", "bvdss", "cv"), "bipolar": ("gummel", "icvce")}
+
+
+def negate(value: str) -> str:
+    """A bias list in the other polarity: '0.1' -> '-0.1', '1, 2' -> '-1, -2', '' stays ''."""
+    def flip(item):
+        item = item.strip()
+        if not item or item in {"0", "0.0"}:
+            return item
+        return item[1:] if item.startswith("-") else "-" + item
+    return ", ".join(flip(item) for item in value.split(",")) if value.strip() else value
+
+
+def test_form(kind: str, device_type: str = "nmos", contacts: list[str] | None = None) -> dict:
+    """{kind, title, fields} of a test card, its biases in the device's polarity and its electrodes
+    defaulting to the file's contacts of the same name."""
+    if kind not in TEST_FORMS:
+        raise ValueError(f"Unknown test {kind!r}.")
+    p_type = device_type.casefold() in PMOS_LIKE
+    names = [c for c in (contacts or [])]
+    out = []
+    for name in TERMINALS[kind]:
+        match = next((c for c in names if c.casefold() == name), None) or next(
+            (c for c in names if name in c.casefold()), None)
+        default = "" if name == "body" and kind == "transfer" else (match or name)
+        hint = "Needed only for body biases." if name == "body" and kind == "transfer" else "A CONTACT ID of this file."
+        field = _f(name, f"{name.capitalize()} electrode", hint, default)
+        if names:
+            field["choices"] = [{"value": c, "label": c} for c in ([""] if name == "body" else []) + names]
+            field["free"] = True
+        out.append(field)
+    for field in TEST_FORMS[kind]:
+        field = dict(field)
+        if p_type and kind != "cv" and field["name"] in VOLTAGES:   # C-V sweeps both signs already
+            field["default"] = negate(field["default"])
+        out.append(field)
+    out.append(_f("prefix", "Output prefix", "Names its curve files; each test of a file needs its own.",
+                  device_deck.DEFAULTS[kind]["prefix"]))
+    return {"kind": kind, "title": TITLES[kind], "fields": out}
+
+
+def test_card(kind: str, values: dict) -> str:
+    """The `test` card of a form's values, checked by the parser."""
+    if kind not in TEST_FORMS:
+        raise ValueError(f"Unknown test {kind!r}.")
+    merged = {**device_deck.DEFAULTS[kind], **{k: str(v) for k, v in values.items() if v is not None}}
+    card = device_deck.test_card(SHORT[kind], merged)
+    for key in device_deck.REQUIRED[kind]:
+        if f"{key}=" not in card:
+            field = device_deck.KEYS[kind][key]
+            label = next((f["label"] for f in TEST_FORMS.get(kind, []) if f["name"] == field), key)
+            raise ValueError(f"Enter {label}.")
+    word, params = device_deck.tokens(card)
+    device_deck.test(params, 1)
+    return card
+
+
+# ---- CONTACT and physics cards
+
+CONTACT_FORM = [
+    _f("id", "Electrode name (ID)", "What the tests call it: drain, gate, source, body, ...", ""),
+    _f("type", "Type", "", "OhmicContact", ["OhmicContact", "GateContact"]),
+    _f("label", "On the GDS label", "The conductor under this label of the device's cut; backside: the wafer "
+       "backside; a+b wires several labels to one electrode.", ""),
+    _f("workfunction", "Gate work function (eV)", "Gate contacts: n+ poly 4.17, p+ poly 5.29, Al 4.1, Mo 4.6.", "4.17"),
+    _f("material", "Conductor", "Optional: the conductor under the label to contact.", "",
+       ["", "poly", "aluminum", "titanium", "tisi2", "molybdenum"]),
+]
+
+
+def contact_card(values: dict) -> str:
+    name = (values.get("id") or "").strip()
+    if not re.fullmatch(r"[\w.:-]+", name):
+        raise ValueError("Enter the electrode name (letters, digits, _ . : -): the tests call it by this ID.")
+    kind = values.get("type") or "OhmicContact"
+    words = [f"CONTACT Type={kind}", f"ID={name}"]
+    if kind == "GateContact":
+        words.append(f"WorkFunction={(values.get('workfunction') or '4.17').strip()}")
+    label = (values.get("label") or "").strip()
+    if label and label != name:
+        words.append(f"Label={label}")
+    if (values.get("material") or "").strip():
+        words.append(f"Material={values['material'].strip()}")
+    card = " ".join(words)
+    device_deck.contact(device_deck.tokens(card)[1], 1)
+    return card
+
+
+def physics_form(current: dict | None = None) -> list[dict]:
+    current = current or {}
+    defaults = DeviceModels()
+    hints = {"mobility": "IALM: the calibrated inversion-layer model of these examples.",
+             "qf": "Fixed charge on every Si/insulator interface (cm⁻²).",
+             "vandort": "van Dort quantum correction in the inversion layer (raises |VT| about 0.1 V at 10 nm oxide).",
+             "contact_res": "Lumped resistance of each source/drain contact (Ω·µm).",
+             "dit": "Interface traps (cm⁻² eV⁻¹, uniform over the gap).",
+             "fermi": "Fermi-Dirac statistics.", "poly_depletion": "Poly gate as a doped semiconductor.",
+             "poly_active_max": "Cap on the active poly doping (cm⁻³; 0 = none).", "damping": "Potential damping."}
+    out = []
+    for item in fields(DeviceModels):
+        value = current.get(item.name, getattr(defaults, item.name))
+        if item.name == "mobility":
+            out.append(_f("mobility", "Mobility", hints["mobility"], value, list(MOBILITY_MODELS)))
+        elif isinstance(getattr(defaults, item.name), bool):
+            out.append(_f(item.name, item.name.replace("_", " "), hints.get(item.name, ""),
+                          "on" if value else "off", ["on", "off"]))
+        else:
+            out.append(_f(item.name, item.name.replace("_", " "), hints.get(item.name, ""), f"{value:g}".replace("e+", "e")))
+    return out
+
+
+def physics_card(values: dict) -> str:
+    defaults = DeviceModels()
+    words = ["physics"]
+    for item in fields(DeviceModels):
+        value = str(values.get(item.name, "")).strip()
+        if not value:
+            continue
+        default = getattr(defaults, item.name)
+        if item.name == "mobility":
+            if value != default:
+                words.append(f"mobility={'default' if value == 'Genius default' else value}")
+        elif isinstance(default, bool):
+            if (value == "on") != default:
+                words.append(f"{item.name}={value}")
+        elif float(value) != default:
+            words.append(f"{item.name}={value}")
+    card = " ".join(words)
+    device_deck.physics(device_deck.tokens(card)[1], 1)
+    return card
+
+
+def file_physics(text: str) -> dict:
+    """The physics card's values of a file (for the form)."""
+    for raw in text.splitlines():
+        card = device_deck.COMMENT.sub(lambda m: m[1] or "", raw).strip()
+        if card.casefold().startswith("physics"):
+            try:
+                return device_deck.physics(device_deck.tokens(card)[1], 1).to_dict()
+            except ValueError:
+                return {}
+    return {}
+
+
+def file_contacts(text: str) -> list[str]:
+    return re.findall(r"^\s*CONTACT\b[^#\n]*?\bID\s*=\s*([\w.:-]+)", text, re.I | re.M)
+
+
+# ---- devices, files and labels
+
+def device_type(entry: dict) -> str:
+    return str(entry.get("type") or ("pmos" if "pmos" in str(entry.get("cell", "")).casefold() else "nmos"))
+
+
+def cut_labels(deck_text: str, layout: Path, device: str) -> list[str]:
+    """The GDS labels in a device's cut (what CONTACT Label= names), or [] without a readable cut."""
+    from runner import maskdeck     # runner puts suprem4/tools on the path
+    try:
+        layers = maskdeck.parse_layers(deck_text)
+        cut = maskdeck.load_layout(Path(layout), device, {n: layer.gds for n, layer in layers.items()})
+    except (ImportError, OSError, ValueError, KeyError):
+        return []
+    return sorted(cut.labels)
+
+
+def device_files(deck: Path, deck_text: str, layout: Path, devices: list[str]) -> dict:
+    """{devices: [{device, type, file, exists, labels}], files: {file: {text, users, problems}}}."""
+    data = json.loads(Path(layout).read_text(encoding="utf-8"))
+    folder = Path(deck).parent / device_deck.FOLDER
+    out, files = [], {}
+    for device in devices:
+        entry = data.get("devices", {}).get(device) or {}
+        named = entry.get("genius") if isinstance(entry.get("genius"), str) else None
+        name = named or f"{device}.inp"
+        path = folder / name
+        out.append({"device": device, "type": device_type(entry), "file": name, "named": bool(named),
+                    "exists": path.is_file(), "labels": cut_labels(deck_text, layout, device)})
+        if path.is_file():
+            item = files.setdefault(name, {"text": path.read_text(encoding="utf-8"), "users": [], "problems": []})
+            item["users"].append(device)
+    for name, item in files.items():
+        item["problems"] = check(item["text"], name)
+        item["contacts"] = file_contacts(item["text"])
+        item["physics"] = file_physics(item["text"])
+    return {"devices": out, "files": files, "folder": str(folder)}
+
+
+def check(text: str, name: str = "") -> list[str]:
+    """What the parser says about a Genius file (its {{factor}} defaults filled in)."""
+    from runner import factors, render_deck
+    try:
+        device_deck.parse(render_deck(text, factors(text)), name)
+    except (ValueError, KeyError) as error:
+        return [str(error)]
+    return []
+
+
+def starter(device: str, kind: str, labels: list[str]) -> str:
+    """A starter Genius file for a device of type `kind` with contacts on its cut's labels."""
+    kind = kind.casefold()
+    p_type = kind in PMOS_LIKE
+    lower = {label.casefold(): label for label in labels}
+
+    def on(name):
+        label = lower.get(name) or next((v for k, v in lower.items() if name in k), None)
+        return f" Label={label}" if label and label != name else ("" if label else "  # no label named " + name)
+
+    if kind in BIPOLAR:
+        sign = "-" if kind == "pnp" else ""
+        return "\n".join([
+            f"# Genius tests of {device} ({kind.upper()}): run on its final process structure.",
+            "# CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's cut.",
+            "physics mobility=default",
+            "",
+            "CONTACT Type=OhmicContact ID=emitter" + on("emitter"),
+            "CONTACT Type=OhmicContact ID=base" + on("base"),
+            "CONTACT Type=OhmicContact ID=collector" + on("collector"),
+            "",
+            f"test gummel vce={sign}2 vbe.stop={sign}0.9",
+            f"test icvce ib={sign}1e-6,{sign}2e-6,{sign}3e-6 vce.stop={sign}10",
+            ""])
+    sign = "-" if p_type else ""
+    work = "5.29" if p_type else "4.17"
+    body = "" if "body" in lower else " Label=backside"
+    return "\n".join([
+        f"# Genius tests of {device} ({kind.upper()}): run on its final process structure.",
+        "# CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's cut",
+        "# (Label=backside: the wafer backside). Biases are in this device's own polarity.",
+        f"# Gate work function: {'p+ poly 5.29 eV (n+ poly: 4.17)' if p_type else 'n+ poly 4.17 eV (p+ poly: 5.29)'}.",
+        "physics mobility=IALM qf=1e10 vandort=on",
+        "",
+        "CONTACT Type=OhmicContact ID=body" + (body or on("body")),
+        "CONTACT Type=OhmicContact ID=drain" + on("drain"),
+        f"CONTACT Type=GateContact  ID=gate WorkFunction={work}" + on("gate"),
+        "CONTACT Type=OhmicContact ID=source" + on("source"),
+        "",
+        "# VT, gm, SS and Idlin at the low VDS; DIBL, Idsat and Ioff at the high VDS",
+        f"test transfer vds={sign}0.1 vds.high={sign}3.3 vgs.stop={sign}3.3 criterion=1e-7",
+        f"test output vgs={sign}1,{sign}2,{sign}3.3 vds.stop={sign}3.3",
+        ""])
+
+
+def safe_name(name: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.inp", name or ""):
+        raise ValueError("Name the file like nmos.inp (letters, digits, _ . -).")
+    return name
+
+
+def create_file(deck: Path, layout: Path, device: str, *, name: str | None = None, share: str | None = None,
+                deck_text: str = "") -> str:
+    """Give a device a Genius file: a new starter file (name, default <device>.inp) or an existing file
+    of the genius folder to share (share). devices.json names the file when it is not <device>.inp.
+    Returns the file name."""
+    data = json.loads(Path(layout).read_text(encoding="utf-8"))
+    entry = data.get("devices", {}).get(device)
+    if entry is None:
+        raise ValueError(f"{Path(layout).name} has no device {device}.")
+    folder = Path(deck).parent / device_deck.FOLDER
+    if share:
+        name = safe_name(share)
+        if not (folder / name).is_file():
+            raise ValueError(f"{device_deck.FOLDER}/{name} does not exist.")
+    else:
+        name = safe_name(name or f"{device}.inp")
+        path = folder / name
+        if path.exists():
+            raise ValueError(f"{device_deck.FOLDER}/{name} exists already: share it instead, or choose another name.")
+        folder.mkdir(parents=True, exist_ok=True)
+        path.write_text(starter(device, device_type(entry), cut_labels(deck_text, layout, device)), encoding="utf-8")
+    if name == f"{device}.inp":            # found by its name: devices.json need not name it
+        if "genius" not in entry:
+            return name
+        entry.pop("genius")
+    else:
+        entry["genius"] = name
+    Path(layout).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return name
+
+
+def vocabulary() -> dict:
+    """Completion of the page's Genius editor: the workbench cards and their keywords."""
+    tests = [{"name": kind, "detail": "test kind"} for kind in device_deck.KINDS]
+    seen = set()
+    for keys in device_deck.KEYS.values():
+        for key in keys:
+            if key not in seen:
+                seen.add(key)
+                tests.append({"name": key, "detail": ""})
+    return {
+        "physics": [{"name": item.name, "detail": ""} for item in fields(DeviceModels)],
+        "contact": [{"name": n, "detail": d} for n, d in (("Type", "GateContact | OhmicContact"), ("ID", "electrode"),
+                    ("WorkFunction", "eV"), ("Label", "GDS label | backside | a+b"), ("Material", "conductor"))],
+        "test": tests,
+        "method": [{"name": n, "detail": ""} for n in ("Type", "NS", "LS", "MaxIteration")],
+    }
