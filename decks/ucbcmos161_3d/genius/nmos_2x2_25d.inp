@@ -1,0 +1,14 @@
+# Genius tests of the 2.5D NMOS 2x2 (nmos_2x2_25d): run by the Wafer Fab on the joined mesh of its
+# cuts (2.5D assembly: the base cut nmos_2x2_xy extruded across the width, shaped by the width cuts
+# nmos_2x2_zy and nmos_2x2_sd_zy). Contacts come from the base cut's GDS labels as in 2D; the gate
+# sits on the poly (poly_depletion=on), which the joined mesh needs. The mesh is half the device
+# (Z = 0 is the middle of the channel): the Results table gives currents per um of width.
+
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=198
+
+CONTACT Type=OhmicContact ID=source
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=GateContact  ID=gate WorkFunction=4.17
+CONTACT Type=OhmicContact ID=body Label=backside
+
+test transfer vds=0.05 vgs.stop=3.3 criterion=5e-8 vgs.step=0.05 ramp=0.1

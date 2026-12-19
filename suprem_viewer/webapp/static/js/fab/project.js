@@ -95,7 +95,10 @@ export async function openExamples({ onOpen }) {
 // ---- Devices: a GDS cell and a straight cut per device (layout/devices.json)
 
 const MASK_COLOURS = ["#38bdf8", "#f59e0b", "#a78bfa", "#4ade80", "#f87171", "#2dd4bf", "#f472b6", "#a3e635", "#fb923c", "#94a3b8"];
-// a device is a 2D cut (a line across the cell: SUPREM-IV) or a 3D window (a rectangle: process3d)
+// a device is a 2D cut (a line across the cell: SUPREM-IV), a 3D window (a rectangle: process3d), or
+// 2.5D: 2D cuts joined into one 3D device (a base cut along the channel, width cuts across it: fab_25d)
+const JOIN_FIELDS = [["name", "Device name"], ["kind", "Simulated as"], ["base", "Base cut (along the channel)"],
+  ["cuts", "Width cuts (across it)"], ["cell", "GDS cell"], ["description", "Description"]];
 const FIELDS = [["name", "Device name"], ["kind", "Simulated as"], ["cell", "GDS cell"],
   ["x0", { cut: "Cut start X (µm)", window: "Window corner X (µm)" }], ["y0", { cut: "Cut start Y (µm)", window: "Window corner Y (µm)" }],
   ["x1", { cut: "Cut end X (µm)", window: "Opposite corner X (µm)" }], ["y1", { cut: "Cut end Y (µm)", window: "Opposite corner Y (µm)" }],
@@ -103,6 +106,10 @@ const FIELDS = [["name", "Device name"], ["kind", "Simulated as"], ["cell", "GDS
 
 function formValues(name, spec) {
   spec = spec || {};
+  if (joined(spec)) {
+    return { name: name || "", kind: "join", cell: spec.cell || "", base: spec.join.base || "", cuts: [...(spec.join.cuts || [])],
+      description: spec.description || "", x0: 0, y0: 0, x1: 1, y1: 0, origin: 0 };
+  }
   const kind = window3d(spec) ? "window" : "cut";
   const cut = (kind === "window" ? spec.window : spec.cut) || [[0, 0], [1, 0]];
   return { name: name || "", kind, cell: spec.cell || "", x0: cut[0][0], y0: cut[0][1], x1: cut[1][0], y1: cut[1][1],
@@ -111,6 +118,8 @@ function formValues(name, spec) {
 
 // a device for process3d: a 3D layout window and no 2D cut (shown, not edited here)
 const window3d = (spec) => spec && !spec.cut && !!spec.window;
+const joined = (spec) => spec && !spec.cut && !spec.window && !!spec.join;
+const cut2d = (spec) => spec && !!spec.cut;
 
 /** Devices of a mask deck. onSaved(answer) gets the server's answer (with the deck's new tree). */
 export async function openDevices({ path, design, onSaved }) {
@@ -160,9 +169,11 @@ export async function openDevices({ path, design, onSaved }) {
     const devs = Object.entries(st.data?.devices || {});
     list.replaceChildren(...[
       ...devs.map(([n, spec]) => h("div", { class: "dv-row" + (st.sel === n ? " on" : ""), onclick: () => select(n) },
-          h("b", {}, n, window3d(spec) ? h("span", { class: "dim3", title: "Simulated in 3D (process3d) on this window" }, " 3D") : null),
+          h("b", {}, n, window3d(spec) ? h("span", { class: "dim3", title: "Simulated in 3D (process3d) on this window" }, " 3D")
+            : joined(spec) ? h("span", { class: "dim3", title: "2.5D: its 2D cuts joined into one 3D device before the tests" }, " 2.5D") : null),
           h("span", { class: "muted" }, spec.cell || "(top cell)"),
           h("span", { class: "muted small" }, window3d(spec) ? `window (${spec.window[0]}) – (${spec.window[1]})`
+            : joined(spec) ? `joins ${spec.join.base} + ${(spec.join.cuts || []).join(", ")}`
             : spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""),
           geniusNote(n))),
       devs.length ? null : h("div", { class: "muted pad" }, "No devices yet."),
@@ -191,15 +202,45 @@ export async function openDevices({ path, design, onSaved }) {
       openings.textContent = "";
       return;
     }
-    const kind = st.values.kind === "window" ? "window" : "cut";
-    const inputs = FIELDS.filter(([, label]) => typeof label === "string" || label[kind]).map(([k, label]) => {
+    const kind = ["window", "join"].includes(st.values.kind) ? st.values.kind : "cut";
+    const fields = kind === "join" ? JOIN_FIELDS : FIELDS;
+    const inputs = fields.filter(([, label]) => typeof label === "string" || label[kind]).map(([k, label]) => {
       label = typeof label === "string" ? label : label[kind];
       let el;
       if (k === "kind") {
-        el = h("select", { title: "2D: SUPREM-IV on the cross-section under a line. 3D: process3d on the volume under a rectangle." },
-          h("option", { value: "cut" }, "2D cut (a line)"), h("option", { value: "window" }, "3D window (a rectangle)"));
+        el = h("select", { title: "2D: SUPREM-IV on the cross-section under a line. 3D: process3d on the volume under a rectangle. "
+            + "2.5D: 2D cuts of the cell joined into one 3D device before the tests." },
+          h("option", { value: "cut" }, "2D cut (a line)"), h("option", { value: "window" }, "3D window (a rectangle)"),
+          h("option", { value: "join" }, "2.5D (joined 2D cuts)"));
         el.value = kind;
-        el.addEventListener("change", () => { st.values.kind = el.value; renderForm(); check(); });
+        el.addEventListener("change", () => {
+          st.values.kind = el.value;
+          if (el.value === "join") { st.values.base = st.values.base || ""; st.values.cuts = st.values.cuts || []; }
+          renderForm(); check();
+        });
+      } else if (k === "base") {
+        const bases = otherCuts();
+        el = h("select", { title: "The 2D cut along the channel (source, gate, drain): extruded across the width; it gives the contacts" },
+          h("option", { value: "" }, "(pick the cut along the channel)"), bases.map((n) => h("option", { value: n }, n)));
+        el.value = st.values.base || "";
+        el.addEventListener("change", () => {
+          st.values.base = el.value;
+          st.values.cuts = (st.values.cuts || []).filter((c) => c !== el.value);
+          st.values.cell = st.data.devices[el.value]?.cell || st.values.cell;
+          renderForm(); check();
+        });
+      } else if (k === "cuts") {
+        const base = st.data.devices[st.values.base];
+        const choices = otherCuts().filter((n) => n !== st.values.base && (!base || st.data.devices[n].cell === base.cell));
+        el = h("div", { class: "dv-cuts" }, choices.length ? choices.map((n) => {
+          const box = h("input", { type: "checkbox" });
+          box.checked = (st.values.cuts || []).includes(n);
+          box.addEventListener("change", () => {
+            st.values.cuts = box.checked ? [...new Set([...(st.values.cuts || []), n])] : st.values.cuts.filter((c) => c !== n);
+            drawCut(); check();
+          });
+          return h("label", { class: "dv-cut", title: st.data.devices[n].description || "" }, box, " " + n);
+        }) : h("span", { class: "muted small" }, "No other 2D cuts of this cell yet: drag one across the base cut on the picture."));
       } else if (k === "cell" && info.cells.length) {
         el = h("select", {}, h("option", { value: "" }, "(top cell)"), info.cells.map((c) => h("option", { value: c }, c)));
         el.value = st.values.cell || "";
@@ -209,6 +250,7 @@ export async function openDevices({ path, design, onSaved }) {
         el.value = st.values[k];
         el.addEventListener("input", () => { st.values[k] = el.value; if (k.match(/^[xy][01]$/)) drawCut(); check(); });
       }
+      if (k === "cell" && kind === "join") { el.disabled = true; el.title = "The base cut's cell"; }
       el.dataset.k = k;
       return [h("label", {}, label), el];
     });
@@ -224,6 +266,9 @@ export async function openDevices({ path, design, onSaved }) {
     form.replaceChildren(h("div", { class: "pj-form dv-fields" }, inputs.flat()), h("div", { class: "dv-apply" }, notice, apply));
     drawPicture();
   }
+
+  // the 2D cuts a 2.5D device can join (not itself)
+  const otherCuts = () => Object.entries(st.data?.devices || {}).filter(([n, spec]) => cut2d(spec) && n !== st.sel).map(([n]) => n);
 
   const check = async (now = false) => {
     if (!st.values || !st.data) return null;
@@ -271,14 +316,37 @@ export async function openDevices({ path, design, onSaved }) {
     const legend = p.layers.map((l, i) => `<span style="color:${MASK_COLOURS[i % MASK_COLOURS.length]}">■</span> ${l.mask}`).join("  ");
     svg.replaceChildren(g);
     legendEl.innerHTML = legend + (p.truncated ? "  (some polygons not drawn)" : "")
-      + (st.values?.kind === "window" ? "  · drag a rectangle: the 3D window" : "  · drag to draw the cut (Shift: any angle)");
+      + (st.values?.kind === "window" ? "  · drag a rectangle: the 3D window"
+        : st.values?.kind === "join" ? "  · <b style=\"color:#f43f5e\">base cut</b>, <b style=\"color:#facc15\">width cuts</b>; drag across the base cut to add a width cut"
+        : "  · drag to draw the cut (Shift: any angle)");
     drawCut();
   }
   const legendEl = h("div", { class: "muted small dv-legend" });
 
   function drawCut() {
-    svg.querySelector(".cut")?.remove();
+    svg.querySelectorAll(".cut").forEach((el) => el.remove());
     if (!st.values) return;
+    if (st.values.kind === "join") {      // the base cut and the width cuts it joins
+      const lines = [[st.values.base, "base"], ...(st.values.cuts || []).map((c) => [c, "wcut"])];
+      for (const [n, cls] of lines) {
+        const c = st.data.devices[n]?.cut;
+        if (!c) continue;
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.classList.add("cut", cls);
+        line.setAttribute("x1", c[0][0]); line.setAttribute("y1", -c[0][1]); line.setAttribute("x2", c[1][0]); line.setAttribute("y2", -c[1][1]);
+        line.setAttribute("vector-effect", "non-scaling-stroke");
+        line.append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "title"), { textContent: n }));
+        svg.append(line);
+      }
+      if (drag && drag.to) {
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.classList.add("cut", "wcut", "new");
+        line.setAttribute("x1", drag[0]); line.setAttribute("y1", -drag[1]); line.setAttribute("x2", drag.to[0]); line.setAttribute("y2", -drag.to[1]);
+        line.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.append(line);
+      }
+      return;
+    }
     const v = ["x0", "y0", "x1", "y1"].map((k) => Number(st.values[k]));
     if (v.some((n) => !Number.isFinite(n))) return;
     if (st.values.kind === "window") {
@@ -313,6 +381,18 @@ export async function openDevices({ path, design, onSaved }) {
   svg.addEventListener("pointermove", (e) => {
     if (!drag) return;
     let [x, y] = toLayout(e);
+    if (st.values.kind === "join") {        // a new width cut: at right angles to the base cut
+      const b = st.data.devices[st.values.base]?.cut;
+      if (b) {
+        const len = Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]) || 1;
+        const n = [-(b[1][1] - b[0][1]) / len, (b[1][0] - b[0][0]) / len];
+        const t = (x - drag[0]) * n[0] + (y - drag[1]) * n[1];
+        x = drag[0] + t * n[0]; y = drag[1] + t * n[1];
+      }
+      drag.to = [round(x), round(y)];
+      drawCut();
+      return;
+    }
     if (!e.shiftKey && st.values.kind !== "window") {   // straight cuts by default; a window is any rectangle
       if (Math.abs(x - drag[0]) >= Math.abs(y - drag[1])) y = drag[1]; else x = drag[0];
     }
@@ -320,7 +400,25 @@ export async function openDevices({ path, design, onSaved }) {
     for (const k of ["x0", "y0", "x1", "y1"]) { const el = form.querySelector(`[data-k=${k}]`); if (el) el.value = st.values[k]; }
     drawCut();
   });
-  svg.addEventListener("pointerup", () => { if (drag) { drag = null; check(); } });
+  svg.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (st.values.kind === "join") {
+      if (!d.to || Math.hypot(d.to[0] - d[0], d.to[1] - d[1]) < 1e-3) { drawCut(); return; }
+      const stem = (st.values.name || st.values.base || "device") + "_w";
+      let i = 1;
+      while (st.data.devices[stem + i]) i += 1;
+      const base = st.data.devices[st.values.base] || {};
+      st.data.devices[stem + i] = { cell: base.cell || st.values.cell, cut: [[round(d[0]), round(d[1])], d.to],
+        ...(base.type ? { type: base.type } : {}), description: `Width cut of ${st.values.name || "a 2.5D device"}` };
+      st.values.cuts = [...(st.values.cuts || []), stem + i];
+      renderAll();
+      check();
+      return;
+    }
+    check();
+  });
 
   function renderAll() { renderHead(); renderList(); renderForm(); }
 

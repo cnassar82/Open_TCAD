@@ -71,17 +71,25 @@ def node_key(parent_key: str, rendered: str, genius: str | None = None) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
-def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, values_of) -> None:
+def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, values_of, *,
+              parents: dict | None = None, skip=()) -> None:
     """Add the electrical row to a built tree (fab_doe.build_tree): one node per wafer whose device
     has a Genius file, below the wafer's last process node. computed: [(wafer, keys, sigs)] in
-    wafer order; values_of(wafer) -> the wafer's factor values with its device."""
-    rows = len(result["flow"]["cells"])
+    wafer order; values_of(wafer) -> the wafer's factor values with its device. parents: {wafer
+    number: (key, dim, simulated width)} of wafers whose tests hang below another node (a 2.5D wafer's assembly,
+    fab_25d); skip: wafer numbers without tests (the width cuts that only feed an assembly)."""
+    parents = parents or {}
+    rows = len(result["flow"]["cells"]) + (1 if result.get("assembly") else 0)
     files: dict[str, str] = {}
     nodes: dict[str, dict] = {}
     genius = None
     for number, (wafer, keys, _) in enumerate(computed, start=1):
+        if number in skip:
+            continue
         values = values_of(wafer)
         device = values.get("device")
+        if device in result.get("devices_25d", ()) and number not in parents:
+            continue                       # its assembly could not be planned (the problems say why)
         try:
             path = genius_file(deck, layout, device)
         except ValueError as error:      # devices.json names a file that is not there
@@ -105,15 +113,18 @@ def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, val
             except ValueError as error:
                 result["problems"].append(str(error))
                 continue
-        key = node_key(keys[-1], text if mesh is None else text + "\n#3d-mesh " + json.dumps(mesh, sort_keys=True), genius)
+        above, dim, simulated = parents.get(number, (keys[-1], 3 if in_3d else 2, None))
+        key = node_key(above, text if mesh is None else text + "\n#3d-mesh " + json.dumps(mesh, sort_keys=True), genius)
         files[device] = str(path.relative_to(Path(deck).parent)) if path.is_relative_to(Path(deck).parent) else str(path)
         node = nodes.get(key)
         if node is None:
             node = nodes[key] = {"id": key[:16], "key": key, "row": rows, "cell": ROW_ID, "kind": ROW_ID,
-                                 "parent": keys[-1][:16], "wafers": [], "passthrough": False,
+                                 "parent": above[:16], "wafers": [], "passthrough": False,
                                  "status": "pending", "device": device, "genius": files[device]}
-            if in_3d:
-                node["dim"] = 3
+            if dim != 2:
+                node["dim"] = dim
+            if simulated:
+                node["width_um"] = simulated   # the width the mesh models (Results: currents per µm)
         node["wafers"].append(number)
     if not nodes:
         return

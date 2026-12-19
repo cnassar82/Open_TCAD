@@ -15,7 +15,8 @@ import re
 from runner import DEVICES_FILE, NUMBER, find_devices_file, maskdeck
 
 DEVICE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
-SPEC_KEYS = {"cell", "cut", "window", "origin", "description"}
+SPEC_KEYS = {"cell", "cut", "window", "join", "origin", "description"}
+KINDS = {"cut": "a 2D cut", "window": "a 3D window", "join": "2.5D (joined cuts)"}
 
 
 def is_window(spec) -> bool:
@@ -29,12 +30,14 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     on the rectangle with those corners (process3d). Keys of the old entry that the form does not
     edit are kept. ValueError says what is wrong."""
     kind = str(values.get("kind") or "cut").strip()
+    if kind == "join":
+        return join_entry(values, old)
     values = {key: str(values.get(key, "")).strip() for key in
               ("name", "cell", "x0", "y0", "x1", "y1", "origin", "description")}
     if not DEVICE_NAME.fullmatch(values["name"]):
         raise ValueError("Use a device name of letters, digits, '_', '.' or '-'.")
-    if kind not in {"cut", "window"}:
-        raise ValueError("A device is a 2D cut or a 3D window.")
+    if kind not in KINDS:
+        raise ValueError("A device is a 2D cut, a 3D window or 2.5D (joined cuts).")
     values["origin"] = values["origin"] or "0"
     numbers = ("x0", "y0", "x1", "y1", "origin")
     if any(not re.fullmatch(NUMBER, values[key]) for key in numbers):
@@ -56,6 +59,37 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     return values["name"], entry
 
 
+def join_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
+    """(name, entry) of a 2.5D device (fab_25d) from form values {name, cell, base, cuts, description}:
+    cuts is a list of device names (or a comma separated text). The cuts themselves are checked
+    against the other devices by check_join."""
+    name = str(values.get("name", "")).strip()
+    if not DEVICE_NAME.fullmatch(name):
+        raise ValueError("Use a device name of letters, digits, '_', '.' or '-'.")
+    base = str(values.get("base") or "").strip()
+    cuts = values.get("cuts") or []
+    if isinstance(cuts, str):
+        cuts = [c.strip() for c in cuts.split(",")]
+    cuts = [str(c).strip() for c in cuts if str(c).strip()]
+    if not base:
+        raise ValueError("Pick the base cut: the 2D cut along the channel (source, gate, drain).")
+    if not cuts:
+        raise ValueError("Pick at least one width cut: a 2D cut across the base cut.")
+    entry = {key: value for key, value in (old or {}).items() if key not in SPEC_KEYS}
+    entry.update(cell=str(values.get("cell") or "").strip(), join={"base": base, "cuts": cuts})
+    description = str(values.get("description") or "").strip()
+    if description:
+        entry["description"] = description
+    return name, entry
+
+
+def check_join(data: dict, name: str) -> None:
+    import fab_25d
+    devices = data.get("devices") or {}
+    fab_25d.check_join(devices, name, devices[name])
+    fab_25d.check_extrude(devices[name].get("extrude") or {}, name)
+
+
 def set_device(data: dict, old_name: str | None, name: str, entry: dict) -> dict:
     """The devices data with a device added (old_name None) or replaced and maybe renamed, in place
     of the old one. A name that another device has is refused."""
@@ -67,11 +101,24 @@ def set_device(data: dict, old_name: str | None, name: str, entry: dict) -> dict
     out = {(name if key == old_name else key): (entry if key == old_name else item) for key, item in devices.items()}
     if old_name is None:
         out[name] = entry
-    return {**data, "devices": out}
+    if old_name is not None and name != old_name:      # a renamed cut keeps its place in the 2.5D devices
+        for key, item in out.items():
+            join = item.get("join") if isinstance(item, dict) else None
+            if isinstance(join, dict) and old_name in [join.get("base"), *(join.get("cuts") or [])]:
+                out[key] = {**item, "join": {"base": name if join.get("base") == old_name else join.get("base"),
+                                             "cuts": [name if c == old_name else c for c in join.get("cuts") or []]}}
+    new = {**data, "devices": out}
+    if isinstance(entry, dict) and "join" in entry:
+        check_join(new, name)
+    return new
 
 
 def form_values(name: str | None, spec: dict | None) -> dict:
     spec = spec or {}
+    if isinstance(spec.get("join"), dict) and "cut" not in spec and "window" not in spec:
+        return {"name": name or "", "kind": "join", "cell": spec.get("cell", ""), "base": spec["join"].get("base", ""),
+                "cuts": list(spec["join"].get("cuts") or []), "description": spec.get("description", ""),
+                "x0": 0, "y0": 0, "x1": 1, "y1": 0, "origin": 0}
     window = is_window(spec)
     cut = spec.get("window") if window else spec.get("cut") or [[0, 0], [1, 0]]
     return {"name": name or "", "kind": "window" if window else "cut", "cell": spec.get("cell", ""),
@@ -89,7 +136,11 @@ def check_devices(data: dict) -> dict:
             raise ValueError(f"Device {name} is not an object.")
         device_entry(form_values(name, spec), spec)      # checked as the form checks it; kept as written
         out[name] = spec
-    return {**data, "devices": out}
+    data = {**data, "devices": out}
+    for name, spec in out.items():
+        if "join" in spec and "cut" not in spec and "window" not in spec:
+            check_join(data, name)
+    return data
 
 
 def save(path: Path, data: dict) -> None:
@@ -145,8 +196,18 @@ def preview_lines(devices_file: Path, data: dict, names: list[str], layers: dict
         lines.append("The deck has no `mask name=... gds=...` cards.")
     layer_map = {n: layer.gds for n, layer in layers.items()}
     for name in names[:4]:
-        if is_window((data.get("devices") or {}).get(name)):
+        spec = (data.get("devices") or {}).get(name)
+        if is_window(spec):
             lines += window_lines(devices_file, data, name, layer_map)
+            continue
+        if isinstance(spec, dict) and "join" in spec and "cut" not in spec:
+            import fab_25d
+            try:
+                lines += fab_25d.plan_lines(fab_25d.plan_join(devices_file, data, name, layer_map), name)
+            except ImportError:
+                lines.append("Install gdstk to read GDS layouts (see workbench/README.md).")
+            except (OSError, ValueError, KeyError) as error:
+                lines += [f"{name}: {error}", ""]
             continue
         try:
             cut = maskdeck.layout_of(devices_file, data, name, layer_map)

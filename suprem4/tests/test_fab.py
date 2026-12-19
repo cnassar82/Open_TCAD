@@ -858,6 +858,319 @@ def test_3d_electrical_parts():
         assert again[0]["key"] != nodes[0]["key"]
 
 
+DECK_25D = """#%% cell id=start title="Wafer"
+mask name=ACTIVE gds=1/0
+mask name=POLY gds=2/0
+mask name=CONTACT gds=3/0
+line y loc=0 spac=0.02
+line y loc=1 spac=0.2
+initialize boron=1e15
+#%% cell id=gate title="Gate"
+implant boron dose={{dose=1e12}} energy=20
+deposit poly thick=0.2
+etch poly mask=POLY invert
+"""
+
+
+def _project_25d(folder: Path, **cuts) -> Path:
+    """A transistor cell: active 2..8 x -1..1, a poly gate 4.5..5.5 running out over the field to
+    y = 2.5, contact holes at 2.5..3.5 and 6.5..7.5 (y -0.5..0.5). The base cut runs along y = 0;
+    the width cuts cross it at x = 5 (gate) and x = 3 (S/D, through a contact)."""
+    import gdstk
+    (folder / "layout").mkdir(parents=True)
+    library = gdstk.Library(unit=1e-6)
+    cell = library.new_cell("FET")
+    cell.add(gdstk.rectangle((2, -1), (8, 1), layer=1))
+    cell.add(gdstk.rectangle((4.5, -2.5), (5.5, 2.5), layer=2))
+    cell.add(gdstk.rectangle((2.5, -0.5), (3.5, 0.5), layer=3), gdstk.rectangle((6.5, -0.5), (7.5, 0.5), layer=3))
+    library.write_gds(folder / "layout" / "f.gds")
+    devices = {"base": {"cell": "FET", "cut": [[0, 0], [10, 0]]},
+               "gate_w": {"cell": "FET", "cut": cuts.get("gate", [[5, 0], [5, 2.4]])},
+               "sd_w": {"cell": "FET", "cut": cuts.get("sd", [[3, 0], [3, 2.4]])},
+               "fet25": {"cell": "FET", "join": {"base": "base", "cuts": ["gate_w", "sd_w"]}, "width_um": 2.0}}
+    (folder / "layout" / "devices.json").write_text(json.dumps({"gds": "f.gds", "devices": devices}))
+    (folder / "process.in").write_text(DECK_25D)
+    return folder / "process.in"
+
+
+def test_25d_plan():
+    """Where the width cuts of a 2.5D device apply follows from the layout: the gate cut on the poly
+    span, the S/D cut on both sides of it up to the active edge, the field ends extruded as they are;
+    a cut drawn toward the base is mirrored; cuts that cannot be joined are refused."""
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        return _skip("gdstk is not installed")
+    import fab_25d
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = _project_25d(Path(tmp) / "p")
+        layout = deck.parent / "layout" / "devices.json"
+        plan = fab_25d.plan_for(layout, DECK_25D, "fet25")
+        cuts = {c["name"]: c for c in plan["cuts"]}
+        assert plan["half_width"] == 1.0 and abs(plan["z_max"] - 2.4) < 1e-9, plan
+        assert cuts["gate_w"]["ranges"] == [[4.5, 5.5]], cuts["gate_w"]
+        assert cuts["sd_w"]["ranges"] == [[2.0, 4.5], [5.5, 8.0]], cuts["sd_w"]
+        assert plan["unmatched"] == [[0.0, 2.0], [8.0, 10.0]]
+        assert not cuts["gate_w"]["mirror"] and cuts["gate_w"]["origin_shift"] == 0.0
+        lines = "\n".join(fab_25d.plan_lines(plan, "fet25"))
+        assert "gate_w" in lines and "applies X 4.5–5.5" in lines
+        # a contact on silicon reaches across the width as far as its hole (0.5), the gate to the
+        # active edge, the field ends all the way; a Z plane where the contacts end
+        reach = fab_25d.contact_limit(plan)
+        assert (reach(3.0), reach(7.0), reach(5.0), reach(1.0)) == (0.5, 0.5, 1.0, 2.4), plan["contact_z"]
+        planes = fab_25d.z_planes(plan, (), [3.0, 7.0])
+        assert planes[0] == 0.0 and planes[-1] == 2.4 and 0.5 in planes and max(
+            b - a for a, b in zip(planes, planes[1:])) <= plan["options"]["dz_max"] + 1e-9, planes
+        # drawn the other way (from the far end toward the base): mirrored about its far end
+        flipped = _project_25d(Path(tmp) / "q", gate=[[5, 2.4], [5, 0]])
+        plan = fab_25d.plan_for(flipped.parent / "layout" / "devices.json", DECK_25D, "fet25")
+        gate = next(c for c in plan["cuts"] if c["name"] == "gate_w")
+        assert gate["mirror"] and abs(gate["origin_shift"] - 2.4) < 1e-9 and gate["ranges"] == [[4.5, 5.5]], gate
+        # refused: not at right angles, not crossing, too short
+        for name, gate, words in (("r", [[4, 0], [6, 2]], "right angles"), ("s", [[12, 0], [12, 2.4]], "does not cross"),
+                                  ("t", [[5, 0], [5, 0.8]], "inside the active edge")):
+            bad = _project_25d(Path(tmp) / name, gate=gate)
+            try:
+                fab_25d.plan_for(bad.parent / "layout" / "devices.json", DECK_25D, "fet25")
+            except ValueError as error:
+                assert words in str(error), error
+            else:
+                raise AssertionError(f"{gate} was accepted")
+        # set by hand: x_ranges replace the automatic ones
+        data = json.loads(layout.read_text())
+        data["devices"]["fet25"]["extrude"] = {"x_ranges": {"gate_w": [[4, 6]]}, "dz_max": 0.2}
+        layout.write_text(json.dumps(data))
+        plan = fab_25d.plan_for(layout, DECK_25D, "fet25")
+        gate = next(c for c in plan["cuts"] if c["name"] == "gate_w")
+        assert gate["ranges"] == [[4, 6]] and not gate["auto"] and plan["options"]["dz_max"] == 0.2
+
+
+def test_25d_devices_and_forms():
+    """The Devices dialog's 2.5D kind: a join of 2D cuts of one cell, checked against the other
+    devices; a renamed cut keeps its place in the join; the 2.5D mesh form writes "extrude"."""
+    import device_specs
+    import genius_specs
+    data = {"devices": {"a": {"cell": "C", "cut": [[0, 0], [1, 0]]}, "b": {"cell": "C", "cut": [[0.5, 0], [0.5, 1]]},
+                        "w": {"cell": "C", "window": [[0, 0], [1, 1]]}}}
+    name, entry = device_specs.device_entry({"name": "j", "kind": "join", "cell": "C", "base": "a", "cuts": ["b"]})
+    assert entry == {"cell": "C", "join": {"base": "a", "cuts": ["b"]}}
+    new = device_specs.set_device(data, None, name, entry)
+    assert device_specs.form_values("j", new["devices"]["j"])["kind"] == "join"
+    device_specs.check_devices(new)
+    for cuts, words in ((["w"], "not a 2D cut"), (["a"], "named twice"), ([], "at least one width cut")):
+        try:
+            device_specs.set_device(data, None, *device_specs.device_entry(
+                {"name": "j", "kind": "join", "cell": "C", "base": "a", "cuts": cuts}))
+        except ValueError as error:
+            assert words in str(error), error
+        else:
+            raise AssertionError(cuts)
+    renamed = device_specs.set_device(new, "b", "b2", new["devices"]["b"])
+    assert renamed["devices"]["j"]["join"] == {"base": "a", "cuts": ["b2"]}
+    removed = {**new, "devices": {k: v for k, v in new["devices"].items() if k != "b"}}
+    try:
+        device_specs.check_devices(removed)
+    except ValueError as error:
+        assert "not a 2D cut" in str(error)
+    else:
+        raise AssertionError("a join of a removed cut was saved")
+    entry = {"cell": "C", "join": {"base": "a", "cuts": ["b"]}, "width_um": 2}
+    fields = {f["name"]: f for f in genius_specs.extrude_form(entry)}
+    assert fields["width_um"]["default"] == "2" and "x_ranges:b" in fields
+    raw, width = genius_specs.extrude_values({"width_um": "2", "dz_max": "0.2", "blend": "add", "carve": "no",
+                                              "dy_step": "0.02", "x_ranges:b": "1-2, 3 to 4"})
+    assert raw == {"dz_max": 0.2, "blend": "add", "carve": False, "x_ranges": {"b": [[1, 2], [3, 4]]}} and width == 2
+
+
+def _grid_tif(path: Path, us, ys, region_of, doping_of=lambda u, y: (1e17, 1e10)) -> Path:
+    """A structured TIF: nodes on us x ys, two triangles per cell, region_of(u, y) -> "Si" or "Ox" at the
+    cell centre; doping_of(u, y) -> (acceptor, donor) at the nodes."""
+    lines = ["h TIF V1.0"]
+    for j, y in enumerate(ys):
+        for i, u in enumerate(us):
+            lines.append(f"c {j * len(us) + i + 1} {u:.6f} {y:.6f}")
+    lines += ["r 1 Si silicon", "r 2 Ox oxide"]
+    t = 1
+    for j in range(len(ys) - 1):
+        for i in range(len(us) - 1):
+            a = j * len(us) + i + 1
+            b, c, d = a + 1, a + len(us) + 1, a + len(us)
+            reg = 1 if region_of((us[i] + us[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2) == "Si" else 2
+            lines += [f"t {t} {reg} {a} {b} {c}", f"t {t + 1} {reg} {a} {c} {d}"]
+            t += 2
+    lines.append("s 2 Accept Donor")
+    for j, y in enumerate(ys):
+        for i, u in enumerate(us):
+            acceptor, donor = doping_of(u, y)
+            lines += [f"n {j * len(us) + i + 1} Si {acceptor:.6e} {donor:.6e}", f"n {j * len(us) + i + 1} Ox 0.0 0.0"]
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def test_25d_surface_align():
+    """A width cut sits on the base cut's silicon surface: a 0.3 nm difference between the two process
+    runs carves nothing in the channel, while the cut's LOCOS recess is carved (extrude_3d align="surface")."""
+    import numpy as np
+    from extrude_3d import CutSpec, _PreparedCut, _silicon_surface, parse_tif2d
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        ys = [0.0, 0.0050, 0.0100, 0.0103, 0.0110, 0.0150, 0.0300, 0.0600, 0.1000, 0.1500, 0.3000]
+        # base cut along the channel: gate oxide down to y = 0.0100, silicon below it
+        base = _grid_tif(tmp / "base.tif", [0.0, 0.5, 1.0, 1.5, 2.0], ys, lambda u, y: "Si" if y > 0.0100 else "Ox")
+        # width cut: its oxide ends 0.3 nm deeper (another run), and LOCOS takes the silicon to 0.1 um past u = 0.6
+        cut = _grid_tif(tmp / "cut.tif", [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2], ys,
+                        lambda u, y: "Si" if y > (0.1000 if u > 0.6 else 0.0103) else "Ox")
+        m2 = parse_tif2d(base)
+        ids = sorted(m2.nodes)
+        index = {n: i for i, n in enumerate(ids)}
+        xy = np.array([m2.nodes[n] for n in ids])
+        rows = np.array([[index[a], index[b], index[c]] for rid, a, b, c in m2.tris if m2.regions[rid][0] == "Si"])
+        surface = _silicon_surface(xy[:, 0], xy[:, 1], rows)
+        assert abs(surface(np.array([1.0]))[0] - 0.0100) < 1e-9
+        x = np.full(4, 1.0)
+        y = np.array([0.01015, 0.0107, 0.05, 0.2])       # silicon of the base just below its surface, and deeper
+        surf = _PreparedCut(CutSpec(cut, "Z-Y", align="surface", recess_tol=0.005), 0.0100, surface)
+        assert not surf.query_is_oxide(x, y, np.full(4, 0.3)).any(), "the channel skin was carved"
+        assert surf.query_is_oxide(x, y, np.full(4, 0.9)).tolist() == [True, True, True, False]
+        from extrude_3d import surface_planes
+        planes = surface_planes(CutSpec(cut, "Z-Y", align="surface"), 1.2)
+        assert planes[0] == 0.0 and planes[-1] == 1.2 and max(np.diff(planes)) <= 0.3 + 1e-9, planes
+        assert sum(0.58 < z < 0.62 for z in planes) >= 2, f"the LOCOS step is not bracketed: {planes}"
+        valid, _, acceptor = surf.query_doping(x[:1], np.array([0.05]), np.array([0.9]))
+        assert valid[0] and acceptor[0] == 1e17, "a node in the cut's oxide takes its nearest silicon's doping"
+
+        # doping, blend "scale": Z = 0 stays the base; across the width the S/D falls off with the cut's
+        # and the field implant is added
+        from extrude_3d import extrude_tif2d_to_tif3d
+        n_plus = lambda u: 1e20 if u < 0.5 else 1e10
+        base2 = _grid_tif(tmp / "base2.tif", [0.0, 0.25, 0.5, 1.0], ys, lambda u, y: "Si" if y > 0.0100 else "Ox",
+                          lambda u, y: (1e17, n_plus(u)))
+        cut2 = _grid_tif(tmp / "cut2.tif", [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2], ys,
+                         lambda u, y: "Si" if y > (0.1000 if u > 0.6 else 0.0103) else "Ox",
+                         lambda u, y: (5e17 if u > 0.7 else 1e17, 2e20 if u < 0.7 else 1e10))
+        out = tmp / "joined.tif3d"
+        extrude_tif2d_to_tif3d(base2, out, [0.0, 0.3, 1.0], z_sti=None, extra_cuts=[
+            CutSpec(cut2, "Z-Y", blend="scale", x_range=(0.0, 0.5), align="surface", recess_tol=0.005)])
+        coords, dop = {}, {}
+        for line in out.read_text().splitlines():
+            w = line.split()
+            if w and w[0] == "c":
+                coords[int(w[1])] = tuple(round(float(v), 6) for v in w[2:5])
+            elif w and w[0] == "n" and len(w) >= 5 and float(w[3]) > 0:
+                dop[coords[int(w[1])]] = (float(w[4]), float(w[3]))   # "s 2 Donor Acceptor"
+        a0, d0 = dop[(0.25, 0.15, 0.0)]
+        assert abs(d0 / 1e20 - 1) < 1e-6 and abs(a0 / 1e17 - 1) < 1e-6, (a0, d0)   # the base, not the cut's 2e20
+        a1, d1 = dop[(0.25, 0.15, 1.0)]
+        assert abs(a1 / 5e17 - 1) < 1e-6 and d1 < 1e11, (a1, d1)                    # field implant in, S/D gone
+        assert dop[(1.0, 0.15, 1.0)] == dop[(1.0, 0.15, 0.0)]                        # outside the cut's X range
+    print("2.5D surface alignment: no channel skin carved, LOCOS recess carved, Z = 0 doping is the base OK")
+
+
+def test_25d_header():
+    """The joined mesh's Genius header: TIF3D import, contacts as faces (2D contact resistance in
+    ohm um over the modelled width), an interface per semiconductor/oxide pair of the 3D regions."""
+    import fab_25d
+    head = """# @env GENIUS_VANDORT=1
+GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0
+
+IMPORT TIFFile="device.tif"
+
+CONTACT  Type=OhmicContact ID=source Res=198 Cap=0 Ind=0
+CONTACT  Type=OhmicContact ID=gate Res=0 Cap=0 Ind=0
+BOUNDARY Type=OhmicContact ID=body Res=0 Cap=0 Ind=0
+BOUNDARY Type=InsulatorInterface ID=region_0_to_region_1 QF=1e+10
+PMI Region=region_0 Type=Mobility Model=IALM
+MODEL Region=region_0 Fermi=false
+
+METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential
+"""
+    info = {"contacts": ["source", "gate", "body"],
+            "regions": [(0, "Silicon", "region_0"), (1, "SiO2", "region_1"), (2, "PolySi", "region_2"), (3, "SiO2", "sti_oxide")]}
+    out = fab_25d.header_3d(head, info, 0.5)
+    assert 'IMPORT TIF3DFile="device.tif3d"' in out and "Z.Width" not in out and "GENIUS_VANDORT" in out
+    assert "BOUNDARY Type=OhmicContact ID=source Res=396 Cap=0 Ind=0" in out and "CONTACT" not in out
+    interfaces = [line for line in out.splitlines() if "InsulatorInterface" in line]
+    assert len(interfaces) == 4 and all("QF=1e+10" in line for line in interfaces), interfaces
+    assert "ID=region_0_to_sti_oxide" in out and out.index("InsulatorInterface") < out.index("PMI")
+    touching = fab_25d.header_3d(head, info, 0.5, {(0, 1), (1, 2), (0, 2)})     # only the pairs that share faces
+    assert [line.split()[2] for line in touching.splitlines() if "InsulatorInterface" in line] == [
+        "ID=region_0_to_region_1", "ID=region_1_to_region_2"]
+    with tempfile.TemporaryDirectory() as tmp:     # two prisms of regions 0 and 3 sharing a triangle
+        mesh = Path(tmp) / "m.tif3d"
+        mesh.write_text("h TIF3D V1.1\np 0 0 0 1 2 3 4 5\np 1 3 3 4 5 6 7 8\n")
+        assert fab_25d.touching(mesh) == {(0, 3)}
+    try:
+        fab_25d.header_3d(head, {**info, "contacts": ["gate", "body"]}, 0.5)
+    except ValueError as error:
+        assert "source" in str(error)
+    else:
+        raise AssertionError("a contact without faces was accepted")
+
+
+def test_25d_tree():
+    """A 2.5D wafer runs its base cut's process; its width cuts run as input wafers with the same
+    choices; one assembly node per 2.5D wafer joins them, and its tests hang below it. The run plan
+    makes the inputs before the assembly."""
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        return _skip("gdstk is not installed")
+    import fab_run
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = _project_25d(Path(tmp) / "p")
+        (deck.parent / "genius").mkdir()
+        (deck.parent / "genius" / "fet25.inp").write_text(
+            "physics poly_depletion=on\nCONTACT Type=OhmicContact ID=source\nCONTACT Type=OhmicContact ID=body Label=backside\n"
+            "test transfer vds=0.05 vgs.stop=1\n")
+        design = fab_doe.Design(devices=["fet25", "base"], factors={"dose": ["1e12", "2e12"]})
+        result = tree(DECK_25D, design, deck=deck)
+        assert not result["problems"], result["problems"]
+        assert result["devices_25d"] == ["fet25"]
+        rows = len(result["flow"]["cells"])
+        assert result["assembly"]["index"] == rows and result["electrical"]["index"] == rows + 1
+        wafers = result["wafers"]
+        inputs = [w for w in wafers if w.get("input")]
+        assert sorted(w["choice"]["device"] for w in inputs) == ["gate_w", "gate_w", "sd_w", "sd_w"]
+        j = [w for w in wafers if w["choice"]["device"] == "fet25"]
+        b = [w for w in wafers if w["choice"]["device"] == "base"]
+        assert [w["keys"] for w in j] == [w["keys"] for w in b]          # the 2.5D wafer runs the base cut's process
+        assemblies = [n for n in result["nodes"] if n.get("kind") == "assembly"]
+        assert len(assemblies) == 2 and all(n["dim"] == 2.5 and set(n["inputs"]) == {"gate_w", "sd_w"} for n in assemblies)
+        for node in assemblies:
+            wafer = wafers[node["wafers"][0] - 1]
+            assert node["parent"] == wafer["keys"][-1]
+            for cut, key in node["inputs"].items():
+                feeder = next(w for w in inputs if w["choice"] == {**wafer["choice"], "device": cut})
+                assert feeder["keys"][-1] == key and feeder["input_of"] == [wafer["number"]]
+        tests = [n for n in result["nodes"] if n.get("kind") == "electrical"]
+        assert sorted(n["device"] for n in tests) == ["fet25", "fet25"]        # base has no Genius file; inputs no tests
+        assert {n["parent"] for n in tests} == {n["id"] for n in assemblies}
+        assert all(n["dim"] == 2.5 and n["width_um"] == 1.0 for n in tests)
+        # the plan: the inputs' process runs too, before the assembly
+        root = Path(tmp) / "fab"
+        one = assemblies[0]
+        segments = fab_run.plan(result, root, {one["key"]}, set())
+        made = {k for s in segments for k in s.keys}
+        assert one["key"] in made and all(next(n["key"] for n in result["nodes"] if n["id"] == i) in made
+                                          for i in one["inputs"].values())
+        assert [s.kind for s in segments if one["key"] in s.keys] == ["assembly"]
+        # moving a width cut changes the assembly (and its tests), not the base cut's process
+        layout = deck.parent / "layout" / "devices.json"
+        data = json.loads(layout.read_text())
+        data["devices"]["sd_w"]["cut"] = [[3.2, 0], [3.2, 2.4]]
+        layout.write_text(json.dumps(data))
+        again = tree(DECK_25D, design, deck=deck)
+
+        def keys(r, pick):
+            return {n["key"] for n in r["nodes"] if pick(n)}
+        assert not keys(again, lambda n: n.get("kind") == "assembly") & keys(result, lambda n: n.get("kind") == "assembly")
+        assert not keys(again, lambda n: n.get("kind") == "electrical") & keys(result, lambda n: n.get("kind") == "electrical")
+        b_number = b[0]["number"]
+        base_nodes = lambda n: b_number in n["wafers"] and n["row"] < rows   # noqa: E731
+        assert keys(again, base_nodes) == keys(result, base_nodes) and keys(result, base_nodes)
+        assert [w["keys"] for w in again["wafers"]] == [w["keys"] for w in wafers]   # same masks crossed: same process
+
+
 def test_segment_deck():
     import fab_run
     import runner

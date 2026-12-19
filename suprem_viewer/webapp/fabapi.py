@@ -456,10 +456,13 @@ class FabAPI:
         raise ValueError("Ask for what=test, contact or physics.")
 
     def h_fab_genius_mesh3d(self, q, b):
-        """The device mesh settings of a 3D device (its devices.json entry's "mesh3d" and width_um)."""
+        """The device mesh settings of a 3D device (its devices.json entry's "mesh3d" and width_um), or of a
+        2.5D device ("extrude": the joined mesh)."""
         genius_specs, deck, layout, devices, _ = self._genius_context(b)
         device = str(b.get("device") or "")
         entry = (json.loads(layout.read_text(encoding="utf-8")).get("devices") or {}).get(device)
+        if device in devices and isinstance(entry, dict) and isinstance(entry.get("join"), dict) and "cut" not in entry:
+            return {"title": f"2.5D device mesh · {device}", "dim": 2.5, "fields": genius_specs.extrude_form(entry)}
         if device not in devices or not isinstance(entry, dict) or "window" not in entry:
             raise ValueError(f"{device or 'That device'} is not a 3D window of {layout.name}.")
         return {"title": f"3D device mesh · {device}", "fields": genius_specs.mesh3d_form(entry)}
@@ -472,7 +475,12 @@ class FabAPI:
         with _SAVE_LOCK:
             if self._runner().busy_deck(deck):
                 raise ValueError("The wafers of this deck are running. Stop them first.")
-            entry = genius_specs.save_mesh3d(layout, device, {str(k): str(v) for k, v in values.items()})
+            entry = (json.loads(layout.read_text(encoding="utf-8")).get("devices") or {}).get(device)
+            values = {str(k): str(v) for k, v in values.items()}
+            if isinstance(entry, dict) and isinstance(entry.get("join"), dict) and "cut" not in entry:
+                entry = genius_specs.save_extrude(layout, device, values)
+                return {"extrude": entry.get("extrude") or {}, "width_um": entry.get("width_um")}
+            entry = genius_specs.save_mesh3d(layout, device, values)
         return {"mesh3d": entry.get("mesh3d") or {}, "width_um": entry.get("width_um")}
 
     def h_fab_genius_card(self, q, b):

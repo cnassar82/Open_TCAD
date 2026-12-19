@@ -28,7 +28,10 @@ class CutSpec:
         `"Z-Y"` for an orthogonal width cut (horizontal coord -> 3D Z), or
         `"X-Y"` for a parallel cross-section applied over a Z interval.
     blend : str
-        Doping combination mode: `"max"` (envelope, default), `"add"`, or `"replace"`.
+        Doping combination mode: `"max"` (envelope, default), `"add"`, `"replace"`, or `"scale"`.
+        `"scale"` (Z-Y cuts) keeps the base cut exact at Z = 0 and takes only how this cut's doping
+        changes across the width, per species: base * min(1, cut(z) / cut(0)) + max(0, cut(z) - cut(0))
+        (a S/D that ends at the active edge falls off; a field implant is added).
     apply_material : bool
         If True, Silicon prisms whose centroid falls inside Oxide in this cut are
         carved into SiO2 (e.g. real LOCOS bird's beak or STI sidewall).
@@ -41,6 +44,19 @@ class CutSpec:
         to 3D Z (for `"Z-Y"`) or 3D X (for `"X-Y"`), i.e. `coord_3d = u_cut - origin_shift`.
     align_si_top : bool
         Automatically align this cut's top Silicon surface Y to the base cut's Y.
+    mirror : bool
+        Reverse the cut's horizontal axis: `coord_3d = origin_shift - u_cut` (a width cut drawn
+        toward the base cut instead of away from it).
+    align : str
+        `"top"` (default): align the cut's highest silicon to the base's highest silicon (see
+        align_si_top), and lift the plane's top surface by the cut's LOCOS rise. `"surface"`:
+        place the cut so that its silicon surface at Z = 0 (where it crosses the base cut) sits
+        on the base's silicon surface at each X, and do not lift (the prisms stay straight). For
+        a Z-Y cut.
+    recess_tol : float
+        With align="surface": carve only where the cut's silicon surface lies more than this
+        (um) below its surface at Z = 0, so that nm differences between the two 2D runs do not
+        carve the inversion layer.
     """
 
     tif_path: Path
@@ -51,12 +67,83 @@ class CutSpec:
     z_range: Optional[Tuple[float, float]] = None
     origin_shift: float = 0.0
     align_si_top: bool = True
+    mirror: bool = False
+    align: str = "top"
+    recess_tol: float = 0.0
+
+
+def _silicon_surface(xs: np.ndarray, ys: np.ndarray, tris: np.ndarray, step: float = 0.005):
+    """The top of the silicon over the horizontal axis of a 2D mesh: f(x) -> y (y grows down),
+    from the silicon triangles (rows of node indices) binned at `step` um."""
+    tx, ty = xs[tris], ys[tris]
+    lo, hi = float(tx.min()), float(tx.max())
+    n = max(1, int(np.ceil((hi - lo) / step)) + 1)
+    top = np.full(n, np.inf)
+    first = np.floor((tx.min(axis=1) - lo) / step).astype(int)
+    last = np.ceil((tx.max(axis=1) - lo) / step).astype(int)
+    tmin = ty.min(axis=1)
+    for a, b, y in zip(first, np.minimum(last, n - 1), tmin):
+        seg = top[a:b + 1]
+        np.minimum(seg, y, out=seg)
+    known = np.isfinite(top)
+    if not known.all():
+        idx = np.arange(n)
+        top = np.interp(idx, idx[known], top[known])
+
+    def surface(x):
+        i = np.clip(np.rint((np.asarray(x, dtype=np.float64) - lo) / step).astype(int), 0, n - 1)
+        return top[i]
+
+    return surface
+
+
+SCALE_FLOOR = 1e10   # cm^-3: blend "scale" ratios below the background doping are not trusted
+
+
+def silicon_contact_centres(tif2d_path: Path) -> Dict[str, float]:
+    """{contact: X of the middle of its silicon face} of a 2D TIF (its Elec regions where they touch
+    silicon): where extrude_tif2d_to_tif3d evaluates contact_z_max."""
+    m2 = parse_tif2d(Path(tif2d_path))
+    elec = {rid: name for rid, (mat, name) in m2.regions.items() if mat == "Elec"}
+    si = {rid for rid, (mat, _) in m2.regions.items() if _map_material(mat) == "Silicon"}
+    owner: Dict[Tuple[int, int], set] = {}
+    for rid, a, b, c in m2.tris:
+        for u, v in ((a, b), (b, c), (c, a)):
+            owner.setdefault((u, v) if u < v else (v, u), set()).add(rid)
+    spans: Dict[str, List[float]] = {}
+    for (u, v), rids in owner.items():
+        names = [elec[r] for r in rids if r in elec]
+        if names and rids & si:
+            x = 0.5 * (m2.nodes[u][0] + m2.nodes[v][0])
+            spans.setdefault(names[0], []).append(x)
+    return {name: 0.5 * (min(xs) + max(xs)) for name, xs in spans.items()}
+
+
+def surface_planes(spec: CutSpec, z_max: float, dy_step: float = 0.01, dz_max: float = 0.3,
+                   sample: float = 0.002) -> List[float]:
+    """Z planes (0 to z_max) that follow a Z-Y width cut: a new plane once the cut's silicon surface
+    has dropped by dy_step, or by its whole drop so far if that is more, since the last plane (fine
+    at the LOCOS bird's beak tip or an STI edge, coarse under thick field oxide), and at most
+    dz_max apart. The spec must use align="surface"."""
+    pc = _PreparedCut(spec, 0.0, lambda x: np.zeros(np.shape(x)))
+    u = np.arange(0.0, z_max + sample / 2, sample)
+    drop = pc.surface(u) - pc.s0
+    planes, last = [0.0], 0
+    for i in range(1, len(u)):
+        if abs(drop[i] - drop[last]) > max(dy_step, abs(drop[last])) or u[i] - u[last] >= dz_max - 1e-9:
+            planes.append(float(u[i]))
+            last = i
+    if z_max - planes[-1] > sample:
+        planes.append(float(z_max))
+    else:
+        planes[-1] = float(z_max)
+    return planes
 
 
 class _PreparedCut:
     """Fast vectorized 2D triangulation sampler for an additional CutSpec."""
 
-    def __init__(self, spec: CutSpec, base_y_si_top: float):
+    def __init__(self, spec: CutSpec, base_y_si_top: float, base_surface=None):
         import matplotlib.tri as mtri
 
         self.spec = spec
@@ -70,12 +157,22 @@ class _PreparedCut:
 
         used_nodes = sorted({n for _, a, b, c in kept for n in (a, b, c)})
         old_to_new = {old: i for i, old in enumerate(used_nodes)}
-        u_arr = np.array([m2.nodes[n][0] - spec.origin_shift for n in used_nodes], dtype=np.float64)
+        sign = -1.0 if spec.mirror else 1.0
+        u_arr = np.array([sign * (m2.nodes[n][0] - spec.origin_shift) for n in used_nodes], dtype=np.float64)
         y_arr = np.array([m2.nodes[n][1] for n in used_nodes], dtype=np.float64)
 
         reg_mat = {rid: _map_material(mat) for rid, (mat, _) in m2.regions.items()}
         si_tris = [t for t in kept if reg_mat.get(t[0]) == "Silicon"]
-        if spec.align_si_top and si_tris:
+        self.surface_mode = spec.align == "surface"
+        self._si_nodes = None
+        if self.surface_mode:
+            if base_surface is None or not si_tris:
+                raise ValueError(f"Cut {spec.tif_path}: align=surface needs silicon in the cut and the base.")
+            si_idx = np.array([[old_to_new[a], old_to_new[b], old_to_new[c]] for _, a, b, c in si_tris])
+            self.surface = _silicon_surface(u_arr, y_arr, si_idx)
+            self.s0 = float(self.surface(0.0))
+            self.base_surface = base_surface
+        elif spec.align_si_top and si_tris:
             cut_y_si_top = min(m2.nodes[n][1] for _, a, b, c in si_tris for n in (a, b, c))
             y_arr = y_arr + (base_y_si_top - cut_y_si_top)
 
@@ -125,6 +222,8 @@ class _PreparedCut:
         return mask
 
     def _query_coords(self, x: np.ndarray, y: np.ndarray, z: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        if self.surface_mode:          # the cut's Z = 0 surface on the base's surface at this X
+            return z, y + (self.s0 - self.base_surface(x))
         if self.spec.orientation.upper().startswith("Z"):
             return z, y
         return x, y
@@ -134,7 +233,7 @@ class _PreparedCut:
 
         Returns `base_y_si_top` if no Oxide rises above `base_y_si_top` at `z_val`.
         """
-        if not self.spec.orientation.upper().startswith("Z"):
+        if self.surface_mode or not self.spec.orientation.upper().startswith("Z"):
             return base_y_si_top
         if self.spec.z_range is not None and not (self.spec.z_range[0] <= z_val <= self.spec.z_range[1]):
             return base_y_si_top
@@ -179,7 +278,20 @@ class _PreparedCut:
         hit = tidx >= 0
         ox_hit = np.zeros(len(uq), dtype=bool)
         ox_hit[hit] = self.is_ox[tidx[hit]]
+        if self.surface_mode:          # only where the cut's surface is really recessed (LOCOS)
+            ox_hit &= (self.surface(uq) - self.s0) > self.spec.recess_tol
         out[mask] = ox_hit
+        return out
+
+    def _nearest_si(self, u: np.ndarray, y: np.ndarray, chunk: int = 2048) -> np.ndarray:
+        """Index of this cut's nearest silicon node to each (u, y)."""
+        if self._si_nodes is None:
+            self._si_nodes = np.unique(self.tris[self.is_si].ravel())
+        su, sy = self.u[self._si_nodes], self.y[self._si_nodes]
+        out = np.empty(len(u), dtype=np.int64)
+        for i in range(0, len(u), chunk):
+            d2 = (u[i:i + chunk, None] - su[None, :]) ** 2 + (y[i:i + chunk, None] - sy[None, :]) ** 2
+            out[i:i + chunk] = self._si_nodes[np.argmin(d2, axis=1)]
         return out
 
     def query_doping(
@@ -197,6 +309,15 @@ class _PreparedCut:
         uq, yq = self._query_coords(x[idx_all], y[idx_all], z[idx_all])
         tidx = self.finder(uq, yq)
         hit_si = (tidx >= 0) & self.is_si[np.maximum(tidx, 0)]
+        if self.surface_mode and not hit_si.all():
+            # a silicon node of the base that misses this cut's silicon (the bottom nodes of a prism
+            # carved by its centroid, a node a few Å past the cut's surface) takes the doping of the
+            # cut's nearest silicon node, not the base's: no stray S/D sheet along the LOCOS bottom
+            miss = idx_all[~hit_si]
+            near = self._nearest_si(uq[~hit_si], yq[~hit_si])
+            valid[miss] = True
+            d_out[miss] = self.donor[near]
+            a_out[miss] = self.accept[near]
         if not np.any(hit_si):
             return valid, d_out, a_out
 
@@ -345,6 +466,7 @@ def extrude_tif2d_to_tif3d(
     drop_elec_regions: bool = True,
     body_contact_name: Optional[str] = "body",
     extra_cuts: Sequence[CutSpec] = (),
+    contact_z_max=None,
 ) -> dict:
     """Extrude a 2D Genius TIF mesh into a 3D PRISM6 TIF3D mesh.
 
@@ -372,6 +494,11 @@ def extrude_tif2d_to_tif3d(
         3D mesh size by ~30%.
     body_contact_name : str
         Name of the bottom substrate ohmic contact boundary.
+    contact_z_max : callable, optional
+        x -> the largest Z a contact on silicon reaches at that X (the contact opening's extent
+        across the width, from the layout), taken at the middle of each contact. Its faces on a
+        slab are kept only if the slab ends there or before; put a Z plane at each such Z.
+        None: contacts span every slab.
     """
     z_planes = [float(z) for z in z_planes]
     if len(z_planes) < 2 or any(z_planes[i + 1] <= z_planes[i] for i in range(len(z_planes) - 1)):
@@ -444,7 +571,16 @@ def extrude_tif2d_to_tif3d(
     y_sti_bot = y_si_top + sti_depth_um
 
     # Prepare any additional 2D cuts (multi-cut 3D synthesis)
-    prepared_cuts = [_PreparedCut(cs, y_si_top) for cs in extra_cuts]
+    base_surface = None
+    if any(cs.align == "surface" for cs in extra_cuts):
+        # from the whole base mesh: at a crop edge the cropped mesh keeps only the deep triangles
+        ids = sorted(m2.nodes)
+        at = {n: i for i, n in enumerate(ids)}
+        xy = np.array([m2.nodes[n] for n in ids], dtype=np.float64)
+        si_rows = np.array([[at[a], at[b], at[c]] for rid, a, b, c in m2.tris
+                            if _map_material(m2.regions[rid][0]) == "Silicon"])
+        base_surface = _silicon_surface(xy[:, 0], xy[:, 1], si_rows)
+    prepared_cuts = [_PreparedCut(cs, y_si_top, base_surface) for cs in extra_cuts]
     needs_oxide_reg = (z_sti is not None) or any(pc.spec.apply_material for pc in prepared_cuts)
 
     # Ensure we have an oxide region to assign STI/LOCOS prisms to
@@ -472,7 +608,7 @@ def extrude_tif2d_to_tif3d(
             edge_reg[key] = nr
 
     # Classify 2D contact edges: (u, v, contact_name, active_only)
-    contact_edges_2d: List[Tuple[int, int, str, bool]] = []
+    contact_edges_2d: List[Tuple[int, int, str, bool, bool]] = []   # u, v, name, active only, on silicon
     contact_names_set: List[str] = []
 
     def _add_contact_name(name: str) -> int:
@@ -496,7 +632,7 @@ def extrude_tif2d_to_tif3d(
                     # gate contact on PolySi spans both active and STI!
                     active_only = (z_sti is not None) and (mat_edge == "Silicon")
                     _add_contact_name(cname)
-                    contact_edges_2d.append((u, v, cname, active_only))
+                    contact_edges_2d.append((u, v, cname, active_only, mat_edge == "Silicon"))
 
     # 2) Bottom body contact on outer bottom-facing Si edges (optional)
     if body_contact_name:
@@ -516,9 +652,16 @@ def extrude_tif2d_to_tif3d(
                 # the opposite vertex w lies above the edge (yw < ym in +y-down coords).
                 if abs(xv - xu) > abs(yv - yu) and ym > y_mid_cut and yw < ym:
                     _add_contact_name(body_contact_name)
-                    contact_edges_2d.append((u, v, body_contact_name, False))
+                    contact_edges_2d.append((u, v, body_contact_name, False, False))
 
     contact_to_bc = {name: idx for idx, name in enumerate(contact_names_set)}
+    contact_reach = {}
+    if contact_z_max is not None:
+        for name in contact_names_set:
+            xs = [0.5 * (coords_2d[u][0] + coords_2d[v][0]) for u, v, cname, _, on_si in contact_edges_2d
+                  if on_si and cname == name]
+            if xs:
+                contact_reach[name] = float(contact_z_max(0.5 * (min(xs) + max(xs))))
 
     # Pre-resolve 2D nodal (Donor, Acceptor) per original material
     donor_idx = next((i for i, s in enumerate(m2.sol_names) if s.lower().startswith("don")), None)
@@ -594,7 +737,9 @@ def extrude_tif2d_to_tif3d(
                     semicon_node_reg[(n3_idx, reg_3d)] = (used_old_nodes[n2_idx], orig_mat, n2_idx, kp)
 
         # Contact quad faces on this slab
-        for u, v, cname, active_only in contact_edges_2d:
+        for u, v, cname, active_only, on_si in contact_edges_2d:
+            if on_si and cname in contact_reach and z_planes[k + 1] > contact_reach[cname] + 1e-9:
+                continue
             key = (u, v) if u < v else (v, u)
             owner_ti = edge_to_tri.get(key)
             if owner_ti is not None and carve_to_ox[owner_ti]:
@@ -631,8 +776,16 @@ def extrude_tif2d_to_tif3d(
             valid, d_cut, a_cut = pc.query_doping(sx, sy, sz)
             if not np.any(valid):
                 continue
-            hit_global = si_idx[valid]
             blend = pc.spec.blend.lower()
+            if blend == "scale":
+                valid0, d0, a0 = pc.query_doping(sx, sy, np.zeros_like(sz))
+                both = valid & valid0
+                hit_global = si_idx[both]
+                for sol, cut_z, cut_0 in ((sol_donor, d_cut[both], d0[both]), (sol_accept, a_cut[both], a0[both])):
+                    fall = np.minimum(1.0, (cut_z + SCALE_FLOOR) / (cut_0 + SCALE_FLOOR))
+                    sol[hit_global] = sol[hit_global] * fall + np.maximum(0.0, cut_z - cut_0)
+                continue
+            hit_global = si_idx[valid]
             if blend == "add":
                 sol_donor[hit_global] += d_cut[valid]
                 sol_accept[hit_global] += a_cut[valid]

@@ -68,6 +68,26 @@
       "width_um": 2.0,
       "description": "Z-Y width cut through S/D diffusion (Active 0..1.0 um -> LOCOS + PFIELD without poly)"
     },
+    "nmos_2x2_25d": {
+      "cell": "NMOS_2X2",
+      "join": {
+        "base": "nmos_2x2_xy",
+        "cuts": [
+          "nmos_2x2_zy",
+          "nmos_2x2_sd_zy"
+        ]
+      },
+      "type": "nmos",
+      "gate_length_um": 2.0,
+      "width_um": 2.0,
+      "description": "2.5D: the channel cut extruded across the width, shaped by the gate and S/D width cuts (LOCOS edge, channel stop)",
+      "extrude": {
+        "crop_x": [
+          1.5,
+          8.65
+        ]
+      }
+    },
     "nmos_2x2_3d": {
       "cell": "NMOS_2X2",
       "window": [

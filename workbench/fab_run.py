@@ -41,6 +41,7 @@ import time
 
 import deck_points
 from deck_points import cards, unmark
+import fab_25d
 import fab_3d
 import fab_doe
 import fab_electrical
@@ -149,6 +150,10 @@ def write_node(root: Path, key: str, info: dict, checkpoint: Path | None = None)
         files = [(Path(checkpoint), name)]
         if Path(checkpoint).suffix == ".vtu":           # a 3D structure keeps its state (restarts)
             files.append((fab_3d.state_of(checkpoint), stem + fab_3d.STATE))
+        if Path(checkpoint).suffix == ".tif3d":         # a 3D device mesh keeps its Genius header
+            for extra, suffix in (("device.inp", ".inp"), ("assembly.json", ".json")):
+                if (Path(checkpoint).parent / extra).is_file():
+                    files.append((Path(checkpoint).parent / extra, stem + suffix))
         for source, target in files:
             try:
                 os.link(source, temporary / target)
@@ -176,7 +181,7 @@ class Segment:
     saved: int = 0                   # rows of this segment whose node is finished
     error: str = ""
     log_pos: int = 0                 # bytes of run.log read so far
-    kind: str = "process"            # process | process3d (fab_3d) | electrical (fab_electrical)
+    kind: str = "process"            # process | process3d (fab_3d) | assembly (fab_25d) | electrical
     step: object = None              # the electrical step (fab_electrical.ElectricalStep) once launched
     log_rest: bytes = b""            # an unfinished last line
     failed: bool = False             # the log has shown a failure
@@ -216,10 +221,10 @@ def plan(tree: dict, root: Path, wanted: set[str], force: set[str]) -> list[Segm
     """The segments that produce every wanted node that is not cached (or is forced)."""
     nodes = {n["key"]: n for n in tree["nodes"]}
     parent_of = {}
-    by_short = {(n["row"], n["id"]): n["key"] for n in tree["nodes"]}
+    by_short = {n["id"]: n["key"] for n in tree["nodes"]}
     children: dict[str, list[str]] = {}
     for n in tree["nodes"]:
-        parent = by_short.get((n["row"] - 1, n["parent"])) if n["parent"] else None
+        parent = by_short.get(n["parent"]) if n["parent"] else None
         parent_of[n["key"]] = parent
         if parent:
             children.setdefault(parent, []).append(n["key"])
@@ -227,11 +232,15 @@ def plan(tree: dict, root: Path, wanted: set[str], force: set[str]) -> list[Segm
     for key in wanted:
         if key in force or cached_status(root, key) != "ok":
             need.add(key)
-    for key in list(need):                   # missing ancestors run too
-        parent = parent_of[key]
-        while parent and parent not in need and cached_status(root, parent) != "ok":
-            need.add(parent)
-            parent = parent_of[parent]
+    todo = list(need)
+    while todo:                              # missing ancestors run too, and an assembly's inputs
+        key = todo.pop()
+        above = [parent_of[key], *(nodes[key].get("input_keys") or {}).values()]
+        for parent in above:
+            while parent and parent not in need and cached_status(root, parent) != "ok":
+                need.add(parent)
+                todo.append(parent)
+                parent = parent_of[parent]
     segments = []
     for key in sorted(need, key=lambda k: (nodes[k]["row"], min(nodes[k]["wafers"]))):
         if parent_of[key] in need:
@@ -250,6 +259,8 @@ def _electrical(node) -> bool:
 def _kind(node) -> str:
     if _electrical(node):
         return fab_electrical.ROW_ID
+    if node.get("kind") == fab_25d.KIND:
+        return fab_25d.KIND
     return fab_3d.KIND if node.get("dim") == fab_3d.DIM else "process"
 
 
@@ -258,7 +269,7 @@ def _segment(key, children, need, nodes, tree, parent) -> Segment:
     process3d cells, or an electrical node on its own (a handoff and Genius runs)."""
     chain = [key]
     kind = _kind(nodes[key])
-    if kind != fab_electrical.ROW_ID:
+    if kind not in {fab_electrical.ROW_ID, fab_25d.KIND}:
         while (len(children.get(chain[-1], [])) == 1 and children[chain[-1]][0] in need
                and _kind(nodes[children[chain[-1]][0]]) == kind):
             chain.append(children[chain[-1]][0])
@@ -421,8 +432,15 @@ class FabRun:
 
     # the worker thread
 
+    def _node(self, key: str) -> dict:
+        return next(n for n in self.tree["nodes"] if n["key"] == key)
+
+    def _above(self, segment: Segment) -> list[str]:
+        """The nodes a segment starts from: its parent, and an assembly's inputs."""
+        return [k for k in [segment.parent, *(self._node(segment.keys[0]).get("input_keys") or {}).values()] if k]
+
     def _ready(self, segment: Segment) -> bool:
-        return segment.parent is None or cached_status(self.root, segment.parent) == "ok"
+        return all(cached_status(self.root, key) == "ok" for key in self._above(segment))
 
     def _release_slots(self):
         """Give back the slots of segments that are no longer running (finished, failed, refused)."""
@@ -440,7 +458,7 @@ class FabRun:
         if segment.kind == fab_3d.KIND:
             return True
         return (segment.kind == fab_electrical.ROW_ID
-                and any(n["key"] == segment.keys[0] and n.get("dim") == fab_3d.DIM for n in self.tree["nodes"]))
+                and self._node(segment.keys[0]).get("dim") in {fab_3d.DIM, fab_25d.DIM})
 
     def _acquire(self, segment: Segment) -> bool:
         """A slot of the shared pool, and for a 3D segment (process3d, or a 3D wafer's tests) one of
@@ -457,8 +475,9 @@ class FabRun:
 
     def _blocked(self, segment: Segment) -> bool:
         """Its parent is produced by a segment of this run that failed or was stopped."""
-        return any(segment.parent in s.keys[s.saved:] and s.status in {"error", "canceled"}
-                   for s in self.segments)
+        above = self._above(segment)
+        return any(key in s.keys[s.saved:] and s.status in {"error", "canceled"}
+                   for s in self.segments for key in above)
 
     def _loop(self):
         try:
@@ -516,14 +535,21 @@ class FabRun:
                                 f"{failed} segment{'s' if failed != 1 else ''} failed." if failed else "Finished.")
 
     def _cell_id(self, row: int) -> str:
-        return self.flow.cells[row].id if row < len(self.flow.cells) else fab_electrical.ROW_ID
+        if row < len(self.flow.cells):
+            return self.flow.cells[row].id
+        return fab_25d.ROW_ID if self.tree.get("assembly", {}).get("index") == row else fab_electrical.ROW_ID
 
     def _launch(self, segment: Segment):
         if segment.kind == fab_electrical.ROW_ID:
             return self._launch_electrical(segment)
         if segment.kind == fab_3d.KIND:
             return self._launch_3d(segment)
+        if segment.kind == fab_25d.KIND:
+            return self._launch_assembly(segment)
         values, variants = fab_doe.split_values(segment.choice)
+        spec = fab_doe.joined(self.layout).get(values.get("device"))
+        if spec is not None:                 # a 2.5D wafer's process is its base cut's
+            values = {**values, "device": fab_25d.members(spec)[0]}
         deck = fab_flow.assemble(self.flow, variants)
         full = {**self.flow.factors, **values}
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -614,6 +640,8 @@ class FabRun:
     def _tick(self, segment: Segment):
         if segment.kind == fab_electrical.ROW_ID:
             return self._tick_electrical(segment)
+        if segment.kind == fab_25d.KIND:
+            return self._tick_assembly(segment)
         job = segment.job
         job.tick()
         self._collect(segment)
@@ -690,8 +718,11 @@ class FabRun:
     # the electrical step (fab_electrical): the handoff run, then the Genius tests
 
     def _launch_electrical(self, segment: Segment):
-        if next(n for n in self.tree["nodes"] if n["key"] == segment.keys[0]).get("dim") == fab_3d.DIM:
+        dim = self._node(segment.keys[0]).get("dim")
+        if dim == fab_3d.DIM:
             return self._launch_electrical_3d(segment)
+        if dim == fab_25d.DIM:
+            return self._launch_electrical_25d(segment)
         key, row = segment.keys[0], segment.rows[0]
         values, variants = fab_doe.split_values(segment.choice)
         deck = fab_flow.assemble(self.flow, variants)
@@ -788,10 +819,144 @@ class FabRun:
             segment.status = "running"
         self._tick(segment)
 
+    # the 2.5D assembly (fab_25d): a handoff per member cut, then the export and the extrusion
+
+    def _handoff(self, folder: Path, member: str, key: str, values: dict, variants: dict, row: int):
+        """A SUPREM-IV handoff (regrid device) of one cut's last process node, as the electrical step
+        does: (batch folder, batch)."""
+        deck = fab_flow.assemble(self.flow, variants)
+        full = {**self.flow.factors, **values, "device": member}
+        checkpoint = checkpoint_path(self.root, key, read_node(self.root, key) or {})
+
+        def cut(index, values, rendered, case_dir):
+            keys = fab_flow.chain_keys(self.root_key, fab_flow.cell_signatures(self.flow, rendered))
+            if keys[-1] != key:
+                raise ValueError("The deck, its layout or the settings changed since the wafer flow was drawn. "
+                                 "Reload the deck and run again.")
+            if not deck_points.complete_structure(checkpoint):
+                raise ValueError(f"The final process structure of {member} is missing: {checkpoint}")
+            shutil.copy2(checkpoint, case_dir / fab_electrical.PARENT_FILE)
+            return fab_electrical.handoff_deck(rendered, row, MARK)
+
+        inputs = runner.local_suprem_inputs(self.deck, deck)
+        return runner.prepare_batch(self.deck, deck, "SUPREM4", [full], inputs, destination=folder,
+                                    layout=self.layout, cut=cut)
+
+    def _launch_assembly(self, segment: Segment):
+        node = self._node(segment.keys[0])
+        values, variants = fab_doe.split_values(segment.choice)
+        full = {**self.flow.factors, **values}
+        device = node["device"]
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        folder = self.root / "segments" / f"{stamp}-{segment.id}-assembly"
+        try:
+            plan = fab_25d.plan_for(self.layout, self.text, device)
+            genius = fab_electrical.genius_file(self.deck, self.layout, device)
+            genius_text = fab_electrical.rendered_text(genius, full) if genius else None
+            if fab_25d.assembly_key(segment.parent, node["input_keys"], plan, genius_text) != segment.keys[0]:
+                raise ValueError("The 2.5D device, its cuts, its Genius file or the extruder changed since the wafer "
+                                 "flow was drawn. Reload the deck and run again.")
+            case_dir = folder / "case-001"
+            case_dir.mkdir(parents=True)
+            members = {plan["base"]: segment.parent, **node["input_keys"]}
+            handoffs, where = [], {}
+            row = segment.rows[0] - 1
+            for member, key in members.items():
+                batch_folder, batch = self._handoff(folder / member, member, key, values, variants, row)
+                member_dir = batch_folder / batch["cases"][0]["name"]
+                handoffs.append((member, runner.Job(batch_folder, batch), member_dir))
+                where[member] = os.path.relpath(member_dir, case_dir)
+            (case_dir / fab_25d.JOB).write_text(json.dumps({
+                "deck": str(self.deck), "deck_text": self.text, "layout": str(self.layout), "device": device,
+                "genius": str(genius) if genius else "", "genius_text": genius_text or "", "values": full,
+                "plan": plan, "members": where}, indent=2, default=str) + "\n", encoding="utf-8")
+            job = fab_25d.AssemblyRun(case_dir, handoffs, fab_electrical.device_mesh_ok)
+        except (OSError, ValueError, KeyError, ImportError) as error:
+            with self.lock:
+                segment.status, segment.error = "error", str(error)
+            self._fail_rest(segment)
+            return
+        with self.lock:
+            segment.folder = folder
+            segment.job = job
+            segment.status = "running"
+        self._tick(segment)
+
+    def _tick_assembly(self, segment: Segment):
+        job = segment.job
+        job.tick()
+        if not job.done:
+            return
+        case = job.batch["cases"][0]
+        case_dir = self._case(segment)
+        mesh = case_dir / fab_25d.MESH_DIR / fab_25d.MESH
+        if case["status"] == "Canceled":
+            with self.lock:
+                segment.status = "canceled"
+            return
+        if case["status"] != "Completed" or not complete(mesh):
+            with self.lock:
+                segment.status = "error"
+                segment.error = (f"The 2.5D assembly failed: {case.get('error') or 'no joined mesh'}. "
+                                 f"Log: {case_dir / 'run.log'}")
+            self._fail_rest(segment)
+            return
+        key, row = segment.keys[0], segment.rows[0]
+        node = self._node(key)
+        write_node(self.root, key, {
+            "status": "ok", "row": row, "cell": fab_25d.ROW_ID, "kind": fab_25d.KIND, "wafers": node["wafers"],
+            "choice": segment.choice, "deck": str(self.deck), "device": node.get("device"), "dim": fab_25d.DIM,
+            "segment": str(segment.folder), "case": case_dir.name,
+            "finished": datetime.now().isoformat(timespec="seconds")}, checkpoint=mesh)
+        record_place(self.root, self.deck, node, key)
+        with self.lock:
+            segment.saved = 1
+            segment.status = "ok"
+
+    def _launch_electrical_25d(self, segment: Segment):
+        """A 2.5D wafer's tests: the assembly's joined mesh and header, one Genius run per test card."""
+        key = segment.keys[0]
+        values, _ = fab_doe.split_values(segment.choice)
+        full = {**self.flow.factors, **values}
+        device = full.get("device")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        folder = self.root / "segments" / f"{stamp}-{segment.id}-electrical25d"
+        data = read_node(self.root, segment.parent) or {}
+        mesh = checkpoint_path(self.root, segment.parent, data)
+        try:
+            genius = fab_electrical.genius_file(self.deck, self.layout, device)
+            if genius is None:
+                raise ValueError(f"Device {device} has no Genius file any more. Reload the deck.")
+            rendered = fab_electrical.rendered_text(genius, full)
+            if fab_electrical.node_key(segment.parent, rendered) != key:
+                raise ValueError(f"{genius.name} or the Genius build changed since the wafer flow was drawn. "
+                                 "Reload the deck and run again.")
+            header = mesh.with_suffix(".inp")
+            if not complete(mesh) or not header.is_file():
+                raise ValueError(f"The joined 2.5D mesh is missing: {mesh}")
+            case_dir = folder / "case-001"
+            (case_dir / fab_25d.MESH_DIR).mkdir(parents=True)
+            shutil.copy2(mesh, case_dir / fab_25d.MESH_DIR / fab_25d.MESH)
+            shutil.copy2(header, case_dir / fab_25d.MESH_DIR / "device.inp")
+            job = fab_25d.ReadyJob(case_dir)
+            step = fab_3d.electrical_step_class()(self.deck, self.text, self.layout, full, genius, rendered,
+                                                  case_dir, lambda: False, lambda: None)
+        except (OSError, ValueError, KeyError) as error:
+            with self.lock:
+                segment.status, segment.error = "error", str(error)
+            self._fail_rest(segment)
+            return
+        with self.lock:
+            segment.folder = folder
+            segment.job = job
+            segment.step = step
+            segment.status = "running"
+        self._tick(segment)
+
     def _tick_electrical(self, segment: Segment):
         job, step = segment.job, segment.step
         case_dir = self._case(segment)
-        in_3d = isinstance(job, fab_3d.Process3DJob)
+        in_3d = isinstance(job, (fab_3d.Process3DJob, fab_25d.ReadyJob))
         if not job.done:
             job.tick()
             if not job.done:
@@ -834,7 +999,8 @@ class FabRun:
             "status": "ok", "row": row, "cell": fab_electrical.ROW_ID, "kind": fab_electrical.ROW_ID,
             "wafers": node["wafers"], "choice": segment.choice, "deck": str(self.deck),
             "device": node.get("device"), "genius": node.get("genius"), "tests": step.tests,
-            "segment": str(segment.folder), "case": case_dir.name, "dim": 3 if in_3d else 2,
+            "segment": str(segment.folder), "case": case_dir.name, "dim": node.get("dim", 2),
+            **({"width_um": node["width_um"]} if node.get("width_um") else {}),
             "finished": datetime.now().isoformat(timespec="seconds")},
             checkpoint=case_dir / fab_3d.MESH_DIR / fab_3d.MESH if in_3d else case_dir / fab_electrical.DEVICE_MESH)
         record_place(self.root, self.deck, node, key)

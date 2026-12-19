@@ -62,14 +62,16 @@ export class TreeView {
   related(id) {
     // the selected node, its ancestors, and the nodes below it (their wafers are all its own)
     const nodes = this.tree?.nodes || [];
-    const byId = new Map(nodes.map((n) => [n.id + ":" + n.row, n]));
+    const byId = new Map(nodes.map((n) => [n.id, n]));
     const out = new Set();
     const sel = nodes.find((n) => n.id === id);
     if (!sel) return out;
-    let cur = sel;
-    while (cur) {
+    const up = [sel];                    // the parents, and a 2.5D assembly's input cuts
+    while (up.length) {
+      const cur = up.pop();
+      if (!cur || out.has(cur.id + ":" + cur.row)) continue;
       out.add(cur.id + ":" + cur.row);
-      cur = cur.parent ? byId.get(cur.parent + ":" + (cur.row - 1)) : null;
+      up.push(byId.get(cur.parent), ...Object.values(cur.inputs || {}).map((i) => byId.get(i)));
     }
     const mine = new Set(sel.wafers);
     for (const n of nodes) if (n.row > sel.row && n.wafers.every((w) => mine.has(w))) out.add(n.id + ":" + n.row);
@@ -87,34 +89,46 @@ export class TreeView {
     svg.append(guides, edges, nodes);
     for (const y of this.rows) guides.append(el("line", { class: "guide", x1: 0, x2: width, y1: y, y2: y }));
     const hl = this.selected ? this.related(this.selected) : new Set();
-    const pos = new Map();
-    for (const n of tree.nodes) pos.set(n.id + ":" + n.row, { x: this.x(n), y: this.rows[n.row] });
+    const pos = new Map(), at = new Map();
     for (const n of tree.nodes) {
-      if (!n.parent) continue;
-      const a = pos.get(n.parent + ":" + (n.row - 1)), b = pos.get(n.id + ":" + n.row);
-      if (!a || !b) continue;
+      pos.set(n.id + ":" + n.row, { x: this.x(n), y: this.rows[n.row] });
+      at.set(n.id, n.id + ":" + n.row);
+    }
+    const edge = (from, n, cls) => {
+      const a = pos.get(at.get(from)), b = pos.get(n.id + ":" + n.row);
+      if (!a || !b) return;
       const y0 = a.y + NODE_H / 2, y1 = b.y - NODE_H / 2, my = (y0 + y1) / 2;
-      const on = hl.has(n.id + ":" + n.row) && hl.has(n.parent + ":" + (n.row - 1));
-      edges.append(el("path", { class: "edge" + (on ? " hl" : ""), d: `M${a.x},${y0} C${a.x},${my} ${b.x},${my} ${b.x},${y1}` }));
+      const on = hl.has(n.id + ":" + n.row) && hl.has(at.get(from));
+      edges.append(el("path", { class: cls + (on ? " hl" : ""), d: `M${a.x},${y0} C${a.x},${my} ${b.x},${my} ${b.x},${y1}` }));
+    };
+    for (const n of tree.nodes) {
+      if (n.parent) edge(n.parent, n, "edge");
+      for (const input of Object.values(n.inputs || {})) edge(input, n, "edge input");   // the width cuts a 2.5D assembly joins
     }
     for (const n of tree.nodes) {
       const p = pos.get(n.id + ":" + n.row);
       if (p.y === undefined) continue;
-      const w = Math.max(36, n.label.length * 7 + 24) + (n.dim === 3 ? 18 : 0);
+      const tag = n.dim === 3 ? "3D" : n.dim === 2.5 ? "2.5D" : "";
+      const w = Math.max(36, n.label.length * 7 + 24) + (tag ? tag.length * 6 + 6 : 0);
       const key = n.id + ":" + n.row;
       const g = el("g", {
-        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (n.dim === 3 ? " d3" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
+        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (n.kind === "assembly" ? " asm" : "") + (n.dim === 3 ? " d3" : "") + (n.dim === 2.5 ? " d25" : "")
+          + (tree.wafers[n.wafers[0] - 1]?.input && n.wafers.every((w) => tree.wafers[w - 1]?.input) ? " input" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
           + (this.marked.has(n.id) ? " mark" : "") + (n.changed ? " changed" : ""),
         transform: `translate(${p.x - w / 2},${p.y - NODE_H / 2})`,
       });
-      const cell = n.row < tree.flow.cells.length ? tree.flow.cells[n.row] : tree.electrical;
-      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}${n.dim === 3 ? " · 3D (process3d)" : ""}\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
+      const cell = n.row < tree.flow.cells.length ? tree.flow.cells[n.row] : n.row === tree.assembly?.index ? tree.assembly : tree.electrical;
+      const feeds = [...new Set(n.wafers.flatMap((w) => tree.wafers[w - 1]?.input_of || []))];
+      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}${n.dim === 3 ? " · 3D (process3d)" : ""}`
+        + (n.kind === "assembly" ? ` · joins ${Object.keys(n.inputs || {}).join(", ")} to the base cut (2.5D)` : n.dim === 2.5 ? " · 2.5D" : "")
+        + (feeds.length ? `\na width cut of 2.5D wafer ${feeds.join(", ")}` : "")
+        + `\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
         + (n.changed ? "\nchanged since it ran: the deck, its input files or the SUPREM-IV settings are not the ones of its result" : "");
       g.append(el("title", {}, tip));
       g.append(el("rect", { width: w, height: NODE_H, rx: 11 }));
       g.append(el("circle", { class: "dot st-" + (n.changed ? "changed" : n.status), cx: 11, cy: NODE_H / 2, r: 4 }));
       g.append(el("text", { x: 20, y: NODE_H / 2 + 4 }, n.label));
-      if (n.dim === 3) g.append(el("text", { class: "d3tag", x: w - 22, y: NODE_H / 2 + 4 }, "3D"));
+      if (tag) g.append(el("text", { class: "d3tag", x: w - tag.length * 6 - 10, y: NODE_H / 2 + 4 }, tag));
       g.addEventListener("click", (e) => { e.stopPropagation(); this.onSelect(n, e); });
       nodes.append(g);
     }

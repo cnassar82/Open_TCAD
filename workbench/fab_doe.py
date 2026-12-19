@@ -32,6 +32,7 @@ import math
 from pathlib import Path
 import re
 
+import fab_25d
 import fab_3d
 import fab_flow
 import runner
@@ -126,7 +127,8 @@ def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[s
         _, devices = runner.maskdeck.read_devices(found)
     except (OSError, ValueError):
         return found, [], []
-    names = [name for name, spec in devices.items() if isinstance(spec, dict) and ("cut" in spec or "window" in spec)]
+    names = [name for name, spec in devices.items()
+             if isinstance(spec, dict) and ("cut" in spec or "window" in spec or fab_25d.is_joined(spec))]
     return found, names, [name for name in runner.first_device(found) if name in names] or names[:1]
 
 
@@ -139,6 +141,17 @@ def windows(layout: Path | None) -> set[str]:
     except (OSError, ValueError):
         return set()
     return {name for name, spec in devices.items() if is_window(spec)}
+
+
+def joined(layout: Path | None) -> dict[str, dict]:
+    """The 2.5D devices of a layout (fab_25d): {name: entry}."""
+    if layout is None:
+        return {}
+    try:
+        _, devices = runner.maskdeck.read_devices(layout)
+    except (OSError, ValueError):
+        return {}
+    return {name: spec for name, spec in devices.items() if fab_25d.is_joined(spec)}
 
 
 def is_window(spec) -> bool:
@@ -242,14 +255,30 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
     dims, problems = dimensions(flow, design, masked=masked, devices=devices)
     problems = flow.problems + [p for c in flow.cells for p in c.problems] + problems
     in_3d = windows(layout) & set(devices)
+    in_25d = {name: spec for name, spec in joined(layout).items() if name in devices}
     result = {"flow": flow.summary(), "design": design.to_json(), "masked": masked,
               "layout": str(layout) if layout else None, "devices": devices, "devices_3d": sorted(in_3d),
+              "devices_25d": sorted(in_25d),
               "dimensions": [d.__dict__ for d in dims], "wafers": [], "nodes": [], "problems": problems}
     total = math.prod(len(d.levels) for d in dims) if dims else 1
     if total > MAX_WAFERS:
         result["problems"].append(f"This design has {total} wafers before pruning; the limit is {MAX_WAFERS}.")
         return result
     chosen = wafers(dims, design)
+    # a 2.5D wafer runs its base cut's process; its width cuts run as wafers of their own with the
+    # same choices (inputs of its assembly), unless the design has those wafers already
+    inputs: dict[str, list[dict]] = {}       # choice json of an input wafer -> the 2.5D wafers it feeds
+    for wafer in list(chosen):
+        spec = in_25d.get(wafer.get("device"))
+        if spec is None:
+            continue
+        for cut in fab_25d.members(spec)[1:]:
+            choice = {**wafer, "device": cut}
+            if choice not in chosen:
+                chosen.append(choice)
+                inputs[json.dumps(choice, sort_keys=True)] = []
+            if json.dumps(choice, sort_keys=True) in inputs:
+                inputs[json.dumps(choice, sort_keys=True)].append(wafer)
     if masked and (layout is None or not any(d.key == "device" and d.levels for d in dims)):
         if layout is None:
             result["problems"].append("This deck has mask steps but no layout/devices.json beside it.")
@@ -262,6 +291,10 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
         try:
             if values.get("device") in in_3d:
                 computed.append((wafer, *fab_3d.wafer_keys(flow, values, variants, root, layout, text)[:2]))
+            elif values.get("device") in in_25d:      # the base cut's process
+                base = fab_25d.members(in_25d[values["device"]])[0]
+                computed.append((wafer, *fab_flow.wafer_keys(flow, {**values, "device": base}, variants, root,
+                                                             layout=layout, cache=cache)[:2]))
             else:
                 computed.append((wafer, *fab_flow.wafer_keys(flow, values, variants, root, layout=layout, cache=cache)[:2]))
         except (OSError, ValueError, KeyError) as error:
@@ -277,6 +310,8 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
     nodes: dict[tuple[int, str], dict] = {}
     for number, (wafer, keys, sigs) in enumerate(computed, start=1):
         result["wafers"].append({"number": number, "choice": wafer, "keys": [k[:16] for k in keys]})
+        if json.dumps(wafer, sort_keys=True) in inputs:
+            result["wafers"][-1]["input"] = True     # numbered below, once every wafer has its number
         parent = None
         for row, key in enumerate(keys):
             node = nodes.get((row, key))
@@ -297,12 +332,16 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
                 common[k] = vals.pop()
         node["common"] = common
     result["nodes"] = sorted(nodes.values(), key=lambda n: (n["row"], min(n["wafers"])))
+    parents = {}
+    if in_25d:
+        parents = add_assemblies(result, deck, text, layout, flow, computed, in_25d, inputs)
     if masked and deck is not None and not design.electrical:
         result["electrical_off"] = True     # the design leaves the Genius tests out: wafers end after the process
     elif masked and deck is not None:        # the devices' Genius tests: one more row (fab_electrical)
         import fab_electrical
         fab_electrical.add_nodes(result, Path(deck), layout, computed,
-                                 lambda wafer: {**flow.factors, **split_values(wafer)[0]})
+                                 lambda wafer: {**flow.factors, **split_values(wafer)[0]},
+                                 parents=parents, skip={w["number"] for w in result["wafers"] if w.get("input")})
         if "electrical" in result:
             listed = result["wafers"]
             for node in result["nodes"]:
@@ -314,6 +353,71 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
     for dim in result["dimensions"]:
         dim["split_row"] = split_row(dim["key"], computed)
     return result
+
+
+def add_assemblies(result: dict, deck: Path | None, text: str, layout: Path, flow, computed: list,
+                   in_25d: dict, inputs: dict) -> dict[int, tuple[str, float, float]]:
+    """The 2.5D assembly row (fab_25d): one node per 2.5D wafer below its base cut's last node, fed
+    by its width cuts' wafers. {2.5D wafer number: (assembly key, dim, simulated width in µm)} for the
+    electrical row (the mesh is half the device: Z from the middle of the channel to past its edge)."""
+    row = len(flow.cells)
+    by_choice = {json.dumps(w["choice"], sort_keys=True): w["number"] for w in result["wafers"]}
+    last = {number: keys[-1] for number, (_, keys, _) in enumerate(computed, start=1)}
+    plans: dict[str, dict | None] = {}
+    nodes: dict[str, dict] = {}
+    parents = {}
+    for wafer in result["wafers"]:
+        device = wafer["choice"].get("device")
+        if device not in in_25d:
+            continue
+        if device not in plans:
+            try:
+                plans[device] = fab_25d.plan_for(layout, text, device)
+            except ImportError:
+                plans[device] = None
+                result["problems"].append(f"{device}: install gdstk to place the cuts of a 2.5D device.")
+            except (OSError, ValueError, KeyError) as error:
+                plans[device] = None
+                result["problems"].append(f"2.5D device {error}" if str(error).startswith(device) else f"{device}: {error}")
+        plan = plans[device]
+        if plan is None:
+            continue
+        cuts = {}
+        for cut in fab_25d.members(in_25d[device])[1:]:
+            number = by_choice[json.dumps({**wafer["choice"], "device": cut}, sort_keys=True)]
+            cuts[cut] = (number, last[number])
+        values = {**flow.factors, **split_values(wafer["choice"])[0]}
+        genius = None
+        if deck is not None:
+            import fab_electrical
+            try:
+                path = fab_electrical.genius_file(Path(deck), layout, device)
+                genius = fab_electrical.rendered_text(path, values) if path else None
+            except (OSError, ValueError, KeyError) as error:
+                result["problems"].append(f"{device}: {error}")
+        key = fab_25d.assembly_key(last[wafer["number"]], {c: k for c, (_, k) in cuts.items()}, plan, genius)
+        node = nodes.get(key)
+        if node is None:
+            node = nodes[key] = {"id": key[:16], "key": key, "row": row, "cell": fab_25d.ROW_ID, "kind": fab_25d.KIND,
+                                 "parent": last[wafer["number"]][:16], "inputs": {c: k[:16] for c, (_, k) in cuts.items()},
+                                 "input_keys": {c: k for c, (_, k) in cuts.items()}, "wafers": [],
+                                 "passthrough": False, "status": "pending", "device": device, "dim": fab_25d.DIM}
+        node["wafers"].append(wafer["number"])
+        parents[wafer["number"]] = (key, fab_25d.DIM, plan["half_width"])
+        for cut, (number, _) in cuts.items():
+            entry = result["wafers"][number - 1]
+            if entry.get("input"):
+                entry.setdefault("input_of", []).append(wafer["number"])
+    if nodes:
+        result["assembly"] = {"index": row, "id": fab_25d.ROW_ID, "title": fab_25d.TITLE,
+                              "devices": sorted({n["device"] for n in nodes.values()})}
+        for node in nodes.values():
+            node["label"] = ranges(node["wafers"])
+            first = result["wafers"][node["wafers"][0] - 1]["choice"]
+            node["common"] = {k: v for k, v in first.items()
+                              if all(result["wafers"][n - 1]["choice"].get(k) == v for n in node["wafers"])}
+        result["nodes"].extend(nodes.values())
+    return parents
 
 
 def split_row(key: str, computed: list) -> int | None:

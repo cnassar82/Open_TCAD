@@ -283,6 +283,15 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
     head, separator, _ = template.partition("SOLVE Type=EQUILIBRIUM")
     if not separator:
         raise ValueError("The 3D device deck has no equilibrium stage.")
+    silicon = "silicon"                  # process3d's; a joined 2.5D mesh keeps the 2D names (fab_25d)
+    with open(mesh, encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            words = line.split()
+            if words[:1] == ["r"] and len(words) >= 4 and words[2] == "Silicon":
+                silicon = words[3]
+                break
+            if words[:1] in (["p"], ["t"]):
+                break
     if spec.method_card:
         import re
         head = re.sub(r"^METHOD\b.*$", lambda _: spec.method_card, head, count=1, flags=re.M)
@@ -291,7 +300,7 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
     for entry in spec.tests:
         kind, item, extra = entry["kind"], entry["values"], entry["cards"]
         if kind == "BVDSS" and item.get("region") in (None, "", "Silicon", "region_0"):
-            item = {**item, "region": "silicon"}        # process3d's silicon region
+            item = {**item, "region": silicon}
         test = "SOLVE Type=Equilibrium" if kind == device_deck.CUSTOM else measurement_cards(kind, item)
         if extra:
             test += "\n" + "\n".join(extra)

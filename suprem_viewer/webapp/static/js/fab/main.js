@@ -351,14 +351,14 @@ function doePanel() {
   if (t.masked) {
     const chosen = new Set(d.devices.length ? d.devices : (t.design.devices || []));
     out.push(section("Devices (mask sets)", [h("span", { "data-dim": "device" }),
-      t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle((t.devices_3d || []).includes(name) ? `${name} (3D)` : name, chosen.has(name), (v) => {
+      t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle((t.devices_3d || []).includes(name) ? `${name} (3D)` : (t.devices_25d || []).includes(name) ? `${name} (2.5D)` : name, chosen.has(name), (v) => {
         const cur = new Set(d.devices.length ? d.devices : (t.design.devices || []));
         v ? cur.add(name) : cur.delete(name);
         d.devices = t.devices.filter((x) => cur.has(x));
         changed();
       }))) : note("No devices yet: add them with Devices…"),
-      note("Each device is a GDS cell and a cut (2D, SUPREM-IV) or a window (3D, process3d). 2D devices share nodes for as long as their decks render the same; a 3D run takes minutes to hours and runs one at a time (Settings: fab_slots_3d)."),
-      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a cut line or 3D window per device" })),
+      note("Each device is a GDS cell and a cut (2D, SUPREM-IV), a window (3D, process3d) or 2D cuts joined into one 3D device (2.5D). 2D devices share nodes for as long as their decks render the same; a 2.5D device runs its width cuts as wafers of their own and joins them in the ⊕ row; a 3D run takes minutes to hours and runs one at a time (Settings: fab_slots_3d)."),
+      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a cut line, a 3D window or joined cuts per device" })),
     ]));
   }
   const factors = Object.entries(t.flow.factors);
@@ -857,8 +857,8 @@ async function loadNodeInfo() {
   } catch (e) { /* the panel keeps what it has */ }
 }
 
-// a node's row: a cell of the deck, or the electrical row after them (fab_electrical)
-const rowCell = (t, row) => (row < t.flow.cells.length ? t.flow.cells[row] : t.electrical);
+// a node's row: a cell of the deck, or the 2.5D assembly or electrical row after them
+const rowCell = (t, row) => (row < t.flow.cells.length ? t.flow.cells[row] : row === t.assembly?.index ? t.assembly : t.electrical);
 
 const viewerLink = (paths) => "/?" + paths.map((p) => "open=" + encodeURIComponent(p)).join("&");
 const VIEWABLE = /\.(str|vtu|tif3d|dat|csv|tsv)$/i;
@@ -870,8 +870,14 @@ function nodePanel() {
   const cell = rowCell(t, n.row);
   const dims = t.dimensions.map((d) => d.key);
   const wafers = n.wafers.map((w) => t.wafers[w - 1]);
+  const feeds = [...new Set(wafers.flatMap((w) => w.input_of || []))];
   return [
     section(`Wafers ${n.label}`, [
+      n.kind === "assembly" ? note(`Joins the width cuts ${Object.keys(n.inputs || {}).join(", ")} to the base cut of ${n.device}: `
+        + "the base cut's device mesh is extruded across the width, and each width cut carves its oxide and adds its doping where it applies "
+        + "(Devices → " + n.device + " shows where).") : null,
+      feeds.length && wafers.every((w) => w.input) ? note(`Width cut${wafers.length > 1 ? "s" : ""} of 2.5D wafer ${feeds.join(", ")}: `
+        + "run so its assembly can join them; no tests of their own.") : null,
       kv([["Cell", `${cell.index + 1}. ${cell.title}`], ["Status", n.changed ? "changed since it ran" : n.status], ["Node key", h("code", {}, n.id)],
         ["Step", n.passthrough ? "nothing to simulate (pass-through)" : "simulated once for these wafers"]]),
       Object.keys(n.common).length ? kv(Object.entries(n.common).map(([k, v]) => [k, v])) : null,

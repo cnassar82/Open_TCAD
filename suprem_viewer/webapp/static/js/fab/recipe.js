@@ -115,6 +115,7 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
     root.append(h("div", { class: "add-step" },
       h("button", { title: "Add a step at the end of the recipe", onclick: (e) => addMenu(e.currentTarget, (op) => edit.add(cells.length, op)) }, "+ Add step")));
   }
+  if (tree.assembly) root.append(assemblyCard(tree, { selectedCell, onSelect, onRun }));
   if (tree.electrical) root.append(electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }));
   else if (tree.electrical_off) {
     root.append(h("div", { class: "elec-none" },
@@ -126,6 +127,21 @@ export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelec
       h("span", {}, "⚡ Electrical tests: no device has a Genius test file yet, so the wafers stop after the process."),
       h("button", { class: "small primary", onclick: onElectrical }, "Set up tests…")));
   }
+}
+
+// the 2.5D assembly row (fab_25d): each 2.5D wafer's cuts joined into one 3D device mesh
+function assemblyCard(tree, { selectedCell, onSelect, onRun }) {
+  const a = tree.assembly;
+  return h("div", { class: "cell asm" + (selectedCell === a.id ? " sel" : ""), "data-cell": a.id },
+    h("div", { class: "cell-head", title: "The 2D cuts of each 2.5D device joined into one 3D device mesh", onclick: () => onSelect(a.id) },
+      h("span", { class: "cell-num" }, "⊕"),
+      h("span", { class: "cell-title" }, a.title),
+      h("span", { class: "cell-badges" }, a.devices.map((d) => h("span", { class: "badge", title: "2.5D device" }, d))),
+      onRun ? h("span", { class: "cell-run", onclick: (ev) => ev.stopPropagation() },
+        h("button", { class: "small", title: "Join the cuts of every 2.5D wafer (and run their process, where it has not run)", onclick: () => onRun("cell", a.index) }, "▶")) : null),
+    h("div", { class: "cell-meta" },
+      h("span", {}, "regrid device per cut · the base cut extruded across the width · the width cuts' oxide and doping joined in"),
+      h("span", {}, "where each cut applies: Devices → the 2.5D device")));
 }
 
 // the electrical row (fab_electrical): each wafer's Genius tests on its final structure, after the cells
@@ -145,8 +161,9 @@ function electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }) {
     h("div", { class: "cell-meta" },
       h("span", {}, (() => {
         const devs = Object.keys(e.files || {});
-        const d3 = devs.filter((d) => (tree.devices_3d || []).includes(d)).length;
-        const step = d3 === devs.length ? "process3d device mesh" : d3 ? "regrid device (2D) or process3d device mesh (3D)" : "regrid device";
+        const kinds = new Set(devs.map((d) => ((tree.devices_3d || []).includes(d) ? "process3d device mesh (3D)"
+          : (tree.devices_25d || []).includes(d) ? "the joined mesh (2.5D)" : "regrid device (2D)")));
+        const step = [...kinds].join(", ").replace(/ \((2D|3D|2\.5D)\)$/, kinds.size === 1 ? "" : " ($1)");
         return `${step} · contacts from the mask labels · one Genius run per test card`;
       })()),
       h("span", {}, "edit the tests in " + files.map(([, f]) => f).filter((f, i, all) => all.indexOf(f) === i).join(", "))));

@@ -251,6 +251,9 @@ def cut_labels(deck_text: str, layout: Path, device: str) -> list[str]:
         layers = maskdeck.parse_layers(deck_text)
         layer_map = {n: layer.gds for n, layer in layers.items()}
         spec = (json.loads(Path(layout).read_text(encoding="utf-8")).get("devices") or {}).get(device)
+        if isinstance(spec, dict) and isinstance(spec.get("join"), dict) and "cut" not in spec and "window" not in spec:
+            device = spec["join"].get("base") or device       # a 2.5D device's contacts are its base cut's
+            spec = {}
         if isinstance(spec, dict) and "window" in spec and "cut" not in spec:
             import sys
             sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -273,10 +276,12 @@ def device_files(deck: Path, deck_text: str, layout: Path, devices: list[str]) -
         name = named or f"{device}.inp"
         path = folder / name
         window = isinstance(entry, dict) and "window" in entry and "cut" not in entry
+        joined = isinstance(entry, dict) and isinstance(entry.get("join"), dict) and "cut" not in entry and not window
         out.append({"device": device, "type": device_type(entry), "file": name, "named": bool(named),
                     "exists": path.is_file(), "labels": cut_labels(deck_text, layout, device),
-                    "dim": 3 if window else 2, "mesh3d": entry.get("mesh3d") or {} if window else None,
-                    "width_um": entry.get("width_um") if window else None})
+                    "dim": 3 if window else 2.5 if joined else 2, "mesh3d": entry.get("mesh3d") or {} if window else None,
+                    "extrude": entry.get("extrude") or {} if joined else None,
+                    "width_um": entry.get("width_um") if window or joined else None})
         if path.is_file():
             item = files.setdefault(name, {"text": path.read_text(encoding="utf-8"), "users": [], "problems": []})
             item["users"].append(device)
@@ -476,6 +481,114 @@ def save_mesh3d(layout: Path, device: str, values: dict) -> dict:
         entry["mesh3d"] = mesh
     else:
         entry.pop("mesh3d", None)
+    if width is None:
+        entry.pop("width_um", None)
+    else:
+        entry["width_um"] = width
+    Path(layout).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return entry
+
+
+# ---- the joined mesh of a 2.5D device (devices.json "extrude", fab_25d)
+
+EXTRUDE_FORM = [
+    _f("width_um", "Drawn width (µm)", "The channel width. The mesh models half of it (Z = 0 is the middle of the channel, "
+       "on the base cut): the Results table divides the currents by width_um / 2 to give them per µm.", ""),
+    _f("half_width", "Active edge at Z (µm)", "Optional: where the active area ends across the width, from the base cut. "
+       "Empty: width_um / 2.", ""),
+    _f("dy_step", "Surface drop per Z plane (µm)", "The Z planes follow the width cuts' silicon surface: a new plane "
+       "once it has dropped this much (or its whole drop so far, if more) since the last one, so the bird's beak tip "
+       "is resolved finely and the thick field oxide coarsely. Smaller: more planes; each adds one copy of the base "
+       "cut's nodes.", "0.02"),
+    _f("dz_max", "Largest Z plane spacing (µm)", "Where the surface does not change (the middle of the channel, under "
+       "the field oxide) the planes are at most this far apart.", "0.5"),
+    _f("recess", "Carve below the surface (µm)", "Each width cut sits with its silicon surface at the base cut on the "
+       "base cut's surface; its oxide is carved only where its silicon lies deeper than this below that surface "
+       "(the LOCOS edge), so that Å differences between the two process runs do not cut into the channel.", "0.005"),
+    _f("blend", "Doping from the width cuts", "scale: the base cut's doping, changed across the width as the width "
+       "cut's changes from its value at the base cut (a S/D that ends at the active edge falls off, a field implant "
+       "is added); Z = 0 stays the 2D device. max: the larger of the two. add: summed. replace: the width cut's.",
+       "scale", ["scale", "max", "add", "replace"]),
+    _f("carve", "Carve their oxide", "yes: silicon where a width cut has oxide becomes oxide (LOCOS bird's beak, "
+       "field oxide under the poly).", "yes", ["yes", "no"]),
+    _f("crop_x", "Crop X (µm)", "Optional: low, high in base cut X. Smaller meshes run faster; keep the contacts.", ""),
+    _f("y_max", "Depth (µm)", "Optional: the deepest y kept (the body contact is the bottom of the silicon).", ""),
+]
+
+
+def extrude_form(entry: dict) -> list[dict]:
+    """The form of a 2.5D device's joined mesh, filled from its devices.json entry; one X-range field
+    per width cut (empty: where its masks match, fab_25d.plan_join)."""
+    raw = entry.get("extrude") or {}
+    out = []
+    for field in EXTRUDE_FORM:
+        field = dict(field)
+        key = field["name"]
+        if key == "width_um" and entry.get("width_um") is not None:
+            field["default"] = f"{entry['width_um']:g}"
+        elif key == "crop_x" and key in raw:
+            field["default"] = ", ".join(f"{v:g}" for v in raw[key])
+        elif key == "carve" and key in raw:
+            field["default"] = "yes" if raw[key] else "no"
+        elif key in raw:
+            field["default"] = str(raw[key]) if key == "blend" else f"{raw[key]:g}"
+        out.append(field)
+    for cut in (entry.get("join") or {}).get("cuts") or []:
+        spans = (raw.get("x_ranges") or {}).get(cut)
+        out.append(_f("x_ranges:" + cut, f"X ranges of {cut} (µm)", "Optional: where this width cut applies along the base "
+                      "cut, as low-high, low-high. Empty: where the masks across the width match its own (Devices shows it).",
+                      ", ".join(f"{lo:g}-{hi:g}" for lo, hi in spans) if spans else ""))
+    return out
+
+
+def extrude_values(values: dict) -> tuple[dict, float | None]:
+    """(the "extrude" entry, width_um) from the form's text values; defaults are left out."""
+    import fab_25d
+    out = {}
+    for key in ("half_width", "dy_step", "dz_max", "recess", "y_max"):
+        value = str(values.get(key, "")).strip()
+        if value and not (key in fab_25d.DEFAULTS and float(value or 0) == fab_25d.DEFAULTS[key]):
+            out[key] = _number(value, key)
+    blend = str(values.get("blend", "")).strip() or fab_25d.DEFAULTS["blend"]
+    if blend != fab_25d.DEFAULTS["blend"]:
+        out["blend"] = blend
+    if str(values.get("carve", "yes")).strip() == "no":
+        out["carve"] = False
+    value = str(values.get("crop_x", "")).strip()
+    if value:
+        parts = [part for part in re.split(r"[,\s]+", value) if part]
+        if len(parts) != 2:
+            raise ValueError("crop_x: write low, high (µm).")
+        out["crop_x"] = [float(parts[0]), float(parts[1])]
+    ranges = {}
+    for key, value in values.items():
+        if key.startswith("x_ranges:") and str(value).strip():
+            spans = []
+            for part in re.split(r"[,;]\s*", str(value).strip()):
+                match = re.fullmatch(r"\s*(-?[\d.eE+]+)\s*(?:-|to|–)\s*(-?[\d.eE+]+)\s*", part)
+                if not match:
+                    raise ValueError(f"{key[9:]}: write the X ranges as low-high, low-high (µm).")
+                spans.append([float(match[1]), float(match[2])])
+            ranges[key[9:]] = spans
+    if ranges:
+        out["x_ranges"] = ranges
+    width = str(values.get("width_um", "")).strip()
+    return out, (_number(width, "width_um") if width else None)
+
+
+def save_extrude(layout: Path, device: str, values: dict) -> dict:
+    """Write a 2.5D device's mesh settings (and width) into devices.json; gives the new entry."""
+    import fab_25d
+    data = json.loads(Path(layout).read_text(encoding="utf-8"))
+    entry = (data.get("devices") or {}).get(device)
+    if not fab_25d.is_joined(entry):
+        raise ValueError(f"{device} is not a 2.5D device.")
+    raw, width = extrude_values(values)
+    fab_25d.check_extrude(raw, device)       # what the run will accept, before anything is written
+    if raw:
+        entry["extrude"] = raw
+    else:
+        entry.pop("extrude", None)
     if width is None:
         entry.pop("width_um", None)
     else:

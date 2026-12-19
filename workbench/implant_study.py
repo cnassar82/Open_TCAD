@@ -623,15 +623,10 @@ def start_study(project, project_path, runs, *, retry=None, cases=None, title=No
         raise
 
 
-def device_runs(project, current, values, flow=True):
-    """The Genius decks one case runs on its process structure: [(kind, prefix, deck text, exported deck, tif)].
-
-    `current` is the case folder holding the final structure (OUTPUT) and, for a mask deck, the mask report.
-    """
-    device = values.get("device")
-    spec = device_spec(project, device, values)
-    if not spec.tests:
-        return []
+def device_export(project, current, values, spec=None):
+    """(spec, exported deck, tif): the case's device mesh with the device file's contacts (from the
+    mask labels) and models, exported for Genius."""
+    spec = spec or device_spec(project, values.get("device"), values)
     checkpoint = current / DEVICE_MESH if (current / DEVICE_MESH).is_file() else current / OUTPUT
     mesh = parse_suprem(checkpoint, auto_name_electrodes=False)
     labels = (json.loads((current / MASKS).read_text(encoding="utf-8")).get("labels")
@@ -643,6 +638,18 @@ def device_runs(project, current, values, flow=True):
             if contact.kind == "gate":
                 contact.work_function = spec.gate_wf
     deck, tif = export_device(current, checkpoint, *mesh, contacts, spec.models)
+    return spec, deck, tif
+
+
+def device_runs(project, current, values, flow=True):
+    """The Genius decks one case runs on its process structure: [(kind, prefix, deck text, exported deck, tif)].
+
+    `current` is the case folder holding the final structure (OUTPUT) and, for a mask deck, the mask report.
+    """
+    spec = device_spec(project, values.get("device"), values)
+    if not spec.tests:
+        return []
+    spec, deck, tif = device_export(project, current, values, spec)
     template = deck.read_text(encoding="utf-8")
     head, separator, tail = template.partition("SOLVE Type=EQUILIBRIUM")
     if not separator:

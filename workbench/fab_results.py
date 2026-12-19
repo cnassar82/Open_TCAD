@@ -156,8 +156,10 @@ def table(deck: Path, text: str, tree: dict) -> dict:
     for wafer in tree.get("wafers", []):
         number, choice = wafer["number"], wafer["choice"]
         nodes = sorted(by_wafer.get(number, []), key=lambda n: n["row"], reverse=True)
-        process = [n for n in nodes if n.get("kind") != fab_electrical.ROW_ID and not n.get("passthrough")]
+        process = [n for n in nodes if n.get("kind") not in {fab_electrical.ROW_ID, "assembly"} and not n.get("passthrough")]
         electrical = next((n for n in nodes if n.get("kind") == fab_electrical.ROW_ID), None)
+        assembly = next((n for n in nodes if n.get("kind") == "assembly"), None)
+        a_status = fab_run.cached_status(root, assembly["key"]) if assembly else None
         folders = [folder for n in nodes if (folder := _node_dir(root, n)) is not None]
         values = {"wafer": number, **{"choice:" + k: choice.get(k, "") for k in choice_keys}}
         row_notes = {}
@@ -165,6 +167,10 @@ def table(deck: Path, text: str, tree: dict) -> dict:
         e_status = fab_run.cached_status(root, electrical["key"]) if electrical else None
         if done < len(process):
             values["status"] = f"process {done}/{len(process)} cells"
+        elif wafer.get("input"):
+            values["status"] = f"process done (width cut of 2.5D wafer {', '.join(map(str, wafer.get('input_of', [])))})"
+        elif assembly is not None and a_status != "ok":
+            values["status"] = "2.5D assembly failed" if a_status == "error" else "process done, 2.5D assembly not run"
         elif electrical is None:
             values["status"] = ("process done (electrical tests off)" if tree.get("electrical_off")
                                 else "process done (no Genius file)")
@@ -189,7 +195,11 @@ def table(deck: Path, text: str, tree: dict) -> dict:
             data = fab_run.read_node(root, electrical["key"])
             tests = _electrical(_node_dir(root, electrical), data)
             per_um = 1.0                 # a 3D device's currents are its own: per µm of its drawn width
-            if electrical.get("dim") == 3:
+            if electrical.get("dim") == 2.5 and electrical.get("width_um"):
+                per_um = 1.0 / electrical["width_um"]
+                row_notes["status"] = (f"2.5D device: the mesh is half the device ({electrical['width_um']:g} µm of "
+                                       f"active width); currents divided by it (per µm)")
+            elif electrical.get("dim") == 3:
                 import fab_3d
                 width = fab_3d.width_um(Path(tree["layout"]), electrical.get("device") or "") if tree.get("layout") else None
                 if width:

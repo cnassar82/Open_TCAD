@@ -54,11 +54,13 @@ function render(root) {
   const info = state.info;
   const chosen = new Set(info.chosen);
   const rows = info.devices.map((d) => h("tr", { class: chosen.has(d.device) ? "" : "muted" },
-    h("td", {}, d.device, d.dim === 3 ? h("span", { class: "dim3", title: "A 3D window: process3d, then Genius on its 3D mesh" }, " 3D") : null,
+    h("td", {}, d.device, d.dim === 3 ? h("span", { class: "dim3", title: "A 3D window: process3d, then Genius on its 3D mesh" }, " 3D")
+      : d.dim === 2.5 ? h("span", { class: "dim3", title: "2.5D: its 2D cuts joined into one 3D mesh (⊕ row), then Genius on it" }, " 2.5D") : null,
       chosen.has(d.device) ? null : h("span", { class: "muted", title: "Not a device of the DOE (DOE panel → Devices)" }, " (not in the DOE)")),
-    h("td", {}, d.type, d.dim === 3 ? h("button", { class: "small", style: { marginLeft: "6px" },
-      title: "The 3D device mesh: elements, spacing, crop, width. It decides whether one Id–Vg takes minutes or hours.",
-      onclick: () => mesh3dForm(d, root) }, "3D mesh…") : null),
+    h("td", {}, d.type, d.dim === 3 || d.dim === 2.5 ? h("button", { class: "small", style: { marginLeft: "6px" },
+      title: d.dim === 3 ? "The 3D device mesh: elements, spacing, crop, width. It decides whether one Id–Vg takes minutes or hours."
+        : "The joined 2.5D mesh: width, Z planes, how the width cuts join in, crop, where each width cut applies.",
+      onclick: () => mesh3dForm(d, root) }, d.dim === 3 ? "3D mesh…" : "2.5D mesh…") : null),
     h("td", {}, d.exists ? h("a", { href: "#", onclick: (e) => { e.preventDefault(); state.tab = d.file; render(root); } }, "genius/" + d.file)
       : d.named ? h("span", { class: "status-error", title: "layout/devices.json names this file for the device, but it does not exist: the wafers cannot run until it does" }, `missing: genius/${d.file}`)
       : h("span", { class: "muted" }, "none: process only")),
@@ -205,7 +207,11 @@ async function mesh3dForm(device, root) {
   catch (e) { toast(e.message, "error"); return; }
   const m = modal(spec.title, "el-box");
   const values = {};
-  m.body.append(h("p", { class: "muted" }, "In 3D the contacts are the GDS labels of the window (a label on CONTACT names its opening, "
+  m.body.append(h("p", { class: "muted" }, spec.dim === 2.5
+    ? "The base cut's device mesh is extruded across the width into Z planes; each width cut carves its oxide and joins its doping "
+      + "where it applies. Contacts are the base cut's (its GDS labels, as in 2D); the gate must sit on the poly (physics poly_depletion=on). "
+      + "Every Genius test of this device runs on this mesh, one at a time."
+    : "In 3D the contacts are the GDS labels of the window (a label on CONTACT names its opening, "
     + "the gate label on POLY the gate) and the body is the silicon bottom. Every Genius test of this device runs on this mesh, one at a time."),
   form(spec.fields, values, () => {}));
   m.foot.append(h("button", { onclick: () => m.forceClose() }, "Cancel"), h("button", { class: "primary", onclick: async () => {
@@ -214,7 +220,7 @@ async function mesh3dForm(device, root) {
       m.forceClose();
       await load();
       render(root);
-      toast(`Saved the 3D mesh of ${device.device} in layout/devices.json`);
+      toast(`Saved the ${spec.dim === 2.5 ? "2.5D" : "3D"} mesh of ${device.device} in layout/devices.json`);
       state.ctx.onSaved?.();
     } catch (e) { toast(e.message, "error", 8000); }
   } }, "Save"));
