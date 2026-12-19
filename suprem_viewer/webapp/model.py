@@ -57,9 +57,10 @@ SEMICONDUCTORS = sv._SEMICONDUCTOR_NAMES
 METALS = sv._METAL_NAMES
 
 # fields shown first in the field menus, by logical name
-_PREFERRED = ("NetDoping", "Donor", "Acceptor")
+_PREFERRED = ("NetDoping", "NetActive", "Donor", "Acceptor")
 _ALIASES = {
     "NetDoping": ("net_doping[cm-3]", "NetDoping", "net_doping", "Net Doping"),
+    "NetActive": ("NetActive",),
     "Donor": ("Nd[cm-3]", "Donor", "donor"),
     "Acceptor": ("Na[cm-3]", "Acceptor", "acceptor"),
 }
@@ -88,8 +89,8 @@ def field_kind(name: str) -> dict:
         "Boron", "Phosphorus", "Arsenic", "Antimony", "Aluminum", "Indium", "Gallium") or (
         low.endswith("active") and low[:-6] in ("boron", "phosphorus", "arsenic", "antimony", "aluminum"))
     density = "cm-3" in low or doping or low in ("electron", "hole", "interstitial", "vacancy")
-    return {"name": name, "log": bool(density), "signed": name == "NetDoping",
-            "doping": bool(doping)}
+    return {"name": name, "label": sv.NET_LABELS.get(name, name), "log": bool(density),
+            "signed": sv.is_net_field(name), "doping": bool(doping)}
 
 
 # ----------------------------------------------------------------------------------------- 2D

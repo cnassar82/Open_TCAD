@@ -20,8 +20,8 @@ export function defaultOpts(info) {
 // "Field" section: field picker, log / abs, colour map, range
 export function fieldSection(meta, state, onChange, extra = []) {
   const info = state.field ? fieldInfo(meta, state.field) : null;
-  const doping = meta.fields.filter((f) => f.doping).map((f) => ({ value: f.name, label: f.name }));
-  const other = meta.fields.filter((f) => !f.doping).map((f) => ({ value: f.name, label: f.name }));
+  const doping = meta.fields.filter((f) => f.doping).map((f) => ({ value: f.name, label: f.label || f.name }));
+  const other = meta.fields.filter((f) => !f.doping).map((f) => ({ value: f.name, label: f.label || f.name }));
   const fieldSel = select([{ value: "", label: "Material" },
     ...(doping.length ? [{ group: "Doping", options: doping }] : []),
     ...(other.length ? [{ group: "Fields", options: other }] : [])], state.field || "", (v) => {
@@ -38,7 +38,12 @@ export function fieldSection(meta, state, onChange, extra = []) {
     if (!(info && info.signed && o.log && !o.abs)) {
       children.push(row("Colours", select(CMAPS.filter((c) => c !== "doping"), o.cmap, (v) => onChange({ opts: { ...o, cmap: v } }))));
     } else {
-      children.push(h("div", { class: "note" }, "Signed doping map: n-type red, p-type blue, junction green. Scale in decades (−18 = 1e18 acceptors)."));
+      const which = info.name === "NetActive"
+        ? "Active dopant only: an implant shows once an anneal activates it."
+        : info.name === "NetDoping" && meta.fields.some((f) => f.name === "NetActive")
+          ? "All dopant (chemical): an implant shows at once; Net active doping shows what an anneal has activated."
+          : "";
+      children.push(h("div", { class: "note" }, `Signed doping map: n-type red, p-type blue, junction green. Scale in decades (−18 = 1e18 acceptors). ${which}`));
     }
     const ph = (v) => (scale && Number.isFinite(v) ? String(+v.toPrecision(4)) : "auto");
     children.push(row("Range", number(o.min, (v) => onChange({ opts: { ...o, min: v } }), { placeholder: ph(scale && scale.autoLo), width: "46%" }),

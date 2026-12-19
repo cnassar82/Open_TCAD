@@ -12,11 +12,17 @@ from runner import ROOT
 from setup_wizard import SetupDialog, number
 from ui_theme import code_widget, px, style_table
 
+# As in the viewer: Donor, Acceptor and Net doping count all dopant (chemical concentrations, so an
+# implant shows before an anneal activates it); Net active doping counts the active part only, what
+# electrical extractions (junction depth, sheet resistance) use. A file that stores its own doping
+# (Genius) gives that for both.
 DOPING_COLUMNS = {
     "Donor": ("Nd[cm-3]", "Donor", "donor"),
     "Acceptor": ("Na[cm-3]", "Acceptor", "acceptor"),
     "Net doping": ("net_doping[cm-3]", "NetDoping", "net_doping"),
+    "Net active doping": ("net_doping[cm-3]", "NetActive", "net_doping"),
 }
+NET_FIELDS = ("Net doping", "Net active doping")
 DONORS = ("Arsenic", "Phosphorus", "Antimony", "Germanium", "Silicon", "Selenium", "Tin")
 ACCEPTORS = ("Boron", "Aluminum", "Beryllium", "Carbon", "Magnesium", "Zinc")
 
@@ -45,12 +51,14 @@ def sample_doping(structure, points, field):
     columns = DOPING_COLUMNS.get(field, (field,))
     species = {name: i for i, name in enumerate(structure.solution_names)}
 
-    def species_indices(names):
-        return [species.get(name + "Active", species.get(name)) for name in names
+    def species_indices(names, active):
+        first, second = ("Active", "") if active else ("", "Active")
+        return [species.get(name + first, species.get(name + second)) for name in names
                 if name + "Active" in species or name in species]
 
-    donor = species_indices(DONORS)
-    acceptor = species_indices(ACCEPTORS)
+    active = field == "Net active doping"
+    donor = species_indices(DONORS, active)
+    acceptor = species_indices(ACCEPTORS, active)
 
     def weighted(values, weights):
         return float(np.dot(values, weights)) if np.all(np.isfinite(values)) else None
@@ -62,7 +70,7 @@ def sample_doping(structure, points, field):
             if name in cell_fields:
                 value = float(cell_fields[name][index])
                 return value if np.isfinite(value) else None
-        if field == "Net doping" and "Nd[cm-3]" in point_fields and "Na[cm-3]" in point_fields:
+        if field in NET_FIELDS and "Nd[cm-3]" in point_fields and "Na[cm-3]" in point_fields:
             nd, na = (point_fields[name][triangles[index]] for name in ("Nd[cm-3]", "Na[cm-3]"))
             return weighted(nd - na, weights)
         if region is None:
@@ -71,10 +79,10 @@ def sample_doping(structure, points, field):
         if any(value is None for value in nodes):
             return None
         signs = []
-        if field in {"Donor", "Net doping"}:
+        if field == "Donor" or field in NET_FIELDS:
             signs.extend((i, 1) for i in donor)
-        if field in {"Acceptor", "Net doping"}:
-            signs.extend((i, -1 if field == "Net doping" else 1) for i in acceptor)
+        if field == "Acceptor" or field in NET_FIELDS:
+            signs.extend((i, -1 if field in NET_FIELDS else 1) for i in acceptor)
         if field not in DOPING_COLUMNS and field in species:
             signs = [(species[field], 1)]
         if not signs and (field not in DOPING_COLUMNS or not (donor or acceptor)):

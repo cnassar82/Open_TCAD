@@ -71,14 +71,14 @@ export function makeScale(field, opts, raw, keep = null) {
   let display;
   if (signed) display = (v) => Math.sign(v) * Math.log10(Math.max(Math.abs(v), 1));
   else if (opts.log) {
-    if (opts.abs || name === "NetDoping") display = (v) => Math.log10(Math.max(Math.abs(v), density ? 1 : 1e-300));
+    if (opts.abs || (field && field.signed)) display = (v) => Math.log10(Math.max(Math.abs(v), density ? 1 : 1e-300));
     else display = density ? (v) => Math.log10(Math.max(v, 1)) : (v) => (v > 0 ? Math.log10(v) : NaN);
   } else if (opts.abs) display = Math.abs;
   else display = (v) => v;
 
   // automatic range over the finite displayed values (only `keep` entries when given)
   let lo = Infinity, hi = -Infinity;
-  const logDensity = opts.log && density && !signed && !opts.abs && name !== "NetDoping";
+  const logDensity = opts.log && density && !signed && !opts.abs && !(field && field.signed);
   if (raw) {
     for (let i = 0; i < raw.length; i++) {
       if (keep && !keep[i]) continue;

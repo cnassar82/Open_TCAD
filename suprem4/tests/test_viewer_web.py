@@ -160,6 +160,31 @@ def test_corner_values_keep_each_material():
     np.testing.assert_allclose(flat, corner.mean(1), rtol=1e-6)
 
 
+def test_net_doping_counts_all_dopant_net_active_only_active():
+    """An implant before its anneal: total phosphorus is there, almost none of it active.
+    NetDoping (all dopant) shows it, NetActive (active dopant) does not."""
+    doc = two_material_2d()
+    s = doc.structure
+    s.solution_names = ["Boron", "BoronActive", "Phosphorus", "PhosphorusActive"]
+    s.solution_ids = [23, 24, 25, 26]
+    s.solutions = {key: np.array([v[0], v[0], 1e18, 1e13]) for key, v in s.solutions.items()}
+    assert "NetDoping" in s.fields and "NetActive" in s.fields
+    silicon = s.triangle_regions == 0
+    net = sv.scalar_values(s, "NetDoping")[silicon]
+    active = sv.scalar_values(s, "NetActive")[silicon]
+    assert (net > 7e17).all() and (active < 0).all()
+    corner, _ = doc.field("NetDoping")
+    assert (corner[silicon] > 7e17).all()
+    corner, _ = doc.field("NetActive")
+    assert (corner[silicon] < 0).all()
+    kinds = {k["name"]: k for k in map(model.field_kind, ("NetDoping", "NetActive"))}
+    assert kinds["NetDoping"]["signed"] and kinds["NetActive"]["signed"]
+    assert kinds["NetActive"]["label"] == "Net active doping"
+    # no active concentrations (an older or Genius-style file): no NetActive field
+    plain = two_material_2d().structure
+    assert "NetActive" not in plain.fields
+
+
 def test_profile_and_thickness():
     doc = two_material_2d()
     pr = doc.profile(["Boron"], 0.3, 0.6, 0.3, 1.0, 9)

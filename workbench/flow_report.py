@@ -335,13 +335,13 @@ def report_deck(device, ddir, spec):
         rows = []
         try:
             s = load(ddir / f"{c}.str")
-            if "NetDoping" in s.fields:
-                sec += [f"@structure {c}.str field=NetDoping scale=log title=\"{st['title']}: net active doping (updated by the next anneal)\""]
+            if "NetActive" in s.fields:
+                sec += [f"@structure {c}.str field=NetActive scale=log title=\"{st['title']}: net active doping (updated by the next anneal)\""]
                 xs = [m["x"] for m in st.get("measure", []) if "x" in m] or [6.0]
                 x = xs[0]
                 top = silicon_top(s, x)
                 if top is not None:
-                    sec += [f"@profile {c}.str {x:.3f} {top - 0.8:.3f} {x:.3f} {top + 2.5:.3f} field=NetDoping scale=log "
+                    sec += [f"@profile {c}.str {x:.3f} {top - 0.8:.3f} {x:.3f} {top + 2.5:.3f} field=NetActive scale=log "
                             f"title=\"{st['title']}: net active doping along x = {x:g} um\""]
             for m in st.get("measure", []):
                 if "devices" in m and device not in m["devices"]:

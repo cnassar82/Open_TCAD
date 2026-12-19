@@ -238,8 +238,8 @@ structure outfile=device.str
 #| @curve icvce device=npn scale=linear abs=none width=60 ref=reference/rit_npn1991.json#icvce_run2_ib1,icvce_run2_ib2,icvce_run2_ib3,icvce_run2_ib4 title="IC–VCE at IB = 1, 2, 3 and 4 µA"
 #|
 #| ### Doping
-#| @profile device.str 5.0 0 5.0 9 start=silicon field=NetDoping abs=y device=npn ref=reference/rit_npn1991.json#suprem3_net_profile title="Emitter, base, collector and substrate under the emitter"
-#| @profile device.str 95.0 0 95.0 9 start=silicon field=NetDoping abs=y device=npn title="Base contact region"
+#| @profile device.str 5.0 0 5.0 9 start=silicon field=NetActive abs=y device=npn ref=reference/rit_npn1991.json#suprem3_net_profile title="Emitter, base, collector and substrate under the emitter"
+#| @profile device.str 95.0 0 95.0 9 start=silicon field=NetActive abs=y device=npn title="Base contact region"
 #|
 #| ## Differences from the source and limitations
 #| - **Two fitted values.** The base surface concentration and the phosphorus tail diffusivity (see

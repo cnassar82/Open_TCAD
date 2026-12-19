@@ -272,14 +272,14 @@ def evaluate(spec, path, *, structure=None):
     from suprem_viewer import material_thickness_rows, sample_line_profile
     if kind == "Doping point":
         x, y, field = values
-        field = "Net doping" if field.casefold().replace(" ", "") == "netdoping" else field
+        field = {"netdoping": "Net doping", "netactive": "Net active doping"}.get(field.casefold().replace(" ", ""), field)
         return ("X (µm)", "Y (µm)", "Material", field, "Status"), sample_doping(
             structure, [(float(x), float(y))], field
         )
     if kind == "Doping cutline":
         import numpy as np
 
-        field = "NetDoping" if values[4].casefold().replace(" ", "") == "netdoping" else values[4]
+        field = {"netdoping": "NetDoping", "netactive": "NetActive"}.get(values[4].casefold().replace(" ", ""), values[4])
         if field not in structure.fields or field == "Material":
             raise ValueError(f"{field} is not a saved scalar field.")
         distance, samples, _, _, label = sample_line_profile(
@@ -313,7 +313,7 @@ def evaluate(spec, path, *, structure=None):
             continue
 
         def sample(points):
-            rows = sample_doping(structure, [(x, float(y)) for y in points], "Net doping")
+            rows = sample_doping(structure, [(x, float(y)) for y in points], "Net active doping")
             return {row[1]: row[3] for row in rows if row[2] == layer["material"] and row[3] is not None}
 
         ys = np.linspace(lo, hi, 201).tolist()

@@ -130,7 +130,7 @@ class SupremStructure:
                 for name in field_names:
                     if name not in names:
                         names.append(name)
-        derived = ["Donor", "Acceptor", "NetDoping"]
+        derived = ["Donor", "Acceptor", "NetDoping"] + (["NetActive"] if has_active_species(self) else [])
         for name in derived:
             if name not in names:
                 names.append(name)
@@ -634,6 +634,40 @@ def _solution_index(structure: SupremStructure, names: list[str]) -> int | None:
     return None
 
 
+# Net doping fields. NetDoping is the net chemical doping (total donors - total acceptors): an
+# implant shows as soon as it is done. NetActive counts only the active (electrically effective)
+# part, which in a SUPREM-IV structure appears after an anneal activates the dopant. Files that
+# store a net doping themselves (Genius .tif/.vtu) keep theirs as NetDoping.
+NET_FIELDS = ("NetDoping", "NetActive")
+NET_LABELS = {"NetDoping": "Net doping", "NetActive": "Net active doping"}
+DONOR_SPECIES = ("Arsenic", "Phosphorus", "Antimony")
+ACCEPTOR_SPECIES = ("Boron", "Aluminum")
+
+
+def is_net_field(field: str | None) -> bool:
+    return field in NET_FIELDS
+
+
+def has_active_species(structure: SupremStructure) -> bool:
+    return any(f"{n}Active" in structure.solution_names for n in DONOR_SPECIES + ACCEPTOR_SPECIES)
+
+
+def doping_terms(structure: SupremStructure, field: str) -> list[tuple[int, float]] | None:
+    """(solution index, sign) summed for Donor, Acceptor, NetDoping (chemical: total
+    concentrations) and NetActive (active ones) of a SUPREM structure; None for other fields."""
+    if field not in ("Donor", "Acceptor", "NetDoping", "NetActive"):
+        return None
+    active = field == "NetActive"
+
+    def index(name):
+        order = [f"{name}Active", name] if active else [name, f"{name}Active"]
+        return _solution_index(structure, order)
+
+    donors = [(index(n), 1.0) for n in DONOR_SPECIES] if field != "Acceptor" else []
+    acceptors = [(index(n), 1.0 if field == "Acceptor" else -1.0) for n in ACCEPTOR_SPECIES] if field != "Donor" else []
+    return [(i, sign) for i, sign in donors + acceptors if i is not None]
+
+
 def material_entries(structure: SupremStructure) -> list[tuple[int, str]]:
     entries = {}
     for region in structure.regions.values():
@@ -717,26 +751,11 @@ def scalar_values(structure: SupremStructure, field: str) -> np.ndarray:
         return values
 
     if field in structure.solution_names:
-        indices = [structure.solution_names.index(field)]
-    elif field == "Donor":
-        indices = [
-            _solution_index(structure, ["ArsenicActive", "Arsenic"]),
-            _solution_index(structure, ["PhosphorusActive", "Phosphorus"]),
-            _solution_index(structure, ["AntimonyActive", "Antimony"]),
-        ]
-    elif field == "Acceptor":
-        indices = [
-            _solution_index(structure, ["BoronActive", "Boron"]),
-            _solution_index(structure, ["AluminumActive", "Aluminum"]),
-        ]
-    elif field == "NetDoping":
-        donor = scalar_values(structure, "Donor")
-        acceptor = scalar_values(structure, "Acceptor")
-        return donor - acceptor
+        terms = [(structure.solution_names.index(field), 1.0)]
     else:
-        if field not in structure.solution_names:
+        terms = doping_terms(structure, field)
+        if terms is None:
             raise ValueError(f"unknown field {field!r}")
-        indices = [structure.solution_names.index(field)]
 
     values = np.full(len(structure.triangles), np.nan, dtype=float)
     for tri_i, region_id in enumerate(structure.triangle_regions):
@@ -750,11 +769,7 @@ def scalar_values(structure: SupremStructure, field: str) -> np.ndarray:
             data = structure.solutions.get((int(node), material_id))
             if data is None:
                 continue
-            total = 0.0
-            for idx in indices:
-                if idx is not None:
-                    total += data[idx]
-            samples.append(total)
+            samples.append(sum(sign * data[idx] for idx, sign in terms))
         if samples:
             values[tri_i] = float(np.mean(samples))
     return values
@@ -777,7 +792,7 @@ def transform_values(
     if log10:
         # For NetDoping (and anything where the user already asked for abs),
         # take the magnitude before log10 so the result is always non-negative.
-        use_abs = abs_first or field == "NetDoping"
+        use_abs = abs_first or is_net_field(field)
         if use_abs:
             values = np.log10(np.maximum(np.abs(values), 1.0))
             title_field = f"log10(abs({field}))" if not abs_first else f"log10({title_field})"
@@ -810,7 +825,7 @@ _DOPING_COLOURS = (
 
 def signed_doping_map(field: str, log10: bool, abs_first: bool = False) -> bool:
     """True when a 2D map of `field` uses the signed-log doping palette."""
-    return field == "NetDoping" and log10 and not abs_first
+    return is_net_field(field) and log10 and not abs_first
 
 
 def signed_log_decades(values: np.ndarray) -> np.ndarray:
@@ -923,7 +938,7 @@ def field_display_values(
         region = structure.regions.get(int(region_id))
         if region is not None and region.material.casefold() in _METAL_NAMES:
             decades[tri_i] = np.nan
-    return decades, "NetDoping [cm-3] (signed log10: + donor, - acceptor)"
+    return decades, f"{field} [cm-3] (signed log10: + donor, - acceptor)"
 
 
 def node_field_values(
@@ -945,18 +960,12 @@ def node_field_values(
         for name in (field, *aliases.get(field, ())):
             if name in point_fields:
                 return np.asarray(point_fields[name], dtype=float)
-        donors = [(_solution_index(structure, [f"{n}Active", n]), 1.0) for n in ("Arsenic", "Phosphorus", "Antimony")]
-        acceptors = [(_solution_index(structure, [f"{n}Active", n]), -1.0) for n in ("Boron", "Aluminum")]
         if field in structure.solution_names:
             indices = [(structure.solution_names.index(field), 1.0)]
-        elif field == "Donor":
-            indices = donors
-        elif field == "Acceptor":
-            indices = [(index, 1.0) for index, _ in acceptors]
-        elif field == "NetDoping":
-            indices = donors + acceptors
         else:
-            return None
+            indices = doping_terms(structure, field)
+            if indices is None:
+                return None
     else:
         indices = [(_solution_index(structure, [name]), sign) for name, sign in terms]
     indices = [(index, sign) for index, sign in indices if index is not None]
@@ -1056,23 +1065,9 @@ def _solution_eval_spec(structure: SupremStructure, field: str) -> tuple[list[in
         return None
     if field in structure.solution_names:
         return ([structure.solution_names.index(field)], [])
-    if field == "Donor":
-        pos = [i for i in (
-            _solution_index(structure, ["ArsenicActive", "Arsenic"]),
-            _solution_index(structure, ["PhosphorusActive", "Phosphorus"]),
-            _solution_index(structure, ["AntimonyActive", "Antimony"]),
-        ) if i is not None]
-        return (pos, [])
-    if field == "Acceptor":
-        pos = [i for i in (
-            _solution_index(structure, ["BoronActive", "Boron"]),
-            _solution_index(structure, ["AluminumActive", "Aluminum"]),
-        ) if i is not None]
-        return (pos, [])
-    if field == "NetDoping":
-        d_pos, _ = _solution_eval_spec(structure, "Donor")
-        a_pos, _ = _solution_eval_spec(structure, "Acceptor")
-        return (d_pos, a_pos)
+    terms = doping_terms(structure, field)
+    if terms is not None:
+        return ([i for i, sign in terms if sign > 0], [i for i, sign in terms if sign < 0])
     if field in structure.solution_names:
         return ([structure.solution_names.index(field)], [])
     raise ValueError(f"unknown field {field!r}")

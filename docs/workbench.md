@@ -126,7 +126,7 @@ Directives (files are relative to the case folder; `device=NAME` picks a device 
 | Directive | Draws |
 |---|---|
 | `@step FILE.str [device=a,b] [depth=µm] [window=x0,x1,y0,y1]` | a process-step cross-section: films in flat colours, silicon and poly by net chemical doping (so implants show before they are annealed), material boundaries outlined; one panel per device on one doping scale; wide, shallow views get a stated depth exaggeration |
-| `@structure FILE [field=] [scale=log] [mesh=1] [window=…]` | a 2D map of one field (materials, net doping as a signed-log map, a dopant, potential, carriers) |
+| `@structure FILE [field=] [scale=log] [mesh=1] [window=…]` | a 2D map of one field (materials, net doping as a signed-log map, a dopant, potential, carriers); `field=NetDoping` counts all dopant, `field=NetActive` only the active part |
 | `@compare A.str B.str` | two checkpoints side by side with shared axes and material colours |
 | `@profile FILE X0 Y0 X1 Y1 [field=] [start=silicon\|top] [device=a,b] [ref=REF#id] [csv=] [abs=1]` | a 1D cut, from the silicon surface or the top of the stack, with reference series |
 | `@point FILE X Y`, `@value FILE path`, `@measure …`, `@factor NAME` | a single value: a field at a point, a result of a measurement file, a saved measurement recipe, a DOE factor |
@@ -146,7 +146,7 @@ The shipped examples show the pattern: an introduction and process-flow table, t
 
 Double-click any `.str` or `.vtu` file in **Run results → Output Files**, or use **Structure viewer** / **Open result** in the header, to open the built-in viewer. It reads SUPREM-IV `.str`, Genius `.vtu`, and Medici/Genius TIF files.
 
-- Switch between materials, net doping, individual dopants, electrostatic potential, electric field, and carrier densities. Net doping with **log10** is a signed-log map (acceptors blue, donors yellow to red, |N| < 1e12 cm⁻³ green at the junction; metals gray); **abs** shows the magnitude instead.
+- Switch between materials, net doping, individual dopants, electrostatic potential, electric field, and carrier densities. A SUPREM-IV structure has two net dopings: **Net doping** (`NetDoping`) counts all dopant, so an implant shows as soon as it is done, and **Net active doping** (`NetActive`) counts only the active part, which an anneal raises: right after an implant most of the dopant is not active yet. Donor and Acceptor count all dopant too; files that store their own doping (Genius) show that as Net doping. Either net doping with **log10** is a signed-log map (acceptors blue, donors yellow to red, |N| < 1e12 cm⁻³ green at the junction; metals gray); **abs** shows the magnitude instead.
 - **depletion** draws the depletion edges (white, dashed) on Genius results that carry electron and hole densities; **junction** draws the metallurgical junction.
 - Adjust Y-axis stretch, zoom into gate/spacer regions, overlay the triangular mesh, extract 1D line cuts to PNG or CSV, and measure layer thicknesses interactively.
 - In a line profile of the browser Viewer, **Compare structures → Add structure…** draws the same cut through other 2D structures, one colour each (the [Wafer Fab](wafer-fab.md#comparing-wafers) uses it to compare wafers).

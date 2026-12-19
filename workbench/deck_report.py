@@ -17,7 +17,7 @@ NOTE = "#|"
 FILENAME = "workbench-report.html"
 EDITOR_FILENAME = "workbench-editor-report.html"
 REPORT_FILES = {FILENAME, EDITOR_FILENAME}
-DOPING_FIELDS = {"NetDoping", "Donor", "Acceptor"}
+DOPING_FIELDS = {"NetDoping", "NetActive", "Donor", "Acceptor"}
 # @step: materials drawn by net doping, and the flat colours (top of the legend first) of the others
 SEMICONDUCTORS = {"si", "silicon", "poly", "polysilicon", "gaas"}
 FILM_COLOURS = {"sio2": "#cfe3f3", "oxide": "#cfe3f3", "si3n4": "#c9b6dd", "nitride": "#c9b6dd",
@@ -365,7 +365,7 @@ class ReportRenderer:
         if field == "Material" or field not in structure.fields:
             raise ValueError("Choose a saved scalar field for the probe.")
         x, y = self.coordinates(args[1:])
-        values = sample_doping(structure, [(x, y)], "Net doping" if field == "NetDoping" else field)
+        values = sample_doping(structure, [(x, y)], {"NetDoping": "Net doping", "NetActive": "Net active doping"}.get(field, field))
         unit = " (cm⁻³)" if field in DOPING_FIELDS or field.removesuffix("Active") in DONORS + ACCEPTORS else ""
         rows = "".join(
             "<tr>" + "".join(f"<td>{escape(item)}</td>" for item in
@@ -567,7 +567,7 @@ def checkpoint_figure(structures):
 
 
 def viewer_field(field):
-    return "NetDoping" if field.casefold().replace(" ", "") == "netdoping" else field
+    return {"netdoping": "NetDoping", "netactive": "NetActive"}.get(field.casefold().replace(" ", ""), field)
 
 
 def smooth(opts):

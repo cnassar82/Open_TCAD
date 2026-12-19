@@ -256,9 +256,9 @@ structure outfile=device.str
 #| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos unit=mV/dec
 #|
 #| ### Doping
-#| @profile wells.str 1.26 0 1.26 0.45 start=silicon field=NetDoping abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_well_drive_net title="NMOS p-well after the drive-in"
-#| @profile reox.str 1.26 0 1.26 0.45 start=silicon field=NetDoping abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_retrograde_net title="NMOS retrograde well after the poly re-oxidation"
-#| @profile device.str 1.26 0 1.26 0.45 start=silicon field=NetDoping abs=y device=nmos,pmos title="Channel: |net doping| at the gate centre"
+#| @profile wells.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_well_drive_net title="NMOS p-well after the drive-in"
+#| @profile reox.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_retrograde_net title="NMOS retrograde well after the poly re-oxidation"
+#| @profile device.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos,pmos title="Channel: |net doping| at the gate centre"
 #|
 #| ### Electrical
 #| @curve transfer device=nmos role=linear scale=linear abs=none title="NMOS ID–VG at VD = 0.1 V (VDD = 1.2 V)"

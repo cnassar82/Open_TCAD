@@ -7,6 +7,9 @@ import { Chart, SERIES_COLOURS } from "../chart.js";
 import { section, row, toggle, number, button, buttons, select, note, slider } from "../ui.js";
 import { pickFile } from "../files.js";
 
+// net doping fields: signed, shown as n- and p-type parts on a log axis
+const NET = new Set(["NetDoping", "NetActive"]);
+
 export class ProfilePane extends Pane {
   constructor(ws, spec) {
     super(ws, { title: "Profile", badge: "profile", icon: "╱" });
@@ -213,7 +216,7 @@ export class ProfilePane extends Pane {
       this.fields.filter((f) => set.data.series[f]).forEach((f, fi) => {
         const name = this.fields.length > 1 ? `${set.label} · ${f}` : set.label;
         const raw = set.data.series[f];
-        if (this.opts.log && f === "NetDoping") {
+        if (this.opts.log && NET.has(f)) {
           series.push({ label: name + " (n)", colour, dash: DASH[fi % DASH.length], x: xs, y: raw.map((v) => (v !== null && v > 0 ? v : NaN)), format: (v) => fmt(v, 5) });
           series.push({ label: name + " (p)", colour, dash: [1, 3], x: xs, y: raw.map((v) => (v !== null && v < 0 ? -v : NaN)), format: (v) => fmt(v, 5) });
         } else {
@@ -235,12 +238,14 @@ export class ProfilePane extends Pane {
       format: (v) => fmt(v, 5),
     }));
     // sign of net doping on a log axis: dashed where p-type
-    if (this.opts.log && shown.includes("NetDoping")) {
-      const s = series.find((q) => q.label === "NetDoping");
-      const raw = d.series.NetDoping;
-      s.y = raw.map((v) => (v !== null && v > 0 ? v : NaN));
-      s.label = "NetDoping (n)";
-      series.push({ label: "NetDoping (p)", colour: s.colour, dash: [5, 4], x: xs, y: raw.map((v) => (v !== null && v < 0 ? -v : NaN)), format: (v) => fmt(v, 5) });
+    if (this.opts.log) {
+      for (const f of shown.filter((x) => NET.has(x))) {
+        const s = series.find((q) => q.label === f);
+        const raw = d.series[f];
+        s.y = raw.map((v) => (v !== null && v > 0 ? v : NaN));
+        s.label = `${f} (n)`;
+        series.push({ label: `${f} (p)`, colour: s.colour, dash: [5, 4], x: xs, y: raw.map((v) => (v !== null && v < 0 ? -v : NaN)), format: (v) => fmt(v, 5) });
+      }
     }
     this.overlays.forEach((o, i) => {
       series.push({ label: o.label, colour: ["#111", "#b43a62", "#2f7d32", "#7a4fb5", "#c77700", "#00838f"][i % 6], marker: true,

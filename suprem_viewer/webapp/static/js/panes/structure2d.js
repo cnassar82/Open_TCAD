@@ -134,7 +134,9 @@ export class Structure2DPane extends Pane {
       this.view.setLegend(regionLegend(meta.regions, this.regionStyles));
     }
     if (this.st.junction) {
-      const name = meta.fields.find((f) => f.name === "NetDoping") ? "NetDoping" : null;
+      // the junction of the net doping on screen (active or all dopant), else of all dopant
+      const name = ["NetActive", "NetDoping"].includes(this.st.field) ? this.st.field
+        : meta.fields.find((f) => f.name === "NetDoping") ? "NetDoping" : null;
       if (name) {
         const d = await this.fieldData(name);
         if (stale()) return;
