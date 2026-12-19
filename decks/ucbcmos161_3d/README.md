@@ -1,4 +1,10 @@
-# UCB CMOS161 2.5D — 2 µm × 2 µm NMOS (Multi-Cut 2D→2.5D, Poly over LOCOS)
+# UCB CMOS161 3D and 2.5D — 2 µm × 2 µm NMOS (Poly over LOCOS)
+
+## True 3D in the Wafer Fab
+
+The device `nmos_2x2_3d` is a 3D window of the `NMOS_2X2` cell. In the Wafer Fab, turn it on under **Devices** in the DOE panel: it shows as *nmos_2x2_3d (3D)*. **Run wafers** then runs the deck in process3d on that window and the transfer test of `genius/nmos_2x2_3d.inp` on its 3D mesh (hybrid prisms, `mesh3d` in `layout/devices.json`). It is off by default because a full run takes hours: the process takes about 3.5 h with the fine active-edge grid, and the Id–Vg takes hours more at a few GB. Use **3D mesh…** in the Electrical view to crop the window or coarsen the mesh for a quicker run. An earlier full 3D run gave VT lin 0.744 V, against 0.72 V measured. See docs/wafer-fab.md, 3D wafers.
+
+## 2.5D (multi-cut extrusion, Tk workbench)
 
 Multi-cut 2.5D TCAD example demonstrating **multiple orthogonal 2D SUPREM-IV process cuts → one extruded 2.5D Genius `PRISM6_FVM` device** on a **2 µm × 2 µm UCB CMOS161 NMOS** (`NMOS_2X2` GDS cell):
 
@@ -8,7 +14,7 @@ Multi-cut 2.5D TCAD example demonstrating **multiple orthogonal 2D SUPREM-IV pro
 
 ## Running the Multi-Cut 2.5D Flow in the Open TCAD Workbench GUI
 
-1. Open **Examples → UCB CMOS161 2.5D (2×2 µm NMOS, Poly over LOCOS)**.
+1. Open **Examples → UCB CMOS161 3D and 2.5D (2×2 µm NMOS, Poly over LOCOS)**.
 2. Click **Devices** to select `nmos_2x2_xy` and `nmos_2x2_zy` (default selection), run `process.in` in SUPREM-IV, and export each cut's `silicide.str` to a 2D Genius `.tif` via **Process wizards → Assign contacts to checkpoint**.
 3. Launch **Process wizards → Extrude 2D device to 2.5D…** (or **Electrical wizards → Extrude 2D device to 2.5D…**):
    - **2D device.tif:** select the `nmos_2x2_xy` `device.tif` and click **Auto-crop to gate**.
