@@ -71,5 +71,8 @@ export class ThicknessPane extends Pane {
   }
 }
 
-const MAT = { silicon: "#c9b79c", si: "#c9b79c", oxide: "#7fb8e6", sio2: "#7fb8e6", poly: "#d06a6a", polysi: "#d06a6a", nitride: "#9b7fd1", aluminum: "#b0b7c3", photoresist: "#e0b84f" };
+// the same colours as the server's material table (model.MATERIAL_COLOURS)
+const MAT = { silicon: "#c9b79c", si: "#c9b79c", oxide: "#7fb8e6", sio2: "#7fb8e6", ox: "#7fb8e6",
+  poly: "#d64541", polysi: "#d64541", polysilicon: "#d64541", nitride: "#5cb85c", si3n4: "#5cb85c",
+  oxynitride: "#6eb8a1", oxni: "#6eb8a1", sion: "#6eb8a1", aluminum: "#b0b7c3", photoresist: "#e0b84f" };
 function matColour(m) { return MAT[String(m).toLowerCase()] || "#999"; }

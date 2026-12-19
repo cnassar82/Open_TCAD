@@ -34,12 +34,16 @@ import viewer_3d as v3d  # noqa: E402
 STRUCTURE_SUFFIXES = {".str", ".vtu", ".tif", ".tif3d", ".s4", ".sol"}
 CURVE_SUFFIXES = set(sv.CURVE_SUFFIXES)
 
-# material name (case-folded) -> colour; anything else gets a stable colour from a palette
+# material name (case-folded) -> colour; anything else gets a stable colour from a palette.
+# The usual TCAD colours: oxide blue, nitride green, poly red, oxynitride halfway between oxide
+# and nitride (SUPREM-IV names: SiO2, Si3N4, Poly, OxNi; Genius: SiO2, Si3N4, PolySi).
+OXIDE, NITRIDE, POLY, OXYNITRIDE = "#7fb8e6", "#5cb85c", "#d64541", "#6eb8a1"
 MATERIAL_COLOURS = {
     "silicon": "#c9b79c", "si": "#c9b79c",
-    "oxide": "#7fb8e6", "sio2": "#7fb8e6",
-    "poly": "#d06a6a", "polysi": "#d06a6a", "polysilicon": "#d06a6a",
-    "nitride": "#9b7fd1", "si3n4": "#9b7fd1", "oxynitride": "#b39ddb",
+    "oxide": OXIDE, "sio2": OXIDE, "ox": OXIDE,
+    "poly": POLY, "polysi": POLY, "polysilicon": POLY,
+    "nitride": NITRIDE, "si3n4": NITRIDE,
+    "oxynitride": OXYNITRIDE, "oxni": OXYNITRIDE, "sion": OXYNITRIDE,
     "aluminum": "#b0b7c3", "al": "#b0b7c3",
     "photoresist": "#e0b84f", "resist": "#e0b84f",
     "tisi2": "#8d9db0", "ti": "#8d9db0", "tin": "#a9b4c0", "w": "#7d8796", "mo": "#93a1ad",
