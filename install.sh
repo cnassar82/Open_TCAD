@@ -3,6 +3,7 @@
 #
 #   ./install.sh [--prefix DIR] [--projects DIR] [--jobs N] [--deps print|install|skip] [--no-genius]
 #                [--no-workbench] [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
+#   ./install.sh --update [--prefix DIR]   (no compiling: new workbench, pages and examples, same simulators)
 #
 # The result is PREFIX/bin/tcad-workbench, the program users start (also in the desktop menu), and
 # PREFIX/bin/tcad-fab, the Wafer Fab in the browser. The
@@ -20,12 +21,14 @@ VTK_DIR=""
 DESKTOP=1
 SELFTEST=1
 PYTHON=""
+UPDATE=0
+PROJECTS_SET=0
 
 usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while [ $# -gt 0 ]; do
     case $1 in
         --prefix) PREFIX=$2; shift 2 ;;
-        --projects) PROJECTS=$2; shift 2 ;;
+        --projects) PROJECTS=$2; PROJECTS_SET=1; shift 2 ;;
         --jobs) JOBS=$2; shift 2 ;;
         --deps) DEPS=$2; shift 2 ;;
         --no-genius) GENIUS=0; shift ;;
@@ -34,17 +37,31 @@ while [ $# -gt 0 ]; do
         --python) PYTHON=$2; shift 2 ;;
         --no-desktop) DESKTOP=0; shift ;;
         --no-selftest) SELFTEST=0; shift ;;
+        --update) UPDATE=1; shift ;;
         -h|--help) usage 0 ;;
         *) echo "Unknown option: $1" >&2; usage 1 ;;
     esac
 done
 case $DEPS in print|install|skip) ;; *) echo "--deps must be print, install or skip" >&2; exit 1 ;; esac
 PREFIX=$(mkdir -p "$PREFIX" && cd "$PREFIX" && pwd)
+# --update keeps the projects folder of the installation unless --projects is given
+if [ "$UPDATE" = 1 ] && [ "$PROJECTS_SET" = 0 ] && [ -f "$PREFIX/share/open-tcad/install.json" ]; then
+    PROJECTS=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("projects") or "")' \
+                   "$PREFIX/share/open-tcad/install.json" 2>/dev/null || true)
+    [ -n "$PROJECTS" ] || PROJECTS="$HOME/tcad_projects"
+fi
 # Create the persistent projects directory without touching any existing projects inside it.
 PROJECTS=$(mkdir -p "$PROJECTS" && cd "$PROJECTS" && pwd)
 SHARE="$PREFIX/share/open-tcad"
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nInstallation stopped: %s\n' "$*" >&2; exit 1; }
+if [ "$UPDATE" = 1 ]; then
+    # --update: keep the installed SUPREM-IV and Genius builds; install everything else again
+    [ -x "$SHARE/suprem4/bin/suprem4" ] && [ -x "$PREFIX/bin/suprem4" ] ||
+        fail "there is no Open TCAD installation in $PREFIX to update: run ./install.sh without --update."
+    [ "$WORKBENCH" = 1 ] || fail "--update installs the workbench; it cannot be used with --no-workbench."
+    if [ -d "$PREFIX/lib/genius" ]; then GENIUS=1; else GENIUS=0; fi
+fi
 
 # ---------------------------------------------------------------- system packages
 . /etc/os-release 2>/dev/null || true
@@ -61,6 +78,7 @@ case "${ID:-} ${ID_LIKE:-}" in
               xdg-utils" ;;
     *) PM=""; PKGS="" ;;
 esac
+if [ "$UPDATE" = 0 ]; then
 step "System packages"
 if [ -z "$PM" ]; then
     echo "Unrecognised distribution (${PRETTY_NAME:-unknown}); install the packages listed in INSTALL.md."
@@ -75,6 +93,7 @@ fi
 for tool in gcc g++ gfortran cmake make python3 flex bison; do
     command -v "$tool" >/dev/null || fail "$tool is not installed (see the package list above)."
 done
+fi
 # The workbench's Python (its venv's base) needs a Tk that draws scalable Xft fonts. Some Pythons,
 # Anaconda's among them, ship a Tk without Xft that has only blurry X11 bitmap fonts. The test reads
 # the Tk library's links, so it needs no display (ssh, Docker).
@@ -93,7 +112,12 @@ venv_hint() {   # the package that gives a Python its venv module
     echo "python3-venv (on Ubuntu/Debian: sudo apt install python$("$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])')-venv)"
 }
 PYTHON_WARNING=""
-if [ "$WORKBENCH" = 1 ]; then
+REUSE_VENV=0
+if [ "$UPDATE" = 1 ] && [ -z "$PYTHON" ] && "$PREFIX/venv/bin/python" -c 'import tkinter, venv' 2>/dev/null; then
+    REUSE_VENV=1
+    WPY="$PREFIX/venv/bin/python"
+    echo "Workbench Python: $WPY (kept)"
+elif [ "$WORKBENCH" = 1 ]; then
     WPY="" FALLBACK="" NOVENV=""
     if [ -n "$PYTHON" ]; then
         command -v "$PYTHON" >/dev/null || fail "--python $PYTHON was not found."
@@ -130,6 +154,10 @@ if [ "$WORKBENCH" = 1 ]; then
 fi
 
 # ---------------------------------------------------------------- SUPREM-IV
+if [ "$UPDATE" = 1 ]; then
+step "Keeping the installed SUPREM-IV and Genius"
+python3 "$SRC/packaging/simulator-sources" check "$SRC" "$SHARE" || true
+else
 step "Building SUPREM-IV (geometry core, AMD ordering, UMFPACK)"
 python3 "$SRC/suprem4/tools/build_native64.py" --jobs "$JOBS" || fail "the SUPREM-IV build failed (log above)."
 BUILD=$(readlink -f "$SRC/suprem4/build/latest")
@@ -180,6 +208,9 @@ if [ "$GENIUS" = 1 ]; then
         --with-petsc-arch=${PETSC_ARCH:-.} $VTK_OPTS && python3 ./waf build install -j"$JOBS") ||
         fail "the Genius build failed (log above)."
 fi
+# which sources these builds came from, for a later --update
+python3 "$SRC/packaging/simulator-sources" record "$SRC" "$SHARE" "$BUILD" "$([ "$GENIUS" = 1 ] && echo genius)"
+fi
 
 # ---------------------------------------------------------------- workbench
 if [ "$WORKBENCH" = 1 ]; then
@@ -210,8 +241,10 @@ mkdir -p "$SHARE/suprem4/tools"
 cp "$SRC/suprem4/tools/maskdeck.py" "$SRC/suprem4/tools/launch_suprem4.sh" "$SHARE/suprem4/tools/"
 # --clear: a venv left by an earlier install keeps its old interpreter links (venv only rewrites
 # pyvenv.cfg), so a reinstall with another Python would still run the old one.
-"$WPY" -m venv --clear --system-site-packages "$PREFIX/venv"
-"$PREFIX/venv/bin/python" -m pip install --quiet --upgrade pip
+if [ "$REUSE_VENV" = 0 ]; then
+    "$WPY" -m venv --clear --system-site-packages "$PREFIX/venv"
+    "$PREFIX/venv/bin/python" -m pip install --quiet --upgrade pip
+fi
 "$PREFIX/venv/bin/python" -m pip install --quiet -r "$SRC/requirements.txt" || fail "pip could not install requirements.txt."
 "$PREFIX/venv/bin/python" -c 'import json, sys; open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"projects": sys.argv[2]}, indent=2) + "\n")' \
     "$SHARE/install.json" "$PROJECTS"

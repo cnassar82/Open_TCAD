@@ -48,6 +48,16 @@ Start the workbench from your application menu (**Open TCAD Workbench**) or via:
 
 The [Wafer Fab](wafer-fab.md) (preview) opens in your browser: **Open TCAD Wafer Fab** in the menu, or `~/open-tcad/bin/tcad-fab`, optionally followed by a process deck.
 
+### Updating without recompiling
+
+After `git pull`, update an installation without building SUPREM-IV and Genius again:
+
+```bash
+./install.sh --update --prefix ~/open-tcad
+```
+
+It installs the new workbench, browser pages (Viewer and Wafer Fab), examples, docs, launchers and Python packages, keeps the installed SUPREM-IV and Genius builds, and runs the self-test. It warns if the pulled changes touch the simulators' sources or SUPREM-IV's data files (models, implant tables): those need a full `./install.sh`. Your projects folder is never touched; examples you already copied into it keep their old decks (the Wafer Fab's **Examples… → New copy** gives you the new one).
+
 ### Installer Options
 
 | Option | Description |
@@ -61,6 +71,7 @@ The [Wafer Fab](wafer-fab.md) (preview) opens in your browser: **Open TCAD Wafer
 | `--python PYTHON` | Base the workbench's venv on this Python. By default the installer picks `python3` or `/usr/bin/python3`, whichever has a Tk with Xft fonts and venv support (Anaconda's Tk has no Xft, so its text is blurry) |
 | `--no-desktop` | Skip installing `~/.local/share/applications/open-tcad.desktop` |
 | `--no-selftest` | Skip the post-install check |
+| `--update` | Reinstall everything but the simulators, without compiling (see below) |
 
 ## Option 4: Manual Build
 

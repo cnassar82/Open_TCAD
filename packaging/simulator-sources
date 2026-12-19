@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Which sources the installed simulators were built from, for install.sh --update.
+
+    simulator-sources record SRC SHARE BUILD_DIR [genius]   (a full install, after building)
+    simulator-sources check  SRC SHARE                      (--update: warn if the builds are stale)
+
+SUPREM-IV: the build's own build.json (sha256 of every source and data file) is kept as
+SHARE/suprem4/build.json and compared with the source tree. Genius: the git tree id of
+Genius-TCAD-Open (with a mark for uncommitted changes) is kept in SHARE/genius-source.txt.
+check only warns: --update keeps the installed simulators whatever it finds.
+"""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+SOURCE_SUFFIXES = (".c", ".h", ".hpp", ".cpp", ".f", ".proto")
+
+
+def git(src, *args):
+    try:
+        result = subprocess.run(["git", "-C", str(src), *args], capture_output=True, text=True)
+    except OSError:
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def genius_state(src):
+    tree = git(src, "rev-parse", "HEAD:Genius-TCAD-Open")
+    if not tree:
+        return None
+    dirty = git(src, "status", "--porcelain", "--untracked-files=no", "--", "Genius-TCAD-Open")
+    return tree + ("+uncommitted" if dirty else "")
+
+
+def suprem_changes(src, manifest):
+    """Source and data files of SUPREM-IV that differ from the ones the installed build used."""
+    root = Path(src) / "suprem4"
+    changed = []
+    now = {str(p.relative_to(root / "src")): hashlib.sha256(p.read_bytes()).hexdigest()
+           for p in (root / "src").rglob("*")
+           if p.is_file() and (p.suffix in SOURCE_SUFFIXES or p.name == "LICENSE")}
+    # the build edits its copy of the Makefile for the chosen options, so build.json's Makefile is not the source's
+    built = {k: v for k, v in manifest.get("source_sha256", {}).items() if Path(k).name != "Makefile"}
+    for name in sorted(set(now) | set(built)):
+        if now.get(name) != built.get(name):
+            changed.append(f"src/{name}")
+    data = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (root / "data").iterdir() if p.is_file()}
+    for name in sorted(set(data) | set(manifest.get("data_sha256", {}))):
+        if data.get(name) != manifest.get("data_sha256", {}).get(name):
+            changed.append(f"data/{name}")
+    return changed
+
+
+def record(src, share, build, with_genius):
+    shutil.copy2(Path(build) / "build.json", Path(share) / "suprem4" / "build.json")
+    note = Path(share) / "genius-source.txt"
+    state = genius_state(src) if with_genius else None
+    if state:
+        note.write_text(state + "\n")
+    else:
+        note.unlink(missing_ok=True)
+
+
+def check(src, share):
+    full = "run ./install.sh without --update to rebuild them."
+    stale = False
+    manifest = Path(share) / "suprem4" / "build.json"
+    latest = Path(src) / "suprem4" / "build" / "latest"
+    installed = Path(share) / "suprem4" / "bin" / "suprem4"
+    if not manifest.is_file() and (latest / "build.json").is_file() and (latest / "src" / "suprem4").is_file() \
+            and installed.read_bytes() == (latest / "src" / "suprem4").read_bytes():
+        shutil.copy2(latest / "build.json", manifest)    # an older install of this tree's last build: now recorded
+    if manifest.is_file():
+        changed = suprem_changes(src, json.loads(manifest.read_text()))
+        if changed:
+            stale = True
+            shown = ", ".join(changed[:6]) + (f" and {len(changed) - 6} more" if len(changed) > 6 else "")
+            print(f"Warning: SUPREM-IV changed since the installed build ({shown}); --update keeps the old build.")
+    else:
+        stale = True
+        print("Note: this installation does not record which SUPREM-IV sources it was built from (an older install.sh).")
+    note = Path(share) / "genius-source.txt"
+    if (Path(share).parent.parent / "lib" / "genius").is_dir():
+        now = genius_state(src)
+        if not note.is_file():
+            stale = True
+            print("Note: this installation does not record which Genius sources it was built from.")
+        elif now and note.read_text().strip() != now:
+            stale = True
+            print("Warning: Genius changed since the installed build; --update keeps the old build.")
+    if stale:
+        print(f"  If the pulled changes touch the simulators, {full}")
+    else:
+        print("The installed SUPREM-IV and Genius builds match this source tree.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 5 and sys.argv[1] == "record":
+        record(sys.argv[2], sys.argv[3], sys.argv[4], len(sys.argv) > 5 and sys.argv[5] == "genius")
+    elif len(sys.argv) == 4 and sys.argv[1] == "check":
+        check(sys.argv[2], sys.argv[3])
+    else:
+        sys.exit(__doc__)
