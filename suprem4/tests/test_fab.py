@@ -495,6 +495,56 @@ def test_mask_deck_shares_until_the_masks_differ():
         assert {d["key"]: d["split_row"] for d in pruned["dimensions"]}["cell:reox"] == cells.index("reox")
 
 
+def test_electrical_row():
+    """Devices with Genius files get an electrical row: one node per wafer below its last process node,
+    shared where the process and the rendered Genius file are the same, keyed by the Genius file, and
+    planned as segments of their own."""
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        return _skip("gdstk is not installed")
+    import fab_run
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp) / "adv"
+        shutil.copytree(ROOT / "decks" / "rit_advcmos2014", project,
+                        ignore=shutil.ignore_patterns("results", "reference", "__pycache__"))
+        deck = project / "process.in"
+        text = deck.read_text().replace("implant boron dose=3e+12", "implant boron dose={{vt_dose=3e12}}")
+        deck.write_text(text)
+        design = fab_doe.Design(devices=["nmos", "pmos"], factors={"vt_dose": ["2e12", "4e12"]})
+        result = tree(text, design, deck=deck)
+        assert not result["problems"], result["problems"]
+        rows = len(result["flow"]["cells"])
+        assert result["electrical"]["index"] == rows
+        assert result["electrical"]["files"] == {"nmos": "genius/nmos.inp", "pmos": "genius/pmos.inp"}
+        electrical = [n for n in result["nodes"] if n.get("kind") == "electrical"]
+        assert [n["label"] for n in electrical] == ["1", "2", "3–4"]      # PMOS: the VT dose does not reach it
+        last = {n["id"]: n for n in result["nodes"] if n["row"] == rows - 1}
+        assert all(n["parent"] in last for n in electrical)
+        # planning: each electrical node is its own segment, after the process chain it hangs from
+        segments = fab_run.plan(result, Path(tmp) / "runs" / "fab", {n["key"] for n in result["nodes"]}, set())
+        kinds = [(s.kind, s.rows[-1]) for s in segments]
+        assert sorted(k for k in kinds if k[0] == "electrical") == [("electrical", rows)] * 3
+        assert all(s.rows == [rows] for s in segments if s.kind == "electrical")
+        assert all(rows not in s.rows for s in segments if s.kind == "process")
+        wanted, force = fab_run.scope_nodes(result, "cell", row=rows)
+        assert wanted == {n["key"] for n in electrical} and not force
+        # editing a test card changes that device's electrical keys only
+        before = {n["label"] + ":" + str(n["row"]): n["key"] for n in result["nodes"]}
+        nmos = project / "genius" / "nmos.inp"
+        nmos.write_text(nmos.read_text() + "\n# edited\n")
+        after = {n["label"] + ":" + str(n["row"]): n["key"] for n in tree(text, design, deck=deck)["nodes"]}
+        changed = [k for k in after if after[k] != before.get(k)]
+        assert sorted(changed) == [f"1:{rows}", f"2:{rows}"], changed
+        # a device without a Genius file has no electrical node
+        data = json.loads((project / "layout" / "devices.json").read_text())
+        data["devices"]["pmos"].pop("genius")
+        (project / "genius" / "pmos.inp").rename(project / "genius" / "pmos.off")
+        (project / "layout" / "devices.json").write_text(json.dumps(data))
+        plain = tree(text, design, deck=deck)
+        assert [n["label"] for n in plain["nodes"] if n.get("kind") == "electrical"] == ["1", "2"]
+
+
 def test_segment_deck():
     import fab_run
     import runner

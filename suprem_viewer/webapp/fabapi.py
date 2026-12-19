@@ -150,6 +150,16 @@ class FabAPI:
         design = fab_doe.Design.from_json(b.get("design") or {})
         return self._tree(deck, text, design)
 
+    def h_fab_results(self, q, b):
+        """The results table of the saved deck under the given design: per wafer its choices, the
+        deck's @check values and the Genius test results (fab_results)."""
+        fab_doe, _ = _modules()
+        import fab_results     # noqa: E402
+        deck = _deck(b.get("path"))
+        text = deck.read_text(encoding="utf-8", errors="replace")
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        return fab_results.table(deck, text, self._tree(deck, text, design))
+
     def h_fab_design_save(self, q, b):
         """Save the design beside the deck (<deck stem>.fab.json) and return the deck's tree."""
         fab_doe, _ = _modules()

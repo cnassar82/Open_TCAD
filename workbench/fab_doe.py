@@ -274,6 +274,18 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
                 common[k] = vals.pop()
         node["common"] = common
     result["nodes"] = sorted(nodes.values(), key=lambda n: (n["row"], min(n["wafers"])))
+    if masked and deck is not None:          # the devices' Genius tests: one more row (fab_electrical)
+        import fab_electrical
+        fab_electrical.add_nodes(result, Path(deck), layout, computed,
+                                 lambda wafer: {**flow.factors, **split_values(wafer)[0]})
+        if "electrical" in result:
+            listed = result["wafers"]
+            for node in result["nodes"]:
+                if node.get("kind") == "electrical":
+                    node["label"] = ranges(node["wafers"])
+                    first = listed[node["wafers"][0] - 1]["choice"]
+                    node["common"] = {k: v for k, v in first.items()
+                                      if all(listed[n - 1]["choice"].get(k) == v for n in node["wafers"])}
     for dim in result["dimensions"]:
         dim["split_row"] = split_row(dim["key"], computed)
     return result

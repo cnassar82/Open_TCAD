@@ -42,6 +42,7 @@ import time
 import deck_points
 from deck_points import cards, unmark
 import fab_doe
+import fab_electrical
 import fab_flow
 import runner
 import tcad_paths
@@ -158,6 +159,8 @@ class Segment:
     saved: int = 0                   # rows of this segment whose node is finished
     error: str = ""
     log_pos: int = 0                 # bytes of run.log read so far
+    kind: str = "process"            # process | electrical (fab_electrical: handoff, then Genius tests)
+    step: object = None              # the electrical step (fab_electrical.ElectricalStep) once launched
     log_rest: bytes = b""            # an unfinished last line
     failed: bool = False             # the log has shown a failure
     marked: set = field(default_factory=set)   # rows whose save marker the log has shown
@@ -178,7 +181,8 @@ def scope_nodes(tree: dict, mode: str, *, row: int | None = None, key: str | Non
     if mode == "all":
         return {n["key"] for n in nodes}, set()
     if mode in {"to", "cell", "from"}:
-        if row is None or not 0 <= row < len(tree["flow"]["cells"]):
+        last = tree["electrical"]["index"] if tree.get("electrical") else len(tree["flow"]["cells"]) - 1
+        if row is None or not 0 <= row <= last:
             raise ValueError("Name the cell to run.")
         pick = {"to": lambda n: n["row"] <= row, "cell": lambda n: n["row"] == row,
                 "from": lambda n: n["row"] >= row}[mode]
@@ -215,28 +219,35 @@ def plan(tree: dict, root: Path, wanted: set[str], force: set[str]) -> list[Segm
     for key in sorted(need, key=lambda k: (nodes[k]["row"], min(nodes[k]["wafers"]))):
         if parent_of[key] in need:
             continue                          # inside another segment, or after one
-        chain = [key]
-        while len(children.get(chain[-1], [])) == 1 and children[chain[-1]][0] in need:
-            chain.append(children[chain[-1]][0])
-        last = nodes[chain[-1]]
-        segments.append(Segment([nodes[k]["row"] for k in chain], chain, parent_of[key],
-                                tree["wafers"][last["wafers"][0] - 1]["choice"]))
+        segments.append(_segment(key, children, need, nodes, tree, parent_of[key]))
     # a split below a segment's last node starts new segments from it
     for segment in list(segments):
         _branch(segment, segments, children, need, nodes, tree)
     return segments
 
 
+def _electrical(node) -> bool:
+    return node.get("kind") == fab_electrical.ROW_ID
+
+
+def _segment(key, children, need, nodes, tree, parent) -> Segment:
+    """The chain of needed nodes from `key` down to the next split. An electrical node is a segment
+    of its own (a handoff and Genius runs, not SUPREM-IV cells)."""
+    chain = [key]
+    if not _electrical(nodes[key]):
+        while (len(children.get(chain[-1], [])) == 1 and children[chain[-1]][0] in need
+               and not _electrical(nodes[children[chain[-1]][0]])):
+            chain.append(children[chain[-1]][0])
+    last = nodes[chain[-1]]
+    return Segment([nodes[k]["row"] for k in chain], chain, parent, tree["wafers"][last["wafers"][0] - 1]["choice"],
+                   kind=fab_electrical.ROW_ID if _electrical(nodes[key]) else "process")
+
+
 def _branch(segment, segments, children, need, nodes, tree):
     for child in children.get(segment.keys[-1], []):
         if child not in need or any(s.keys[0] == child for s in segments):
             continue
-        chain = [child]
-        while len(children.get(chain[-1], [])) == 1 and children[chain[-1]][0] in need:
-            chain.append(children[chain[-1]][0])
-        last = nodes[chain[-1]]
-        new = Segment([nodes[k]["row"] for k in chain], chain, segment.keys[-1],
-                      tree["wafers"][last["wafers"][0] - 1]["choice"])
+        new = _segment(child, children, need, nodes, tree, segment.keys[-1])
         segments.append(new)
         _branch(new, segments, children, need, nodes, tree)
 
@@ -410,6 +421,8 @@ class FabRun:
                     for s in running:
                         if s.job:
                             s.job.cancel()
+                        if s.step is not None:
+                            s.step.cancel()
                     with self.lock:
                         for s in waiting:
                             s.status = "canceled"
@@ -436,6 +449,8 @@ class FabRun:
                 for s in self.segments:
                     if s.status == "running" and s.job:
                         s.job.cancel()
+                    if s.status == "running" and s.step is not None:
+                        s.step.release_all()
                     if s.status in {"waiting", "running"}:
                         s.status = "canceled"
         finally:
@@ -448,7 +463,12 @@ class FabRun:
                 self.message = ("Stopped." if self.stopping else
                                 f"{failed} segment{'s' if failed != 1 else ''} failed." if failed else "Finished.")
 
+    def _cell_id(self, row: int) -> str:
+        return self.flow.cells[row].id if row < len(self.flow.cells) else fab_electrical.ROW_ID
+
     def _launch(self, segment: Segment):
+        if segment.kind == fab_electrical.ROW_ID:
+            return self._launch_electrical(segment)
         values, variants = fab_doe.split_values(segment.choice)
         deck = fab_flow.assemble(self.flow, variants)
         full = {**self.flow.factors, **values}
@@ -500,6 +520,8 @@ class FabRun:
         return segment.folder / segment.job.batch["cases"][0]["name"]
 
     def _tick(self, segment: Segment):
+        if segment.kind == fab_electrical.ROW_ID:
+            return self._tick_electrical(segment)
         job = segment.job
         job.tick()
         self._collect(segment)
@@ -569,11 +591,128 @@ class FabRun:
             with self.lock:
                 segment.saved += 1
 
+    # the electrical step (fab_electrical): the handoff run, then the Genius tests
+
+    def _launch_electrical(self, segment: Segment):
+        key, row = segment.keys[0], segment.rows[0]
+        values, variants = fab_doe.split_values(segment.choice)
+        deck = fab_flow.assemble(self.flow, variants)
+        full = {**self.flow.factors, **values}
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        folder = self.root / "segments" / f"{stamp}-{segment.id}-electrical"
+        parent_checkpoint = checkpoint_path(self.root, segment.parent, read_node(self.root, segment.parent) or {})
+        try:
+            genius = fab_electrical.genius_file(self.deck, self.layout, full.get("device"))
+            if genius is None:
+                raise ValueError(f"Device {full.get('device')} has no Genius file any more. Reload the deck.")
+            genius_text = genius.read_text(encoding="utf-8")
+            if fab_electrical.node_key(segment.parent, fab_electrical.rendered_text(genius, full)) != key:
+                raise ValueError(f"{genius.name} or the Genius build changed since the wafer flow was drawn. "
+                                 "Reload the deck and run again.")
+
+            def cut(index, values, rendered, case_dir):
+                keys = fab_flow.chain_keys(self.root_key, fab_flow.cell_signatures(self.flow, rendered))
+                if keys[-1] != segment.parent:
+                    raise ValueError("The deck, its layout or the settings changed since the wafer flow was drawn. "
+                                     "Reload the deck and run again.")
+                if not deck_points.complete_structure(parent_checkpoint):
+                    raise ValueError(f"The final process structure is missing: {parent_checkpoint}")
+                shutil.copy2(parent_checkpoint, case_dir / fab_electrical.PARENT_FILE)
+                return fab_electrical.handoff_deck(rendered, row, MARK)
+
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            inputs = runner.local_suprem_inputs(self.deck, deck)
+            batch_folder, batch = runner.prepare_batch(
+                self.deck, deck, "SUPREM4", [full], inputs, destination=folder, layout=self.layout, cut=cut,
+                meta={"fab": {"rows": segment.rows, "keys": segment.keys, "parent": segment.parent,
+                              "choice": segment.choice, "electrical": str(genius)}})
+            case_dir = batch_folder / batch["cases"][0]["name"]
+            if fab_flow.root_key(self.deck, self.text, environment=batch.get("env") or {},
+                                 staged=case_dir) != self.root_key:
+                shutil.rmtree(batch_folder, ignore_errors=True)
+                raise ValueError("The deck's input files, the SUPREM-IV options in Settings or the SUPREM-IV "
+                                 "build changed since this run started. Reload the deck and run again.")
+        except (OSError, ValueError, KeyError) as error:
+            with self.lock:
+                segment.status, segment.error = "error", str(error)
+            self._fail_rest(segment)
+            return
+        with self.lock:
+            segment.folder = batch_folder
+            segment.job = runner.Job(batch_folder, batch)
+            segment.step = fab_electrical.ElectricalStep(self.deck, self.text, self.layout, full, genius, genius_text,
+                                                         case_dir, self.slots.acquire, self.slots.release)
+            segment.status = "running"
+        self._tick(segment)
+
+    def _tick_electrical(self, segment: Segment):
+        job, step = segment.job, segment.step
+        case_dir = self._case(segment)
+        if not job.done:
+            job.tick()
+            if not job.done:
+                return
+            case = job.batch["cases"][0]
+            if case["status"] == "Canceled":
+                with self.lock:
+                    segment.status = "canceled"
+                return
+            if case["status"] != "Completed" or not fab_electrical.device_mesh_ok(case_dir):
+                self._electrical_failed(segment, "The handoff to Genius (regrid device) failed"
+                                        + (f": {case['error']}" if case.get("error") else "")
+                                        + f". Log: {case_dir / 'run.log'}")
+                return
+            if self.stopping:
+                with self.lock:
+                    segment.status = "canceled"
+                return
+            try:
+                step.start_tests()
+            except (OSError, ValueError, KeyError, IndexError, RuntimeError) as error:
+                self._electrical_failed(segment, f"Contacts or export for Genius: {error}")
+                return
+        step.tick()
+        if not step.done:
+            return
+        if step.canceled:
+            with self.lock:
+                segment.status = "canceled"
+            return
+        if step.error:
+            self._electrical_failed(segment, step.error)
+            return
+        key, row = segment.keys[0], segment.rows[0]
+        node = next(n for n in self.tree["nodes"] if n["key"] == key)
+        write_node(self.root, key, {
+            "status": "ok", "row": row, "cell": fab_electrical.ROW_ID, "kind": fab_electrical.ROW_ID,
+            "wafers": node["wafers"], "choice": segment.choice, "deck": str(self.deck),
+            "device": node.get("device"), "genius": node.get("genius"), "tests": step.tests,
+            "segment": str(segment.folder), "case": case_dir.name,
+            "finished": datetime.now().isoformat(timespec="seconds")},
+            checkpoint=case_dir / fab_electrical.DEVICE_MESH)
+        record_place(self.root, self.deck, node, key)
+        with self.lock:
+            segment.saved = 1
+            segment.status = "ok"
+
+    def _electrical_failed(self, segment: Segment, error: str):
+        if segment.step is not None:
+            segment.step.release_all()
+        with self.lock:
+            segment.status, segment.error = "error", error
+        key, row = segment.keys[0], segment.rows[0]
+        write_node(self.root, key, {
+            "status": "error", "row": row, "cell": fab_electrical.ROW_ID, "kind": fab_electrical.ROW_ID,
+            "choice": segment.choice, "deck": str(self.deck), "error": error,
+            "tests": segment.step.tests if segment.step is not None else {},
+            "segment": str(segment.folder) if segment.folder else None, "case": "case-001",
+            "finished": datetime.now().isoformat(timespec="seconds")})
+
     def _fail_rest(self, segment: Segment):
         for i in range(segment.saved, len(segment.keys)):
             key, row = segment.keys[i], segment.rows[i]
             write_node(self.root, key, {
-                "status": "error", "row": row, "cell": self.flow.cells[row].id, "choice": segment.choice,
+                "status": "error", "row": row, "cell": self._cell_id(row), "choice": segment.choice,
                 "deck": str(self.deck), "segment": str(segment.folder) if segment.folder else None,
                 "case": "case-001", "error": segment.error,
                 "finished": datetime.now().isoformat(timespec="seconds")})
@@ -703,5 +842,22 @@ def node_info(deck: Path, key: str, run: FabRun | None = None, tail: int = 200) 
             for path in sorted(case_dir.iterdir()):
                 if path.is_file() and path.suffix.lower() in runner.ARTIFACTS and not path.name.startswith("fab-"):
                     files.append({"name": path.name, "path": str(path), "size": path.stat().st_size})
+            for path in sorted((case_dir / "electrical").glob("*/case-*/*")):   # the Genius tests' files
+                if path.is_file() and path.suffix.lower() in runner.ARTIFACTS:
+                    files.append({"name": f"{path.parent.parent.name}/{path.name}", "path": str(path),
+                                  "size": path.stat().st_size})
             info["files"] = files
+    if data.get("kind") == fab_electrical.ROW_ID:
+        info["tests"] = []
+        for prefix, test in (data.get("tests") or {}).items():
+            entry = {"prefix": prefix, "kind": test.get("kind"), "status": test.get("status"), "result": {}}
+            if info["segment"] and test.get("report"):
+                try:
+                    report = json.loads((Path(info["segment"]) / data.get("case", "case-001") / test["report"])
+                                        .read_text(encoding="utf-8"))
+                    entry["result"] = {k: v for k, v in (report.get("result") or {}).items()
+                                       if isinstance(v, (int, float, str)) and not isinstance(v, bool)}
+                except (OSError, ValueError):
+                    pass
+            info["tests"].append(entry)
     return info

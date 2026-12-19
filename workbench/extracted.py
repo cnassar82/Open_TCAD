@@ -30,6 +30,7 @@ LABELS = {
     "beta_A_V2": ("β", "A/V²/µm"),
     "gm_max_S": ("gm max", "S/µm"),
     "Ion_A": ("Ion", "A/µm"),
+    "Idlin_A": ("Idlin", "A/µm"),
     "Ioff_A": ("Ioff", "A/µm"),
     "BVDSS_V": ("BVDSS", "V"),
     "C_min_fF_um2": ("C min", "fF/µm²"),
@@ -39,7 +40,8 @@ LABELS = {
 GAMMA = re.compile(r"gamma_vbs(\d+(?:\.\d+)?)_V05")
 # Conditions of a result, shown with the value they qualify rather than as rows of their own.
 CONTEXT = {"criterion_A", "last_voltage_V", "last_Vds_V", "max_abs_Id_A", "points", "Vg_min_V", "Vg_max_V",
-           "target_V", "Ion_Vgs_V", "Ioff_Vgs_V", "Vds_V", "Vbs_V", "status", "detail", "gamma_V05"}
+           "target_V", "Ion_Vgs_V", "Ioff_Vgs_V", "Vds_V", "Vbs_V", "status", "detail", "gamma_V05",
+           "Ion_Vds_V", "Idlin_Vgs_V", "Idlin_Vds_V"}
 OK_STATUS = {"criterion_reached", "ok", "OK", "measured", "curves_ready", "Completed"}
 
 
@@ -88,6 +90,8 @@ def electrical_rows(case_dir: Path) -> list[Row]:
 def context(key, result):
     if key in {"VT_V", "BVDSS_V"} and "criterion_A" in result:
         return f"|ID| = {result['criterion_A']:g} A/µm"
+    if key == "Idlin_A" and result.get("Idlin_Vgs_V") is not None:
+        return f"VGS = {result['Idlin_Vgs_V']:g} V, VDS = {result.get('Idlin_Vds_V', 0):g} V"
     if key in {"Ion_A", "Ioff_A"} and f"{key[:-2]}_Vgs_V" in result:
         return f"VGS = {result[key[:-2] + '_Vgs_V']:g} V"
     if key in {"VT_lin_V", "SS_mV_dec", "gm_max_S", "beta_A_V2"} and "Vds_V" in result:

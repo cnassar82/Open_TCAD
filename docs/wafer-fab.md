@@ -110,6 +110,25 @@ Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoo
 
 **Several decks.** A run belongs to its deck, not to the page: switch to another deck or project and the wafers keep running in the background, and switching back shows them again. Decks with running wafers have a ● in the deck list, and **⟳ N running** in the top bar lists them: **Open** goes to a deck, **■ Stop** stops its wafers. When a deck you are not looking at finishes, a notice says so. Runs of several decks share one limit of SUPREM-IV runs at once, set at the bottom of that list (default: your CPU cores; it is saved in Settings). Each design's **Workers** still limits its own deck, and segments past the shared limit wait, shown as queued, until another run ends.
 
+## Electrical tests
+
+A mask deck whose devices have Genius files (`genius/<device>.inp`, or the file a device's entry in `layout/devices.json` names with `"genius"`) gets one more row after its last cell: **⚡ Electrical tests**, with one node per wafer. Running it does what Run deck does in the workbench after the process:
+
+1. a short SUPREM-IV run from the wafer's final structure replays the setup cards and runs `regrid device`, the device mesh Genius solves on;
+2. the contacts are placed from the mask labels and the file's `CONTACT` cards, the device is exported, and each `test` card of the file runs as its own Genius run (transfer, output, BVDSS, C–V, …). The tests of all wafers run side by side within the shared limit of runs.
+
+An electrical node is cached like a cell. Its key is the wafer's last process node, the Genius file as that wafer renders it (factors substituted) and the Genius build, so editing a test card runs only the electrical row again. Its node panel shows each test's results (VT, Idlin, Ion, Ioff, gm, SS, DIBL, BVDSS) and lists the curves and files; **Show the structure** opens the device mesh. ▶ on the card runs the electrical tests of every wafer, and the process too where it has not run; ⤓ runs them again. A device without a Genius file runs the process only.
+
+## Results table
+
+**Results** (beside Cells and Deck file) shows one row per wafer:
+
+- **DOE:** its device (its mask set), factor levels and cell variants;
+- **Deck checks:** every `#| @check` and scalar `#| @measure` note of the deck that applies to the wafer's device, such as gate and field oxide thickness, well doping and junction depth, or a transfer metric with its scale factor and unit (the same values as the project report's scorecard);
+- **Electrical:** the standard results of the wafer's Genius tests: VT, VT by linear extrapolation, Idlin (the low-VDS current at the top gate voltage), Idsat (Ion at the high VDS), Ioff, gm max, SS, DIBL and BVDSS, each where a test gives it. Currents and conductances are per µm of width.
+
+A wafer's files are found in the run folders of its nodes, the last cell first. A dash marks a check of another device, and … one not measured yet (point at it for the reason, such as a cell that has not run). **Download CSV** saves the table; **⟳ Refresh** measures again, and the table refreshes by itself when a run ends. Add a column by adding a `#| @check` note to the deck (the workbench's measurement dialog writes one).
+
 ## Comparing wafers
 
 Ctrl+click nodes in the wafer flow to pick them (they get an orange ring), or use **Pick this node** in the node panel. **Compare** opens the first picked structure in the dock with a vertical cut through its middle, and the profile of that cut draws the same line through every other picked structure, one colour per wafer. **Compare all at this cell** does the same for every node of the selected node's row. Wafers that have not run are left out. Each wafer is named by its numbers and the choices that tell it from the others, for example `W4 dose=2e13 anneal skip`.

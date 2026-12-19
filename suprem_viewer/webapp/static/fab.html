@@ -32,7 +32,7 @@
   <div id="fab-heads">
     <div class="fab-head recipe-head">Process recipe <span id="deck-name" class="muted"></span>
       <span class="spacer"></span>
-      <span id="view-switch" class="seg"><button data-view="cells" class="on" title="The deck as cells, beside the wafer flow">Cells</button><button data-view="deck" title="The whole deck file in one editor">Deck file</button></span>
+      <span id="view-switch" class="seg"><button data-view="cells" class="on" title="The deck as cells, beside the wafer flow">Cells</button><button data-view="deck" title="The whole deck file in one editor">Deck file</button><button data-view="results" title="One row per wafer: its DOE choices and masks, the deck's checks (oxides, doping, ...) and the electrical results (VT, Idlin, Idsat, BVDSS, ...)">Results</button></span>
     </div>
     <div class="fab-head flow-head">Wafer flow
       <span class="spacer"></span>
@@ -46,6 +46,7 @@
     <div id="flow"><svg id="tree"></svg></div>
   </div>
   <div id="deck-pane"><div id="deck-bar"></div><div id="deck-editor"></div></div>
+  <div id="results-pane"></div>
   <div id="dock" hidden>
     <div id="dock-resize" title="Drag to resize"></div>
     <div id="dock-head"><span class="fab-head-label">Viewer</span> <span id="dock-title" class="muted"></span>

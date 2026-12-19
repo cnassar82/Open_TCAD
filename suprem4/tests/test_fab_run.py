@@ -292,6 +292,10 @@ def check_api(tmp: Path):
         info = call("fab/node", {"path": str(deck), "key": tree["nodes"][-1]["key"]})
         assert info["checkpoint"] and Path(info["checkpoint"]).is_file() and info["log_tail"]
         assert any(f["name"] == "anneal.str" for f in info["files"])
+        table = call("fab/results", {"path": str(deck), "design": design})
+        assert [r["values"]["choice:dose"] for r in table["rows"]] == ["1e13", "2e13"]
+        assert all(r["values"]["status"] == "process done (no Genius file)" for r in table["rows"])
+        assert "electrical" not in tree and not any(c["group"] == "Electrical" for c in table["columns"])
         size = call("fab/runs-size", {"path": str(deck)})
         assert size["exists"] and size["nodes"] == len(tree["nodes"]) and size["bytes"] > 0
         assert call("fab/runs-clear", {"path": str(deck)})["ok"] and not Path(size["folder"]).exists()

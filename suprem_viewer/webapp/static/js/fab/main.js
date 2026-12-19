@@ -2,7 +2,7 @@
 // The flow says what can vary ({{factor=default}} values, cell variants); the DOE panel chooses the
 // levels, variants, devices and pruned wafers, saved beside the deck as <deck>.fab.json.
 
-import { h, toast, debounce, basename } from "../util.js";
+import { h, toast, debounce, basename, fmt, download, csv } from "../util.js";
 import * as api from "../api.js";
 import { section, row, toggle, button, buttons, note, kv, table } from "../ui.js";
 import { renderRecipe, addMenu } from "./recipe.js";
@@ -563,9 +563,14 @@ document.addEventListener("keydown", (e) => {
 const updateFromDeck = debounce(() => { preview(); }, 400);
 async function setView(view) {
   if (view === state.view) return;
-  if (view === "deck" && state.editing && !closeCellEditor(true)) return;
+  if (view !== "cells" && state.editing && !closeCellEditor(true)) return;
   state.view = view;
   document.body.classList.toggle("deck-mode", view === "deck");
+  document.body.classList.toggle("results-mode", view === "results");
+  if (view === "results") {
+    for (const b of document.querySelectorAll("#view-switch button")) b.classList.toggle("on", b.dataset.view === view);
+    return loadResults();
+  }
   for (const b of document.querySelectorAll("#view-switch button")) b.classList.toggle("on", b.dataset.view === view);
   if (view === "deck") {
     const { createEditor } = await editorLib();
@@ -587,6 +592,51 @@ function renderStatusOnly() {
   $("save-deck").classList.toggle("primary", !!deckDirty());
 }
 for (const b of document.querySelectorAll("#view-switch button")) b.addEventListener("click", () => setView(b.dataset.view));
+
+// ---- the results table (fab_results): one row per wafer, its choices and extracted values
+let results = null;
+async function loadResults() {
+  if (!state.path) return;
+  const pane = $("results-pane");
+  if (!results) pane.replaceChildren(h("div", { class: "muted" }, "Measuring the wafers…"));
+  try {
+    results = await api.post("fab/results", { path: state.path, design: state.design });
+    renderResults();
+  } catch (e) {
+    pane.replaceChildren(h("div", { class: "problems" }, e.message));
+  }
+}
+const cellText = (v) => (typeof v === "number" ? fmt(v, 4) : v ?? "");
+function renderResults() {
+  const pane = $("results-pane"), r = results;
+  const groups = [];
+  for (const c of r.columns) {
+    if (groups.length && groups[groups.length - 1].name === c.group) groups[groups.length - 1].span++;
+    else groups.push({ name: c.group, span: 1 });
+  }
+  const head = [h("tr", { class: "groups" }, groups.map((g) => h("th", { colspan: g.span, class: "g-" + g.name.replace(/\s/g, "") }, g.name))),
+    h("tr", {}, r.columns.map((c) => h("th", { title: c.label + (c.unit ? ` (${c.unit})` : "") }, c.label, c.unit ? h("span", { class: "unit" }, c.unit) : null)))];
+  const body = r.rows.map((row) => h("tr", {}, r.columns.map((c) => {
+    const v = row.values[c.id], note = row.notes[c.id];
+    return v !== undefined && v !== ""
+      ? h("td", { class: typeof v === "number" ? "num" : "" }, cellText(v))
+      : h("td", { class: "na", title: note || "does not apply to this wafer" }, note ? "…" : "—");
+  })));
+  const name = basename(state.path).replace(/\.[^.]+$/, "");
+  pane.replaceChildren(
+    h("div", { class: "results-bar" },
+      h("span", {}, `${r.rows.length} wafers · deck checks (#| @check) and the Genius tests' results`),
+      h("span", { class: "spacer" }),
+      button("⟳ Refresh", () => loadResults(), { title: "Measure again (after a run)" }),
+      button("Download CSV", () => {
+        const lines = [r.columns.map((c) => c.label + (c.unit ? ` (${c.unit})` : "")),
+          ...r.rows.map((row) => r.columns.map((c) => row.values[c.id] ?? ""))];
+        download(`${name}-results.csv`, new Blob([csv(lines)], { type: "text/csv" }));
+      }, { title: "The table as a CSV file" })),
+    h("div", { class: "results-scroll" }, h("table", { class: "results" }, h("thead", {}, head), h("tbody", {}, body))),
+    note("— does not apply to the wafer (another device's check); … not measured yet: point at it for the reason. "
+      + "Currents and conductances are per µm of width (2D)."));
+}
 
 // ---- the docked Viewer: an embedded Viewer page (?embed=1) that takes commands by postMessage
 const dock = {
@@ -685,7 +735,7 @@ async function compareNodes(nodes) {
     return;
   }
   const labels = compareLabels(ok.map((x) => x.n));
-  const cell = state.tree.flow.cells[ok[0].n.row];
+  const cell = rowCell(state.tree, ok[0].n.row);
   dock.compare(ok.map((x, i) => ({ path: x.path, label: labels[i] })),
     `${ok.length} wafers after ${cell.index + 1}. ${cell.title}` + (missing ? ` (${missing} not run yet, left out)` : ""));
 }
@@ -778,6 +828,7 @@ function watchRun() {
     setRunning(false);
     toast(r.run?.message || "Finished.", r.run?.errors?.length ? "error" : "info", 6000);
     preview();                       // the cache's statuses, and anything the run changed
+    if (state.view === "results") loadResults();
   };
   watching = setTimeout(tick, 500);
 }
@@ -793,6 +844,9 @@ async function loadNodeInfo() {
   } catch (e) { /* the panel keeps what it has */ }
 }
 
+// a node's row: a cell of the deck, or the electrical row after them (fab_electrical)
+const rowCell = (t, row) => (row < t.flow.cells.length ? t.flow.cells[row] : t.electrical);
+
 const viewerLink = (paths) => "/?" + paths.map((p) => "open=" + encodeURIComponent(p)).join("&");
 const VIEWABLE = /\.(str|vtu|tif3d|dat|csv|tsv)$/i;
 
@@ -800,7 +854,7 @@ function nodePanel() {
   const t = state.tree;
   const n = t.nodes.find((x) => x.id === state.selectedNode);
   if (!n) return [h("div", { class: "empty" }, h("p", {}, "Click a node of the wafer flow to see its wafers."))];
-  const cell = t.flow.cells[n.row];
+  const cell = rowCell(t, n.row);
   const dims = t.dimensions.map((d) => d.key);
   const wafers = n.wafers.map((w) => t.wafers[w - 1]);
   return [
@@ -823,6 +877,18 @@ function nodePanel() {
   ];
 }
 
+// one Genius test of an electrical node: its status and scalar results
+const TEST_KEYS = [["VT_V", "VT", "V", 1], ["VT_lin_V", "VT lin", "V", 1], ["Idlin_A", "Idlin", "µA/µm", 1e6],
+  ["Ion_A", "Ion", "µA/µm", 1e6], ["Ioff_A", "Ioff", "pA/µm", 1e12], ["gm_max_S", "gm max", "µS/µm", 1e6],
+  ["SS_mV_dec", "SS", "mV/dec", 1], ["DIBL_mV_V", "DIBL", "mV/V", 1], ["BVDSS_V", "BVDSS", "V", 1]];
+function testResult(test) {
+  const r = test.result || {};
+  const pairs = TEST_KEYS.filter(([k]) => typeof r[k] === "number").map(([k, label, unit, scale]) => [label, `${fmt(r[k] * scale, 4)} ${unit}`]);
+  return h("div", { class: "test-result" },
+    h("div", {}, h("b", {}, test.prefix), ` · ${test.kind || ""} · `, h("span", { class: "status-" + (test.status === "Completed" ? "ok" : "error") }, test.status || "")),
+    pairs.length ? kv(pairs) : null);
+}
+
 function resultSection(n) {
   const info = state.nodeInfo && state.nodeInfo.key === n.key ? state.nodeInfo : null;
   const st = info?.status || n.status;
@@ -835,14 +901,15 @@ function resultSection(n) {
       try {
         const old = await api.post("fab/node", { path: state.path, key: n.previous });
         if (!old.checkpoint) throw new Error("The earlier result is no longer in the cache.");
-        const cell = state.tree.flow.cells[n.row];
+        const cell = rowCell(state.tree, n.row);
         dock.open([old.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title} (before the change)`);
       } catch (e) { toast(e.message, "error"); }
     }, { title: "The structure this node had when it last ran" })));
   }
   if (info?.error) parts.push(h("div", { class: "problems" }, info.error));
+  if (info?.tests?.length) parts.push(...info.tests.map(testResult));
   if (info?.checkpoint) {
-    const cell = state.tree.flow.cells[n.row];
+    const cell = rowCell(state.tree, n.row);
     parts.push(buttons(
       button("Show the structure", () => dock.open([info.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title}`),
         { primary: true, title: "In the docked Viewer: " + info.checkpoint }),

@@ -605,6 +605,8 @@ def transfer_result(directory, curves, measurement):
     if high and high.get("status") == "criterion_reached" and "VT_V" in high and "VT_V" in result:
         result["VT_high_V"] = high["VT_V"]
         result["DIBL_mV_V"] = 1000 * abs(result["VT_V"] - high["VT_V"]) / abs(high["Vds_V"] - result["Vds_V"])
+    if "Ion_A" in result:          # the linear-region drive current, kept beside the supply one
+        result.update(Idlin_A=result["Ion_A"], Idlin_Vgs_V=result.get("Ion_Vgs_V"), Idlin_Vds_V=result.get("Vds_V"))
     if high and "Ion_A" in high:   # on and off currents belong to the high-VDS (supply) curve
         result.update(Ion_A=high["Ion_A"], Ion_Vgs_V=high["Ion_Vgs_V"], Ion_Vds_V=high["Vds_V"],
                       Ioff_A=high["Ioff_A"], Ioff_Vgs_V=high["Ioff_Vgs_V"])

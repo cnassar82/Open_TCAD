@@ -103,11 +103,12 @@ export class TreeView {
       const w = Math.max(36, n.label.length * 7 + 24);
       const key = n.id + ":" + n.row;
       const g = el("g", {
-        class: "node" + (n.passthrough ? " pass" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
+        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
           + (this.marked.has(n.id) ? " mark" : "") + (n.changed ? " changed" : ""),
         transform: `translate(${p.x - w / 2},${p.y - NODE_H / 2})`,
       });
-      const tip = `Wafers ${n.label} · ${tree.flow.cells[n.row].title}\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
+      const cell = n.row < tree.flow.cells.length ? tree.flow.cells[n.row] : tree.electrical;
+      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
         + (n.changed ? "\nchanged since it ran: the deck, its input files or the SUPREM-IV settings are not the ones of its result" : "");
       g.append(el("title", {}, tip));
       g.append(el("rect", { width: w, height: NODE_H, rx: 11 }));
