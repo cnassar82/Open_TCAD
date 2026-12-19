@@ -455,6 +455,26 @@ class FabAPI:
                 genius_specs.file_physics(_text(b.get("text") or "")))}
         raise ValueError("Ask for what=test, contact or physics.")
 
+    def h_fab_genius_mesh3d(self, q, b):
+        """The device mesh settings of a 3D device (its devices.json entry's "mesh3d" and width_um)."""
+        genius_specs, deck, layout, devices, _ = self._genius_context(b)
+        device = str(b.get("device") or "")
+        entry = (json.loads(layout.read_text(encoding="utf-8")).get("devices") or {}).get(device)
+        if device not in devices or not isinstance(entry, dict) or "window" not in entry:
+            raise ValueError(f"{device or 'That device'} is not a 3D window of {layout.name}.")
+        return {"title": f"3D device mesh · {device}", "fields": genius_specs.mesh3d_form(entry)}
+
+    def h_fab_genius_mesh3d_save(self, q, b):
+        """Write a 3D device's mesh settings into devices.json; refused while the deck runs."""
+        genius_specs, deck, layout, devices, _ = self._genius_context(b)
+        device = str(b.get("device") or "")
+        values = b.get("values") if isinstance(b.get("values"), dict) else {}
+        with _SAVE_LOCK:
+            if self._runner().busy_deck(deck):
+                raise ValueError("The wafers of this deck are running. Stop them first.")
+            entry = genius_specs.save_mesh3d(layout, device, {str(k): str(v) for k, v in values.items()})
+        return {"mesh3d": entry.get("mesh3d") or {}, "width_um": entry.get("width_um")}
+
     def h_fab_genius_card(self, q, b):
         """The card a form's values write (checked by the Genius file parser)."""
         _modules()

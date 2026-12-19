@@ -244,11 +244,19 @@ def device_type(entry: dict) -> str:
 
 
 def cut_labels(deck_text: str, layout: Path, device: str) -> list[str]:
-    """The GDS labels in a device's cut (what CONTACT Label= names), or [] without a readable cut."""
+    """The GDS labels in a device's cut or 3D window (what CONTACT Label= names, and in 3D the
+    contacts themselves), or [] without a readable layout."""
     from runner import maskdeck     # runner puts suprem4/tools on the path
     try:
         layers = maskdeck.parse_layers(deck_text)
-        cut = maskdeck.load_layout(Path(layout), device, {n: layer.gds for n, layer in layers.items()})
+        layer_map = {n: layer.gds for n, layer in layers.items()}
+        spec = (json.loads(Path(layout).read_text(encoding="utf-8")).get("devices") or {}).get(device)
+        if isinstance(spec, dict) and "window" in spec and "cut" not in spec:
+            import sys
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            from process3d import masks
+            return sorted(masks.load_layout3d(Path(layout), device, layer_map).labels)
+        cut = maskdeck.load_layout(Path(layout), device, layer_map)
     except (ImportError, OSError, ValueError, KeyError):
         return []
     return sorted(cut.labels)
@@ -264,8 +272,11 @@ def device_files(deck: Path, deck_text: str, layout: Path, devices: list[str]) -
         named = entry.get("genius") if isinstance(entry.get("genius"), str) else None
         name = named or f"{device}.inp"
         path = folder / name
+        window = isinstance(entry, dict) and "window" in entry and "cut" not in entry
         out.append({"device": device, "type": device_type(entry), "file": name, "named": bool(named),
-                    "exists": path.is_file(), "labels": cut_labels(deck_text, layout, device)})
+                    "exists": path.is_file(), "labels": cut_labels(deck_text, layout, device),
+                    "dim": 3 if window else 2, "mesh3d": entry.get("mesh3d") or {} if window else None,
+                    "width_um": entry.get("width_um") if window else None})
         if path.is_file():
             item = files.setdefault(name, {"text": path.read_text(encoding="utf-8"), "users": [], "problems": []})
             item["users"].append(device)
@@ -384,3 +395,90 @@ def vocabulary() -> dict:
         "test": tests,
         "method": [{"name": n, "detail": ""} for n in ("Type", "NS", "LS", "MaxIteration")],
     }
+
+
+# ---- the device mesh of a 3D device (devices.json "mesh3d", fab_3d.mesh_options)
+
+MESH3D_FORM = [
+    _f("elements", "Elements", "prism: boxes split in two prisms (exact, largest). hybrid: the plane re-triangulated "
+       "to the doping, far fewer nodes (the shipped 3D example).", "prism", ["prism", "hybrid"]),
+    _f("depth", "Silicon depth (µm)", "Silicon kept below the active surface; the body contact is its bottom.", "2.5"),
+    _f("h_field", "Spacing above the surface (µm)", "Largest y spacing over poly, LOCOS and spacers: 0.05 cuts the "
+       "nodes about 3x with Id within 0.5 %.", "0.02"),
+    _f("ratio", "Spacing growth", "y spacing growth per level away from interfaces (1.4: fewer nodes).", "1.25"),
+    _f("crop_x", "Crop x (µm)", "Optional: low, high in window coordinates. Crop to the contacts plus about 0.4 µm "
+       "of field; leave empty for the whole window.", ""),
+    _f("crop_z", "Crop z (µm)", "Optional: low, high in window coordinates (the gate pad can go).", ""),
+    _f("width_um", "Drawn width (µm)", "Divides the 3D currents in the Results table to compare with 2D (per µm), "
+       "and turns the physics card's contact_res (Ω·µm) into Ω per contact.", ""),
+]
+
+
+def mesh3d_values(values: dict) -> tuple[dict, float | None]:
+    """(the "mesh3d" entry, width_um) from the form's text values; defaults are left out."""
+    defaults = {f["name"]: f["default"] for f in MESH3D_FORM}
+    out = {}
+    for key in ("elements", "depth", "h_field", "ratio"):
+        value = str(values.get(key, "")).strip()
+        if value and value != defaults[key]:
+            out[key] = value if key == "elements" else _number(value, key)
+    for key in ("crop_x", "crop_z"):
+        value = str(values.get(key, "")).strip()
+        if value:
+            parts = [part for part in re.split(r"[,\s]+", value) if part]
+            if len(parts) != 2:
+                raise ValueError(f"{key}: write low, high (µm).")
+            low, high = (_number(part, key) for part in parts)
+            if low >= high:
+                raise ValueError(f"{key}: low must be below high.")
+            out[key] = [low, high]
+    width = str(values.get("width_um", "")).strip()
+    return out, (_number(width, "width_um") if width else None)
+
+
+def _number(text: str, what: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        raise ValueError(f"{what}: {text!r} is not a number.") from None
+    if not value > 0 and what not in {"crop_x", "crop_z"}:
+        raise ValueError(f"{what} must be positive.")
+    return value
+
+
+def mesh3d_form(entry: dict) -> list[dict]:
+    """The form of a 3D device's mesh settings, filled from its devices.json entry."""
+    mesh = entry.get("mesh3d") or {}
+    out = []
+    for field in MESH3D_FORM:
+        field = dict(field)
+        key = field["name"]
+        if key == "width_um" and entry.get("width_um") is not None:
+            field["default"] = f"{entry['width_um']:g}"
+        elif key in ("crop_x", "crop_z") and key in mesh:
+            field["default"] = ", ".join(f"{v:g}" for v in mesh[key])
+        elif key in mesh:
+            field["default"] = str(mesh[key]) if key == "elements" else f"{mesh[key]:g}"
+        out.append(field)
+    return out
+
+
+def save_mesh3d(layout: Path, device: str, values: dict) -> dict:
+    """Write a 3D device's mesh settings (and width) into devices.json; gives the new entry."""
+    import fab_3d
+    data = json.loads(Path(layout).read_text(encoding="utf-8"))
+    entry = (data.get("devices") or {}).get(device)
+    if not (isinstance(entry, dict) and "window" in entry and "cut" not in entry):
+        raise ValueError(f"{device} is not a 3D window.")
+    mesh, width = mesh3d_values(values)
+    fab_3d.check_mesh(mesh, device)          # what the run will accept, before anything is written
+    if mesh:
+        entry["mesh3d"] = mesh
+    else:
+        entry.pop("mesh3d", None)
+    if width is None:
+        entry.pop("width_um", None)
+    else:
+        entry["width_um"] = width
+    Path(layout).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return entry

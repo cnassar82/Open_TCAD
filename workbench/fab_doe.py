@@ -25,12 +25,14 @@ split, and devices of a mask deck split at the first row because maskgrid gives 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import dataclasses
 import itertools
 import json
 import math
 from pathlib import Path
 import re
 
+import fab_3d
 import fab_flow
 import runner
 
@@ -115,8 +117,8 @@ class Dimension:
 
 
 def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[str]]:
-    """(devices file, its 2D devices, the default selection) for a mask deck. A device with a 3D
-    "window" and no "cut" is for process3d, not a wafer of the fab."""
+    """(devices file, its devices, the default selection) for a mask deck. A device with a "cut"
+    runs in 2D (SUPREM-IV); one with a "window" (a rectangle) runs in 3D (process3d, fab_3d)."""
     found = runner.find_devices_file(Path(deck)) if deck else None
     if found is None:
         return None, [], []
@@ -124,13 +126,24 @@ def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[s
         _, devices = runner.maskdeck.read_devices(found)
     except (OSError, ValueError):
         return found, [], []
-    cuts = [name for name, spec in devices.items() if not is_window(spec)]
-    return found, cuts, [name for name in runner.first_device(found) if name in cuts] or cuts[:1]
+    names = [name for name, spec in devices.items() if isinstance(spec, dict) and ("cut" in spec or "window" in spec)]
+    return found, names, [name for name in runner.first_device(found) if name in names] or names[:1]
+
+
+def windows(layout: Path | None) -> set[str]:
+    """The devices of a layout that are 3D windows."""
+    if layout is None:
+        return set()
+    try:
+        _, devices = runner.maskdeck.read_devices(layout)
+    except (OSError, ValueError):
+        return set()
+    return {name for name, spec in devices.items() if is_window(spec)}
 
 
 def is_window(spec) -> bool:
     """A process3d device: a 3D layout window, no 2D cut."""
-    return isinstance(spec, dict) and "cut" not in spec and "window" in spec
+    return fab_3d.is_window(spec)
 
 
 def dimensions(flow: fab_flow.Flow, design: Design, *, masked: bool, devices: list[str]) -> tuple[list[Dimension], list[str]]:
@@ -225,11 +238,12 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
     masked = runner.uses_masks(text)
     layout, devices, defaults = available_devices(deck) if masked else (None, [], [])
     if masked and not design.devices and defaults:
-        design = Design(defaults, design.factors, design.cells, design.prune, design.workers)
+        design = dataclasses.replace(design, devices=defaults)
     dims, problems = dimensions(flow, design, masked=masked, devices=devices)
     problems = flow.problems + [p for c in flow.cells for p in c.problems] + problems
+    in_3d = windows(layout) & set(devices)
     result = {"flow": flow.summary(), "design": design.to_json(), "masked": masked,
-              "layout": str(layout) if layout else None, "devices": devices,
+              "layout": str(layout) if layout else None, "devices": devices, "devices_3d": sorted(in_3d),
               "dimensions": [d.__dict__ for d in dims], "wafers": [], "nodes": [], "problems": problems}
     total = math.prod(len(d.levels) for d in dims) if dims else 1
     if total > MAX_WAFERS:
@@ -246,7 +260,10 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
     for wafer in chosen:
         values, variants = split_values(wafer)
         try:
-            computed.append((wafer, *fab_flow.wafer_keys(flow, values, variants, root, layout=layout, cache=cache)[:2]))
+            if values.get("device") in in_3d:
+                computed.append((wafer, *fab_3d.wafer_keys(flow, values, variants, root, layout, text)[:2]))
+            else:
+                computed.append((wafer, *fab_flow.wafer_keys(flow, values, variants, root, layout=layout, cache=cache)[:2]))
         except (OSError, ValueError, KeyError) as error:
             result["problems"].append(f"Wafer {json.dumps(wafer)}: {error}")
             return result
@@ -267,6 +284,8 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
                 node = nodes[(row, key)] = {
                     "id": key[:16], "key": key, "row": row, "cell": flow.cells[row].id,
                     "parent": parent, "wafers": [], "passthrough": not sigs[row], "status": "pending"}
+                if wafer.get("device") in in_3d:
+                    node["dim"] = fab_3d.DIM
             node["wafers"].append(number)
             parent = key[:16]
     for node in nodes.values():

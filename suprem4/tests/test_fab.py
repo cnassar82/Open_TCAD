@@ -13,6 +13,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -319,14 +320,29 @@ def test_device_specs():
             raise AssertionError("second devices file accepted")
 
 
-def test_window_devices_are_not_wafers():
-    """A process3d device (a 3D window, no cut) is no layout of the fab, and the devices file keeps it."""
+def test_window_devices_are_3d_wafers():
+    """A 3D window is a device of the DOE (run by process3d), off by default in the shipped example;
+    the Devices form reads and writes windows, and the devices file keeps their other keys."""
     import device_specs
     deck = ROOT / "decks" / "ucbcmos161_3d" / "process.in"
-    _, devices, defaults = fab_doe.available_devices(deck)
-    assert "nmos_2x2_3d" not in devices and defaults and set(defaults) <= set(devices)
+    layout, devices, defaults = fab_doe.available_devices(deck)
+    assert "nmos_2x2_3d" in devices and "nmos_2x2_3d" not in defaults and set(defaults) <= set(devices)
+    assert fab_doe.windows(layout) == {"nmos_2x2_3d"}
     data = json.loads((deck.parent / "layout" / "devices.json").read_text())
     assert device_specs.check_devices(data)["devices"]["nmos_2x2_3d"] == data["devices"]["nmos_2x2_3d"]
+    spec = data["devices"]["nmos_2x2_3d"]
+    values = device_specs.form_values("nmos_2x2_3d", spec)
+    assert values["kind"] == "window" and (values["x0"], values["y1"]) == (0.0, 3.9)
+    name, entry = device_specs.device_entry({**values, "x0": "10.15", "x1": "0"}, spec)
+    assert entry["window"] == [[0.0, -1.6], [10.15, 3.9]] and "cut" not in entry and entry["mesh3d"] == spec["mesh3d"]
+    try:
+        device_specs.device_entry({**values, "y1": values["y0"]}, spec)
+    except ValueError as error:
+        assert "width and a height" in str(error)
+    else:
+        raise AssertionError("a window without height was accepted")
+    _, cut = device_specs.device_entry({**values, "kind": "cut"}, spec)
+    assert "window" not in cut and cut["cut"] == [[0.0, -1.6], [10.15, 3.9]]
 
 
 def test_wizard_cards():
@@ -677,6 +693,169 @@ def test_genius_editor_api():
             assert devices["pmos_l2"] == {"file": "nmos_l2.inp", "exists": True, "named": True}
     finally:
         httpd.shutdown()
+
+
+DECK_3D = """#%% cell id=start title="Wafer"
+mask name=ACTIVE gds=1/0
+mask name=POLY gds=2/0
+maskgrid spac=0.25
+line y loc=0 spac=0.01
+line y loc=0.3 spac=0.03
+line y loc=2 spac=0.3
+initialize boron=1e15
+#%% cell id=pad title="Pad oxide and nitride"
+diffuse time=10 temp=1000 dryo2
+deposit nitride thick=0.1
+etch nitride mask=ACTIVE invert
+#%% cell id=well title="Well implant"
+implant boron dose={{dose=1e13}} energy=30
+#%% cell id=ox title="Field oxide"
+diffuse time=20 temp=1000 dryo2
+etch nitride all
+diffuse time=10 temp=950
+"""
+
+
+def _project_3d(folder: Path) -> Path:
+    import gdstk
+    (folder / "layout").mkdir(parents=True)
+    library = gdstk.Library(unit=1e-6)
+    cell = library.new_cell("TOP")
+    cell.add(gdstk.rectangle((1.0, 0.5), (3.0, 2.5), layer=1))
+    cell.add(gdstk.rectangle((1.8, 0.0), (2.2, 3.0), layer=2))
+    library.write_gds(folder / "layout" / "t.gds")
+    (folder / "layout" / "devices.json").write_text(json.dumps({
+        "gds": "t.gds", "layers": {"ACTIVE": "1/0", "POLY": "2/0"},
+        "devices": {"w": {"cell": "TOP", "window": [[0, 0], [4, 3]]},
+                    "c": {"cell": "TOP", "cut": [[0, 1.5], [4, 1.5]]}}}))
+    (folder / "process.in").write_text(DECK_3D)
+    return folder / "process.in"
+
+
+def test_3d_wafers():
+    """A device that is a layout window is a 3D wafer: process3d runs its cells, a factor split restarts
+    from the parent's saved state, and the branch ends exactly where a straight run of that wafer ends."""
+    try:
+        import gdstk  # noqa: F401
+        import numpy as np
+        import scipy  # noqa: F401
+    except ImportError:
+        return _skip("gdstk, numpy or scipy is not installed")
+    import fab_3d
+    import fab_run
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = _project_3d(Path(tmp) / "p3")
+        text = deck.read_text()
+        design = fab_doe.Design(devices=["w", "c"], factors={"dose": ["1e13", "3e13"]})
+        result = tree(text, design, deck=deck)
+        assert not result["problems"], result["problems"]
+        assert result["devices"] == ["w", "c"] and result["devices_3d"] == ["w"]
+        w = [n for n in result["nodes"] if n["common"].get("device") == "w"]
+        c = [n for n in result["nodes"] if n["common"].get("device") == "c"]
+        assert w and all(n.get("dim") == 3 for n in w) and not any(n.get("dim") for n in c)
+        assert not {n["key"] for n in w} & {n["key"] for n in c}
+        assert [n["label"] for n in w if n["row"] == 3] == ["1", "2"]          # the split is at the implant
+        # the 3D wafers only (the 2D cut needs SUPREM-IV): a run of the window
+        only = fab_doe.Design(devices=["w"], factors={"dose": ["1e13", "3e13"]})
+        runner = fab_run.FabRunner()
+        run, plan_tree = runner.start(deck, only, "all")
+        kinds = sorted((s.kind, s.rows[0], s.parent is not None) for s in run.segments)
+        assert kinds == [("process3d", 0, False), ("process3d", 2, True), ("process3d", 2, True)], kinds
+        deadline = time.monotonic() + 600
+        while run.active:
+            assert time.monotonic() < deadline, run.summary()
+            time.sleep(0.2)
+        assert run.summary()["segments"] == {"ok": 3}, run.summary()
+        root = fab_run.fab_root(deck)
+        for node in plan_tree["nodes"]:
+            data = fab_run.read_node(root, node["key"])
+            assert data and data["status"] == "ok", (node, data)
+            folder = fab_run.node_dir(root, node["key"])
+            assert (folder / f"{node['cell']}.vtu").is_file() and (folder / f"{node['cell']}.p3d.npz").is_file()
+        branch = next(s for s in run.segments if s.parent and s.choice["dose"] == "3e13")
+        segment_text = (branch.folder / "case-001" / fab_3d.DECK).read_text()
+        assert "structure infile=fab-parent.str" in segment_text and "mask name=ACTIVE" in segment_text
+        assert "initialize" not in segment_text and "implant boron dose=3e13" in segment_text
+        # a straight process3d run of wafer dose=3e13 gives the same final state
+        straight = Path(tmp) / "straight"
+        straight.mkdir()
+        (straight / "deck.in").write_text(text.replace("{{dose=1e13}}", "3e13") + "structure outfile=end.str\n")
+        env = {**os.environ, "PYTHONPATH": str(ROOT)}
+        subprocess.run([sys.executable, "-m", "process3d", "deck.in", str(deck.parent / "layout" / "devices.json"),
+                        "w", "--out", "."], cwd=straight, env=env, check=True, capture_output=True)
+        last = next(n for n in plan_tree["nodes"] if n["row"] == 3 and n["common"].get("dose") == "3e13")
+        a = np.load(straight / "end.p3d.npz")
+        b = np.load(fab_run.node_dir(root, last["key"]) / "ox.p3d.npz")
+        for name in a.files:
+            if name in {"run", "uid_counter"}:
+                continue
+            assert np.array_equal(a[name], b[name]), name
+        # a second run finds everything cached; changing the window runs the 3D nodes again
+        again, _ = runner.start(deck, only, "all")
+        assert not again.segments
+        data = json.loads((deck.parent / "layout" / "devices.json").read_text())
+        data["devices"]["w"]["window"] = [[0, 0], [4, 3.5]]
+        (deck.parent / "layout" / "devices.json").write_text(json.dumps(data))
+        moved = tree(text, only, deck=deck)
+        assert not {n["key"] for n in moved["nodes"]} & {n["key"] for n in plan_tree["nodes"]}
+        runner.shutdown()
+
+
+def test_3d_electrical_parts():
+    """3D wafers' electrical step: mesh settings checked and keyed, the mesher's command from the
+    physics card, and each test card's Genius deck on the 3D mesh's header."""
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        return _skip("gdstk is not installed")
+    import device_deck
+    import fab_3d
+    import genius_specs
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = _project_3d(Path(tmp) / "p3")
+        layout = deck.parent / "layout" / "devices.json"
+        assert fab_3d.mesh_options(layout, "w") == {}
+        entry = genius_specs.save_mesh3d(layout, "w", {"elements": "hybrid", "h_field": "0.05", "depth": "2.5",
+                                                       "crop_x": "0.5, 3.5", "width_um": "2"})
+        assert entry["mesh3d"] == {"elements": "hybrid", "h_field": 0.05, "crop_x": [0.5, 3.5]} and entry["width_um"] == 2
+        for bad in ({"crop_z": "2, 1"}, {"ratio": "-1"}, {"elements": "tets"}):
+            try:
+                genius_specs.save_mesh3d(layout, "w", bad)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"{bad} was accepted")
+        models = device_deck.parse("physics mobility=Lucent qf=5e10 vandort=off contact_res=200\n").models
+        argv = fab_3d.mesh_argv(Path("s.p3d.npz"), deck, layout, "w", fab_3d.mesh_options(layout, "w"), models)
+        joined = " ".join(argv)
+        assert "--elements hybrid" in joined and "--h-field 0.05" in joined and "--crop-x 0.5 3.5" in joined
+        assert "--qf 5e+10" in joined and "--mobility Lucent" in joined and "--no-vandort" in joined
+        assert "--contact-res 100" in joined                      # 200 ohm um over 2 um
+        # the decks: the mesh header, then each test's sweeps
+        case = Path(tmp) / "case"
+        (case / fab_3d.MESH_DIR).mkdir(parents=True)
+        (case / fab_3d.MESH_DIR / "device.inp").write_text(
+            "GLOBAL TExternal=300\nIMPORT TIF3DFile=\"device.tif3d\"\nMETHOD Type=DDML1\nSOLVE Type=EQUILIBRIUM\nEND\n")
+        (case / fab_3d.MESH_DIR / fab_3d.MESH).write_text("x")
+        text = ("physics mobility=IALM\n" + "".join(f"CONTACT Type=OhmicContact ID={c}\n" for c in ("source", "drain", "body"))
+                + "CONTACT Type=GateContact ID=gate WorkFunction=4.17\n"
+                + "test transfer vds=0.05 vgs.stop=1.5\ntest bvdss vds.stop=10\n")
+        runs = fab_3d.test_decks(case, text, "w.inp")
+        assert [r[1] for r in runs] == ["transfer", "bvdss"]
+        for _, _, content, header, mesh in runs:
+            assert content.startswith("GLOBAL TExternal=300\nIMPORT TIF3DFile") and content.rstrip().endswith("END")
+            assert "SOLVE" in content and header.name == "device.inp" and mesh.name == fab_3d.MESH
+        assert "VScan=drain" in runs[1][2] and "out.prefix=bvdss" in runs[1][2]
+        # the tree: the window's electrical node is 3D and keyed by its mesh settings
+        (deck.parent / "genius").mkdir()
+        (deck.parent / "genius" / "w.inp").write_text(text)
+        design = fab_doe.Design(devices=["w"])
+        nodes = [n for n in tree(deck.read_text(), design, deck=deck)["nodes"] if n.get("kind") == "electrical"]
+        assert len(nodes) == 1 and nodes[0]["dim"] == 3
+        genius_specs.save_mesh3d(layout, "w", {"elements": "prism"})
+        again = [n for n in tree(deck.read_text(), design, deck=deck)["nodes"] if n.get("kind") == "electrical"]
+        assert again[0]["key"] != nodes[0]["key"]
 
 
 def test_segment_deck():

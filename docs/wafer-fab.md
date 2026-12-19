@@ -18,10 +18,10 @@ It uses the same local server, access token and theme as the Viewer. **↗** ope
 
 **New project…** creates a project folder in your projects folder (or the folder you give): `process.in`, a `genius/` folder for device simulation files and, with a GDS layout, `layout/` with a copy of the GDS (and its KLayout `.lyp`) and `layout/devices.json`. With a GDS, the deck starts with a `mask name=… gds=…` card for every layer drawn in it (named from the `.lyp` when there is one) and `maskgrid` for the X mesh. This is the same project the Workbench's New project makes.
 
-A mask deck runs one case per **device**: a GDS cell and a straight cut through it. **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:
+A mask deck runs one case per **device**: a GDS cell and either a straight **cut** through it (a 2D device, simulated by SUPREM-IV on the cross-section under the line) or a **window**, a rectangle of the cell (a 3D device, simulated by process3d on the volume under it; see [3D wafers](#3d-wafers)). **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:
 
-- Pick a device on the left, or **Add device**, then fill in its name, GDS cell and cut. The cell is drawn on the deck's mask layers: drag across it to draw the cut (straight across or down; hold Shift for any angle). **Deck X at cut start** places the cut in the deck's X coordinates.
-- **Mask openings along the cut** lists where each mask is drawn along the cut, in deck X, and the GDS labels it crosses, as you type.
+- Pick a device on the left, or **Add device**, then fill in its name, **Simulated as** (2D cut or 3D window), GDS cell and coordinates. The cell is drawn on the deck's mask layers: drag across it to draw the cut (straight across or down; hold Shift for any angle), or drag a rectangle for a window. **Deck X at cut start** places a cut in the deck's X coordinates.
+- The panel under the drawing lists, as you type, where each mask is drawn along a cut (in deck X) and the GDS labels it crosses, or for a window its size and the mask shapes and labels inside it.
 - **Apply** (or **Add**) puts the device into the list. **Save devices file** writes `layout/devices.json`, only if no one changed it since the dialog read it, and not while the deck's wafers run.
 - A mask deck without a devices file asks for its GDS layout and writes `layout/devices.json` beside the deck, naming the GDS where it is.
 
@@ -130,6 +130,17 @@ An electrical node is cached like a cell. Its key is the wafer's last process no
 - **One tab per file** in the deck's editor, checked as you type. **+ Add test…** (transfer, output, BVDSS, C–V; Gummel and IC–VCE for bipolar devices) is a form with the fields and hints of the workbench's Electrical wizard, its biases in the device's own polarity (negative for a PMOS) and its electrodes from the file's contacts. **+ Contact…** adds a `CONTACT` card on a label of the cut (or the backside); **Physics…** sets the physics card. Each form shows the card it writes. A numeric field can hold `{{name=value}}`, which makes it a DOE factor. **Save** (Ctrl+S) writes the file; it is refused while the deck's wafers run, and when the file changed on disk since the page read it.
 
 The Devices dialog shows each device's Genius file as well. Saving a file changes the keys of the electrical nodes that use it, so only the electrical row runs again.
+
+## 3D wafers
+
+A device that is a **window** runs the same deck in 3D with process3d: the same cells, factors, variants and mask cards. In the DOE panel it is marked *(3D)*, and its nodes in the wafer flow have a dashed outline and a **3D** tag. It is a wafer like the others:
+
+- **Nodes per cell**, cached the same way. A 3D node keeps `<cell>.vtu`, which **Show the structure** opens in the dock's 3D view, and `<cell>.p3d.npz`, the exact 3D state. Its key adds the process3d sources, the window and the GDS file, so moving the window runs the 3D nodes again and nothing else.
+- **Restarts at splits.** A branch continues from its parent node's saved state (`structure infile=`). A restarted 3D run matches a straight one exactly.
+- **Electrical tests.** The device's Genius file works as in 2D (physics, `CONTACT` and `test` cards, the Electrical view's forms). The 3D step meshes the final structure for Genius (process3d.device). Contacts come from the window's GDS labels: a label on `CONTACT` names its contact opening, a label on another mask (the gate label on `POLY`) names that conductor, and `body` is the silicon bottom. Each test card then runs as a Genius run on that mesh. **3D mesh…** on the device's row of the Electrical view sets the mesh: elements (prism or hybrid), silicon depth, spacing above the surface and its growth, a crop of the window, and the drawn width. The settings are saved as `"mesh3d"` and `"width_um"` in `layout/devices.json`.
+- **Results.** A 3D device's currents are those of the whole device. With `width_um` set, the Results table divides them by it, so 3D and 2D devices compare per µm. The physics card's `contact_res` (Ω·µm) also becomes Ω per contact.
+
+**Cost.** One 3D process run takes minutes for a small window and hours for a whole transistor with a fine grid at the active edges. Each 3D Genius run takes up to a few GB of memory, and an Id–Vg on a full device takes from under an hour (cropped, coarser spacing) to several hours. So 3D runs go one at a time (Settings `fab_slots_3d`, default 1), and a 3D device's tests run one after another. Keep 3D windows small, and turn on only the 3D devices you need in the DOE panel. The shipped `ucbcmos161_3d` example has a full 3D window, `nmos_2x2_3d`, which is off by default: running it takes hours.
 
 ## Results table
 

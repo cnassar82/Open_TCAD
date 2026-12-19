@@ -143,7 +143,12 @@ function electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }) {
       onElectrical ? h("span", { class: "cell-tools always", onclick: (ev) => ev.stopPropagation() },
         h("button", { class: "small", title: "Edit the tests, contacts and physics of each device", onclick: onElectrical }, "✎ Edit tests")) : null),
     h("div", { class: "cell-meta" },
-      h("span", {}, "regrid device · contacts from the mask labels · one Genius run per test card"),
+      h("span", {}, (() => {
+        const devs = Object.keys(e.files || {});
+        const d3 = devs.filter((d) => (tree.devices_3d || []).includes(d)).length;
+        const step = d3 === devs.length ? "process3d device mesh" : d3 ? "regrid device (2D) or process3d device mesh (3D)" : "regrid device";
+        return `${step} · contacts from the mask labels · one Genius run per test card`;
+      })()),
       h("span", {}, "edit the tests in " + files.map(([, f]) => f).filter((f, i, all) => all.indexOf(f) === i).join(", "))));
 }
 

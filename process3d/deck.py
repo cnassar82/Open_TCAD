@@ -9,6 +9,7 @@ depth range. Each `structure outfile=NAME.str` writes NAME.vtu (3D structure) in
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import time
@@ -24,8 +25,8 @@ from .diffuse import Diffuser
 from .implant import implant as do_implant_3d
 from .models import Models
 from .oxidize import oxidize
-from .grid import graded_lines
-from .stack import MATERIALS, Layer, Stack, material_name
+from .grid import graded_lines, line_spacing
+from .stack import _UID, MATERIALS, Layer, Stack, material_name
 
 maskdeck = mk.maskdeck
 IMPURITIES = {"boron", "phosphorus", "arsenic", "antimony", "bf2", "indium", "germanium",
@@ -34,7 +35,7 @@ IMPURITIES = {"boron", "phosphorus", "arsenic", "antimony", "bf2", "indium", "ge
               "gold", "generic"}
 IGNORED = {"option", "method", "boundary", "regrid", "print.1d", "plot.1d", "plot.2d",
            "select", "contour", "echo", "pause", "set", "unset", "source", "comment",
-           "electrode", "profile", "savefile", "loadfile", "material", "mode", "printf"}
+           "electrode", "profile", "savefile", "loadfile", "material", "mode"}
 
 
 class DeckError(ValueError):
@@ -58,6 +59,8 @@ class Process3D:
         self.substrate_doping: dict[str, float] = {}
         self.skipped: dict[str, int] = {}
         self.outputs: list[Path] = []
+        self.orient = 100
+        self._prev_oxidizing = False
         self._prev_oxidizing = False
 
     # ---------------------------------------------------------------- driver
@@ -366,17 +369,39 @@ class Process3D:
         self._geometry(op)
 
     # --------------------------------------------------------------- output
+    def do_printf(self, params, words, line):
+        """Echo the text (the wafer fab's markers: `printf fab_saved_row N` after a save)."""
+        self.log(line.split(None, 1)[1] if len(words) > 1 else "")
+
     def do_structure(self, params, words, line):
+        infile = params.get("infile")
+        if isinstance(infile, str):           # restart: the state a `structure outfile` saved
+            self.restore(self.out / (Path(infile).stem + ".p3d.npz"))
+            return
         stack = self._need_stack(line)
         name = params.get("outfile")
         if not isinstance(name, str):
             return
         path = self.out / (Path(name).stem + ".vtu")
         write_mesh_vtu(path, self.mesh)
-        save_state(path.with_suffix(".p3d.npz"), self.mesh)
+        save_state(path.with_suffix(".p3d.npz"), self.mesh,
+                   run={"orient": self.orient, "prev_oxidizing": self._prev_oxidizing})
         self.outputs.append(path)
         self.log(f"process3d: wrote {path.name} ({self.mesh.n} cells, layers "
                  + " ".join(l.material for l in stack.layers) + ")")
+
+    def restore(self, path: Path):
+        """Continue from a saved state: the same stack, cells and profiles (and layer identities,
+        which later remaps use), so a restarted run matches a straight one."""
+        if not Path(path).is_file():
+            raise DeckError(f"no saved 3D state {Path(path).name} to restart from")
+        state = load_state(path)
+        self.mesh = mesh_from_state(state)
+        self.stack = self.mesh.stack
+        run = state["run"]
+        self.orient = int(run.get("orient", 100))
+        self._prev_oxidizing = bool(run.get("prev_oxidizing", False))
+        self.log(f"process3d: restarted from {Path(path).name} ({self.mesh.n} cells)")
 
 
 DONORS = ("phosphorus", "arsenic", "antimony")
@@ -405,13 +430,22 @@ def view_cells(mesh: ColumnMesh):
     return first, last, fields
 
 
-def save_state(path, mesh: ColumnMesh):
-    """Exact structure for device meshing: column grid, layer stack and the per-cell
-    profiles (the .vtu holds only display-merged cells)."""
+def save_state(path, mesh: ColumnMesh, run: dict | None = None):
+    """Exact structure for device meshing and restarts: column grid, layer stack (with the
+    layer identities remaps use), the per-cell profiles (the .vtu holds only display-merged
+    cells), the mesh parameters and the run's state (`run`: orientation, last ambient)."""
     st = mesh.stack
+    uids = [sorted(l.uids) for l in st.layers]
+    width = max(len(u) for u in uids)
     arrays = {"xe": st.xe, "ze": st.ze, "y_bottom": np.array(st.y_bottom),
               "layer_material": np.array([l.material for l in st.layers]),
               "layer_T": np.stack([l.T for l in st.layers]),
+              "layer_uids": np.array([u + [-1] * (width - len(u)) for u in uids], dtype=np.int64),
+              "uid_counter": np.array(_UID[0], dtype=np.int64),
+              "background": np.array(mesh.background, float).reshape(-1, 2),
+              "mesh_params": np.array([mesh.h_if, mesh.ratio, mesh.h_max]),
+              "n_unique": np.array(mesh.n_unique),
+              "run": np.array(json.dumps(run or {})),
               "col": mesh.col, "y0": mesh.y0, "y1": mesh.y1, "layer": mesh.layer,
               "start": mesh.start}
     for k, v in mesh.fields.items():
@@ -425,7 +459,31 @@ def load_state(path) -> dict:
         out = {k: z[k] for k in z.files if not k.startswith("field_")}
         out["fields"] = {k[6:]: z[k] for k in z.files if k.startswith("field_")}
     out["layer_material"] = [str(m) for m in out["layer_material"]]
+    out["run"] = json.loads(str(out["run"])) if "run" in out else {}
     return out
+
+
+def mesh_from_state(state: dict) -> ColumnMesh:
+    """The ColumnMesh (and its Stack) a save_state file holds, for a restart."""
+    if "layer_uids" not in state:
+        raise DeckError("this 3D state was saved before restarts were supported; run its cells again")
+    stack = Stack.__new__(Stack)
+    stack.xe, stack.ze = np.asarray(state["xe"], float), np.asarray(state["ze"], float)
+    stack.y_bottom = float(state["y_bottom"])
+    stack.layers = [Layer(m, np.array(T, float), frozenset(int(u) for u in uids if u >= 0))
+                    for m, T, uids in zip(state["layer_material"], state["layer_T"], state["layer_uids"])]
+    _UID[0] = max(_UID[0], int(state["uid_counter"]))   # new layers get fresh identities
+    mesh = ColumnMesh.__new__(ColumnMesh)
+    mesh.stack = stack
+    mesh.background = [(float(a), float(b)) for a, b in state["background"]]
+    mesh.h_if, mesh.ratio, mesh.h_max = (float(v) for v in state["mesh_params"])
+    mesh._bg = line_spacing(mesh.background)
+    for name in ("col", "y0", "y1", "layer", "start"):
+        setattr(mesh, name, np.array(state[name]))
+    mesh.mat = np.array([l.material for l in stack.layers], dtype=object)[mesh.layer]
+    mesh.fields = {k: np.array(v, float) for k, v in state["fields"].items()}
+    mesh.n_unique = int(state["n_unique"])
+    return mesh
 
 
 def write_mesh_vtu(path, mesh: ColumnMesh):

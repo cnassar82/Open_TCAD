@@ -234,7 +234,6 @@ body.dock-drag iframe { pointer-events: none; }
 .dv-list { border-right: 1px solid var(--line); overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .dv-row { display: flex; flex-direction: column; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
 .dv-row:hover { background: var(--bg3); } .dv-row.on { background: var(--bg3); box-shadow: inset 2px 0 var(--accent); }
-.dv-row.dv-3d { cursor: default; opacity: 0.7; }
 .dv-actions { display: flex; gap: 6px; padding: 8px 2px; }
 .dv-right { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); min-height: 0; overflow: auto; padding: 0 14px 10px 4px; }
 .dv-view { display: flex; flex-direction: column; min-width: 0; padding-top: 8px; }
@@ -244,6 +243,8 @@ body.dock-drag iframe { pointer-events: none; }
 .dv-picwrap { margin-left: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); height: 320px; flex: none; }
 .dv-pic { width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .dv-pic .cut { stroke: #f43f5e; stroke-width: 2.5; stroke-dasharray: 6 4; }
+.dv-pic .cut.window { fill: #f43f5e; fill-opacity: 0.08; }
+.dim3 { font-size: 10.5px; font-weight: 600; color: var(--accent); }
 .dv-legend { margin: 4px 0 2px 10px; }
 .dv-right .note { margin-left: 10px; }
 .dv-open { margin-left: 10px; max-height: 220px; }
@@ -258,3 +259,7 @@ body.dock-drag iframe { pointer-events: none; }
 .runs-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runs-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); margin-top: 4px; padding: 8px 8px 4px; font-size: 12px; }
 .runs-limit { width: 64px; }
+
+/* 3D (process3d) wafers in the wafer flow */
+.node .d3tag { font-size: 9.5px; font-weight: 700; fill: var(--accent); }
+.node.d3 rect { stroke-dasharray: 3 2; }

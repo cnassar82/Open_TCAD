@@ -96,13 +96,24 @@ def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, val
             result["problems"].append(f"{path.name}: {error}")
             continue
         genius = genius_identity() if genius is None else genius
-        key = node_key(keys[-1], text, genius)
+        in_3d = device in result.get("devices_3d", ())
+        mesh = None
+        if in_3d:                          # the device mesh of a 3D wafer (fab_3d.mesh_options)
+            import fab_3d
+            try:
+                mesh = fab_3d.mesh_options(layout, device)
+            except ValueError as error:
+                result["problems"].append(str(error))
+                continue
+        key = node_key(keys[-1], text if mesh is None else text + "\n#3d-mesh " + json.dumps(mesh, sort_keys=True), genius)
         files[device] = str(path.relative_to(Path(deck).parent)) if path.is_relative_to(Path(deck).parent) else str(path)
         node = nodes.get(key)
         if node is None:
             node = nodes[key] = {"id": key[:16], "key": key, "row": rows, "cell": ROW_ID, "kind": ROW_ID,
                                  "parent": keys[-1][:16], "wafers": [], "passthrough": False,
                                  "status": "pending", "device": device, "genius": files[device]}
+            if in_3d:
+                node["dim"] = 3
         node["wafers"].append(number)
     if not nodes:
         return

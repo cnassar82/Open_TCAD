@@ -850,6 +850,9 @@ def main(argv=None):
     ap.add_argument("--ratio", type=float, default=DeviceSpec.ratio,
                     help="y spacing growth per level away from the interfaces")
     ap.add_argument("--contact-res", type=float, default=0.0, help="ohm per S/D contact")
+    ap.add_argument("--qf", type=float, default=1e10, help="fixed charge on every Si/insulator interface, cm^-2")
+    ap.add_argument("--mobility", default="IALM", help="Genius mobility model of the silicon (empty: Genius default)")
+    ap.add_argument("--no-vandort", action="store_true", help="leave out the van Dort quantum correction")
     ap.add_argument("--top-cap", type=float, default=None,
                     help="cut the stack this far above the active silicon surface (um); the "
                          "cut poly top is the gate electrode")
@@ -888,7 +891,8 @@ def main(argv=None):
     else:
         info = write_tif3d(dev, out / "device.tif3d", elements=a.elements)
     write_genius_deck(out / "device.inp", "device.tif3d", info["regions"], list(dev.contacts),
-                      contact_res=a.contact_res * (2 if spec.half_z else 1),
+                      contact_res=a.contact_res * (2 if spec.half_z else 1), qf=a.qf,
+                      mobility=a.mobility, vandort=not a.no_vandort,
                       esurface=dev.yn is not None,
                       truncation=_truncation(a.truncation, a.elements), body=spec.body,
                       interfaces=info.get("interfaces"),

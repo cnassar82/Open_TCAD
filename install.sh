@@ -215,7 +215,7 @@ fi
 # ---------------------------------------------------------------- workbench
 if [ "$WORKBENCH" = 1 ]; then
 step "Installing the workbench and the examples"
-for part in workbench suprem_viewer process_flows Manuals docs; do
+for part in workbench suprem_viewer process3d process_flows Manuals docs; do
     [ -e "$SRC/$part" ] || continue
     rm -rf "${SHARE:?}/$part"
     mkdir -p "$SHARE/$part"

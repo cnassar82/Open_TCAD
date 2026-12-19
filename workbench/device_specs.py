@@ -15,27 +15,42 @@ import re
 from runner import DEVICES_FILE, NUMBER, find_devices_file, maskdeck
 
 DEVICE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
-SPEC_KEYS = {"cell", "cut", "origin", "description"}
+SPEC_KEYS = {"cell", "cut", "window", "origin", "description"}
+
+
+def is_window(spec) -> bool:
+    """A 3D device (process3d): a rectangle of its cell, "window", instead of a 2D "cut"."""
+    return isinstance(spec, dict) and "cut" not in spec and "window" in spec
 
 
 def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
-    """(name, entry) from form values {name, cell, x0, y0, x1, y1, origin, description} (text);
-    keys of the old entry that the form does not edit are kept. ValueError says what is wrong."""
+    """(name, entry) from form values {name, kind, cell, x0, y0, x1, y1, origin, description} (text).
+    kind "cut" (default): a 2D device along the line (x0, y0)-(x1, y1); kind "window": a 3D device
+    on the rectangle with those corners (process3d). Keys of the old entry that the form does not
+    edit are kept. ValueError says what is wrong."""
+    kind = str(values.get("kind") or "cut").strip()
     values = {key: str(values.get(key, "")).strip() for key in
               ("name", "cell", "x0", "y0", "x1", "y1", "origin", "description")}
     if not DEVICE_NAME.fullmatch(values["name"]):
         raise ValueError("Use a device name of letters, digits, '_', '.' or '-'.")
+    if kind not in {"cut", "window"}:
+        raise ValueError("A device is a 2D cut or a 3D window.")
     values["origin"] = values["origin"] or "0"
     numbers = ("x0", "y0", "x1", "y1", "origin")
     if any(not re.fullmatch(NUMBER, values[key]) for key in numbers):
-        raise ValueError("Enter numbers for the cut coordinates and origin.")
+        raise ValueError("Enter numbers for the " + ("window corners." if kind == "window" else "cut coordinates and origin."))
     x0, y0, x1, y1, origin = (float(values[key]) for key in numbers)
-    if (x0, y0) == (x1, y1):
-        raise ValueError("The cut needs distinct start and end points.")
     entry = {key: value for key, value in (old or {}).items() if key not in SPEC_KEYS}
-    entry.update(cell=values["cell"], cut=[[x0, y0], [x1, y1]])
-    if origin:
-        entry["origin"] = origin
+    if kind == "window":
+        if x0 == x1 or y0 == y1:
+            raise ValueError("The window needs a width and a height: drag a rectangle on the cell.")
+        entry.update(cell=values["cell"], window=[[min(x0, x1), min(y0, y1)], [max(x0, x1), max(y0, y1)]])
+    else:
+        if (x0, y0) == (x1, y1):
+            raise ValueError("The cut needs distinct start and end points.")
+        entry.update(cell=values["cell"], cut=[[x0, y0], [x1, y1]])
+        if origin:
+            entry["origin"] = origin
     if values["description"]:
         entry["description"] = values["description"]
     return values["name"], entry
@@ -57,8 +72,10 @@ def set_device(data: dict, old_name: str | None, name: str, entry: dict) -> dict
 
 def form_values(name: str | None, spec: dict | None) -> dict:
     spec = spec or {}
-    cut = spec.get("cut") or [[0, 0], [1, 0]]
-    return {"name": name or "", "cell": spec.get("cell", ""), "x0": cut[0][0], "y0": cut[0][1],
+    window = is_window(spec)
+    cut = spec.get("window") if window else spec.get("cut") or [[0, 0], [1, 0]]
+    return {"name": name or "", "kind": "window" if window else "cut", "cell": spec.get("cell", ""),
+            "x0": cut[0][0], "y0": cut[0][1],
             "x1": cut[1][0], "y1": cut[1][1], "origin": spec.get("origin", 0), "description": spec.get("description", "")}
 
 
@@ -70,8 +87,7 @@ def check_devices(data: dict) -> dict:
     for name, spec in data["devices"].items():
         if not isinstance(spec, dict):
             raise ValueError(f"Device {name} is not an object.")
-        if "cut" in spec or "window" not in spec:        # a 3D window (process3d) is kept as it is
-            device_entry(form_values(name, spec), spec)  # checked as the form checks it; kept as written
+        device_entry(form_values(name, spec), spec)      # checked as the form checks it; kept as written
         out[name] = spec
     return {**data, "devices": out}
 
@@ -129,6 +145,9 @@ def preview_lines(devices_file: Path, data: dict, names: list[str], layers: dict
         lines.append("The deck has no `mask name=... gds=...` cards.")
     layer_map = {n: layer.gds for n, layer in layers.items()}
     for name in names[:4]:
+        if is_window((data.get("devices") or {}).get(name)):
+            lines += window_lines(devices_file, data, name, layer_map)
+            continue
         try:
             cut = maskdeck.layout_of(devices_file, data, name, layer_map)
         except ImportError:
@@ -145,6 +164,39 @@ def preview_lines(devices_file: Path, data: dict, names: list[str], layers: dict
         for text, (layer, (lo, hi)) in sorted(cut.labels.items()):
             lines.append(f"  label {text!r} on {layer} at {o + lo:g}–{o + hi:g}")
         lines.append("")
+    return lines
+
+
+def window_lines(devices_file: Path, data: dict, name: str, layer_map: dict) -> list[str]:
+    """What a 3D window holds: its size, and the mask shapes and labels in it."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    try:
+        from process3d import masks
+    except ImportError as error:
+        return [f"{name}: the 3D window cannot be read ({error})."]
+    devices_file = Path(devices_file)
+    preview = devices_file.with_name(f".{devices_file.stem}-preview-{os.getpid()}.json")
+    try:
+        preview.write_text(json.dumps(data), encoding="utf-8")
+        window = masks.load_layout3d(preview, name, layer_map)
+    except ImportError:
+        return ["Install gdstk to read GDS layouts (see workbench/README.md)."]
+    except (OSError, ValueError, KeyError) as error:
+        return [f"{name}: {error}", ""]
+    finally:
+        preview.unlink(missing_ok=True)
+    (x0, y0) = window.origin
+    lines = [f"{name}: 3D window {window.width_x:g} × {window.width_z:g} µm, GDS ({x0:g}, {y0:g}) to "
+             f"({x0 + window.width_x:g}, {y0 + window.width_z:g})"]
+    for mask, polys in window.polygons.items():
+        inside = [p for p in polys if (p[:, 0].max() > 0 and p[:, 0].min() < window.width_x
+                                       and p[:, 1].max() > 0 and p[:, 1].min() < window.width_z)]
+        lines.append(f"  {mask:<9} {len(inside)} shape{'s' if len(inside) != 1 else ''}")
+    for text, (mask, (lx, lz)) in sorted(window.labels.items()):
+        lines.append(f"  label {text!r} on {mask} at ({lx + x0:g}, {lz + y0:g})")
+    lines += ["  Runs in 3D (process3d): one process column per `maskgrid spac=` step, finer at mask edges; "
+              "a window of a few µm takes minutes to hours.", ""]
     return lines
 
 

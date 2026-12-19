@@ -188,6 +188,17 @@ def table(deck: Path, text: str, tree: dict) -> dict:
         if electrical is not None and e_status == "ok":
             data = fab_run.read_node(root, electrical["key"])
             tests = _electrical(_node_dir(root, electrical), data)
+            per_um = 1.0                 # a 3D device's currents are its own: per µm of its drawn width
+            if electrical.get("dim") == 3:
+                import fab_3d
+                width = fab_3d.width_um(Path(tree["layout"]), electrical.get("device") or "") if tree.get("layout") else None
+                if width:
+                    per_um = 1.0 / width
+                    row_notes["status"] = f"3D device: currents divided by its width_um = {width:g} µm"
+                else:
+                    per_um = None
+                    row_notes["status"] = ("3D device without \"width_um\" in devices.json: its currents and gm are "
+                                           "left out (the table shows them per µm)")
             kinds = {}
             for prefix, test in tests.items():
                 kinds.setdefault(test["kind"], []).append(prefix)
@@ -197,10 +208,13 @@ def table(deck: Path, text: str, tree: dict) -> dict:
                     value = test["result"].get(metric)
                     if not isinstance(value, (int, float)) or isinstance(value, bool) or not isfinite(value):
                         continue
+                    current = unit.endswith("/µm")
+                    if current and per_um is None:
+                        continue
                     column = f"elec:{prefix if several else test['kind']}:{metric}"
                     used_electrical.setdefault(column, (f"{label} ({prefix})" if several else label, unit,
                                                         ELECTRICAL.index(next(e for e in ELECTRICAL if e[0] == metric))))
-                    values[column] = value * scale
+                    values[column] = value * scale * (per_um if current else 1.0)
         rows.append({"wafer": number, "values": values, "notes": row_notes})
     for column, (label, unit, order) in sorted(used_electrical.items(), key=lambda item: (item[1][2], item[0])):
         columns.append({"id": column, "label": label, "unit": unit, "group": "Electrical"})

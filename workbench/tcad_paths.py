@@ -126,6 +126,16 @@ def fab_slots() -> int:
     return max(1, min(value, 256))
 
 
+def fab_slots_3d() -> int:
+    """3D (process3d) runs the Wafer Fab starts at once: Settings "fab_slots_3d", default 1 (one run
+    uses several cores and up to a few GB)."""
+    try:
+        value = int(load_settings().get("fab_slots_3d") or 1)
+    except (TypeError, ValueError):
+        value = 1
+    return max(1, min(value, 64))
+
+
 def set_fab_slots(value: int) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 256:
         raise ValueError("The number of SUPREM-IV runs at once must be a whole number from 1 to 256.")

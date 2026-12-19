@@ -83,7 +83,10 @@
       "type": "nmos",
       "gate_length_um": 2.0,
       "width_um": 2.0,
-      "description": "Full 3D window (process3d): active, gate with pad, contacts"
+      "description": "Full 3D window (process3d): active, gate with pad, contacts. Runs for hours.",
+      "mesh3d": {
+        "elements": "hybrid"
+      }
     }
   }
 }

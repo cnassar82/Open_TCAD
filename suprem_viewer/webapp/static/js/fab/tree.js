@@ -100,20 +100,21 @@ export class TreeView {
     for (const n of tree.nodes) {
       const p = pos.get(n.id + ":" + n.row);
       if (p.y === undefined) continue;
-      const w = Math.max(36, n.label.length * 7 + 24);
+      const w = Math.max(36, n.label.length * 7 + 24) + (n.dim === 3 ? 18 : 0);
       const key = n.id + ":" + n.row;
       const g = el("g", {
-        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
+        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (n.dim === 3 ? " d3" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
           + (this.marked.has(n.id) ? " mark" : "") + (n.changed ? " changed" : ""),
         transform: `translate(${p.x - w / 2},${p.y - NODE_H / 2})`,
       });
       const cell = n.row < tree.flow.cells.length ? tree.flow.cells[n.row] : tree.electrical;
-      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
+      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}${n.dim === 3 ? " · 3D (process3d)" : ""}\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
         + (n.changed ? "\nchanged since it ran: the deck, its input files or the SUPREM-IV settings are not the ones of its result" : "");
       g.append(el("title", {}, tip));
       g.append(el("rect", { width: w, height: NODE_H, rx: 11 }));
       g.append(el("circle", { class: "dot st-" + (n.changed ? "changed" : n.status), cx: 11, cy: NODE_H / 2, r: 4 }));
       g.append(el("text", { x: 20, y: NODE_H / 2 + 4 }, n.label));
+      if (n.dim === 3) g.append(el("text", { class: "d3tag", x: w - 22, y: NODE_H / 2 + 4 }, "3D"));
       g.addEventListener("click", (e) => { e.stopPropagation(); this.onSelect(n, e); });
       nodes.append(g);
     }

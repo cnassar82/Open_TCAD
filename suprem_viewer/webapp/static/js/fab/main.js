@@ -351,14 +351,14 @@ function doePanel() {
   if (t.masked) {
     const chosen = new Set(d.devices.length ? d.devices : (t.design.devices || []));
     out.push(section("Devices (mask sets)", [h("span", { "data-dim": "device" }),
-      t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle(name, chosen.has(name), (v) => {
+      t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle((t.devices_3d || []).includes(name) ? `${name} (3D)` : name, chosen.has(name), (v) => {
         const cur = new Set(d.devices.length ? d.devices : (t.design.devices || []));
         v ? cur.add(name) : cur.delete(name);
         d.devices = t.devices.filter((x) => cur.has(x));
         changed();
       }))) : note("No devices yet: add them with Devices…"),
-      note("Each device is a GDS cell and cut. Devices share nodes for as long as their decks render the same."),
-      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a cut line per device" })),
+      note("Each device is a GDS cell and a cut (2D, SUPREM-IV) or a window (3D, process3d). 2D devices share nodes for as long as their decks render the same; a 3D run takes minutes to hours and runs one at a time (Settings: fab_slots_3d)."),
+      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a cut line or 3D window per device" })),
     ]));
   }
   const factors = Object.entries(t.flow.factors);

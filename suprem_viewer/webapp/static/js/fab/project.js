@@ -95,13 +95,17 @@ export async function openExamples({ onOpen }) {
 // ---- Devices: a GDS cell and a straight cut per device (layout/devices.json)
 
 const MASK_COLOURS = ["#38bdf8", "#f59e0b", "#a78bfa", "#4ade80", "#f87171", "#2dd4bf", "#f472b6", "#a3e635", "#fb923c", "#94a3b8"];
-const FIELDS = [["name", "Device name"], ["cell", "GDS cell"], ["x0", "Cut start X (µm)"], ["y0", "Cut start Y (µm)"],
-  ["x1", "Cut end X (µm)"], ["y1", "Cut end Y (µm)"], ["origin", "Deck X at cut start (µm)"], ["description", "Description"]];
+// a device is a 2D cut (a line across the cell: SUPREM-IV) or a 3D window (a rectangle: process3d)
+const FIELDS = [["name", "Device name"], ["kind", "Simulated as"], ["cell", "GDS cell"],
+  ["x0", { cut: "Cut start X (µm)", window: "Window corner X (µm)" }], ["y0", { cut: "Cut start Y (µm)", window: "Window corner Y (µm)" }],
+  ["x1", { cut: "Cut end X (µm)", window: "Opposite corner X (µm)" }], ["y1", { cut: "Cut end Y (µm)", window: "Opposite corner Y (µm)" }],
+  ["origin", { cut: "Deck X at cut start (µm)" }], ["description", "Description"]];
 
 function formValues(name, spec) {
   spec = spec || {};
-  const cut = spec.cut || [[0, 0], [1, 0]];
-  return { name: name || "", cell: spec.cell || "", x0: cut[0][0], y0: cut[0][1], x1: cut[1][0], y1: cut[1][1],
+  const kind = window3d(spec) ? "window" : "cut";
+  const cut = (kind === "window" ? spec.window : spec.cut) || [[0, 0], [1, 0]];
+  return { name: name || "", kind, cell: spec.cell || "", x0: cut[0][0], y0: cut[0][1], x1: cut[1][0], y1: cut[1][1],
     origin: spec.origin ?? 0, description: spec.description || "" };
 }
 
@@ -155,12 +159,11 @@ export async function openDevices({ path, design, onSaved }) {
   function renderList() {
     const devs = Object.entries(st.data?.devices || {});
     list.replaceChildren(...[
-      ...devs.map(([n, spec]) => window3d(spec)
-        ? h("div", { class: "dv-row dv-3d", title: "A 3D layout window for process3d: edit it in devices.json" },
-          h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"), h("span", { class: "muted small" }, "3D window (process3d)"))
-        : h("div", { class: "dv-row" + (st.sel === n ? " on" : ""), onclick: () => select(n) },
-          h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"),
-          h("span", { class: "muted small" }, spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""),
+      ...devs.map(([n, spec]) => h("div", { class: "dv-row" + (st.sel === n ? " on" : ""), onclick: () => select(n) },
+          h("b", {}, n, window3d(spec) ? h("span", { class: "dim3", title: "Simulated in 3D (process3d) on this window" }, " 3D") : null),
+          h("span", { class: "muted" }, spec.cell || "(top cell)"),
+          h("span", { class: "muted small" }, window3d(spec) ? `window (${spec.window[0]}) – (${spec.window[1]})`
+            : spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""),
           geniusNote(n))),
       devs.length ? null : h("div", { class: "muted pad" }, "No devices yet."),
       h("div", { class: "dv-actions" },
@@ -188,9 +191,16 @@ export async function openDevices({ path, design, onSaved }) {
       openings.textContent = "";
       return;
     }
-    const inputs = FIELDS.map(([k, label]) => {
+    const kind = st.values.kind === "window" ? "window" : "cut";
+    const inputs = FIELDS.filter(([, label]) => typeof label === "string" || label[kind]).map(([k, label]) => {
+      label = typeof label === "string" ? label : label[kind];
       let el;
-      if (k === "cell" && info.cells.length) {
+      if (k === "kind") {
+        el = h("select", { title: "2D: SUPREM-IV on the cross-section under a line. 3D: process3d on the volume under a rectangle." },
+          h("option", { value: "cut" }, "2D cut (a line)"), h("option", { value: "window" }, "3D window (a rectangle)"));
+        el.value = kind;
+        el.addEventListener("change", () => { st.values.kind = el.value; renderForm(); check(); });
+      } else if (k === "cell" && info.cells.length) {
         el = h("select", {}, h("option", { value: "" }, "(top cell)"), info.cells.map((c) => h("option", { value: c }, c)));
         el.value = st.values.cell || "";
         el.addEventListener("change", () => { st.values.cell = el.value; drawPicture(); check(); });
@@ -260,7 +270,8 @@ export async function openDevices({ path, design, onSaved }) {
     });
     const legend = p.layers.map((l, i) => `<span style="color:${MASK_COLOURS[i % MASK_COLOURS.length]}">■</span> ${l.mask}`).join("  ");
     svg.replaceChildren(g);
-    legendEl.innerHTML = legend + (p.truncated ? "  (some polygons not drawn)" : "") + "  · drag to draw the cut (Shift: any angle)";
+    legendEl.innerHTML = legend + (p.truncated ? "  (some polygons not drawn)" : "")
+      + (st.values?.kind === "window" ? "  · drag a rectangle: the 3D window" : "  · drag to draw the cut (Shift: any angle)");
     drawCut();
   }
   const legendEl = h("div", { class: "muted small dv-legend" });
@@ -270,6 +281,15 @@ export async function openDevices({ path, design, onSaved }) {
     if (!st.values) return;
     const v = ["x0", "y0", "x1", "y1"].map((k) => Number(st.values[k]));
     if (v.some((n) => !Number.isFinite(n))) return;
+    if (st.values.kind === "window") {
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.classList.add("cut", "window");
+      rect.setAttribute("x", Math.min(v[0], v[2])); rect.setAttribute("y", -Math.max(v[1], v[3]));
+      rect.setAttribute("width", Math.abs(v[2] - v[0])); rect.setAttribute("height", Math.abs(v[3] - v[1]));
+      rect.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.append(rect);
+      return;
+    }
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
     line.classList.add("cut");
     line.setAttribute("x1", v[0]); line.setAttribute("y1", -v[1]); line.setAttribute("x2", v[2]); line.setAttribute("y2", -v[3]);
@@ -293,7 +313,9 @@ export async function openDevices({ path, design, onSaved }) {
   svg.addEventListener("pointermove", (e) => {
     if (!drag) return;
     let [x, y] = toLayout(e);
-    if (!e.shiftKey) { if (Math.abs(x - drag[0]) >= Math.abs(y - drag[1])) y = drag[1]; else x = drag[0]; }   // straight cuts by default
+    if (!e.shiftKey && st.values.kind !== "window") {   // straight cuts by default; a window is any rectangle
+      if (Math.abs(x - drag[0]) >= Math.abs(y - drag[1])) y = drag[1]; else x = drag[0];
+    }
     Object.assign(st.values, { x0: round(drag[0]), y0: round(drag[1]), x1: round(x), y1: round(y) });
     for (const k of ["x0", "y0", "x1", "y1"]) { const el = form.querySelector(`[data-k=${k}]`); if (el) el.value = st.values[k]; }
     drawCut();
@@ -330,13 +352,13 @@ export async function openDevices({ path, design, onSaved }) {
   }
   const main = h("div", { class: "dv-main" }, head, h("div", { class: "dv-cols" }, list,
     h("div", { class: "dv-right" }, form,
-      h("div", { class: "dv-view" }, h("div", { class: "dv-picwrap" }, svg), legendEl, h("div", { class: "note" }, "Mask openings along the cut"), openings))));
+      h("div", { class: "dv-view" }, h("div", { class: "dv-picwrap" }, svg), legendEl, h("div", { class: "note" }, "What the device sees: mask openings along the cut, or the shapes in the window"), openings))));
   const closeBtn = h("button", { onclick: () => m.close() }, "Close");
   if (info.file) {
     m.body.append(main);
     m.foot.append(closeBtn, saveBtn);
     renderAll();
-    const first = Object.keys(st.data?.devices || {}).find((n) => !window3d(st.data.devices[n]));
+    const first = Object.keys(st.data?.devices || {})[0];
     if (first) select(first); else select(null);
   } else {
     m.foot.append(closeBtn);
