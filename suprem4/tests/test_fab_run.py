@@ -101,12 +101,24 @@ def check_cache_and_edits(tmp: Path):
     assert not again.segments and not again.active and "already" in again.message
     # an edited last cell runs again for both wafers, from the cached nodes above it
     deck.write_text(DECK.replace("temp=950", "temp=900"))
-    nodes, _ = statuses(deck, DOSES)
+    nodes, tree = statuses(deck, DOSES)
     assert [s for r, _, s in nodes if r < 3] == ["ok"] * 4 and [s for r, _, s in nodes if r == 3] == ["pending"] * 2
+    # the edited nodes ran before under other keys: flagged, with the key of the result they had
+    assert [bool(n.get("changed")) for n in tree["nodes"]] == [n["row"] == 3 for n in tree["nodes"]]
+    assert tree["changed"] == 2
+    assert all(fab_run.node_info(deck, n["previous"])["checkpoint"] for n in tree["nodes"] if n.get("changed"))
+    # a new split is new, not changed
+    more = fab_doe.Design(factors={"dose": ["1e13", "2e13", "3e13"]}, workers=2)
+    _, wider = statuses(deck, more)
+    third = next(w["number"] for w in wider["wafers"] if w["choice"]["dose"] == "3e13")
+    alone = [n for n in wider["nodes"] if n["wafers"] == [third]]
+    assert alone and not any(n.get("changed") for n in alone)
+    assert sum(1 for n in wider["nodes"] if n.get("changed")) == 2           # the two edited ones still are
     edited, _ = runs.start(deck, DOSES, "all")
     assert [s.rows for s in edited.segments] == [[3], [3]]
     assert wait(edited)["message"] == "Finished."
-    assert all(s == "ok" for _, _, s in statuses(deck, DOSES)[0])
+    nodes, tree = statuses(deck, DOSES)
+    assert all(s == "ok" for _, _, s in nodes) and tree["changed"] == 0
     # Run from here runs the cells from that row down again, even though they are cached
     forced, _ = runs.start(deck, DOSES, "from", row=2)
     assert [s.rows for s in forced.segments] == [[2, 3], [2, 3]]
@@ -252,6 +264,11 @@ def check_api(tmp: Path):
             raise AssertionError("a second run of the same deck was accepted")
         except urllib.error.HTTPError as e:
             assert e.code == 400 and "running" in json.loads(e.read())["error"]
+        try:
+            call("fab/runs-clear", {"path": str(deck)})
+            raise AssertionError("Clear runs was accepted while the deck runs")
+        except urllib.error.HTTPError as e:
+            assert e.code == 400 and "Stop them first" in json.loads(e.read())["error"]
         deadline = time.monotonic() + 120
         while True:
             state = call("fab/status", {"path": str(deck)})
@@ -275,6 +292,13 @@ def check_api(tmp: Path):
         info = call("fab/node", {"path": str(deck), "key": tree["nodes"][-1]["key"]})
         assert info["checkpoint"] and Path(info["checkpoint"]).is_file() and info["log_tail"]
         assert any(f["name"] == "anneal.str" for f in info["files"])
+        size = call("fab/runs-size", {"path": str(deck)})
+        assert size["exists"] and size["nodes"] == len(tree["nodes"]) and size["bytes"] > 0
+        assert call("fab/runs-clear", {"path": str(deck)})["ok"] and not Path(size["folder"]).exists()
+        tree = call("fab/tree", {"path": str(deck), "design": design})
+        assert all(n["status"] == "pending" and not n.get("changed") for n in tree["nodes"])
+        assert call("fab/runs-size", {"path": str(deck)})["exists"] is False
+        assert deck.is_file()
     finally:
         httpd.shutdown()
         httpd.server_close()

@@ -454,6 +454,27 @@ class FabAPI:
             return {"run": None, "statuses": {}}
         return {"run": run.summary(), "statuses": run.statuses() if run.active else {}}
 
+    def h_fab_runs_size(self, q, b):
+        """What Clear runs would delete: the project's wafer-fab run folder, its nodes and size."""
+        deck = _deck(b.get("path") or q.get("path"))
+        root = _fab_run().fab_root(deck)
+        size = nodes = 0
+        if root.is_dir():
+            for path in root.rglob("*"):
+                try:
+                    if path.is_file() and not path.is_symlink():
+                        size += path.stat().st_size
+                except OSError:
+                    pass
+            nodes = sum(1 for _ in (root / "nodes").glob("*/node.json")) if (root / "nodes").is_dir() else 0
+        return {"folder": str(root), "exists": root.is_dir(), "bytes": size, "nodes": nodes}
+
+    def h_fab_runs_clear(self, q, b):
+        """Delete the wafer-fab results of the deck's project (refused while one of its decks runs)."""
+        deck = _deck(b.get("path"))
+        root = self._runner().clear(deck)
+        return {"ok": True, "folder": str(root)}
+
     def h_fab_runs(self, q, b):
         """Every deck's wafer run of this server (running or finished), and the shared limit of
         SUPREM-IV runs at once: for the page's running indicator, whatever deck it shows."""

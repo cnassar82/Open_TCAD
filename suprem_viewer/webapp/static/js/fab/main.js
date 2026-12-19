@@ -129,9 +129,10 @@ function renderAll() {
   const runs = t.nodes.filter((n) => !n.passthrough).length;
   $("wafer-count").textContent = wafers ? `${wafers} wafer${wafers === 1 ? "" : "s"}` : "no wafers";
   const done = t.nodes.filter((n) => n.status === "ok").length, failed = t.nodes.filter((n) => n.status === "error").length;
+  const stale = t.nodes.filter((n) => n.changed).length;
   status(`${rows} cells · ${wafers} wafers · ${t.nodes.length} nodes, ${runs} to simulate`
     + (wafers ? ` (${wafers * rows} wafer-steps without sharing)` : "")
-    + ` · ${done} done` + (failed ? `, ${failed} failed` : "")
+    + ` · ${done} done` + (failed ? `, ${failed} failed` : "") + (stale ? `, ${stale} changed since they ran` : "")
     + (t.run?.message && !t.run.active ? ` · last run: ${t.run.message}` : "")
     + (t.run?.active ? " · running…" : "")
     + (dirty() ? " · design not saved" : "")
@@ -731,6 +732,20 @@ async function startRun(mode, extra = {}) {
   }
 }
 $("run-all").addEventListener("click", () => startRun("all"));
+$("clear-runs").addEventListener("click", async () => {
+  if (!state.path) return;
+  try {
+    const s = await api.post("fab/runs-size", { path: state.path });
+    if (!s.exists) { toast("This project has no wafer-fab results to clear."); return; }
+    const mb = (s.bytes / 1048576).toFixed(s.bytes < 10485760 ? 1 : 0);
+    if (!confirm(`Delete every wafer-fab result of this project: ${s.nodes} node${s.nodes === 1 ? "" : "s"} and their run folders, ${mb} MB?\n\n${s.folder}\n\n`
+      + "Every wafer will run from the start next time. Decks, designs and layouts are kept.")) return;
+    await api.post("fab/runs-clear", { path: state.path });
+    state.nodeInfo = null;
+    toast(`Cleared ${mb} MB of wafer-fab results`);
+    preview();
+  } catch (e) { toast(e.message, "error", 8000); }
+});
 $("stop-run").addEventListener("click", async () => {
   try { await api.post("fab/stop", { path: state.path }); toast("Stopping…"); } catch (e) { toast(e.message, "error"); }
 });
@@ -748,7 +763,7 @@ function watchRun() {
     if (state.path !== path) { watching = null; setRunning(false); return; }
     let r;
     try { r = await api.post("fab/status", { path }); } catch (e) { watching = setTimeout(tick, 2000); return; }
-    for (const n of state.tree.nodes) if (r.statuses[n.key]) n.status = r.statuses[n.key];
+    for (const n of state.tree.nodes) if (r.statuses[n.key]) { n.status = r.statuses[n.key]; if (n.status !== "pending") delete n.changed; }
     state.tree.run = r.run;
     treeView.draw();
     if (state.selectedNode) loadNodeInfo();
@@ -790,7 +805,7 @@ function nodePanel() {
   const wafers = n.wafers.map((w) => t.wafers[w - 1]);
   return [
     section(`Wafers ${n.label}`, [
-      kv([["Cell", `${cell.index + 1}. ${cell.title}`], ["Status", n.status], ["Node key", h("code", {}, n.id)],
+      kv([["Cell", `${cell.index + 1}. ${cell.title}`], ["Status", n.changed ? "changed since it ran" : n.status], ["Node key", h("code", {}, n.id)],
         ["Step", n.passthrough ? "nothing to simulate (pass-through)" : "simulated once for these wafers"]]),
       Object.keys(n.common).length ? kv(Object.entries(n.common).map(([k, v]) => [k, v])) : null,
       buttons(
@@ -811,7 +826,20 @@ function nodePanel() {
 function resultSection(n) {
   const info = state.nodeInfo && state.nodeInfo.key === n.key ? state.nodeInfo : null;
   const st = info?.status || n.status;
-  const parts = [h("div", {}, "Status: ", h("span", { class: "status-" + st }, st))];
+  const stale = n.changed && st === "pending";
+  const parts = [h("div", {}, "Status: ", h("span", { class: "status-" + (stale ? "changed" : st) }, stale ? "changed since it ran" : st))];
+  if (stale) {
+    parts.push(note("These wafers ran this cell before, but the deck (this cell or one above it), its input files or the "
+      + "SUPREM-IV settings have changed since. Run wafers, or Run to this node, to run it with the deck as it is now."),
+    buttons(button("Show the result from before the change", async () => {
+      try {
+        const old = await api.post("fab/node", { path: state.path, key: n.previous });
+        if (!old.checkpoint) throw new Error("The earlier result is no longer in the cache.");
+        const cell = state.tree.flow.cells[n.row];
+        dock.open([old.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title} (before the change)`);
+      } catch (e) { toast(e.message, "error"); }
+    }, { title: "The structure this node had when it last ran" })));
+  }
   if (info?.error) parts.push(h("div", { class: "problems" }, info.error));
   if (info?.checkpoint) {
     const cell = state.tree.flow.cells[n.row];
@@ -819,7 +847,7 @@ function resultSection(n) {
       button("Show the structure", () => dock.open([info.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title}`),
         { primary: true, title: "In the docked Viewer: " + info.checkpoint }),
       h("a", { class: "icon-link", href: viewerLink([info.checkpoint]), target: "_blank", title: "In a Viewer tab" }, "↗")));
-  } else if (st === "pending") {
+  } else if (st === "pending" && !stale) {
     parts.push(note("Not run yet. Run wafers, or Run to this node."));
   }
   if (info?.files?.length) {

@@ -20,6 +20,11 @@ segment under <project>/runs/fab/segments/, with the same run limits and failure
 is finished when the log shows the marker printed after its save (`printf fab_saved_row N`, so the
 save statement has completed) with no failure before it, and the saved structure is complete. When a segment fails,
 its remaining nodes are marked failed; when it is stopped, they stay pending.
+
+Each finished node is also written to <project>/runs/fab/index.json under its place in the tree: the
+deck, the cell and the factor values its wafers share. When the deck, its inputs or the settings
+change, that place gets a new key; the tree then flags the node "changed since it ran" (annotate)
+instead of showing it as never run. A new split (other factor values) is a new place, not flagged.
 """
 
 from __future__ import annotations
@@ -79,6 +84,42 @@ def read_node(root: Path, key: str) -> dict | None:
 def cached_status(root: Path, key: str) -> str:
     data = read_node(root, key)
     return data["status"] if data and data.get("status") in {"ok", "error"} else "pending"
+
+
+INDEX_LOCK = threading.Lock()
+
+
+def place(deck: Path, node: dict) -> str:
+    """A node's place in a deck's tree, which an edit of the deck keeps: cell and shared choices."""
+    return json.dumps([str(Path(deck).resolve()), node["cell"], node.get("common", {})], sort_keys=True)
+
+
+def read_index(root: Path) -> dict:
+    try:
+        data = json.loads((root / "index.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def record_place(root: Path, deck: Path, node: dict, key: str) -> None:
+    """Remember the key of the node that finished at this place (for the "changed" flag)."""
+    with INDEX_LOCK:
+        index = read_index(root)
+        index[place(deck, node)] = key
+        root.mkdir(parents=True, exist_ok=True)
+        temporary = root / f"index.json.tmp{os.getpid()}-{threading.get_ident()}"
+        temporary.write_text(json.dumps(index, indent=1) + "\n", encoding="utf-8")
+        os.replace(temporary, root / "index.json")
+
+
+def clear_runs(root: Path) -> None:
+    """Delete every wafer-fab result of a project (its runs/fab folder)."""
+    if not root.exists():
+        return
+    if root.name != "fab":
+        raise ValueError(f"{root} is not a wafer-fab run folder.")
+    shutil.rmtree(root)
 
 
 def write_node(root: Path, key: str, info: dict, checkpoint: Path | None = None) -> None:
@@ -524,6 +565,7 @@ class FabRun:
                 "choice": segment.choice, "deck": str(self.deck), "segment": str(segment.folder),
                 "case": case_dir.name, "save": save_name(row),
                 "finished": datetime.now().isoformat(timespec="seconds")}, checkpoint=saved)
+            record_place(self.root, self.deck, node, key)
             with self.lock:
                 segment.saved += 1
 
@@ -585,6 +627,16 @@ class FabRunner:
             run.message = "Every wafer asked for has already been run (cached)."
         return run, tree
 
+    def clear(self, deck: Path) -> Path:
+        """Delete the wafer-fab results of the deck's project; refused while any of its decks runs."""
+        root = fab_root(Path(deck).resolve())
+        with self.lock:
+            busy = [run.deck.name for run in self.runs.values() if run.active and fab_root(run.deck) == root]
+            if busy:
+                raise ValueError(f"Wafers of {', '.join(busy)} are running in this project. Stop them first.")
+            clear_runs(root)
+        return root
+
     def stop(self, deck: Path) -> bool:
         run = self.get(deck)
         if run is None or not run.active:
@@ -604,11 +656,21 @@ class FabRunner:
 
 
 def annotate(tree: dict, deck: Path, run: FabRun | None) -> dict:
-    """Set every node's status: the run's for the nodes it produces, else the cache's."""
+    """Set every node's status: the run's for the nodes it produces, else the cache's. A node not
+    run under its key whose place finished under another key gets changed=True (the deck, its inputs
+    or the settings changed since it ran) and previous=that key."""
     root = fab_root(deck)
     live = run.statuses() if run is not None and run.active else {}
+    index = read_index(root)
     for node in tree["nodes"]:
         node["status"] = live.get(node["key"]) or cached_status(root, node["key"])
+        node.pop("changed", None)
+        node.pop("previous", None)
+        if node["status"] == "pending" and not node.get("passthrough"):
+            old = index.get(place(deck, node))
+            if old and old != node["key"] and cached_status(root, old) == "ok":
+                node["changed"], node["previous"] = True, old
+    tree["changed"] = sum(1 for node in tree["nodes"] if node.get("changed"))
     return tree
 
 
