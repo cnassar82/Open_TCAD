@@ -1,3 +1,4 @@
+#%% cell id=initial title="200 nm silicon film on glass"
 # RIT SiOG: silicon-on-glass CMOS TFTs, one deck for every device of the layout.
 # Sources: C. J. Nassar, Ph.D. dissertation, RIT 2011 (devices, process summary, measured PFET);
 # R. D. Rettmann, M.S. thesis, RIT 2011, Appendix A (Lot 28 traveler: steps the dissertation leaves out).
@@ -77,6 +78,7 @@ structure outfile=initial.str
 #| 200 nm of single-crystal p-type (100) silicon, NA = 2e15 cm⁻³, bonded to display glass (dissertation
 #| Ch. 4–5). The deck models the glass as 10 µm of oxide.
 #| @step initial.str device=nfet_l12,pfet_l12 depth=0.5 title="200 nm silicon film on glass"
+#%% cell id=mesa title="Silicon mesa"
 # Level 1, active: the silicon mesa (clear field: the drawn silicon stays).
 etch silicon mask=ACTIVE invert
 structure outfile=mesa.str
@@ -84,6 +86,7 @@ structure outfile=mesa.str
 #| The silicon is etched in an SF₆ plasma outside the active area (Section 1.2): each transistor sits on
 #| its own silicon island, isolated by the glass.
 #| @step mesa.str device=nfet_l12,pfet_l12 depth=0.5 title="Silicon mesa"
+#%% cell id=gate title="Molybdenum gate on 50 nm deposited oxide"
 # 50 nm LPCVD gate oxide.
 deposit oxide thick=0.05 divisions=2
 # RF-sputtered molybdenum (5000 A, Lot 28); gate level (clear field).
@@ -95,6 +98,7 @@ structure outfile=gate.str
 #| RF-sputtered molybdenum (5000 Å in Lot 28), patterned with the gate level and etched by RIE
 #| (Section 1.2).
 #| @step gate.str device=nfet_l12,pfet_l12 depth=0.5 title="Molybdenum gate on 50 nm deposited oxide"
+#%% cell id=implant title="As implanted source/drain (dopant still inactive)"
 # N+: P31 4e15 cm-2, 110 keV (Lot 28 energy), through the gate oxide.
 deposit photoresist thick=1.2 divisions=4
 etch photoresist mask=NPLUS
@@ -112,6 +116,7 @@ structure outfile=implant.str
 #| fluorine 3e15 cm⁻² at 70 keV to amorphize the film, then boron 4e15 cm⁻² at 35 keV (Section 1.2). Both
 #| implants are self-aligned to the Mo gate and leave the top of the film amorphous.
 #| @step implant.str device=nfet_l12,pfet_l12 depth=0.5 title="As implanted source/drain (dopant still inactive)"
+#%% cell id=anneal title="After the 600 °C SPER anneal"
 # LPCVD interlayer dielectric (4000 A, Lot 28) at 425 C.
 deposit oxide thick=0.4 divisions=5
 # Activation anneal: 600 C, 2 h, N2.
@@ -122,6 +127,7 @@ structure outfile=anneal.str
 #| from the crystalline film below (solid-phase epitaxy, ≈1 nm/s) and the regrown silicon holds the dopant
 #| active. The dopants do not diffuse at 600 °C.
 #| @step anneal.str device=nfet_l12,pfet_l12 depth=0.5 title="After the 600 °C SPER anneal"
+#%% cell id=device title="Finished TFTs: two Kelvin contact fingers each side"
 # Contact cuts through ILD and gate oxide.
 deposit photoresist thick=1.2 divisions=4
 etch photoresist mask=CONTACT

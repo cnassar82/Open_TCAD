@@ -65,6 +65,33 @@ export function openNewProject({ projectsDir, onCreated }) {
   name.focus();
 }
 
+/** Examples: copy a shipped example into the projects folder (once, as the Tk workbench does) and
+ * open it; or open the copy already there, or make a new copy beside it. */
+export async function openExamples({ onOpen }) {
+  let r;
+  try { r = await api.get("fab/examples"); } catch (e) { toast(e.message, "error", 7000); return; }
+  const m = modal("Example projects", "pj-small");
+  const go = async (name, fresh) => {
+    try {
+      const out = await api.post("fab/example-open", { name, fresh });
+      m.forceClose();
+      onOpen(out);
+    } catch (e) { toast(e.message, "error", 7000); }
+  };
+  m.body.append(
+    h("p", { class: "muted pj-intro" }, `An example is copied into your projects folder (${r.projects}) the first time you open it, `
+      + "and you work on that copy. Each runs its device layouts: turn them on and off under Devices in the DOE panel."),
+    h("div", { class: "ex-list" }, r.examples.length ? r.examples.map((ex) => h("div", { class: "ex-row" },
+      h("div", { class: "ex-text" }, h("b", {}, ex.title), h("span", { class: "muted small" }, ex.copy ? `${ex.name} · your copy: ${ex.copy}` : ex.name)),
+      ex.copy
+        ? h("div", { class: "ex-btns" },
+          h("button", { class: "primary", onclick: () => go(ex.name, false) }, "Open my copy"),
+          h("button", { title: `Copy the shipped example again, as ${ex.name}_2 (or the next free name)`, onclick: () => go(ex.name, true) }, "New copy"))
+        : h("div", { class: "ex-btns" }, h("button", { class: "primary", onclick: () => go(ex.name, false) }, "Copy and open"))))
+      : h("p", { class: "muted pad" }, "No example projects are installed.")));
+  m.foot.append(h("button", { onclick: () => m.close() }, "Close"));
+}
+
 // ---- Devices: a GDS cell and a straight cut per device (layout/devices.json)
 
 const MASK_COLOURS = ["#38bdf8", "#f59e0b", "#a78bfa", "#4ade80", "#f87171", "#2dd4bf", "#f472b6", "#a3e635", "#fb923c", "#94a3b8"];
@@ -77,6 +104,9 @@ function formValues(name, spec) {
   return { name: name || "", cell: spec.cell || "", x0: cut[0][0], y0: cut[0][1], x1: cut[1][0], y1: cut[1][1],
     origin: spec.origin ?? 0, description: spec.description || "" };
 }
+
+// a device for process3d: a 3D layout window and no 2D cut (shown, not edited here)
+const window3d = (spec) => spec && !spec.cut && !!spec.window;
 
 /** Devices of a mask deck. onSaved(answer) gets the server's answer (with the deck's new tree). */
 export async function openDevices({ path, design, onSaved }) {
@@ -116,9 +146,12 @@ export async function openDevices({ path, design, onSaved }) {
   function renderList() {
     const devs = Object.entries(st.data?.devices || {});
     list.replaceChildren(...[
-      ...devs.map(([n, spec]) => h("div", { class: "dv-row" + (st.sel === n ? " on" : ""), onclick: () => select(n) },
-        h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"),
-        h("span", { class: "muted small" }, spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""))),
+      ...devs.map(([n, spec]) => window3d(spec)
+        ? h("div", { class: "dv-row dv-3d", title: "A 3D layout window for process3d: edit it in devices.json" },
+          h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"), h("span", { class: "muted small" }, "3D window (process3d)"))
+        : h("div", { class: "dv-row" + (st.sel === n ? " on" : ""), onclick: () => select(n) },
+          h("b", {}, n), h("span", { class: "muted" }, spec.cell || "(top cell)"),
+          h("span", { class: "muted small" }, spec.cut ? `(${spec.cut[0]}) → (${spec.cut[1]})` : ""))),
       devs.length ? null : h("div", { class: "muted pad" }, "No devices yet."),
       h("div", { class: "dv-actions" },
         h("button", { onclick: () => select(null) }, "Add device"),
@@ -293,7 +326,7 @@ export async function openDevices({ path, design, onSaved }) {
     m.body.append(main);
     m.foot.append(closeBtn, saveBtn);
     renderAll();
-    const first = Object.keys(st.data?.devices || {})[0];
+    const first = Object.keys(st.data?.devices || {}).find((n) => !window3d(st.data.devices[n]));
     if (first) select(first); else select(null);
   } else {
     m.foot.append(closeBtn);

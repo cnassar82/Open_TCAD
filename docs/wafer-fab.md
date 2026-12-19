@@ -14,6 +14,8 @@ It uses the same local server, access token and theme as the Viewer. **↗** ope
 
 ## Projects and devices
 
+**Examples…** lists the shipped example projects. The first time you open one, it is copied into your projects folder and you work on that copy. The Workbench's Examples menu opens the same copy. Later, **Open my copy** reopens it, and **New copy** copies the shipped example again beside it (`rit_advcmos2014_2`, …), for example to get a newer release's version. Each example opens with its process cells and its device layouts, and no experiment: the layouts the example runs by default are on, and you turn the others on and off under **Devices** in the DOE panel. A device that is a 3D window for `process3d` (in `ucbcmos161_3d`) is not a wafer of the fab; the Devices dialog shows it greyed.
+
 **New project…** creates a project folder in your projects folder (or the folder you give): `process.in`, a `genius/` folder for device simulation files and, with a GDS layout, `layout/` with a copy of the GDS (and its KLayout `.lyp`) and `layout/devices.json`. With a GDS, the deck starts with a `mask name=… gds=…` card for every layer drawn in it (named from the `.lyp` when there is one) and `maskgrid` for the X mesh. This is the same project the Workbench's New project makes.
 
 A mask deck runs one case per **device**: a GDS cell and a straight cut through it. **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:

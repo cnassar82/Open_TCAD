@@ -146,6 +146,41 @@ def create_project(folder: Path, gds: Path | None = None) -> Path:
     return deck
 
 
+def example_projects(examples: Path) -> list[Path]:
+    """The shipped example flows, in the order of decks/examples.json: decks/<flow>/process.in with
+    per-device Genius files in genius/. Without the list, every such folder."""
+    examples = Path(examples)
+    manifest = examples / "examples.json"
+    if manifest.is_file():
+        decks = [examples / flow / DECK for flow in json.loads(manifest.read_text(encoding="utf-8"))["examples"]]
+    else:
+        decks = sorted(examples.glob(f"*/{DECK}"))
+    return [path for path in decks if path.is_file() and (path.parent / device_deck.FOLDER).is_dir()]
+
+
+def project_title(path: Path) -> str:
+    """The deck's report title (its first `#| # ` line), else its folder name."""
+    path = Path(path)
+    try:
+        with path.open(encoding="utf-8") as stream:
+            return next((line[4:].strip() for line in stream if line.startswith("#| # ")), path.parent.name)
+    except OSError:
+        return path.parent.name
+
+
+def new_example_copy(source_project: Path, projects_root: Path) -> Path:
+    """Copy a shipped example into ``projects_root`` under the next free name (``name_2``, ...),
+    beside the copy the user already has; gives its deck."""
+    source_project, projects_root = Path(source_project), Path(projects_root)
+    number = 2
+    while (projects_root / f"{source_project.name}_{number}").exists():
+        number += 1
+    dest = projects_root / f"{source_project.name}_{number}"
+    projects_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source_project, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "results", "variants", "runs"))
+    return dest / DECK
+
+
 def ensure_example_project(source_project: Path, projects_root: Path) -> tuple[Path, bool]:
     """Ensure a writable working copy of a shipped example exists in ``projects_root``.
 

@@ -212,6 +212,34 @@ class FabAPI:
             raise ValueError("Reading a GDS layout needs the gdstk package (see workbench/README.md).") from None
         return {"deck": str(deck), "masks": bool(gds)}
 
+    def h_fab_examples(self, q, b):
+        """The shipped example projects, and the copy of each in the projects folder (the copy the Tk
+        workbench's Examples menu opens too)."""
+        _, tcad_paths = _modules()
+        import new_project   # noqa: E402
+        root = tcad_paths.projects_dir()
+        out = []
+        for deck in new_project.example_projects(tcad_paths.examples_dir()):
+            copy = root / deck.parent.name / new_project.DECK
+            out.append({"name": deck.parent.name, "title": new_project.project_title(deck),
+                        "copy": str(copy) if copy.is_file() else None})
+        return {"examples": out, "projects": str(root)}
+
+    def h_fab_example_open(self, q, b):
+        """Copy a shipped example into the projects folder, unless it is there already (as the Tk
+        workbench does), or as a new copy beside it (fresh); gives the deck to open."""
+        _, tcad_paths = _modules()
+        import new_project   # noqa: E402
+        name = str(b.get("name") or "")
+        shipped = {d.parent.name: d for d in new_project.example_projects(tcad_paths.examples_dir())}
+        if name not in shipped:
+            raise ValueError(f"There is no example named {name!r}.")
+        root = tcad_paths.projects_dir()
+        if b.get("fresh"):
+            return {"deck": str(new_project.new_example_copy(shipped[name].parent, root)), "copied": True}
+        deck, copied = new_project.ensure_example_project(shipped[name].parent, root)
+        return {"deck": str(deck), "copied": copied}
+
     def _devices(self, deck: Path) -> dict:
         _modules()
         import device_specs   # noqa: E402

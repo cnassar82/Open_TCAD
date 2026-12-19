@@ -1,3 +1,4 @@
+#%% cell id=initial title="Starting wafer: p-type, 20 Ω·cm"
 # RIT 100 nm Advanced CMOS, one deck for every device of the layout.
 # Source: process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf
 # (C. K. Amareshbabu, RIT MS Thesis, 2014; Athena/Atlas Appendix decks) and
@@ -95,12 +96,14 @@ structure outfile=initial.str
 #| ### Starting wafer
 #| p-type wafer, 20 Ω·cm, for both transistors (boron 6.7e14 cm⁻³).
 #| @step initial.str device=nmos,pmos depth=1 title="Starting wafer: p-type, 20 Ω·cm"
+#%% cell id=pad title="Pad oxide"
 # Pad oxide: 430 A deposited oxide (thesis Appendix).
 deposit oxide thick=0.043 divisions=3
 structure outfile=pad.str
 #| ### Pad oxide, 430 Å
 #| Deposited 430 Å pad oxide (matching the thesis Athena deck).
 #| @step pad.str device=nmos,pmos depth=1 title="Pad oxide"
+#%% cell id=wells title="Wells after the 4 h drive-in"
 # Well implants through the pad oxide (thesis Appendix: P-well B 7e13 100 keV, N-well P 2e13 170 keV).
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=PWELL
@@ -119,6 +122,7 @@ structure outfile=wells.str
 #| Through the pad oxide: p-well boron 7e13 cm⁻² at 100 keV, n-well phosphorus 2e13 cm⁻² at 170 keV,
 #| followed by a 4 h drive-in at 1000 °C in N₂.
 #| @step wells.str device=nmos,pmos title="Wells after the 4 h drive-in"
+#%% cell id=retrograde title="Retrograde implants below the surface"
 # Retrograde well implants through the pad oxide (thesis Appendix: B 1e14 45 keV, P 7e13 68 keV).
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=PWELL
@@ -133,6 +137,7 @@ structure outfile=retrograde.str
 #| Boron 1e14 cm⁻² at 45 keV (NMOS) and phosphorus 7e13 cm⁻² at 68 keV (PMOS) place a punch-through
 #| stop ~100 nm below the surface.
 #| @step retrograde.str device=nmos,pmos depth=1 title="Retrograde implants below the surface"
+#%% cell id=gate_oxide title="30 Å oxynitride gate dielectric"
 # Pad oxide strip + 30 A deposited oxynitride gate dielectric + 900 C N2 anneal.
 etch oxide all
 deposit oxynitride thick=0.003 divisions=2
@@ -144,6 +149,7 @@ structure outfile=gate_oxide.str
 #| The pad oxide is stripped, 30 Å of oxynitride (`OxNi`, $\epsilon_r = 6.5$ in Genius) is deposited,
 #| and annealed 20 min at 900 °C in N₂.
 #| @step gate_oxide.str device=nmos,pmos depth=0.6 title="30 Å oxynitride gate dielectric"
+#%% cell id=gate title="125 nm poly gates"
 # 2500 A poly, 125 nm mask length; oxynitride etched outside POLY.
 deposit poly thick=0.25 divisions=8
 etch poly mask=POLY invert
@@ -152,6 +158,7 @@ structure outfile=gate.str
 #| ### Poly 2500 Å and gate etch
 #| 2500 Å of polysilicon patterned to 125 nm drawn length; exposed oxynitride outside the gate is cleared.
 #| @step gate.str device=nmos,pmos depth=0.6 title="125 nm poly gates"
+#%% cell id=reox title="After the re-oxidation"
 # Poly re-oxidation (thesis Appendix Athena deck: 250 A deposited oxide + 15 min @ 1000 C N2).
 deposit oxide thick=0.025 divisions=3
 diffuse time=20 temp=800 t.final=1000 nitrogen
@@ -162,6 +169,7 @@ structure outfile=reox.str
 #| Matches the thesis Athena deck: 250 Å deposited oxide followed by a 15 min 1000 °C N₂ anneal that
 #| activates and shapes the retrograde channel profile while keeping the 30 Å gate dielectric intact.
 #| @step reox.str device=nmos,pmos depth=0.6 title="After the re-oxidation"
+#%% cell id=extensions title="Shallow extensions beside the gates"
 # Source/drain extensions (4-quadrant symmetric mult.rot=4 to prevent poly gate shadowing).
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSELECT
@@ -176,6 +184,7 @@ structure outfile=extensions.str
 #| Self-aligned extensions implanted through the 250 Å re-ox oxide with 4-quadrant symmetry: NMOS As
 #| 5e15 cm⁻² at 20 keV and PMOS BF₂ 9e14 cm⁻² at 20 keV.
 #| @step extensions.str device=nmos,pmos depth=0.6 title="Shallow extensions beside the gates"
+#%% cell id=spacers title="Nitride spacers"
 # 2500 A nitride sidewall spacers.
 deposit nitride thick=0.25 divisions=6
 etch nitride dry thick=0.26
@@ -183,6 +192,7 @@ structure outfile=spacers.str
 #| ### Nitride spacers
 #| 2500 Å of nitride, etched back anisotropically to form sidewall spacers.
 #| @step spacers.str device=nmos,pmos depth=0.6 title="Nitride spacers"
+#%% cell id=source_drain title="As implanted source/drain"
 # Source/drain implants (4-quadrant symmetric).
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSELECT
@@ -196,6 +206,7 @@ structure outfile=source_drain.str
 #| ### Source/drain implants
 #| NMOS phosphorus 1e15 cm⁻² at 25 keV and PMOS BF₂ 5e15 cm⁻² at 28 keV, offset by the spacers.
 #| @step source_drain.str device=nmos,pmos depth=0.6 title="As implanted source/drain"
+#%% cell id=anneal title="After the spike anneal"
 # Spike anneal: 700 -> 1050 C in 3 s, 5 s at 1050 C, 1050 -> 700 C in 6 s, N2.
 diffuse time=0.05 temp=700 t.final=1050 nitrogen
 diffuse time=0.08333333333 temp=1050 nitrogen continue
@@ -204,6 +215,7 @@ structure outfile=anneal.str
 #| ### Spike anneal
 #| 700→1050 °C in 3 s, 5 s at 1050 °C, 1050→700 °C in 6 s, N₂.
 #| @step anneal.str device=nmos,pmos depth=0.6 title="After the spike anneal"
+#%% cell id=silicide title="TiSi₂ on the source, drain and gate"
 # Re-ox oxide etch + 300 A Ti salicide (5 s @ 700 C, Ti strip, 5 s @ 700 C).
 etch oxide dry thick=0.03
 deposit titanium thick=0.03 divisions=3
@@ -215,6 +227,7 @@ structure outfile=silicide.str
 #| The re-ox oxide is etched off the S/D and poly, followed by 300 Å Ti and two 5 s 700 °C N₂ anneals
 #| around the unreacted Ti strip to form self-aligned TiSi₂.
 #| @step silicide.str device=nmos,pmos depth=0.6 title="TiSi₂ on the source, drain and gate"
+#%% cell id=contacts title="Contact cuts"
 # 3000 A TEOS ILD, contact cuts.
 deposit oxide thick=0.30 divisions=5
 deposit photoresist thick=1.0 divisions=4
@@ -225,6 +238,7 @@ structure outfile=contacts.str
 #| ### TEOS and contact cuts
 #| 3000 Å of TEOS with contact cuts to the silicided source and drain.
 #| @step contacts.str device=nmos,pmos depth=0.6 title="Contact cuts"
+#%% cell id=device title="Finished transistors"
 # 3000 A aluminum.
 deposit aluminum thick=0.3 divisions=5
 etch aluminum mask=METAL1 invert

@@ -1,3 +1,4 @@
+#%% cell id=initial title="Starting wafer: p-type (100), 1e15 cm⁻³"
 # RIT Sub-CMOS 2014 process (0.5 um lambda, 1 um gate), one deck for every device.
 # Source: process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf; see README.md.
 # Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
@@ -103,6 +104,7 @@ structure outfile=initial.str
 #| (100) p-type wafer, 10 Ω·cm (p.18), particle-counted and RCA cleaned (p.19–22). The deck uses boron
 #| 1e15 cm⁻³, the substrate of the process summary (p.11).
 #| @step initial.str device=nmos_l2,pmos_l2 title="Starting wafer: p-type (100), 1e15 cm⁻³"
+#%% cell id=pad title="Pad oxide"
 # PDF p.24: 250 pad oxide; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -122,6 +124,7 @@ structure outfile=pad.str
 #| Bruce tube 4, recipe 250 (p.23–24): dry O₂ at 1000 °C. The pad oxide relieves the stress of the nitride
 #| that follows, stops the nitride plasma etch, and screens the n-well implant.
 #| @step pad.str device=nmos_l2,pmos_l2 title="Pad oxide"
+#%% cell id=well_mask title="Self-aligned twin-well implants: phosphorus under the oxide, BF₂ beside it"
 deposit nitride thick=0.15 divisions=5
 # PDF p.38: n-well mask; nitride removed and phosphorus implanted in the opening.
 etch nitride mask=NWELL
@@ -160,6 +163,7 @@ structure outfile=well_mask.str
 #| p-well implant is self-aligned: the 2750 Å oxide masks the n-well. RIT replaced B11 2e13 35 keV by
 #| BF₂ 8e12 110 keV (p.50–54); the deck uses BF₂.
 #| @step well_mask.str device=nmos_l2,pmos_l2 title="Self-aligned twin-well implants: phosphorus under the oxide, BF₂ beside it"
+#%% cell id=wells title="After the well drive"
 # PDF p.56: 10 well drive; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -182,6 +186,7 @@ structure outfile=wells.str
 #| ### Step 12 · Well drive, 1100 °C 10 h (recipe 10)
 #| Recipe 10 (p.55–56): 10 h at 1100 °C in N₂ drives both wells several µm deep. The view goes 5 µm down.
 #| @step wells.str device=nmos_l2,pmos_l2 depth=5 title="After the well drive"
+#%% cell id=locos_mask title="Nitride over the active areas, channel stop in the p-well field"
 etch oxide all
 # PDF p.59: 250 second pad oxide; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
@@ -212,6 +217,7 @@ structure outfile=locos_mask.str
 #| (channel stop) opens the resist over the p-well field and boron 8e13 cm⁻² at 100 keV is implanted
 #| (p.65–66) to raise the field threshold of the NMOS.
 #| @step locos_mask.str device=nmos_l2,pmos_l2 title="Nitride over the active areas, channel stop in the p-well field"
+#%% cell id=locos title="LOCOS field oxide and bird's beak"
 # LOCOS: viscous oxide flow without stress-dependent oxidation and viscosity (see the report notes).
 oxide stress.dep=false
 method viscous oxide.rel=1e-2 grid.oxide=0.04
@@ -243,6 +249,7 @@ structure outfile=locos.str
 #| BOE etch the pad oxide (p.69–70), leaving ≈6000 Å of field oxide. The deck runs this step with the
 #| viscous oxide-flow model.
 #| @step locos.str device=nmos_l2,pmos_l2 title="LOCOS field oxide and bird's beak"
+#%% cell id=threshold title="After the Kooi oxide and the VT implants"
 # Thin post-LOCOS oxides: vertical growth approximation.
 method fermi vertical grid.oxide=0.04
 # PDF p.73: 311 sacrificial Kooi oxide; ramps discretized in <=50 C intervals.
@@ -271,6 +278,7 @@ structure outfile=threshold.str
 #| (p.76–77). RIT's spreadsheet (p.74) asks for 1.33e12 cm⁻² in silicon; the deck implants 2.6e12 at 35 keV
 #| (see *Model choices*).
 #| @step threshold.str device=nmos_l2,pmos_l2 title="After the Kooi oxide and the VT implants"
+#%% cell id=gate_oxide title="Gate oxide"
 etch oxide dry thick=0.11
 # PDF p.81: 215 gate oxide; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
@@ -287,6 +295,7 @@ structure outfile=gate_oxide.str
 #| 4, recipe 215 (p.80–81) grows the gate oxide in dry O₂ at 900 °C; target 150 Å, measured on the
 #| active-area box and checked by SCA C–V (p.82–84).
 #| @step gate_oxide.str device=nmos_l2,pmos_l2 title="Gate oxide"
+#%% cell id=poly_implanted title="As implanted poly"
 deposit poly thick=0.5 divisions=8
 implant phosphorus dose=2e+16 energy=50 dualpearson angle=7 rotation=30
 structure outfile=poly_implanted.str
@@ -294,6 +303,7 @@ structure outfile=poly_implanted.str
 #| 5000 Å LPCVD polysilicon at 610 °C (p.85), implanted with phosphorus 2e16 cm⁻² at 50 keV (p.87):
 #| the n⁺ gate of both transistors.
 #| @step poly_implanted.str device=nmos_l2,pmos_l2 title="As implanted poly"
+#%% cell id=poly_doped title="n⁺ poly after recipe 120"
 # PDF p.88: 120 poly activation; ramps discretized in <=50 C intervals.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -312,12 +322,14 @@ structure outfile=poly_doped.str
 #| Recipe 120 in tube 3 (p.88): 15 min at 1000 °C in N₂, no oxide growth. It spreads the phosphorus
 #| through the poly; the poly sheet resistance is mapped on the CDE mapper (p.89).
 #| @step poly_doped.str device=nmos_l2,pmos_l2 title="n⁺ poly after recipe 120"
+#%% cell id=gate title="Poly gates"
 etch poly mask=POLY invert
 structure outfile=gate.str
 #| ### Steps 39–41 · Level 5 and poly gate etch
 #| Level 5 (poly) is exposed and the poly etched anisotropically in the Drytek Quad (SF₆/CHF₃/O₂, 160 W,
 #| 40 mTorr, p.90–96) and the resist stripped (p.97). The deck keeps the poly under the POLY layer.
 #| @step gate.str device=nmos_l2,pmos_l2 title="Poly gates"
+#%% cell id=ldd title="LDD implants, self-aligned to the gate"
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=NLDD
 implant phosphorus dose=2.5e+13 energy=60 dualpearson angle=7 rotation=30
@@ -331,6 +343,7 @@ structure outfile=ldd.str
 #| Level 6 opens the NMOS for phosphorus 2.5e13 cm⁻² at 60 keV (p.98–99); level 7 opens the PMOS for boron
 #| 4e13 cm⁻² at 50 keV (p.101–102). The gate masks the channel, so the LDD is self-aligned to the poly.
 #| @step ldd.str device=nmos_l2,pmos_l2 title="LDD implants, self-aligned to the gate"
+#%% cell id=spacers title="Oxide spacers"
 deposit oxide thick=0.5 divisions=10 space=0.04
 etch oxide dry thick=0.5
 structure outfile=spacers.str
@@ -338,6 +351,7 @@ structure outfile=spacers.str
 #| 5000 Å of LPCVD/TEOS oxide (p.104–105) is etched back anisotropically in the Drytek Quad (recipe
 #| FACSPCR, p.106–107): oxide stays only on the sides of the gate.
 #| @step spacers.str device=nmos_l2,pmos_l2 title="Oxide spacers"
+#%% cell id=source_drain title="As implanted source/drain"
 deposit photoresist file=resist_top.dat divisions=8
 etch photoresist mask=NSELECT
 implant phosphorus dose=2e+15 energy=60 dualpearson angle=7 rotation=30
@@ -351,6 +365,7 @@ structure outfile=source_drain.str
 #| Level 8 (N⁺ D/S): phosphorus 2e15 cm⁻² at 60 keV (p.108–109); level 9 (P⁺ D/S): boron 2e15 cm⁻² at
 #| 50 keV (p.111–112). The spacers offset these heavy implants from the gate edge, over the LDD.
 #| @step source_drain.str device=nmos_l2,pmos_l2 title="As implanted source/drain"
+#%% cell id=annealed title="After the source/drain anneal"
 # PDF p.116: 280 source/drain activation; ramps discretized in <=50 C intervals.
 method fermi vertical grid.oxide=0.04 max.nodes=10000
 diffuse time=12 temp=800 nitrogen
@@ -366,6 +381,7 @@ structure outfile=annealed.str
 #| O₂, 5 min N₂ anneal, 40 min ramp down. It activates and drives the source/drain implants and grows a
 #| thin oxide.
 #| @step annealed.str device=nmos_l2,pmos_l2 title="After the source/drain anneal"
+#%% cell id=contacts title="Contact cuts through the interlevel oxide"
 # PDF p.117/118: use 0.5 um ILD, despite p.17 summary 0.4 um.
 deposit oxide thick=0.5 divisions=10 space=0.06
 deposit photoresist file=resist_top.dat divisions=8
@@ -378,6 +394,7 @@ structure outfile=contacts.str
 #| exposed and the contacts are etched in the Drytek Quad (FACCUT, CHF₃/CF₄, p.119–122); resist strip and
 #| special RCA clean with two HF dips (p.123–124).
 #| @step contacts.str device=nmos_l2,pmos_l2 title="Contact cuts through the interlevel oxide"
+#%% cell id=device title="Aluminum, metal 1"
 deposit aluminum thick=0.75 divisions=10 space=0.06
 etch aluminum mask=METAL1 invert top=-6
 structure outfile=metal1.str

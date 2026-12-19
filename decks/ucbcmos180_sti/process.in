@@ -1,3 +1,4 @@
+#%% cell id=initial title="Starting wafer: p-type ⟨100⟩, 3.5e14 cm⁻³"
 # UCB CMOS180 Shallow Trench Isolation (STI) split, one deck for every device of the layout.
 # Source: process_flows/UCB/cmos180/EECS-2008-168.pdf (L. Petho, A. Pongracz, Baseline Report VI,
 # UCB/EECS-2008-168, Dec. 2008; Section 2.2, Table 1, and Appendix B STI split).
@@ -56,6 +57,7 @@ initialize boron conc=3.5e+14 orient=100
 structure outfile=initial.str
 #| ## Process steps
 #| @step initial.str device=nmos_l03,pmos_l03 title="Starting wafer: p-type ⟨100⟩, 3.5e14 cm⁻³"
+#%% cell id=wells title="STI twin wells after 1100 °C drive-in"
 # Table 1 STI well implants: N-well P 1e13 50 keV, P-well B 5e12 20 keV; drive 1100 C 150 min
 diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
@@ -74,6 +76,7 @@ diffuse time=15 temp=1100 nitrogen continue
 etch oxide isotropic thick=0.25
 structure outfile=wells.str
 #| @step wells.str device=nmos_l03,pmos_l03 depth=4 title="STI twin wells after 1100 °C drive-in"
+#%% cell id=sti_trench title="1.5 µm deep STI trenches etched into silicon"
 # App. B STI Steps 19-20: 250 A pad ox, 2200 A nitride hard mask/CMP stop, 1.5 um Si trench etch
 diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
@@ -86,21 +89,25 @@ etch silicon dry thick=1.5
 etch photoresist all
 structure outfile=sti_trench.str
 #| @step sti_trench.str device=nmos_l03,pmos_l03 depth=2.5 title="1.5 µm deep STI trenches etched into silicon"
+#%% cell id=sti_liner title="250 Å thermal liner oxide in STI trenches"
 # App. B STI Step 21: 250 A thermal oxide liner (1000 C 21 min dry O2 + 15 min N2)
 diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
 structure outfile=sti_liner.str
 #| @step sti_liner.str device=nmos_l03,pmos_l03 depth=2.5 title="250 Å thermal liner oxide in STI trenches"
+#%% cell id=sti_cmp title="2.0 µm TEOS trench fill planarized by CMP"
 # App. B STI Steps 22-23: 2.0 um TEOS fill + CMP stopping on nitride hard mask
 deposit oxide thick=2.0 divisions=12
 etch nitride cmp
 structure outfile=sti_cmp.str
 #| @step sti_cmp.str device=nmos_l03,pmos_l03 depth=2.5 title="2.0 µm TEOS trench fill planarized by CMP"
+#%% cell id=sti_done title="Planar STI isolation after nitride strip"
 # Nitride CMP stop & pad oxide removal
 etch nitride all
 etch oxide isotropic thick=0.035
 structure outfile=sti_done.str
 #| @step sti_done.str device=nmos_l03,pmos_l03 depth=2.5 title="Planar STI isolation after nitride strip"
+#%% cell id=threshold title="Sacrificial + screen oxide"
 # Sacrificial + screen oxide
 diffuse time=40 temp=900 dryo2
 etch oxide isotropic thick=0.03
@@ -116,15 +123,18 @@ etch photoresist mask=NWELL
 implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=threshold.str
+#%% cell id=gate_oxide title="Gate oxide 7.7 nm + 250 nm poly (L = 0.30 um)"
 # Gate oxide 7.7 nm + 250 nm poly (L = 0.30 um)
 etch oxide isotropic thick=0.03
 diffuse time=37 temp=850 dryo2
 diffuse time=30 temp=900 nitrogen continue
 structure outfile=gate_oxide.str
+#%% cell id=gate title="0.30 µm poly gates on 7.7 nm gate oxide"
 deposit poly thick=0.25 divisions=10
 etch poly mask=POLY invert
 structure outfile=gate.str
 #| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="0.30 µm poly gates on 7.7 nm gate oxide"
+#%% cell id=spacers title="Symmetric ±7 deg LDD"
 # Symmetric ±7 deg LDD
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PLDD
@@ -142,6 +152,7 @@ deposit oxide thick=0.40 divisions=8
 diffuse time=30 temp=900 nitrogen
 etch oxide dry thick=0.40
 structure outfile=spacers.str
+#%% cell id=rta title="P+ and N+ gate & S/D implants"
 # P+ and N+ gate & S/D implants
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
@@ -155,6 +166,7 @@ etch photoresist all
 diffuse time=0.1666666667 temp=900 nitrogen
 diffuse time=0.08333333333 temp=1050 nitrogen continue
 structure outfile=rta.str
+#%% cell id=silicide title="Finished STI CMOS180 transistors with TiSi₂"
 # Ti salicide
 etch oxide dry thick=0.010
 deposit titanium thick=0.03 divisions=3

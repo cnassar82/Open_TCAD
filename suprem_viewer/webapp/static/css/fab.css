@@ -172,18 +172,25 @@ body.dock-drag iframe { pointer-events: none; }
 .levels-row input.levels { flex: 1; min-width: 0; }
 
 /* new project and devices dialogs */
-.pj-small { width: min(640px, 94vw); height: auto; }
+.pj-small { width: min(760px, 94vw); height: auto; max-height: 92vh; }
 .pj-large { width: min(1180px, 96vw); height: min(780px, 92vh); }
 .pj-body { flex: 1; min-height: 0; overflow: auto; }
 .pj-intro { padding: 10px 14px 0; margin: 0; font-size: 12px; }
 .pj-form { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 12px 14px; }
 .pj-small .wz-notice { padding: 0 14px 10px; }
+.ex-list { display: flex; flex-direction: column; padding: 6px 14px 12px; gap: 2px; }
+.ex-row { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 6px; }
+.ex-row:hover { background: var(--bg3); }
+.ex-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ex-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-btns { display: flex; gap: 6px; flex: none; }
 .dv-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .dv-head { padding: 8px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .dv-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
 .dv-list { border-right: 1px solid var(--line); overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .dv-row { display: flex; flex-direction: column; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
 .dv-row:hover { background: var(--bg3); } .dv-row.on { background: var(--bg3); box-shadow: inset 2px 0 var(--accent); }
+.dv-row.dv-3d { cursor: default; opacity: 0.7; }
 .dv-actions { display: flex; gap: 6px; padding: 8px 2px; }
 .dv-right { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); min-height: 0; overflow: auto; padding: 0 14px 10px 4px; }
 .dv-view { display: flex; flex-direction: column; min-width: 0; padding-top: 8px; }

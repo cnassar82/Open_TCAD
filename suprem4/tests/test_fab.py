@@ -7,6 +7,7 @@ Run directly (plain asserts) or with pytest.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -100,6 +101,8 @@ def test_round_trip_shipped_decks():
         assert fab_flow.to_text(flow) == text, name
         assert len(flow.cells) > 1, name
         assert not flow.problems and not any(c.problems for c in flow.cells), name
+        # shipped examples carry their cell markers, and no factors or variants: a plain deck
+        assert flow.explicit and not flow.factors and not any(c.variants for c in flow.cells), name
         explicit = fab_flow.to_text(flow, explicit=True)
         again = fab_flow.parse(explicit)
         assert again.explicit
@@ -314,6 +317,16 @@ def test_device_specs():
             assert "already has" in str(error)
         else:
             raise AssertionError("second devices file accepted")
+
+
+def test_window_devices_are_not_wafers():
+    """A process3d device (a 3D window, no cut) is no layout of the fab, and the devices file keeps it."""
+    import device_specs
+    deck = ROOT / "decks" / "ucbcmos161_3d" / "process.in"
+    _, devices, defaults = fab_doe.available_devices(deck)
+    assert "nmos_2x2_3d" not in devices and defaults and set(defaults) <= set(devices)
+    data = json.loads((deck.parent / "layout" / "devices.json").read_text())
+    assert device_specs.check_devices(data)["devices"]["nmos_2x2_3d"] == data["devices"]["nmos_2x2_3d"]
 
 
 def test_wizard_cards():
@@ -616,6 +629,31 @@ def test_fab_api():
                 assert saved["tree"]["devices"] == ["nmos"] and saved["data"]["devices"]["nmos"]["cell"] == "NMOS"
                 assert "changed on disk" in error("fab/devices-save", {"path": str(new_deck), "data": checked["data"],
                                                                        "base": devices["base"]})[1]
+            # examples: copied into the projects folder once (as the Tk workbench does), or as a new copy
+            projects = Path(tmp) / "projects"
+            saved = os.environ.get("TCAD_PROJECTS")
+            os.environ["TCAD_PROJECTS"] = str(projects)
+            try:
+                listed = call("fab/examples")
+                names = json.loads((ROOT / "decks" / "examples.json").read_text())["examples"]
+                assert [e["name"] for e in listed["examples"]] == names and not any(e["copy"] for e in listed["examples"])
+                first = call("fab/example-open", {"name": "rit_npn1991"})
+                assert first["copied"] and Path(first["deck"]) == projects / "rit_npn1991" / "process.in"
+                again = call("fab/example-open", {"name": "rit_npn1991"})
+                assert again == {"deck": first["deck"], "copied": False}
+                fresh = call("fab/example-open", {"name": "rit_npn1991", "fresh": True})
+                assert Path(fresh["deck"]) == projects / "rit_npn1991_2" / "process.in"
+                assert (projects / "rit_npn1991_2" / "layout" / "devices.json").is_file()
+                assert [e["copy"] for e in call("fab/examples")["examples"] if e["name"] == "rit_npn1991"] == [first["deck"]]
+                assert "no example named" in error("fab/example-open", {"name": "../rit_npn1991"})[1]
+                opened = call("fab/open", {"path": first["deck"]})
+                assert opened["tree"]["devices"] == ["npn"]
+                assert len(opened["tree"]["wafers"]) == (1 if gdstk is not None else 0)   # the layout needs gdstk
+            finally:
+                if saved is None:
+                    os.environ.pop("TCAD_PROJECTS", None)
+                else:
+                    os.environ["TCAD_PROJECTS"] = saved
         page = urllib.request.urlopen(base + "fab.html", timeout=5).read()
         assert b"Open TCAD Wafer Fab" in page
     finally:

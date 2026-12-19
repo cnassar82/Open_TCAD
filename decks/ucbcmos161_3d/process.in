@@ -1,3 +1,4 @@
+#%% cell id=initial title="Starting wafer: p-type ⟨100⟩, 3e14 cm⁻³"
 # UCB 0.35 um CMOS baseline run CMOS161 (UCB/ERL M05/15): one deck for every device.
 # Source: process_flows/UCB/cmos161/baselinerptIV.pdf, App. B run sheet; masks from the App. C TSUPREM4 deck.
 # 0.4 um drawn gate (Table 8 devices W/L = 2.5/0.4); split group wafers 1-3.
@@ -103,6 +104,7 @@ structure outfile=initial.str
 #| ### Step 0 · Starting wafers
 #| p-type ⟨100⟩ 6-inch wafers, 36–63 Ω·cm (p.42); boron 3e14 cm⁻³, as UCB's TSUPREM4 deck (Appendix C).
 #| @step initial.str device=nmos_l04,pmos_l04 title="Starting wafer: p-type ⟨100⟩, 3e14 cm⁻³"
+#%% cell id=wells title="N-well and p-well after the drive-in"
 # App. B 1.3: initial oxidation 250 A (950 C 30 min dry, 20 min N2)
 diffuse time=30 temp=950 dryo2
 diffuse time=20 temp=950 nitrogen continue
@@ -156,6 +158,7 @@ structure outfile=wells.str
 #| (steps 9–11). The drive-in (step 13): a 60 min ramp from 750 to 1100 °C, 150 min dry O₂ and 15 min N₂ at
 #| 1100 °C; its oxide is stripped. The view goes 4 µm down.
 #| @step wells.str device=nmos_l04,pmos_l04 depth=4 title="N-well and p-well after the drive-in"
+#%% cell id=pad_nitride title="Pad oxide and nitride"
 # App. B 14: pad oxide 250 A (1000 C 21 min dry, 15 min N2)
 diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
@@ -165,6 +168,7 @@ structure outfile=pad_nitride.str
 #| ### Step 14 · Pad oxide and nitride for LOCOS
 #| 25 nm of dry oxide at 1000 °C and 180 nm of LPCVD nitride at 800 °C (p.45–46).
 #| @step pad_nitride.str device=nmos_l04,pmos_l04 title="Pad oxide and nitride"
+#%% cell id=active title="Nitride left on the active area"
 # App. B 15-16: ACTV photo, nitride etch over the field
 etch nitride mask=ACTIVE invert
 structure outfile=active.str
@@ -172,6 +176,7 @@ structure outfile=active.str
 #| Mask ACTV; the nitride is plasma etched (lam4, recipe 200) over the field and stays on the 5.55 µm
 #| active area.
 #| @step active.str device=nmos_l04,pmos_l04 title="Nitride left on the active area"
+#%% cell id=field_implant title="Field implant in the p-well field"
 # App. B 17-18: PFIELD photo (inverse of NWELL + ACT), p-well field implant (80 keV, 2e13)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PFIELD
@@ -182,6 +187,7 @@ structure outfile=field_implant.str
 #| Mask PFIELD (inverse of NWELL + ACTV) opens the p-well field for boron 2e13 cm⁻² at 80 keV: the channel
 #| stop under the NMOS field oxide.
 #| @step field_implant.str device=nmos_l04,pmos_l04 title="Field implant in the p-well field"
+#%% cell id=locos title="LOCOS field oxide"
 # App. B 19.3: LOCOS, target 550 nm (1000 C 2 h wet, 20 min N2; their deck: measured 520 nm)
 diffuse time=120 temp=1000 weto2
 diffuse time=20 temp=1000 nitrogen continue
@@ -190,6 +196,7 @@ structure outfile=locos.str
 #| 2 h wet O₂ at 1000 °C and 20 min N₂ (p.46). UCB measured 520 nm, their TSUPREM4 600 nm. The deck grows it
 #| with the viscous oxide-flow model, which forms the bird's beak under the nitride edge.
 #| @step locos.str device=nmos_l04,pmos_l04 title="LOCOS field oxide"
+#%% cell id=nitride_strip title="Field oxide after the nitride strip"
 # App. B 20: 10:1 HF 60 s (oxide skin on the nitride)
 etch oxide isotropic thick=0.023
 # App. B 20: nitride removal (hot phosphoric, 3-4 h)
@@ -201,6 +208,7 @@ structure outfile=nitride_strip.str
 #| 10:1 HF for 60 s (the oxide skin on the nitride), hot phosphoric acid at 160 °C for 3–4 h, and 5:1 BHF
 #| until the pad oxide dewets (p.46–47).
 #| @step nitride_strip.str device=nmos_l04,pmos_l04 title="Field oxide after the nitride strip"
+#%% cell id=screen_oxide title="Screen oxide over the active area"
 # App. B 21.3: sacrificial oxide 250 A (900 C 40 min dry, no N2)
 diffuse time=40 temp=900 dryo2
 # App. B 22.2: 25:1 HF until dewet (sacrificial oxide)
@@ -213,6 +221,7 @@ structure outfile=screen_oxide.str
 #| A 25 nm sacrificial oxide (900 °C, 40 min dry O₂) is grown and stripped, then a 25 nm screen oxide (900 °C,
 #| 40 min dry O₂, 15 min N₂; 67 min in the deck to match the measured film) for the threshold implants.
 #| @step screen_oxide.str device=nmos_l04,pmos_l04 title="Screen oxide over the active area"
+#%% cell id=threshold title="Threshold implants through the screen oxide"
 # App. B 23-24: NMOS Vt implant (BF2 50 keV, 4e12 for wafers 1-3)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
@@ -228,6 +237,7 @@ structure outfile=threshold.str
 #| NMOS: mask PWELL, BF₂ 4e12 cm⁻² at 50 keV (step 24, wafers 1–3). PMOS: mask NWELL, phosphorus 2e12 cm⁻² at
 #| 30 keV (step 26, wafers 1–5).
 #| @step threshold.str device=nmos_l04,pmos_l04 title="Threshold implants through the screen oxide"
+#%% cell id=gate_oxide title="8 nm gate oxide"
 # App. B 27.2: 25:1 HF until dewet (screen oxide)
 etch oxide isotropic thick=0.03
 # App. B 27.3: gate oxide, target 8 nm (run sheet 850 C 30 min dry; 40 min here to grow the measured 8 nm, Table 8), 900 C 30 min N2
@@ -239,6 +249,7 @@ structure outfile=gate_oxide.str
 #| (recipe 1THIN-OX, p.48). The run sheet's time grows ≈65 Å here; the deck uses 40 min to grow the
 #| measured 8 nm (Table 8).
 #| @step gate_oxide.str device=nmos_l04,pmos_l04 depth=1 title="8 nm gate oxide"
+#%% cell id=gate title="0.4 µm undoped poly gates"
 # App. B 27.4: 250 nm undoped poly (610 C)
 deposit poly thick=0.25 divisions=10
 # App. B 28-29: POLY photo, poly etch
@@ -248,6 +259,7 @@ structure outfile=gate.str
 #| 250 nm of undoped poly at 610 °C right after the oxidation; mask POLY (DUV with ARC-600) and an HBr/O₂ etch
 #| in lam5 with 50 % over-etch (p.48–49). The channel length is measured by CD-SEM.
 #| @step gate.str device=nmos_l04,pmos_l04 depth=1 title="0.4 µm undoped poly gates"
+#%% cell id=ldd title="LDD implants on both sides of the gates"
 # App. B 30-31: P-LDD, BF2 10 keV 5e13 in two halves at 7 deg tilt, 0 and 180 deg
 # (bf2 10 keV is outside the dual-Pearson table: single Pearson)
 deposit photoresist thick=0.9 divisions=4
@@ -267,6 +279,7 @@ structure outfile=ldd.str
 #| P-LDD: BF₂ 5e13 cm⁻² at 10 keV, in two halves at +7° (0°) and −7° (180°) (step 31); N-LDD: arsenic 5e13 cm⁻²
 #| at 30 keV the same way (step 33). The two opposite tilts make the LDD symmetric about the gate.
 #| @step ldd.str device=nmos_l04,pmos_l04 depth=1 title="LDD implants on both sides of the gates"
+#%% cell id=spacers title="TEOS spacers"
 # App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)
 deposit oxide thick=0.425 divisions=8
 # App. B 34.3: TEOS anneal 900 C 30 min
@@ -278,6 +291,7 @@ structure outfile=spacers.str
 #| 4000–4500 Å of TEOS (4250 Å in the deck), annealed 30 min at 900 °C, and etched to end point in the
 #| Applied Centura (p.49–50): ≈3000 Å wide spacers; the etch clears the gate oxide over source and drain.
 #| @step spacers.str device=nmos_l04,pmos_l04 depth=1 title="TEOS spacers"
+#%% cell id=source_drain title="As implanted source/drain and gates"
 # App. B 36-37: P+ gate and S/D (B 20 keV, 3e15)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
@@ -293,6 +307,7 @@ structure outfile=source_drain.str
 #| P⁺: boron 3e15 cm⁻² at 20 keV (step 37); N⁺: phosphorus 3e15 cm⁻² at 40 keV (step 39). These implants also
 #| dope the gates: p⁺ poly on the PMOS, n⁺ poly on the NMOS.
 #| @step source_drain.str device=nmos_l04,pmos_l04 depth=1 title="As implanted source/drain and gates"
+#%% cell id=rta title="After the RTA"
 # App. B 41.3: RTA 900 C 10 s, 1050 C 5 s in N2
 diffuse time=0.1666666667 temp=900 nitrogen
 diffuse time=0.08333333333 temp=1050 nitrogen continue
@@ -301,6 +316,7 @@ structure outfile=rta.str
 #| The back-side poly is removed (step 40, not modeled). RTA in the Heatpulse: 10 s at 900 °C and 5 s at
 #| 1050 °C in N₂ (step 41); targets: gate < 250 Ω/sq, source/drain < 100 Ω/sq.
 #| @step rta.str device=nmos_l04,pmos_l04 depth=1 title="After the RTA"
+#%% cell id=silicide title="TiSi₂ on the source, drain and gates"
 # App. B 42.1: pre-Ti oxide clear (8 nm gate ox + sputter etch off S/D silicon)
 etch oxide dry thick=0.010
 # App. B 42.2: 300 A Ti

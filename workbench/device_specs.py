@@ -70,7 +70,8 @@ def check_devices(data: dict) -> dict:
     for name, spec in data["devices"].items():
         if not isinstance(spec, dict):
             raise ValueError(f"Device {name} is not an object.")
-        device_entry(form_values(name, spec), spec)      # checked as the form checks it; kept as written
+        if "cut" in spec or "window" not in spec:        # a 3D window (process3d) is kept as it is
+            device_entry(form_values(name, spec), spec)  # checked as the form checks it; kept as written
         out[name] = spec
     return {**data, "devices": out}
 

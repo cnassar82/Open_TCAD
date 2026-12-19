@@ -1,3 +1,4 @@
+#%% cell id=initial title="Starting wafer: p-type ⟨100⟩, 3.5e14 cm⁻³"
 # UCB CMOS180 (0.35 um LOCOS baseline), one deck for every device of the layout.
 # Source: process_flows/UCB/cmos180/EECS-2008-168.pdf (L. Petho, A. Pongracz, Baseline Report VI,
 # UCB/EECS-2008-168, Dec. 2008; Appendix B LOCOS run sheet and Table 6 measurements).
@@ -55,6 +56,7 @@ initialize boron conc=3.5e+14 orient=100
 structure outfile=initial.str
 #| ## Process steps
 #| @step initial.str device=nmos_l03,pmos_l03 title="Starting wafer: p-type ⟨100⟩, 3.5e14 cm⁻³"
+#%% cell id=wells title="Twin wells after 1100 °C 150 min drive-in"
 # Twin wells: N-well P 1e13 150 keV, P-well B 5e12 60 keV, drive 1100 C 150 min dry + 15 min N2
 diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
@@ -73,6 +75,7 @@ diffuse time=15 temp=1100 nitrogen continue
 etch oxide isotropic thick=0.25
 structure outfile=wells.str
 #| @step wells.str device=nmos_l03,pmos_l03 depth=4 title="Twin wells after 1100 °C 150 min drive-in"
+#%% cell id=locos title="LOCOS field oxide (5500 Å target)"
 # Pad oxide 250 A + 2200 A nitride + ACTIVE etch + PFIELD + LOCOS 5500 A
 diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
@@ -86,6 +89,7 @@ diffuse time=120 temp=1000 weto2
 diffuse time=20 temp=1000 nitrogen continue
 structure outfile=locos.str
 #| @step locos.str device=nmos_l03,pmos_l03 title="LOCOS field oxide (5500 Å target)"
+#%% cell id=threshold title="Threshold implants through 250 Å screen oxide"
 # Nitride & pad strip + sacrificial + screen oxide
 etch oxide isotropic thick=0.023
 etch nitride all
@@ -105,16 +109,19 @@ implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=threshold.str
 #| @step threshold.str device=nmos_l03,pmos_l03 title="Threshold implants through 250 Å screen oxide"
+#%% cell id=gate_oxide title="Gate oxide: target 7.7 nm (Table 6), 850 C 37 min dry O2 + 900 C 30 min N2"
 # Gate oxide: target 7.7 nm (Table 6), 850 C 37 min dry O2 + 900 C 30 min N2
 etch oxide isotropic thick=0.03
 diffuse time=37 temp=850 dryo2
 diffuse time=30 temp=900 nitrogen continue
 structure outfile=gate_oxide.str
+#%% cell id=gate title="0.30 µm poly gates on 7.7 nm gate oxide"
 # 250 nm undoped poly, patterned to L = 0.30 um
 deposit poly thick=0.25 divisions=10
 etch poly mask=POLY invert
 structure outfile=gate.str
 #| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="0.30 µm poly gates on 7.7 nm gate oxide"
+#%% cell id=spacers title="Symmetric ±7 deg LDD implants (Table 4)"
 # Symmetric ±7 deg LDD implants (Table 4)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PLDD
@@ -132,6 +139,7 @@ deposit oxide thick=0.40 divisions=8
 diffuse time=30 temp=900 nitrogen
 etch oxide dry thick=0.40
 structure outfile=spacers.str
+#%% cell id=rta title="P+ and N+ gate & S/D implants (Table 4)"
 # P+ and N+ gate & S/D implants (Table 4)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
@@ -145,6 +153,7 @@ etch photoresist all
 diffuse time=0.1666666667 temp=900 nitrogen
 diffuse time=0.08333333333 temp=1050 nitrogen continue
 structure outfile=rta.str
+#%% cell id=silicide title="Finished LOCOS CMOS180 transistors with TiSi₂"
 # Ti salicide: 300 A Ti, 650 C 15 s, strip unreacted Ti
 etch oxide dry thick=0.010
 deposit titanium thick=0.03 divisions=3

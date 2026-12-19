@@ -10,7 +10,7 @@ import { TreeView } from "./tree.js";
 import { SERIES_COLOURS as SERIES } from "../chart.js";
 import { openWizard } from "./wizard.js";
 import { openVariant } from "./variant.js";
-import { openNewProject, openDevices } from "./project.js";
+import { openNewProject, openDevices, openExamples } from "./project.js";
 
 const $ = (id) => document.getElementById(id);
 const WINDOW_ID = Math.random().toString(36).slice(2, 12);
@@ -167,6 +167,11 @@ $("open-path").addEventListener("click", () => {
   if (p) openDeck(p.trim());
 });
 $("reload").addEventListener("click", () => state.path && openDeck(state.path));
+$("examples").addEventListener("click", () => openExamples({ onOpen: async (r) => {
+  await loadDecks();
+  await openDeck(r.deck);
+  if (state.path === r.deck) toast((r.copied ? "Copied the example to " : "Opened your copy in ") + r.deck.replace(/\/[^/]+$/, ""));
+} }));
 $("new-project").addEventListener("click", () => openNewProject({ projectsDir, onCreated: async (r) => {
   await loadDecks();
   await openDeck(r.deck);
@@ -826,7 +831,12 @@ function resultSection(n) {
 
 function renderInspector() {
   const body = $("inspector-body");
-  if (!state.tree) { body.replaceChildren(h("div", { class: "empty" }, h("p", {}, "Open a process deck."))); return; }
+  if (!state.tree) {
+    body.replaceChildren(h("div", { class: "empty" }, h("p", {}, "Open a process deck, or start from one:"),
+      buttons(button("Examples…", () => $("examples").click(), { title: "Copy a shipped example project into your projects folder" }),
+        button("New project…", () => $("new-project").click()))));
+    return;
+  }
   const tabs = h("div", { class: "insp-tabs" },
     h("button", { class: state.tab === "doe" ? "on" : "", onclick: () => { state.tab = "doe"; renderInspector(); } }, "DOE"),
     h("button", { class: state.tab === "node" ? "on" : "", onclick: () => { state.tab = "node"; renderInspector(); } }, "Node"));

@@ -111,7 +111,8 @@ class Dimension:
 
 
 def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[str]]:
-    """(devices file, its devices, the default selection) for a mask deck."""
+    """(devices file, its 2D devices, the default selection) for a mask deck. A device with a 3D
+    "window" and no "cut" is for process3d, not a wafer of the fab."""
     found = runner.find_devices_file(Path(deck)) if deck else None
     if found is None:
         return None, [], []
@@ -119,7 +120,13 @@ def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[s
         _, devices = runner.maskdeck.read_devices(found)
     except (OSError, ValueError):
         return found, [], []
-    return found, list(devices), runner.first_device(found)
+    cuts = [name for name, spec in devices.items() if not is_window(spec)]
+    return found, cuts, [name for name in runner.first_device(found) if name in cuts] or cuts[:1]
+
+
+def is_window(spec) -> bool:
+    """A process3d device: a 3D layout window, no 2D cut."""
+    return isinstance(spec, dict) and "cut" not in spec and "window" in spec
 
 
 def dimensions(flow: fab_flow.Flow, design: Design, *, masked: bool, devices: list[str]) -> tuple[list[Dimension], list[str]]:

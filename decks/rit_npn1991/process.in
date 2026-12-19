@@ -1,3 +1,4 @@
+#%% cell id=field_oxide title="3500 Å N-well oxide on the p-type wafer"
 # RIT 1991 N-well bipolar process: the vertical NPN of the RIT bipolar fabrication service.
 # Source: process_flows/RIT/1991-NPN/RIT_1991_NPN_Process'.pdf (A. La Pietra, "Establishing a bipolar fabrication
 # service for analog circuit realization at the Rochester Institute of Technology", RIT M.S. thesis,
@@ -128,6 +129,7 @@ structure outfile=field_oxide.str
 #| p-type (100) wafers, scribed, probed and RCA cleaned; boron 3e15 cm⁻³ as in the author's SUPREM-III
 #| deck (Appendix 3.1). Step 03 grows the N-well masking oxide: 25 min at 1100 °C in wet O₂, 3500 Å.
 #| @step field_oxide.str device=npn depth=3 title="3500 Å N-well oxide on the p-type wafer"
+#%% cell id=nwell title="N-well collector after the 48 h drive"
 # Steps 06-09: N-well lithography, oxide etch, P 8e12 cm-2 110 keV with the resist left on, resist strip.
 deposit photoresist thick=1.5 divisions=4
 etch photoresist mask=NWELL
@@ -144,6 +146,7 @@ structure outfile=nwell.str
 #| and step 12 drives the well 40 h at 1150 °C in N₂. The collector well ends ≈7 µm deep (grooved and
 #| stained on control wafer C1, step 16). The view goes 10 µm down.
 #| @step nwell.str device=npn depth=10 title="N-well collector after the 48 h drive"
+#%% cell id=base_dep title="Boron deposited in the base window"
 # Steps 18-20: base and guard-ring windows in the 7500 A oxide.
 deposit photoresist thick=1.5 divisions=4
 etch photoresist mask=BASE
@@ -160,6 +163,7 @@ structure outfile=base_dep.str
 #| (the source procedure, Appendix 2.2). The source holds the open silicon at a fixed boron
 #| concentration (7.5e19 cm⁻³ in the deck, fitted to the measured base sheet resistance).
 #| @step base_dep.str device=npn depth=4 title="Boron deposited in the base window"
+#%% cell id=base title="Base after the drive-in"
 # Steps 24-26: low-temperature oxide (750 C 25 min wet O2) loosens the BSG; 130 A etch.
 diffuse time=25 temp=750 weto2
 etch oxide dry thick=0.013
@@ -172,6 +176,7 @@ structure outfile=base.str
 #| is etched off (step 26). The base drive (steps 28–29): 30 min at 1100 °C in wet O₂ and 20 min at 1150 °C
 #| in dry O₂; it also grows ≈4500 Å of oxide over the base (step 31).
 #| @step base.str device=npn depth=4 title="Base after the drive-in"
+#%% cell id=emitter_dep title="Phosphorus in the emitter and collector-contact windows"
 # Steps 32-36: emitter and collector-plug windows.
 deposit photoresist thick=1.5 divisions=4
 etch photoresist mask=EMITTER
@@ -187,6 +192,7 @@ structure outfile=emitter_dep.str
 #| 20 min at 975 °C in N₂, ramped from and to 800 °C; the silicon surface is held at phosphorus solid
 #| solubility (`solid.sol`, as in the SUPREM-III deck).
 #| @step emitter_dep.str device=npn depth=4 title="Phosphorus in the emitter and collector-contact windows"
+#%% cell id=emitter title="Emitter after the 1050 °C drive"
 # Step 39: all oxide off (the beta test comes here).
 etch oxide all
 # Step 42: emitter drive, 1050 C wet O2, 15 min (the factory process).
@@ -197,6 +203,7 @@ structure outfile=emitter.str
 #| factory process drives 15 min at 1050 °C in wet O₂ (step 42), which pushes the emitter into the base and
 #| grows the oxide the contacts are cut through.
 #| @step emitter.str device=npn depth=4 title="Emitter after the 1050 °C drive"
+#%% cell id=device title="Finished NPN: emitter, base and collector contacts"
 # Steps 45-47: contact cuts through the drive-in oxide, etched until clear: the wet emitter drive
 # grows about 330 nm on the phosphorus-rich emitter against 230 nm elsewhere, so 0.5 um over-etches.
 deposit photoresist thick=1.5 divisions=4

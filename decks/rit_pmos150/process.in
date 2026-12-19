@@ -1,3 +1,4 @@
+#%% cell id=initial title="Starting wafer: n-type (100), 4.4e14 cm⁻³"
 # RIT metal-gate PMOS process (PMOS 150), one deck for every device of the test chip.
 # Source: process_flows/RIT/metal-gate-pmos/PMOS150.pdf (L. Fuller, 2016); layout from SHORT_CAD_PMOS150.pdf.
 # Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
@@ -67,6 +68,7 @@ structure outfile=initial.str
 #| n-type (100) wafer, 5–15 Ω·cm, checked by four-point probe (DE01, p.4–6) and RCA cleaned. The deck
 #| uses phosphorus 4.4e14 cm⁻³ (≈10 Ω·cm), the background of RIT's Athena profile (p.56).
 #| @step initial.str device=pmos_l20 title="Starting wafer: n-type (100), 4.4e14 cm⁻³"
+#%% cell id=masking_oxide title="After recipe 406: 6500 Å target"
 # PDF p.15: masking oxide 6500 A, recipe 406.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -82,6 +84,7 @@ structure outfile=masking_oxide.str
 #| O₂, 65 min steam (O₂/H₂), 5 min N₂ anneal, 55 min ramp down. The oxide masks the boron implant: RIT's
 #| mask calculator asks for ≥ 3970 Å of oxide at 75 keV (p.37).
 #| @step masking_oxide.str device=pmos_l20 title="After recipe 406: 6500 Å target"
+#%% cell id=diffusion_window title="Source/drain windows opened in the masking oxide"
 # Level 1, diffusion: open the masking oxide in the source/drain windows.
 deposit photoresist thick=1.0 divisions=5
 etch photoresist mask=DIFF
@@ -93,6 +96,7 @@ structure outfile=diffusion_window.str
 #| the oxide is etched in buffered HF (8 min in 5.2:1 BOE, p.31), then the resist is ashed and the wafer
 #| RCA cleaned (p.32–33). The windows open the silicon where the source and drain will be.
 #| @step diffusion_window.str device=pmos_l20 title="Source/drain windows opened in the masking oxide"
+#%% cell id=implant title="As implanted: boron in the windows only"
 # PDF p.35: B11 2e15 cm-2 75 keV.
 implant boron dose=2e15 energy=75 dualpearson angle=7 rotation=30
 structure outfile=implant.str
@@ -100,6 +104,7 @@ structure outfile=implant.str
 #| B11 from BF₃, 2e15 cm⁻² at 75 keV into all wafers (p.35–36). The 6500 Å oxide stops the boron
 #| everywhere except in the windows (p.37). The tilt and rotation are not given; the deck uses 7° and 30°.
 #| @step implant.str device=pmos_l20 title="As implanted: boron in the windows only"
+#%% cell id=drive_oxide title="After recipe 341: p⁺ source/drain driven in"
 # PDF p.38: drive-in and oxide 4000 A, recipe 341.
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -115,6 +120,7 @@ structure outfile=drive_oxide.str
 #| the boron to its junction and grows ≈4000 Å over the source/drain while the field oxide thickens to
 #| ≈8000 Å (p.39); the silicon step left at the window edge (≈1250 Å) is the stepper's alignment mark.
 #| @step drive_oxide.str device=pmos_l20 title="After recipe 341: p⁺ source/drain driven in"
+#%% cell id=gate_oxide title="700 Å gate oxide over the channel"
 # Level 2, oxide: clear the gate region.
 deposit photoresist thick=1.0 divisions=5
 etch photoresist mask=OXIDE
@@ -134,6 +140,7 @@ structure outfile=gate_oxide.str
 #| 5.2:1 BOE). After ash and RCA clean the gate oxide grows in tube 4, recipe 270 (p.53–54): 20 min ramp to
 #| 1000 °C in O₂, 90 min dry O₂, 5 min N₂ anneal, 40 min ramp down. Target 700 Å.
 #| @step gate_oxide.str device=pmos_l20 title="700 Å gate oxide over the channel"
+#%% cell id=contacts title="Contact windows to the source and drain"
 # Level 3, contact cuts.
 deposit photoresist thick=1.8 divisions=5
 etch photoresist mask=CONTACT
@@ -145,6 +152,7 @@ structure outfile=contacts.str
 #| drain is etched to the silicon (20 min in 10:1 BOE, p.58), the resist ashed and the wafers cleaned with
 #| two HF dips. Control wafer C2 is grooved, stained and probed for xj and sheet resistance (p.60).
 #| @step contacts.str device=pmos_l20 title="Contact windows to the source and drain"
+#%% cell id=device title="Finished transistor: aluminum gate and contacts"
 # Sputtered aluminum 10 kA; level 4, metal (clear field: the drawn metal stays).
 deposit aluminum thick=1.0 divisions=10
 etch aluminum mask=METAL invert
