@@ -179,6 +179,35 @@ def check_changed_deck_is_refused(tmp: Path):
     assert summary["errors"] and all("changed since the wafer flow was drawn" in e["error"] for e in summary["errors"]), summary
 
 
+def check_changed_inputs_are_refused(tmp: Path):
+    """An input file the deck reads, or a SUPREM-IV option in Settings, changes after Run: the
+    segments refuse to start (never caching results under keys made from the old inputs)."""
+    import tcad_paths
+    text = DECK.replace("diffuse", "source extra.inc\ndiffuse", 1)
+    assert text != DECK
+    for change in ("input", "settings"):
+        deck = project(tmp, f"inputs_{change}", text)
+        extra = deck.parent / "extra.inc"
+        extra.write_text("# nothing\n")
+        tree = fab_doe.build_tree(deck, text, DOSES)
+        segments = fab_run.plan(tree, fab_run.fab_root(deck), {n["key"] for n in tree["nodes"]}, set())
+        run = fab_run.FabRun(deck, text, tree, segments, 2)        # keys made now, before the change
+        saved = tcad_paths.load_settings()
+        if change == "input":
+            extra.write_text("# changed\n")
+        else:
+            tcad_paths.save_settings({**saved, "suprem_options": {"SUPREM4_MAX_POINTS": "12345"}})
+        try:
+            run.start()
+            summary = wait(run)
+        finally:
+            tcad_paths.save_settings(saved)
+        assert summary["errors"] and all("changed since this run started" in e["error"] for e in summary["errors"]), summary
+        root = fab_run.fab_root(deck)
+        assert not any(fab_run.cached_status(root, n["key"]) == "ok" for n in tree["nodes"]), change   # nothing reusable
+        assert not any((fab_run.fab_root(deck) / "segments").glob("*")), change           # no folders left
+
+
 def check_api(tmp: Path):
     import server
     deck = project(tmp, "api", DECK)
@@ -226,7 +255,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for check in (check_shared_and_exact, check_cache_and_edits, check_modes, check_failure, check_stop,
-                      check_changed_deck_is_refused, check_api):
+                      check_changed_deck_is_refused, check_changed_inputs_are_refused, check_api):
             started = time.monotonic()
             check(tmp)
             print(f"PASS {check.__name__} ({time.monotonic() - started:.1f} s)")

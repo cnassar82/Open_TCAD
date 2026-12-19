@@ -396,6 +396,15 @@ class FabRun:
                 layout=self.layout, cut=cut,
                 meta={"fab": {"rows": segment.rows, "keys": segment.keys, "parent": segment.parent,
                               "choice": segment.choice}})
+            # What this segment will run with (its copies of the input files, the settings recorded
+            # for the job, the engine) must still be what the run's keys were made from, or its
+            # nodes would be cached under keys that do not describe them.
+            case_dir = batch_folder / batch["cases"][0]["name"]
+            if fab_flow.root_key(self.deck, self.text, environment=batch.get("env") or {},
+                                 staged=case_dir) != self.root_key:
+                shutil.rmtree(batch_folder, ignore_errors=True)
+                raise ValueError("The deck's input files, the SUPREM-IV options in Settings or the SUPREM-IV "
+                                 "build changed since this run started. Reload the deck and run again.")
         except (OSError, ValueError, KeyError) as error:
             with self.lock:
                 segment.status, segment.error = "error", str(error)

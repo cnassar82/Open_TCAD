@@ -722,14 +722,17 @@ def file_digest(path: Path) -> str:
 
 
 def root_key(deck_path: Path | None, deck_text: str, *, engine: str | None = None,
-             environment: dict | None = None) -> str:
-    """The key every wafer's chain starts from: engine build, SUPREM settings and staged input files."""
+             environment: dict | None = None, staged: Path | None = None) -> str:
+    """The key every wafer's chain starts from: engine build, SUPREM settings and staged input files.
+    staged: a case folder of a prepared run; its copies of the input files are hashed instead of the
+    deck's, so the key says what that run will read."""
     engine = engine_identity() if engine is None else engine
     environment = tcad_paths.suprem_environment() if environment is None else environment
     inputs = []
     if deck_path is not None:
         for path in sorted(runner.local_suprem_inputs(Path(deck_path), deck_text)):
-            inputs.append(f"{Path(path).name}:{file_digest(path)}")
+            source = Path(staged) / Path(path).relative_to(Path(deck_path).parent) if staged else path
+            inputs.append(f"{Path(path).name}:{file_digest(source)}")
     payload = json.dumps([KEY_VERSION, engine, sorted(environment.items()), inputs])
     return hashlib.sha256(payload.encode()).hexdigest()
 
