@@ -26,7 +26,8 @@ import device_deck
 SHORT = {short: kind for short, kind in device_deck.KINDS.items()}
 TITLES = {"transfer": "ID–VGS transfer (VT, gm, SS, DIBL, Idlin, Idsat, Ioff)",
           "output": "ID–VDS output family", "bvdss": "BVDSS (drain breakdown)", "cv": "C–V (quasi-static)",
-          "gummel": "Gummel plot (IC, IB–VBE)", "icvce": "IC–VCE family (gain, Early voltage)"}
+          "gummel": "Gummel plot (IC, IB–VBE)", "icvce": "IC–VCE family (gain, Early voltage)",
+          "custom": "Generic solve (Equilibrium / DC sweep → .vtu / .dat)"}
 PMOS_LIKE = {"pmos", "pnp", "pfet"}
 BIPOLAR = {"npn", "pnp"}
 
@@ -84,12 +85,29 @@ TEST_FORMS = {
         _f("stop", "VCE stop (V)", "Gives the gain and the Early voltage.", "10"),
         _f("sweep_step", "VCE step (V)", "", "0.1"),
     ],
+    "custom": [
+        _f("mode", "Solve type", "Equilibrium solves at 0 V; DC sweep ramps an electrode to a target bias.",
+           "Equilibrium", ["Equilibrium", "DC sweep"]),
+        _f("scan_electrode", "Sweep electrode", "For DC sweep: electrode to sweep (CONTACT ID).", ""),
+        _f("start", "Start voltage (V)", "For DC sweep.", "0"),
+        _f("stop", "Stop voltage (V)", "For DC sweep: target bias on the sweep electrode.", "1.0"),
+        _f("sweep_step", "Sweep step (V)", "For DC sweep.", "0.1"),
+        _f("bias_electrode", "Fixed bias electrode", "Optional: hold a second electrode at a fixed bias before sweeping.", ""),
+        _f("bias_voltage", "Fixed bias (V)", "Optional: voltage for the fixed bias electrode.", ""),
+        _f("ramp_step", "Ramp step (V)", "Step for ramping to fixed bias / non-zero start.", "0.1"),
+        _f("export_vtu", "Export .vtu", "Structure & field output for the viewer (current, E-field, depletion).",
+           "Final state", ["Final state", "Every step", "None"]),
+        _f("export_dat", "Export .dat", "Write terminal I–V table (<prefix>.dat) during DC sweep.",
+           "Yes", ["Yes", "No"]),
+    ],
 }
 TERMINALS = {"transfer": ("drain", "gate", "source", "body"), "output": ("drain", "gate", "source"),
              "bvdss": ("drain", "gate", "source"), "cv": ("gate", "body"),
-             "gummel": ("emitter", "base", "collector"), "icvce": ("emitter", "base", "collector")}
-VOLTAGES = {"drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases", "collector_bias"}
-KINDS_FOR = {"mos": ("transfer", "output", "bvdss", "cv"), "bipolar": ("gummel", "icvce")}
+             "gummel": ("emitter", "base", "collector"), "icvce": ("emitter", "base", "collector"),
+             "custom": ()}
+VOLTAGES = {"drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases", "collector_bias", "bias_voltage"}
+KINDS_FOR = {"mos": ("transfer", "output", "bvdss", "cv", "custom"),
+             "bipolar": ("gummel", "icvce", "custom")}
 
 
 def negate(value: str) -> str:
@@ -122,18 +140,97 @@ def test_form(kind: str, device_type: str = "nmos", contacts: list[str] | None =
         out.append(field)
     for field in TEST_FORMS[kind]:
         field = dict(field)
+        if kind == "custom" and field["name"] in {"scan_electrode", "bias_electrode"} and names:
+            field["choices"] = [{"value": c, "label": c} for c in ["", *names]]
+            field["free"] = True
+            if field["name"] == "scan_electrode" and not field["default"]:
+                field["default"] = names[0]
         if p_type and kind != "cv" and field["name"] in VOLTAGES:   # C-V sweeps both signs already
             field["default"] = negate(field["default"])
         out.append(field)
-    out.append(_f("prefix", "Output prefix", "Names its curve files; each test of a file needs its own.",
-                  device_deck.DEFAULTS[kind]["prefix"]))
+    default_prefix = "solve" if kind == "custom" else device_deck.DEFAULTS[kind]["prefix"]
+    out.append(_f("prefix", "Output prefix", "Names its output files (.vtu / .dat); each test needs its own.",
+                  default_prefix))
     return {"kind": kind, "title": TITLES[kind], "fields": out}
+
+
+def _signed_step(start_s: str, stop_s: str, step_s: str) -> str:
+    """Return `step_s` signed toward `stop_s - start_s` when numeric, or raw `step_s` for DOE factors."""
+    step_s = step_s.strip()
+    if "{{" in start_s or "{{" in stop_s or "{{" in step_s:
+        return step_s
+    try:
+        a, b, s = float(start_s), float(stop_s), abs(float(step_s))
+    except ValueError as exc:
+        raise ValueError("Enter numeric voltages and a positive step.") from exc
+    if s <= 0:
+        raise ValueError("Step must be positive.")
+    if a == b:
+        return f"{s:g}"
+    val = min(s, abs(b - a))
+    return f"{(-val if b < a else val):g}"
+
+
+def _custom_test_card(values: dict) -> str:
+    prefix = (values.get("prefix") or "solve").strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", prefix):
+        raise ValueError("Use an output prefix starting with a letter or underscore.")
+    mode = (values.get("mode") or "Equilibrium").strip()
+    export_vtu = (values.get("export_vtu") or "Final state").strip()
+    export_dat = (values.get("export_dat") or "Yes").strip()
+    lines = [f"test custom prefix={prefix}"]
+    if mode == "Equilibrium":
+        if export_vtu in {"Final state", "Every step"}:
+            lines.append(f"EXPORT VTKFile={prefix}.vtu")
+    else:
+        scan = (values.get("scan_electrode") or "").strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.:-]*", scan):
+            raise ValueError("Enter the Sweep electrode (a CONTACT ID of this file).")
+        start = (values.get("start") or "0").strip()
+        stop = (values.get("stop") or "").strip()
+        step = (values.get("sweep_step") or "0.1").strip()
+        ramp = (values.get("ramp_step") or "0.1").strip()
+        if not stop:
+            raise ValueError("Enter Stop voltage (V).")
+        if export_vtu == "Every step":
+            lines.append("HOOK Load=vtk")
+        bias_el = (values.get("bias_electrode") or "").strip()
+        bias_v = (values.get("bias_voltage") or "").strip()
+        if bias_el and bias_v:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.:-]*", bias_el):
+                raise ValueError("Enter a valid Fixed bias electrode name.")
+            rstep = _signed_step("0", bias_v, ramp)
+            dat = f" out.prefix={prefix}_bias" if export_dat == "Yes" else ""
+            lines.append(f"SOLVE Type=DCSWEEP VScan={bias_el} VStart=0 VStep={rstep} VStop={bias_v}{dat}")
+        elif bias_v and not bias_el:
+            raise ValueError("Enter the Fixed bias electrode for the fixed bias voltage.")
+        # Ramp to non-zero start voltage if needed
+        need_start_ramp = "{{" in start
+        if not need_start_ramp:
+            try:
+                need_start_ramp = float(start) != 0.0
+            except ValueError:
+                raise ValueError("Start voltage must be numeric (or a {{factor}}).") from None
+        if need_start_ramp:
+            rstep = _signed_step("0", start, ramp)
+            dat = f" out.prefix={prefix}_start" if export_dat == "Yes" else ""
+            lines.append(f"SOLVE Type=DCSWEEP VScan={scan} VStart=0 VStep={rstep} VStop={start}{dat}")
+        sstep = _signed_step(start, stop, step)
+        dat = f" out.prefix={prefix}" if export_dat == "Yes" else ""
+        lines.append(f"SOLVE Type=DCSWEEP VScan={scan} VStart={start} VStep={sstep} VStop={stop}{dat}")
+        if export_vtu == "Final state":
+            lines.append(f"EXPORT VTKFile={prefix}.vtu")
+    word, params = device_deck.tokens(lines[0])
+    device_deck.test(params, 1)
+    return "\n".join(lines)
 
 
 def test_card(kind: str, values: dict) -> str:
     """The `test` card of a form's values, checked by the parser."""
     if kind not in TEST_FORMS:
         raise ValueError(f"Unknown test {kind!r}.")
+    if kind == "custom":
+        return _custom_test_card(values)
     merged = {**device_deck.DEFAULTS[kind], **{k: str(v) for k, v in values.items() if v is not None}}
     card = device_deck.test_card(SHORT[kind], merged)
     for key in device_deck.REQUIRED[kind]:

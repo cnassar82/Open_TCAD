@@ -1476,6 +1476,51 @@ def test_electrical_tests_export_vtu_by_default():
         assert len(exports) == 1 and (exports[0] < last_solve) == before_last
 
 
+def test_generic_solve_form_and_card():
+    import device_deck
+    import genius_specs
+
+    assert "custom" in genius_specs.KINDS_FOR["mos"]
+    assert "custom" in genius_specs.KINDS_FOR["bipolar"]
+    form = genius_specs.test_form("custom", "pmos", ["drain", "gate", "source"])
+    by_name = {f["name"]: f for f in form["fields"]}
+    assert by_name["stop"]["default"] == "-1.0"
+    assert by_name["scan_electrode"]["default"] == "drain"
+
+    # Equilibrium -> .vtu
+    eq = genius_specs.test_card("custom", {"mode": "Equilibrium", "export_vtu": "Final state", "prefix": "eq"})
+    assert eq == "test custom prefix=eq\nEXPORT VTKFile=eq.vtu"
+    parsed = device_deck.parse("CONTACT Type=OhmicContact ID=drain\n" + eq)
+    assert len(parsed.tests) == 1 and parsed.tests[0]["kind"] == device_deck.CUSTOM
+    assert parsed.tests[0]["cards"] == ["EXPORT VTKFile=eq.vtu"]
+
+    # DC sweep with fixed bias -> .dat + .vtu
+    dc = genius_specs.test_card("custom", {
+        "mode": "DC sweep", "scan_electrode": "drain", "start": "0", "stop": "1.8", "sweep_step": "0.1",
+        "bias_electrode": "gate", "bias_voltage": "1.2", "ramp_step": "0.2",
+        "export_vtu": "Final state", "export_dat": "Yes", "prefix": "on_state",
+    })
+    assert dc.splitlines() == [
+        "test custom prefix=on_state",
+        "SOLVE Type=DCSWEEP VScan=gate VStart=0 VStep=0.2 VStop=1.2 out.prefix=on_state_bias",
+        "SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=0.1 VStop=1.8 out.prefix=on_state",
+        "EXPORT VTKFile=on_state.vtu",
+    ]
+    parsed_dc = device_deck.parse("CONTACT Type=OhmicContact ID=drain\nCONTACT Type=GateContact ID=gate WorkFunction=4.17\n" + dc)
+    assert len(parsed_dc.tests) == 1 and len(parsed_dc.tests[0]["cards"]) == 3
+
+    # DC sweep with VTU every step, no .dat
+    ev = genius_specs.test_card("custom", {
+        "mode": "DC sweep", "scan_electrode": "anode", "start": "0", "stop": "-5", "sweep_step": "0.5",
+        "export_vtu": "Every step", "export_dat": "No", "prefix": "rev",
+    })
+    assert ev.splitlines() == [
+        "test custom prefix=rev",
+        "HOOK Load=vtk",
+        "SOLVE Type=DCSWEEP VScan=anode VStart=0 VStep=-0.5 VStop=-5",
+    ]
+
+
 def main():
     tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]
     for name, fn in tests:
