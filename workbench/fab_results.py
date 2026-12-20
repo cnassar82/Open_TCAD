@@ -232,3 +232,113 @@ def table(deck: Path, text: str, tree: dict) -> dict:
     applicable = {c for row in rows for c in (*row["values"], *row["notes"])}
     columns = [c for c in columns if c["group"] != "Deck checks" or c["id"] in applicable]
     return {"columns": columns, "rows": rows}
+
+
+def build_report(deck: Path, text: str, tree: dict) -> dict:
+    """Build the self-contained HTML report from whatever wafer-fab nodes have finished so far.
+
+    Unfinished cells / missing checkpoints render as placeholders rather than failing, so the report
+    can be viewed at any point during or after a run. Writes `runs/fab/report.html` and returns
+    `{path, html, warnings, completed_nodes, total_nodes}`.
+    """
+    from deck_report import render_report
+    from project_report import ProjectReportRenderer
+
+    deck = Path(deck).resolve()
+    deck_dir = deck.parent
+    root = fab_run.fab_root(deck)
+
+    by_wafer: dict[int, list[dict]] = {}
+    for node in tree.get("nodes", []):
+        for number in node["wafers"]:
+            by_wafer.setdefault(number, []).append(node)
+
+    # One case per device (the first wafer of that device, or "" for a single-device deck)
+    device_folders: dict[str, tuple[list[Path], dict]] = {}
+    done_nodes = 0
+    total_nodes = 0
+    seen_keys: set[str] = set()
+    for wafer in tree.get("wafers", []):
+        number, choice = wafer["number"], wafer["choice"]
+        nodes = sorted(by_wafer.get(number, []), key=lambda n: n["row"], reverse=True)
+        folders: list[Path] = []
+        for node in nodes:
+            if node["key"] not in seen_keys:
+                seen_keys.add(node["key"])
+                if not node.get("passthrough"):
+                    total_nodes += 1
+                    if fab_run.cached_status(root, node["key"]) == "ok":
+                        done_nodes += 1
+            folder = _node_dir(root, node)
+            if folder is not None:
+                folders.append(folder)
+        device = str(choice.get("device") or "")
+        # Prefer the wafer of each device that has the most finished nodes
+        prev = device_folders.get(device)
+        if prev is None or len(folders) > len(prev[0]):
+            device_folders[device] = (folders, dict(choice))
+
+    layout = tree.get("layout")
+    electrical_meta = {}
+    if layout:
+        for device in device_folders:
+            if not device:
+                continue
+            try:
+                gfile = fab_electrical.genius_file(deck, Path(layout), device)
+            except ValueError:
+                gfile = None
+            if gfile and gfile.is_file():
+                electrical_meta[device] = {
+                    "file": str(gfile),
+                    "text": gfile.read_text(encoding="utf-8", errors="replace"),
+                }
+    project = {
+        "process": text,
+        "process_file": deck.name,
+        "source_dir": str(deck_dir),
+        "layout": layout,
+        "electrical": electrical_meta or None,
+    }
+
+    cases = {dev: (folders[0], vals) for dev, (folders, vals) in device_folders.items() if folders}
+
+    class FabReportRenderer(ProjectReportRenderer):
+        def __init__(self):
+            super().__init__(cases, deck_dir, layout=layout, project=project, allow_empty=True)
+            self._device_folders = {dev: folders for dev, (folders, _) in device_folders.items()}
+            self._active_folders = self._device_folders.get(self.default, []) if self.default is not None else []
+
+        def select_device(self, device):
+            super().select_device(device)
+            self._active_folders = self._device_folders.get(device, [])
+
+        def file(self, name, *, authored=False):
+            if authored:
+                return super().file(name, authored=True)
+            if not self._active_folders:
+                raise FileNotFoundError(f"{name}: not produced yet")
+            return _finder(self._active_folders)(name)
+
+        find_artifact = file
+
+    renderer = FabReportRenderer()
+    title = f"{deck.stem} · Wafer Fab report"
+    metadata = [
+        ("Deck", deck.name),
+        ("Completed nodes", f"{done_nodes} / {total_nodes}"),
+        ("Devices", ", ".join(d for d in device_folders if d) or "1"),
+    ]
+    out = root / "report.html"
+    root.mkdir(parents=True, exist_ok=True)
+    html, warnings = render_report(text, title=title, metadata=metadata, renderer=renderer)
+    tmp = out.with_suffix(".html.tmp")
+    tmp.write_text(html, encoding="utf-8")
+    tmp.replace(out)
+    return {
+        "path": str(out),
+        "html": html,
+        "warnings": warnings,
+        "completed_nodes": done_nodes,
+        "total_nodes": total_nodes,
+    }

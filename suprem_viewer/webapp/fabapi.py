@@ -160,6 +160,17 @@ class FabAPI:
         design = fab_doe.Design.from_json(b.get("design") or {})
         return fab_results.table(deck, text, self._tree(deck, text, design))
 
+    def h_fab_report(self, q, b):
+        """Build the self-contained HTML report from whatever wafer nodes have finished so far."""
+        fab_doe, _ = _modules()
+        import fab_results     # noqa: E402
+        deck = _deck(b.get("path"))
+        saved = deck.read_text(encoding="utf-8", errors="replace")
+        notes = b.get("text") if isinstance(b.get("text"), str) else saved
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        tree = self._tree(deck, saved, design)
+        return fab_results.build_report(deck, notes, tree)
+
     def h_fab_design_save(self, q, b):
         """Save the design beside the deck (<deck stem>.fab.json) and return the deck's tree."""
         fab_doe, _ = _modules()

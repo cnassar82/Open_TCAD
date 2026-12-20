@@ -651,6 +651,7 @@ function renderResults() {
         }).then(() => loadResults()),
       }), { title: "Add a thickness, junction depth, sheet resistance, or doping extraction to the deck and DOE table" }),
       button("⟳ Refresh", () => loadResults(), { title: "Measure again (after a run)" }),
+      button("📄 HTML Report", () => openReport(), { title: "Build and open the HTML report from completed cells/wafers" }),
       button("Download CSV", () => {
         const lines = [r.columns.map((c) => c.label + (c.unit ? ` (${c.unit})` : "")),
           ...r.rows.map((row) => r.columns.map((c) => row.values[c.id] ?? ""))];
@@ -805,6 +806,37 @@ async function startRun(mode, extra = {}) {
   }
 }
 $("run-all").addEventListener("click", () => startRun("all"));
+async function openReport() {
+  if (!state.path) return;
+  const btn = $("build-report");
+  if (btn) btn.disabled = true;
+  // Open the tab synchronously inside the click gesture so popup blockers allow it
+  const win = window.open("", "_blank");
+  if (win) {
+    win.document.open();
+    win.document.write("<!doctype html><title>Building report…</title><body style='font-family:system-ui,sans-serif;padding:2rem;color:#444'>Building HTML report…</body>");
+    win.document.close();
+  }
+  try {
+    const r = await api.post("fab/report", { path: state.path, design: state.design, text: state.text });
+    if (win && !win.closed) {
+      win.document.open();
+      win.document.write(r.html);
+      win.document.close();
+    } else {
+      const name = basename(state.path).replace(/\.[^.]+$/, "");
+      download(`${name}-report.html`, new Blob([r.html], { type: "text/html" }));
+    }
+    const warn = r.warnings?.length ? ` · ${r.warnings.length} note${r.warnings.length === 1 ? "" : "s"}` : "";
+    toast(`Report built (${r.completed_nodes}/${r.total_nodes} nodes finished${warn}) · saved to runs/fab/report.html`, "info", 7000);
+  } catch (e) {
+    if (win && !win.closed) win.close();
+    toast(e.message, "error", 8000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+$("build-report").addEventListener("click", openReport);
 $("clear-runs").addEventListener("click", async () => {
   if (!state.path) return;
   try {

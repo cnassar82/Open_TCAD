@@ -1521,6 +1521,58 @@ def test_generic_solve_form_and_card():
     ]
 
 
+def test_fab_html_report_partial_and_empty():
+    import fab_results
+    import fab_run
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp_path = Path(td)
+        deck = tmp_path / "process.in"
+        text = (
+            "#| # Partial Report Test\n"
+            "#| @structure diode.vtu field=Material\n"
+            "#| @structure final.str field=NetDoping\n"
+            "mode two.dim\n"
+            "line x loc=0 spac=0.1\n"
+            "line x loc=1 spac=0.1\n"
+            "line y loc=0 spac=0.1\n"
+            "line y loc=1 spac=0.1\n"
+            "initialize orient=100 boron conc=1e15\n"
+            "# ---- Gate\n"
+            "deposit oxide thick=0.02\n"
+            "structure outfile=gate.str\n"
+            "# ---- Anneal\n"
+            "diffuse time=10 temp=900\n"
+            "structure outfile=final.str\n"
+        )
+        deck.write_text(text, encoding="utf-8")
+        t = fab_doe.build_tree(deck, text, fab_doe.Design())
+
+        # 1. Zero completed cells: still builds a valid HTML report with placeholders
+        r0 = fab_results.build_report(deck, text, t)
+        assert r0["completed_nodes"] == 0 and r0["total_nodes"] >= 2
+        assert Path(r0["path"]).is_file()
+        assert "Partial Report Test" in r0["html"]
+
+        # 2. Partial run: mark only the first cell as completed with a real structure file
+        sample_vtu = ROOT / "Genius-TCAD-Open/examples/PN_Diode/2D/diode2d_iv7.vtu"
+        sample_str = ROOT / "gate.str"
+        if sample_vtu.is_file() and sample_str.is_file():
+            first_node = min(t["nodes"], key=lambda n: n["row"])
+            root = fab_run.fab_root(deck)
+            seg = root / "seg-001"
+            case = seg / "case-001"
+            case.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(sample_vtu, case / "diode.vtu")
+            node_data = {"key": first_node["key"], "status": "ok", "segment": str(seg), "case": "case-001"}
+            fab_run.write_node(root, first_node["key"], node_data, checkpoint=sample_str)
+            r1 = fab_results.build_report(deck, text, t)
+            assert r1["completed_nodes"] == 1
+            assert "data:image/png;base64," in r1["html"]   # diode.vtu rendered as figure
+            assert "final.str" in r1["html"]                 # unrun final.str shown as placeholder
+
+
 def main():
     tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]
     for name, fn in tests:
