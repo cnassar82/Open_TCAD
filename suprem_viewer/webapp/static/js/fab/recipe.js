@@ -54,11 +54,33 @@ export const ADD_CHOICES = [
 export function addMenu(anchor, onPick) {
   document.querySelector(".add-menu")?.remove();
   const r = anchor.getBoundingClientRect();
-  const menu = h("div", { class: "add-menu", style: { left: `${Math.min(r.left, innerWidth - 260)}px`, top: `${r.bottom + 4}px` } },
-    ADD_CHOICES.map(([op, label]) => h("button", { onclick: () => { menu.remove(); onPick(op); } }, label)));
+  const close = () => {
+    menu.remove();
+    document.removeEventListener("mousedown", away, true);
+    document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("resize", close);
+  };
+  const away = (e) => { if (!menu.contains(e.target)) close(); };
+  const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  const menu = h("div", { class: "add-menu" },
+    ADD_CHOICES.map(([op, label]) => h("button", { onclick: () => { close(); onPick(op); } }, label)));
   document.body.append(menu);
-  const away = (e) => { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("mousedown", away, true); } };
-  setTimeout(() => document.addEventListener("mousedown", away, true), 0);
+  const mr = menu.getBoundingClientRect();
+  const pad = 8;
+  const left = Math.max(pad, Math.min(r.left, innerWidth - mr.width - pad));
+  const below = innerHeight - r.bottom - pad;
+  const above = r.top - pad;
+  let top;
+  if (mr.height + 4 <= below) top = r.bottom + 4;
+  else if (mr.height + 4 <= above) top = r.top - mr.height - 4;
+  else top = Math.max(pad, innerHeight - mr.height - pad);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  setTimeout(() => {
+    document.addEventListener("mousedown", away, true);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close);
+  }, 0);
 }
 
 export function renderRecipe(root, tree, { selectedCell, open, onToggle, onSelect, onRun, editing, editorHost, edit, onElectrical, onElectricalOn }) {
