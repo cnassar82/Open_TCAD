@@ -325,9 +325,9 @@ def build_report(deck: Path, text: str, tree: dict) -> dict:
     renderer = FabReportRenderer()
     title = f"{deck.stem} · Wafer Fab report"
     metadata = [
-        ("Deck", deck.name),
-        ("Completed nodes", f"{done_nodes} / {total_nodes}"),
-        ("Devices", ", ".join(d for d in device_folders if d) or "1"),
+        f"Deck: {deck.name}",
+        f"Completed nodes: {done_nodes} / {total_nodes}",
+        f"Devices: {', '.join(d for d in device_folders if d) or '1'}",
     ]
     out = root / "report.html"
     root.mkdir(parents=True, exist_ok=True)

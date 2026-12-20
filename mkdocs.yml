@@ -34,6 +34,7 @@ nav:
   - Mask-Driven Decks: mask-decks.md
   - Device Simulation: device-simulation.md
   - Example Flows: examples.md
+  - GUI Walkthrough (UCB161 NMOS): ucb161-gui-walkthrough.md
   - Model Validation: validation.md
   - Troubleshooting & Limitations: troubleshooting.md
   - Reference:

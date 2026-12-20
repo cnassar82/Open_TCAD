@@ -44,6 +44,8 @@ To change an electrical test, open the device's file (for example `genius/nmos.i
 
 ## 4. UCB CMOS 161 (0.35 µm Measured CMOS Benchmark)
 
+- **Step-by-step GUI Walkthrough:** [Building UCB CMOS161 (NMOS $L = 0.4\,\mu\text{m}$) from Scratch in `tcad-fab`](ucb161-gui-walkthrough.md)
+
 - **Deck:** `decks/ucbcmos161/process.in`; **Genius files:** `genius/<device>.inp` for each transistor (contact resistance, the body-effect potential `phi_b` and the VT criterion differ) and `genius/nmos_cap.inp` (C–V); the `*_sd` monitors are process-only
 - **Source:** `process_flows/UCB/cmos161/baselinerptIV.pdf` (UCB/ERL M05/15, Appendix B run sheet & Appendix C masks)
 - **Devices:** NMOS and PMOS transistors at $L = 0.4, 1.0, 2.0\,\mu\text{m}$, the MOS gate capacitor (`nmos_cap`), and S/D monitor columns (`nmos_sd`, `pmos_sd`)
