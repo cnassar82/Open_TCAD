@@ -19,4 +19,8 @@ site/
 decks/*/results/
 decks/*/variants/
 suprem4/build/
-Genius-TCAD-Open/build/
+Genius-TCAD-Open/build/default/
+Genius-TCAD-Open/build/install/
+Genius-TCAD-Open/build/__pycache__/
+Genius-TCAD-Open/.waf3-*/
+Genius-TCAD-Open/.lock-waf*
