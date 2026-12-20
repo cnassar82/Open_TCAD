@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Launch Open TCAD Workbench via Docker Desktop on macOS (browser UI on http://localhost:6080)
+# Launch Open TCAD Wafer Fab via Docker Desktop on macOS (browser UI on http://localhost:8765).
+# Pass "workbench" as an argument to launch the legacy Tk Workbench via noVNC (:6080).
 set -euo pipefail
 
-IMAGE="${OPEN_TCAD_IMAGE:-ghcr.io/cnassar82/open-tcad:latest}"
+IMAGE="${OPEN_TCAD_IMAGE:-ghcr.io/cnassar82/open_tcad:latest}"
 PROJECTS="${TCAD_PROJECTS:-$HOME/tcad_projects}"
+PORT="${OPEN_TCAD_WEBGL_PORT:-8765}"
 mkdir -p "$PROJECTS"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -11,9 +13,46 @@ if ! command -v docker >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Starting Open TCAD Workbench container ($IMAGE)..."
-echo "Projects folder: $PROJECTS"
-echo "Interactive 2.5D WebGL viewer (when launched): http://localhost:8765/"
-(sleep 4 && open "http://localhost:6080/vnc.html?autoconnect=1&resize=scale") &
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker does not appear to be running. Start Docker Desktop and try again."
+    exit 1
+fi
 
-exec docker run --rm -p 6080:6080 -p 8765:8765 -v "$PROJECTS:/work" "$IMAGE"
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "Pulling $IMAGE (first run only, this may take a few minutes)..."
+    docker pull "$IMAGE"
+fi
+
+TOKEN="${OPEN_TCAD_VIEWER_TOKEN:-$(openssl rand -hex 16)}"
+
+case "${1:-}" in
+    workbench|tcad-workbench)
+        CHECK_URL="http://localhost:6080/vnc.html"
+        OPEN_URL="http://localhost:6080/vnc.html?autoconnect=1&resize=scale"
+        ;;
+    *)
+        CHECK_URL="http://localhost:${PORT}/fab.html"
+        OPEN_URL="http://localhost:${PORT}/fab.html#t=${TOKEN}"
+        ;;
+esac
+
+echo "Starting Open TCAD container ($IMAGE)..."
+echo "Projects folder: $PROJECTS"
+echo "Waiting for $CHECK_URL to be ready..."
+
+(
+    for _ in $(seq 1 120); do
+        if curl -fsS -o /dev/null --max-time 2 "$CHECK_URL" 2>/dev/null; then
+            open "$OPEN_URL"
+            exit 0
+        fi
+        sleep 0.5
+    done
+) &
+
+exec docker run --rm \
+    -p "${PORT}:${PORT}" -p 6080:6080 \
+    -e "OPEN_TCAD_WEBGL_PORT=${PORT}" \
+    -e "OPEN_TCAD_VIEWER_TOKEN=${TOKEN}" \
+    -v "$PROJECTS:/work" \
+    "$IMAGE" "$@"

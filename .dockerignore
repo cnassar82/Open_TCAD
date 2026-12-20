@@ -1,0 +1,22 @@
+# Exclude VCS, local caches, build artifacts, and large non-build assets from Docker context.
+.git
+.github
+.claude
+.pytest_cache
+__pycache__/
+*.pyc
+*.pyo
+**/node_modules/
+ParaView-*
+*.tar.gz
+*.str
+*.log
+tmp/
+output/
+literature/
+pages/
+site/
+decks/*/results/
+decks/*/variants/
+suprem4/build/
+Genius-TCAD-Open/build/

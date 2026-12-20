@@ -1,22 +1,26 @@
-# Open TCAD (v0.2) container image
+# Open TCAD (v0.4) container image
 #
 # Multi-stage Ubuntu 24.04 build:
 #   - builder: compiles SUPREM-IV (with geometry core, AMD, UMFPACK, OpenBLAS) and Genius
 #              (PETSc, OpenMPI, CGNS, native .vtu writer) into /opt/open-tcad
-#   - runtime: lean runtime image serving the Workbench via browser (noVNC :6080)
-#              or X11 forwarding on Linux.
+#   - runtime: lean runtime image serving Open TCAD Wafer Fab (tcad-fab, browser GUI on :8765)
+#              by default, plus the legacy Tk Workbench via noVNC (:6080) or X11 forwarding.
 #
 # Build:
 #   docker build -t open-tcad:latest .
 #
-# Run (browser, no X server needed — Windows, macOS, Linux):
-#   docker run --rm -p 6080:6080 -p 8765:8765 -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
-#   # then open http://localhost:6080/vnc.html?autoconnect=1&resize=scale
-#   # (Interactive 2.5D WebGL viewer runs on http://localhost:8765/)
+# Run Open TCAD Wafer Fab (default — native browser GUI, no VNC needed):
+#   docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
+#   # then open the http://localhost:8765/fab.html#t=... URL printed in the terminal
 #
-# Run (native X11 on Linux):
+# Run legacy Tk Workbench in browser (noVNC):
+#   docker run --rm -p 6080:6080 -p 8765:8765 -v "$HOME/tcad_projects:/work" \
+#              ghcr.io/cnassar82/open_tcad:latest workbench
+#   # then open http://localhost:6080/vnc.html?autoconnect=1&resize=scale
+#
+# Run legacy Tk Workbench with native X11 on Linux:
 #   docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-#              -v "$PWD:/work" open-tcad:0.1
+#              -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 
 FROM ubuntu:24.04 AS builder
 

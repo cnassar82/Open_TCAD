@@ -7,9 +7,10 @@ import * as api from "../api.js";
 
 const POLL_MS = 3000;
 
-export function watchAllRuns({ badge, select, currentPath, openDeck }) {
+export function watchAllRuns({ badge, select, currentPath, openDeck, onSettings }) {
   let runs = [];
   let slots = null;
+  let geniusCores = null;
   let active = null;                 // paths running at the last poll (null: not polled yet)
   let menu = null;
 
@@ -43,6 +44,21 @@ export function watchAllRuns({ badge, select, currentPath, openDeck }) {
         poll();
       } catch (e) { toast(e.message, "error"); }
     });
+    const cores = h("input", {
+      type: "number", min: "1", max: String(geniusCores?.max ?? 64),
+      value: String(geniusCores?.cores ?? ""), class: "runs-limit",
+      disabled: Boolean(geniusCores?.env),
+      title: geniusCores?.env
+        ? "Overridden by TCAD_GENIUS_CORES environment variable"
+        : "MPI processes per Genius run (saved in Open TCAD settings)",
+    });
+    cores.addEventListener("change", async () => {
+      try {
+        const r = await api.post("fab/genius-cores", { cores: Math.round(Number(cores.value)) });
+        toast(`Genius will use ${r.cores} CPU core${r.cores === 1 ? "" : "s"} (MPI) per run`);
+        poll();
+      } catch (e) { toast(e.message, "error"); }
+    });
     menu.replaceChildren(
       ...(now.length ? now.map((r) => h("div", { class: "runs-row" + (r.path === currentPath() ? " here" : "") },
         h("div", { class: "runs-text", title: r.path }, h("b", {}, r.name), h("span", { class: "muted small" }, counts(r) + " segments")),
@@ -52,7 +68,9 @@ export function watchAllRuns({ badge, select, currentPath, openDeck }) {
         } }, "■ Stop")))
         : [h("div", { class: "muted pad" }, "No wafers are running.")]),
       h("div", { class: "runs-foot" }, h("label", {}, "SUPREM-IV runs at once, all decks: "), limit,
-        h("span", { class: "muted small" }, slots ? ` ${slots.used} in use` : "")));
+        h("span", { class: "muted small" }, slots ? ` ${slots.used} in use` : "")),
+      h("div", { class: "runs-foot" }, h("label", {}, "Genius CPU cores (MPI per run): "), cores,
+        h("span", { class: "muted small" }, geniusCores?.env ? " (env)" : geniusCores ? ` max ${geniusCores.max}` : "")));
   }
 
   function close() {
@@ -80,6 +98,11 @@ export function watchAllRuns({ badge, select, currentPath, openDeck }) {
     try { r = await api.get("fab/runs"); } catch { return; }
     runs = r.runs;
     slots = r.slots;
+    if (r.genius_cores) {
+      const prev = JSON.stringify(geniusCores);
+      geniusCores = r.genius_cores;
+      if (JSON.stringify(geniusCores) !== prev) onSettings?.({ geniusCores });
+    }
     const now = new Set(runs.filter((x) => x.active).map((x) => x.path));
     if (active) {
       for (const path of active) {

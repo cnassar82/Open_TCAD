@@ -77,7 +77,8 @@ def main():
     cards = measurement_cards(TRANSFER, plain).splitlines()[1:]
     assert cards == ['SOLVE Type=Equilibrium',
                      'SOLVE Type=DCSWEEP VScan=d VStart=0 VStep=0.05 VStop=0.05 out.prefix=p_prebias',
-                     'SOLVE Type=DCSWEEP VScan=g VStart=0 VStep=0.1 VStop=1 out.prefix=p'], cards
+                     'SOLVE Type=DCSWEEP VScan=g VStart=0 VStep=0.1 VStop=1 out.prefix=p',
+                     'EXPORT VTKFile=p_final.vtu'], cards
     for bad, message in (({'body_biases': '0, -1'}, 'body electrode'),
                          ({'body': 'g', 'body_biases': '0'}, 'distinct'),
                          ({'drain_bias_high': '-1'}, 'sign')):

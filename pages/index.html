@@ -595,7 +595,7 @@ cd Open_TCAD
 irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/main/packaging/windows/install-wsl2.ps1 | iex
 
 # Docker (Linux, Windows, macOS — pre-built image from GHCR)
-docker pull ghcr.io/cnassar82/open-tcad:latest</pre>
+docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest</pre>
     <p>See the <a href="manual/installation/">installation guide</a> for Docker and WSL2 launchers, then
       <a href="manual/getting-started/">Getting started</a> and the <a href="manual/examples/">example flows</a>.</p>
   </div>

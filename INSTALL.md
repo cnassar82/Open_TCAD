@@ -1,6 +1,6 @@
 # Installing Open TCAD
 
-Open TCAD is built around the **Open TCAD Workbench** (`tcad-workbench`), a desktop GUI that drives the SUPREM-IV process simulator and the Genius device simulator. Choose one of the three installation paths below.
+Open TCAD's primary GUI is **Open TCAD Wafer Fab** (`tcad-fab`), a browser-based interface that drives the SUPREM-IV process simulator and the Genius device simulator. The legacy Tk **Open TCAD Workbench** (`tcad-workbench`) is also still included. Choose one of the three installation paths below.
 
 ---
 
@@ -9,24 +9,38 @@ Open TCAD is built around the **Open TCAD Workbench** (`tcad-workbench`), a desk
 Pull and run the pre-built image from GitHub Container Registry (no compilation required):
 
 ```bash
-docker run --rm -p 6080:6080 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open-tcad:latest
+docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 ```
 
-On Windows you can double-click `packaging/windows/run-docker.bat` (or on macOS `packaging/macos/run-docker.command`), or open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser, then choose **Examples** in the workbench menu to open one of the six shipped technology flows.
+Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal.
+
+For one-click launch (pulls the image if needed, waits until Wafer Fab is ready, and opens your browser automatically):
+
+- **Windows:** double-click `packaging/windows/run-docker.bat`
+- **macOS:** double-click `packaging/macos/run-docker.command`
+- **Linux:** run `./packaging/linux/run-docker.sh`
+- **Docker Compose (any OS, from a repo checkout):** run `docker compose up` (or `docker compose --profile workbench up` for the legacy Tk Workbench)
 
 To build locally instead of pulling the pre-built image:
 
 ```bash
 docker build -t open-tcad:latest .
-docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:latest
+docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" open-tcad:latest
 ```
 
-On Linux, you can also forward your native X11 display instead of using noVNC:
+To run the legacy Tk Workbench instead (via noVNC in your browser at `http://localhost:6080/vnc.html?autoconnect=1&resize=scale`):
+
+```bash
+docker run --rm -p 6080:6080 -p 8765:8765 -v "$HOME/tcad_projects:/work" \
+    ghcr.io/cnassar82/open_tcad:latest workbench
+```
+
+On Linux, you can also forward your native X11 display to the legacy Tk Workbench:
 
 ```bash
 xhost +local:docker
 docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-    -v "$PWD:/work" ghcr.io/cnassar82/open-tcad:latest
+    -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 ```
 
 ---

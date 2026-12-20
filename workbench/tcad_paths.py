@@ -157,6 +157,15 @@ def genius_cores() -> int:
     return max(1, min(cores, os.cpu_count() or 1))
 
 
+def set_genius_cores(value: int) -> int:
+    """Persist the number of CPU cores (MPI processes) each Genius run uses."""
+    limit = os.cpu_count() or 1
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= limit:
+        raise ValueError(f"Genius CPU cores must be a whole number from 1 to {limit}.")
+    save_settings({**load_settings(), "genius_cores": value})
+    return value
+
+
 def genius_launcher(cores: int) -> list[str]:
     """The command prefix that starts one Genius run on `cores` MPI processes ([] for one process).
 

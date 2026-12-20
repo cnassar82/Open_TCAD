@@ -33,6 +33,7 @@ const state = {
   editing: null,       // id of the cell whose cards are in the editor
   view: "cells",       // or "deck": the whole file in one editor
   marked: new Set(),   // ids of the nodes picked for comparison
+  geniusCores: null,   // { cores, max, env } from fab/runs
 };
 const deckDirty = () => state.path && state.text !== state.savedText;
 let cellEditor = null, editorHost = null, deckEditor = null, vocabulary = null;
@@ -405,11 +406,33 @@ function doePanel() {
     workers.value = d.workers;
     changed();
   });
+  const geniusCoresInput = h("input", {
+    type: "number", min: 1, max: state.geniusCores?.max || 64, step: 1,
+    class: "num", style: { width: "70px" },
+    disabled: Boolean(state.geniusCores?.env),
+    title: state.geniusCores?.env
+      ? "Overridden by TCAD_GENIUS_CORES environment variable"
+      : "MPI processes per Genius run (global setting saved in ~/.config/open-tcad/settings.json)",
+  });
+  geniusCoresInput.value = state.geniusCores ? String(state.geniusCores.cores) : "";
+  geniusCoresInput.addEventListener("change", async () => {
+    const max = state.geniusCores?.max || 64;
+    const n = Math.round(Number(geniusCoresInput.value));
+    const val = Number.isFinite(n) ? Math.min(max, Math.max(1, n)) : 1;
+    geniusCoresInput.value = String(val);
+    try {
+      const r = await api.post("fab/genius-cores", { cores: val });
+      state.geniusCores = r;
+      toast(`Genius will use ${r.cores} CPU core${r.cores === 1 ? "" : "s"} (MPI) per run`);
+      allRuns?.refresh();
+    } catch (e) { toast(e.message, "error"); }
+  });
   const electrical = toggle(d.electrical === false ? "off: wafers end after the process" : "on: run after the process",
     d.electrical !== false, (on) => { d.electrical = on; changed(); },
     "Run each device's Genius tests on every wafer after the process (the ⚡ row)");
   out.push(section("Design", [
     row("Workers", workers),
+    row("Genius cores", geniusCoresInput),
     t.masked ? row("Electrical tests", electrical) : null,
     note(`Saved beside the deck as ${basename(t.design_file || "")}. The deck file is not changed.`),
     buttons(button("Save design", saveDesign, { primary: true }),
@@ -1030,4 +1053,13 @@ renderInspector();
 const initial = new URL(location.href).searchParams.get("deck") || localStorage.getItem("fab.deck");
 let allRuns = null;   // set below; loadDecks reads it only after its fetch
 loadDecks().then(() => { if (initial) openDeck(initial); else status("Choose a process deck."); });
-allRuns = watchAllRuns({ badge: $("runs-badge"), select: $("deck-select"), currentPath: () => state.path, openDeck });
+allRuns = watchAllRuns({
+  badge: $("runs-badge"),
+  select: $("deck-select"),
+  currentPath: () => state.path,
+  openDeck,
+  onSettings: ({ geniusCores }) => {
+    state.geniusCores = geniusCores;
+    if (state.tab === "doe") renderInspector();
+  },
+});

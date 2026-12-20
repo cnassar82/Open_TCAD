@@ -1,0 +1,34 @@
+# Open TCAD Docker Compose file
+#
+# Start Open TCAD Wafer Fab (browser GUI on http://localhost:8765):
+#   docker compose up
+#
+# Start the legacy Tk Workbench via noVNC (http://localhost:6080/vnc.html?autoconnect=1&resize=scale):
+#   docker compose --profile workbench up
+#
+# Override image tag or projects folder with environment variables:
+#   OPEN_TCAD_IMAGE=ghcr.io/cnassar82/open_tcad:release-v0.4 TCAD_PROJECTS="$HOME/tcad_projects" docker compose up
+
+services:
+  open-tcad:
+    image: ${OPEN_TCAD_IMAGE:-ghcr.io/cnassar82/open_tcad:latest}
+    ports:
+      - "${OPEN_TCAD_WEBGL_PORT:-8765}:8765"
+    environment:
+      OPEN_TCAD_WEBGL_PORT: "8765"
+      OPEN_TCAD_VIEWER_TOKEN: "${OPEN_TCAD_VIEWER_TOKEN:-}"
+    volumes:
+      - "${TCAD_PROJECTS:-./tcad_projects}:/work"
+
+  workbench:
+    image: ${OPEN_TCAD_IMAGE:-ghcr.io/cnassar82/open_tcad:latest}
+    profiles: ["workbench"]
+    command: ["workbench"]
+    ports:
+      - "6080:6080"
+      - "${OPEN_TCAD_WEBGL_PORT:-8765}:8765"
+    environment:
+      OPEN_TCAD_WEBGL_PORT: "8765"
+      OPEN_TCAD_VIEWER_TOKEN: "${OPEN_TCAD_VIEWER_TOKEN:-}"
+    volumes:
+      - "${TCAD_PROJECTS:-./tcad_projects}:/work"

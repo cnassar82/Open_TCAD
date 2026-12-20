@@ -22,11 +22,10 @@ Design a CMOS process once from a GDS layout and a single mask-driven process de
 ### Option A — Docker (any OS, runs in your browser)
 
 ```bash
-docker build -t open-tcad:0.1 .
-docker run --rm -p 6080:6080 -v "$PWD:/work" open-tcad:0.1
+docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 ```
 
-Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser.
+Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal to use **Open TCAD Wafer Fab** directly in your browser. For one-click launch (auto-pulls and opens your browser when ready), use the OS launcher scripts (`packaging/windows/run-docker.bat`, `packaging/macos/run-docker.command`, `packaging/linux/run-docker.sh`) or run `docker compose up` from a checkout. To launch the legacy Tk workbench via noVNC instead, pass `-p 6080:6080` and append `workbench`.
 
 ### Option B — Native Linux install (Ubuntu 24.04/26.04, Debian 12+, Fedora 41+)
 

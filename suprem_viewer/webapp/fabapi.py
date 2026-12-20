@@ -724,12 +724,30 @@ class FabAPI:
                          "active": summary["active"], "segments": summary["segments"],
                          "started": summary["started"], "finished": summary["finished"],
                          "message": summary["message"], "errors": len(summary["errors"])})
-        return {"runs": runs, "slots": {"limit": tcad_paths.fab_slots(), "used": runner.slots.used}}
+        return {
+            "runs": runs,
+            "slots": {"limit": tcad_paths.fab_slots(), "used": runner.slots.used},
+            "genius_cores": {
+                "cores": tcad_paths.genius_cores(),
+                "max": os.cpu_count() or 1,
+                "env": bool(os.environ.get("TCAD_GENIUS_CORES")),
+            },
+        }
 
     def h_fab_run_limit(self, q, b):
         """Set how many SUPREM-IV runs the Wafer Fab starts at once, for all decks together."""
         _, tcad_paths = _modules()
         return {"limit": tcad_paths.set_fab_slots(b.get("limit"))}
+
+    def h_fab_genius_cores(self, q, b):
+        """Set how many CPU cores (MPI processes) each Genius run uses."""
+        _, tcad_paths = _modules()
+        cores = tcad_paths.set_genius_cores(b.get("cores"))
+        return {
+            "cores": cores,
+            "max": os.cpu_count() or 1,
+            "env": bool(os.environ.get("TCAD_GENIUS_CORES")),
+        }
 
     def h_fab_stop(self, q, b):
         deck = _deck(b.get("path"))

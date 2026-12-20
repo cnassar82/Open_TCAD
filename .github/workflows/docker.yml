@@ -1,5 +1,5 @@
 # Build and publish the Open TCAD container image to GitHub Container Registry (GHCR).
-# Users on Windows, macOS, and Linux can pull ghcr.io/<owner>/open-tcad:latest without compiling.
+# Users on Windows, macOS, and Linux can pull ghcr.io/<owner>/open_tcad:latest without compiling.
 name: Docker Image
 
 on:
@@ -8,6 +8,7 @@ on:
     tags: ["v*"]
     paths:
       - Dockerfile
+      - .dockerignore
       - install.sh
       - requirements.txt
       - packaging/**
@@ -16,7 +17,9 @@ on:
       - workbench/**
       - suprem_viewer/**
       - process3d/**
+      - process_flows/**
       - decks/**
+      - docs/**
       - .github/workflows/docker.yml
   workflow_dispatch:
 

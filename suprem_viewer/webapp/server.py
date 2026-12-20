@@ -74,6 +74,10 @@ def user_token() -> str:
     global _TOKEN
     if _TOKEN:
         return _TOKEN
+    env_tok = os.environ.get("OPEN_TCAD_VIEWER_TOKEN", "").strip()
+    if len(env_tok) >= 16:
+        _TOKEN = env_tok
+        return _TOKEN
     tok = _read_token()
     if tok is None:
         tok = secrets.token_urlsafe(24)

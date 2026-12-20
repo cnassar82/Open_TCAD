@@ -30,7 +30,7 @@
 - **Genius solver speedup (~4.5× end-to-end on CMOS180):** Optimized `adtl::AutoDScalar` and `Si_mob_IALM` (analytical chain-rule derivatives and isothermal caching) and alternated sweep directions across `VBS` curves.
 - **Temperature-adaptive diffusion ramp stepping:** Full `max.dtemp` resolution near ramp peak with relaxed steps well below peak.
 - **New examples & materials:** Added **UCB CMOS180** (0.30 µm LOCOS) and **RIT 100 nm Advanced CMOS** (`OxNi` gate dielectric support); updated SRIM-2013 `BF2` tables; added `libopenblas-dev` linking and passive OpenMP defaults.
-- **Packaging:** Pre-built Docker image workflow (`ghcr.io/cnassar82/open-tcad:latest`), Windows/macOS Docker launchers, and a Windows WSL2 + WSLg installer.
+- **Packaging:** Pre-built Docker image workflow (`ghcr.io/cnassar82/open_tcad:latest`), Windows/macOS Docker launchers, and a Windows WSL2 + WSLg installer.
 
 ---
 
