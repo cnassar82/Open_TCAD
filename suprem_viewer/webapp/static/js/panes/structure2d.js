@@ -7,7 +7,7 @@ import { View2D } from "../view2d.js";
 import { makeScale, colourCoords } from "../colormaps.js";
 import { contourSegments } from "../contour.js";
 import { theme } from "../overlay.js";
-import { section, row, toggle, number, button, buttons, segmented, slider, select, note, kv } from "../ui.js";
+import { section, row, toggle, number, button, buttons, segmented, slider, select, note, kv, swatch } from "../ui.js";
 import { defaultField, fieldInfo, defaultOpts, fieldSection, regionSection, patchCorners, regionLegend } from "./common.js";
 
 export class Structure2DPane extends Pane {
@@ -17,9 +17,11 @@ export class Structure2DPane extends Pane {
     this.doc = doc;
     this.st = {
       field: undefined, opts: null, smooth: true, mesh: false, junction: false, depletion: false,
+      vecCurrent: false, vecCurrentKind: "Current", vecEfield: false, vecScale: 1, vecMode: "log",
       contours: 0, yStretch: 1, semisOnly: true, tool: "pan", ...(spec.state || {}),
     };
     this.cache = new Map();
+    this.vecCache = new Map();
     this.profiles = [];        // linked profile panes (their lines are drawn here)
     this.thicknessRange = null;
     this.view = new View2D(this.body, {
@@ -70,6 +72,14 @@ export class Structure2DPane extends Pane {
       this.cache.set(name, { corner: arrays.corner, flat: arrays.flat, range: header.range });
     }
     return this.cache.get(name);
+  }
+
+  async vectorData(name) {
+    if (!this.vecCache.has(name)) {
+      const { header, arrays } = await api.bin("vector", { id: this.doc.id, name });
+      this.vecCache.set(name, { data: arrays.vectors, maxMag: header.max_mag || 0, unit: header.unit || "" });
+    }
+    return this.vecCache.get(name);
   }
 
   // per-region style -> what the GPU and the range see
@@ -154,6 +164,27 @@ export class Structure2DPane extends Pane {
       }
       overlays.push({ kind: "segments", data: contourSegments(this.view.cornerPos, this.depl.corner, this.depl.level), colour: "#ffffff", width: 1.6, dash: [5, 4] });
     }
+    const vecs = meta.vectors || [];
+    if (this.st.vecCurrent && vecs.some((v) => v.kind === "current")) {
+      const curName = vecs.some((v) => v.name === this.st.vecCurrentKind)
+        ? this.st.vecCurrentKind : vecs.find((v) => v.kind === "current").name;
+      const vd = await this.vectorData(curName);
+      if (stale()) return;
+      overlays.push({
+        kind: "vectors", data: vd.data, maxMag: vd.maxMag,
+        colour: "#fbbf24", halo: "rgba(0,0,0,0.68)",
+        scale: this.st.vecScale, mode: this.st.vecMode,
+      });
+    }
+    if (this.st.vecEfield && vecs.some((v) => v.name === "E-field")) {
+      const vd = await this.vectorData("E-field");
+      if (stale()) return;
+      overlays.push({
+        kind: "vectors", data: vd.data, maxMag: vd.maxMag,
+        colour: "#38bdf8", halo: "rgba(0,0,0,0.68)",
+        scale: this.st.vecScale, mode: this.st.vecMode,
+      });
+    }
     for (const p of this.profiles) {
       if (p.line) overlays.push({ kind: "line", ...p.line, colour: th.accent, width: 2, label: p.short || "" });
     }
@@ -172,6 +203,22 @@ export class Structure2DPane extends Pane {
         const t = p.hit.tri, w = p.hit.w;
         const v = w[0] * this.values[3 * t] + w[1] * this.values[3 * t + 1] + w[2] * this.values[3 * t + 2];
         parts.push(`${this.st.field} = ${this.st.scale ? this.st.scale.readout(v) : fmt(v)}`);
+      }
+      if (this.st.vecCurrent) {
+        const curName = (this.meta.vectors || []).some((v) => v.name === this.st.vecCurrentKind)
+          ? this.st.vecCurrentKind : "Current";
+        const vd = this.vecCache.get(curName);
+        if (vd) {
+          const t = p.hit.tri, m = Math.hypot(vd.data[2 * t], vd.data[2 * t + 1]);
+          if (Number.isFinite(m)) parts.push(`|J| = ${fmt(m, 3)}${vd.unit ? " " + vd.unit : ""}`);
+        }
+      }
+      if (this.st.vecEfield) {
+        const vd = this.vecCache.get("E-field");
+        if (vd) {
+          const t = p.hit.tri, m = Math.hypot(vd.data[2 * t], vd.data[2 * t + 1]);
+          if (Number.isFinite(m)) parts.push(`|E| = ${fmt(m, 3)}${vd.unit ? " " + vd.unit : ""}`);
+        }
       }
     }
     this.status(parts.join("   ·   "));
@@ -228,6 +275,7 @@ export class Structure2DPane extends Pane {
       const old = this.doc;
       this.doc = info;
       this.cache.clear();
+      this.vecCache.clear();
       this.depl = null;
       if (!(await this.load(this.view.view, { keepInspector: fromSlider }))) {
         // superseded or failed: the newer cut moves the child panes; the old doc goes once unused
@@ -303,6 +351,28 @@ export class Structure2DPane extends Pane {
       st.field ? row("Contours", number(st.contours, (v) => this.set({ contours: Math.max(0, Math.min(40, v || 0)) }), { step: 1, width: "70px" })) : null,
       row("Y stretch", number(st.yStretch, (v) => { if (v > 0) { this.set({ yStretch: v }); this.view.fit(); } }, { width: "70px" })),
     ]));
+    const vecs = meta.vectors || [];
+    if (vecs.length) {
+      const curOpts = vecs.filter((v) => v.kind === "current");
+      const hasE = vecs.some((v) => v.name === "E-field");
+      const toggles = [];
+      if (curOpts.length) toggles.push(swatch("#fbbf24"), toggle("current", st.vecCurrent, (v) => this.set({ vecCurrent: v }, true), "Conventional current density vectors (J)"));
+      if (hasE) toggles.push(swatch("#38bdf8"), toggle("E-field", st.vecEfield, (v) => this.set({ vecEfield: v }, true), "Electric field vectors (E)"));
+      const active = (st.vecCurrent && curOpts.length) || (st.vecEfield && hasE);
+      out.push(section("Vectors", [
+        row("", ...toggles),
+        st.vecCurrent && curOpts.length > 1
+          ? row("Current", select(curOpts.map((v) => ({ value: v.name, label: v.label })), st.vecCurrentKind, (v) => this.set({ vecCurrentKind: v })))
+          : null,
+        active ? row("Arrow size", slider(0.25, 4.0, st.vecScale, { step: 0.05, digits: 3, onInput: (v) => { st.vecScale = v; this.apply(); } })) : null,
+        active ? row("Length", select([
+          { value: "log", label: "Log (5 decades)" },
+          { value: "linear", label: "Linear" },
+          { value: "uniform", label: "Uniform (direction)" },
+        ], st.vecMode, (v) => this.set({ vecMode: v }))) : null,
+        active ? note("Vectors resample automatically as you zoom and pan.") : null,
+      ]));
+    }
     out.push(regionSection(meta.regions, this.regionStyles, (i, patch) => {
       this.regionStyles[i] = { ...this.regionStyles[i], ...patch };
       this.set({}, true);

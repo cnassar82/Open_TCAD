@@ -120,6 +120,7 @@ class SupremStructure:
     solutions: dict[tuple[int, int], np.ndarray]
     point_fields: dict[str, np.ndarray] | None = None
     cell_fields: dict[str, np.ndarray] | None = None
+    vector_fields: dict[str, np.ndarray] | None = None
 
     @property
     def fields(self) -> list[str]:
@@ -528,6 +529,8 @@ def read_vtu(path: str | Path) -> SupremStructure:
 
     point_data: dict[str, np.ndarray] = {}
     cell_data: dict[str, np.ndarray] = {}
+    point_vectors: dict[str, np.ndarray] = {}
+    cell_vectors: dict[str, np.ndarray] = {}
     points = None
     connectivity = None
     offsets = None
@@ -544,7 +547,7 @@ def read_vtu(path: str | Path) -> SupremStructure:
 
         name = element.attrib.get("Name", "")
         components = int(element.attrib.get("NumberOfComponents", "1"))
-        if current_section in {"PointData", "CellData"} and components != 1:
+        if current_section in {"PointData", "CellData"} and components not in {1, 2, 3}:
             continue
         array = _read_vtu_array(element, appended, compressed)
 
@@ -557,10 +560,16 @@ def read_vtu(path: str | Path) -> SupremStructure:
                 offsets = array.astype(int)
             elif name == "types":
                 cell_types = array.astype(int)
-        elif current_section == "PointData" and name and components == 1:
-            point_data[name] = array.astype(float)
-        elif current_section == "CellData" and name and components == 1:
-            cell_data[name] = array.astype(float)
+        elif current_section == "PointData" and name:
+            if components == 1:
+                point_data[name] = array.astype(float)
+            elif components in {2, 3}:
+                point_vectors[name] = array[:, :2].astype(float)
+        elif current_section == "CellData" and name:
+            if components == 1:
+                cell_data[name] = array.astype(float)
+            elif components in {2, 3}:
+                cell_vectors[name] = array[:, :2].astype(float)
 
     if points is None or connectivity is None or offsets is None:
         raise ValueError(f"{path} is missing VTU points or cells")
@@ -601,11 +610,20 @@ def read_vtu(path: str | Path) -> SupremStructure:
         for name, values in cell_data.items()
         if len(values) >= max(source_cell_indices) + 1
     }
+    tri_arr = np.array(triangles, dtype=int)
+    expanded_vectors: dict[str, np.ndarray] = {
+        name: values[source_cell_indices].astype(float)
+        for name, values in cell_vectors.items()
+        if len(values) >= max(source_cell_indices) + 1
+    }
+    for name, values in point_vectors.items():
+        if name not in expanded_vectors and len(values) >= len(points):
+            expanded_vectors[name] = values[tri_arr].mean(axis=1).astype(float)
 
     return SupremStructure(
         path=path,
         points=points.astype(float),
-        triangles=np.array(triangles, dtype=int),
+        triangles=tri_arr,
         triangle_regions=triangle_regions,
         regions=regions,
         solution_ids=[],
@@ -613,6 +631,7 @@ def read_vtu(path: str | Path) -> SupremStructure:
         solutions={},
         point_fields=point_data,
         cell_fields=expanded_cell_data,
+        vector_fields=expanded_vectors or None,
     )
 
 
@@ -1582,6 +1601,9 @@ def plot_structure(
     junction: bool = False,
     abs_first: bool = False,
     depletion: bool = False,
+    current_vectors: bool = False,
+    efield_vectors: bool = False,
+    vector_scale: float = 1.0,
 ):
     import matplotlib.pyplot as plt
     import matplotlib.tri as mtri
@@ -1650,6 +1672,10 @@ def plot_structure(
     if depletion and not overlay_depletion(ax, structure):
         print(f"{structure.path.name}: no depletion edges (needs electron and hole data)",
               file=sys.stderr)
+    if current_vectors and not overlay_vectors(ax, structure, "Current", scale=vector_scale):
+        print(f"{structure.path.name}: no current vector data", file=sys.stderr)
+    if efield_vectors and not overlay_vectors(ax, structure, "E-field", scale=vector_scale):
+        print(f"{structure.path.name}: no E-field vector data", file=sys.stderr)
 
     fig.tight_layout()
     if output:
@@ -1832,6 +1858,178 @@ def overlay_depletion(
     ax.tricontour(
         tri, np.where(bad, 0.0, ratio), levels=[level],
         colors="white", linewidths=1.3, linestyles="--",
+    )
+    return True
+
+
+# --- Vector fields (current flow and electric field from electrical solves) ---
+_VECTOR_ALIASES = {
+    "E-field": ("electrical_field[V/cm]", "E_field", "efield", "E[V/cm]"),
+    "Electron current": ("elec_current[A/cm^2]", "elec_current", "Jn"),
+    "Hole current": ("hole_current[A/cm^2]", "hole_current", "Jp"),
+    "Current": ("total_current[A/cm^2]", "total_current", "current"),
+}
+
+
+def _stored_vector_key(structure: SupremStructure, canonical: str) -> str | None:
+    vf = structure.vector_fields or {}
+    for alias in _VECTOR_ALIASES.get(canonical, (canonical,)):
+        if alias in vf:
+            return alias
+    return None
+
+
+def vector_field_info(structure: SupremStructure) -> list[dict]:
+    """Canonical vector overlays available on `structure` (current flow, E-field, etc.)."""
+    vf = structure.vector_fields or {}
+    if not vf:
+        return []
+    out: list[dict] = []
+    used: set[str] = set()
+    jn_key = _stored_vector_key(structure, "Electron current")
+    jp_key = _stored_vector_key(structure, "Hole current")
+    jt_key = _stored_vector_key(structure, "Current")
+    ef_key = _stored_vector_key(structure, "E-field")
+
+    if jt_key or jn_key or jp_key:
+        out.append({"name": "Current", "label": "Total current", "unit": "A/cm²", "kind": "current"})
+        if jt_key:
+            used.add(jt_key)
+    if jn_key:
+        out.append({"name": "Electron current", "label": "Electron current", "unit": "A/cm²", "kind": "current"})
+        used.add(jn_key)
+    if jp_key:
+        out.append({"name": "Hole current", "label": "Hole current", "unit": "A/cm²", "kind": "current"})
+        used.add(jp_key)
+    if ef_key:
+        out.append({"name": "E-field", "label": "E-field", "unit": "V/cm", "kind": "efield"})
+        used.add(ef_key)
+    for raw_name in vf:
+        if raw_name not in used:
+            out.append({"name": raw_name, "label": raw_name, "unit": "", "kind": "other"})
+    return out
+
+
+def vector_values(structure: SupremStructure, name: str) -> np.ndarray:
+    """Per-triangle 2D vector array (M, 2) for `name`.
+
+    Note on Genius sign convention: Genius writes `elem_data->Jn() = -reconstruct_vector(Jn_edge)`
+    (electron particle flow direction, opposite to conventional current) while `Jp` is conventional
+    hole current. Negating `elec_current` converts it to conventional electron current density so
+    that total conventional current `J = Jp + Jn_conv = hole_current - elec_current` is continuous.
+    """
+    vf = structure.vector_fields or {}
+    if name == "Current":
+        jt_key = _stored_vector_key(structure, "Current")
+        if jt_key:
+            return np.asarray(vf[jt_key], dtype=float)
+        jn_key = _stored_vector_key(structure, "Electron current")
+        jp_key = _stored_vector_key(structure, "Hole current")
+        if jp_key and jn_key:
+            return np.asarray(vf[jp_key], dtype=float) - np.asarray(vf[jn_key], dtype=float)
+        if jp_key:
+            return np.asarray(vf[jp_key], dtype=float)
+        if jn_key:
+            return -np.asarray(vf[jn_key], dtype=float)
+        raise KeyError("Current vector field is not available")
+    if name == "Electron current":
+        jn_key = _stored_vector_key(structure, "Electron current")
+        if jn_key:
+            return -np.asarray(vf[jn_key], dtype=float)
+        raise KeyError("Electron current vector field is not available")
+    if name == "Hole current":
+        jp_key = _stored_vector_key(structure, "Hole current")
+        if jp_key:
+            return np.asarray(vf[jp_key], dtype=float)
+        raise KeyError("Hole current vector field is not available")
+    if name == "E-field":
+        ef_key = _stored_vector_key(structure, "E-field")
+        if ef_key:
+            return np.asarray(vf[ef_key], dtype=float)
+        raise KeyError("E-field vector field is not available")
+    if name in vf:
+        return np.asarray(vf[name], dtype=float)
+    raise KeyError(f"Unknown vector field {name!r}")
+
+
+def overlay_vectors(
+    ax,
+    structure: SupremStructure,
+    name: str,
+    *,
+    scale: float = 1.0,
+    mode: str = "log",
+    color: str | None = None,
+    grid_n: int = 24,
+) -> bool:
+    """Overlay a 2D vector field (current flow or E-field) on matplotlib axes `ax`."""
+    try:
+        vecs = vector_values(structure, name)
+    except KeyError:
+        return False
+    if len(vecs) != len(structure.triangles) or len(vecs) == 0:
+        return False
+    mag = np.hypot(vecs[:, 0], vecs[:, 1])
+    fin = np.isfinite(mag)
+    if not fin.any():
+        return False
+    max_mag = float(mag[fin].max())
+    if max_mag <= 0.0:
+        return False
+
+    pts = structure.points
+    centroids = pts[structure.triangles].mean(axis=1)
+    x0, y0 = np.nanmin(pts, axis=0)
+    x1, y1 = np.nanmax(pts, axis=0)
+    span_x = max(float(x1 - x0), 1e-12)
+    span_y = max(float(y1 - y0), 1e-12)
+    step = max(span_x, span_y) / max(int(grid_n), 4)
+    # Bin triangle centroids onto a coarse spatial grid to avoid clutter in dense meshes
+    ix = np.floor((centroids[:, 0] - x0) / step).astype(int)
+    iy = np.floor((centroids[:, 1] - y0) / step).astype(int)
+    buckets: dict[tuple[int, int], list[int]] = {}
+    cutoff = max_mag * (1e-6 if mode != "linear" else 1e-3)
+    for ti in range(len(vecs)):
+        if fin[ti] and mag[ti] > cutoff:
+            buckets.setdefault((int(ix[ti]), int(iy[ti])), []).append(ti)
+    if not buckets:
+        return False
+
+    xs, ys, us, vs = [], [], [], []
+    decades = 5.0
+    for idxs in buckets.values():
+        c = centroids[idxs].mean(axis=0)
+        v = vecs[idxs].mean(axis=0)
+        m = float(np.hypot(v[0], v[1]))
+        if not np.isfinite(m) or m <= cutoff:
+            continue
+        if mode == "uniform":
+            frac = 0.75
+        elif mode == "linear":
+            frac = min(1.0, m / max_mag)
+        else:
+            frac = min(1.0, max(0.15, (math.log10(m / max_mag) + decades) / decades))
+        xs.append(float(c[0]))
+        ys.append(float(c[1]))
+        us.append(float(v[0] / m) * frac)
+        vs.append(float(v[1] / m) * frac)
+
+    if not xs:
+        return False
+    col = color or ("#f59e0b" if name != "E-field" else "#22d3ee")
+    # quiver scale is inverse of arrow length in axes-width units
+    q_scale = 26.0 / max(float(scale), 0.1)
+    ax.quiver(
+        xs, ys, us, vs,
+        color=col,
+        angles="xy",
+        scale_units="width",
+        scale=q_scale,
+        width=0.0035 * max(0.6, min(float(scale), 2.0)),
+        headwidth=3.8,
+        headlength=4.5,
+        pivot="mid",
+        zorder=6,
     )
     return True
 
@@ -2326,6 +2524,16 @@ def launch_gui(
     # Depletion edges need an electrical solution (electron + hole densities).
     depletion_check = ttk.Checkbutton(field_controls, text="depletion", variable=depletion_var)
     depletion_check.pack(side=tk.LEFT)
+    vec_current_var = tk.BooleanVar(value=False)
+    vec_efield_var = tk.BooleanVar(value=False)
+    vec_scale_var = tk.StringVar(value="1.0")
+    vec_current_check = ttk.Checkbutton(field_controls, text="current vec", variable=vec_current_var)
+    vec_current_check.pack(side=tk.LEFT)
+    vec_efield_check = ttk.Checkbutton(field_controls, text="E-field vec", variable=vec_efield_var)
+    vec_efield_check.pack(side=tk.LEFT)
+    ttk.Label(field_controls, text="arrow").pack(side=tk.LEFT, padx=px(4, 2))
+    vec_scale_entry = ttk.Entry(field_controls, textvariable=vec_scale_var, width=5)
+    vec_scale_entry.pack(side=tk.LEFT, padx=px(0, 6))
 
     def update_depletion_state():
         if has_carrier_solution(structure):
@@ -2333,6 +2541,17 @@ def launch_gui(
         else:
             depletion_var.set(False)
             depletion_check.state(["disabled"])
+        vinfo = vector_field_info(structure)
+        if any(v["kind"] == "current" for v in vinfo):
+            vec_current_check.state(["!disabled"])
+        else:
+            vec_current_var.set(False)
+            vec_current_check.state(["disabled"])
+        if any(v["name"] == "E-field" for v in vinfo):
+            vec_efield_check.state(["!disabled"])
+        else:
+            vec_efield_var.set(False)
+            vec_efield_check.state(["disabled"])
 
     update_depletion_state()
     ttk.Checkbutton(controls, text="auto scale", variable=auto_scale_var).pack(
@@ -2795,6 +3014,14 @@ def launch_gui(
         if depletion_var.get():
             overlay_depletion(ax, structure)
         try:
+            v_scale = max(0.15, float(vec_scale_var.get()))
+        except ValueError:
+            v_scale = 1.0
+        if vec_current_var.get():
+            overlay_vectors(ax, structure, "Current", scale=v_scale)
+        if vec_efield_var.get():
+            overlay_vectors(ax, structure, "E-field", scale=v_scale)
+        try:
             x0, y0, x1, y1, _ = read_line_inputs()
             ax.plot([x0, x1], [y0, y1], color="red", linewidth=1.4, linestyle="--")
         except ValueError:
@@ -3124,6 +3351,10 @@ def launch_gui(
     smooth_var.trace_add("write", redraw)
     junction_var.trace_add("write", redraw)
     depletion_var.trace_add("write", redraw)
+    vec_current_var.trace_add("write", redraw)
+    vec_efield_var.trace_add("write", redraw)
+    vec_scale_entry.bind("<Return>", redraw)
+    vec_scale_entry.bind("<FocusOut>", redraw)
     auto_scale_var.trace_add("write", redraw)
 
     def _on_view_mode_change(*_):
@@ -3164,6 +3395,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--depletion", action="store_true",
                         help="overlay depletion region edges (majority carriers = 0.5 |NetDoping|) "
                              "as white dashed lines; needs a file with electron and hole densities")
+    parser.add_argument("--current-vectors", action="store_true",
+                        help="overlay conventional current density vectors (A/cm^2) from VTU data")
+    parser.add_argument("--efield-vectors", action="store_true",
+                        help="overlay electric field vectors (V/cm) from VTU data")
+    parser.add_argument("--vector-scale", type=float, default=1.0,
+                        help="arrow size multiplier for vector overlays (default: 1.0)")
     parser.add_argument("--contours", type=int, default=0, help="number of contour levels")
     parser.add_argument("--vmin", type=float, help="minimum scalar color scale value")
     parser.add_argument("--vmax", type=float, help="maximum scalar color scale value")
@@ -3225,7 +3462,10 @@ def main(argv: list[str]) -> int:
             view = {k: v for k, v in {
                 "field": args.field if args.field != "Material" else None, "log": args.log10 or None,
                 "abs": args.abs_first or None, "mesh": args.mesh or None, "junction": args.junction or None,
-                "depletion": args.depletion or None, "contours": args.contours or None, "vmin": args.vmin,
+                "depletion": args.depletion or None,
+                "current": args.current_vectors or None, "efield": args.efield_vectors or None,
+                "vector_scale": args.vector_scale if args.vector_scale != 1.0 else None,
+                "contours": args.contours or None, "vmin": args.vmin,
                 "vmax": args.vmax, "y_stretch": args.y_stretch if args.y_stretch != 1.0 else None}.items()
                 if v is not None}
             return web_server.launch(args.structure, args.initial_dir, open_browser=not args.no_browser,
@@ -3302,6 +3542,9 @@ def main(argv: list[str]) -> int:
         junction=args.junction,
         depletion=args.depletion,
         abs_first=args.abs_first,
+        current_vectors=args.current_vectors,
+        efield_vectors=args.efield_vectors,
+        vector_scale=args.vector_scale,
     )
     return 0
 

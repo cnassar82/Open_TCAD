@@ -467,8 +467,102 @@ export class View2D {
       ctx.setLineDash([4, 3]);
       const [a, b] = this.toScreen(o.x0, o.y0), [c, e] = this.toScreen(o.x1, o.y1);
       ctx.strokeRect(Math.min(a, c), Math.min(b, e), Math.abs(c - a), Math.abs(e - b));
+    } else if (o.kind === "vectors") {
+      this._drawVectors(ctx, o, th);
     }
     ctx.restore();
+  }
+
+  _drawVectors(ctx, o, th) {
+    const data = o.data;
+    const maxMag = o.maxMag || 0;
+    if (!data || !data.length || !(maxMag > 0)) return;
+    const p = this.plotRect(), v = this.view, dir = this.yDown ? 1 : -1;
+    const sx = v.s, sy = dir * v.s * this.yStretch;
+    const ox = p.x + p.w / 2 - v.cx * sx, oy = p.y + p.h / 2 - v.cy * sy;
+    const spacing = Math.max(12, o.spacing || 30);
+    const dx = spacing / Math.max(Math.abs(sx), 1e-12);
+    const dy = spacing / Math.max(Math.abs(sy), 1e-12);
+    const [wx0, wy0] = this.toWorld(p.x, p.y);
+    const [wx1, wy1] = this.toWorld(p.x + p.w, p.y + p.h);
+    const xMin = Math.min(wx0, wx1), xMax = Math.max(wx0, wx1);
+    const yMin = Math.min(wy0, wy1), yMax = Math.max(wy0, wy1);
+    const ix0 = Math.floor(xMin / dx), ix1 = Math.ceil(xMax / dx);
+    const iy0 = Math.floor(yMin / dy), iy1 = Math.ceil(yMax / dy);
+    if ((ix1 - ix0 + 1) * (iy1 - iy0 + 1) > 12000) return;
+
+    const mode = o.mode || "log";
+    const cutoff = maxMag * (mode === "linear" ? 1e-3 : 1e-6);
+    const sc = Math.max(0.15, Number(o.scale) || 1);
+    const baseLen = 22 * sc;
+    const shaftW = Math.max(1.1, Math.min(3.5, 1.5 * Math.sqrt(sc)));
+    const decades = 5;
+    const arrows = [];
+
+    for (let iy = iy0; iy <= iy1; iy++) {
+      const wy = (iy + 0.5) * dy;
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const wx = (ix + 0.5) * dx;
+        const hit = this.locate(wx, wy);
+        if (!hit) continue;
+        const t = hit.tri;
+        const vx = data[2 * t], vy = data[2 * t + 1];
+        const mag = Math.hypot(vx, vy);
+        if (!Number.isFinite(mag) || mag <= cutoff) continue;
+        let frac;
+        if (mode === "uniform") frac = 0.8;
+        else if (mode === "linear") {
+          frac = Math.min(1, mag / maxMag);
+          if (frac < 0.02) continue;
+        } else {
+          frac = Math.min(1, Math.max(0.18, (Math.log10(mag / maxMag) + decades) / decades));
+        }
+        const svx = vx * sx, svy = vy * sy;
+        const smag = Math.hypot(svx, svy);
+        if (!(smag > 0)) continue;
+        const ux = svx / smag, uy = svy / smag;
+        const L = baseLen * frac;
+        const headLen = Math.min(L * 0.48, Math.max(4.0, 7.0 * Math.sqrt(sc)));
+        const headW = headLen * 0.52;
+        const X = ox + wx * sx, Y = oy + wy * sy;
+        const x0 = X - ux * L * 0.5, y0 = Y - uy * L * 0.5;
+        const x1 = X + ux * L * 0.5, y1 = Y + uy * L * 0.5;
+        const xs = x1 - ux * headLen * 0.72, ys = y1 - uy * headLen * 0.72;
+        const bx = x1 - ux * headLen, by = y1 - uy * headLen;
+        const px = -uy * headW, py = ux * headW;
+        arrows.push([x0, y0, xs, ys, x1, y1, bx + px, by + py, bx - px, by - py]);
+      }
+    }
+    if (!arrows.length) return;
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Halo pass for contrast against any colormap
+    ctx.strokeStyle = o.halo || "rgba(0,0,0,0.65)";
+    ctx.lineWidth = shaftW + 2;
+    ctx.beginPath();
+    for (const a of arrows) {
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(a[2], a[3]);
+      ctx.moveTo(a[6], a[7]); ctx.lineTo(a[4], a[5]); ctx.lineTo(a[8], a[9]);
+    }
+    ctx.stroke();
+
+    // Foreground shaft + filled arrowhead pass
+    ctx.strokeStyle = o.colour || th.fg;
+    ctx.fillStyle = o.colour || th.fg;
+    ctx.lineWidth = shaftW;
+    ctx.beginPath();
+    for (const a of arrows) { ctx.moveTo(a[0], a[1]); ctx.lineTo(a[2], a[3]); }
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (const a of arrows) {
+      ctx.moveTo(a[4], a[5]);
+      ctx.lineTo(a[6], a[7]);
+      ctx.lineTo(a[8], a[9]);
+      ctx.closePath();
+    }
+    ctx.fill();
   }
 
   // composite PNG of the plot (GL + overlay)

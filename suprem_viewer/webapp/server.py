@@ -286,6 +286,12 @@ class App(FabAPI):
         doc = self._doc(q["id"], model.Doc2D)
         return ("bin", pack({"level": math.log10(model.sv.DEPLETION_FRACTION)}, {"corner": doc.depletion()}))
 
+    def h_vector(self, q, b):
+        doc = self._doc(q["id"], model.Doc2D)
+        name = q["name"]
+        vec, max_mag, unit = doc.vector(name)
+        return ("bin", pack({"name": name, "max_mag": _finite(max_mag), "unit": unit}, {"vectors": vec}))
+
     def h_cut(self, q, b):
         doc = self.store.cut(b["id"], b["axis"], float(b["value"]))
         return self._doc_info(doc)

@@ -22,6 +22,9 @@ function viewState(v) {
   if (v.mesh) st.mesh = true;
   if (v.junction) st.junction = true;
   if (v.depletion) st.depletion = true;
+  if (v.current) st.vecCurrent = true;
+  if (v.efield) st.vecEfield = true;
+  if (v.vector_scale > 0) st.vecScale = v.vector_scale;
   if (v.contours) st.contours = Math.max(0, Math.min(40, v.contours | 0));
   if (v.y_stretch > 0) st.yStretch = v.y_stretch;
   if (v.field) st.opts = { log: !!v.log, abs: !!v.abs, cmap: "viridis", min: v.vmin ?? null, max: v.vmax ?? null };

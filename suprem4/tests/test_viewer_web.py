@@ -554,3 +554,84 @@ def test_json_handles_numpy_bool_and_probe_nan():
     doc = hex_grid(2)
     assert doc.probe(float("nan"), 0.5, 0.5) is None
     assert doc.probe(0.5, 0.5, 0.5) is not None
+
+
+DIODE_VTU = Path(__file__).resolve().parents[2] / "Genius-TCAD-Open/examples/PN_Diode/2D/diode2d_iv7.vtu"
+
+
+def _unpack(blob):
+    assert blob[:4] == b"OTV1"
+    n = struct.unpack("<I", blob[4:8])[0]
+    head = json.loads(blob[8:8 + n])
+    pos = (8 + n + 3) & ~3
+    arrays = {}
+    dtypes = {"f32": np.float32, "i32": np.int32, "u8": np.uint8}
+    for a in head["arrays"]:
+        dt = dtypes[a["dtype"]]
+        count = int(np.prod(a["shape"]))
+        size = count * np.dtype(dt).itemsize
+        arrays[a["name"]] = np.frombuffer(blob[pos:pos + size], dtype=dt).reshape(a["shape"])
+        pos = (pos + size + 3) & ~3
+    return head, arrays
+
+
+@pytest.mark.skipif(not DIODE_VTU.is_file(), reason="sample Genius 2D VTU not present")
+def test_vtu_vectors_and_depletion_api(api):
+    doc = api("open", {"path": str(DIODE_VTU)})
+    meta, arrays = _unpack(api(f"scene?id={doc['id']}"))
+    assert meta["has_carriers"] is True
+    vec_names = [v["name"] for v in meta["vectors"]]
+    assert "Current" in vec_names and "E-field" in vec_names
+    assert "Electron current" in vec_names and "Hole current" in vec_names
+
+    # Depletion region edges are present and span the depletion threshold
+    dh, da = _unpack(api(f"depletion?id={doc['id']}"))
+    fin = da["corner"][np.isfinite(da["corner"])]
+    assert fin.size > 0 and fin.min() < dh["level"] < fin.max()
+
+    # Current and E-field vectors through /api/vector
+    m = meta["n_triangles"]
+    ch, ca = _unpack(api(f"vector?id={doc['id']}&name=Current"))
+    eh, ea = _unpack(api(f"vector?id={doc['id']}&name=E-field"))
+    assert ch["unit"] == "A/cm²" and ch["max_mag"] > 0
+    assert eh["unit"] == "V/cm" and eh["max_mag"] > 0
+    assert ca["vectors"].shape == (m, 2) and ea["vectors"].shape == (m, 2)
+
+    # Conventional total current flows P (top, y=0) -> N (bottom, y=3) everywhere in forward bias
+    pts = arrays["points"]
+    tris = arrays["triangles"]
+    cy = pts[tris, 1].mean(axis=1)
+    assert ca["vectors"][cy < 0.5, 1].mean() > 0
+    assert ca["vectors"][cy > 2.0, 1].mean() > 0
+
+
+def test_3d_slice_projects_cell_vectors():
+    doc = mixed_vtu_doc()
+    # file order: hex (cell 0), boundary tri (cell 1), tet (cell 2)
+    doc.s3d.vector_cell_fields = {
+        "electrical_field[V/cm]": np.array([[10.0, 20.0, 30.0], [0.0, 0.0, 0.0], [40.0, 50.0, 60.0]]),
+        "elec_current[A/cm^2]": np.array([[-1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [-2.0, 0.0, 0.0]]),
+        "hole_current[A/cm^2]": np.array([[0.5, 0.0, 0.0], [0.0, 0.0, 0.0], [0.5, 0.0, 0.0]]),
+    }
+    s2 = doc.slice("z", 0.5)
+    d2 = model.Doc2D("s", Path("s"), s2, "s")
+    xs = s2.points[s2.triangles].mean(1)[:, 0]
+    ef, ef_max, _ = d2.vector("E-field")
+    assert ef_max == pytest.approx(np.hypot(40.0, 50.0), rel=1e-5)
+    np.testing.assert_allclose(ef[xs < 1, 0], 10.0)
+    np.testing.assert_allclose(ef[xs > 1, 0], 40.0)
+    cur, _, _ = d2.vector("Current")
+    # hole_current - elec_current = 0.5 - (-1.0) = 1.5 in hex, 0.5 - (-2.0) = 2.5 in tet
+    np.testing.assert_allclose(cur[xs < 1, 0], 1.5)
+    np.testing.assert_allclose(cur[xs > 1, 0], 2.5)
+
+
+@pytest.mark.skipif(not DIODE_VTU.is_file(), reason="sample Genius 2D VTU not present")
+def test_matplotlib_overlay_vectors_scalable(tmp_path):
+    s = sv.read_vtu(DIODE_VTU)
+    out = tmp_path / "diode_vec.png"
+    sv.plot_structure(
+        s, field="potential[V]", output=str(out), show=False,
+        depletion=True, current_vectors=True, efield_vectors=True, vector_scale=1.5,
+    )
+    assert out.is_file() and out.stat().st_size > 1000

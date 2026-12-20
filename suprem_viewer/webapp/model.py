@@ -130,6 +130,7 @@ class Doc2D:
                 "axis_labels": list(self.axis_labels), "parent": self.parent, "cut": self.cut,
                 "n_points": int(len(pts)), "n_triangles": int(len(s.triangles)),
                 "has_carriers": bool(sv.has_carrier_solution(s)),
+                "vectors": sv.vector_field_info(s),
                 "y_down": self.cut is None or self.cut.get("axis") != "y"}
         arrays = {"points": pts.astype(np.float32),
                   "triangles": np.asarray(s.triangles, dtype=np.int32),
@@ -183,6 +184,24 @@ class Doc2D:
             if key not in self._fields:
                 self._fields[key] = (self._depletion(), None)
             return self._fields[key][0]
+
+    def vector(self, name: str) -> tuple[np.ndarray, float, str]:
+        """Per-triangle 2D vectors (M, 2) float32, max finite magnitude, and unit string."""
+        key = f"__vec_{name}"
+        if key in self._fields:
+            return self._fields[key]
+        with self._lock:
+            if key not in self._fields:
+                raw = np.asarray(sv.vector_values(self.structure, name), dtype=np.float32)
+                if raw.ndim != 2 or raw.shape[1] != 2:
+                    raise ValueError(f"vector field {name!r} has unexpected shape {raw.shape}")
+                mag = np.hypot(raw[:, 0], raw[:, 1])
+                fin = mag[np.isfinite(mag)]
+                max_mag = float(fin.max()) if fin.size else 0.0
+                info = next((v for v in sv.vector_field_info(self.structure) if v["name"] == name), None)
+                unit = info["unit"] if info else ""
+                self._fields[key] = (np.ascontiguousarray(raw, dtype=np.float32), max_mag, unit)
+            return self._fields[key]
 
     def _depletion(self) -> np.ndarray:
         s = self.structure
@@ -609,6 +628,21 @@ class Doc3D:
             raise ValueError(f"cell field {stored!r} has {len(cv)} values for {n} cells")
         return cv
 
+    def _cell_vector_values(self, stored: str) -> np.ndarray:
+        """3D vector values per cell over [tets, prisms, hexes] using cell_index when present."""
+        s = self.s3d
+        cv = np.asarray((s.vector_cell_fields or {})[stored], dtype=np.float64)
+        idx = getattr(s, "cell_index", None)
+        n = len(s.tets) + len(s.prisms) + len(s.hexes)
+        if idx is not None:
+            order = np.concatenate([np.asarray(idx[k], dtype=np.int64) for k in ("tets", "prisms", "hexes")])
+            if len(order) != n or (len(order) and order.max() >= len(cv)):
+                raise ValueError(f"cell vector field {stored!r} does not match the cells")
+            return cv[order]
+        if len(cv) != n:
+            raise ValueError(f"cell vector field {stored!r} has {len(cv)} values for {n} cells")
+        return cv
+
     def scene(self) -> tuple[dict, dict]:
         s = self.s3d
         with self._lock:
@@ -723,10 +757,22 @@ class Doc3D:
                 cells[name] = self._cell_values(name)[tet_cell]      # one value per cut triangle
             except ValueError:
                 continue
+        vectors = {}
+        for name in (getattr(self.s3d, "vector_cell_fields", None) or {}):
+            try:
+                cv = self._cell_vector_values(name)[tet_cell]
+                vectors[name] = cv[:, [u, w]]
+            except ValueError:
+                continue
+        for name, vals in (getattr(self.s3d, "vector_point_fields", None) or {}).items():
+            if name not in vectors and len(vals) >= len(pts):
+                v_uw = np.asarray(vals, dtype=np.float64)[:, [u, w]]
+                interp = v_uw[ea] + t[:, None] * (v_uw[eb] - v_uw[ea])
+                vectors[name] = interp[tri].mean(axis=1)
         return sv.SupremStructure(path=self.path, points=uv, triangles=tri.astype(np.int32),
                                   triangle_regions=regs[owner].astype(np.int32), regions=self.s3d.regions,
                                   solution_ids=[], solution_names=[], solutions={},
-                                  point_fields=fields, cell_fields=cells)
+                                  point_fields=fields, cell_fields=cells, vector_fields=vectors or None)
 
     def section(self, axis: str, value: float) -> dict:
         """Planar section for a clip-plane cap: vertices on mesh edges (a, b, t) so the browser

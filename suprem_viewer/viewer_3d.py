@@ -36,6 +36,8 @@ class Structure3D:
     # file cell index of each tet / prism / hex (cell_fields are in file order, which may
     # interleave cell types and hold boundary faces); None: cell_fields are [tets, prisms, hexes]
     cell_index: Optional[Dict[str, np.ndarray]] = None
+    vector_point_fields: Optional[Dict[str, np.ndarray]] = None
+    vector_cell_fields: Optional[Dict[str, np.ndarray]] = None
 
     @property
     def fields(self) -> List[str]:
@@ -235,6 +237,8 @@ def read_vtu_3d(path: str | Path, read_vtu_array_fn, vtu_region_map_fn, region_c
 
     point_data: Dict[str, np.ndarray] = {}
     cell_data: Dict[str, np.ndarray] = {}
+    vector_point_data: Dict[str, np.ndarray] = {}
+    vector_cell_data: Dict[str, np.ndarray] = {}
     points = None
     connectivity = None
     offsets = None
@@ -250,7 +254,7 @@ def read_vtu_3d(path: str | Path, read_vtu_array_fn, vtu_region_map_fn, region_c
             continue
         name = el.attrib.get("Name", "")
         comp = int(el.attrib.get("NumberOfComponents", "1"))
-        if sec in {"PointData", "CellData"} and comp != 1:
+        if sec in {"PointData", "CellData"} and comp not in {1, 3}:
             continue
         arr = read_vtu_array_fn(el, appended, compressed)
         if sec == "Points":
@@ -262,10 +266,16 @@ def read_vtu_3d(path: str | Path, read_vtu_array_fn, vtu_region_map_fn, region_c
                 offsets = arr.astype(np.int32)
             elif name == "types":
                 cell_types = arr.astype(np.int32)
-        elif sec == "PointData" and name and comp == 1:
-            point_data[name] = arr.astype(np.float64)
-        elif sec == "CellData" and name and comp == 1:
-            cell_data[name] = arr.astype(np.float64)
+        elif sec == "PointData" and name:
+            if comp == 1:
+                point_data[name] = arr.astype(np.float64)
+            elif comp == 3:
+                vector_point_data[name] = arr[:, :3].astype(np.float64)
+        elif sec == "CellData" and name:
+            if comp == 1:
+                cell_data[name] = arr.astype(np.float64)
+            elif comp == 3:
+                vector_cell_data[name] = arr[:, :3].astype(np.float64)
 
     if points is None or connectivity is None or offsets is None or cell_types is None:
         raise ValueError(f"{p}: incomplete 3D VTU file")
@@ -319,6 +329,8 @@ def read_vtu_3d(path: str | Path, read_vtu_array_fn, vtu_region_map_fn, region_c
         point_fields=point_data,
         cell_fields=cell_data,
         cell_index=cell_index,
+        vector_point_fields=vector_point_data or None,
+        vector_cell_fields=vector_cell_data or None,
     )
 
 
@@ -350,6 +362,25 @@ def slice_plane(
     if not len(tets):
         raise ValueError("3D structure has no volume elements to slice.")
 
+    # Map each decomposed tetrahedron back to its original 3D cell index (for cell vector fields)
+    tet_cell_idx: Optional[np.ndarray] = None
+    if s3d.vector_cell_fields:
+        chunks = []
+        offset = 0
+        if len(s3d.tets):
+            cidx = s3d.cell_index["tets"] if s3d.cell_index else np.arange(offset, offset + len(s3d.tets), dtype=np.int32)
+            chunks.append(cidx)
+            offset += len(s3d.tets)
+        if len(s3d.prisms):
+            cidx = s3d.cell_index["prisms"] if s3d.cell_index else np.arange(offset, offset + len(s3d.prisms), dtype=np.int32)
+            chunks.extend([cidx, cidx, cidx])
+            offset += len(s3d.prisms)
+        if len(s3d.hexes):
+            cidx = s3d.cell_index["hexes"] if s3d.cell_index else np.arange(offset, offset + len(s3d.hexes), dtype=np.int32)
+            chunks.extend([cidx] * 5)
+        if chunks:
+            tet_cell_idx = np.concatenate(chunks).astype(np.int32)
+
     # Signed distance to plane; nudge exact-zero vertices slightly to avoid degenerate cuts
     d = s3d.points[:, ax_idx] - float(value)
     eps = 1e-9 * max(1.0, float(np.ptp(s3d.points[:, ax_idx])))
@@ -369,12 +400,14 @@ def slice_plane(
     edge_pairs: List[Tuple[int, int, float]] = []  # (a, b, t) for field interpolation
     out_tris: List[Tuple[int, int, int]] = []
     out_regs: List[int] = []
+    out_cells: List[int] = []
 
     pts = s3d.points
     for ti in hit_idx:
         verts = tets[ti]
         vd = td[ti]
         reg = int(tet_regs[ti])
+        cid = int(tet_cell_idx[ti]) if tet_cell_idx is not None else -1
         p_verts = [int(verts[k]) for k in range(4) if vd[k] > 0.0]
         n_verts = [int(verts[k]) for k in range(4) if vd[k] <= 0.0]
 
@@ -401,6 +434,7 @@ def slice_plane(
             i2 = _interp_vert(a, n_verts[2])
             out_tris.append((i0, i1, i2))
             out_regs.append(reg)
+            out_cells.append(cid)
         elif len(n_verts) == 1:
             a = n_verts[0]
             i0 = _interp_vert(a, p_verts[0])
@@ -408,6 +442,7 @@ def slice_plane(
             i2 = _interp_vert(a, p_verts[2])
             out_tris.append((i0, i1, i2))
             out_regs.append(reg)
+            out_cells.append(cid)
         else:
             # 2 positive, 2 negative -> convex quad split into 2 triangles
             p0, p1 = p_verts
@@ -418,8 +453,10 @@ def slice_plane(
             i10 = _interp_vert(p1, n0)
             out_tris.append((i00, i01, i11))
             out_regs.append(reg)
+            out_cells.append(cid)
             out_tris.append((i00, i11, i10))
             out_regs.append(reg)
+            out_cells.append(cid)
 
     # Vectorized interpolation of all point fields onto slice vertices
     a_arr = np.array([e[0] for e in edge_pairs], dtype=np.int32)
@@ -429,10 +466,24 @@ def slice_plane(
     for fname, vals in s3d.point_fields.items():
         slice_point_fields[fname] = vals[a_arr] + t_arr * (vals[b_arr] - vals[a_arr])
 
+    tri_arr = np.array(out_tris, dtype=np.int32)
+    slice_vectors: Dict[str, np.ndarray] = {}
+    if s3d.vector_cell_fields and out_cells:
+        cids = np.array(out_cells, dtype=np.int32)
+        for vname, vals in s3d.vector_cell_fields.items():
+            if len(vals) > int(cids.max()):
+                slice_vectors[vname] = vals[cids][:, [u_idx, v_idx]].astype(np.float64)
+    if s3d.vector_point_fields:
+        for vname, vals in s3d.vector_point_fields.items():
+            if vname not in slice_vectors and len(vals) >= len(s3d.points):
+                v_uv = vals[:, [u_idx, v_idx]]
+                interp = v_uv[a_arr] + t_arr[:, None] * (v_uv[b_arr] - v_uv[a_arr])
+                slice_vectors[vname] = interp[tri_arr].mean(axis=1).astype(np.float64)
+
     struct2d = suprem_struct_cls(
         path=s3d.path,
         points=np.array(out_uv, dtype=np.float64),
-        triangles=np.array(out_tris, dtype=np.int32),
+        triangles=tri_arr,
         triangle_regions=np.array(out_regs, dtype=np.int32),
         regions=s3d.regions,
         solution_ids=[],
@@ -440,6 +491,7 @@ def slice_plane(
         solutions={},
         point_fields=slice_point_fields,
         cell_fields={},
+        vector_fields=slice_vectors or None,
     )
     return struct2d, labels
 
