@@ -1,4 +1,11 @@
-# UCB CMOS161 3D and 2.5D — 2 µm × 2 µm NMOS (Poly over LOCOS)
+# UCB CMOS161 1D / 2D / 2.5D / 3D — 2 µm × 2 µm NMOS (Poly over LOCOS)
+
+One process deck and one GDS cell (`NMOS_2X2`) demonstrating all four simulation dimensions in the Wafer Fab (`tcad-fab`):
+
+- **1D (`nmos_2x2_1d`, `nmos_2x2_sd_1d`):** vertical 1D columns at a single `(x, y)` point of `NMOS_2X2` (mid-channel MOS C–V with `genius/nmos_2x2_1d.inp`, and S/D diffusion monitor).
+- **2D (`nmos_2x2_xy`, `nmos_2x2_zy`, `nmos_2x2_sd_zy`):** cross-section cuts along the channel and across the width (LOCOS bird's beak + `PFIELD` channel stop + poly over field oxide).
+- **2.5D (`nmos_2x2_25d`):** the 2D channel cut extruded into 3D across the width, shaped by the gate and S/D width cuts (off by default).
+- **3D (`nmos_2x2_3d`):** full 3D process and device simulation via `process3d` on a 3D window of `NMOS_2X2` (off by default).
 
 ## True 3D in the Wafer Fab
 

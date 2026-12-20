@@ -3,7 +3,7 @@
 Single mask-driven process deck based on `process_flows/UCB/cmos161/baselinerptIV.pdf` (A. Horvath, S. Parsa, H.-Y. Wong, *0.35 µm CMOS process on six-inch wafers, Baseline Report IV*, UC Berkeley UCB/ERL M05/15, 2005; Appendix B run sheet and Appendix C mask set).
 
 - **Technology:** Dual-well LOCOS CMOS calibrated against measured SRP doping profiles, quasi-static gate C–V, sheet resistances, and transistor $I_D$–$V_G$ / $I_D$–$V_D$ / $V_t(L)$ data (Table 8 and Figs. 6–18).
-- **Devices in `layout/devices.json`:** NMOS and PMOS transistors at $L = 2.0\,\mu\text{m}$, $1.0\,\mu\text{m}$, and $0.4\,\mu\text{m}$, plus the NMOS gate-capacitor (`nmos_cap`) and S/D monitor (`nmos_sd`, `pmos_sd`) columns — all rendered from the same `process.in`.
+- **Devices in `layout/devices.json`:** all four Wafer Fab dimensions from the same `process.in` — **1D** columns (`nmos_cap` gate capacitor, `nmos_sd`, `pmos_sd`), **2D** transistors (`nmos_l04`/`l1`/`l2`, `pmos_l04`/`l1`/`l2`, plus `nmos_l2_zy`/`nmos_l2_sd_zy` width cuts), **2.5D** extruded 2D into 3D (`nmos_l2_25d`, off by default), and **3D** `process3d` window (`nmos_l2_3d`, off by default).
 - **Calibration:** Uses `calibrated_2026.mod`, polysilicon activation limits (`act.poly`), phosphorus interface trapping (`trap.max`), activation kinetics, IALM mobility, and van Dort quantum-mechanical threshold correction.
 
 ## How to run in Open TCAD Workbench

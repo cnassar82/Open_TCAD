@@ -169,13 +169,31 @@ def main():
                 # 0.1 µA × W/L per µm of width differ by device)
         sd = column(f"{kind.upper()}_SD", kind, gate=False)
         library.add(sd)
-        devices[f"{kind}_sd"] = {"cell": sd.name, "cut": [[0, 0], [1, 0]], "type": kind,
+        devices[f"{kind}_sd"] = {"cell": sd.name, "point": [0.5, 0.0], "type": kind,
                                  "description": f"{kind.upper()} source/drain area (1D column; SRP Figs. 6-7)"}
     cap = column("NMOS_CAP", "nmos", gate=True)
     library.add(cap)
-    devices["nmos_cap"] = {"cell": cap.name, "cut": [[0, 0], [1, 0]], "type": "nmos",
+    devices["nmos_cap"] = {"cell": cap.name, "point": [0.5, 0.0], "type": "nmos",
                            "description": "Middle of the 100 × 100 µm NMOS gate capacitor (1D column; C-V Fig. 10)"}
     library.add(overview(library, devices))
+    devices["nmos_l2_zy"] = {
+        "cell": "NMOS_L2", "cut": [[5.05, 0.0], [5.05, 2.65]], "type": "nmos",
+        "gate_length_um": 2.0, "width_um": WIDTH,
+        "description": "Z-Y width cut at mid-channel of NMOS_L2 (Active 0..1.25 µm -> LOCOS + PFIELD + Poly)"}
+    devices["nmos_l2_sd_zy"] = {
+        "cell": "NMOS_L2", "cut": [[2.75, 0.0], [2.75, 2.65]], "type": "nmos",
+        "gate_length_um": 2.0, "width_um": WIDTH,
+        "description": "Z-Y width cut through S/D diffusion of NMOS_L2 (Active 0..1.25 µm -> LOCOS + PFIELD)"}
+    devices["nmos_l2_25d"] = {
+        "cell": "NMOS_L2", "join": {"base": "nmos_l2", "cuts": ["nmos_l2_zy", "nmos_l2_sd_zy"]},
+        "type": "nmos", "gate_length_um": 2.0, "width_um": WIDTH,
+        "description": "2.5D: NMOS_L2 channel cut extruded into 3D, shaped by gate and S/D width cuts (off by default)",
+        "extrude": {"crop_x": [1.5, 8.65]}}
+    devices["nmos_l2_3d"] = {
+        "cell": "NMOS_L2", "window": [[0.0, -1.85], [10.15, 4.15]], "type": "nmos",
+        "gate_length_um": 2.0, "width_um": WIDTH,
+        "description": "3D window of NMOS_L2 (process3d, off by default; runs for hours)",
+        "mesh3d": {"elements": "hybrid"}}
     library.write_gds(HERE / "ucbcmos161.gds")
     write_lyp(HERE / "ucbcmos161.lyp")
     (HERE / "devices.json").write_text(json.dumps(

@@ -13,10 +13,29 @@
     "PFIELD": "11/0"
   },
   "default_devices": [
+    "nmos_2x2_1d",
     "nmos_2x2_xy",
     "nmos_2x2_zy"
   ],
   "devices": {
+    "nmos_2x2_1d": {
+      "cell": "NMOS_2X2",
+      "point": [
+        5.05,
+        0.0
+      ],
+      "type": "nmos",
+      "description": "1D column at mid-channel (gate stack + channel doping; MOS C-V)"
+    },
+    "nmos_2x2_sd_1d": {
+      "cell": "NMOS_2X2",
+      "point": [
+        2.75,
+        0.0
+      ],
+      "type": "nmos",
+      "description": "1D column through source/drain diffusion (process-only monitor)"
+    },
     "nmos_2x2_xy": {
       "cell": "NMOS_2X2",
       "cut": [

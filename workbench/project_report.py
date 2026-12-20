@@ -457,8 +457,25 @@ class ProjectReportRenderer(ReportRenderer):
                 color = palette.setdefault(key, colors[len(palette) % len(colors)])
                 ax.add_patch(Polygon(polygon.points, closed=True, facecolor=color, edgecolor="#444", lw=.5,
                                      alpha=.55, label=layer_names.get(key, f"{key[0]}/{key[1]}")))
-            (x0, y0), (x1, y1) = entry["cut"]
-            ax.plot([x0, x1], [y0, y1], color="#c2185b", lw=2, label="cut line")
+            if "cut" in entry:
+                (x0, y0), (x1, y1) = entry["cut"]
+                ax.plot([x0, x1], [y0, y1], color="#c2185b", lw=2, label="cut line")
+            elif "point" in entry:
+                px, py = entry["point"]
+                ax.plot([px], [py], marker="o", color="#087e72", markersize=6, label="1D point")
+            elif "window" in entry:
+                (x0, y0), (x1, y1) = entry["window"]
+                ax.plot([x0, x1, x1, x0, x0], [y0, y0, y1, y1, y0], color="#c2185b", lw=2, ls="--", label="3D window")
+            elif isinstance(entry.get("join"), dict):
+                base = data["devices"].get(entry["join"].get("base") or "")
+                if base and "cut" in base:
+                    (x0, y0), (x1, y1) = base["cut"]
+                    ax.plot([x0, x1], [y0, y1], color="#c2185b", lw=2, label="base cut")
+                for cut_name in entry["join"].get("cuts") or []:
+                    wc = data["devices"].get(cut_name)
+                    if wc and "cut" in wc:
+                        (x0, y0), (x1, y1) = wc["cut"]
+                        ax.plot([x0, x1], [y0, y1], color="#f59e0b", lw=1.8, label="width cut")
             for text in cell.get_labels():
                 ax.annotate(text.text, text.origin, fontsize=7, ha="center")
             ax.autoscale()

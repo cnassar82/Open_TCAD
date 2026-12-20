@@ -6,13 +6,14 @@ import * as api from "../api.js";
 
 export const STEPS = ["Deposit", "Implant", "Diffuse", "Oxidize", "Etch"];
 const TITLES = { Deposit: "Deposit", Implant: "Implant", Diffuse: "Anneal", Oxidize: "Oxidation", Etch: "Etch",
-  Model: "Model cards", Structure: "Starting structure" };
+  Extract: "Extract measurement", Report: "Report item", Model: "Model cards", Structure: "Starting structure" };
 
 function control(field, value, onChange) {
   const id = "wz-" + field.name.replace(/\W/g, "_");
   let el;
-  if (field.kind === "points") {
-    el = h("textarea", { id, rows: 5, class: "wz-points", placeholder: "0, -1\n1, -1\n1, 0" });
+  if (field.kind === "points" || field.kind === "textarea") {
+    el = h("textarea", { id, rows: 5, class: "wz-points",
+      placeholder: field.kind === "points" ? "0, -1\n1, -1\n1, 0" : "# Heading\n\nNotes..." });
     el.value = value ?? "";
     el.addEventListener("input", () => onChange(el.value));
   } else if (field.choices && !field.free) {
@@ -59,6 +60,8 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
     return;
   }
   const modelCards = first.model_cards || first.cards || [];
+  const hasModels = step && modelCards.length > 0;
+  if (first.mode) state.mode = first.mode;
   let stepFields = step ? first.fields : [];
   let modelFields = step ? null : first.fields;
 
@@ -96,33 +99,46 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
 
   async function setMode(mode) {
     const keep = state.values;
+    const prevFields = stepFields;
     state.mode = mode;
     stepFields = (await api.post("fab/wizard", { op, mode, text: deckText })).fields;
-    const allowed = new Set(stepFields.map((f) => f.name));
-    state.values = Object.fromEntries(Object.entries(keep).filter(([k]) => allowed.has(k)));
-    const mat = stepFields.find((f) => f.name === "material");
-    if (mat && state.values.material && !mat.choices.some((c) => c.value === state.values.material)) delete state.values.material;
+    if (op === "Etch") {
+      const allowed = new Set(stepFields.map((f) => f.name));
+      state.values = Object.fromEntries(Object.entries(keep).filter(([k]) => allowed.has(k)));
+      const mat = stepFields.find((f) => f.name === "material");
+      if (mat && state.values.material && !mat.choices.some((c) => c.value === state.values.material)) delete state.values.material;
+    } else {
+      const next = {};
+      for (const k of ["artifact", "file", "device"]) {
+        const oldF = prevFields.find((f) => f.name === k);
+        const newF = stepFields.find((f) => f.name === k);
+        if (oldF && newF && oldF.label === newF.label && keep[k]) next[k] = keep[k];
+      }
+      state.values = next;
+    }
     render();
     refresh();
   }
 
   function render() {
     tabs.replaceChildren(...(step ? [
-      h("button", { class: state.tab === "step" ? "on" : "", onclick: () => { state.tab = "step"; render(); } }, op === "Structure" ? "Structure" : "Process step"),
-      op === "Structure" ? null : h("button", { class: state.tab === "models" ? "on" : "", onclick: () => {
+      h("button", { class: state.tab === "step" ? "on" : "", onclick: () => { state.tab = "step"; render(); } },
+        op === "Structure" ? "Structure" : (op === "Extract" ? "Extraction" : (op === "Report" ? "Report" : "Process step"))),
+      hasModels ? h("button", { class: state.tab === "models" ? "on" : "", onclick: () => {
         state.tab = "models";
         if (modelFields) render(); else loadModel(state.modelCard);
       } },
-        "Models and coefficients" + (state.models.length ? ` (${state.models.length})` : "")),
+        "Models and coefficients" + (state.models.length ? ` (${state.models.length})` : "")) : null,
     ].filter(Boolean) : []));
     if (state.tab === "step") {
       const parts = [];
-      if (op === "Etch") {
+      if (first.modes) {
         const modes = h("select", { id: "wz-mode" }, first.modes.map((m) => h("option", { value: m.value }, m.label)));
         modes.value = state.mode;
         modes.addEventListener("change", () => setMode(modes.value));
-        parts.push(h("div", { class: "wz-row" }, h("label", { for: "wz-mode" }, "Etch mode"), h("div", { class: "wz-ctl" }, modes),
-          h("div", { class: "wz-hint" }, "Choose how SUPREM4 defines the etch boundary.")));
+        parts.push(h("div", { class: "wz-row" }, h("label", { for: "wz-mode" }, first.mode_label || "Mode"),
+          h("div", { class: "wz-ctl" }, modes),
+          h("div", { class: "wz-hint" }, first.mode_hint || "")));
       }
       parts.push(form(stepFields, state.values, () => refresh()));
       body.replaceChildren(...parts);

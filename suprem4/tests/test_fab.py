@@ -957,7 +957,11 @@ def test_25d_devices_and_forms():
     new = device_specs.set_device(data, None, name, entry)
     assert device_specs.form_values("j", new["devices"]["j"])["kind"] == "join"
     device_specs.check_devices(new)
-    for cuts, words in ((["w"], "not a 2D cut"), (["a"], "named twice"), ([], "at least one width cut")):
+    # uniform 2.5D extrusion (no width cuts) is allowed
+    u_name, u_entry = device_specs.device_entry({"name": "u", "kind": "join", "cell": "C", "base": "a", "cuts": []})
+    assert u_entry == {"cell": "C", "join": {"base": "a", "cuts": []}}
+    device_specs.check_devices(device_specs.set_device(data, None, u_name, u_entry))
+    for cuts, words in ((["w"], "not a 2D cut"), (["a"], "named twice")):
         try:
             device_specs.set_device(data, None, *device_specs.device_entry(
                 {"name": "j", "kind": "join", "cell": "C", "base": "a", "cuts": cuts}))
@@ -1274,14 +1278,57 @@ def test_fab_api():
                 fields = None
                 assert "catalog" in json.loads(e.read()).get("error", "").lower()
             if fields is not None:
-                assert fields["fields"][0]["name"] == "impurity" and "method" in fields["model_cards"]
+                assert [f["name"] for f in fields["fields"]] == [
+                    "impurity", "dose", "energy", "model", "angle", "rotation", "mult.rot"]
+                for no_mod in ("Deposit", "Implant", "Diffuse", "Oxidize", "Etch"):
+                    assert "model_cards" not in call("fab/wizard", {"op": no_mod})
+                diff_fields = [f["name"] for f in call("fab/wizard", {"op": "Diffuse"})["fields"]]
+                assert "defectm" in diff_fields and "oxidem" in diff_fields
+                ox_fields = [f["name"] for f in call("fab/wizard", {"op": "Oxidize"})["fields"]]
+                assert "defectm" in ox_fields and "oxidem" in ox_fields
                 cards = call("fab/wizard-cards", {"op": "Implant", "values": {"impurity": "boron", "dose": "1e13",
-                              "energy": "30"}, "models": [{"card": "method", "values": {"defectm": "fermi"}}]})
-                assert cards == {"text": "method fermi\nimplant dose=1e13 energy=30 boron"}, cards
+                              "energy": "30"}})
+                assert cards == {"text": "implant dose=1e13 energy=30 boron"}, cards
+                diff = call("fab/wizard-cards", {"op": "Diffuse", "values": {"temp": "900", "time": "10",
+                              "ambient": "nitrogen", "defectm": "fermi"}})
+                assert diff == {"text": "method fermi\ndiffuse temp=900 time=10 nitrogen"}, diff
+                ox = call("fab/wizard-cards", {"op": "Oxidize", "values": {"temp": "1000", "time": "20",
+                            "ambient": "dryo2", "defectm": "two.dim", "oxidem": "viscous"}})
+                assert ox == {"text": "method two.dim viscous\ndiffuse temp=1000 time=20 dryo2"}, ox
                 assert call("fab/wizard-cards", {"op": "Implant", "values": {}})["error"].startswith("Choose an implant")
                 etch = call("fab/wizard", {"op": "Etch", "mode": "mask", "text": "mask name=ACT gds=1/0\n"})
+                assert "model_cards" not in etch
                 assert etch["fields"][1]["choices"][0]["value"] == "ACT"
+                assert "method" in call("fab/wizard", {"op": "Model"})["cards"]
                 assert call("fab/wizard", {"op": "Structure"})["fields"][0]["name"] == "origin"
+                # Extract and Report wizards
+                ext = call("fab/wizard", {"op": "Extract", "text": "structure outfile=ox.str\n"})
+                assert "model_cards" not in ext and ext["mode"] == "Film thickness"
+                assert ext["fields"][1]["default"] == "ox.str"
+                ext_meas = call("fab/wizard-cards", {"op": "Extract", "mode": "Film thickness",
+                                "values": {"label": "Gate ox", "artifact": "ox.str", "s0": "1", "s1": "SiO2", "unit": "µm"}})
+                assert ext_meas["text"].startswith("#| @measure ox.str ") and "title='Gate ox'" in ext_meas["text"]
+                ext_chk = call("fab/wizard-cards", {"op": "Extract", "mode": "Junction depth",
+                               "values": {"label": "Xj", "artifact": "final.str", "s0": "1", "s1": "0", "s2": "1",
+                                          "unit": "µm", "nominal": "0.2"}})
+                assert ext_chk["text"].startswith("#| @check Xj final.str ") and "nominal=0.2" in ext_chk["text"]
+                ext_prof = call("fab/wizard-cards", {"op": "Extract", "mode": "Doping cutline",
+                                "values": {"label": "Channel", "artifact": "final.str", "s0": "1", "s1": "0",
+                                           "s2": "1", "s3": "1", "s4": "NetDoping", "s5": "200", "s6": "log"}})
+                assert ext_prof["text"].startswith("#| @measure final.str ") and "Doping cutline" in ext_prof["text"]
+                # Verify extracted lines parse into DOE table columns
+                import fab_results
+                tbl = fab_results.table(deck, DECK + "\n" + ext_meas["text"] + "\n" + ext_chk["text"] + "\n", preview)
+                col_labels = [c["label"] for c in tbl["columns"]]
+                assert "Gate ox" in col_labels and "Xj" in col_labels, col_labels
+                rep = call("fab/wizard", {"op": "Report", "text": "structure outfile=ox.str\n"})
+                assert "model_cards" not in rep and rep["mode"] == "structure" and rep["fields"][0]["default"] == "ox.str"
+                rep_img = call("fab/wizard-cards", {"op": "Report", "mode": "structure",
+                               "values": {"file": "ox.str", "field": "Material", "scale": "linear", "title": "Cross section"}})
+                assert rep_img["text"] == "#| @structure ox.str field=Material scale=linear title='Cross section'", rep_img
+                rep_md = call("fab/wizard-cards", {"op": "Report", "mode": "markdown",
+                              "values": {"text": "# Summary\nGood.", "new_slide": "On"}})
+                assert rep_md["text"] == "#| @slide\n#| # Summary\n#| Good.", rep_md
             # new project from a GDS, then its devices (needs gdstk)
             try:
                 import gdstk  # noqa: F401
@@ -1335,6 +1382,58 @@ def test_fab_api():
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_1d_and_all_dimensions():
+    """1D point devices, uniform 2.5D extrusion, and all four dimensions (1D, 2D, 2.5D, 3D)
+    working seamlessly together in both ucbcmos161 and ucbcmos161_3d."""
+    import device_specs
+    import fab_25d
+    import genius_specs
+    try:
+        import gdstk  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("gdstk is not installed")
+
+    # 1D point form round-trip
+    name, entry = device_specs.device_entry({"name": "col", "kind": "point", "cell": "C", "x0": "2.5", "y0": "0.0"})
+    assert name == "col" and entry == {"cell": "C", "point": [2.5, 0.0]}
+    assert device_specs.is_point(entry)
+    assert device_specs.form_values("col", entry)["kind"] == "point"
+
+    # Both UCB CMOS161 examples must have 1D, 2D, 2.5D, and 3D devices and build a problem-free tree
+    for folder, selection in (
+        ("ucbcmos161", ["nmos_cap", "nmos_sd", "nmos_l2", "nmos_l2_25d", "nmos_l2_3d"]),
+        ("ucbcmos161_3d", ["nmos_2x2_1d", "nmos_2x2_sd_1d", "nmos_2x2_xy", "nmos_2x2_25d", "nmos_2x2_3d"]),
+    ):
+        deck = ROOT / "decks" / folder / "process.in"
+        layout = deck.parent / "layout" / "devices.json"
+        text = deck.read_text(encoding="utf-8")
+        tree = fab_doe.build_tree(deck, text, fab_doe.Design(devices=selection))
+        assert not tree["problems"], f"{folder}: {tree['problems']}"
+        assert tree["devices_1d"], f"{folder}: missing 1D devices"
+        assert tree["devices_25d"], f"{folder}: missing 2.5D devices"
+        assert tree["devices_3d"], f"{folder}: missing 3D devices"
+        assert "assembly" in tree and "electrical" in tree
+        dims_seen = {n.get("dim", 2) for n in tree["nodes"]}
+        assert {1, 2, 2.5, 3}.issubset(dims_seen), f"{folder}: expected all 4 dims, saw {dims_seen}"
+        ov = genius_specs.device_files(deck, text, layout, selection)
+        by_dev = {d["device"]: d for d in ov["devices"]}
+        assert {d["dim"] for d in ov["devices"]} == {1, 2, 2.5, 3}
+        # 1D mid-channel / cap device picks up the 'gate' label on POLY
+        cap = selection[0]
+        assert "gate" in by_dev[cap]["labels"], f"{folder}/{cap}: {by_dev[cap]['labels']}"
+
+    # Uniform 2.5D extrusion (0 width cuts) plans cleanly without needing any width cut
+    layout = ROOT / "decks" / "ucbcmos161_3d" / "layout" / "devices.json"
+    text = (ROOT / "decks" / "ucbcmos161_3d" / "process.in").read_text(encoding="utf-8")
+    data = json.loads(layout.read_text(encoding="utf-8"))
+    data["devices"]["nmos_uniform_25d"] = {"cell": "NMOS_2X2", "join": {"base": "nmos_2x2_xy", "cuts": []}, "width_um": 2.0}
+    plan = fab_25d.plan_join(layout, data, "nmos_uniform_25d", fab_25d.layer_map_of(text))
+    assert plan["cuts"] == [] and plan["half_width"] == 1.0 and plan["z_max"] == 1.0
+    assert fab_25d.z_planes(plan)[0] == 0.0 and fab_25d.z_planes(plan)[-1] == 1.0
+    assert any("uniform extrusion" in line for line in fab_25d.plan_lines(plan, "nmos_uniform_25d"))
 
 
 def main():

@@ -118,8 +118,9 @@ class Dimension:
 
 
 def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[str]]:
-    """(devices file, its devices, the default selection) for a mask deck. A device with a "cut"
-    runs in 2D (SUPREM-IV); one with a "window" (a rectangle) runs in 3D (process3d, fab_3d)."""
+    """(devices file, its devices, the default selection) for a mask deck. A device with a "point"
+    runs in 1D (SUPREM-IV column), a "cut" runs in 2D (SUPREM-IV), a "join" runs in 2.5D (fab_25d),
+    and a "window" (a rectangle) runs in 3D (process3d, fab_3d)."""
     found = runner.find_devices_file(Path(deck)) if deck else None
     if found is None:
         return None, [], []
@@ -128,8 +129,20 @@ def available_devices(deck: Path | None) -> tuple[Path | None, list[str], list[s
     except (OSError, ValueError):
         return found, [], []
     names = [name for name, spec in devices.items()
-             if isinstance(spec, dict) and ("cut" in spec or "window" in spec or fab_25d.is_joined(spec))]
+             if isinstance(spec, dict) and ("point" in spec or "cut" in spec or "window" in spec or fab_25d.is_joined(spec))]
     return found, names, [name for name in runner.first_device(found) if name in names] or names[:1]
+
+
+def points(layout: Path | None) -> set[str]:
+    """The devices of a layout that are 1D points (vertical columns)."""
+    if layout is None:
+        return set()
+    try:
+        _, devices = runner.maskdeck.read_devices(layout)
+    except (OSError, ValueError):
+        return set()
+    return {name for name, spec in devices.items()
+            if isinstance(spec, dict) and "point" in spec and "cut" not in spec and "window" not in spec and not fab_25d.is_joined(spec)}
 
 
 def windows(layout: Path | None) -> set[str]:
@@ -254,11 +267,12 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
         design = dataclasses.replace(design, devices=defaults)
     dims, problems = dimensions(flow, design, masked=masked, devices=devices)
     problems = flow.problems + [p for c in flow.cells for p in c.problems] + problems
+    in_1d = points(layout) & set(devices)
     in_3d = windows(layout) & set(devices)
     in_25d = {name: spec for name, spec in joined(layout).items() if name in devices}
     result = {"flow": flow.summary(), "design": design.to_json(), "masked": masked,
-              "layout": str(layout) if layout else None, "devices": devices, "devices_3d": sorted(in_3d),
-              "devices_25d": sorted(in_25d),
+              "layout": str(layout) if layout else None, "devices": devices, "devices_1d": sorted(in_1d),
+              "devices_3d": sorted(in_3d), "devices_25d": sorted(in_25d),
               "dimensions": [d.__dict__ for d in dims], "wafers": [], "nodes": [], "problems": problems}
     total = math.prod(len(d.levels) for d in dims) if dims else 1
     if total > MAX_WAFERS:
@@ -321,6 +335,8 @@ def build_tree(deck: Path | None, text: str, design: Design, *, engine: str | No
                     "parent": parent, "wafers": [], "passthrough": not sigs[row], "status": "pending"}
                 if wafer.get("device") in in_3d:
                     node["dim"] = fab_3d.DIM
+                elif wafer.get("device") in in_1d:
+                    node["dim"] = 1
             node["wafers"].append(number)
             parent = key[:16]
     for node in nodes.values():

@@ -108,19 +108,22 @@ export class TreeView {
     for (const n of tree.nodes) {
       const p = pos.get(n.id + ":" + n.row);
       if (p.y === undefined) continue;
-      const tag = n.dim === 3 ? "3D" : n.dim === 2.5 ? "2.5D" : "";
+      const tag = n.dim === 1 ? "1D" : n.dim === 3 ? "3D" : n.dim === 2.5 ? "2.5D" : "";
       const w = Math.max(36, n.label.length * 7 + 24) + (tag ? tag.length * 6 + 6 : 0);
       const key = n.id + ":" + n.row;
       const g = el("g", {
-        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (n.kind === "assembly" ? " asm" : "") + (n.dim === 3 ? " d3" : "") + (n.dim === 2.5 ? " d25" : "")
+        class: "node" + (n.passthrough ? " pass" : "") + (n.kind === "electrical" ? " elec" : "") + (n.kind === "assembly" ? " asm" : "")
+          + (n.dim === 1 ? " d1" : "") + (n.dim === 3 ? " d3" : "") + (n.dim === 2.5 ? " d25" : "")
           + (tree.wafers[n.wafers[0] - 1]?.input && n.wafers.every((w) => tree.wafers[w - 1]?.input) ? " input" : "") + (this.selected === n.id ? " sel" : "") + (hl.has(key) ? " hl" : "")
           + (this.marked.has(n.id) ? " mark" : "") + (n.changed ? " changed" : ""),
         transform: `translate(${p.x - w / 2},${p.y - NODE_H / 2})`,
       });
       const cell = n.row < tree.flow.cells.length ? tree.flow.cells[n.row] : n.row === tree.assembly?.index ? tree.assembly : tree.electrical;
       const feeds = [...new Set(n.wafers.flatMap((w) => tree.wafers[w - 1]?.input_of || []))];
-      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}${n.dim === 3 ? " · 3D (process3d)" : ""}`
-        + (n.kind === "assembly" ? ` · joins ${Object.keys(n.inputs || {}).join(", ")} to the base cut (2.5D)` : n.dim === 2.5 ? " · 2.5D" : "")
+      const inputNames = Object.keys(n.inputs || {});
+      const tip = `Wafers ${n.label} · ${cell.title}${n.genius ? ` (${n.genius})` : ""}`
+        + (n.dim === 1 ? " · 1D (column)" : n.dim === 3 ? " · 3D (process3d)" : "")
+        + (n.kind === "assembly" ? (inputNames.length ? ` · joins ${inputNames.join(", ")} to the base cut (2.5D)` : " · extrudes the base cut into 3D (2.5D)") : n.dim === 2.5 ? " · 2.5D" : "")
         + (feeds.length ? `\na width cut of 2.5D wafer ${feeds.join(", ")}` : "")
         + `\nstatus: ${n.status}` + (n.passthrough ? "\nno process step for these wafers here" : "")
         + (n.changed ? "\nchanged since it ran: the deck, its input files or the SUPREM-IV settings are not the ones of its result" : "");

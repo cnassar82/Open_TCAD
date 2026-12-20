@@ -110,7 +110,9 @@ def mask_flows():
         path = ROOT / 'decks' / flow / 'process.in'
         deck, layout = path.read_text(), find_devices_file(path)
         values = runner.factors(deck)
-        for device in maskdeck.read_devices(layout)[1]:
+        for device, spec in maskdeck.read_devices(layout)[1].items():
+            if not isinstance(spec, dict) or ('cut' not in spec and 'point' not in spec):
+                continue
             plain, _ = runner.render_masks(runner.render_deck(deck, values), layout, device, {})
             marked, _ = runner.render_case(deck, {**values, 'device': device}, layout, {})
             assert deck_points.strip(marked) == plain.rstrip('\n') + '\n', (flow, device)

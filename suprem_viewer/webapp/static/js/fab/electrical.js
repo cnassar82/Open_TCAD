@@ -54,8 +54,10 @@ function render(root) {
   const info = state.info;
   const chosen = new Set(info.chosen);
   const rows = info.devices.map((d) => h("tr", { class: chosen.has(d.device) ? "" : "muted" },
-    h("td", {}, d.device, d.dim === 3 ? h("span", { class: "dim3", title: "A 3D window: process3d, then Genius on its 3D mesh" }, " 3D")
-      : d.dim === 2.5 ? h("span", { class: "dim3", title: "2.5D: its 2D cuts joined into one 3D mesh (⊕ row), then Genius on it" }, " 2.5D") : null,
+    h("td", {}, d.device,
+      d.dim === 1 ? h("span", { class: "dim1", title: "A 1D point (vertical column): SUPREM-IV, then Genius on its 1D column" }, " 1D")
+      : d.dim === 3 ? h("span", { class: "dim3", title: "A 3D window: process3d, then Genius on its 3D mesh" }, " 3D")
+      : d.dim === 2.5 ? h("span", { class: "dim3", title: "2.5D: extruded 2D into 3D mesh (⊕ row), then Genius on it" }, " 2.5D") : null,
       chosen.has(d.device) ? null : h("span", { class: "muted", title: "Not a device of the DOE (DOE panel → Devices)" }, " (not in the DOE)")),
     h("td", {}, d.type, d.dim === 3 || d.dim === 2.5 ? h("button", { class: "small", style: { marginLeft: "6px" },
       title: d.dim === 3 ? "The 3D device mesh: elements, spacing, crop, width. It decides whether one Id–Vg takes minutes or hours."

@@ -78,6 +78,7 @@ class ProcessWizard:
         if missing := required - self.cards.keys():
             raise ValueError("SUPREM4 catalog is missing " + ", ".join(sorted(missing)))
         self.card = self.cards[self.card_name(operation)]
+        self.has_models = operation not in process_cards.NO_MODEL_OPERATIONS
         self.model_lines = []
         self.model_forms = {}
         self.etch_fields = []
@@ -91,30 +92,34 @@ class ProcessWizard:
         body = ttk.Frame(self.window, padding=px(16))
         body.pack(fill="both", expand=True)
         ttk.Label(body, text=operation, style="Title.TLabel").pack(anchor="w")
-        self.tabs = ttk.Notebook(body)
-        self.tabs.pack(fill="both", expand=True, pady=px(8, 10))
-
-        step = ttk.Frame(self.tabs, padding=px(8))
-        self.tabs.add(step, text="Process step")
+        if self.has_models:
+            self.tabs = ttk.Notebook(body)
+            self.tabs.pack(fill="both", expand=True, pady=px(8, 10))
+            step = ttk.Frame(self.tabs, padding=px(8))
+            self.tabs.add(step, text="Process step")
+        else:
+            step = ttk.Frame(body, padding=px(0, 8, 0, 10))
+            step.pack(fill="both", expand=True)
         self.step = CardForm(self.scroll_form(step), self.update_preview)
         self.build_step()
 
-        models = ttk.Frame(self.tabs, padding=px(8))
-        self.tabs.add(models, text="Models and coefficients")
-        heading = ttk.Frame(models)
-        heading.pack(fill="x", pady=px(0, 8))
-        names = process_cards.model_cards(self.cards)
-        ttk.Label(heading, text="Model card").pack(side="left", padx=px(0, 8))
-        self.model_choice = ttk.Combobox(heading, state="readonly", values=names, width=17)
-        self.model_choice.set("method")
-        self.model_choice.pack(side="left")
-        self.model_choice.bind("<<ComboboxSelected>>", self.build_model)
-        self.add_model = ttk.Button(heading, text="Queue model card", command=self.queue_model)
-        self.add_model.pack(side="right")
-        self.remove_model = ttk.Button(heading, text="Remove last queued", command=self.unqueue_model)
-        self.remove_model.pack(side="right", padx=px(6))
-        self.model_box = self.scroll_form(models)
-        self.build_model()
+        if self.has_models:
+            models = ttk.Frame(self.tabs, padding=px(8))
+            self.tabs.add(models, text="Models and coefficients")
+            heading = ttk.Frame(models)
+            heading.pack(fill="x", pady=px(0, 8))
+            names = process_cards.model_cards(self.cards)
+            ttk.Label(heading, text="Model card").pack(side="left", padx=px(0, 8))
+            self.model_choice = ttk.Combobox(heading, state="readonly", values=names, width=17)
+            self.model_choice.set("method")
+            self.model_choice.pack(side="left")
+            self.model_choice.bind("<<ComboboxSelected>>", self.build_model)
+            self.add_model = ttk.Button(heading, text="Queue model card", command=self.queue_model)
+            self.add_model.pack(side="right")
+            self.remove_model = ttk.Button(heading, text="Remove last queued", command=self.unqueue_model)
+            self.remove_model.pack(side="right", padx=px(6))
+            self.model_box = self.scroll_form(models)
+            self.build_model()
 
         ttk.Label(body, text="Deck preview", style="Section.TLabel").pack(anchor="w")
         self.preview = code_widget(body, height=6, wrap="word", state="disabled", padx=px(10), pady=px(8))
@@ -239,18 +244,20 @@ class ProcessWizard:
     def update_preview(self, *_):
         if not hasattr(self, "preview"):
             return
-        self.remove_model.state(["!disabled"] if self.model_lines else ["disabled"])
+        if self.has_models:
+            self.remove_model.state(["!disabled"] if self.model_lines else ["disabled"])
+            self.add_model.state(["disabled"])
         cards = list(self.model_lines)
-        self.add_model.state(["disabled"])
         try:
-            for name in self.model_forms:
-                if draft := self.model_command(name):
-                    cards.append(draft)
-                    if name == self.model_choice.get():
-                        self.add_model.state(["!disabled"])
+            if self.has_models:
+                for name in self.model_forms:
+                    if draft := self.model_command(name):
+                        cards.append(draft)
+                        if name == self.model_choice.get():
+                            self.add_model.state(["!disabled"])
             cards.append(self.step_command())
             self.insert.state(["!disabled"])
-            note = "Model cards appear before the process step."
+            note = "Model cards appear before the process step." if self.has_models else ""
         except ValueError as error:
             self.insert.state(["disabled"])
             note = str(error)

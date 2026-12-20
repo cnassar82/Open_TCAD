@@ -149,12 +149,13 @@ def section(polygons, start, end, *, tolerance=1e-9):
 
 @dataclass
 class Layout:
-    """Mask intervals of one device along its cut, in um from the cut start."""
+    """Mask intervals of one device along its cut (or 1D column at a point), in um."""
     length: float
     layers: dict = field(default_factory=dict)      # name -> [(lo, hi)]
     labels: dict = field(default_factory=dict)      # text -> (layer, (lo, hi))
     origin: float = 0.0
     source: str = ""
+    is_1d: bool = False
 
     def drawn(self, name):
         if name not in self.layers:
@@ -197,10 +198,38 @@ def layout_of(devices_file, data, device, layer_map):
     if name not in cells:
         raise ValueError(f"{gds.name}: no cell {name!r}")
     cell = cells[name]
+    if "point" in spec and "cut" not in spec:
+        try:
+            px, py = spec["point"]
+            point = (float(px), float(py))
+        except (TypeError, ValueError):
+            raise ValueError(f"{devices_file}: {device} needs \"point\": [x, y] in um")
+        if not (isfinite(point[0]) and isfinite(point[1])):
+            raise ValueError(f"{devices_file}: {device} point coordinates must be finite numbers.")
+        width = float(spec.get("width", 1.0))
+        if not isfinite(width) or width <= TOLERANCE:
+            raise ValueError(f"{devices_file}: {device} column width must be positive.")
+        layout = Layout(width, origin=float(spec.get("origin", 0.0)),
+                        source=f"{gds.name}:{name} point {point}", is_1d=True)
+        by_pair, hits_by_mask = {}, {}
+        for mask, (layer, datatype) in layer_map.items():
+            polygons = cell.get_polygons(layer=layer, datatype=datatype)
+            hits = [poly for poly in polygons if poly.contain(point)]
+            layout.layers[mask] = [(0.0, width)] if hits else []
+            hits_by_mask[mask] = hits
+            by_pair[(layer, datatype)] = mask
+        for label in cell.get_labels():
+            mask = by_pair.get((label.layer, label.texttype))
+            if mask is None or not hits_by_mask.get(mask):
+                continue
+            origin = (float(label.origin[0]), float(label.origin[1]))
+            if any(poly.contain(origin) for poly in hits_by_mask[mask]):
+                layout.labels[label.text] = (mask, (0.0, width))
+        return layout
     try:
         (x0, y0), (x1, y1) = spec["cut"]
     except (KeyError, TypeError, ValueError):
-        raise ValueError(f"{devices_file}: {device} needs \"cut\": [[x0, y0], [x1, y1]] in um")
+        raise ValueError(f"{devices_file}: {device} needs \"cut\": [[x0, y0], [x1, y1]] or \"point\": [x, y] in um")
     start, end = (float(x0), float(y0)), (float(x1), float(y1))
     layout = Layout(0.0, origin=float(spec.get("origin", 0.0)),
                     source=f"{gds.name}:{name} cut {start}->{end}")
@@ -360,6 +389,12 @@ def etch_cards(layout, line):
 def grid_cards(layout, layers, used, line):
     command, params = tokens(line)
     base = number(params, "spac", None, line)
+    if layout.is_1d:
+        o = layout.origin
+        spac = min(0.5, layout.length / 2)
+        return [f"# maskgrid: 1D column, width {fmt(layout.length)} um ({layout.source})",
+                f"line x loc={fmt(o)} spac={fmt(spac)} tag=left",
+                f"line x loc={fmt(o + layout.length)} spac={fmt(spac)} tag=right"]
     # spacing at the cell edges (default spac=): a cut that starts or ends inside a shape, such as
     # the symmetry plane of a mirrored half-cell, needs that shape's fine spacing there
     left = number(params, "left.spac", base, line)

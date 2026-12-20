@@ -70,13 +70,11 @@ def members(spec: dict) -> list[str]:
 
 
 def check_join(devices: dict, name: str, spec: dict) -> None:
-    """ValueError when the join does not name a base cut and width cuts of the same cell."""
+    """ValueError when the join does not name a base cut and optional width cuts of the same cell."""
     join = spec.get("join")
-    if not isinstance(join, dict) or not isinstance(join.get("base"), str) or not isinstance(join.get("cuts"), list):
+    if not isinstance(join, dict) or not isinstance(join.get("base"), str) or not isinstance(join.get("cuts", []), list):
         raise ValueError(f"{name}: \"join\" needs a \"base\" cut and a list of width \"cuts\".")
     names = members(spec)
-    if not join["cuts"]:
-        raise ValueError(f"{name}: pick at least one width cut to join to the base cut.")
     if len(set(names)) != len(names):
         raise ValueError(f"{name}: a cut is named twice.")
     for member in names:
@@ -231,6 +229,18 @@ def plan_join(devices_file: Path, data: dict, device: str, layer_map: dict) -> d
                        "origin_shift": cut_layout.origin + u0, "mirror": not far_end,
                        "side": 1 if (d1 if far_end else d0) > 0 else -1,
                        "dir": (vx, vy) if far_end else (-vx, -vy)})
+    if not placed:
+        overrides = options.get("x_ranges") or {}
+        if overrides:
+            raise ValueError(f"{device}: extrude x_ranges names {', '.join(sorted(overrides))}, which it does not join.")
+        width = spec.get("width_um", devices[base].get("width_um"))
+        half = options.get("half_width") or (float(width) / 2 if isinstance(width, (int, float)) and width > 0 else None)
+        if not half:
+            raise ValueError(f"{device}: give \"width_um\" (the drawn channel width) or extrude half_width.")
+        return {"base": base, "origin": origin, "length": length, "half_width": half, "z_max": half,
+                "cuts": [], "unmatched": [[origin, origin + length]],
+                "contact_z": [[float(origin), float(origin + length), float(half)]],
+                "notes": notes, "options": {**DEFAULTS, **options}}
     if len({p["side"] for p in placed}) > 1:
         notes.append("The width cuts go to both sides of the base cut: each is mapped to Z ≥ 0 "
                      "(the device is taken as mirror symmetric about the base cut).")
@@ -337,18 +347,22 @@ def plan_lines(plan: dict, device: str) -> list[str]:
     o = plan["options"]
     lines = [f"{device}: 2.5D, base cut {plan['base']} (X {plan['origin']:g} to {plan['origin'] + plan['length']:g} µm), "
              f"width Z 0 to {plan['z_max']:g} µm, active edge at Z = {plan['half_width']:g} µm"]
-    for cut in plan["cuts"]:
-        spans = ", ".join(f"{lo:g}–{hi:g}" for lo, hi in cut["ranges"]) or "nowhere"
-        lines.append(f"  {cut['name']:<14} crosses at X {cut['crossing']:g} · applies X {spans}"
-                     + ("" if cut["auto"] else " (set by hand)"))
-    for lo, hi in plan["unmatched"]:
-        lines.append(f"  {'(base only)':<14} X {lo:g}–{hi:g}: no width cut matches, extruded as it is")
-    lines.append(f"  Z planes follow the width cuts' silicon surface: one per {o['dy_step'] * 1000:g} nm of drop "
-                 f"(more as it deepens), at most {o['dz_max']:g} µm apart; blend {o['blend']}, oxide carved: "
-                 f"{'yes, ' + format(o['recess'] * 1000, 'g') + ' nm below the surface' if o['carve'] else 'no'}")
-    holes = [f"X {lo:g}–{hi:g} to Z {z:g}" for lo, hi, z in plan.get("contact_z") or [] if z < plan["half_width"] - SMALL]
-    lines.append("  contacts on silicon reach across the width as far as the masks under them hold: "
-                 + (", ".join(holes) + " (contact holes), else the active edge" if holes else "the active edge"))
+    if not plan["cuts"]:
+        lines.append(f"  uniform extrusion (no width cuts): base cut extruded across Z 0–{plan['z_max']:g} µm "
+                     f"(planes at most {o['dz_max']:g} µm apart)")
+    else:
+        for cut in plan["cuts"]:
+            spans = ", ".join(f"{lo:g}–{hi:g}" for lo, hi in cut["ranges"]) or "nowhere"
+            lines.append(f"  {cut['name']:<14} crosses at X {cut['crossing']:g} · applies X {spans}"
+                         + ("" if cut["auto"] else " (set by hand)"))
+        for lo, hi in plan["unmatched"]:
+            lines.append(f"  {'(base only)':<14} X {lo:g}–{hi:g}: no width cut matches, extruded as it is")
+        lines.append(f"  Z planes follow the width cuts' silicon surface: one per {o['dy_step'] * 1000:g} nm of drop "
+                     f"(more as it deepens), at most {o['dz_max']:g} µm apart; blend {o['blend']}, oxide carved: "
+                     f"{'yes, ' + format(o['recess'] * 1000, 'g') + ' nm below the surface' if o['carve'] else 'no'}")
+        holes = [f"X {lo:g}–{hi:g} to Z {z:g}" for lo, hi, z in plan.get("contact_z") or [] if z < plan["half_width"] - SMALL]
+        lines.append("  contacts on silicon reach across the width as far as the masks under them hold: "
+                     + (", ".join(holes) + " (contact holes), else the active edge" if holes else "the active edge"))
     if o.get("crop_x"):
         lines.append(f"  mesh cropped to X {o['crop_x'][0]:g}–{o['crop_x'][1]:g} µm")
     lines += [f"  note: {note}" for note in plan["notes"]]

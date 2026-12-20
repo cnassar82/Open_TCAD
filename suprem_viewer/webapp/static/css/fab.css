@@ -247,8 +247,11 @@ body.dock-drag iframe { pointer-events: none; }
 .dv-pic .cut.base { stroke-dasharray: none; stroke-width: 3; }
 .dv-pic .cut.wcut { stroke: #facc15; stroke-dasharray: none; }
 .dv-pic .cut.wcut.new { stroke-dasharray: 4 3; }
+.dv-pic .cut.point line { stroke: #14b8a6; stroke-dasharray: none; stroke-width: 2; }
+.dv-pic .cut.point circle { stroke: #14b8a6; fill: #14b8a6; fill-opacity: 0.35; stroke-dasharray: none; stroke-width: 2; }
 .dv-cuts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .dv-cut { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.dim1 { font-size: 10.5px; font-weight: 600; color: #14b8a6; }
 .dim3 { font-size: 10.5px; font-weight: 600; color: var(--accent); }
 .dv-legend { margin: 4px 0 2px 10px; }
 .dv-right .note { margin-left: 10px; }
@@ -265,8 +268,9 @@ body.dock-drag iframe { pointer-events: none; }
 .runs-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); margin-top: 4px; padding: 8px 8px 4px; font-size: 12px; }
 .runs-limit { width: 64px; }
 
-/* 3D (process3d) wafers in the wafer flow */
+/* 1D, 2.5D and 3D wafers in the wafer flow */
 .node .d3tag { font-size: 9.5px; font-weight: 700; fill: var(--accent); }
+.node.d1 .d3tag { fill: #14b8a6; }
 .node.d3 rect { stroke-dasharray: 3 2; }
 /* 2.5D wafers: the assembly that joins the cuts, the width cuts that feed it */
 #tree .edge.input { stroke-dasharray: 5 4; }

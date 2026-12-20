@@ -16,12 +16,16 @@ from __future__ import annotations
 
 from math import isfinite
 from pathlib import Path
+import json
 import re
+from shlex import quote
 
 from layout import fmt
 from suprem_cards import BOOLEAN, CHOICE, numeric_literal, parameter_token, polygon_cards
 
 OPERATIONS = ("Deposit", "Implant", "Diffuse", "Oxidize", "Etch")
+NO_MODEL_OPERATIONS = frozenset(OPERATIONS)
+IMPLANT_PARAMS = ("impurity", "dose", "energy", "model", "angle", "rotation", "mult.rot")
 MODEL_CARDS = (
     "method", "oxide", "material", "vacancy", "interstitia", "arsenic",
     "phosphorus", "antimony", "boron", "gold", "cesium", "trap", "beryllium",
@@ -31,18 +35,20 @@ ETCH_MODES = {
     "all": "Remove all", "mask": "Mask (GDS layer)", "dry": "Directional depth",
     "isotropic": "Isotropic (wet) depth", "cmp": "CMP planarize",
     "left": "Left of a line", "right": "Right of a line",
-    "physical": "Material rates", "polygon": "Polygon", "file": "Contour file",
+    "physical": "Material rates", "polygon": "Polygon",
 }
 LABELS = {
+    "material": "Material",
     "thick": "Thickness (µm)", "concentrati": "Dopant concentration (cm⁻³)",
     "divisions": "Mesh divisions", "space": "Surface spacing (µm)", "spacing": "Spacing (µm)",
     "square": "Square film edges", "temp": "Temperature (°C)", "time": "Time",
     "pressure": "Pressure", "ambient": "Ambient", "solid.sol": "Solid solubility",
-    "gas.conc": "Gas concentration", "file": "Contour file", "defectm": "Diffusion model",
+    "gas.conc": "Gas concentration", "defectm": "Diffusion model",
     "oxidem": "Oxidation model", "preconditio": "Preconditioner", "blkmeth": "Block solver",
     "mater": "Second material", "orient": "Crystal orientation", "dryo2": "Dry O₂",
     "weto2": "Wet O₂", "ammonia": "Ammonia (inert in this build)",
-    "dose": "Dose (cm⁻²)", "energy": "Energy (keV)", "angle": "Angle from vertical (°)",
+    "impurity": "Impurity", "dose": "Dose (cm⁻²)", "energy": "Energy (keV)",
+    "angle": "Angle from vertical (°)", "rotation": "Rotation (°)", "mult.rot": "Mult. rotations",
     "model": "Distribution", "range": "Projected range (µm)",
 }
 MODEL_LABELS = {
@@ -119,18 +125,23 @@ def step_fields(cards: dict, operation: str, *, mode: str = "all", deck_text: st
     if operation == "Etch":
         return etch_fields(card, mode, deck_text)
     out = []
-    if operation in {"Deposit", "Implant"}:
-        defaults = ({"material": "oxide", "thick": "0.1", "divisions": "3"} if operation == "Deposit" else
-                    {"impurity": "boron", "dose": "3e12", "energy": "30", "model": "pearson"})
-        out += [parameter_field(card[name], default=value) for name, value in defaults.items()]
-        out += [parameter_field(item) for item in card.children if item.name not in defaults]
-        return out
+    if operation == "Deposit":
+        defaults = {"material": "oxide", "thick": "0.1", "divisions": "3"}
+        return [parameter_field(card[name], default=value) for name, value in defaults.items()]
+    if operation == "Implant":
+        defaults = {"impurity": "boron", "dose": "3e12", "energy": "30", "model": "pearson"}
+        return [parameter_field(card[name], default=defaults.get(name, "")) for name in IMPLANT_PARAMS]
     out.append(parameter_field(card["temp"], hint="Furnace temperature in °C.", default="900"))
     out.append(parameter_field(card["time"], label="Time (min)", default="10"))
     oxidants = {"dryo2", "weto2"}
     options = oxidants if operation == "Oxidize" else {item.name for item in card["ambient"].children} - oxidants
     out.append(parameter_field(card["ambient"], options=options,
                                default="dryo2" if operation == "Oxidize" else "nitrogen"))
+    method = cards["method"]
+    out.append(parameter_field(method["defectm"],
+                               hint="Defect diffusion model (optional; writes a method card when set)."))
+    out.append(parameter_field(method["oxidem"],
+                               hint="Oxidation growth model (optional; writes a method card when set)."))
     for item in card.children:
         if item.name not in {"temp", "time", "ambient"}:
             hint = None
@@ -151,7 +162,7 @@ def _etch_parameters(card, mode: str) -> list:
         params.append(card["material"])
     extra = {
         "dry": ["thick"], "isotropic": ["thick"], "cmp": ["y", "overpolish", "selectivity"],
-        "file": ["file"], "left": ["p1.x", "p1.y", "p2.x", "p2.y", "spacing"],
+        "left": ["p1.x", "p1.y", "p2.x", "p2.y", "spacing"],
         "right": ["p1.x", "p1.y", "p2.x", "p2.y", "spacing"], "polygon": ["spacing"],
     }
     if mode == "mask":
@@ -220,24 +231,24 @@ def step_command(cards: dict, operation: str, values: dict, *, mode: str = "all"
     if operation == "Deposit":
         if not get("material"):
             raise ValueError("Choose a material to deposit.")
-        if not get("thick") and not get("file"):
-            raise ValueError("Enter a thickness or a contour file.")
-        if not get("file"):
-            check_positive(get("thick"), "Thickness")
+        if not get("thick"):
+            raise ValueError("Enter a thickness.")
+        check_positive(get("thick"), "Thickness")
         check_positive(get("divisions"), "Mesh divisions")
-        params = [item for item in card.children if item.name != "thick" or not get("file")]
+        params = [card[name] for name in ("material", "thick", "divisions")]
     elif operation == "Implant":
         if not get("impurity") or not get("dose") or not get("energy"):
             raise ValueError("Choose an implant species and enter dose and energy.")
         check_positive(get("dose"), "Implant dose")
         check_positive(get("energy"), "Implant energy")
-        params = card.children
+        check_positive(get("mult.rot"), "Mult. rotations")
+        params = [item for item in card.children if item.name in IMPLANT_PARAMS]
     elif operation == "Etch":
         if mode not in ETCH_MODES:
             raise ValueError(f"Unknown etch mode `{mode}`.")
         material = get("material") if mode != "physical" else ""
         required = {"dry": "thick", "isotropic": "thick", "physical": "time",
-                    "left": "p1.x", "right": "p1.x", "file": "file"}
+                    "left": "p1.x", "right": "p1.x"}
         if mode == "all" and not material:
             raise ValueError("Choose which material to remove.")
         if mode == "cmp" and not material and not get("y"):
@@ -275,7 +286,7 @@ def step_command(cards: dict, operation: str, values: dict, *, mode: str = "all"
         elif mode == "cmp":
             check_positive(get("overpolish"), "Over-polish", allow_zero=True)
             check_positive(get("selectivity"), "Selectivity", allow_zero=True)
-        return " ".join(("etch", *((mode,) if mode != "file" else ()), *out))
+        return " ".join(("etch", mode, *out))
     else:
         for name in ("temp", "time"):
             if not get(name):
@@ -284,7 +295,10 @@ def step_command(cards: dict, operation: str, values: dict, *, mode: str = "all"
             raise ValueError("Choose the furnace ambient.")
         check_positive(get("time"), "Furnace time")
         check_positive(get("pressure"), "Furnace pressure")
-        params = card.children
+        method = cards["method"]
+        method_words = tokens([method["defectm"], method["oxidem"]], values)
+        line = " ".join((card.name, *tokens(card.children, values)))
+        return f"method {' '.join(method_words)}\n{line}" if method_words else line
     return " ".join((card.name, *tokens(params, values)))
 
 
@@ -390,3 +404,260 @@ def structure_cards(values: dict) -> str:
         # the calibrated set, written into the deck (self-contained; same cards as 'source <file>')
         commands += ["", *MODEL_FILE.read_text().strip().splitlines()]
     return "\n".join(commands)
+
+
+# ---- extraction and report wizards (#| @measure, #| @check, #| @structure, ...)
+
+DOPING_FIELDS = ("NetDoping", "Boron", "Phosphorus", "Arsenic", "Antimony",
+                 "BoronActive", "PhosphorusActive", "ArsenicActive")
+STRUCTURE_MATERIALS = ("SiO2", "Si", "Poly", "SiNi", "Al", "OxNi", "PhRs", "GaAs", "Ti", "TiSi2", "Mo")
+
+EXTRACT_MODES = {
+    "Film thickness": "Film thickness",
+    "Junction depth": "Junction depth",
+    "Sheet resistance": "Sheet resistance",
+    "Doping point": "Doping point",
+    "Doping cutline": "Doping profile (cutline)",
+    "VT": "Threshold voltage (VT)",
+    "BVDSS": "Breakdown voltage (BVDSS)",
+    "Transfer metric": "Transfer metric (ID–VGS)",
+    "Bipolar metric": "Bipolar metric (Gummel / IC–VCE)",
+}
+_EXTRACT_ELECTRICAL = frozenset({"VT", "BVDSS", "Transfer metric", "Bipolar metric"})
+_EXTRACT_LABELS = {
+    "Film thickness": "Oxide thickness",
+    "Junction depth": "Junction depth",
+    "Sheet resistance": "Sheet resistance",
+    "Doping point": "Doping",
+    "Doping cutline": "Doping profile",
+    "VT": "VT",
+    "BVDSS": "BVDSS",
+    "Transfer metric": "Transfer metric",
+    "Bipolar metric": "Bipolar metric",
+}
+_EXTRACT_UNITS = {
+    "Film thickness": "µm",
+    "Junction depth": "µm",
+    "Sheet resistance": "Ω/sq",
+    "Doping point": "cm⁻³",
+    "VT": "V",
+    "BVDSS": "V",
+    "Transfer metric": "",
+    "Bipolar metric": "",
+}
+_EXTRACT_ARTIFACTS = {
+    "VT": "id_vgs.measurement.json",
+    "BVDSS": "bvdss.measurement.json",
+    "Transfer metric": "id_vgs.measurement.json",
+    "Bipolar metric": "gummel.measurement.json",
+}
+
+REPORT_MODES = {
+    "structure": "Structure image",
+    "profile": "Doping profile",
+    "point": "Point measurement",
+    "value": "Extracted value",
+    "image": "Image file",
+    "factor": "DOE factor",
+    "markdown": "Markdown note",
+}
+_REPORT_SPECS = {
+    "structure": (
+        ("file", "Structure file", "final.str"),
+        ("field", "Field", "Material"),
+        ("scale", "Scale", "linear"),
+        ("xmin", "X min (µm, optional)", ""),
+        ("xmax", "X max (µm, optional)", ""),
+        ("ymin", "Y min (µm, optional)", ""),
+        ("ymax", "Y max (µm, optional)", ""),
+    ),
+    "profile": (
+        ("file", "Structure file", "final.str"),
+        ("x0", "Start X (µm)", "1"),
+        ("y0", "Start Y (µm)", "0"),
+        ("x1", "End X (µm)", "1"),
+        ("y1", "End Y (µm)", "1"),
+        ("field", "Field", "NetDoping"),
+        ("scale", "Scale", "linear"),
+        ("csv", "Compare CSV (optional)", ""),
+    ),
+    "point": (
+        ("file", "Structure file", "final.str"),
+        ("x", "X (µm)", "1"),
+        ("y", "Y (µm)", "0.1"),
+        ("field", "Field", "NetDoping"),
+    ),
+    "value": (
+        ("file", "Measurement JSON", "id_vgs.measurement.json"),
+        ("key", "Value path", "result.VT_V"),
+        ("unit", "Unit (optional)", "V"),
+    ),
+    "image": (("file", "Image file", ""),),
+    "factor": (("name", "Factor name", "dose"), ("unit", "Unit (optional)", "")),
+}
+_REPORT_OPTIONS = frozenset({"field", "scale", "unit", "title", "xmin", "xmax", "ymin", "ymax", "csv"})
+
+
+def deck_checkpoints(deck_text: str) -> list[str]:
+    """Checkpoint .str filenames written by `structure outfile=...` cards in the deck."""
+    raw = re.findall(r"(?im)^\s*structure\b.*?\boutfile\s*=\s*([^\s#!;]+)", deck_text)
+    return list(dict.fromkeys(item.strip("\"'") for item in raw if item.strip("\"'")))
+
+
+def deck_factors(deck_text: str) -> list[str]:
+    """DOE factor names defined by `{{name=value}}` in the deck."""
+    return list(dict.fromkeys(re.findall(r"\{\{([A-Za-z_][A-Za-z_0-9]*)=[^}]+\}\}", deck_text)))
+
+
+def extract_fields(mode: str, deck_text: str = "") -> list[dict]:
+    """Fields of the Extract wizard: writes `#| @measure` or `#| @check` for reports and DOE tables."""
+    if mode not in EXTRACT_MODES:
+        raise ValueError(f"Unknown extraction `{mode}`.")
+    from measurements import BIPOLAR_METRICS, FIELDS as MEAS_FIELDS, TRANSFER_METRICS
+
+    checkpoints = deck_checkpoints(deck_text)
+    out = [field("label", "Label", "Column name in the DOE results table and caption in the report.",
+                 default=_EXTRACT_LABELS[mode])]
+    if mode in _EXTRACT_ELECTRICAL:
+        out.append(field("artifact", "Measurement JSON", "Case-relative electrical measurement JSON file.",
+                         default=_EXTRACT_ARTIFACTS[mode]))
+    else:
+        default_str = checkpoints[-1] if checkpoints else "final.str"
+        out.append(field("artifact", "Structure file", "Checkpoint .str saved by a `structure outfile=...` card.",
+                         choices=checkpoints or None, default=default_str, free=bool(checkpoints)))
+    for i, (label, default) in enumerate(MEAS_FIELDS[mode]):
+        name = f"s{i}"
+        if mode == "Film thickness" and i == 1:
+            out.append(field(name, label, "Material layer to measure along the vertical line at X.",
+                             choices=STRUCTURE_MATERIALS, default=default, free=True))
+        elif mode == "Sheet resistance" and i == 1:
+            out.append(field(name, "Material", "Silicon substrate or polysilicon layer.",
+                             choices=("Si", "Poly"), default=default))
+        elif mode == "Sheet resistance" and i == 2:
+            out.append(field(name, "Carrier type", "Majority carrier type of the layer.",
+                             choices=("n", "p"), default=default))
+        elif (mode == "Doping point" and i == 2) or (mode == "Doping cutline" and i == 4):
+            out.append(field(name, label, "Doping or field to extract.",
+                             choices=DOPING_FIELDS, default=default, free=True))
+        elif mode == "Doping cutline" and i == 6:
+            out.append(field(name, label, "Plot Y-axis scale in the report.",
+                             choices=("linear", "log"), default=default))
+        elif mode == "Transfer metric" and i == 0:
+            out.append(field(name, label, "Scalar metric from an ID–VGS transfer measurement JSON.",
+                             choices=TRANSFER_METRICS, default=default))
+        elif mode == "Bipolar metric" and i == 0:
+            out.append(field(name, label, "Scalar metric from a Gummel or IC–VCE measurement JSON.",
+                             choices=BIPOLAR_METRICS, default=default))
+        else:
+            out.append(field(name, label, default=default))
+    if mode != "Doping cutline":
+        out.append(field("unit", "Unit (optional)", "Shown in the DOE results table and report.",
+                         default=_EXTRACT_UNITS[mode]))
+        out.append(field("nominal", "Target / nominal (optional)",
+                         "If set, writes a @check scorecard row with this target value."))
+    out.append(field("device", "Device (optional)",
+                     "Limit this extraction to one device name in a multi-device mask deck."))
+    return out
+
+
+def extract_cards(mode: str, values: dict) -> str:
+    """The `#| @measure` or `#| @check` line of a filled-in Extract wizard."""
+    if mode not in EXTRACT_MODES:
+        raise ValueError(f"Unknown extraction `{mode}`.")
+    from measurements import FIELDS as MEAS_FIELDS, Measurement
+
+    get = lambda name: str(values.get(name, "")).strip()   # noqa: E731
+    artifact = get("artifact")
+    if not artifact or "\n" in artifact or Path(artifact).is_absolute() or ".." in Path(artifact).parts:
+        raise ValueError("Enter a case-relative output file name (for example final.str).")
+    settings = tuple(get(f"s{i}") for i in range(len(MEAS_FIELDS[mode])))
+    spec = Measurement(mode, settings)
+    spec.validate()
+    recipe = json.dumps(spec.as_dict(), separators=(",", ":"), ensure_ascii=False)
+    label = get("label")
+    unit = get("unit") if mode != "Doping cutline" else ""
+    nominal = get("nominal") if mode != "Doping cutline" else ""
+    device = get("device")
+    for text in (label, unit, device):
+        if "\n" in text:
+            raise ValueError("Fields must be single-line.")
+    if nominal:
+        if not label:
+            raise ValueError("Enter a label for the @check target.")
+        number("Target / nominal", nominal)
+        parts = ["#| @check", quote(label), quote(artifact), quote(recipe), f"nominal={quote(nominal)}"]
+        if unit:
+            parts.append(f"unit={quote(unit)}")
+        if device:
+            parts.append(f"device={quote(device)}")
+        return " ".join(parts)
+    parts = ["#| @measure", quote(artifact), quote(recipe)]
+    if label:
+        parts.append(f"title={quote(label)}")
+    if unit:
+        parts.append(f"unit={quote(unit)}")
+    if device:
+        parts.append(f"device={quote(device)}")
+    return " ".join(parts)
+
+
+def report_fields(mode: str, deck_text: str = "") -> list[dict]:
+    """Fields of the Report wizard: writes `#| @...` report directives or `#|` Markdown notes."""
+    if mode not in REPORT_MODES:
+        raise ValueError(f"Unknown report item `{mode}`.")
+    if mode == "markdown":
+        return [
+            field("text", "Markdown", "Headings, paragraphs, lists, tables, or fenced code blocks.",
+                  kind="textarea"),
+            field("new_slide", "Start a new slide", "Insert `#| @slide` before this note.",
+                  choices=("Off", "On"), default="Off", kind="bool"),
+        ]
+    checkpoints = deck_checkpoints(deck_text)
+    factors_list = deck_factors(deck_text)
+    out = []
+    for name, label, default in _REPORT_SPECS[mode]:
+        if name == "file" and mode in {"structure", "profile", "point"}:
+            default_str = checkpoints[-1] if checkpoints else default
+            out.append(field(name, label, "Checkpoint .str saved by a `structure outfile=...` card.",
+                             choices=checkpoints or None, default=default_str, free=bool(checkpoints)))
+        elif name == "name" and mode == "factor":
+            default_fac = factors_list[0] if factors_list else default
+            out.append(field(name, label, "DOE factor name defined with `{{name=value}}` in the deck.",
+                             choices=factors_list or None, default=default_fac, free=bool(factors_list)))
+        elif name == "field":
+            choices = ("Material", *DOPING_FIELDS) if mode == "structure" else DOPING_FIELDS
+            out.append(field(name, label, "Structure field to plot or sample.",
+                             choices=choices, default=default, free=True))
+        elif name == "scale":
+            out.append(field(name, label, "Linear or logarithmic colour/axis scale.",
+                             choices=("linear", "log"), default=default))
+        else:
+            out.append(field(name, label, default=default))
+    out.append(field("title", "Caption (optional)", "Heading or figure caption in the report."))
+    return out
+
+
+def report_cards(mode: str, values: dict) -> str:
+    """The `#|` lines of a filled-in Report wizard."""
+    if mode not in REPORT_MODES:
+        raise ValueError(f"Unknown report item `{mode}`.")
+    if mode == "markdown":
+        text = str(values.get("text", ""))
+        if not text.strip():
+            raise ValueError("Enter some Markdown text.")
+        if str(values.get("new_slide", "")).strip() == "On":
+            text = "@slide\n" + text
+        return "\n".join("#| " + line if line else "#|" for line in text.splitlines())
+    parts = [f"@{mode}"]
+    for name, label, _ in (*_REPORT_SPECS[mode], ("title", "Caption", "")):
+        value = str(values.get(name, "")).strip()
+        if "\n" in value:
+            raise ValueError(f"{label} must be a single line.")
+        if name in _REPORT_OPTIONS:
+            if value:
+                parts.append(f"{name}={quote(value)}")
+        elif not value:
+            raise ValueError(f"Enter {label}.")
+        else:
+            parts.append(quote(value))
+    return "#| " + " ".join(parts)

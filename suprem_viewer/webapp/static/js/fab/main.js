@@ -351,14 +351,18 @@ function doePanel() {
   if (t.masked) {
     const chosen = new Set(d.devices.length ? d.devices : (t.design.devices || []));
     out.push(section("Devices (mask sets)", [h("span", { "data-dim": "device" }),
-      t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle((t.devices_3d || []).includes(name) ? `${name} (3D)` : (t.devices_25d || []).includes(name) ? `${name} (2.5D)` : name, chosen.has(name), (v) => {
+      t.devices.length ? h("div", { class: "chips" }, t.devices.map((name) => toggle(
+        (t.devices_1d || []).includes(name) ? `${name} (1D)`
+          : (t.devices_3d || []).includes(name) ? `${name} (3D)`
+          : (t.devices_25d || []).includes(name) ? `${name} (2.5D)` : name,
+        chosen.has(name), (v) => {
         const cur = new Set(d.devices.length ? d.devices : (t.design.devices || []));
         v ? cur.add(name) : cur.delete(name);
         d.devices = t.devices.filter((x) => cur.has(x));
         changed();
       }))) : note("No devices yet: add them with Devices…"),
-      note("Each device is a GDS cell and a cut (2D, SUPREM-IV), a window (3D, process3d) or 2D cuts joined into one 3D device (2.5D). 2D devices share nodes for as long as their decks render the same; a 2.5D device runs its width cuts as wafers of their own and joins them in the ⊕ row; a 3D run takes minutes to hours and runs one at a time (Settings: fab_slots_3d)."),
-      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a cut line, a 3D window or joined cuts per device" })),
+      note("Each device is a GDS cell and a 1D point (vertical column, SUPREM-IV), a 2D cut (line, SUPREM-IV), 2.5D (a 2D cut extruded into 3D, optionally shaped by width cuts in the ⊕ row), or a 3D window (process3d). 1D and 2D devices share nodes for as long as their decks render the same; 3D runs take minutes to hours and run one at a time (Settings: fab_slots_3d)."),
+      buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a 1D point, 2D cut line, 2.5D extrusion or 3D window per device" })),
     ]));
   }
   const factors = Object.entries(t.flow.factors);
@@ -638,8 +642,14 @@ function renderResults() {
   const name = basename(state.path).replace(/\.[^.]+$/, "");
   pane.replaceChildren(
     h("div", { class: "results-bar" },
-      h("span", {}, `${r.rows.length} wafers · deck checks (#| @check) and the Genius tests' results`),
+      h("span", {}, `${r.rows.length} wafers · deck extractions (#| @measure, #| @check) and Genius tests`),
       h("span", { class: "spacer" }),
+      button("+ Extract", () => openWizard({
+        op: "Extract", deckText: state.text, askTitle: true, insertLabel: "Add to deck",
+        onInsert: (text, title) => applyEdit("insert", {
+          at: (state.tree?.flow?.cells || []).length, title, body: text + "\n",
+        }).then(() => loadResults()),
+      }), { title: "Add a thickness, junction depth, sheet resistance, or doping extraction to the deck and DOE table" }),
       button("⟳ Refresh", () => loadResults(), { title: "Measure again (after a run)" }),
       button("Download CSV", () => {
         const lines = [r.columns.map((c) => c.label + (c.unit ? ` (${c.unit})` : "")),

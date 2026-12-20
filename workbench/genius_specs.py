@@ -277,9 +277,10 @@ def device_files(deck: Path, deck_text: str, layout: Path, devices: list[str]) -
         path = folder / name
         window = isinstance(entry, dict) and "window" in entry and "cut" not in entry
         joined = isinstance(entry, dict) and isinstance(entry.get("join"), dict) and "cut" not in entry and not window
+        point = isinstance(entry, dict) and "point" in entry and "cut" not in entry and not window and not joined
         out.append({"device": device, "type": device_type(entry), "file": name, "named": bool(named),
                     "exists": path.is_file(), "labels": cut_labels(deck_text, layout, device),
-                    "dim": 3 if window else 2.5 if joined else 2, "mesh3d": entry.get("mesh3d") or {} if window else None,
+                    "dim": 3 if window else 2.5 if joined else 1 if point else 2, "mesh3d": entry.get("mesh3d") or {} if window else None,
                     "extrude": entry.get("extrude") or {} if joined else None,
                     "width_um": entry.get("width_um") if window or joined else None})
         if path.is_file():

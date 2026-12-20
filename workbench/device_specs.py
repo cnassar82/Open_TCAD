@@ -15,8 +15,13 @@ import re
 from runner import DEVICES_FILE, NUMBER, find_devices_file, maskdeck
 
 DEVICE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
-SPEC_KEYS = {"cell", "cut", "window", "join", "origin", "description"}
-KINDS = {"cut": "a 2D cut", "window": "a 3D window", "join": "2.5D (joined cuts)"}
+SPEC_KEYS = {"cell", "point", "cut", "window", "join", "origin", "description"}
+KINDS = {"point": "a 1D point", "cut": "a 2D cut", "join": "2.5D (extruded 2D)", "window": "a 3D window"}
+
+
+def is_point(spec) -> bool:
+    """A 1D device (vertical column at a point of its cell): "point", instead of a 2D "cut"."""
+    return isinstance(spec, dict) and "point" in spec and "cut" not in spec and "window" not in spec and "join" not in spec
 
 
 def is_window(spec) -> bool:
@@ -26,9 +31,10 @@ def is_window(spec) -> bool:
 
 def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     """(name, entry) from form values {name, kind, cell, x0, y0, x1, y1, origin, description} (text).
-    kind "cut" (default): a 2D device along the line (x0, y0)-(x1, y1); kind "window": a 3D device
-    on the rectangle with those corners (process3d). Keys of the old entry that the form does not
-    edit are kept. ValueError says what is wrong."""
+    kind "point": a 1D vertical column at (x0, y0); kind "cut" (default): a 2D device along the line
+    (x0, y0)-(x1, y1); kind "join": 2.5D extruded/joined cuts; kind "window": a 3D device on the
+    rectangle with those corners (process3d). Keys of the old entry that the form does not edit are
+    kept. ValueError says what is wrong."""
     kind = str(values.get("kind") or "cut").strip()
     if kind == "join":
         return join_entry(values, old)
@@ -37,8 +43,17 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     if not DEVICE_NAME.fullmatch(values["name"]):
         raise ValueError("Use a device name of letters, digits, '_', '.' or '-'.")
     if kind not in KINDS:
-        raise ValueError("A device is a 2D cut, a 3D window or 2.5D (joined cuts).")
+        raise ValueError("A device is a 1D point, a 2D cut, 2.5D (extruded 2D) or a 3D window.")
     values["origin"] = values["origin"] or "0"
+    if kind == "point":
+        if any(not re.fullmatch(NUMBER, values[key]) for key in ("x0", "y0")):
+            raise ValueError("Enter numbers for the 1D point coordinates (X, Y).")
+        x0, y0 = float(values["x0"]), float(values["y0"])
+        entry = {key: value for key, value in (old or {}).items() if key not in SPEC_KEYS}
+        entry.update(cell=values["cell"], point=[x0, y0])
+        if values["description"]:
+            entry["description"] = values["description"]
+        return values["name"], entry
     numbers = ("x0", "y0", "x1", "y1", "origin")
     if any(not re.fullmatch(NUMBER, values[key]) for key in numbers):
         raise ValueError("Enter numbers for the " + ("window corners." if kind == "window" else "cut coordinates and origin."))
@@ -61,8 +76,8 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
 
 def join_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     """(name, entry) of a 2.5D device (fab_25d) from form values {name, cell, base, cuts, description}:
-    cuts is a list of device names (or a comma separated text). The cuts themselves are checked
-    against the other devices by check_join."""
+    cuts is a list of width-cut device names (empty for uniform extrusion of the base cut into 3D).
+    The cuts themselves are checked against the other devices by check_join."""
     name = str(values.get("name", "")).strip()
     if not DEVICE_NAME.fullmatch(name):
         raise ValueError("Use a device name of letters, digits, '_', '.' or '-'.")
@@ -73,8 +88,6 @@ def join_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     cuts = [str(c).strip() for c in cuts if str(c).strip()]
     if not base:
         raise ValueError("Pick the base cut: the 2D cut along the channel (source, gate, drain).")
-    if not cuts:
-        raise ValueError("Pick at least one width cut: a 2D cut across the base cut.")
     entry = {key: value for key, value in (old or {}).items() if key not in SPEC_KEYS}
     entry.update(cell=str(values.get("cell") or "").strip(), join={"base": base, "cuts": cuts})
     description = str(values.get("description") or "").strip()
@@ -119,6 +132,11 @@ def form_values(name: str | None, spec: dict | None) -> dict:
         return {"name": name or "", "kind": "join", "cell": spec.get("cell", ""), "base": spec["join"].get("base", ""),
                 "cuts": list(spec["join"].get("cuts") or []), "description": spec.get("description", ""),
                 "x0": 0, "y0": 0, "x1": 1, "y1": 0, "origin": 0}
+    if is_point(spec):
+        pt = spec.get("point") or [0, 0]
+        return {"name": name or "", "kind": "point", "cell": spec.get("cell", ""),
+                "x0": pt[0], "y0": pt[1], "x1": pt[0], "y1": pt[1], "origin": spec.get("origin", 0),
+                "description": spec.get("description", "")}
     window = is_window(spec)
     cut = spec.get("window") if window else spec.get("cut") or [[0, 0], [1, 0]]
     return {"name": name or "", "kind": "window" if window else "cut", "cell": spec.get("cell", ""),
@@ -218,6 +236,18 @@ def preview_lines(devices_file: Path, data: dict, names: list[str], layers: dict
             lines.append(f"{name}: {error}")
             continue
         o = cut.origin
+        if cut.is_1d:
+            pt = spec["point"]
+            lines.append(f"{name}: 1D column at GDS ({pt[0]:g}, {pt[1]:g}) µm")
+            present = [layer for layer, intervals in cut.layers.items() if intervals]
+            absent = [layer for layer, intervals in cut.layers.items() if not intervals]
+            lines.append("  present: " + (", ".join(present) if present else "none"))
+            if absent:
+                lines.append("  absent:  " + ", ".join(absent))
+            for text, (layer, _) in sorted(cut.labels.items()):
+                lines.append(f"  label {text!r} on {layer}")
+            lines.append("")
+            continue
         lines.append(f"{name}: cut {cut.length:g} µm, deck X {o:g} to {o + cut.length:g}")
         for layer, intervals in cut.layers.items():
             spans = ", ".join(f"{o + lo:g}–{o + hi:g}" for lo, hi in intervals) or "—"

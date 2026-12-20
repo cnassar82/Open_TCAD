@@ -1,0 +1,8 @@
+# Genius input for the 1D mid-channel column (nmos_2x2_1d) of ucbcmos161_3d:
+# MOS capacitor C-V at the center of the 2x2 um NMOS gate.
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on
+
+CONTACT Type=GateContact  ID=gate WorkFunction=4.17
+CONTACT Type=OhmicContact ID=body Label=backside
+
+test cv gate=gate body=body vg.start=-4 vg.stop=3 vg.step=0.1 half_width=0.2

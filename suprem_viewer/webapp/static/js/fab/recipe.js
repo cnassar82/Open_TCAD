@@ -44,7 +44,10 @@ function splitInfo(cell, tree) {
 // the steps "+" offers: a wizard, or an empty cell to type in
 export const ADD_CHOICES = [
   ["Deposit", "Deposit a film"], ["Implant", "Ion implant"], ["Diffuse", "Anneal (inert ambient)"],
-  ["Oxidize", "Oxidation"], ["Etch", "Etch"], ["Model", "Model or coefficient cards"],
+  ["Oxidize", "Oxidation"], ["Etch", "Etch"],
+  ["Extract", "Extract measurement (thickness, Xj, Rs, profile)"],
+  ["Report", "Report item (figure, profile, note)"],
+  ["Model", "Model or coefficient cards"],
   ["Structure", "Starting structure (mesh, substrate)"], ["Empty", "Empty cell (type the cards)"],
 ];
 
@@ -162,8 +165,9 @@ function electricalCard(tree, { selectedCell, onSelect, onRun, onElectrical }) {
       h("span", {}, (() => {
         const devs = Object.keys(e.files || {});
         const kinds = new Set(devs.map((d) => ((tree.devices_3d || []).includes(d) ? "process3d device mesh (3D)"
-          : (tree.devices_25d || []).includes(d) ? "the joined mesh (2.5D)" : "regrid device (2D)")));
-        const step = [...kinds].join(", ").replace(/ \((2D|3D|2\.5D)\)$/, kinds.size === 1 ? "" : " ($1)");
+          : (tree.devices_25d || []).includes(d) ? "the extruded mesh (2.5D)"
+          : (tree.devices_1d || []).includes(d) ? "regrid device (1D)" : "regrid device (2D)")));
+        const step = [...kinds].join(", ").replace(/ \((1D|2D|3D|2\.5D)\)$/, kinds.size === 1 ? "" : " ($1)");
         return `${step} · contacts from the mask labels · one Genius run per test card`;
       })()),
       h("span", {}, "edit the tests in " + files.map(([, f]) => f).filter((f, i, all) => all.indexOf(f) === i).join(", "))));

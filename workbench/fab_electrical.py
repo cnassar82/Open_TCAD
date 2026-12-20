@@ -104,6 +104,7 @@ def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, val
             result["problems"].append(f"{path.name}: {error}")
             continue
         genius = genius_identity() if genius is None else genius
+        in_1d = device in result.get("devices_1d", ())
         in_3d = device in result.get("devices_3d", ())
         mesh = None
         if in_3d:                          # the device mesh of a 3D wafer (fab_3d.mesh_options)
@@ -113,7 +114,7 @@ def add_nodes(result: dict, deck: Path, layout: Path | None, computed: list, val
             except ValueError as error:
                 result["problems"].append(str(error))
                 continue
-        above, dim, simulated = parents.get(number, (keys[-1], 3 if in_3d else 2, None))
+        above, dim, simulated = parents.get(number, (keys[-1], 3 if in_3d else 1 if in_1d else 2, None))
         key = node_key(above, text if mesh is None else text + "\n#3d-mesh " + json.dumps(mesh, sort_keys=True), genius)
         files[device] = str(path.relative_to(Path(deck).parent)) if path.is_relative_to(Path(deck).parent) else str(path)
         node = nodes.get(key)

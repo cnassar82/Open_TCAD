@@ -501,23 +501,39 @@ class FabAPI:
     # ---- process wizards (process_cards: the same fields and cards as the Tk workbench's wizards)
 
     def h_fab_wizard(self, q, b):
-        """The fields of a wizard: op Deposit, Implant, Diffuse, Oxidize, Etch (with mode), Structure
-        or Model (with card)."""
+        """The fields of a wizard: op Deposit, Implant, Diffuse, Oxidize, Etch, Extract, Report
+        (with mode), Structure or Model (with card)."""
         process_cards, catalog = _cards()
         op = str(b.get("op") or q.get("op") or "")
+        text = b.get("text") if isinstance(b.get("text"), str) else ""
         if op == "Structure":
             return {"op": op, "fields": process_cards.structure_fields(catalog)}
+        if op == "Extract":
+            mode = str(b.get("mode") or "Film thickness")
+            return {"op": op, "mode": mode, "mode_label": "Measurement",
+                    "mode_hint": "Choose what to extract for the HTML report and DOE results table.",
+                    "modes": [{"value": k, "label": v} for k, v in process_cards.EXTRACT_MODES.items()],
+                    "fields": process_cards.extract_fields(mode, text)}
+        if op == "Report":
+            mode = str(b.get("mode") or "structure")
+            return {"op": op, "mode": mode, "mode_label": "Report item",
+                    "mode_hint": "Choose what to include in the HTML report.",
+                    "modes": [{"value": k, "label": v} for k, v in process_cards.REPORT_MODES.items()],
+                    "fields": process_cards.report_fields(mode, text)}
         if op == "Model":
             name = str(b.get("card") or "method")
             return {"op": op, "card": name, "cards": process_cards.model_cards(catalog),
                     "fields": process_cards.model_fields(catalog, name)}
         if op not in process_cards.OPERATIONS:
             raise ValueError(f"No wizard `{op}`.")
-        out = {"op": op, "model_cards": process_cards.model_cards(catalog)}
+        out = {"op": op}
+        if op not in process_cards.NO_MODEL_OPERATIONS:
+            out["model_cards"] = process_cards.model_cards(catalog)
         if op == "Etch":
             mode = str(b.get("mode") or "all")
-            text = b.get("text") if isinstance(b.get("text"), str) else ""
-            out.update(mode=mode, modes=[{"value": k, "label": v} for k, v in process_cards.ETCH_MODES.items()],
+            out.update(mode=mode, mode_label="Etch mode",
+                       mode_hint="Choose how SUPREM4 defines the etch boundary.",
+                       modes=[{"value": k, "label": v} for k, v in process_cards.ETCH_MODES.items()],
                        fields=process_cards.etch_fields(catalog[process_cards.card_name(op)], mode, text))
         else:
             out["fields"] = process_cards.step_fields(catalog, op)
@@ -554,6 +570,10 @@ class FabAPI:
             if op == "Structure":
                 return {"text": process_cards.structure_cards(
                     {f["name"]: values.get(f["name"], f["default"]) for f in process_cards.structure_fields(catalog)})}
+            if op == "Extract":
+                return {"text": process_cards.extract_cards(str(b.get("mode") or "Film thickness"), values)}
+            if op == "Report":
+                return {"text": process_cards.report_cards(str(b.get("mode") or "structure"), values)}
             lines = []
             for model in models:
                 if not isinstance(model, dict) or not isinstance(model.get("values"), dict):
