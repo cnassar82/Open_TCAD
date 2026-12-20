@@ -1,6 +1,6 @@
 # Installation
 
-Open TCAD is centered on the **Open TCAD Workbench** (`tcad-workbench`). Choose one of the three installation paths below.
+Open TCAD's primary GUI is **Open TCAD Wafer Fab** (`tcad-fab`), a browser-based interface. The legacy Tk **Open TCAD Workbench** (`tcad-workbench`) is also still included. Choose one of the installation paths below.
 
 ## Option 1: Docker (Any OS, Pre-built Image, Browser GUI)
 
@@ -40,13 +40,15 @@ cd Open_TCAD
 
 `install.sh` installs system packages, compiles 64-bit SUPREM-IV and Genius (with the native `.vtu` writer), creates `PREFIX/venv`, installs the desktop application entry (**Open TCAD Workbench**), and runs `tcad-selftest` to verify the full toolchain.
 
-Start the workbench from your application menu (**Open TCAD Workbench**) or via:
+Start **Open TCAD Wafer Fab** (`tcad-fab`, the new browser GUI) from your application menu or via:
 
 ```bash
-~/open-tcad/bin/tcad-workbench
+~/open-tcad/bin/tcad-fab
 ```
 
-The [Wafer Fab](wafer-fab.md) (preview) opens in your browser: **Open TCAD Wafer Fab** in the menu, or `~/open-tcad/bin/tcad-fab`, optionally followed by a process deck.
+You can also pass a process deck path as an argument. See the [Wafer Fab (`tcad-fab`) Guide](wafer-fab.md) for details.
+
+The legacy Tk **Workbench** remains available from your application menu (**Open TCAD Workbench**) or via `~/open-tcad/bin/tcad-workbench`.
 
 ### Updating without recompiling
 

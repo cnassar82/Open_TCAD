@@ -77,13 +77,13 @@ Useful flags:
 | `--no-selftest` | Skip the post-install verification run |
 | `--update` | Reinstall everything but the simulators, without compiling (see below) |
 
-After installation finishes, launch the workbench from your desktop application menu (**Open TCAD Workbench**) or from a shell:
+After installation finishes, launch **Open TCAD Wafer Fab** (`tcad-fab`, the new browser GUI) from your desktop application menu or from a shell, optionally followed by a process deck:
 
 ```bash
-~/open-tcad/bin/tcad-workbench
+~/open-tcad/bin/tcad-fab
 ```
 
-The **Wafer Fab** (preview) opens in your browser: **Open TCAD Wafer Fab** in the menu, or `~/open-tcad/bin/tcad-fab`, optionally followed by a process deck.
+The legacy Tk **Workbench** remains available from your application menu (**Open TCAD Workbench**) or via `~/open-tcad/bin/tcad-workbench`.
 
 ### Updating without recompiling
 

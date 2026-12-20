@@ -109,7 +109,7 @@
     <a class="link optional" href="#today">What's new</a>
     <a class="link optional" href="#ai">AI</a>
     <a class="link" href="#calibration">Calibration</a>
-    <a class="link" href="#process3d">3D</a>
+    <a class="link" href="#process3d">2.5D / 3D</a>
     <a class="link" href="manual/">Manual</a>
     <a class="link" href="https://github.com/cnassar82/Open_TCAD">GitHub</a>
   </div>
@@ -120,9 +120,10 @@
     <p class="kicker">Open-source process and device simulation</p>
     <h1>SUPREM is <span>back.</span></h1>
     <p class="tag">Open TCAD revives Stanford's SUPREM-IV.GS (<em><b>S</b>tanford <b>U</b>niversity <b>PR</b>ocess <b>E</b>ngineering <b>M</b>odels</em>), the open process simulator whose lineage runs through today's commercial tools, as a modern 2D process and device simulation suite.</p>
-    <p>Draw a transistor in a GDS layout, describe the fab's process once, and the workbench builds every device's
-       cross-section with SUPREM, then solves its I–V and C–V curves with the Genius device simulator. We calibrate it
-       on public process flows and measured wafer data, and publish every comparison, including the ones that don't match yet.</p>
+    <p>Draw a transistor in a GDS layout, describe the fab's process once, and the <b>Wafer Fab</b> (<code>tcad-fab</code>)
+       browser GUI builds every device's cross-section in parallel across CPU cores with SUPREM — plus experimental
+       <b>2.5D</b> and <b>3D</b> flows — then solves its I–V and C–V curves with the Genius device simulator. We calibrate
+       it on public process flows and measured wafer data, and publish every comparison, including the ones that don't match yet.</p>
     <div class="buttons">
       <a class="btn primary" href="https://github.com/cnassar82/Open_TCAD">Get the code</a>
       <a class="btn ghost" href="manual/installation/">Install</a>
@@ -177,7 +178,7 @@
       <div class="card">
         <h3>A new geometry and meshing core</h3>
         <ul>
-          <li>Oxidation, etch, CMP planarization and deposition on a conforming mesh that stays valid through LOCOS and STI CMOS flows.</li>
+          <li>Oxidation, etch, CMP planarization and deposition on a conforming mesh that stays valid through LOCOS CMOS flows.</li>
           <li>Thin films and gate oxides stay resolved; wide and narrow devices share one meshing rule.</li>
           <li>A separate device mesh for the electrical solve, with a structured layer under the gate oxide.</li>
         </ul>
@@ -199,11 +200,11 @@
         </ul>
       </div>
       <div class="card">
-        <h3>A workbench, not a command line</h3>
+        <h3>Wafer Fab (<code>tcad-fab</code>), not a command line</h3>
         <ul>
-          <li>One process deck plus a GDS layout gives every transistor and test structure: cut lines, not hand-made decks.</li>
-          <li>Wizards, a structure viewer, run-to-line and restart, design-of-experiment studies.</li>
-          <li>Self-contained HTML reports that compare each step against its source document.</li>
+          <li>One process deck plus a GDS layout gives every device: 1D points, 2D cuts, and experimental 2.5D &amp; 3D transistors.</li>
+          <li>Live DOE wafer-flow split tree with per-node caching, restarts at splits, docked 2D/3D Viewer, and results table.</li>
+          <li>Multiprocessor parallel execution across CPU cores with configurable per-deck workers and shared run limits.</li>
         </ul>
       </div>
     </div>
@@ -247,9 +248,8 @@
           I–V and VT against gate length, and Berkeley's own TSUPREM-4 and MEDICI results on the same wafers.</p>
       </div>
       <div class="card">
-        <h3>UC Berkeley CMOS180 (LOCOS &amp; STI)</h3>
-        <p>Baseline Report VI (UCB/EECS-2008-168): 0.30 µm dual-work-function CMOS with both the measured LOCOS
-          baseline and an experimental 1.5 µm shallow-trench-isolation (STI) split using native CMP planarization.</p>
+        <h3>UC Berkeley CMOS180</h3>
+        <p>Baseline Report VI (UCB/EECS-2008-168): 0.30 µm dual-work-function CMOS measured LOCOS baseline.</p>
       </div>
       <div class="card">
         <h3>More public flows</h3>
@@ -444,33 +444,23 @@
 <section id="ucb180">
   <div class="wrap">
     <p class="kicker">Focus example 3</p>
-    <h2>UC Berkeley CMOS180: 0.30 µm LOCOS &amp; Shallow Trench Isolation (STI)</h2>
-    <p class="lead">Baseline Report VI (UCB/EECS-2008-168) extends Berkeley's CMOS baseline to 0.30 µm gates and
-      explores a 1.5 µm shallow-trench-isolation split (trench etch, 250 Å thermal liner oxide, 2.0 µm TEOS fill and
-      nitride-stop CMP planarization). Both flows run with the exact same universal IALM mobility calibration and zero
-      per-process tuning.</p>
-    <div class="figs2">
-      <figure>
-        <img src="img/ucb180_locos_cross_section.png" alt="Simulated UCB CMOS180 LOCOS NMOS and PMOS cross-sections with TiSi2" loading="lazy">
-        <figcaption><span class="when">Run 14 Dec 2026</span>Finished 0.30 µm LOCOS CMOS180 NMOS and PMOS with 5500 Å
-          field oxide, 7.7 nm gate oxide, TEOS spacers and TiSi₂ contacts.</figcaption>
-      </figure>
-      <figure>
-        <img src="img/ucb180_sti_cross_section.png" alt="Simulated UCB CMOS180 STI NMOS and PMOS cross-sections with 1.5 um planarized trenches" loading="lazy">
-        <figcaption><span class="when">Run 14 Dec 2026</span>STI split from the same transistor flow: 1.5 µm silicon
-          trenches lined with 250 Å thermal oxide, filled with 2.0 µm TEOS and planarized with SUPREM's native
-          <code>etch nitride cmp</code>.</figcaption>
-      </figure>
-    </div>
+    <h2>UC Berkeley CMOS180: 0.30 µm LOCOS CMOS</h2>
+    <p class="lead">Baseline Report VI (UCB/EECS-2008-168) extends Berkeley's CMOS baseline to 0.30 µm gates. It runs
+      with the exact same universal IALM mobility calibration and zero per-process tuning.</p>
+    <figure>
+      <img src="img/ucb180_locos_cross_section.png" alt="Simulated UCB CMOS180 LOCOS NMOS and PMOS cross-sections with TiSi2" loading="lazy">
+      <figcaption><span class="when">Run 14 Dec 2026</span>Finished 0.30 µm LOCOS CMOS180 NMOS and PMOS with 5500 Å
+        field oxide, 7.7 nm gate oxide, TEOS spacers and TiSi₂ contacts.</figcaption>
+    </figure>
     <h3>Zero-tuning comparison against Baseline Report VI (Table 6, W/L = 2.5/0.30 µm)</h3>
     <table>
-      <thead><tr><th>Quantity</th><th>LOCOS sim</th><th>STI sim</th><th>Measured (LOCOS)</th></tr></thead>
+      <thead><tr><th>Quantity</th><th>Simulated</th><th>Measured</th></tr></thead>
       <tbody>
-        <tr><td>NMOS threshold voltage V<sub>T</sub></td><td class="num ok">+0.559 V</td><td class="num">+0.577 V</td><td class="num">+0.54 V</td></tr>
-        <tr><td>NMOS linear current I<sub>D</sub> (V<sub>GS</sub> = 1 V, V<sub>DS</sub> = 0.05 V)</td><td class="num ok">14.2 µA</td><td class="num">13.2 µA</td><td class="num">~14 µA</td></tr>
-        <tr><td>NMOS subthreshold swing</td><td class="num ok">84.0 mV/dec</td><td class="num">84.5 mV/dec</td><td class="num">79 mV/dec</td></tr>
-        <tr><td>PMOS threshold voltage V<sub>T</sub></td><td class="num mid">−0.689 V</td><td class="num ok">−0.603 V</td><td class="num">−0.55 V</td></tr>
-        <tr><td>PMOS subthreshold swing</td><td class="num ok">89.2 mV/dec</td><td class="num ok">85.8 mV/dec</td><td class="num">85 mV/dec</td></tr>
+        <tr><td>NMOS threshold voltage V<sub>T</sub></td><td class="num ok">+0.559 V</td><td class="num">+0.54 V</td></tr>
+        <tr><td>NMOS linear current I<sub>D</sub> (V<sub>GS</sub> = 1 V, V<sub>DS</sub> = 0.05 V)</td><td class="num ok">14.2 µA</td><td class="num">~14 µA</td></tr>
+        <tr><td>NMOS subthreshold swing</td><td class="num ok">84.0 mV/dec</td><td class="num">79 mV/dec</td></tr>
+        <tr><td>PMOS threshold voltage V<sub>T</sub></td><td class="num mid">−0.689 V</td><td class="num">−0.55 V</td></tr>
+        <tr><td>PMOS subthreshold swing</td><td class="num ok">89.2 mV/dec</td><td class="num">85 mV/dec</td></tr>
       </tbody>
     </table>
     <p class="note">Runs of 14 Dec 2026 using the unchanged universal IALM calibration on the device mesh. Source:
@@ -500,12 +490,43 @@
 
 <section id="process3d" class="alt">
   <div class="wrap">
-    <p class="kicker">New in v0.4 (in development)</p>
-    <h2>Now in 3D: the whole transistor, from the same process deck</h2>
-    <p class="lead">The 0.4 µm NMOS from CMOS161 above, built in three dimensions. The new 3D process engine reads the
-      same process deck and the same GDS layout as the 2D flow. It etches, deposits, implants, diffuses and oxidizes
-      across the whole layout window, so the LOCOS edges along the transistor's width are in the structure too. Genius
-      then solves the full 3D device on several CPU cores.</p>
+    <p class="kicker">New in v0.4 · Experimental</p>
+    <h2>2.5D and 3D (experimental): width effects and full-device simulation</h2>
+    <p class="lead">Open TCAD now supports two ways to bring the third dimension into device simulation from the same
+      process deck and GDS layout: <b>2.5D extrusion</b> (fast narrow-width modeling) and <b>full 3D process simulation</b>
+      (<code>process3d</code>). Both are <b>experimental</b>.</p>
+    <div class="callout">
+      <p><b>Experimental features.</b> Both <b>2.5D</b> and <b>3D</b> flows are still experimental. Compared with the
+        mature 2D SUPREM-IV flow, expect evolving meshing and physics behavior, longer run times, and higher memory
+        use. Validate 2.5D and 3D results against 2D baselines or measured data before relying on them for design.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>2.5D extrusion &amp; joined cuts <span class="mid">(Experimental)</span></h3>
+        <ul>
+          <li>Extrudes a 2D channel cut into a 3D Genius mesh — uniformly across <code>width_um</code>, or shaped by
+            orthogonal 2D width cuts through the gate and source/drain.</li>
+          <li>Captures LOCOS bird's beak, active-edge doping falloff, channel stop, and poly running over field oxide
+            using only a few 2D process runs.</li>
+          <li>Runs in minutes rather than hours; results are normalized by half-width (mirror symmetry about Z = 0).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Full 3D window simulation <span class="mid">(Experimental)</span></h3>
+        <ul>
+          <li>Runs <code>process3d</code> directly on a rectangular GDS layout window: etch, deposit, implant, diffuse,
+            and oxidize in 3D from the same deck.</li>
+          <li>Meshes the finished 3D volume for Genius with contacts placed from GDS labels, and runs tests on multiple
+            CPU cores.</li>
+          <li>High compute cost (hours per full transistor); queued separately in <code>tcad-fab</code>
+            (<code>fab_slots_3d</code>, default 1).</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Example: CMOS161 0.4 µm NMOS in full 3D</h3>
+    <p>The 0.4 µm NMOS from CMOS161 above, built in three dimensions with <code>process3d</code>. The engine reads the
+      same process deck and GDS layout as the 2D flow, so the LOCOS edges along the transistor's width are in the
+      structure too. Genius then solves the full 3D device on several CPU cores.</p>
     <figure>
       <img src="img/ucb161_nmos_l04_3d_structure.png" alt="3D UCB CMOS161 NMOS, cut through the middle of the channel, coloured by net doping" loading="lazy">
       <figcaption><span class="when">Run 17 Dec 2026, v0.4 branch</span>The finished NMOS (L = 0.4 µm, W = 2.5 µm), cut
@@ -561,12 +582,13 @@
     <p class="kicker">Get started</p>
     <h2>Try it</h2>
     <p class="lead">Open TCAD runs on Linux, Windows 10/11 (native WSL2/WSLg installer or Docker), and macOS (Docker).
-      The nine shipped examples open from the workbench's <b>Examples</b> menu.</p>
+      Launch <b>Wafer Fab</b> (<code>tcad-fab</code>) and open the shipped examples from its <b>Examples…</b> menu.
+      (The legacy Tk workbench remains available as <code>tcad-workbench</code>.)</p>
 <pre># Linux (builds SUPREM-IV with OpenBLAS and Genius)
 git clone https://github.com/cnassar82/Open_TCAD.git
 cd Open_TCAD
 ./install.sh --prefix "$HOME/open-tcad" --deps install
-~/open-tcad/bin/tcad-workbench
+~/open-tcad/bin/tcad-fab
 
 # Windows 10/11 (PowerShell — installs into WSL2 with Start Menu shortcut)
 irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/main/packaging/windows/install-wsl2.ps1 | iex

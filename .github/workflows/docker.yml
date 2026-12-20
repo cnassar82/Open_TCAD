@@ -15,6 +15,7 @@ on:
       - Genius-TCAD-Open/**
       - workbench/**
       - suprem_viewer/**
+      - process3d/**
       - decks/**
       - .github/workflows/docker.yml
   workflow_dispatch:

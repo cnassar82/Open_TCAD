@@ -1,6 +1,8 @@
-# Getting Started in the Workbench
+# Getting Started
 
-This walkthrough takes you through your first session in **Open TCAD Workbench**: building a 1D implant/anneal deck, building a 2D LOCOS oxidation step, and running a full mask-driven CMOS example project.
+> **Note:** Open TCAD's new primary GUI is **Open TCAD Wafer Fab** (`tcad-fab`), a browser-based interface with a live wafer-flow split tree, multiprocessor parallel execution, and experimental 2.5D/3D support. See the [Wafer Fab (`tcad-fab`) Guide](wafer-fab.md) to get started in `tcad-fab`, or follow the walkthrough below for the legacy Tk **Workbench** (`tcad-workbench`).
+
+This walkthrough takes you through your first session in the legacy **Open TCAD Workbench**: building a 1D implant/anneal deck, building a 2D LOCOS oxidation step, and running a full mask-driven CMOS example project.
 
 ## 1. Launch the Workbench
 

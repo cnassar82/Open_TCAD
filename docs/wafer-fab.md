@@ -1,6 +1,6 @@
-# Wafer Fab (preview)
+# Wafer Fab (`tcad-fab`)
 
-The **Wafer Fab** is the browser interface that will replace the Tk workbench. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. It creates projects, edits decks (cell by cell, or the whole file) with the same process wizards as the [Workbench](workbench.md), edits device layouts and the design, shows the split tree, runs the wafers and compares them in a docked Viewer.
+**Open TCAD Wafer Fab** (`tcad-fab`) is the new primary browser GUI for Open TCAD, replacing the legacy Tk [Workbench](workbench.md). It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. It creates projects, edits decks (cell by cell, or the whole file) with the same process wizards as the Workbench, edits device layouts (1D points, 2D cuts, and **experimental 2.5D and 3D** devices) and the design, shows the split tree, runs wafers and electrical tests in **parallel across multiple CPU cores**, and compares them in a docked 2D/3D Viewer.
 
 Start **Open TCAD Wafer Fab** from your application menu, or `tcad-fab` from a shell, optionally with a deck:
 
@@ -10,18 +10,18 @@ Start **Open TCAD Wafer Fab** from your application menu, or `tcad-fab` from a s
 
 From a source checkout, use `python3 suprem_viewer/webapp/server.py --fab [DECK]` with a Python that has `gdstk`.
 
-It uses the same local server, access token and theme as the Viewer. **↗** opens the Viewer in another tab. The deck list shows the `.in` files of the projects in your projects folder.
+It uses the same local server, access token and theme as the Viewer. **↗** opens the Viewer in another tab, and **? Docs** opens this manual. The deck list shows the `.in` files of the projects in your projects folder.
 
 ## Projects and devices
 
-**Examples…** lists the shipped example projects. The first time you open one, it is copied into your projects folder and you work on that copy. The Workbench's Examples menu opens the same copy. Later, **Open my copy** reopens it, and **New copy** copies the shipped example again beside it (`rit_advcmos2014_2`, …), for example to get a newer release's version. Each example opens with its process cells and its device layouts, and no experiment: the layouts the example runs by default are on, and you turn the others on and off under **Devices** in the DOE panel. `ucbcmos161_3d` also has a 3D window and a 2.5D device, both off by default (see [3D wafers](#3d-wafers) and [2.5D wafers](#25d-wafers)).
+**Examples…** lists the shipped example projects. The first time you open one, it is copied into your projects folder and you work on that copy. The Workbench's Examples menu opens the same copy. Later, **Open my copy** reopens it, and **New copy** copies the shipped example again beside it (`rit_advcmos2014_2`, …), for example to get a newer release's version. Each example opens with its process cells and its device layouts, and no experiment: the layouts the example runs by default are on, and you turn the others on and off under **Devices** in the DOE panel. Both `ucbcmos161` and `ucbcmos161_3d` include examples of all four dimensions: 1D columns, 2D cuts, 2.5D extruded/joined devices *(experimental, off by default)*, and 3D windows *(experimental, off by default; see [3D wafers (experimental)](#3d-wafers-experimental) and [2.5D wafers (experimental)](#25d-wafers-experimental))*.
 
 **New project…** creates a project folder in your projects folder (or the folder you give): `process.in`, a `genius/` folder for device simulation files and, with a GDS layout, `layout/` with a copy of the GDS (and its KLayout `.lyp`) and `layout/devices.json`. With a GDS, the deck starts with a `mask name=… gds=…` card for every layer drawn in it (named from the `.lyp` when there is one) and `maskgrid` for the X mesh. This is the same project the Workbench's New project makes.
 
-A mask deck runs one case per **device**: a GDS cell and either a straight **cut** through it (a 2D device, simulated by SUPREM-IV on the cross-section under the line), a **window**, a rectangle of the cell (a 3D device, simulated by process3d on the volume under it; see [3D wafers](#3d-wafers)), or **joined cuts**, 2D cuts of the cell joined into one 3D device before the tests (2.5D; see [2.5D wafers](#25d-wafers)). **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:
+A mask deck runs one case per **device**: a GDS cell and either a **1D point** (a vertical column at `(x, y)` simulated by SUPREM-IV with every mask at that point all-on or all-off), a straight **2D cut** through the cell (simulated by SUPREM-IV on the cross-section under the line), **2.5D** *(experimental)* (a 2D cut extruded into 3D, optionally shaped by orthogonal width cuts; see [2.5D wafers (experimental)](#25d-wafers-experimental)), or a **3D window** *(experimental)*, a rectangle of the cell (simulated by process3d on the volume under it; see [3D wafers (experimental)](#3d-wafers-experimental)). **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:
 
-- Pick a device on the left, or **Add device**, then fill in its name, **Simulated as** (2D cut, 3D window or 2.5D), GDS cell and coordinates. The cell is drawn on the deck's mask layers: drag across it to draw the cut (straight across or down; hold Shift for any angle), or drag a rectangle for a window. **Deck X at cut start** places a cut in the deck's X coordinates. For a 2.5D device, pick the base cut and tick the width cuts instead; dragging across the base cut draws a new width cut at right angles to it.
-- The panel under the drawing lists, as you type, where each mask is drawn along a cut (in deck X) and the GDS labels it crosses; for a window its size and the mask shapes and labels inside it; for a 2.5D device where each width cut applies along the base cut.
+- Pick a device on the left, or **Add device**, then fill in its name, **Simulated as** (1D point, 2D cut, 2.5D or 3D window), GDS cell and coordinates. The cell is drawn on the deck's mask layers: click to place a 1D point, drag across it to draw a 2D cut (straight across or down; hold Shift for any angle), or drag a rectangle for a 3D window. **Deck X at cut start** places a cut in the deck's X coordinates. For a 2.5D device, pick the base cut and optionally tick width cuts (leave them unchecked for uniform extrusion of the base cut into 3D, or drag across the base cut to draw a new width cut at right angles to it).
+- The panel under the drawing lists, as you type, which masks are present or absent at a 1D point and its labels; where each mask is drawn along a 2D cut (in deck X) and the GDS labels it crosses; for a 3D window its size and the mask shapes and labels inside it; for a 2.5D device where each width cut applies along the base cut (or the uniform extrusion span).
 - **Apply** (or **Add**) puts the device into the list. **Save devices file** writes `layout/devices.json`, only if no one changed it since the dialog read it, and not while the deck's wafers run.
 - A mask deck without a devices file asks for its GDS layout and writes `layout/devices.json` beside the deck, naming the GDS where it is.
 
@@ -104,7 +104,13 @@ Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoo
 
 **Clear runs…** deletes the project's `runs/fab/` folder (every node, segment and log) after asking, with its size. Decks, designs and layouts are kept, and every wafer runs from the start next time. It is refused while wafers of the project run.
 
-**Status.** Node dots are grey (pending), amber (queued), blue (running), green (finished), red (failed) or an amber ring (changed since it ran). **Workers** (DOE panel, default 2) sets how many runs go at once. Keep it at or below your CPU cores. A failed run marks its unfinished nodes failed, and the node panel shows the end of its log. Nodes that finished before the failure stay finished.
+**Status & multiprocessor execution.** Node dots are grey (pending), amber (queued), blue (running), green (finished), red (failed) or an amber ring (changed since it ran). **Wafer Fab** runs independent process segments and electrical tests in **parallel across multiple CPU cores**:
+
+- **Workers** (DOE panel, default 2) sets how many runs from the current deck execute simultaneously. Keep it at or below your available CPU cores.
+- **Shared cross-deck limit** (bottom of the **⟳ N running** menu in the top bar; default: your CPU core count, saved in Settings) caps total concurrent SUPREM-IV/Genius runs across all active decks so parallel projects do not oversubscribe the machine. Segments waiting past the limit appear as *queued*.
+- **3D concurrency limit** (Settings `fab_slots_3d`, default `1`) limits experimental 3D and 2.5D Genius/process3d jobs separately because of their higher CPU and memory footprint.
+
+A failed run marks its unfinished nodes failed, and the node panel shows the end of its log. Nodes that finished before the failure stay finished.
 
 **Results.** Click a finished node: **Show the structure** opens it in the docked Viewer below the recipe (↗ beside it opens a Viewer tab instead). The node panel lists the files of the run that produced it, such as the deck's own `structure outfile=` saves; click one to show it in the dock, or Ctrl+click it for a tab. **▤ Viewer** in the top bar shows or hides the dock, drag its top edge to resize it, ⚙ shows the Viewer's settings panel, and ↗ opens what the dock shows in a Viewer tab.
 
@@ -131,7 +137,10 @@ An electrical node is cached like a cell. Its key is the wafer's last process no
 
 The Devices dialog shows each device's Genius file as well. Saving a file changes the keys of the electrical nodes that use it, so only the electrical row runs again.
 
-## 3D wafers
+## 3D wafers (experimental)
+
+!!! warning "Experimental"
+    Full 3D process and device simulation (`process3d` and 3D Genius tests) is **experimental**. Expect long run times, higher memory usage, and evolving meshing/physics behavior compared with mature 2D SUPREM-IV flows.
 
 A device that is a **window** runs the same deck in 3D with process3d: the same cells, factors, variants and mask cards. In the DOE panel it is marked *(3D)*, and its nodes in the wafer flow have a dashed outline and a **3D** tag. It is a wafer like the others:
 
@@ -142,12 +151,15 @@ A device that is a **window** runs the same deck in 3D with process3d: the same 
 
 **Cost.** One 3D process run takes minutes for a small window and hours for a whole transistor with a fine grid at the active edges. Each 3D Genius run takes up to a few GB of memory, and an Id–Vg on a full device takes from under an hour (cropped, coarser spacing) to several hours. So 3D runs go one at a time (Settings `fab_slots_3d`, default 1), and a 3D device's tests run one after another. Keep 3D windows small, and turn on only the 3D devices you need in the DOE panel. The shipped `ucbcmos161_3d` example has a full 3D window, `nmos_2x2_3d`, which is off by default: running it takes hours.
 
-## 2.5D wafers
+## 2.5D wafers (experimental)
 
-A **2.5D device** joins 2D cuts of one cell into one 3D device mesh, which its Genius tests then run on. It costs a few 2D process runs and an extrusion, instead of a 3D process run: minutes, not hours. It is how the narrow-width effects of a transistor (the LOCOS bird's beak under the gate edge, the channel stop, the poly running out over the field oxide) get into its electrical results.
+!!! warning "Experimental"
+    2.5D extrusion and joined-cut 3D device simulation are **experimental**. Verify generated 3D meshes, contact placement, and width normalization carefully against reference 2D or measured data.
+
+A **2.5D device** extrudes a 2D cut of a cell into a 3D device mesh (uniformly, or shaped across the width by orthogonal 2D width cuts), which its Genius tests then run on. It costs one (or a few) 2D process runs and an extrusion, instead of a 3D process run: minutes, not hours. With width cuts, it is how the narrow-width effects of a transistor (the LOCOS bird's beak under the gate edge, the channel stop, the poly running out over the field oxide) get into its electrical results.
 
 - **Base cut.** The 2D cut along the channel: source, gate, drain. Its device mesh is extruded across the width, and its contacts (from its GDS labels, as in 2D) are the device's.
-- **Width cuts.** 2D cuts across the base cut, at right angles to it, from the middle of the channel out past the active edge: one through the gate, one through the source/drain. Where it applies, each changes the base cut across the width as it changes itself from where it crosses the base cut: its oxide is carved into the silicon where its own silicon surface has dropped (the LOCOS bird's beak; nm differences between the two process runs are ignored), and the base cut's doping follows its doping (a source/drain that ends at the active edge falls off, the field implant is added). So the middle of the channel, Z = 0, is exactly the 2D device of the base cut.
+- **Width cuts (optional).** Leave empty for uniform extrusion of the base cut across half of `width_um`. Otherwise, add 2D cuts across the base cut, at right angles to it, from the middle of the channel out past the active edge: one through the gate, one through the source/drain. Where it applies, each changes the base cut across the width as it changes itself from where it crosses the base cut: its oxide is carved into the silicon where its own silicon surface has dropped (the LOCOS bird's beak; nm differences between the two process runs are ignored), and the base cut's doping follows its doping (a source/drain that ends at the active edge falls off, the field implant is added). So the middle of the channel, Z = 0, is exactly the 2D device of the base cut.
 
 All of the placement comes from where the lines sit on the cell. Z = 0 is the base cut, taken as the middle of the channel (the device is mirror symmetric about it), and the mesh runs out to the end of the shortest width cut. The active edge is at half of `width_um`. A width cut applies along the base cut where the masks across the width match its own best: draw a width line anywhere along the base cut, and the cut whose masks along Z agree with that line is used there. So the gate cut takes the poly span, the S/D cut both sides of it out to the active edge, and stretches no cut matches (the field oxide at the ends) are extruded as they are. The Z planes follow the width cuts' silicon surface: fine where it starts to drop (the bird's beak tip, an STI edge), coarse under thick field oxide and in the middle of the channel, with one where the source and drain contacts end across the width (the contact opening on the cell, or the active edge). The Devices dialog lists the result; **2.5D mesh…** in the Electrical view can set the X ranges of a cut by hand, along with the Z plane spacing, the doping blend, the oxide carving, a crop and the depth (saved as `"extrude"` in `layout/devices.json`).
 

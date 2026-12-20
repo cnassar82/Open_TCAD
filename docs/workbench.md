@@ -1,6 +1,8 @@
-# Workbench Guide
+# Workbench Guide (Legacy Tk GUI)
 
-The **Open TCAD Workbench** is the central interface for building decks, managing mask layouts, running simulations, extracting measurements, running DOEs, and generating reports.
+> **Note:** **Open TCAD Wafer Fab** (`tcad-fab`) is now the primary GUI for Open TCAD. See the [Wafer Fab (`tcad-fab`) Guide](wafer-fab.md) for the browser interface, cell-based DOE split tree, multiprocessor execution, and experimental 2.5D/3D device flows. The Tk **Workbench** (`tcad-workbench`) remains available for classic desktop workflows and `#|` HTML report building.
+
+The **Open TCAD Workbench** is the legacy desktop interface for building decks, managing mask layouts, running simulations, extracting measurements, running DOEs, and generating reports.
 
 ## Editor and Process Wizards
 

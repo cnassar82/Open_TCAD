@@ -1,6 +1,6 @@
 # Open TCAD
 
-**Open TCAD** is a desktop semiconductor process and device simulation suite built around the **Open TCAD Workbench** GUI, uniting an extensively modernized 64-bit **SUPREM-IV** process simulator with the **Genius** finite-volume device simulator.
+**Open TCAD** is a desktop semiconductor process and device simulation suite built around the **Open TCAD Wafer Fab** (`tcad-fab`) browser GUI, uniting an extensively modernized 64-bit **SUPREM-IV** process simulator with the **Genius** finite-volume device simulator. (The legacy Tk **Workbench**, `tcad-workbench`, is also still included.)
 
 Design a CMOS process once from a GDS layout and a single mask-driven process deck, simulate every transistor and test structure from the workbench, run I–V and quasi-static C–V device sweeps, extract parameters ($V_t$, $S$, DIBL, $\gamma$, $I_{\text{on}}/I_{\text{off}}$, $R_s$, $X_j$, $t_{\text{ox}}$), and build self-contained HTML engineering reports comparing simulation against reference data.
 
@@ -34,18 +34,20 @@ Open `http://localhost:6080/vnc.html?autoconnect=1&resize=scale` in your browser
 git clone https://github.com/cnassar82/Open_TCAD.git
 cd Open_TCAD
 ./install.sh --prefix "$HOME/open-tcad" --deps install
-~/open-tcad/bin/tcad-workbench
+~/open-tcad/bin/tcad-fab
 ```
+
+The legacy Tk workbench remains available at `~/open-tcad/bin/tcad-workbench`.
 
 See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troubleshooting.
 
-### First run in the Workbench
+### First run in Wafer Fab (`tcad-fab`)
 
-1. Launch **Open TCAD Workbench** (`tcad-workbench` or from your desktop application menu).
-2. Choose **Examples** and open one of the six shipped technology projects (for example, **RIT Advanced CMOS 2014**).
-3. Click **Devices** to inspect the GDS cells and 2D cut lines.
-4. Click **Run deck** (`F5`) to run the process flow and each device's electrical tests.
-5. Open **Report → Build project report (all devices)** to generate a self-contained HTML report.
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab` or from your desktop application menu).
+2. Click **Examples…** and open one of the shipped technology projects (for example, **RIT Advanced CMOS 2014** or **UCB CMOS 161**).
+3. Click **Devices…** in the DOE panel to inspect the GDS cells and 1D points, 2D cuts, 2.5D devices *(experimental)*, or 3D windows *(experimental)*.
+4. Set **Workers** in the DOE panel to run wafers and tests in parallel across CPU cores, then click **▶ Run wafers**.
+5. Click finished nodes to inspect structures in the docked Viewer, or switch to **Results** to view deck checks and extracted electrical metrics.
 
 ---
 
@@ -66,7 +68,12 @@ All six examples are **single mask-driven process decks** (`process.in` + GDS la
 
 ## Key Capabilities
 
-- **Open TCAD Workbench:** Editor with process/electrical/contact wizards, GDS mask-cut **Devices** dialog, built-in structure and doping viewer (`.str`, `.vtu`, TIF), process & electrical measurement recipes, Design of Experiments (DOE) sweeps and analysis window, run watchdog limits, **Settings** dialog, and rich `#|` HTML report builder.
+- **Open TCAD Wafer Fab (`tcad-fab`):** The new browser GUI displaying a process deck as editable cells beside the live DOE wafer-flow split tree, with **Process Wizards**, GDS **Devices…** editor (1D points, 2D cuts, and **experimental 2.5D & 3D** devices), **Electrical** test editor, docked 2D/3D **Viewer**, cross-wafer profile comparison, and **Results** table with CSV export. Runs are cached per node and restart at splits.
+- **Multiprocessor / Parallel Execution:** Configurable per-deck **Workers** and a shared cross-deck concurrency limit (defaulting to your CPU core count) run SUPREM-IV segments and Genius electrical tests in parallel across CPU cores. Heavy 3D runs have a separate concurrency limit (`fab_slots_3d`, default `1`).
+- **2.5D & 3D Simulation *(experimental)*:**
+  - **2.5D *(experimental)*:** Extrude a 2D cut into a 3D device mesh (uniformly, or shaped across the width by orthogonal width cuts for bird's beak and narrow-width effects) and run 3D Genius electrical tests.
+  - **3D *(experimental)*:** Simulate a rectangular GDS window directly in 3D with `process3d`, mesh it for Genius, and run 3D electrical tests.
+- **Legacy Open TCAD Workbench (`tcad-workbench`):** The classic Tk desktop GUI with editor, wizards, GDS mask-cut **Devices** dialog, built-in structure and doping viewer (`.str`, `.vtu`, TIF), measurement recipes, DOE sweeps, run watchdog limits, and rich `#|` HTML report builder.
 - **Modernized 64-bit SUPREM-IV:** New C++ geometry & meshing core (`CDT` + `Mmg2d`), material-aware node-budget coarsening (`method max.points=...`), thin-film multi-layer mesh enforcement, AMD ordering + UMFPACK finite-element solver, native continuous `diffuse` temperature ramps (`t.final`, `t.rate`, `max.dtemp`), dual-Pearson and tilted implant tables, reversible `{311}` TED, activation kinetics (`act.tau.0/E`, `act.poly`), phosphorus and boron interface trapping, implant damage with amorphization and solid-phase epitaxial regrowth, solid-source predeposition, furnace gas flows, titanium salicide, and calibrated 2026 physics defaults (`calibrated_2026.mod`).
 - **Modernized Genius:** Builds cleanly on modern Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15), includes a built-in native `.vtu` writer (no VTK 5.8 dependency required), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift. The workbench drives MOSFET ($I_D$–$V_G$, $I_D$–$V_D$, $BV_{DSS}$), MOS capacitor (quasi-static $C$–$V$) and bipolar (Gummel, $I_C$–$V_{CE}$) tests with automatic parameter extraction.
 
