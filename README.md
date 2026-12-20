@@ -2,7 +2,7 @@
 
 **Open TCAD** is an open-source semiconductor process and device simulation suite. Its main interface is **Open TCAD Wafer Fab** (`tcad-fab`), a browser GUI that connects a 64-bit **SUPREM-IV** process simulator with the **Genius** finite-volume device simulator. The older Tk **Workbench** (`tcad-workbench`) is still included for classic desktop workflows.
 
-Define a process once with a GDS layout and a single mask-driven deck, simulate every transistor and test structure in parallel, run I–V and quasi-static C–V sweeps, extract parameters ($V_t$, $S$, DIBL, $\gamma$, $I_{\text{on}}/I_{\text{off}}$, $R_s$, $X_j$, $t_{\text{ox}}$), and generate self-contained HTML reports comparing your runs against measured data.
+Define a process once with a GDS layout and a single mask-driven deck, simulate every transistor and test structure in parallel, run I–V and quasi-static C–V sweeps, extract parameters (*V*<sub>t</sub>, *S*, DIBL, γ, *I*<sub>on</sub>/*I*<sub>off</sub>, *R*<sub>s</sub>, *X*<sub>j</sub>, *t*<sub>ox</sub>), and generate self-contained HTML reports comparing your runs against measured data.
 
 **Project website: <https://cnassar82.github.io/Open_TCAD/>**: the history of SUPREM, what this project rebuilds, and the measured comparisons.
 
@@ -58,16 +58,16 @@ Ten mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS 
 
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
-| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | $L = 10, 20, 40\,\mu\text{m}$ | Measured Nanospec $t_{\text{ox}}$, 4-pt $R_s$, measured $I_D$–$V_D$ / $I_D$–$V_G$ (p. 76), RIT Athena profile |
-| **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm ($\lambda = 0.5\,\mu\text{m}$) twin-well LOCOS CMOS | NMOS & PMOS ($L = 2.0\,\mu\text{m}$ default, $1.0\,\mu\text{m}$ optional) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly $R_s$, measured John Galt $I_D$–$V_G$ / $I_D$–$V_D$ (pp. 25–29) |
-| **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS ($L = 0.50, 0.40, 0.35\,\mu\text{m}$) | Digitized RIT Athena doping profiles & Atlas $I_D$–$V_G$ (pp. 47–49) |
-| **RIT Advanced CMOS 100** (`decks/rit_advcmos100`) | 100 nm dual-poly CMOS | NMOS & PMOS ($L = 0.10, 0.50\,\mu\text{m}$) | Published 100 nm CMOS targets & profiles |
-| **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS ($L = 0.4, 1.0, 2.0\,\mu\text{m}$), gate cap, S/D monitors, optional 2.5D/3D | Measured SRP profiles, gate C–V, $I_D$–$V_G$, $I_D$–$V_D$, $V_t(L)$, Table 8 |
+| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | *L* = 10, 20, 40 µm | Measured Nanospec *t*<sub>ox</sub>, 4-pt *R*<sub>s</sub>, measured *I*<sub>D</sub>–*V*<sub>D</sub> / *I*<sub>D</sub>–*V*<sub>G</sub> (p. 76), RIT Athena profile |
+| **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm (λ = 0.5 µm) twin-well LOCOS CMOS | NMOS & PMOS (*L* = 2.0 µm default, 1.0 µm optional) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly *R*<sub>s</sub>, measured John Galt *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> (pp. 25–29) |
+| **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS (*L* = 0.50, 0.40, 0.35 µm) | Digitized RIT Athena doping profiles & Atlas *I*<sub>D</sub>–*V*<sub>G</sub> (pp. 47–49) |
+| **RIT Advanced CMOS 100** (`decks/rit_advcmos100`) | 100 nm dual-poly CMOS | NMOS & PMOS (*L* = 0.10, 0.50 µm) | Published 100 nm CMOS targets & profiles |
+| **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS (*L* = 0.4, 1.0, 2.0 µm), gate cap, S/D monitors, optional 2.5D/3D | Measured SRP profiles, gate C–V, *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *V*<sub>t</sub>(*L*), Table 8 |
 | **UCB CMOS 161 3D** (`decks/ucbcmos161_3d`) | 3D window flow of UCB CMOS 161 *(experimental)* | 3D NMOS (`process3d`) | Same UCB CMOS 161 reference baseline |
 | **UCB CMOS 180** (`decks/ucbcmos180`) | 180 nm LOCOS CMOS | NMOS & PMOS | UCB 180 nm reference targets |
 | **UCB CMOS 180 STI** (`decks/ucbcmos180_sti`) | 180 nm STI CMOS | NMOS & PMOS | UCB 180 nm STI reference targets |
-| **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET ($L = 4$–$24\,\mu\text{m}$) | Measured PFET $I_D$–$V_G$, $I_D$–$V_D$ (Nassar 2011) |
-| **RIT 1991 NPN** (`decks/rit_npn1991`) | Triple-diffused bipolar, planar solid sources | Vertical NPN | Measured sheet resistances, gain, Early voltage, $I_C$–$V_{CE}$ |
+| **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET (*L* = 4–24 µm) | Measured PFET *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub> (Nassar 2011) |
+| **RIT 1991 NPN** (`decks/rit_npn1991`) | Triple-diffused bipolar, planar solid sources | Vertical NPN | Measured sheet resistances, gain, Early voltage, *I*<sub>C</sub>–*V*<sub>CE</sub> |
 
 ---
 
@@ -80,7 +80,7 @@ Ten mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS 
   - **3D:** Run a rectangular GDS window directly through `process3d`, mesh it for Genius, and run 3D electrical tests.
 - **Legacy Tk Workbench (`tcad-workbench`):** The classic desktop GUI with text editor, wizards, GDS **Devices** dialog, built-in structure/doping viewer, measurement recipes, DOE sweeps, run watchdogs, and the `#|` HTML report builder.
 - **Modernized 64-bit SUPREM-IV:** New C++ geometry and meshing core (`CDT` + `Mmg2d`), node-budget coarsening (`method max.points=...`), thin-film mesh preservation, and an AMD + UMFPACK finite-element solver. Physics updates include continuous `diffuse` temperature ramps (`t.final`, `t.rate`, `max.dtemp`), dual-Pearson and tilted implants, reversible `{311}` TED, activation kinetics (`act.tau.0/E`, `act.poly`), P/B interface trapping, implant damage with amorphization and SPER, solid-source predeposition, furnace gas flows, titanium salicide, and calibrated 2026 defaults (`calibrated_2026.mod`).
-- **Modernized Genius:** Compiles cleanly on current Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15) with a built-in native `.vtu` writer (no VTK 5.8 needed), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift. Both GUIs drive MOSFET ($I_D$–$V_G$, $I_D$–$V_D$, $BV_{DSS}$), MOS capacitor (quasi-static $C$–$V$), and bipolar (Gummel, $I_C$–$V_{CE}$) sweeps with automatic parameter extraction.
+- **Modernized Genius:** Compiles cleanly on current Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15) with a built-in native `.vtu` writer (no VTK 5.8 needed), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift. Both GUIs drive MOSFET (*I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *BV*<sub>DSS</sub>), MOS capacitor (quasi-static *C*–*V*), and bipolar (Gummel, *I*<sub>C</sub>–*V*<sub>CE</sub>) sweeps with automatic parameter extraction.
 
 ---
 
