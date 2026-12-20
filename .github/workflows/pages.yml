@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
       - name: Build the manual
         run: |
-          pip install "mkdocs>=1.6,<2"
+          pip install "mkdocs>=1.6,<2" "pymdown-extensions>=10,<11"
           # Not strict: docs/examples.md links two example reports that are rebuilt for the
           # release (tracker D4); a missing report is a warning in the log, not a failed site.
           mkdocs build --no-strict --site-dir _site/manual
