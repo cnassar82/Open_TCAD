@@ -1436,6 +1436,46 @@ def test_1d_and_all_dimensions():
     assert any("uniform extrusion" in line for line in fab_25d.plan_lines(plan, "nmos_uniform_25d"))
 
 
+def test_electrical_tests_export_vtu_by_default():
+    import electrical as el
+
+    # ID-VDS: exports at (VGS=last, VDS=stop) for both odd and even numbers of gate levels
+    for lvls, before_last in (("1.0, 2.0, 3.0", False), ("1.0, 2.0", True)):
+        lines = el.measurement_cards(el.MEASUREMENTS[0], {
+            "drain": "Drain", "gate": "Gate", "source": "Source", "prefix": "idvd",
+            "levels": lvls, "stop": "3.0", "sweep_step": "0.1", "ramp_step": "0.2", "impact": "Off", "region": "Si",
+        }).splitlines()
+        exports = [i for i, l in enumerate(lines) if l == "EXPORT VTKFile=idvd_final.vtu"]
+        last_solve = max(i for i, l in enumerate(lines) if l.startswith("SOLVE "))
+        assert len(exports) == 1 and (exports[0] < last_solve) == before_last
+
+    # ID-VGS: single sweep, even body biases, and DIBL high-VDS sweep
+    for extra, at_end in (({}, True), ({"body": "Sub", "body_biases": "0, -1"}, False), ({"drain_bias_high": "1.8"}, True)):
+        lines = el.measurement_cards(el.MEASUREMENTS[1], {
+            "drain": "Drain", "gate": "Gate", "source": "Source", "prefix": "idvg",
+            "start": "0", "stop": "1.8", "drain_bias": "0.05", "sweep_step": "0.05", "ramp_step": "0.05",
+            "impact": "Off", "region": "Si", **extra,
+        }).splitlines()
+        exports = [i for i, l in enumerate(lines) if l == "EXPORT VTKFile=idvg_final.vtu"]
+        assert len(exports) == 1 and (exports[0] == len(lines) - 1) == at_end
+
+    # Gummel and IC-VCE family
+    gum = el.measurement_cards(el.GUMMEL, {
+        "emitter": "E", "base": "B", "collector": "C", "prefix": "gum",
+        "start": "0", "stop": "1.0", "collector_bias": "2.0", "sweep_step": "0.05", "ramp_step": "0.2",
+    }).splitlines()
+    assert gum[-1] == "EXPORT VTKFile=gum_final.vtu"
+
+    for lvls, before_last in (("1e-6, 2e-6, 3e-6", False), ("1e-6, 2e-6", True)):
+        lines = el.measurement_cards(el.FAMILY, {
+            "emitter": "E", "base": "B", "collector": "C", "prefix": "icvce",
+            "levels": lvls, "stop": "5.0", "sweep_step": "0.2",
+        }).splitlines()
+        exports = [i for i, l in enumerate(lines) if l == "EXPORT VTKFile=icvce_final.vtu"]
+        last_solve = max(i for i, l in enumerate(lines) if l.startswith("SOLVE "))
+        assert len(exports) == 1 and (exports[0] < last_solve) == before_last
+
+
 def main():
     tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]
     for name, fn in tests:

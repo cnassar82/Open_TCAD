@@ -99,7 +99,12 @@ def measurement_cards(kind, values):
             # the curves alternate direction (0 -> stop, stop -> 0, ...): the gate steps where the
             # previous curve ended, so no sweep is spent returning the drain to 0 V
             sweep(gate, previous, bias, ramp, name + "_gate")
+            last = index == len(levels)
+            if last and drain_at != 0.0:
+                cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             sweep(drain, drain_at, stop - drain_at, step, name)
+            if last and drain_at == 0.0:
+                cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             meta["curves"].append({"name": f"VGS = {fmt(bias)} V", "file": name + ".dat"})
             previous, drain_at = bias, stop - drain_at
     elif kind == MEASUREMENTS[1]:
@@ -137,7 +142,12 @@ def measurement_cards(kind, values):
             # Alternate gate sweep direction across VBS curves (start -> stop, stop -> start, ...)
             # so no fine-step return sweep is wasted between body-bias levels.
             target = stop if gate_at == start else start
+            last_on = high is None and index == len(levels)
+            if last_on and target != stop:
+                cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             sweep(gate, gate_at, target, step, name)
+            if last_on and target == stop:
+                cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             gate_at = target
             label = f"VDS = {fmt(bias)} V" + ("" if level is None else f", VBS = {fmt(level)} V")
             meta["curves"].append({"name": label, "file": name + ".dat", "role": "linear",
@@ -152,6 +162,7 @@ def measurement_cards(kind, values):
                 sweep(body, previous_body, 0, ramp, prefix + "_body_zero")
             sweep(drain, bias, high, ramp, prefix + "_high_ramp")
             sweep(gate, start, stop, step, prefix + "_high")
+            cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             meta["curves"].append({"name": f"VDS = {fmt(high)} V", "file": prefix + "_high.dat", "role": "high"})
     else:
         if stop == 0:
@@ -205,6 +216,7 @@ def bipolar_cards(kind, values, number, magnitude, fmt):
         sweep(collector, 0, vce, ramp, prefix + "_vce")
         sweep(base, 0, start, ramp, prefix + "_start")
         sweep(base, start, stop, step, prefix)
+        cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
         meta.update(x=f"Vapp({base}) [V]", y=f"I({collector}) [A]", vce_V=vce, curves=[
             {"name": f"IC, VCE = {fmt(vce)} V", "file": prefix + ".dat", "y": f"I({collector}) [A]", "role": "ic"},
             {"name": "IB", "file": prefix + ".dat", "y": f"I({base}) [A]", "role": "ib"}])
@@ -223,7 +235,12 @@ def bipolar_cards(kind, values, number, magnitude, fmt):
             # stop -> 0, ...), so no sweep is spent returning the collector to 0 V
             cards.append(f"SOLVE Type=DCSWEEP IScan={base} IStart={fmt(previous)} IStep={fmt((level - previous) / 5)} "
                          f"IStop={fmt(level)} out.prefix={name}_base")
+            last = index == len(levels)
+            if last and collector_at != 0.0:
+                cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             sweep(collector, collector_at, stop - collector_at, step, name)
+            if last and collector_at == 0.0:
+                cards.append(f"EXPORT VTKFile={prefix}_final.vtu")
             meta["curves"].append({"name": f"IB = {fmt(level)} A", "file": name + ".dat", "ib_A": level})
             previous, collector_at = level, stop - collector_at
     return "\n".join([MARKER + json.dumps(meta, separators=(",", ":")), *cards])
