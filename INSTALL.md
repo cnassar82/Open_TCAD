@@ -1,6 +1,6 @@
 # Installing Open TCAD
 
-Open TCAD's primary GUI is **Open TCAD Wafer Fab** (`tcad-fab`), a browser-based interface that drives the SUPREM-IV process simulator and the Genius device simulator. The legacy Tk **Open TCAD Workbench** (`tcad-workbench`) is also still included. Choose one of the three installation paths below.
+Open TCAD's main GUI is **Open TCAD Wafer Fab** (`tcad-fab`), a browser interface for SUPREM-IV and Genius. The legacy Tk **Workbench** (`tcad-workbench`) is also included. Pick whichever of the four installation methods below fits your machine.
 
 ---
 
@@ -11,6 +11,8 @@ Pull and run the pre-built image from GitHub Container Registry (no compilation 
 ```bash
 docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 ```
+
+*(In Windows Command Prompt, use `"%USERPROFILE%\tcad_projects:/work"` instead of `"$HOME/tcad_projects:/work"`.)*
 
 Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal.
 
@@ -40,20 +42,20 @@ On Linux, you can also forward your native X11 display to the legacy Tk Workbenc
 ```bash
 xhost +local:docker
 docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-    -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
+    -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest workbench
 ```
 
 ---
 
-## Option 2: Windows 10/11 Native Desktop via WSL2 + WSLg
+## Option 2: Windows 10/11 via WSL2 + WSLg
 
-Windows 10/11 users with WSL2 get native desktop GUI windows (via WSLg) at full native Linux CPU speed:
+Windows 10/11 users with WSL2 can run Open TCAD at full native Linux CPU speed:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1
 ```
 
-This script verifies WSL2/Ubuntu, runs `install.sh` inside WSL2 (including OpenBLAS), and creates **Open TCAD Workbench** shortcuts on your Windows Desktop and Start Menu.
+This script checks WSL2/Ubuntu, runs `install.sh` inside WSL2 (including OpenBLAS), and creates **Open TCAD Wafer Fab** (opens in your Windows browser) and **Open TCAD Workbench** (native WSLg window) shortcuts on your Desktop and Start Menu.
 
 ---
 
@@ -120,7 +122,7 @@ It installs the new workbench, browser pages (Viewer and Wafer Fab), examples, d
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
-    build-essential gfortran cmake flex bison libsuitesparse-dev \
+    build-essential gfortran cmake flex bison libsuitesparse-dev libopenblas-dev \
     python3 python3-venv python3-tk python3-dev \
     libopenmpi-dev openmpi-bin libpetsc-real-dev libcgns-dev \
     libhdf5-openmpi-dev poppler-utils xdg-utils
@@ -130,7 +132,7 @@ sudo apt-get install -y \
 
 ```bash
 sudo dnf install -y \
-    gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel \
+    gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel openblas-devel \
     python3 python3-tkinter python3-devel \
     openmpi-devel petsc-openmpi-devel cgnslib-devel \
     hdf5-openmpi-devel poppler-utils xdg-utils
@@ -159,11 +161,14 @@ python3 ./waf build install -j"$(nproc)"
 cd ..
 ```
 
-### 4. Set up the workbench Python environment
+### 4. Set up the Python environment
 
 ```bash
 python3 -m venv --system-site-packages "$HOME/open-tcad/venv"
 "$HOME/open-tcad/venv/bin/pip" install -r requirements.txt
+# Launch Wafer Fab (browser GUI):
+"$HOME/open-tcad/venv/bin/python" suprem_viewer/webapp/server.py --fab
+# Or launch the legacy Tk Workbench:
 "$HOME/open-tcad/venv/bin/python" workbench/app.py
 ```
 

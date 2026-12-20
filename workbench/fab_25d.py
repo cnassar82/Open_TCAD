@@ -496,8 +496,16 @@ class AssemblyRun:
             return
         case = self.batch["cases"][0]
         if self.canceled:
+            if self.handoffs:
+                _, job, _ = self.handoffs[0]
+                job.tick()
+                if not job.done:
+                    return
+                self.handoffs.clear()
             if self.extrude is not None:
                 self.extrude.tick()
+                if not self.extrude.done:
+                    return
             case["status"] = "Canceled"
             return
         while self.handoffs:
@@ -561,6 +569,8 @@ def assemble(case_dir: Path, job: dict) -> dict:
     o = plan["options"]
     base_dir = case_dir / job["members"][plan["base"]]
     deck = Path(job["deck"])
+    if not job.get("genius"):
+        raise ValueError(f"2.5D assembly for {job['device']} needs a Genius device file (open Electrical to create one).")
     project = implant_study.deck_project(deck, job["deck_text"], Path(job["layout"]), [job["device"]],
                                          texts={Path(job["genius"]): job["genius_text"]})
     spec, header, base_tif = implant_study.device_export(project, base_dir, {**job["values"], "device": job["device"]})

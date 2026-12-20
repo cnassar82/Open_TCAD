@@ -407,6 +407,8 @@ class FabAPI:
             if runner.busy_deck(deck):
                 raise ValueError("The wafers of this deck are running. Stop them before changing its mask layers.")
             old_text = _read(deck)
+            if b.get("deck_base") and b.get("deck_base") != _digest(old_text):
+                raise ValueError("The process deck changed on disk since the page read it. Reload before editing mask layers.")
             new_text, layer_map = device_specs.rewrite_mask_layers(old_text, rows)
             tmp = deck.with_suffix(deck.suffix + ".tmp")
             tmp.write_text(new_text, encoding="utf-8")

@@ -1,7 +1,6 @@
 #%% cell id=initial title="Starting wafer: p-type ⟨100⟩, 3.5e14 cm⁻³"
 # UCB CMOS180 (0.35 um LOCOS baseline), one deck for every device of the layout.
-# Source: process_flows/UCB/cmos180/EECS-2008-168.pdf (L. Petho, A. Pongracz, Baseline Report VI,
-# UCB/EECS-2008-168, Dec. 2008; Appendix B LOCOS run sheet and Table 6 measurements).
+# Source: L. Petho, A. Pongracz, Baseline Report VI (UCB/EECS-2008-168, Dec. 2008; Appendix B LOCOS run sheet and Table 6 measurements).
 #| # UCB CMOS180 (LOCOS Baseline)
 #| UC Berkeley Microlab's fourth 6-inch 0.35 µm twin-well, dual-poly, Ti-silicided LOCOS CMOS
 #| baseline run (Baseline Report VI, UCB/EECS-2008-168). Compared against Table 6 measurements on
@@ -10,16 +9,18 @@
 #| @layout device=nmos_l03,pmos_l03
 #|
 #| ## Model choices
-#| **Process (SUPREM-IV).** Calibrated 2026 model set (`calibrated_2026.mod`) with dual-Pearson
-#| implants (7° tilt, ±7° symmetric LDD) and viscous LOCOS oxidation.
-#| **Device (Genius).** Universal v0.15 `IALM` mobility, van Dort quantum correction, `qf=1e10`,
+#| **Process (SUPREM-IV).** Calibrated 2026 model set with dual-Pearson implants (7° tilt, ±7°
+#| symmetric LDD; single Pearson for 10 keV BF₂ which is below the dual-Pearson table) and viscous
+#| LOCOS oxidation (`oxide stress.dep=false` for viscous solver convergence near sharp nitride corners).
+#| **Device (Genius).** `IALM` mobility, van Dort quantum correction, `poly_depletion=on`, `qf=1e10`,
 #| and Table 6 contact resistance (`3 / 2.3 Ω·µm`).
 #| @models
 option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.025 max.points=10000
+# Disable stress-dependent oxide viscosity so viscous LOCOS converges cleanly near nitride corners.
 oxide stress.dep=false
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# calibrated model set (calibrated_2026.mod)
+# Calibrated 2026 diffusion/segregation/activation parameters:
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
 interst poly /oxide theta.0=0.35 theta.E=0.5481
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
@@ -121,8 +122,8 @@ deposit poly thick=0.25 divisions=10
 etch poly mask=POLY invert
 structure outfile=gate.str
 #| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="0.30 µm poly gates on 7.7 nm gate oxide"
-#%% cell id=spacers title="Symmetric ±7 deg LDD implants (Table 4)"
-# Symmetric ±7 deg LDD implants (Table 4)
+#%% cell id=spacers title="Symmetric ±7 deg LDD implants + TEOS spacers (Table 4)"
+# Symmetric ±7 deg LDD implants (Table 4); 10 keV BF2 uses single pearson (below dual-Pearson table).
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PLDD
 implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0
@@ -139,7 +140,7 @@ deposit oxide thick=0.40 divisions=8
 diffuse time=30 temp=900 nitrogen
 etch oxide dry thick=0.40
 structure outfile=spacers.str
-#%% cell id=rta title="P+ and N+ gate & S/D implants (Table 4)"
+#%% cell id=rta title="P+/N+ gate & S/D implants + RTA (Table 4)"
 # P+ and N+ gate & S/D implants (Table 4)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT

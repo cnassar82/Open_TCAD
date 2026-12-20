@@ -38,30 +38,30 @@
 #| | ILD, contacts, metal | p.105–117 | 5000 Å oxide, contact cuts filled with aluminum |
 #|
 #| ## Model choices
-#| **Process (SUPREM-IV).** The deck selects the Fermi diffusion model with the vertical oxidation
-#| model (`method fermi vertical`). Point defects are not solved, so oxidation-enhanced and
+#| **Process (SUPREM-IV).** The deck uses the Fermi diffusion model with vertical oxidation
+#| (`method fermi vertical`). Point defects are not solved, so oxidation-enhanced and
 #| transient-enhanced diffusion are off in this flow.
-#| The calibrated defaults of this release (`suprem4/data/modelrc`, see the manual) apply to everything
-#| else, notably the boron diffusivity (Dip.0 = 0.41, fit to the CMOS161 P-LDD lateral spread),
-#| Fair–Tsai boron segregation, activation kinetics, and dual-Pearson implant tables with tilt and
-#| rotation (every implant here uses 7° tilt, 30° rotation). Two choices matter most for this flow:
+#| Calibrated defaults apply to everything else, including boron diffusivity (`Dip.0 = 0.41`),
+#| Fair–Tsai boron segregation, activation kinetics, and dual-Pearson implant tables at 7° tilt and
+#| 30° rotation. Two choices matter most for this flow:
 #|
-#| - **Phosphorus in SiO₂** uses the TSUPREM-4 diffusivity (Dix.0 = 7.23 cm²/s, Dix.E = 4.44 eV), stated
-#|   in the deck and now the release default. The older SUPREM-IV value let far too much poly phosphorus
-#|   through the gate oxide (found on RIT SubCmos).
+#| - **Phosphorus in SiO₂** uses the TSUPREM-4 diffusivity (`Dix.0 = 7.23 cm²/s`, `Dix.E = 4.44 eV`) so
+#|   poly phosphorus does not diffuse unphysically through the 100 Å gate oxide.
 #| - **Phosphorus ranges in Si₃N₄** come from SRIM-2013 (3.1 g/cm³). The 170 keV n-well implant passes
-#|   the 1500 Å nitride; the older Gibbons table kept only 20 % of the well dose in silicon.
+#|   through the 1500 Å nitride; the older Gibbons table kept only 20 % of the well dose in silicon.
 #|
-#| Furnace soaks of the pad, recessed and gate oxides are calibrated to the slides' thicknesses, which
+#| Furnace soaks of the pad, recessed, and gate oxides are calibrated to the slides' thicknesses, which
 #| are checked below.
 #|
 #| **Device (Genius).** IALM mobility (Klaassen bulk, Lucent surface phonon and roughness, interface
-#| Coulomb scattering; parameters calibrated on UCB CMOS161), the van Dort quantum correction for the
-#| inversion layer, a fixed charge on every Si/SiO₂ interface, n+ poly gate (4.17 eV) on the NMOS and
-#| p+ poly (5.29 eV) on the PMOS (devices.json `"genius"`). Drift–diffusion, Boltzmann statistics.
+#| Coulomb scattering), the van Dort quantum correction for the inversion layer, fixed oxide charge
+#| ($Q_f = 10^{10}\,\text{cm}^{-2}$) on every Si/SiO₂ interface, n+ poly gate (4.17 eV) on the NMOS,
+#| and p+ poly (5.29 eV) on the PMOS. Drift–diffusion with Boltzmann statistics.
 #| @models
 option quiet
+# 0.02 µm oxide mesh spacing (grid.oxide) and a 10k node budget (device mesh is refined separately before Genius).
 method fermi vertical grid.oxide=0.02 max.points=10000
+# TSUPREM-4 phosphorus diffusivity in SiO2 (prevents poly-P penetration through the 100 A gate oxide).
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # Mask layers: GDS layer/datatype and X mesh options.
 mask name=NWELL gds=1/0 edge.spac=0.1
@@ -307,6 +307,8 @@ structure outfile=spacers.str
 #| SEM shows 0.3 µm wide spacers (p.85).
 #| @step spacers.str device=nmos,pmos title="Nitride spacers"
 #%% cell id=source_drain title="As implanted source/drain and gates"
+# Planarized top-surface resist profile (resist_top.dat) models spin-coated resist over the steep
+# poly+spacer topography, where conformal deposition would fold over the spacer steps.
 deposit photoresist file=resist_top.dat divisions=8
 etch photoresist mask=NSELECT
 implant phosphorus dose=4e+15 energy=60 dualpearson angle=7 rotation=30

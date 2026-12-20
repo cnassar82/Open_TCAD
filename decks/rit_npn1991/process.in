@@ -54,10 +54,10 @@
 #| 1.2 µs, furnace-processed silicon, against Genius's default 0.1 µs) to the measured base current
 #| of Table 6.2.
 #|
-#| In 2D (2026-12-11): base contact 228 Ω/sq (measured 225), gain 100-101 at the thesis's base
+#| In 2D: base contact 228 Ω/sq (measured 225), gain 100–101 at the thesis's base
 #| currents and 90 at the Gummel plot's peak (measured 83 ± 17 in the third run, 130 in the second),
-#| Early voltage -66 to -68 V (measured -73 ± 44), Gummel NF 1.01 and NE 1.33 (the thesis's SPICE
-#| fit: 1.064 and 1.591). Junctions under the emitter at 1.91 and 2.50 µm (the author's SUPREM-III:
+#| Early voltage −66 to −68 V (measured −73 ± 44), Gummel NF 1.01 and NE 1.33 (the thesis's SPICE
+#| fit: 1.064 and 1.591). Junctions under the emitter land at 1.91 and 2.50 µm (the author's SUPREM-III:
 #| 1.42 and 2.58). The fit gives up two earlier matches: the emitter reads 5.6 Ω/sq (measured 7) and
 #| the pinch resistor 8.6 kΩ/sq (measured 23.4 kΩ/sq; the author's SUPREM-III gives 1.0 kΩ/sq), so
 #| the simulated base under the emitter holds about 2.7 times the measured device's charge. The
@@ -65,13 +65,13 @@
 #| charge of the measured pinch resistor would raise it only about 2.7 times, so the extracted IS is
 #| some 20 times above what this emitter area (30 µm × 30 µm) gives with either base. The pinch
 #| resistor is the base's zero-bias charge: near punch-through it is sensitive to the junction
-#| positions, so the deck's grid has 20 nm rows to 2.5 µm (in a 1D column 40-60 nm rows read it twice
+#| positions, so the deck's grid has 20 nm rows to 2.5 µm (in a 1D column 40–60 nm rows read it twice
 #| as high, 20 nm rows about 35 % high, 10 nm rows within 5 % of the converged value).
 #|
-#| The point-defect model (`two.d`) runs this flow in a 1D column on the 2026-12 build (it failed on
-#| the remeshed surface of earlier builds). Its oxidation-enhanced diffusion makes the base deeper
-#| (base-collector junction 1.67 µm against 1.36 µm with a 20 min drive), which widens the base under
-#| the emitter: the pinch resistor drops from 2.7 to 1.9 kΩ/sq. It is not what the measured devices show, and the deck keeps Fermi.
+#| The point-defect model (`two.dim`) also runs this flow in a 1D column, but its oxidation-enhanced
+#| diffusion pushes the base deeper (base-collector junction 1.67 µm vs 1.36 µm with a 20 min drive),
+#| widening the base under the emitter and dropping the pinch resistor from 2.7 to 1.9 kΩ/sq. That moves
+#| away from the measured devices, so the deck stays on the Fermi model.
 #|
 #| **Device (Genius).** Contacts on aluminum at the emitter, base and collector cuts, and the substrate
 #| on the wafer backside. Genius solves the right half of the symmetric cell over 1 µm of emitter
@@ -85,10 +85,11 @@
 #| profiles are unchanged; the base and collector resistances are lower than the measured device's.
 #| @models
 option quiet
-# keep.grid: silicon stays on the mask grid's 2 um columns of 20 nm rows (no automatic regrid);
-# a uniform emitter then has one vertical profile.  The tensor grid needs ~20k points.
+# keep.grid: silicon stays on the mask grid's 2 um columns of 20 nm rows (no automatic regrid) so a
+# uniform emitter has one vertical profile. Viscous oxidation with relaxed tolerance (oxide.rel=1e-2)
+# and 0.05 µm oxide spacing; the tensor grid needs ~20k points (max.points=26000).
 method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=26000 keep.grid
-# calibrated model set (calibrated_2026.mod)
+# Calibrated 2026 baseline parameters, with NPN-specific diffusivity overrides below:
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
@@ -242,12 +243,13 @@ structure outfile=device.str
 #| @profile device.str 95.0 0 95.0 9 start=silicon field=NetActive abs=y device=npn title="Base contact region"
 #|
 #| ## Differences from the source and limitations
-#| - **Two fitted values.** The base surface concentration and the phosphorus tail diffusivity (see
-#|   Model choices); every time and temperature is the factory process's.
-#| - **Fermi diffusion model.** No oxidation-enhanced diffusion of the base: the base-collector junction
-#|   under the emitter is 1.4 µm against the SUPREM-III deck's 2.6 µm. The emitter tail is a fitted
-#|   diffusivity, not a point-defect model.
-#| - **Well-drive ambient.** The thesis text says steam, the factory process and the SUPREM-III deck dry O2;
-#|   dry O2 grows the factory's 7500 Å.
+#| - **Four fitted parameters.** Base predeposition surface concentration (`gas.conc=7.5e19`), phosphorus
+#|   tail diffusivity (`Dvmm.0=175`), 1.7× boron diffusivity (`Dix.0`/`Dip.0`), and Genius SRH carrier
+#|   lifetime (`TAUN0=TAUP0=1.2 µs`); every furnace time and temperature matches the factory process.
+#| - **Fermi diffusion model.** Without a point-defect model, oxidation-enhanced diffusion and emitter
+#|   push are represented by the scaled boron and phosphorus diffusivities above (putting the junctions
+#|   under the emitter at 1.91 and 2.50 µm vs the thesis SUPREM-III 1.42 and 2.58 µm).
+#| - **Well-drive ambient.** The thesis text says steam, while the factory process and SUPREM-III deck
+#|   use dry O₂; dry O₂ grows the factory's 7500 Å oxide.
 #| - **No surface states, no gettering.** The measured devices had surface leakage the simulation omits.
 quit

@@ -18,7 +18,7 @@ Launch `tcad-fab` and click **New project…** in the top toolbar.
 `tcad-fab` automatically:
 - Copies `ucbcmos161.gds` and its matching `.lyp` layer-properties file into `<project>/layout/`.
 - Creates an empty `layout/devices.json` pointing to `ucbcmos161.gds`.
-- Creates `process.in` pre-populated with all 10 named `mask` cards read from the GDS/LYL layers (`NWELL`, `PWELL`, `ACTIVE`, `POLY`, `NLDD`, `PLDD`, `NSELECT`, `PSELECT`, `CONTACT`, `PFIELD`), plus a starter `maskgrid`, Y-grid, substrate `initialize`, and example step.
+- Creates `process.in` pre-populated with all 10 named `mask` cards read from the GDS/.lyp layers (`NWELL`, `PWELL`, `ACTIVE`, `POLY`, `NLDD`, `PLDD`, `NSELECT`, `PSELECT`, `CONTACT`, `PFIELD`), plus a starter `maskgrid`, Y-grid, substrate `initialize`, and example step.
 - Automatically opens the **Device layouts** dialog so you can define your first device cut.
 
 ---
@@ -94,7 +94,7 @@ Used for twin wells (P `1e13 @ 150 keV`, B `5e12 @ 60 keV`), field channel-stop 
 - **Adaptive regrid (`+ Add step → Adaptive regrid`):** Insert `regrid decades=0.5 hmin=0.005` after the LDD implant to refine the mesh along the shallow junctions.
 - **Named checkpoints (`+ Add step → Save checkpoint`):** Insert `structure outfile=<name>.str` (e.g. `locos.str`, `gate_oxide.str`, `gate.str`, `silicide.str`) at key stages so `#| @structure` and `#| @check` directives can reference them by name.
 
-### 4.5 Process Extractions & Report Items (`Extract` and `Report` wizards)
+### 4.6 Process Extractions & Report Items (`Extract` and `Report` wizards)
 
 Add automated measurements and HTML report figures using **+ Add step → Extract measurement** and **+ Add step → Report item**:
 

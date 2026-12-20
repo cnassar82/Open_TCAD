@@ -1,6 +1,6 @@
-# Device Simulation in the Workbench (Genius)
+# Device Simulation (Genius)
 
-After SUPREM-IV produces a device's final 2D structure, the workbench converts the mesh and the active doping to a Genius structure, places the electrodes, writes the physical models, runs the electrical tests in Genius, and extracts the standard MOSFET, capacitor and bipolar parameters. In a mask deck all of this is described by one Genius input file per device, `genius/<device>.inp` (syntax in [Device Genius Files](workbench.md#device-genius-files)).
+After SUPREM-IV produces a device's final 2D structure (or after a 2.5D/3D mesh is assembled in Wafer Fab), Open TCAD converts the mesh and active doping to a Genius structure, places the electrodes, writes the physical models, runs the electrical tests in Genius (in parallel across **Workers** in **Wafer Fab**), and extracts standard MOSFET, capacitor, and bipolar parameters. In a mask deck, all of this lives in one Genius input file per device, `genius/<device>.inp`, editable in Wafer Fab's **Electrical** tab or in the legacy Tk Workbench (syntax in [Device Genius Files](workbench.md#device-genius-files)).
 
 ## The device mesh
 
@@ -13,7 +13,7 @@ Genius does not solve on the process mesh. After the last process step the workb
 
 The process mesh is sized for dopants: its first row under the gate is 2–6 nm deep, with obtuse cells in the current path. On it, one 0.4 µm NMOS of fixed doping gave a linear transconductance that spread by a factor of 2.6 across meshes. On the device mesh the spread is 2 %, and halving the first row moves it by about 1 %. If the device mesh cannot be built, SUPREM says so in the run log and Genius uses the process mesh.
 
-`regrid device` can also be used in a deck (see [Process Modeling](process-modeling.md)). `surf.first` and `surf.depth` set the layer, and `dpsi=` (V) also refines junctions by the equilibrium potential.
+`regrid device` can also be used in a deck (see [Process Modeling](process-modeling.md) and [Meshing Strategy & Best Practices](meshing.md)). `surf.first` and `surf.depth` set the layer, and `dpsi=` (V) also refines junctions by the equilibrium potential.
 
 ## Electrodes
 

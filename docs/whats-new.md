@@ -4,10 +4,10 @@
 
 ### Wafer Fab (`tcad-fab`) — new primary browser GUI
 
-- **Browser-based virtual wafer fab (`tcad-fab`):** Now the primary Open TCAD GUI, replacing the legacy Tk **Workbench** (`tcad-workbench`, still included). Shows a process deck as editable cells (`#%% cell` / `#%% variant` comment markers, so decks stay plain SUPREM-IV files) beside a live **DOE wafer-flow split tree**.
-- **In-browser editing & projects:** CodeMirror 6 cell and full-file editors with SUPREM-IV completion and the same **Process Wizards** as the Workbench, **Examples…** and **New project…** dialogs, and a GDS **Devices…** editor supporting 1D points, 2D cuts, and experimental 2.5D/3D devices.
-- **Electrical view & Results table:** Set up per-device Genius tests directly in the browser (starter templates, live card checks, polarity-aware test forms, contact/physics forms, or turn electrical tests off per design). **Results** tabulates DOE choices, deck `#| @check` values, and extracted electrical metrics (VT, Idlin, Idsat, Ioff, gm, SS, DIBL, BVDSS) with CSV download.
-- **Docked 2D/3D Viewer & comparison:** Inspect structures (`.str`, `.vtu`, TIF) in a docked Viewer tab, compare profiles across wafers, and flag nodes *changed since they ran* (amber ring, with the previous result still one click away). **Clear runs…** resets a project's `runs/fab/` cache, and a **`? Docs`** button in the top bar opens this manual.
+- **Browser-based virtual wafer fab (`tcad-fab`):** Now the main Open TCAD GUI (the legacy Tk **Workbench**, `tcad-workbench`, is still included). Displays a process deck as editable cells (`#%% cell` / `#%% variant` comment markers, keeping decks valid SUPREM-IV files) beside a live **DOE wafer-flow split tree**.
+- **In-browser editing & projects:** CodeMirror 6 cell and full-file editors with SUPREM-IV completion, **Process Wizards** (including **Extract measurement** and **Report item**), **Examples…** and **New project…** dialogs, and a GDS **Devices…** editor (1D points, 2D cuts, Mask layers editor, Generic device type, and experimental 2.5D/3D devices).
+- **Electrical view, Results & HTML Reports:** Configure per-device Genius tests in the browser (starter templates, live card checks, polarity-aware test forms, Generic solve, contact/physics forms). **Results** tabulates DOE choices, deck `#| @check` values, and extracted electrical metrics with CSV download, and **📄 Report** builds self-contained HTML reports (including from partial runs).
+- **Docked 2D/3D Viewer & comparison:** Inspect structures (`.str`, `.vtu`, TIF) in a docked Viewer tab with scalable current-density and E-field vector overlays, compare profiles across wafers, and flag nodes *changed since they ran* (amber ring). **Clear runs…** resets a project's `runs/fab/` cache, and **`? Docs`** opens this manual.
 
 ### Multiprocessor / parallel execution
 
@@ -24,7 +24,7 @@
 
 ---
 
-## Open TCAD v0.2
+## Open TCAD v0.2 – v0.3
 
 - **`method compress` speedup (8–15×):** Replaced the legacy unordered elastic solver in `elast.c` with SuiteSparse UMFPACK + OpenBLAS and `double`-precision element stiffness; fixed a ramp-oxidation defect-tracking buffer overflow.
 - **Genius solver speedup (~4.5× end-to-end on CMOS180):** Optimized `adtl::AutoDScalar` and `Si_mob_IALM` (analytical chain-rule derivatives and isothermal caching) and alternated sweep directions across `VBS` curves.

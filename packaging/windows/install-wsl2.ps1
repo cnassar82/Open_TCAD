@@ -4,8 +4,8 @@
 .DESCRIPTION
     1. Checks that WSL2 and an Ubuntu distro are installed (installing Ubuntu-24.04 if needed).
     2. Clones (or updates) Open TCAD inside WSL2 and runs ./install.sh --deps install.
-    3. Creates native Windows Desktop and Start Menu shortcuts ("Open TCAD Workbench") that launch
-       the GUI directly via WSLg (native desktop window, full Linux CPU speed, no browser needed).
+    3. Creates Windows Desktop and Start Menu shortcuts for "Open TCAD Wafer Fab" (primary browser GUI)
+       and "Open TCAD Workbench" (legacy Tk GUI via WSLg).
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1
 #>
@@ -56,32 +56,50 @@ cd "\$HOME/Open_TCAD"
 ./install.sh --prefix "$InstallPrefix" --deps install --no-desktop
 "@
 
-# Pass script via stdin so PowerShell quoting never mangles bash variables
+# Write script to a temp file in WSL first so bash runs with an interactive TTY (needed for sudo).
 $bashScript = $bashScript -replace "`r`n", "`n"
-$bashScript | & wsl.exe -d $Distro -- bash -s
+$bashScript | & wsl.exe -d $Distro -- bash -c "cat > /tmp/open-tcad-wsl-install.sh"
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "Open TCAD installation inside WSL2 failed (exit code $LASTEXITCODE)."
+    Write-Error "Failed to stage install script inside WSL2 (exit code $LASTEXITCODE)."
     exit $LASTEXITCODE
+}
+& wsl.exe -d $Distro -- bash /tmp/open-tcad-wsl-install.sh
+$installExit = $LASTEXITCODE
+& wsl.exe -d $Distro -- rm -f /tmp/open-tcad-wsl-install.sh 2>$null
+if ($installExit -ne 0) {
+    Write-Error "Open TCAD installation inside WSL2 failed (exit code $installExit)."
+    exit $installExit
 }
 
 Write-Host "==> Creating Windows Desktop and Start Menu shortcuts..." -ForegroundColor Cyan
 $wsh = New-Object -ComObject WScript.Shell
-$shortcutLocations = @(
-    (Join-Path ([Environment]::GetFolderPath("Desktop")) "Open TCAD Workbench.lnk"),
-    (Join-Path ([Environment]::GetFolderPath("Programs")) "Open TCAD Workbench.lnk")
+$shortcuts = @(
+    @{
+        Name = "Open TCAD Wafer Fab.lnk"
+        Cmd  = "$InstallPrefix/bin/tcad-fab"
+        Desc = "Open TCAD Wafer Fab (browser GUI via WSL2)"
+    },
+    @{
+        Name = "Open TCAD Workbench.lnk"
+        Cmd  = "$InstallPrefix/bin/tcad-workbench"
+        Desc = "Open TCAD Workbench (legacy Tk GUI via WSL2/WSLg)"
+    }
 )
 
-foreach ($lnkPath in $shortcutLocations) {
-    $sc = $wsh.CreateShortcut($lnkPath)
-    $sc.TargetPath = "wsl.exe"
-    $sc.Arguments = "-d $Distro -- bash -lc `"$InstallPrefix/bin/tcad-workbench`""
-    $sc.WorkingDirectory = $env:USERPROFILE
-    $sc.WindowStyle = 7   # Minimized console; WSLg displays the native GUI window
-    $sc.Description = "Open TCAD Workbench (SUPREM-IV + Genius via WSL2/WSLg)"
-    $sc.Save()
-    Write-Host "  Created: $lnkPath" -ForegroundColor Green
+foreach ($entry in $shortcuts) {
+    foreach ($folder in @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("Programs"))) {
+        $lnkPath = Join-Path $folder $entry.Name
+        $sc = $wsh.CreateShortcut($lnkPath)
+        $sc.TargetPath = "wsl.exe"
+        $sc.Arguments = "-d $Distro -- bash -lc `"$($entry.Cmd)`""
+        $sc.WorkingDirectory = $env:USERPROFILE
+        $sc.WindowStyle = 7   # Minimized console
+        $sc.Description = $entry.Desc
+        $sc.Save()
+        Write-Host "  Created: $lnkPath" -ForegroundColor Green
+    }
 }
 
 Write-Host ""
-Write-Host "Installation complete! Launch 'Open TCAD Workbench' from your Desktop or Start Menu." -ForegroundColor Green
+Write-Host "Installation complete! Launch 'Open TCAD Wafer Fab' (or 'Open TCAD Workbench') from your Desktop or Start Menu." -ForegroundColor Green
 Write-Host "Projects are saved in ~/tcad_projects inside $Distro (accessible in Explorer at \\wsl.localhost\$Distro\home)." -ForegroundColor Gray

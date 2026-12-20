@@ -28,6 +28,8 @@ SUPREM-IV decks are plain text files executed line by line:
 
 ## Initial Structure and Mesh
 
+For practical guidance on sizing grids, node budgets, `regrid` vs. `keep.grid`, and how Open TCAD's meshing differs from classic SUPREM-IV.GS, see [Meshing Strategy & Best Practices](meshing.md).
+
 - **Initial grid:** `line x loc=... spac=... tag=...`, `line y ...`, `region <material> xlo=... xhi=... ylo=... yhi=...` and `boundary exposed|backside ...` create the initial 2D tensor grid. Several `region` cards build a stacked starting substrate, such as a silicon film on glass (`decks/rit_siog_tft`). If a deck names no `boundary exposed`, the top line is exposed.
 - **Geometry core:** Always on. Deposition, etching, planarization, oxidation and silicidation update an exact boundary model of the material polygons and rebuild or adapt the solver triangulation with **CDT** and **Mmg2d**. One sizing rule covers small and large devices: a domain-wide largest element size from the structure's size, interface spacing owned by the semiconductor side, and an automatic aspect-ratio guard for thin, wide films.
 - **Automatic regrid:** Before each diffusion the silicon mesh is refined (never coarsened) where the doping changes faster than the mesh resolves.
@@ -61,7 +63,7 @@ SUPREM-IV decks are plain text files executed line by line:
   ```text
   diffuse time=20 temp=800 t.final=1000 dryo2
   ```
-  Diffusivities and oxide growth are integrated along the linear ramp; point defects and trapped interstitials follow their equilibrium during the ramp while the excess from implants is conserved. Spike anneals are short ramps (the working deck `decks/rit_advcmos100` in the source repository).
+  Diffusivities and oxide growth are integrated along the linear ramp; point defects and trapped interstitials follow their equilibrium during the ramp while the excess from implants is conserved. Spike anneals are short ramps (see the shipped `decks/rit_advcmos100` example).
 - **Furnace gas flows (new):** Instead of naming one ambient, give the flows `f.o2=`, `f.h2=`, `f.steam=`, `f.n2=`, `f.ar=` and `f.hcl=` (any consistent unit). The oxidant partial pressure follows from them, including pyrogenic steam ($2\,\text{H}_2 + \text{O}_2 \to 2\,\text{H}_2\text{O}$), and HCl sets the chlorine-enhanced oxidation; `pressure=` is then the total pressure.
 - **Solid-source predeposition (new):** `diffuse … boron gas.conc=7.5e19` holds the exposed silicon at a fixed surface concentration during the step, and `diffuse … phosphorus solid.sol` at the dopant's solid solubility: planar boron-nitride and phosphorus sources, or gas-phase predeposition. An oxidizing step after an inert predeposition works as in a real furnace (`decks/rit_npn1991`).
 - **Low-temperature skip:** Diffusion is not solved in inert anneals below `SUPREM4_MIN_DIFFUSION_TEMP` (default `700 °C`, **Settings**): the dopants would not move, and the models underflow at sinter temperatures. Time still passes, and solid-phase regrowth and low-temperature activation still run (a 600 °C SPER activation works). Oxidations and predepositions are always solved.

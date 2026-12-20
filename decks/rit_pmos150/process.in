@@ -1,6 +1,6 @@
 #%% cell id=initial title="Starting wafer: n-type (100), 4.4e14 cm⁻³"
 # RIT metal-gate PMOS process (PMOS 150), one deck for every device of the test chip.
-# Source: process_flows/RIT/metal-gate-pmos/PMOS150.pdf (L. Fuller, 2016); layout from SHORT_CAD_PMOS150.pdf.
+# Source: RIT PMOS 150 course slides (PMOS150.pdf, L. Fuller, 2016); layout from SHORT_CAD_PMOS150.pdf.
 # Mask steps name layers; the workbench renders the deck for each device of layout/devices.json.
 #| # RIT metal-gate PMOS (PMOS 150)
 #| RIT's introductory process: an aluminum-gate PMOS on an n-type wafer, four masks, three furnace
@@ -33,14 +33,15 @@
 #| ## Model choices
 #| **Process (SUPREM-IV).** Fermi diffusion with the vertical oxidation model (`method fermi vertical`):
 #| a single heavy boron implant driven by long anneals, for which equilibrium diffusion is the standard
-#| model; point defects are not solved. The release's calibrated defaults apply (`suprem4/data/modelrc`):
-#| boron diffusivity and segregation, activation kinetics, and the dual-Pearson boron table with 7° tilt
-#| and 30° rotation (the traveler does not state the implant angles). Furnace recipes run with their
-#| ramps (`diffuse … t.final=`), not as single soaks.
+#| model; point defects are not solved. Calibrated defaults apply for boron diffusivity and segregation,
+#| activation kinetics, and the dual-Pearson boron table with 7° tilt and 30° rotation (the traveler does
+#| not state the implant angles). Furnace recipes run with their ramps (`diffuse … t.final=`), not as
+#| single soaks.
 #|
 #| **Device (Genius).** Aluminum gate (work function 4.10 eV), IALM mobility, van Dort quantum
-#| correction, interface charge on every Si/SiO₂ interface, Boltzmann statistics. The body contact is the
-#| wafer backside. Genius solves 1 µm of width; the plots scale this work to the 200 µm device.
+#| correction, fixed oxide charge ($Q_f = 10^{10}\,\text{cm}^{-2}$) on every Si/SiO₂ interface, and
+#| Boltzmann statistics. The body contact is the wafer backside. Genius solves 1 µm of width; the plots
+#| scale the simulated current to the 200 µm measured device.
 #| @models
 option quiet
 method fermi vertical
@@ -142,6 +143,8 @@ structure outfile=gate_oxide.str
 #| @step gate_oxide.str device=pmos_l20 title="700 Å gate oxide over the channel"
 #%% cell id=contacts title="Contact windows to the source and drain"
 # Level 3, contact cuts.
+# Thick resist (1.8 µm vs 1.3 µm in the slides) so the 1.5 µm anisotropic dry-etch approximation for
+# the wet BOE contact etch does not consume the resist mask.
 deposit photoresist thick=1.8 divisions=5
 etch photoresist mask=CONTACT
 etch oxide dry thick=1.5
@@ -166,8 +169,8 @@ structure outfile=metal.str
 structure outfile=device.str
 #| ### Step 29 · Sinter (recipe 101)
 #| 400 °C in N₂/H₂ for 15 min (p.73): it lowers the contact resistance and passivates interface states
-#| (p.74). At 400 °C the dopants do not move, so the deck does not simulate it (below the 700 °C floor of
-#| the inert anneals); the device structure is the one after the metal etch.
+#| (p.74). Dopant diffusivity is negligible at 400 °C (below SUPREM-IV's 700 °C thermal-diffusion floor),
+#| so the deck does not simulate it; the device structure is the one after the metal etch.
 #| # Results
 #| ## Process checks (200 × 20 µm device)
 #| @check "Masking oxide (recipe 406)" masking_oxide.str '{"kind":"Film thickness","settings":["70","SiO2"]}' device=pmos_l20 ref=reference/rit_pmos150.json#field_oxide unit=µm
@@ -195,7 +198,11 @@ structure outfile=device.str
 #|   The threshold voltage depends on it through the depletion charge.
 #| - **Implant angles** are not stated in the traveler; 7° tilt and 30° rotation are assumed.
 #| - **Interface charge.** The aluminum-gate VT depends on the fixed charge of the 700 Å oxide; RIT
-#|   does not report it. The scorecard shows how far the release's default interface charge is from the
-#|   measured VT.
+#|   does not report it. The scorecard shows how far the default fixed charge ($Q_f = 10^{10}\,\text{cm}^{-2}$)
+#|   is from the measured VT.
+#| - **Wet oxide etches.** The diffusion, gate, and contact BOE wet etches are modeled as anisotropic dry
+#|   etches (`etch oxide dry`) to avoid wet undercut and keep clean sidewalls; resist thickness in the
+#|   contact cut is raised from 1.3 µm to 1.8 µm so the 1.5 µm over-etch clears the oxide without
+#|   consuming the mask.
 #| - **Sinter** (400 °C, forming gas) is not simulated; its effect on interface traps is not modeled.
 quit

@@ -48,7 +48,7 @@ import model  # noqa: E402
 from fabapi import FabAPI  # noqa: E402
 
 STATIC = _HERE / "static"
-STATE_FILE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "open_tcad" / "viewer.json"
+STATE_FILE = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "open_tcad" / "viewer.json"
 IDLE_SECONDS = float(os.environ.get("OPEN_TCAD_VIEWER_IDLE", "120"))
 TOKEN_FILE = STATE_FILE.parent / "viewer_token"
 API_HEADER = "X-OTV"          # every API call carries the token in it (a custom header: CORS preflight)
@@ -555,6 +555,25 @@ def _post(base: str, route: str, body: dict) -> dict:
         return json.loads(r.read())
 
 
+def _open_browser(url: str) -> None:
+    """Open url in the user's browser, falling back to Windows host browser under WSL2."""
+    if os.environ.get("WSL_DISTRO_NAME"):
+        import shutil
+        import subprocess
+        for cmd in (
+            (["wslview", url] if shutil.which("wslview") else None),
+            (["powershell.exe", "-NoProfile", "-Command", "Start-Process", url] if shutil.which("powershell.exe") else None),
+            (["cmd.exe", "/c", "start", "", url] if shutil.which("cmd.exe") else None),
+        ):
+            if cmd:
+                try:
+                    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    return
+                except OSError:
+                    pass
+    webbrowser.open(url, new=2)
+
+
 def launch(path: str | None = None, initial_dir: str | None = None, *, open_browser: bool = True,
            view: dict | None = None, fab: str | None = None) -> int:
     """Show `path` in the viewer: in a running server's window, or a new server and window.
@@ -575,7 +594,7 @@ def launch(path: str | None = None, initial_dir: str | None = None, *, open_brow
             print(f"Open TCAD viewer: shown in the open viewer window ({base})", flush=True)
             return 0
         if open_browser and host not in ("0.0.0.0", "::"):
-            webbrowser.open(target, new=2)      # a tab in the browser's window, not a new window
+            _open_browser(target)               # a tab in the browser's window, not a new window
         print(f"Open TCAD viewer: {target}", flush=True)
         return 0
 
@@ -585,7 +604,7 @@ def launch(path: str | None = None, initial_dir: str | None = None, *, open_brow
         target = page_url(url, path, initial_dir, view, token=app.token, fab=fab)
         print(f"Open TCAD viewer: {target}", flush=True)
         if open_browser and host not in ("0.0.0.0", "::"):
-            threading.Thread(target=webbrowser.open, args=(target,), kwargs={"new": 2}, daemon=True).start()
+            threading.Thread(target=_open_browser, args=(target,), daemon=True).start()
 
     serve(ready=ready, idle=host not in ("0.0.0.0", "::"), app=app)
     return 0

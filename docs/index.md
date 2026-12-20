@@ -1,16 +1,15 @@
 # Open TCAD Manual
 
-**Open TCAD** is an open-source desktop semiconductor process and device simulation suite. Its primary GUI is **Open TCAD Wafer Fab** (`tcad-fab`), a browser-based interface that drives an extensively modernized 64-bit **SUPREM-IV** process simulator, the **Genius** finite-volume device simulator, and (experimentally) **2.5D** extrusion and **3D** `process3d` flows. The legacy Tk **Open TCAD Workbench** (`tcad-workbench`) is also still included.
+**Open TCAD** is an open-source semiconductor process and device simulation suite. Its main interface is **Open TCAD Wafer Fab** (`tcad-fab`), a browser GUI that connects a 64-bit **SUPREM-IV** process simulator, the **Genius** finite-volume device simulator, and experimental **2.5D** extrusion and **3D** `process3d` flows. The older Tk **Workbench** (`tcad-workbench`) is still included for classic desktop workflows.
 
 ## What You Can Do
 
 - Build 1D and 2D fabrication decks with interactive **Process Wizards** and cell-by-cell or full-file editing inside **Wafer Fab (`tcad-fab`)**.
 - Define a technology once in a single **mask-driven process deck** (`process.in`) linked to a GDSII layout, then simulate 1D points, 2D cuts, **2.5D extruded/joined devices *(experimental)***, and **3D windows *(experimental)*** from that one file.
-- Simulate CMOS, bipolar and thin-film processes: thermal oxidation and LOCOS, analytical and tilted implants with damage, amorphization and solid-phase regrowth, furnace ramps and gas flows, solid-source predeposition, transient-enhanced diffusion, deposition, etching, CMP and salicide.
+- Simulate CMOS, bipolar, and thin-film processes: thermal oxidation and LOCOS, analytical and tilted implants with damage, amorphization and solid-phase regrowth, furnace ramps and gas flows, solid-source predeposition, transient-enhanced diffusion, deposition, etching, CMP, and salicide.
 - Run multi-factor **Design of Experiments (DOE)** studies on a live **wafer-flow split tree** with per-node caching and restarts at splits, running wafers and electrical tests in **parallel across multiple CPU cores** (**Workers** per deck and a shared cross-deck limit).
-- Inspect every process checkpoint visually in the docked 2D/3D **Viewer** (`.str`, `.vtu`, TIF), compare wafers side by side, and view deck checks and extracted electrical metrics in the **Results** table (CSV export).
-- Assign electrical contacts directly from GDS labels, configure calibrated device physics (**IALM** inversion-layer mobility, **van Dort** quantum-mechanical correction, dual-poly gate work functions), and run <i>I</i><sub>D</sub>–<i>V</i><sub>GS</sub>, <i>I</i><sub>D</sub>–<i>V</i><sub>DS</sub>, <i>BV</i><sub>DSS</sub>, quasi-static <i>C</i>–<i>V</i>, Gummel and <i>I</i><sub>C</sub>–<i>V</i><sub>CE</sub> sweeps in **Genius**.
-- Use the legacy Tk **Workbench** for self-contained offline **HTML engineering reports** (`#|` report builder) and classic desktop workflows.
+- Inspect every process checkpoint in the docked 2D/3D **Viewer** (`.str`, `.vtu`, TIF) with current and E-field vector overlays, compare wafers side by side, check extracted electrical metrics in the **Results** table (with CSV export), and generate self-contained **HTML reports** right from Wafer Fab or the legacy Tk Workbench.
+- Assign electrical contacts from GDS labels, configure calibrated device physics (**IALM** inversion-layer mobility, **van Dort** quantum-mechanical correction, dual-poly gate work functions), and run $I_D$–$V_{GS}$, $I_D$–$V_{DS}$, $BV_{DSS}$, quasi-static $C$–$V$, Gummel, and $I_C$–$V_{CE}$ sweeps in **Genius**.
 
 ## Suite Architecture
 

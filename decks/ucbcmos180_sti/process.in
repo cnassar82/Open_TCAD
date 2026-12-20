@@ -1,26 +1,28 @@
 #%% cell id=initial title="Starting wafer: p-type ⟨100⟩, 3.5e14 cm⁻³"
 # UCB CMOS180 Shallow Trench Isolation (STI) split, one deck for every device of the layout.
-# Source: process_flows/UCB/cmos180/EECS-2008-168.pdf (L. Petho, A. Pongracz, Baseline Report VI,
-# UCB/EECS-2008-168, Dec. 2008; Section 2.2, Table 1, and Appendix B STI split).
+# Source: L. Petho, A. Pongracz, Baseline Report VI (UCB/EECS-2008-168, Dec. 2008; Section 2.2, Table 1, and Appendix B STI split).
 #| # UCB CMOS180 (Shallow Trench Isolation Split)
-#| Experimental STI split of UC Berkeley's CMOS180 0.35 µm twin-well CMOS flow (Baseline Report VI,
+#| STI split of UC Berkeley's CMOS180 0.35 µm twin-well CMOS flow (Baseline Report VI,
 #| Section 2.2 & Appendix B): replaces LOCOS with 1.5 µm deep silicon trenches, 250 Å thermal liner
 #| oxidation, 2.0 µm TEOS trench fill, and CMP planarization stopping on the 2200 Å nitride hard mask,
 #| with Table 1's shallower well implants (P 50 keV / B 20 keV) and adjusted NMOS VT dose (3.1e12).
+#| (Compared against Table 6's LOCOS baseline measurements as targets.)
 #| @layout device=nmos_l03,pmos_l03
 #|
 #| ## Model choices
-#| **Process (SUPREM-IV).** Calibrated 2026 model set (`calibrated_2026.mod`), 1.5 µm dry Si trench
-#| etch, viscous 250 Å thermal liner oxidation on trench sidewalls, 2.0 µm TEOS fill, and native
-#| nitride-stop CMP (`etch nitride cmp`).
-#| **Device (Genius).** Universal v0.15 `IALM` mobility, van Dort quantum correction, `qf=1e10`,
+#| **Process (SUPREM-IV).** Calibrated 2026 model set, 1.5 µm dry Si trench etch, viscous 250 Å thermal
+#| liner oxidation on trench sidewalls (`oxide stress.dep=false` for viscous solver stability), 2.0 µm
+#| TEOS fill, and CMP planarization stopping on the nitride layer (`etch nitride cmp`).
+#| **Device (Genius).** `IALM` mobility, van Dort quantum correction, `poly_depletion=on`, `qf=1e10`,
 #| and Table 6 contact resistance (`3 / 2.3 Ω·µm`).
 #| @models
 option quiet
+# Slightly coarser grid.oxide (0.03 um) than ucbcmos180 so the 1.5 um trench + 2.0 um fill stay within 10k nodes.
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.03 max.points=10000
+# Disable stress-dependent oxide viscosity for clean viscous convergence on trench corners.
 oxide stress.dep=false
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# calibrated model set (calibrated_2026.mod)
+# Calibrated 2026 diffusion/segregation/activation parameters:
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
 interst poly /oxide theta.0=0.35 theta.E=0.5481
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
@@ -98,6 +100,7 @@ structure outfile=sti_liner.str
 #%% cell id=sti_cmp title="2.0 µm TEOS trench fill planarized by CMP"
 # App. B STI Steps 22-23: 2.0 um TEOS fill + CMP stopping on nitride hard mask
 deposit oxide thick=2.0 divisions=12
+# CMP planarizes the overlying 2.0 um TEOS oxide down to the top of the nitride stop layer (does not etch nitride).
 etch nitride cmp
 structure outfile=sti_cmp.str
 #| @step sti_cmp.str device=nmos_l03,pmos_l03 depth=2.5 title="2.0 µm TEOS trench fill planarized by CMP"
@@ -107,8 +110,8 @@ etch nitride all
 etch oxide isotropic thick=0.035
 structure outfile=sti_done.str
 #| @step sti_done.str device=nmos_l03,pmos_l03 depth=2.5 title="Planar STI isolation after nitride strip"
-#%% cell id=threshold title="Sacrificial + screen oxide"
-# Sacrificial + screen oxide
+#%% cell id=threshold title="Sacrificial/screen oxide + STI Vt implants"
+# Sacrificial + screen oxide (67 min dry O2 calibrated to 250 A)
 diffuse time=40 temp=900 dryo2
 etch oxide isotropic thick=0.03
 diffuse time=67 temp=900 dryo2
@@ -123,8 +126,8 @@ etch photoresist mask=NWELL
 implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
 etch photoresist all
 structure outfile=threshold.str
-#%% cell id=gate_oxide title="Gate oxide 7.7 nm + 250 nm poly (L = 0.30 um)"
-# Gate oxide 7.7 nm + 250 nm poly (L = 0.30 um)
+#%% cell id=gate_oxide title="Gate oxide 7.7 nm"
+# Gate oxide 7.7 nm (37 min dry O2 at 850 C + 30 min N2 at 900 C, tuned to Table 6 tox)
 etch oxide isotropic thick=0.03
 diffuse time=37 temp=850 dryo2
 diffuse time=30 temp=900 nitrogen continue
@@ -134,8 +137,8 @@ deposit poly thick=0.25 divisions=10
 etch poly mask=POLY invert
 structure outfile=gate.str
 #| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="0.30 µm poly gates on 7.7 nm gate oxide"
-#%% cell id=spacers title="Symmetric ±7 deg LDD"
-# Symmetric ±7 deg LDD
+#%% cell id=spacers title="Symmetric ±7 deg LDD + TEOS spacers"
+# Symmetric ±7 deg LDD (10 keV BF2 uses single pearson, below the dual-Pearson table)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PLDD
 implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0
@@ -152,7 +155,7 @@ deposit oxide thick=0.40 divisions=8
 diffuse time=30 temp=900 nitrogen
 etch oxide dry thick=0.40
 structure outfile=spacers.str
-#%% cell id=rta title="P+ and N+ gate & S/D implants"
+#%% cell id=rta title="P+/N+ gate & S/D implants + RTA"
 # P+ and N+ gate & S/D implants
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT

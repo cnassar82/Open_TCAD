@@ -36,10 +36,10 @@
 #| ## Model choices
 #| **Process (SUPREM-IV).** Fermi diffusion with the vertical oxidation model for the planar oxides
 #| (`method fermi vertical`); the LOCOS field oxidation uses the viscous oxide-flow model, which forms the
-#| bird's beak. Point defects are not solved, so OED and TED are off. The release's calibrated defaults
-#| apply otherwise: TSUPREM-4 phosphorus diffusivity in SiO₂ (stated in the deck; the older value let
-#| far too much poly phosphorus through this 150 Å gate oxide), boron diffusivity and segregation,
-#| activation kinetics, dual-Pearson tables with 7° tilt and 30° rotation (single Pearson where the
+#| bird's beak. Point defects are not solved, so OED and TED are off. Calibrated defaults apply otherwise:
+#| TSUPREM-4 phosphorus diffusivity in SiO₂ (stated in the deck; the older SUPREM-IV value let far too
+#| much poly phosphorus diffuse through this 150 Å gate oxide), boron diffusivity and segregation,
+#| activation kinetics, and dual-Pearson tables with 7° tilt and 30° rotation (single Pearson where the
 #| energy is outside the table: BF₂ 110 keV, B 100 keV).
 #|
 #| **PMOS threshold adjust.** RIT's spreadsheet (p.74) asks for 1.33e12 cm⁻² of boron in silicon, assuming
@@ -66,13 +66,16 @@
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 54 crop=0,0.1,1,0.9 title="Old and new p-well implant (p. 54)"
 #|
 #| **Device (Genius).** n+ poly gates (4.17 eV) on both devices, IALM mobility, van Dort quantum correction,
-#| interface charge on every Si/SiO₂ interface, Boltzmann statistics.
+#| fixed oxide charge ($Q_f = 10^{10}\,\text{cm}^{-2}$) on every Si/SiO₂ interface, Boltzmann statistics,
+#| and `contact_res=2000` Ω·µm per side for bare aluminum contacts on n⁺/p⁺ silicon (no silicide).
 #| @models
 option quiet
 # Compact 17 µm cut (exact 4 µm contact-to-gate spacing from the John Galt artwork, backside body
-# contact): base lateral spacing 0.5 µm (maskgrid), fine spacing at gate/spacer/active edges, 10k
-# point budget (device mesh is refined separately by regrid device before Genius).
+# contact): base lateral spacing 0.5 µm (maskgrid), fine spacing at gate/spacer/active edges,
+# 0.04 µm oxide mesh spacing (grid.oxide), and a 10k point budget (device mesh is refined separately
+# by regrid device before Genius).
 method fermi vertical grid.oxide=0.04 max.points=10000
+# TSUPREM-4 phosphorus diffusivity in SiO2 (prevents unphysical poly-P penetration through the 150 A gate oxide).
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 mask name=NWELL gds=1/0 edge.spac=0.1
 mask name=ACTIVE gds=3/0 edge.spac=0.08
@@ -352,6 +355,8 @@ structure outfile=spacers.str
 #| FACSPCR, p.106–107): oxide stays only on the sides of the gate.
 #| @step spacers.str device=nmos_l2,pmos_l2 title="Oxide spacers"
 #%% cell id=source_drain title="As implanted source/drain"
+# Planarized top-surface resist profile (resist_top.dat) models spin-coated resist over the steep
+# poly+spacer topography, where conformal deposition would fold over the spacer steps.
 deposit photoresist file=resist_top.dat divisions=8
 etch photoresist mask=NSELECT
 implant phosphorus dose=2e+15 energy=60 dualpearson angle=7 rotation=30
@@ -366,7 +371,7 @@ structure outfile=source_drain.str
 #| 50 keV (p.111–112). The spacers offset these heavy implants from the gate edge, over the LDD.
 #| @step source_drain.str device=nmos_l2,pmos_l2 title="As implanted source/drain"
 #%% cell id=annealed title="After the source/drain anneal"
-# PDF p.116: 280 source/drain activation; ramps discretized in <=50 C intervals.
+# PDF p.116: recipe 280 source/drain activation with continuous temperature ramps (t.final=).
 method fermi vertical grid.oxide=0.04 max.nodes=10000
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
@@ -396,6 +401,7 @@ structure outfile=contacts.str
 #| @step contacts.str device=nmos_l2,pmos_l2 title="Contact cuts through the interlevel oxide"
 #%% cell id=device title="Aluminum, metal 1"
 deposit aluminum thick=0.75 divisions=10 space=0.06
+# top=-6 extends the etch window well above the highest aluminum topography so all metal outside METAL1 is cleared.
 etch aluminum mask=METAL1 invert top=-6
 structure outfile=metal1.str
 #| ### Steps 64–67 · Metal 1
@@ -404,8 +410,9 @@ structure outfile=metal1.str
 #| @step metal1.str device=nmos_l2,pmos_l2 title="Aluminum, metal 1"
 structure outfile=device.str
 #| ### Step 68 · Sinter (recipe 101)
-#| 400 °C in H₂/N₂ for 30 min (p.129–131). Below the 700 °C floor of the inert anneals: no dopant moves,
-#| and the device structure is the one after metal 1. The second metal (p.134–) is not part of the deck.
+#| 400 °C in H₂/N₂ for 30 min (p.129–131). Dopant diffusivity is negligible at 400 °C (below SUPREM-IV's
+#| 700 °C thermal-diffusion floor), so the deck does not simulate it; the device structure is the one
+#| after metal 1. The second metal (p.134–) is not part of the deck.
 #| # Results
 #| ## Process checks
 #| @check "Gate oxide (NMOS)" gate_oxide.str '{"kind":"Film thickness","settings":["8.5","SiO2"]}' device=nmos_l2 ref=reference/rit_subcmos2014.json#tox unit=µm

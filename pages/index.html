@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open TCAD: SUPREM is back</title>
-<meta name="description" content="Open TCAD revives Stanford SUPREM-IV.GS as a modern, open 2D process and device simulation suite, calibrated against public process flows and measured wafer data.">
+<meta name="description" content="Open TCAD revives Stanford SUPREM-IV.GS as an open-source 2D (and experimental 2.5D/3D) process and device simulation suite, calibrated against public process flows and measured wafer data.">
 <style>
   :root {
     --ink: #1c2230; --muted: #5a6478; --line: #dfe3ea; --paper: #ffffff; --wash: #f5f6f9;
@@ -120,7 +120,7 @@
   <div class="wrap">
     <p class="kicker">Open-source process and device simulation</p>
     <h1>SUPREM is <span>back.</span></h1>
-    <p class="tag">Open TCAD revives Stanford's SUPREM-IV.GS (<em><b>S</b>tanford <b>U</b>niversity <b>PR</b>ocess <b>E</b>ngineering <b>M</b>odels</em>), the open process simulator whose lineage runs through today's commercial tools, as a modern 2D process and device simulation suite.</p>
+    <p class="tag">Open TCAD revives Stanford's SUPREM-IV.GS — the open process simulator behind today's commercial TCAD tools — as a 64-bit process and device simulation suite.</p>
     <p>Draw a transistor in a GDS layout, describe the fab's process once, and the <b>Wafer Fab</b> (<code>tcad-fab</code>)
        browser GUI builds every device's cross-section in parallel across CPU cores with SUPREM — plus experimental
        <b>2.5D</b> and <b>3D</b> flows — then solves its I–V and C–V curves with the Genius device simulator. We calibrate
@@ -133,7 +133,7 @@
     <div class="facts">
       <div><b>1977</b>first SUPREM, Stanford</div>
       <div><b>1993</b>SUPREM-IV.GS, the last major Stanford version</div>
-      <div><b>2026</b>Open TCAD v0.3</div>
+      <div><b>2026</b>Open TCAD v0.4</div>
     </div>
   </div>
 </header>
@@ -164,7 +164,7 @@
         in its meshing.</li>
       <li class="now"><span class="year">2026</span> · <span class="what">Open TCAD.</span> SUPREM-IV.GS rebuilt as a
         64-bit engine with a new geometry core and new models, paired with the open-source Genius device simulator,
-        driven from a desktop workbench, and calibrated against measured silicon.</li>
+        driven from the Wafer Fab browser GUI, and calibrated against measured silicon.</li>
     </ol>
   </div>
 </section>
@@ -240,8 +240,8 @@
     <div class="grid">
       <div class="card">
         <h3>RIT Sub-CMOS 2014</h3>
-        <p>Rochester Institute of Technology's 0.5 µm twin-well CMOS teaching process (Prof. Lynn Fuller): the full
-          process flow, plus test-chip measurements of the NMOS transistor.</p>
+        <p>Rochester Institute of Technology's 1.0 µm (λ = 0.5 µm) twin-well CMOS teaching process (Prof. Lynn Fuller):
+          the full process flow, plus test-chip measurements of the NMOS transistor.</p>
       </div>
       <div class="card">
         <h3>UC Berkeley CMOS161</h3>
@@ -591,10 +591,10 @@ cd Open_TCAD
 ./install.sh --prefix "$HOME/open-tcad" --deps install
 ~/open-tcad/bin/tcad-fab
 
-# Windows 10/11 (PowerShell — installs into WSL2 with Start Menu shortcut)
+# Windows 10/11 (PowerShell — installs into WSL2 with Start Menu shortcuts for Wafer Fab &amp; Workbench)
 irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/main/packaging/windows/install-wsl2.ps1 | iex
 
-# Docker (Linux, Windows, macOS — pre-built image from GHCR)
+# Docker (Linux, macOS, Windows PowerShell — pre-built image from GHCR)
 docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest</pre>
     <p>See the <a href="manual/installation/">installation guide</a> for Docker and WSL2 launchers, then
       <a href="manual/getting-started/">Getting started</a> and the <a href="manual/examples/">example flows</a>.</p>

@@ -159,9 +159,13 @@ class Process3DJob:
         env["PYTHONUNBUFFERED"] = "1"
         self.log = open(self.case_dir / "run.log", "ab")
         argv = argv or ["-m", "process3d", DECK, str(layout), device, "--out", "."]
-        self.process = subprocess.Popen(
-            [sys.executable, *argv], cwd=self.case_dir, stdout=self.log, stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+        try:
+            self.process = subprocess.Popen(
+                [sys.executable, *argv], cwd=self.case_dir, stdout=self.log, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+        except Exception:
+            self.log.close()
+            raise
 
     @property
     def done(self) -> bool:

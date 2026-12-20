@@ -25,8 +25,10 @@ fi
 
 TOKEN="${OPEN_TCAD_VIEWER_TOKEN:-$(openssl rand -hex 16)}"
 
+PORT_ARGS=(-p "${PORT}:${PORT}")
 case "${1:-}" in
     workbench|tcad-workbench)
+        PORT_ARGS+=(-p 6080:6080)
         CHECK_URL="http://localhost:6080/vnc.html"
         OPEN_URL="http://localhost:6080/vnc.html?autoconnect=1&resize=scale"
         ;;
@@ -51,7 +53,7 @@ echo "Waiting for $CHECK_URL to be ready..."
 ) &
 
 exec docker run --rm \
-    -p "${PORT}:${PORT}" -p 6080:6080 \
+    "${PORT_ARGS[@]}" \
     -e "OPEN_TCAD_WEBGL_PORT=${PORT}" \
     -e "OPEN_TCAD_VIEWER_TOKEN=${TOKEN}" \
     -v "$PROJECTS:/work" \

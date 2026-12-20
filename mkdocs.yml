@@ -1,5 +1,5 @@
 site_name: Open TCAD Manual
-site_description: Desktop Semiconductor Process and Device Simulation Suite (Workbench, SUPREM-IV, and Genius)
+site_description: Open-Source Semiconductor Process and Device Simulation Suite (Wafer Fab, SUPREM-IV, and Genius)
 site_url: https://cnassar82.github.io/Open_TCAD/manual/
 repo_url: https://github.com/cnassar82/Open_TCAD
 repo_name: cnassar82/Open_TCAD
@@ -31,6 +31,7 @@ nav:
   - Wafer Fab (tcad-fab): wafer-fab.md
   - Workbench Guide (Legacy Tk): workbench.md
   - Process Modeling: process-modeling.md
+  - Meshing Strategy & Best Practices: meshing.md
   - Mask-Driven Decks: mask-decks.md
   - Device Simulation: device-simulation.md
   - Example Flows: examples.md

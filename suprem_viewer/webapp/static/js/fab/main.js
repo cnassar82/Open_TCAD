@@ -196,7 +196,9 @@ function editDevices() {
   openDevices({ path: state.path, design: state.design, onSaved: (r) => {
     if (typeof r.text === "string") {
       state.text = r.text;
+      state.savedText = r.text;
       if (r.deck_base) state.base = r.deck_base;
+      if (deckEditor) deckEditor.set(r.text);
     }
     state.tree = r.tree;
     renderAll();

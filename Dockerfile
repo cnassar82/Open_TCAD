@@ -53,7 +53,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libgfortran5 libgomp1 libsuitesparse-dev libopenblas-dev \
         openmpi-bin libpetsc-real-dev \
         libcgns-dev libhdf5-openmpi-dev \
-        poppler-utils fonts-dejavu-core \
+        poppler-utils xdg-utils fonts-dejavu-core \
         xvfb x11vnc openbox novnc websockify \
     && rm -rf /var/lib/apt/lists/*
 

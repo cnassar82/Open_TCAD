@@ -1,20 +1,20 @@
 # Example Flows
 
-Open TCAD ships with **nine mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Each project contains a single hand-maintained `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **ten mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Nine include pre-built HTML reports in `docs/examples/`; the tenth (`ucbcmos161_3d`) is an experimental 2.5D/3D companion flow to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
-All of them run entirely inside **Open TCAD Workbench**:
+All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`) — or in the legacy Tk Workbench (`tcad-workbench`):
 
-1. Launch **Open TCAD Workbench**.
-2. Choose **Examples** and select a flow. Its `process.in` opens with the layout's default devices selected.
-3. Click **Devices** to inspect the GDS cells and 2D cross-section cuts, or to choose other devices.
-4. Click **Run deck** (`F5`). Each device runs the SUPREM-IV process, then the Genius tests of its file in `genius/`.
-5. Open **Report → Build project report (all devices)** to regenerate the self-contained HTML engineering report.
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab`).
+2. Click **Examples…** and select a flow. Its `process.in` opens with the layout's default devices selected.
+3. Click **Devices…** to inspect the GDS cells and 1D/2D/2.5D/3D device definitions, or to enable/disable devices.
+4. Set **Workers** for your CPU cores and click **▶ Run wafers**. Shared process steps run once, devices branch where their masks differ, and each device's Genius tests run in parallel.
+5. Click **📄 Report** (or **Report → Build project report** in the legacy Tk Workbench) to regenerate the self-contained HTML engineering report.
 
 Each report follows the same outline: the purpose and source of the flow, the process-flow table and the models used, then **one section per process step**: what the process document specifies for it (recipe, dose and energy, film thickness, with its page) next to the simulated cross-section of the devices after that step, and finally the electrical results and a scorecard against the reference data. The text lives in the deck as `#|` notes beside the cards, so editing the deck and rebuilding the report keeps the two in step.
 
-The process of a project's devices runs one device after another; each device's Genius tests start as soon as its process finishes. A full example takes from about half an hour (PMOS150) to several hours (UCB CMOS161, with nine devices) on a desktop; choose fewer devices in **Devices** for a quick look.
+In Wafer Fab, devices run in parallel across your configured **Workers** and share common upstream segments. A full example takes from tens of minutes (PMOS150) to a few hours (UCB CMOS161, with nine default devices) depending on CPU cores; toggle off devices in **Devices** for a faster look.
 
-To change an electrical test, open the device's file (for example `genius/nmos.inp`), edit it, and click **Run deck**: only the Genius tests run, from the latest process structure that still matches `process.in`.
+To change an electrical test, switch to the **Electrical** tab (or open `genius/<device>.inp`), edit it, and re-run: only the Genius tests run, reusing the cached process structure.
 
 ---
 

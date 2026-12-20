@@ -13,9 +13,9 @@ services:
   open-tcad:
     image: ${OPEN_TCAD_IMAGE:-ghcr.io/cnassar82/open_tcad:latest}
     ports:
-      - "${OPEN_TCAD_WEBGL_PORT:-8765}:8765"
+      - "${OPEN_TCAD_WEBGL_PORT:-8765}:${OPEN_TCAD_WEBGL_PORT:-8765}"
     environment:
-      OPEN_TCAD_WEBGL_PORT: "8765"
+      OPEN_TCAD_WEBGL_PORT: "${OPEN_TCAD_WEBGL_PORT:-8765}"
       OPEN_TCAD_VIEWER_TOKEN: "${OPEN_TCAD_VIEWER_TOKEN:-}"
     volumes:
       - "${TCAD_PROJECTS:-./tcad_projects}:/work"
@@ -26,9 +26,9 @@ services:
     command: ["workbench"]
     ports:
       - "6080:6080"
-      - "${OPEN_TCAD_WEBGL_PORT:-8765}:8765"
+      - "${OPEN_TCAD_WEBGL_PORT:-8765}:${OPEN_TCAD_WEBGL_PORT:-8765}"
     environment:
-      OPEN_TCAD_WEBGL_PORT: "8765"
+      OPEN_TCAD_WEBGL_PORT: "${OPEN_TCAD_WEBGL_PORT:-8765}"
       OPEN_TCAD_VIEWER_TOKEN: "${OPEN_TCAD_VIEWER_TOKEN:-}"
     volumes:
       - "${TCAD_PROJECTS:-./tcad_projects}:/work"

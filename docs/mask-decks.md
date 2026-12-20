@@ -1,11 +1,11 @@
-# Mask-Driven Decks in the Workbench
+# Mask-Driven Process Decks
 
-Traditional 2D process simulation required maintaining separate hand-coded decks for NMOS, PMOS, every gate length, and every monitor structure. Open TCAD's **mask-driven deck** workflow lets you write the fabrication sequence **once** in `process.in` and derive every device automatically from a GDSII layout.
+Traditional 2D process simulation required maintaining separate hand-coded decks for NMOS, PMOS, every gate length, and every monitor structure. Open TCAD's **mask-driven deck** workflow lets you write the fabrication sequence **once** in `process.in` and derive every device — 1D points, 2D cuts, and experimental 2.5D/3D devices — automatically from a GDSII layout.
 
 ## How It Works
 
 1. **Draw or import a GDSII layout** containing cells for each device (e.g., `NMOS`, `PMOS`, `NMOS_L040`, `GATE_CAP`, `NSD_MON`), with text labels (`source`, `drain`, `gate`, `body`) placed on the contact layer.
-2. **Define cuts in `layout/devices.json`** (or build it interactively in **Devices → New from GDS** / **Add device**). Each device entry specifies its GDS cell, cut endpoints `[[x0, y0], [x1, y1]]`, optional `origin`, device `type` (`nmos` / `pmos`), gate length, and optional per-device Genius overrides (such as `gate_wf` for dual-poly CMOS).
+2. **Define devices in `layout/devices.json`** (or build them interactively in **Devices…** in Wafer Fab or the legacy Workbench). Each entry specifies its GDS cell, geometry (`point` for 1D, `cut` for 2D, `join` for 2.5D, or `window` for 3D), device `type` (`nmos`, `pmos`, `bipolar`, `generic`), gate length/width, and optional Genius overrides (such as `gate_wf` for dual-poly CMOS).
 3. **Write one `process.in`** using mask cards instead of hardcoded coordinates:
    ```text
    mask name=NWELL  gds=1/0 edge.spac=0.1

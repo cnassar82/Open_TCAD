@@ -40,22 +40,27 @@
 #| | Metal | 3000 Å aluminum | `deposit aluminum 0.30`, removed outside METAL1 |
 #|
 #| ## Model choices
-#| **Process (SUPREM-IV).** The calibrated model set of the 2026 release (`calibrated_2026.mod`: Fermi
-#| diffusion with the {311} transient-enhanced-diffusion model, the poly activation limits). Implants are
-#| dual Pearson at 7° tilt and 30° rotation; self-aligned extension and S/D implants use 4-quadrant
-#| symmetric rotation (`mult.rot=4`) to avoid one-sided poly gate shadowing, matching Athena's mirrored
-#| half-structure. The 3 nm gate dielectric is SUPREM-IV `oxynitride` (`OxNi`), exported to Genius with
-#| relative permittivity $\epsilon_r = 6.5$ (while SiO₂ films remain at $\epsilon_r = 3.9$).
+#| **Process (SUPREM-IV).** Full 2D point-defect diffusion (`method two.dim`) with the calibrated 2026
+#| parameter set (`{311}` transient-enhanced diffusion, interface segregation, activation kinetics, and
+#| polysilicon activation limits). Implants are dual Pearson at 7° tilt and 30° rotation; self-aligned
+#| extension and S/D implants use 4-quadrant symmetric rotation (`mult.rot=4`) to avoid one-sided poly
+#| gate shadowing, matching Athena's mirrored half-structure. The 3 nm gate dielectric is SUPREM-IV
+#| `oxynitride` (`OxNi`), exported to Genius with relative permittivity $\epsilon_r = 6.5$ (while SiO₂
+#| films remain at $\epsilon_r = 3.9$).
 #|
-#| **Device (Genius).** IALM mobility, interface fixed charge $Q_f = 3\times 10^{11}\text{ cm}^{-2}$
-#| (matching the thesis Atlas deck; classical DDML1 without van Dort to compare directly against Atlas
-#| `models cvt srh`), n+ poly (4.17 eV) NMOS and p+ poly (5.29 eV) PMOS gates. The well tap is butted
-#| against the source, so the silicide ties body and source. Genius solves 1 µm of width.
+#| **Device (Genius).** IALM mobility with fixed oxide charge $Q_f = 3\times 10^{11}\text{ cm}^{-2}$
+#| (matching the thesis Atlas deck; classical drift-diffusion without van Dort quantum correction so it
+#| compares directly against Atlas `models cvt srh`), n+ poly (4.17 eV) NMOS and p+ poly (5.29 eV) PMOS
+#| gates. PMOS enables Fermi-Dirac statistics (`fermi=on`) for the heavily doped p+ channel/extensions.
+#| The well tap is butted against the source, so the silicide ties body and source. Genius solves 1 µm
+#| of width.
 #| @models
 option quiet
+# Full 2D point-defect diffusion; viscous oxide solver with relaxed tolerance (oxide.rel=1e-2),
+# 0.02 µm oxide spacing, and 9k node budget (device mesh is refined separately before Genius).
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=9000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# calibrated model set (calibrated_2026.mod)
+# Calibrated 2026 diffusion/segregation/activation parameters (explicitly stated for reproducibility)
 interst silicon /oxide theta.0=0.35 theta.E=0.5481
 interst poly /oxide theta.0=0.35 theta.E=0.5481
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00

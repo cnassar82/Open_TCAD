@@ -54,6 +54,7 @@ MARK = "fab_saved_row"                       # printed after each save: SUPREM4 
 MARK_LINE = re.compile(r"^" + MARK + r" (\d+)\s*$")
 DROP = {"quit", "exit", "bye", "logout"}     # would end the run before the segment's last saves
 STATUSES = ("pending", "queued", "running", "ok", "error")
+_CACHE_LOCK = threading.Lock()
 
 
 def save_name(row: int) -> str:
@@ -161,9 +162,10 @@ def write_node(root: Path, key: str, info: dict, checkpoint: Path | None = None)
                 shutil.copy2(source, temporary / target)
     (temporary / "node.json").write_text(json.dumps({**info, "key": key}, indent=2) + "\n", encoding="utf-8")
     old = final.with_name(final.name + f".old{os.getpid()}-{threading.get_ident()}")
-    if final.exists():
-        final.rename(old)
-    temporary.rename(final)
+    with _CACHE_LOCK:
+        if final.exists():
+            final.rename(old)
+        temporary.rename(final)
     shutil.rmtree(old, ignore_errors=True)
 
 

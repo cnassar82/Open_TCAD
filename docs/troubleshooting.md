@@ -1,9 +1,12 @@
 # Troubleshooting, FAQ, and Known Limitations
 
-## Troubleshooting in the Workbench
+## Troubleshooting in Wafer Fab & Workbench
+
+### Browser says "missing or wrong viewer token" (Wafer Fab / Docker)
+Every API call to `tcad-fab` requires the secret token in the URL fragment (`#t=...`). Always open the full `http://localhost:8765/fab.html#t=...` URL printed by `tcad-fab` or Docker (or use the OS Docker launcher script, which opens the tokenized URL automatically). If you restart the container with a new random token, reload using the newly printed URL or set `OPEN_TCAD_VIEWER_TOKEN` to a fixed 16+ character secret.
 
 ### A case failed — where do I see why?
-Open **Run results**, select the failed case, and inspect the **Simulator log** pane. For multi-step process runs, click **Inspect process** to see the last completed checkpoint and its step log.
+In **Wafer Fab**, click the red failed node in the wafer tree to read the end of its run log and open the case folder. In the legacy Tk **Workbench**, open **Run results**, select the failed case, and inspect the **Simulator log** pane (or click **Inspect process** to see the last completed checkpoint).
 
 A process that ends within seconds with `suprem4: stopped: this … command was rejected` has a card SUPREM-IV cannot read, and the message quotes it; the line above gives the reason, such as `parameter # does not exist for this command`. Comments must be on lines of their own: a `#` after a card is read as a parameter. A misspelt command name stops the run with `"…" is not a SUPREM-IV command`. Before v0.15 such a card was skipped and the run went on. In an interactive SUPREM-IV session the error is reported and the session waits for the next command.
 
@@ -27,14 +30,14 @@ Open **Settings**, adjust **UI scale** (e.g., `1.25` or `1.5`), and restart the 
 
 ---
 
-## Known Limitations (v0.15)
+## Known Limitations (v0.4)
 
 1. **Silicide in RIT Adv-CMOS 2014:** The Adv-CMOS 2014 deck omits the optional $\text{TiSi}_2$ salicide step; extrinsic series resistance can instead be modeled via per-contact series resistance in Genius (see UCB CMOS 161 for an example with titanium silicide enabled).
 2. **$\text{N}_2\text{O}$ gate anneals:** SUPREM-IV has no $\text{N}_2\text{O}$ ambient model; $\text{N}_2\text{O}$ segments are run in $\text{N}_2$ with final $\text{O}_2$ soak calibrated to target $t_{\text{ox}}$.
 3. **Genius AC small-signal solver:** Upstream Genius's AC solver is unreliable on arbitrary unstructured process meshes; Open TCAD therefore implements gate $C$–$V$ via quasi-static DC sweeps and Gauss's-law oxide charge integration.
-4. **Reading `.vtu` into Genius (`IMPORT VTKFile`):** The default no-VTK build of Genius writes standard XML `.vtu` files natively (`vtk_native.h`) for the workbench, C–V extraction, and ParaView, but reading `.vtu` back into Genius requires building with `--with-vtk DIR`.
-5. **Polysilicon oxidation:** SUPREM-IV.GS does not oxidize poly; in a poly re-oxidation only the silicon grows oxide and the gate keeps its etched length (the RIT Advanced CMOS examples include the re-oxidized lengths as separate devices).
-6. **Run time:** the SUPREM-IV process of a project's devices runs one device after another; a device's Genius tests run side by side once its process is done. Run a subset of devices (**Devices**) for quick iterations; the project report combines devices from separate runs.
+4. **Reading `.vtu` into Genius (`IMPORT VTKFile`):** The default no-VTK build of Genius writes standard XML `.vtu` files natively (`vtk_native.h`) for the viewer, C–V extraction, and ParaView, but reading `.vtu` back into Genius requires building with `--with-vtk DIR`.
+5. **Polysilicon oxidation:** SUPREM-IV.GS does not oxidize poly by default; in a poly re-oxidation only the silicon grows oxide and the gate keeps its etched length (the RIT Advanced CMOS examples include the re-oxidized lengths as separate devices).
+6. **2.5D & 3D run time *(experimental)*:** While 2D devices run in parallel across **Workers** in Wafer Fab, experimental 3D `process3d` and 3D Genius runs are compute- and memory-intensive (minutes to hours) and default to one job at a time (`fab_slots_3d = 1`). Run a subset of devices (**Devices**) for quick iterations.
 7. **Raster-digitized RIT reference plots:** Several RIT reference curves (such as PMOS150 p. 76 and AdvCmos pp. 47–48) were digitized from raster slide images and carry pixel-level reading uncertainty (noted in each HTML report).
 8. **Long-channel threshold voltages of UCB CMOS 161:** the body effect and the NMOS threshold-implant splits (Fig. 19) match the measurements, but at $L = 1$–$2\,\mu$m both transistors' $|V_t|$ is about 60 mV above Fig. 18, the simulated NMOS rolls off between 1 and 0.4 µm where the wafers stay flat, and the two PMOS splits (Fig. 20) differ by 4 mV instead of 65 mV. Work function, poly depletion, Fermi–Dirac statistics and the quantum correction were checked and do not explain it (`suprem4/doc/v015_example_issues.md`, B5).
 9. **Off-state leakage:** the device simulation has no defect-assisted junction generation, so simulated off-state currents are orders of magnitude below measured junction leakage (UCB CMOS 161: about 3e-14 against 1.2e-11 A/µm).

@@ -99,7 +99,9 @@ for flow in flows:
     layers = {n: l.gds for n, l in maskdeck.parse_layers(deck).items()}
     dfile = fdir / "layout/devices.json"
     devices = json.loads(dfile.read_text(encoding="utf-8"))["devices"]
-    for name in devices:
+    for name, spec in devices.items():
+        if "join" in spec or "window" in spec:
+            continue   # 2.5D assemblies and 3D process3d windows are not 1D/2D maskdeck cuts
         rendered, _ = maskdeck.render(deck, maskdeck.load_layout(dfile, name, layers))
         code_lines = "\n".join(l for l in rendered.splitlines() if not l.lstrip().startswith("#"))
         assert "mask=" not in code_lines, f"{flow}/{name}: unrendered mask= left in output"

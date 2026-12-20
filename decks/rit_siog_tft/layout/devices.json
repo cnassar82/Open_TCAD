@@ -65,7 +65,7 @@
       "gate_length_um": 12.0,
       "width_um": 24.0,
       "genius": "nfet.inp",
-      "description": "Inversion-mode NFET, W/L = 24/12 µm (the measured test device)"
+      "description": "Inversion-mode NFET, W/L = 24/12 µm (same W/L as the measured PFET; no measured NFET in dissertation)"
     },
     "nfet_l24": {
       "cell": "NFET_L24",

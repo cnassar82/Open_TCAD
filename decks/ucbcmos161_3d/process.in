@@ -72,12 +72,13 @@ phosphorus poly act.poly=1.35e+19
 # poly gate activation: at most 4e+19 cm-3 boron active in poly (grain boundaries)
 boron poly act.poly=4e+19
 # phosphorus trapping at the Si/SiO2 interface (Oh & Ward, IEDM 1998, published h and r; capacity
-# 1e14 cm-2 fitted to the long-channel PMOS of Fig. 18b, 2026-12-02): the PMOS VT implant otherwise
+# 1e14 cm-2 fitted to the long-channel PMOS of Fig. 18b): the PMOS VT implant otherwise
 # stays electrically active and |VT| is about 55 mV too high at L = 2 µm
 phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
 # Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
+# Finer ACTIVE edge spacing + 0.35 um halo than ucbcmos161 so Z-Y width cuts and 3D windows resolve the LOCOS bird's beak.
 mask name=ACTIVE gds=3/0 edge.spac=0.025 halo=0.35 halo.spac=0.035
 mask name=POLY gds=4/0 edge.spac=0.02
 mask name=NLDD gds=5/0
