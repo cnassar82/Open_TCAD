@@ -130,7 +130,8 @@ function toolbar(root, problems) {
   const file = state.tab;
   const device = deviceOf(file);
   const type = (device?.type || "nmos").toLowerCase();
-  const kinds = state.info.kinds[["npn", "pnp"].includes(type) ? "bipolar" : "mos"];
+  const group = ["npn", "pnp"].includes(type) ? "bipolar" : ["nmos", "pmos", "nfet", "pfet"].includes(type) ? "mos" : "generic";
+  const kinds = state.info.kinds[group] || state.info.kinds.mos;
   const users = state.info.files[file]?.users || [];
   return h("div", { class: "el-bar" },
     h("span", { class: "muted" }, `genius/${file}` + (users.length ? ` · ${users.join(", ")}` : "")),

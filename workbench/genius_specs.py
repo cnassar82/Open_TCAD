@@ -106,8 +106,11 @@ TERMINALS = {"transfer": ("drain", "gate", "source", "body"), "output": ("drain"
              "gummel": ("emitter", "base", "collector"), "icvce": ("emitter", "base", "collector"),
              "custom": ()}
 VOLTAGES = {"drain_bias", "drain_bias_high", "start", "stop", "levels", "body_biases", "collector_bias", "bias_voltage"}
-KINDS_FOR = {"mos": ("transfer", "output", "bvdss", "cv", "custom"),
-             "bipolar": ("gummel", "icvce", "custom")}
+KINDS_FOR = {
+    "mos": ("transfer", "output", "bvdss", "cv", "custom"),
+    "bipolar": ("gummel", "icvce", "custom"),
+    "generic": ("custom", "transfer", "output", "bvdss", "cv", "gummel", "icvce"),
+}
 
 
 def negate(value: str) -> str:
@@ -410,6 +413,28 @@ def starter(device: str, kind: str, labels: list[str]) -> str:
         label = lower.get(name) or next((v for k, v in lower.items() if name in k), None)
         return f" Label={label}" if label and label != name else ("" if label else "  # no label named " + name)
 
+    if kind not in {"nmos", "pmos", "nfet", "pfet", "npn", "pnp"}:
+        contacts = []
+        for label in labels:
+            if "gate" in label.casefold():
+                contacts.append(f"CONTACT Type=GateContact  ID={label} WorkFunction=4.17")
+            else:
+                contacts.append(f"CONTACT Type=OhmicContact ID={label}")
+        if not any(k in lower for k in ("backside", "collector", "cathode", "body", "substrate")):
+            contacts.append("CONTACT Type=OhmicContact ID=backside Label=backside")
+        if not contacts:
+            contacts.append("CONTACT Type=OhmicContact ID=anode  # add GDS labels or Label=backside")
+        return "\n".join([
+            f"# Genius tests of {device} ({kind.upper()}): run on its final process structure.",
+            "# CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's cut",
+            "# (Label=backside: the wafer backside). Use '+ Add test...' to add a Generic solve or sweep.",
+            "physics mobility=IALM",
+            "",
+            *contacts,
+            "",
+            "test custom prefix=solve",
+            "EXPORT VTKFile=solve.vtu",
+            ""])
     if kind in BIPOLAR:
         sign = "-" if kind == "pnp" else ""
         return "\n".join([

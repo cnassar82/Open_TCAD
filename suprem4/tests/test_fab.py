@@ -1603,6 +1603,30 @@ def test_gui_gap_fixes_device_and_wizards():
     assert process_cards.mask_grid_command("maskgrid", {"spac": "0.1"}) == "maskgrid spac=0.1"
     assert process_cards.mask_grid_command("line_y", {"loc": "0.3", "spac": "0.03"}) == "line y loc=0.3 spac=0.03"
 
+    # 4. Generic device (e.g. IGBT: W without L) and starter Genius file
+    import genius_specs
+    gname, gentry = device_specs.device_entry({
+        "name": "igbt1", "kind": "cut", "cell": "IGBT",
+        "x0": "0", "y0": "0", "x1": "10", "y1": "0",
+        "type": "generic", "gate_length_um": "", "width_um": "100",
+    })
+    assert gname == "igbt1" and gentry["type"] == "generic" and gentry["width_um"] == 100.0
+    assert "gate_length_um" not in gentry
+    starter_txt = genius_specs.starter("igbt1", "generic", ["emitter", "gate"])
+    assert "CONTACT Type=GateContact  ID=gate" in starter_txt
+    assert "CONTACT Type=OhmicContact ID=emitter" in starter_txt
+    assert "CONTACT Type=OhmicContact ID=backside Label=backside" in starter_txt
+    assert "test custom prefix=solve" in starter_txt and "EXPORT VTKFile=solve.vtu" in starter_txt
+
+    # 5. Mask layer table rewrite (replaces existing mask cards in place)
+    src = "option quiet\nmask name=OLD gds=1/0\nmaskgrid spac=0.1\n"
+    rewritten, lmap = device_specs.rewrite_mask_layers(src, [
+        {"name": "ACTIVE", "gds": "3/0", "edge_spac": "0.05"},
+        {"name": "POLY", "gds": "4/0", "edge_spac": "0.02"},
+    ])
+    assert lmap == {"ACTIVE": "3/0", "POLY": "4/0"}
+    assert rewritten == "option quiet\nmask name=ACTIVE gds=3/0 edge.spac=0.05\nmask name=POLY gds=4/0 edge.spac=0.02\nmaskgrid spac=0.1\n"
+
 
 def main():
     tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]

@@ -272,8 +272,15 @@ class FabAPI:
         except ValueError as error:
             layers, problems = {}, [str(error)]
         path = device_specs.find_devices_file(deck)
-        out = {"file": str(path) if path else None, "masks": {n: "%d/%d" % l.gds for n, l in layers.items()},
-               "problems": problems, "data": None, "cells": [], "gds": None, "base": None}
+        out = {
+            "file": str(path) if path else None,
+            "masks": {n: "%d/%d" % l.gds for n, l in layers.items()},
+            "mask_rows": [{"name": n, "gds": "%d/%d" % l.gds,
+                           "edge_spac": "" if l.edge_spacing is None else f"{l.edge_spacing:g}"}
+                          for n, l in layers.items()],
+            "gds_layers": [],
+            "problems": problems, "data": None, "cells": [], "gds": None, "base": None,
+        }
         if path is None:
             return out
         raw = path.read_text(encoding="utf-8")
@@ -301,6 +308,12 @@ class FabAPI:
             out["problems"].append("Reading GDS cells needs the gdstk package (see workbench/README.md).")
         except (OSError, ValueError) as error:
             out["problems"].append(str(error))
+        if gds is not None and gds.is_file():
+            try:
+                import new_project  # noqa: E402
+                out["gds_layers"] = [f"{a}/{b}" for a, b in new_project.gds_layers(gds)]
+            except (ImportError, OSError, ValueError):
+                pass
         if gds is not None and not gds.is_file():
             out["problems"].append(f"GDS file not found: {gds}")
         return out
@@ -379,6 +392,39 @@ class FabAPI:
         design = fab_doe.Design.from_json(b.get("design") or {})
         out = self._devices(deck)
         out["tree"] = self._tree(deck, _read(deck), design)
+        return out
+
+    def h_fab_layers_save(self, q, b):
+        """Rewrite the `mask` cards in the process deck (and sync `layers` in devices.json if present)."""
+        fab_doe, _ = _modules()
+        import device_specs   # noqa: E402
+        deck = _deck(b.get("path"))
+        rows = b.get("layers")
+        if not isinstance(rows, list):
+            raise ValueError("Send layers as a list of {name, gds, edge_spac}.")
+        runner = self._runner()
+        with _SAVE_LOCK:
+            if runner.busy_deck(deck):
+                raise ValueError("The wafers of this deck are running. Stop them before changing its mask layers.")
+            old_text = _read(deck)
+            new_text, layer_map = device_specs.rewrite_mask_layers(old_text, rows)
+            tmp = deck.with_suffix(deck.suffix + ".tmp")
+            tmp.write_text(new_text, encoding="utf-8")
+            tmp.replace(deck)
+            dev_path = device_specs.find_devices_file(deck)
+            if dev_path is not None and dev_path.is_file():
+                try:
+                    data = json.loads(dev_path.read_text(encoding="utf-8"))
+                    if isinstance(data, dict) and "layers" in data:
+                        data["layers"] = layer_map
+                        device_specs.save(dev_path, data)
+                except (OSError, ValueError):
+                    pass
+        design = fab_doe.Design.from_json(b.get("design") or {})
+        out = self._devices(deck)
+        out["tree"] = self._tree(deck, new_text, design)
+        out["text"] = new_text
+        out["deck_base"] = _digest(new_text)
         return out
 
     # ---- electrical tests: the devices' Genius files (genius_specs)

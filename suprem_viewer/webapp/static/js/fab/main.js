@@ -193,6 +193,10 @@ $("new-project").addEventListener("click", () => openNewProject({ projectsDir, o
 function editDevices() {
   if (!state.path) return;
   openDevices({ path: state.path, design: state.design, onSaved: (r) => {
+    if (typeof r.text === "string") {
+      state.text = r.text;
+      if (r.deck_base) state.base = r.deck_base;
+    }
     state.tree = r.tree;
     renderAll();
   } });

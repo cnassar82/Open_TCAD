@@ -160,13 +160,86 @@ export async function openDevices({ path, design, onSaved }) {
   };
   setInfo(info);
 
+  function openLayersEditor() {
+    const lm = modal("Mask layers (process.in)", "pj-small");
+    const rows = (info.mask_rows || []).map((r) => ({ name: r.name || "", gds: r.gds || "", edge_spac: r.edge_spac || "" }));
+    const tbody = h("tbody");
+    const err = h("div", { class: "wz-notice err" });
+    const chips = h("div", { class: "muted small", style: { marginTop: "6px" } });
+
+    const renderRows = () => {
+      tbody.replaceChildren(...rows.map((r, idx) => {
+        const mk = (key, placeholder, width) => {
+          const inp = h("input", { type: "text", value: r[key], placeholder, spellcheck: "false", style: { width } });
+          inp.addEventListener("input", () => { r[key] = inp.value; renderChips(); });
+          return inp;
+        };
+        return h("tr", {},
+          h("td", {}, mk("name", "e.g. POLY", "110px")),
+          h("td", {}, mk("gds", "e.g. 4/0", "75px")),
+          h("td", {}, mk("edge_spac", "optional µm", "85px")),
+          h("td", {}, h("button", { class: "icon", title: "Remove layer", onclick: () => { rows.splice(idx, 1); renderRows(); } }, "✕")));
+      }));
+      renderChips();
+    };
+
+    const renderChips = () => {
+      const used = new Set(rows.map((r) => r.gds.trim()));
+      const unmapped = (info.gds_layers || []).filter((g) => !used.has(g));
+      if (!unmapped.length) { chips.replaceChildren(); return; }
+      chips.replaceChildren("Unmapped GDS layers: ", ...unmapped.map((g) =>
+        h("button", {
+          class: "small", style: { marginRight: "4px", marginTop: "4px" },
+          title: `Add GDS layer ${g}`,
+          onclick: () => {
+            const [l, dt] = g.split("/");
+            rows.push({ name: dt === "0" ? `L${l}` : `L${l}_${dt}`, gds: g, edge_spac: "" });
+            renderRows();
+          },
+        }, `+ ${g}`)));
+    };
+
+    const saveLayers = h("button", { class: "primary", onclick: async () => {
+      saveLayers.disabled = true;
+      err.textContent = "";
+      try {
+        const r = await api.post("fab/layers-save", { path, layers: rows, design });
+        setInfo(r);
+        st.pictureCell = null;     // redraw GDS cell with updated layers
+        renderAll();
+        check();
+        onSaved?.(r);
+        lm.forceClose();
+        toast("Saved mask layers in process.in");
+      } catch (e) {
+        err.textContent = e.message;
+      } finally {
+        saveLayers.disabled = false;
+      }
+    } }, "Save layers");
+
+    lm.body.append(
+      h("p", { class: "muted pj-intro" }, "Maps GDS layer/datatype pairs to SUPREM-IV mask names (`mask name=… gds=… edge.spac=…`). "
+        + "Add `edge.spac` (e.g. 0.02 µm on POLY, 0.05 µm on ACTIVE) for finer X-mesh spacing at mask edges."),
+      h("table", { class: "el-devices", style: { width: "100%" } },
+        h("thead", {}, h("tr", {}, ["Mask name", "GDS (L/DT)", "edge.spac (µm)", ""].map((t) => h("th", {}, t)))),
+        tbody),
+      h("div", { style: { marginTop: "8px" } },
+        h("button", { onclick: () => { rows.push({ name: "", gds: "", edge_spac: "" }); renderRows(); } }, "+ Add layer")),
+      chips,
+      err);
+    lm.foot.append(h("button", { onclick: () => lm.close() }, "Cancel"), saveLayers);
+    renderRows();
+  }
+
   function renderHead() {
     const masks = Object.entries(info.masks);
     head.replaceChildren(...[
       info.file ? h("div", {}, h("span", { class: "muted" }, "Devices file "), h("code", {}, info.file),
-        info.gds ? h("span", { class: "muted" }, " · GDS ") : null, info.gds ? h("code", {}, basename(info.gds)) : null) : null,
+        info.gds ? h("span", { class: "muted" }, " · GDS ") : null, info.gds ? h("code", {}, basename(info.gds)) : null,
+        h("button", { class: "small", style: { marginLeft: "10px" }, title: "Define or edit mask layers (name, GDS layer/datatype, edge.spac)", onclick: openLayersEditor }, "Edit mask layers…")) : null,
       h("div", { class: "muted small" }, masks.length ? "Mask layers of the deck: " + masks.map(([n, g]) => `${n} ${g}`).join(", ")
-        : "The deck has no `mask name=… gds=…` cards: openings cannot be shown."),
+        : "The deck has no `mask name=… gds=…` cards yet: click Edit mask layers… to define them."),
       ...info.problems.map((p) => h("div", { class: "wz-notice err" }, p))].filter(Boolean));
   }
 
@@ -219,16 +292,23 @@ export async function openDevices({ path, design, onSaved }) {
       return;
     }
     const kind = ["point", "window", "join"].includes(st.values.kind) ? st.values.kind : "cut";
-    const fields = kind === "join" ? JOIN_FIELDS : FIELDS;
+    const devType = (st.values.type || "").toLowerCase();
+    const hasGateLength = ["", "nmos", "pmos", "nfet", "pfet"].includes(devType);
+    const fields = (kind === "join" ? JOIN_FIELDS : FIELDS).filter(([k]) => k !== "gate_length_um" || hasGateLength);
     const inputs = fields.filter(([, label]) => typeof label === "string" || label[kind]).map(([k, label]) => {
       label = typeof label === "string" ? label : label[kind];
       let el;
       if (k === "type") {
         el = h("select", { title: "Device type (sets electrical test polarity and starter Genius tests)" },
-          [["", "(default: nmos)"], ["nmos", "NMOS"], ["pmos", "PMOS"], ["npn", "NPN"], ["pnp", "PNP"], ["diode", "Diode"], ["cap", "Capacitor"]]
+          [["", "(default: nmos)"], ["nmos", "NMOS"], ["pmos", "PMOS"], ["npn", "NPN"], ["pnp", "PNP"],
+            ["diode", "Diode"], ["cap", "Capacitor"], ["generic", "Generic (IGBT, custom…)"]]
             .map(([v, l]) => h("option", { value: v }, l)));
         el.value = st.values.type || "";
-        el.addEventListener("change", () => { st.values.type = el.value; check(); });
+        el.addEventListener("change", () => {
+          st.values.type = el.value;
+          if (!["", "nmos", "pmos", "nfet", "pfet"].includes(el.value.toLowerCase())) st.values.gate_length_um = "";
+          renderForm(); check();
+        });
       } else if (k === "kind") {
         el = h("select", { title: "1D: vertical column at a point (SUPREM-IV). 2D: SUPREM-IV on the cross-section under a line. "
             + "2.5D: a 2D cut extruded into 3D (optionally shaped by width cuts). 3D: process3d on the volume under a rectangle." },
