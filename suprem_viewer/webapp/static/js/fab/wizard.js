@@ -6,6 +6,7 @@ import * as api from "../api.js";
 
 export const STEPS = ["Deposit", "Implant", "Diffuse", "Oxidize", "Etch"];
 const TITLES = { Deposit: "Deposit", Implant: "Implant", Diffuse: "Anneal", Oxidize: "Oxidation", Etch: "Etch",
+  Regrid: "Adaptive regrid", Checkpoint: "Save checkpoint", MaskGrid: "Mask / Grid",
   Extract: "Extract measurement", Report: "Report item", Model: "Model cards", Structure: "Starting structure" };
 
 function control(field, value, onChange) {
@@ -49,7 +50,7 @@ export function form(fields, values, onChange) {
  * Open a wizard. op: a process step, "Model" or "Structure". deckText: the deck being edited (its
  * mask names). onInsert(text, title) receives the cards. insertLabel: the button's label.
  */
-export async function openWizard({ op, deckText = "", onInsert, insertLabel = "Insert", askTitle = false }) {
+export async function openWizard({ op, deckText = "", onInsert, insertLabel = "Insert", askTitle = false, onAppend = null, appendLabel = "Append to cell" }) {
   const step = op !== "Model";
   const state = { values: {}, mode: "all", models: [], modelCard: "method", modelValues: {}, tab: step ? "step" : "models" };
   let first;
@@ -68,6 +69,7 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
   const preview = h("pre", { class: "wz-preview" });
   const notice = h("div", { class: "wz-notice" });
   const insert = h("button", { class: "primary", disabled: true }, insertLabel);
+  const appendBtn = onAppend ? h("button", { disabled: true, title: "Append these cards into the cell above instead of creating a new cell" }, appendLabel) : null;
   const titleInput = h("input", { type: "text", class: "wz-title", value: TITLES[op] || op, title: "Title of the new cell" });
   const body = h("div", { class: "wz-body" });
   const tabs = h("div", { class: "insp-tabs wz-tabs" });
@@ -82,10 +84,12 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
       notice.textContent = r.error || (models.length && step ? "Model cards come before the process step." : "");
       notice.classList.toggle("err", !!r.error);
       insert.disabled = !r.text;
+      if (appendBtn) appendBtn.disabled = !r.text;
     } catch (e) {
       notice.textContent = e.message;
       notice.classList.add("err");
       insert.disabled = true;
+      if (appendBtn) appendBtn.disabled = true;
     }
   }, 150);
 
@@ -171,6 +175,14 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
     close();
     onInsert(text, titleInput.value.trim() || TITLES[op] || op);
   });
+  if (appendBtn) {
+    appendBtn.addEventListener("click", () => {
+      const text = preview.textContent;
+      if (!text) return;
+      close();
+      onAppend(text);
+    });
+  }
   const overlay = h("div", { class: "modal wz" },
     h("div", { class: "modal-box wz-box" },
       h("div", { class: "modal-head" }, h("b", {}, `${TITLES[op] || op} wizard`), h("button", { class: "icon", title: "Close (Esc)", onclick: close }, "✕")),
@@ -180,7 +192,7 @@ export async function openWizard({ op, deckText = "", onInsert, insertLabel = "I
       h("div", { class: "modal-foot" },
         askTitle ? h("label", { class: "wz-title-row" }, "Cell title ", titleInput) : null,
         h("span", { class: "spacer" }),
-        h("button", { onclick: close }, "Cancel"), insert)));
+        h("button", { onclick: close }, "Cancel"), appendBtn, insert)));
   document.body.append(overlay);
   document.addEventListener("keydown", onKey, true);
   render();

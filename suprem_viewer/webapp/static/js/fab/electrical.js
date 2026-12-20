@@ -77,7 +77,7 @@ function render(root) {
   const host = h("div", { class: "el-editor" });
   const problems = h("div", { class: "el-problems" });
   const bar = state.tab ? toolbar(root, problems) : null;
-  root.replaceChildren(
+  root.replaceChildren(...[
     h("div", { class: "el-head" },
       h("b", {}, "Electrical tests"),
       h("span", { class: "muted" }, " · run on each wafer's final structure after the last cell (⚡ row of the wafer flow). "
@@ -88,7 +88,7 @@ function render(root) {
       h("thead", {}, h("tr", {}, ["Device", "Type", "Genius file", "Check", "", "Labels in its cut"].map((t) => h("th", {}, t)))),
       h("tbody", {}, rows)),
     files.length ? tabs : h("p", { class: "muted" }, "No device has a test file yet: Create test file… gives one a starter file for its type."),
-    bar, host, problems);
+    bar, host, problems].filter(Boolean));
   if (state.tab) mountEditor(host, problems, root);
 }
 

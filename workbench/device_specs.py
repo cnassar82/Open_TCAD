@@ -29,6 +29,25 @@ def is_window(spec) -> bool:
     return isinstance(spec, dict) and "cut" not in spec and "window" in spec
 
 
+def _apply_meta(entry: dict, raw: dict) -> None:
+    """Apply optional device type, gate_length_um, and width_um from form values."""
+    dev_type = str(raw.get("type") or "").strip().lower()
+    if dev_type:
+        entry["type"] = dev_type
+    elif "type" in raw:
+        entry.pop("type", None)
+    for key, label in (("gate_length_um", "Gate length (µm)"), ("width_um", "Width (µm)")):
+        if key not in raw:
+            continue
+        text = str(raw.get(key) or "").strip()
+        if not text:
+            entry.pop(key, None)
+            continue
+        if not re.fullmatch(NUMBER, text) or float(text) <= 0:
+            raise ValueError(f"{label} must be a positive number.")
+        entry[key] = float(text)
+
+
 def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     """(name, entry) from form values {name, kind, cell, x0, y0, x1, y1, origin, description} (text).
     kind "point": a 1D vertical column at (x0, y0); kind "cut" (default): a 2D device along the line
@@ -38,6 +57,7 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     kind = str(values.get("kind") or "cut").strip()
     if kind == "join":
         return join_entry(values, old)
+    raw_values = values
     values = {key: str(values.get(key, "")).strip() for key in
               ("name", "cell", "x0", "y0", "x1", "y1", "origin", "description")}
     if not DEVICE_NAME.fullmatch(values["name"]):
@@ -53,6 +73,7 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
         entry.update(cell=values["cell"], point=[x0, y0])
         if values["description"]:
             entry["description"] = values["description"]
+        _apply_meta(entry, raw_values)
         return values["name"], entry
     numbers = ("x0", "y0", "x1", "y1", "origin")
     if any(not re.fullmatch(NUMBER, values[key]) for key in numbers):
@@ -71,6 +92,7 @@ def device_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
             entry["origin"] = origin
     if values["description"]:
         entry["description"] = values["description"]
+    _apply_meta(entry, raw_values)
     return values["name"], entry
 
 
@@ -93,6 +115,7 @@ def join_entry(values: dict, old: dict | None = None) -> tuple[str, dict]:
     description = str(values.get("description") or "").strip()
     if description:
         entry["description"] = description
+    _apply_meta(entry, values)
     return name, entry
 
 

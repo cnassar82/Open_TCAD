@@ -305,6 +305,9 @@ export class Structure2DPane extends Pane {
   }
 
   set(patch, reinspect = false) {
+    if (patch.field !== undefined && patch.field !== this.st.field && patch.opts === undefined && this.meta) {
+      patch = { ...patch, opts: defaultOpts(patch.field ? fieldInfo(this.meta, patch.field) : null) };
+    }
     Object.assign(this.st, patch);
     this.apply().then(() => { if (!this._destroyed && (reinspect || patch.field !== undefined || patch.opts)) this.refreshInspector(); })
       .catch((e) => this.error(e));

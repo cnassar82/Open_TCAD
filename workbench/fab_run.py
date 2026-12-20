@@ -1165,13 +1165,26 @@ def node_info(deck: Path, key: str, run: FabRun | None = None, tail: int = 200) 
         info["tests"] = []
         for prefix, test in (data.get("tests") or {}).items():
             entry = {"prefix": prefix, "kind": test.get("kind"), "status": test.get("status"), "result": {}}
-            if info["segment"] and test.get("report"):
-                try:
-                    report = json.loads((Path(info["segment"]) / data.get("case", "case-001") / test["report"])
-                                        .read_text(encoding="utf-8"))
-                    entry["result"] = {k: v for k, v in (report.get("result") or {}).items()
-                                       if isinstance(v, (int, float, str)) and not isinstance(v, bool)}
-                except (OSError, ValueError):
-                    pass
+            if info["segment"]:
+                cdir = Path(info["segment"]) / data.get("case", "case-001")
+                if test.get("report"):
+                    rpath = cdir / test["report"]
+                    if rpath.is_file():
+                        entry["report_path"] = str(rpath)
+                    try:
+                        report = json.loads(rpath.read_text(encoding="utf-8"))
+                        entry["result"] = {k: v for k, v in (report.get("result") or {}).items()
+                                           if isinstance(v, (int, float, str)) and not isinstance(v, bool)}
+                    except (OSError, ValueError):
+                        pass
+                vtu_rel = test.get("vtu")
+                vtu_candidates = ([cdir / vtu_rel] if vtu_rel else []) + [
+                    cdir / "electrical" / prefix / "case-001" / f"{prefix}_final.vtu",
+                    cdir / "electrical" / prefix / "case-001" / f"{prefix}.vtu",
+                ]
+                for vp in vtu_candidates:
+                    if vp.is_file():
+                        entry["vtu"] = str(vp)
+                        break
             info["tests"].append(entry)
     return info

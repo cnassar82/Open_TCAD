@@ -473,8 +473,14 @@ const editActions = {
       applyEdit("insert", { at, title, body: "" }).then((r) => r && openCellEditor(r.cell));
       return;
     }
-    openWizard({ op, deckText: state.text, askTitle: true, insertLabel: "Add cell",
-      onInsert: (text, title) => applyEdit("insert", { at, title, body: text + "\n" }) });
+    const cells = state.tree?.flow?.cells || [];
+    const prev = at > 0 ? cells[at - 1] : null;
+    openWizard({
+      op, deckText: state.text, askTitle: true, insertLabel: "Add cell",
+      onInsert: (text, title) => applyEdit("insert", { at, title, body: text + "\n" }),
+      onAppend: prev ? (text) => applyEdit("replace", { cell: prev.id, body: (prev.body || "").replace(/\n*$/, "\n") + text + "\n" }) : null,
+      appendLabel: prev ? `Append to cell ${prev.index + 1}` : "Append to cell",
+    });
   },
 };
 
@@ -945,9 +951,19 @@ const TEST_KEYS = [["VT_V", "VT", "V", 1], ["VT_lin_V", "VT lin", "V", 1], ["Idl
 function testResult(test) {
   const r = test.result || {};
   const pairs = TEST_KEYS.filter(([k]) => typeof r[k] === "number").map(([k, label, unit, scale]) => [label, `${fmt(r[k] * scale, 4)} ${unit}`]);
+  const actions = [];
+  if (test.report_path) {
+    actions.push(button("Curves", () => dock.open([test.report_path], `${test.prefix} curves`), { small: true, title: test.report_path }));
+  }
+  if (test.vtu) {
+    actions.push(
+      button("View .vtu", () => dock.open([test.vtu], `${test.prefix} (${basename(test.vtu)})`), { small: true, title: test.vtu }),
+      h("a", { class: "icon-link", href: viewerLink([test.vtu]), target: "_blank", title: "Open .vtu in a Viewer tab" }, "↗"));
+  }
   return h("div", { class: "test-result" },
     h("div", {}, h("b", {}, test.prefix), ` · ${test.kind || ""} · `, h("span", { class: "status-" + (test.status === "Completed" ? "ok" : "error") }, test.status || "")),
-    pairs.length ? kv(pairs) : null);
+    pairs.length ? kv(pairs) : null,
+    actions.length ? buttons(...actions) : null);
 }
 
 function resultSection(n) {

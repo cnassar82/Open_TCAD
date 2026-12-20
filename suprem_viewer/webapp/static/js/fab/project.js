@@ -98,29 +98,35 @@ const MASK_COLOURS = ["#38bdf8", "#f59e0b", "#a78bfa", "#4ade80", "#f87171", "#2
 // a device is a 1D point (vertical column: SUPREM-IV), a 2D cut (a line across the cell: SUPREM-IV),
 // 2.5D (a 2D base cut extruded into 3D, optionally shaped by width cuts across it: fab_25d), or
 // a 3D window (a rectangle: process3d)
-const JOIN_FIELDS = [["name", "Device name"], ["kind", "Simulated as"], ["base", "Base cut (along the channel)"],
-  ["cuts", "Width cuts (optional, across it)"], ["cell", "GDS cell"], ["description", "Description"]];
-const FIELDS = [["name", "Device name"], ["kind", "Simulated as"], ["cell", "GDS cell"],
+const JOIN_FIELDS = [["name", "Device name"], ["type", "Device type"], ["kind", "Simulated as"], ["base", "Base cut (along the channel)"],
+  ["cuts", "Width cuts (optional, across it)"], ["cell", "GDS cell"], ["gate_length_um", "Gate length (µm)"], ["width_um", "Width (µm)"], ["description", "Description"]];
+const FIELDS = [["name", "Device name"], ["type", "Device type"], ["kind", "Simulated as"], ["cell", "GDS cell"],
   ["x0", { point: "Point X (µm)", cut: "Cut start X (µm)", window: "Window corner X (µm)" }],
   ["y0", { point: "Point Y (µm)", cut: "Cut start Y (µm)", window: "Window corner Y (µm)" }],
   ["x1", { cut: "Cut end X (µm)", window: "Opposite corner X (µm)" }],
   ["y1", { cut: "Cut end Y (µm)", window: "Opposite corner Y (µm)" }],
-  ["origin", { cut: "Deck X at cut start (µm)" }], ["description", "Description"]];
+  ["origin", { cut: "Deck X at cut start (µm)" }],
+  ["gate_length_um", "Gate length (µm)"], ["width_um", "Width (µm)"], ["description", "Description"]];
 
 function formValues(name, spec) {
   spec = spec || {};
+  const meta = {
+    type: spec.type || "",
+    gate_length_um: spec.gate_length_um ?? "",
+    width_um: spec.width_um ?? "",
+  };
   if (joined(spec)) {
-    return { name: name || "", kind: "join", cell: spec.cell || "", base: spec.join.base || "", cuts: [...(spec.join.cuts || [])],
+    return { name: name || "", ...meta, kind: "join", cell: spec.cell || "", base: spec.join.base || "", cuts: [...(spec.join.cuts || [])],
       description: spec.description || "", x0: 0, y0: 0, x1: 1, y1: 0, origin: 0 };
   }
   if (point1d(spec)) {
     const pt = spec.point || [0, 0];
-    return { name: name || "", kind: "point", cell: spec.cell || "", x0: pt[0], y0: pt[1], x1: pt[0], y1: pt[1],
+    return { name: name || "", ...meta, kind: "point", cell: spec.cell || "", x0: pt[0], y0: pt[1], x1: pt[0], y1: pt[1],
       origin: spec.origin ?? 0, description: spec.description || "" };
   }
   const kind = window3d(spec) ? "window" : "cut";
   const cut = (kind === "window" ? spec.window : spec.cut) || [[0, 0], [1, 0]];
-  return { name: name || "", kind, cell: spec.cell || "", x0: cut[0][0], y0: cut[0][1], x1: cut[1][0], y1: cut[1][1],
+  return { name: name || "", ...meta, kind, cell: spec.cell || "", x0: cut[0][0], y0: cut[0][1], x1: cut[1][0], y1: cut[1][1],
     origin: spec.origin ?? 0, description: spec.description || "" };
 }
 
@@ -217,7 +223,13 @@ export async function openDevices({ path, design, onSaved }) {
     const inputs = fields.filter(([, label]) => typeof label === "string" || label[kind]).map(([k, label]) => {
       label = typeof label === "string" ? label : label[kind];
       let el;
-      if (k === "kind") {
+      if (k === "type") {
+        el = h("select", { title: "Device type (sets electrical test polarity and starter Genius tests)" },
+          [["", "(default: nmos)"], ["nmos", "NMOS"], ["pmos", "PMOS"], ["npn", "NPN"], ["pnp", "PNP"], ["diode", "Diode"], ["cap", "Capacitor"]]
+            .map(([v, l]) => h("option", { value: v }, l)));
+        el.value = st.values.type || "";
+        el.addEventListener("change", () => { st.values.type = el.value; check(); });
+      } else if (k === "kind") {
         el = h("select", { title: "1D: vertical column at a point (SUPREM-IV). 2D: SUPREM-IV on the cross-section under a line. "
             + "2.5D: a 2D cut extruded into 3D (optionally shaped by width cuts). 3D: process3d on the volume under a rectangle." },
           h("option", { value: "point" }, "1D point (a column)"),

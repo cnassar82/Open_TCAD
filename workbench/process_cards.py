@@ -308,14 +308,23 @@ def model_cards(cards: dict) -> list[str]:
     return [name for name in MODEL_CARDS if name in cards]
 
 
+_INTERFACE_CHOICES = ("", "/oxide", "/gas", "/silicon", "/poly", "/nitride")
+
+
 def model_fields(cards: dict, name: str) -> list[dict]:
     if name not in cards or name not in MODEL_CARDS:
         raise ValueError(f"`{name}` is not a model card of this SUPREM4 build.")
     out = []
+    if name not in {"method", "oxide", "material"}:
+        out.append(field("interface", "Interface (optional)",
+                         "Material interface qualifier (e.g. /oxide for segregation, /gas for evaporation).",
+                         choices=_INTERFACE_CHOICES))
     for item in cards[name].children:
         out.append(parameter_field(item))
         for child in item.children if item.kind == BOOLEAN else ():
             out.append(parameter_field(child))
+    out.append(field("extra", "Extra parameters",
+                     "Optional additional key=value terms (e.g. act.poly=1.35e+19 or trap.max=1e14)."))
     return out
 
 
@@ -324,7 +333,107 @@ def model_command(cards: dict, name: str, values: dict) -> str:
     if name not in cards or name not in MODEL_CARDS:
         raise ValueError(f"`{name}` is not a model card of this SUPREM4 build.")
     words = tokens(cards[name].children, values)
+    iface = (values.get("interface") or "").strip()
+    if iface:
+        # Place interface qualifier right after the host material token when present, else first
+        mats = {"silicon", "oxide", "nitride", "poly", "aluminum", "oxni", "gaas", "photoresist", "titanium", "tisi2"}
+        pos = next((i + 1 for i, w in enumerate(words) if w.lower() in mats), 0)
+        words.insert(pos, iface)
+    extra = (values.get("extra") or "").strip()
+    if extra:
+        words.extend(extra.split())
     return " ".join((name, *words)) if words else ""
+
+
+# ---- regrid, checkpoint, and mask/grid helpers
+
+def regrid_fields() -> list[dict]:
+    return [
+        field("decades", "Decades per element", "Refine where doping changes by this many decades (e.g. 0.5).", default="0.5"),
+        field("hmin", "Min edge length (µm)", "Smallest allowed triangle edge length (e.g. 0.005).", default="0.005"),
+        field("impurity", "Impurity (optional)", "Restrict refinement to one species (leave empty for net doping)."),
+        field("extra", "Extra options", "Optional extra SUPREM-IV regrid tokens."),
+    ]
+
+
+def regrid_command(values: dict) -> str:
+    words = ["regrid"]
+    dec = (values.get("decades") or "").strip()
+    if dec:
+        words.append(f"decades={dec}")
+    hmin = (values.get("hmin") or "").strip()
+    if hmin:
+        words.append(f"hmin={hmin}")
+    imp = (values.get("impurity") or "").strip()
+    if imp:
+        words.append(imp)
+    extra = (values.get("extra") or "").strip()
+    if extra:
+        words.extend(extra.split())
+    if len(words) == 1:
+        raise ValueError("Enter at least one regrid parameter (e.g. decades=0.5 hmin=0.005).")
+    return " ".join(words)
+
+
+def checkpoint_fields() -> list[dict]:
+    return [
+        field("outfile", "Checkpoint filename", "Structure file name (e.g. gate_oxide.str) for @structure / @check.", default="checkpoint.str"),
+    ]
+
+
+def checkpoint_command(values: dict) -> str:
+    name = (values.get("outfile") or "").strip()
+    if not name or any(ch in name for ch in " \t\n/\\"):
+        raise ValueError("Enter a valid checkpoint filename (no spaces or slashes).")
+    if not name.endswith(".str"):
+        name += ".str"
+    return f"structure outfile={name}"
+
+
+MASK_GRID_MODES = {
+    "mask": "Mask layer (mask name=... gds=... edge.spac=...)",
+    "maskgrid": "Mask X-grid spacing (maskgrid spac=...)",
+    "line_y": "Y-grid line (line y loc=... spac=...)",
+}
+
+
+def mask_grid_fields(mode: str) -> list[dict]:
+    if mode == "maskgrid":
+        return [
+            field("spac", "Base X spacing (µm)", "Default lateral mesh spacing across the cut.", default="0.1"),
+        ]
+    if mode == "line_y":
+        return [
+            field("loc", "Depth Y (µm)", "Vertical coordinate (0 = top surface, positive into substrate).", default="0.3"),
+            field("spac", "Y spacing (µm)", "Vertical mesh spacing at this depth.", default="0.03"),
+            field("tag", "Tag (optional)", "Optional line tag (e.g. top or bottom)."),
+        ]
+    return [
+        field("name", "Mask name", "Name referenced by etch ... mask=<name> (e.g. POLY, ACTIVE).", default="POLY"),
+        field("gds", "GDS layer/datatype", "Layer/datatype in the GDS file (e.g. 4/0).", default="4/0"),
+        field("edge_spac", "Edge spacing (µm)", "Optional fine X-mesh spacing at mask edges (e.g. 0.02).", default="0.02"),
+    ]
+
+
+def mask_grid_command(mode: str, values: dict) -> str:
+    if mode == "maskgrid":
+        spac = (values.get("spac") or "").strip()
+        if not spac:
+            raise ValueError("Enter Base X spacing (µm).")
+        return f"maskgrid spac={spac}"
+    if mode == "line_y":
+        loc = (values.get("loc") or "").strip()
+        spac = (values.get("spac") or "").strip()
+        if not loc or not spac:
+            raise ValueError("Enter both Depth Y and Y spacing.")
+        tag = (values.get("tag") or "").strip()
+        return f"line y loc={loc} spac={spac}" + (f" tag={tag}" if tag else "")
+    name = (values.get("name") or "").strip()
+    gds = (values.get("gds") or "").strip()
+    if not name or not gds:
+        raise ValueError("Enter both Mask name and GDS layer/datatype.")
+    es = (values.get("edge_spac") or "").strip()
+    return f"mask name={name} gds={gds}" + (f" edge.spac={es}" if es else "")
 
 
 # ---- starting structure

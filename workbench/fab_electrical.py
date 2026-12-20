@@ -237,6 +237,11 @@ class ElectricalStep:
                 test["curves"] = f"{len(data.get('curves', []))}/{data.get('expected_curves', '?')}"
             except (OSError, ValueError):
                 pass
+        case_sub = job.folder / case["name"]
+        for cand in (case_sub / f"{prefix}_final.vtu", case_sub / f"{prefix}.vtu"):
+            if cand.is_file():
+                test["vtu"] = str(cand.relative_to(self.case_dir))
+                break
         if case["status"] != "Completed":
             log = job.folder / case["name"] / "run.log"
             test["log"] = str(log.relative_to(self.case_dir)) if log.is_file() else ""

@@ -45,6 +45,9 @@ function splitInfo(cell, tree) {
 export const ADD_CHOICES = [
   ["Deposit", "Deposit a film"], ["Implant", "Ion implant"], ["Diffuse", "Anneal (inert ambient)"],
   ["Oxidize", "Oxidation"], ["Etch", "Etch"],
+  ["Regrid", "Adaptive regrid (mesh refinement)"],
+  ["Checkpoint", "Save checkpoint (structure outfile=)"],
+  ["MaskGrid", "Mask / Grid (edge.spac, maskgrid, line y)"],
   ["Extract", "Extract measurement (thickness, Xj, Rs, profile)"],
   ["Report", "Report item (figure, profile, note)"],
   ["Model", "Model or coefficient cards"],

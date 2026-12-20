@@ -1573,6 +1573,37 @@ def test_fab_html_report_partial_and_empty():
             assert "final.str" in r1["html"]                 # unrun final.str shown as placeholder
 
 
+def test_gui_gap_fixes_device_and_wizards():
+    import device_specs
+    import process_cards
+    import suprem_cards
+
+    # 1. Device layouts metadata: type, gate_length_um, width_um
+    name, entry = device_specs.device_entry({
+        "name": "nmos_l04", "kind": "cut", "cell": "NMOS_L04",
+        "x0": "0", "y0": "0", "x1": "8.55", "y1": "0",
+        "type": "nmos", "gate_length_um": "0.4", "width_um": "2.5", "description": "UCB161",
+    })
+    assert name == "nmos_l04" and entry["type"] == "nmos"
+    assert entry["gate_length_um"] == 0.4 and entry["width_um"] == 2.5
+
+    # 2. Model card interface qualifier (/oxide) and extra parameters
+    cat = suprem_cards.catalog(suprem_cards.key_file())
+    cmd = process_cards.model_command(cat, "boron", {
+        "material": "silicon", "interface": "/oxide", "seg.0": "875", "seg.e": "0.91",
+    })
+    assert cmd == "boron silicon /oxide seg.0=875 seg.e=0.91", cmd
+    cmd2 = process_cards.model_command(cat, "phosphorus", {"material": "poly", "act.poly": "1.35e+19"})
+    assert cmd2.startswith("phosphorus ") and "poly" in cmd2.split() and "act.poly=1.35e+19" in cmd2.split(), cmd2
+
+    # 3. Regrid, Checkpoint, and MaskGrid wizards
+    assert process_cards.regrid_command({"decades": "0.5", "hmin": "0.005"}) == "regrid decades=0.5 hmin=0.005"
+    assert process_cards.checkpoint_command({"outfile": "gate_oxide"}) == "structure outfile=gate_oxide.str"
+    assert process_cards.mask_grid_command("mask", {"name": "POLY", "gds": "4/0", "edge_spac": "0.02"}) == "mask name=POLY gds=4/0 edge.spac=0.02"
+    assert process_cards.mask_grid_command("maskgrid", {"spac": "0.1"}) == "maskgrid spac=0.1"
+    assert process_cards.mask_grid_command("line_y", {"loc": "0.3", "spac": "0.03"}) == "line y loc=0.3 spac=0.03"
+
+
 def main():
     tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]
     for name, fn in tests:

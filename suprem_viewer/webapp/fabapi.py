@@ -531,6 +531,16 @@ class FabAPI:
                     "mode_hint": "Choose what to include in the HTML report.",
                     "modes": [{"value": k, "label": v} for k, v in process_cards.REPORT_MODES.items()],
                     "fields": process_cards.report_fields(mode, text)}
+        if op == "Regrid":
+            return {"op": op, "fields": process_cards.regrid_fields()}
+        if op == "Checkpoint":
+            return {"op": op, "fields": process_cards.checkpoint_fields()}
+        if op == "MaskGrid":
+            mode = str(b.get("mode") or "mask")
+            return {"op": op, "mode": mode, "mode_label": "Card type",
+                    "mode_hint": "Define a mask layer with edge.spac, set maskgrid, or add a Y-grid line.",
+                    "modes": [{"value": k, "label": v} for k, v in process_cards.MASK_GRID_MODES.items()],
+                    "fields": process_cards.mask_grid_fields(mode)}
         if op == "Model":
             name = str(b.get("card") or "method")
             return {"op": op, "card": name, "cards": process_cards.model_cards(catalog),
@@ -585,6 +595,12 @@ class FabAPI:
                 return {"text": process_cards.extract_cards(str(b.get("mode") or "Film thickness"), values)}
             if op == "Report":
                 return {"text": process_cards.report_cards(str(b.get("mode") or "structure"), values)}
+            if op == "Regrid":
+                return {"text": process_cards.regrid_command(values)}
+            if op == "Checkpoint":
+                return {"text": process_cards.checkpoint_command(values)}
+            if op == "MaskGrid":
+                return {"text": process_cards.mask_grid_command(str(b.get("mode") or "mask"), values)}
             lines = []
             for model in models:
                 if not isinstance(model, dict) or not isinstance(model.get("values"), dict):
