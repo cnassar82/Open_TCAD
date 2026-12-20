@@ -1,5 +1,39 @@
 # What's New
 
+## Open TCAD v0.4
+
+### Wafer Fab (`tcad-fab`) — new primary browser GUI
+
+- **Browser-based virtual wafer fab (`tcad-fab`):** Now the primary Open TCAD GUI, replacing the legacy Tk **Workbench** (`tcad-workbench`, still included). Shows a process deck as editable cells (`#%% cell` / `#%% variant` comment markers, so decks stay plain SUPREM-IV files) beside a live **DOE wafer-flow split tree**.
+- **In-browser editing & projects:** CodeMirror 6 cell and full-file editors with SUPREM-IV completion and the same **Process Wizards** as the Workbench, **Examples…** and **New project…** dialogs, and a GDS **Devices…** editor supporting 1D points, 2D cuts, and experimental 2.5D/3D devices.
+- **Electrical view & Results table:** Set up per-device Genius tests directly in the browser (starter templates, live card checks, polarity-aware test forms, contact/physics forms, or turn electrical tests off per design). **Results** tabulates DOE choices, deck `#| @check` values, and extracted electrical metrics (VT, Idlin, Idsat, Ioff, gm, SS, DIBL, BVDSS) with CSV download.
+- **Docked 2D/3D Viewer & comparison:** Inspect structures (`.str`, `.vtu`, TIF) in a docked Viewer tab, compare profiles across wafers, and flag nodes *changed since they ran* (amber ring, with the previous result still one click away). **Clear runs…** resets a project's `runs/fab/` cache, and a **`? Docs`** button in the top bar opens this manual.
+
+### Multiprocessor / parallel execution
+
+- **Parallel wafer & test execution:** Independent process segments and Genius electrical tests run simultaneously across multiple CPU cores.
+- **Per-deck and cross-deck concurrency limits:** Set **Workers** per deck in the DOE panel, and cap total concurrent runs across multiple background decks via the shared limit under **⟳ N running** (defaults to your CPU core count, saved in Settings).
+- **Separate 3D slot limit:** Experimental 3D/2.5D runs share a dedicated concurrency limit (`fab_slots_3d`, default `1`) because of their higher CPU and memory footprint.
+- **Fast updates without recompiling:** `./install.sh --update` updates `tcad-fab`, the viewer, examples, docs, and Python packages while keeping compiled simulators when their sources have not changed.
+
+### 2.5D & 3D simulation *(experimental)*
+
+- **2.5D extrusion & joined cuts *(experimental)*:** Extrude a 2D channel cut into a 3D `PRISM6` / `TIF3D` Genius mesh — uniformly across `width_um`, or shaped across the width by orthogonal 2D width cuts (capturing LOCOS bird's beak, active-edge doping falloff, channel stop, and poly over field oxide) in minutes instead of hours. Configure mesh options via **2.5D mesh…** in the Electrical view.
+- **Full 3D window simulation (`process3d`, *experimental*):** Simulate a rectangular GDS layout window directly in 3D using the same process deck, with per-cell `.vtu`/state caching, exact restarts at splits, 3D device meshing for Genius, GDS-label contacts, and a **3D mesh…** form.
+- **Structure Viewer updates:** GPU WebGL2 3D/2.5D viewer with live cutaway sliders and 2D slices; separate **Net doping** (all dopant, showing implants immediately) and **Net active doping** fields.
+
+---
+
+## Open TCAD v0.2
+
+- **`method compress` speedup (8–15×):** Replaced the legacy unordered elastic solver in `elast.c` with SuiteSparse UMFPACK + OpenBLAS and `double`-precision element stiffness; fixed a ramp-oxidation defect-tracking buffer overflow.
+- **Genius solver speedup (~4.5× end-to-end on CMOS180):** Optimized `adtl::AutoDScalar` and `Si_mob_IALM` (analytical chain-rule derivatives and isothermal caching) and alternated sweep directions across `VBS` curves.
+- **Temperature-adaptive diffusion ramp stepping:** Full `max.dtemp` resolution near ramp peak with relaxed steps well below peak.
+- **New examples & materials:** Added **UCB CMOS180** (0.30 µm LOCOS) and **RIT 100 nm Advanced CMOS** (`OxNi` gate dielectric support); updated SRIM-2013 `BF2` tables; added `libopenblas-dev` linking and passive OpenMP defaults.
+- **Packaging:** Pre-built Docker image workflow (`ghcr.io/cnassar82/open-tcad:latest`), Windows/macOS Docker launchers, and a Windows WSL2 + WSLg installer.
+
+---
+
 ## Open TCAD v0.15
 
 ### Example flows and reports
