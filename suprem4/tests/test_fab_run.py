@@ -158,13 +158,15 @@ def check_failure(tmp: Path):
 
 
 def check_stop(tmp: Path):
-    slow = DECK.replace("diffuse time=10 temp=950", "diffuse time=600 temp=1100")
+    # Use repeated wet-oxidation steps so row 3 cannot finish during the poll/stop window on fast CI CPUs.
+    slow_steps = "\n".join(["diffuse time=30 temp=1000 weto2"] * 25)
+    slow = DECK.replace("diffuse time=10 temp=950", slow_steps)
     deck = project(tmp, "stop", slow)
     run, _ = fab_run.FabRunner().start(deck, DOSES, "all")
     deadline = time.monotonic() + 60
     while not any(s.status == "running" and s.rows[0] == 2 for s in run.segments):
         assert time.monotonic() < deadline and run.active, run.summary()
-        time.sleep(0.05)
+        time.sleep(0.02)
     run.stop()
     summary = wait(run, 30)
     assert summary["message"] == "Stopped." and not summary["errors"], summary
