@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open TCAD: SUPREM is back</title>
-<meta name="description" content="Open TCAD revives Stanford SUPREM-IV.GS as an open-source 2D (and experimental 2.5D/3D) process and device simulation suite, driven by the Wafer Fab browser GUI and calibrated against measured wafer data.">
+<meta name="description" content="Open TCAD revives Stanford's classic SUPREM-IV.GS process simulator as a modern 64-bit process and device simulation suite, driven by the Wafer Fab browser GUI and calibrated against measured wafer data.">
 <style>
   :root {
     --ink: #1c2230; --muted: #5a6478; --line: #dfe3ea; --paper: #ffffff; --wash: #f5f6f9;
@@ -75,7 +75,7 @@
 
   figure { margin: 1.6rem 0; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem; }
   figure img { border-radius: 4px; margin: 0 auto; }
-  figure.screenshot { background: var(--night); border-color: #2a3347; padding: 0.6rem; }
+  figure.screenshot { background: var(--night); border-color: #2a3347; padding: 0.55rem; max-width: 740px; margin: 1.6rem auto; }
   figure.screenshot img { border-radius: 6px; }
   figure.screenshot figcaption { color: #b9c1d1; padding: 0.3rem 0.4rem 0.2rem; }
   figure.screenshot figcaption code { background: rgba(255, 255, 255, 0.12); color: #f1f4fa; }
@@ -110,11 +110,11 @@
 <nav aria-label="Sections">
   <div class="wrap">
     <a class="brand" href="#top">Open <span>TCAD</span></a>
+    <a class="link optional" href="#history">History</a>
     <a class="link" href="#wafer-fab">Wafer Fab</a>
     <a class="link optional" href="#today">What's inside</a>
     <a class="link" href="#calibration">Calibration</a>
     <a class="link" href="#process3d">2.5D / 3D</a>
-    <a class="link optional" href="#history">History</a>
     <a class="link optional" href="#start">Try it</a>
     <a class="link" href="manual/">Manual</a>
     <a class="link" href="https://github.com/cnassar82/Open_TCAD">GitHub</a>
@@ -125,11 +125,11 @@
   <div class="wrap">
     <p class="kicker">Open-source process and device simulation</p>
     <h1>SUPREM is <span>back.</span></h1>
-    <p class="tag">Open TCAD revives Stanford's SUPREM-IV.GS — the open process simulator behind today's commercial TCAD tools — as a 64-bit process and device simulation suite.</p>
-    <p>Draw a transistor in a GDS layout, describe the fab's process once, and the <b>Wafer Fab</b> (<code>tcad-fab</code>)
-       browser GUI builds every device's cross-section in parallel across CPU cores with SUPREM — plus experimental
-       <b>2.5D</b> and <b>3D</b> flows — then solves its I–V and C–V curves with the Genius device simulator. We calibrate
-       it on public process flows and measured wafer data, and publish every comparison, including the ones that don't match yet.</p>
+    <p class="tag">Open TCAD revives Stanford's classic SUPREM-IV.GS process simulator as a modern 64-bit process and device simulation suite.</p>
+    <p>Draw a transistor in a GDS layout and write the fab process once. The <b>Wafer Fab</b> (<code>tcad-fab</code>)
+       browser GUI runs SUPREM across CPU cores to build each device's cross-section (with experimental <b>2.5D</b> and
+       <b>3D</b> support), then solves its I–V and C–V curves in Genius. Every calibration is checked against public
+       process flows and measured silicon, including the parts that do not match yet.</p>
     <div class="buttons">
       <a class="btn primary" href="#start">Get started</a>
       <a class="btn ghost" href="#wafer-fab">Explore Wafer Fab</a>
@@ -143,7 +143,37 @@
   </div>
 </header>
 
-<section id="wafer-fab">
+<section id="history">
+  <div class="wrap">
+    <p class="kicker">History</p>
+    <h2>Fifty years of SUPREM</h2>
+    <p class="lead">SUPREM, the <b>S</b>tanford <b>U</b>niversity <b>PR</b>ocess <b>E</b>ngineering <b>M</b>odels program, is where process simulation
+      began. Commercial TCAD eventually moved on to newer engines, while the open Stanford code stopped in the mid-1990s.</p>
+    <ol class="timeline">
+      <li><span class="year">1977</span> · <span class="what">SUPREM.</span> Stanford's Integrated Circuits Laboratory
+        releases the first process simulator: one-dimensional implant, diffusion and oxidation.</li>
+      <li><span class="year">1978–1983</span> · <span class="what">SUPREM II and SUPREM III.</span> Better physical
+        models and multi-layer structures. SUPREM III becomes the industry's standard 1D process simulator.</li>
+      <li><span class="year">Late 1980s</span> · <span class="what">SUPREM-IV.</span> Two dimensions, point-defect-based
+        diffusion, oxidation with moving boundaries and stress, developed by Mark Law, Conor Rafferty and colleagues in Robert
+        Dutton's group.</li>
+      <li><span class="year">1980s–1990s</span> · <span class="what">TSUPREM-4.</span> Technology Modeling Associates (TMA)
+        sells a commercial SUPREM alongside the MEDICI device simulator.</li>
+      <li><span class="year">1993</span> · <span class="what">SUPREM-IV.GS.</span> Michael Deal and Stephen Hansen add
+        gallium arsenide to SUPREM-IV. Its version 9433 is where this project starts.</li>
+      <li><span class="year">1998–2004</span> · <span class="what">Consolidation.</span> Avant! buys TMA (1998), Synopsys
+        buys Avant! (2002) and then ISE (2004). Commercial tools move on to newer proprietary process engines.</li>
+      <li><span class="year">Mid-1990s–2025</span> · <span class="what">Asleep.</span> The open SUPREM-IV.GS stays as it was:
+        32-bit C, fragile meshing, 1990s model parameters. It still builds, but long modern CMOS flows break down
+        in its meshing.</li>
+      <li class="now"><span class="year">2026</span> · <span class="what">Open TCAD.</span> SUPREM-IV.GS rebuilt as a
+        64-bit engine with a new geometry core and modernized models, paired with the open-source Genius device simulator,
+        driven from the Wafer Fab browser GUI, and calibrated against measured silicon.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="wafer-fab" class="alt">
   <div class="wrap">
     <p class="kicker">Wafer Fab · <code>tcad-fab</code></p>
     <h2>One browser workspace from GDS layout to I–V curves</h2>
@@ -153,8 +183,8 @@
     <figure class="screenshot">
       <img src="img/tcad_fab_wafer_flow.png" alt="Open TCAD Wafer Fab browser GUI showing process recipe cells, live wafer-flow split tree, and DOE design panel" loading="lazy">
       <figcaption><b>Open TCAD Wafer Fab (<code>tcad-fab</code>):</b> process recipe cells on the left, the live
-        wafer-flow split tree with cached checkpoints in the center, and the DOE / device-mask / parallel-worker controls
-        on the right — with integrated Electrical setup, Results table, HTML Report, and docked 2D/3D Viewer tabs.</figcaption>
+        wafer-flow split tree with cached checkpoints in the center, and DOE, device-mask, and parallel-worker controls
+        on the right, alongside integrated Electrical setup, Results table, HTML Report, and docked 2D/3D Viewer tabs.</figcaption>
     </figure>
     <div class="grid">
       <div class="card">
@@ -177,7 +207,7 @@
   </div>
 </section>
 
-<section id="today" class="alt">
+<section id="today">
   <div class="wrap">
     <p class="kicker">What's inside</p>
     <h2>The same SUPREM, rebuilt plank by plank</h2>
@@ -212,7 +242,7 @@
   </div>
 </section>
 
-<section id="calibration">
+<section id="calibration" class="alt">
   <div class="wrap">
     <p class="kicker">Calibration</p>
     <h2>Calibrated on public silicon data</h2>
@@ -244,7 +274,7 @@
   </div>
 </section>
 
-<section id="ucb161" class="alt">
+<section id="ucb161">
   <div class="wrap">
     <p class="kicker">Focus example 1</p>
     <h2>UC Berkeley CMOS161: 0.4 µm twin-well CMOS</h2>
@@ -314,13 +344,13 @@
   </div>
 </section>
 
-<section id="subcmos">
+<section id="subcmos" class="alt">
   <div class="wrap">
     <p class="kicker">Focus example 2</p>
     <h2>RIT Sub-CMOS 2014: 0.5 µm twin-well CMOS</h2>
     <p class="lead">One process deck follows RIT's teaching flow step by step: twin wells, LOCOS, V<sub>T</sub> adjust,
       150 Å gate oxide, n⁺ poly, LDD and spacers, source/drain, contacts and metal 1. Using the exact same Genius IALM
-      mobility calibration as CMOS161 — with zero per-process retuning — we cross-validate against RIT's measured John
+      mobility calibration as CMOS161 with zero per-process retuning, we cross-validate against RIT's measured John
       Galt test chip (L/W = 2/4 µm, 4 µm contact-to-gate spacing, <code>contact_res=2000</code> Ω·µm per side for bare
       aluminium contacts with no silicide).</p>
     <div class="figs2">
@@ -388,7 +418,7 @@
   </div>
 </section>
 
-<section id="process3d" class="alt">
+<section id="process3d">
   <div class="wrap">
     <p class="kicker">New in v0.4 · Experimental</p>
     <h2>2.5D and 3D: width effects and full-device simulation</h2>
@@ -404,7 +434,7 @@
       <div class="card">
         <h3>2.5D extrusion &amp; joined cuts <span class="mid">(Experimental)</span></h3>
         <ul>
-          <li>Extrudes a 2D channel cut into a 3D Genius mesh — uniformly across <code>width_um</code>, or shaped by
+          <li>Extrudes a 2D channel cut into a 3D Genius mesh, either uniformly across <code>width_um</code> or shaped by
             orthogonal 2D width cuts through the gate and source/drain.</li>
           <li>Captures LOCOS bird's beak, active-edge doping falloff, channel stop, and poly running over field oxide
             using only a few 2D process runs.</li>
@@ -439,7 +469,7 @@
   </div>
 </section>
 
-<section id="ai">
+<section id="ai" class="alt">
   <div class="wrap">
     <p class="kicker">How it is built</p>
     <h2>Written with AI, checked against silicon</h2>
@@ -450,41 +480,10 @@
       same test a process engineer would apply:</p>
     <div class="grid">
       <div class="card"><h3>Measured data decide</h3><p>Published measurements are the reference. A model change is kept when it moves the simulation toward measured wafers, not when it looks right.</p></div>
-      <div class="card"><h3>Measure before fixing</h3><p>Every problem is traced to its root cause with a small, repeatable case before anything changes — one mechanism at a time, with before-and-after numbers.</p></div>
+      <div class="card"><h3>Measure before fixing</h3><p>Every problem is traced to its root cause with a small, repeatable case before anything changes: one mechanism at a time, with before-and-after numbers.</p></div>
       <div class="card"><h3>One model set</h3><p>One set of physical parameters serves every process. A deck carries only values its fab measured, never a fudge factor to fit its own curves.</p></div>
       <div class="card"><h3>Everything written down</h3><p>Calibration strategies, rejected hypotheses, and remaining gaps are documented in the repository right next to the code they concern.</p></div>
     </div>
-  </div>
-</section>
-
-<section id="history" class="alt">
-  <div class="wrap">
-    <p class="kicker">History</p>
-    <h2>Fifty years of SUPREM</h2>
-    <p class="lead">SUPREM, the <b>S</b>tanford <b>U</b>niversity <b>PR</b>ocess <b>E</b>ngineering <b>M</b>odels program, is where process simulation
-      began. Its models and ideas live on in today's commercial tools, while the open code itself stopped in the mid-1990s.</p>
-    <ol class="timeline">
-      <li><span class="year">1977</span> · <span class="what">SUPREM.</span> Stanford's Integrated Circuits Laboratory
-        releases the first process simulator: one-dimensional implant, diffusion and oxidation.</li>
-      <li><span class="year">1978–1983</span> · <span class="what">SUPREM II and SUPREM III.</span> Better physical
-        models and multi-layer structures. SUPREM III becomes the industry's standard 1D process simulator.</li>
-      <li><span class="year">Late 1980s</span> · <span class="what">SUPREM-IV.</span> Two dimensions, point-defect-based
-        diffusion, oxidation with moving boundaries and stress, developed by Mark Law, Conor Rafferty and colleagues in Robert
-        Dutton's group.</li>
-      <li><span class="year">1980s–1990s</span> · <span class="what">TSUPREM-4.</span> Technology Modeling Associates (TMA)
-        sells a commercial SUPREM alongside the MEDICI device simulator.</li>
-      <li><span class="year">1993</span> · <span class="what">SUPREM-IV.GS.</span> Michael Deal and Stephen Hansen add
-        gallium arsenide to SUPREM-IV. Its version 9433 is where this project starts.</li>
-      <li><span class="year">1998–2004</span> · <span class="what">Consolidation.</span> Avant! buys TMA (1998), Synopsys
-        buys Avant! (2002) and then ISE (2004). Its Sentaurus suite carries the SUPREM model lineage forward as
-        commercial software.</li>
-      <li><span class="year">Mid-1990s–2025</span> · <span class="what">Asleep.</span> The open SUPREM-IV.GS stays as it was:
-        32-bit C, fragile meshing, 1990s model parameters. It still builds, but long modern CMOS flows break down
-        in its meshing.</li>
-      <li class="now"><span class="year">2026</span> · <span class="what">Open TCAD.</span> SUPREM-IV.GS rebuilt as a
-        64-bit engine with a new geometry core and modernized models, paired with the open-source Genius device simulator,
-        driven from the Wafer Fab browser GUI, and calibrated against measured silicon.</li>
-    </ol>
   </div>
 </section>
 
@@ -501,10 +500,10 @@ cd Open_TCAD
 ./install.sh --prefix "$HOME/open-tcad" --deps install
 ~/open-tcad/bin/tcad-fab
 
-# Windows 10/11 (PowerShell — installs into WSL2 with Start Menu shortcuts for Wafer Fab &amp; Workbench)
+# Windows 10/11 (PowerShell: installs into WSL2 with Start Menu shortcuts for Wafer Fab &amp; Workbench)
 irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/main/packaging/windows/install-wsl2.ps1 | iex
 
-# Docker (Linux, macOS, Windows PowerShell — pre-built image from GHCR)
+# Docker (Linux, macOS, Windows PowerShell: pre-built image from GHCR)
 docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest</pre>
     <p>See the <a href="manual/installation/">installation guide</a> for Docker and WSL2 launchers, then
       <a href="manual/getting-started/">Getting started</a> and the <a href="manual/examples/">example flows</a>.</p>
