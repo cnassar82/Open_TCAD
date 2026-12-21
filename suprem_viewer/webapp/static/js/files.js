@@ -47,7 +47,8 @@ export class FileBrowser {
 
   render() {
     const q = this.search.value.trim().toLowerCase();
-    const items = this.entries.filter((e) => (this.showAll || e.type !== "other") && (!this.filter || e.type === "dir" || this.filter(e))
+    const items = this.entries.filter((e) =>
+      (e.type === "dir" || this.showAll || (this.filter ? this.filter(e) : e.type !== "other"))
       && (!q || e.name.toLowerCase().includes(q)));
     this.list.replaceChildren(...items.map((e) => {
       const el = h("div", { class: `fb-item ${e.type}`, title: e.path },

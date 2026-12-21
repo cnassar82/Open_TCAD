@@ -155,7 +155,11 @@ export class CurvesPane extends Pane {
   }
 
   async addOverlay() {
-    const path = await pickFile({ title: "Measured data (CSV: x, y …)", start: this.groups[0].reference_dir, filter: (e) => e.type === "curve" });
+    const path = await pickFile({
+      title: "Measured data (CSV / TSV / TXT: x, y …)",
+      start: this.groups[0].reference_dir,
+      filter: (e) => e.type === "curve" || /\.(txt|tab)$/i.test(e.name),
+    });
     if (!path) return;
     try {
       const { series } = await api.get("overlay", { path });

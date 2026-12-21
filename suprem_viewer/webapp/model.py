@@ -998,6 +998,12 @@ class Store:
             s3d = v3d.read_vtu_3d(path, sv._read_vtu_array, sv._vtu_region_map, sv.Region)
             if len(s3d.tets) + len(s3d.prisms) + len(s3d.hexes):
                 return Doc3D(self._new_id(), path, s3d, name)
+        if suffix not in STRUCTURE_SUFFIXES:
+            try:
+                sv._workbench_module("curves").read_table(path)
+                return CurveDoc(self._new_id(), path, name)
+            except (OSError, UnicodeDecodeError, ValueError):
+                pass
         structure = sv.read_structure(path)
         return Doc2D(self._new_id(), path, structure, name)
 

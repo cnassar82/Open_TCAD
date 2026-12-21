@@ -347,7 +347,11 @@ export class ProfilePane extends Pane {
   async addOverlay() {
     let start = this.doc.path;
     try { start = (await api.get("refdir", { path: this.doc.path })).dir || start; } catch (e) { /* the file's folder */ }
-    const path = await pickFile({ title: "Reference profile (CSV)", start, filter: (e) => e.type === "curve" });
+    const path = await pickFile({
+      title: "Reference profile (CSV / TSV / TXT)",
+      start,
+      filter: (e) => e.type === "curve" || /\.(txt|tab)$/i.test(e.name),
+    });
     if (!path) return;
     try {
       const { series } = await api.get("overlay", { path });

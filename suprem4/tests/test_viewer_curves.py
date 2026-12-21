@@ -61,6 +61,36 @@ def main():
     [(label, _, y_name, x, y)] = v.read_overlay_csv(reference / "cut.csv")   # a saved line profile
     assert y_name == "log10(NetDoping)" and np.allclose(y, [18, 17])
 
+    # Tab-delimited files with spaces in headers, multi-line metadata/units headers, trailing tabs, and .txt/.tsv/.csv extensions
+    (reference / "srp_tab.txt").write_text(
+        "Sample: Wafer 3 NMOS S/D\n"
+        "Depth (um)\tBoron (cm-3)\t\n"
+        "0.0\t1.2e20\t\n"
+        "0.25\t3.0e16\t\n"
+    )
+    [(label, x_name, y_name, x, y)] = v.read_overlay_csv(reference / "srp_tab.txt")
+    assert (label, x_name, y_name) == ("srp_tab", "Depth (um)", "Boron (cm-3)"), (label, x_name, y_name)
+    assert np.allclose(x, [0.0, 0.25]) and np.allclose(y, [1.2e20, 3.0e16])
+
+    (reference / "iv_units.tsv").write_text(
+        "Keithley Export\n\n"
+        "Vg\tId\tIg\n"
+        "(V)\t(A)\t(A)\n"
+        "0.0\t1e-12\t1e-15\n"
+        "1.0\t2e-5\t2e-15\n"
+    )
+    s_tsv = v.read_overlay_csv(reference / "iv_units.tsv")
+    assert [s[0] for s in s_tsv] == ["iv_units · Id (A)", "iv_units · Ig (A)"], [s[0] for s in s_tsv]
+    assert s_tsv[0][1] == "Vg (V)" and np.allclose(s_tsv[0][4], [1e-12, 2e-5])
+
+    (reference / "tab_named_csv.csv").write_text("Gate Voltage [V]\tDrain Current [A]\n0.5\t1e-9\n1.0\t5e-5\n")
+    [(label, x_name, y_name, x, y)] = v.read_overlay_csv(reference / "tab_named_csv.csv")
+    assert (x_name, y_name) == ("Gate Voltage [V]", "Drain Current [A]") and np.allclose(y, [1e-9, 5e-5])
+
+    (reference / "comment_hdr.dat").write_text("# Depth (um)\tNet Doping (cm-3)\n0.0\t1e19\n0.2\t1e16\n")
+    [(label, x_name, y_name, x, y)] = v.read_overlay_csv(reference / "comment_hdr.dat")
+    assert (x_name, y_name) == ("Depth (um)", "Net Doping (cm-3)") and np.allclose(y, [1e19, 1e16])
+
     columns = v._workbench_module("curves").read_table(case / "gummel.dat")[0]
     assert v.is_terminal_table(columns) and not v.is_terminal_table(["x (V)", "y (A)"])
     assert v.result_label(case / "gummel.measurement.json") == "case · gummel"
