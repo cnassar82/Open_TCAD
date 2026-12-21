@@ -4,7 +4,7 @@
 import { h, fmt, fmtSci, download, csv, basename, toast } from "../util.js";
 import * as api from "../api.js";
 import { Pane } from "../workspace.js";
-import { Chart, SERIES_COLOURS } from "../chart.js";
+import { Chart, SERIES_COLOURS, OVERLAY_COLOURS } from "../chart.js";
 import { section, row, toggle, number, button, buttons, select, note, table } from "../ui.js";
 import { pickFile } from "../files.js";
 
@@ -58,7 +58,7 @@ export class CurvesPane extends Pane {
     return out;
   }
 
-  draw() {
+  draw(keepView = false) {
     const st = this.st;
     const several = this.groups.length > 1;
     const series = [];
@@ -79,11 +79,12 @@ export class CurvesPane extends Pane {
       });
     });
     this.overlays.forEach((o, i) => {
-      series.push({ label: o.label, marker: true, colour: ["#111", "#b43a62", "#2f7d32", "#7a4fb5", "#c77700", "#00838f"][i % 6],
+      const colour = o.colour || (o.colour = OVERLAY_COLOURS[i % OVERLAY_COLOURS.length]);
+      series.push({ label: o.label, marker: true, colour,
         x: o.x.map((v) => (v === null ? NaN : st.absX ? Math.abs(v) : v)), y: o.y.map((v) => (v === null ? NaN : st.logY ? Math.abs(v) : v)) });
     });
     const yl = st.y === TEST_Y ? "each curve's test column" : st.y;
-    this.chart.set({ series, ylog: st.logY, xlog: false, xlabel: st.absX ? `|${st.x}|` : st.x, ylabel: (st.logY ? `|${yl}|` : yl) + (st.width !== 1 ? `  (× ${st.width} µm)` : ""), keepView: false });
+    this.chart.set({ series, ylog: st.logY, xlog: false, xlabel: st.absX ? `|${st.x}|` : st.x, ylabel: (st.logY ? `|${yl}|` : yl) + (st.width !== 1 ? `  (× ${st.width} µm)` : ""), keepView });
     this.status(`${k} simulated curve(s), ${this.overlays.length} reference series${st.width !== 1 ? `; currents × ${st.width} µm` : ""}`);
   }
 
@@ -129,7 +130,14 @@ export class CurvesPane extends Pane {
       buttons(button("Add result…", () => this.addResult(), { small: true }), button("Add measured CSV…", () => this.addOverlay(), { small: true }),
         button("Clear", () => { this.overlays = []; this.extra = []; this.groups = this.groups.slice(0, 1); this.draw(); this.refreshInspector(); }, { small: true })),
       ...this.groups.slice(1).map((g) => h("div", { class: "muted small" }, "＋ " + g.label)),
-      ...this.overlays.map((o) => h("div", { class: "muted small" }, "○ " + o.label)),
+      ...this.overlays.map((o, i) => {
+        const colour = o.colour || (o.colour = OVERLAY_COLOURS[i % OVERLAY_COLOURS.length]);
+        return h("div", { class: "compare-item", title: o.label },
+          h("input", { type: "color", class: "swatch-in", value: colour, title: "Overlay colour",
+            oninput: (e) => { o.colour = e.target.value; this.draw(true); } }),
+          h("span", { class: "compare-label muted small" }, o.label),
+          h("button", { class: "icon", title: "Remove overlay", onclick: () => { this.overlays.splice(i, 1); this.draw(); this.refreshInspector(); } }, "✕"));
+      }),
     ]));
     out.push(section("Extract", [
       row("Method", select([{ value: "VT", label: "VT (transfer curve)" }, { value: "BVDSS", label: "BVDSS (off-state sweep)" }], st.method, (v) => { st.method = v; this.refreshInspector(); })),
@@ -163,7 +171,10 @@ export class CurvesPane extends Pane {
     if (!path) return;
     try {
       const { series } = await api.get("overlay", { path });
-      this.overlays.push(...series.map((s) => ({ label: s.label, x: s.x, y: s.y })));
+      for (const s of series) {
+        const colour = OVERLAY_COLOURS[this.overlays.length % OVERLAY_COLOURS.length];
+        this.overlays.push({ label: s.label, x: s.x, y: s.y, colour });
+      }
       this.draw();
       this.refreshInspector();
     } catch (e) { toast(e.message, "error"); }

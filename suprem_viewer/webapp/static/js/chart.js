@@ -6,6 +6,8 @@ import { theme, fitCanvas, roundRect } from "./overlay.js";
 import { niceTicks, tickLabel, fmt, fmtSci, rafThrottle, decades } from "./util.js";
 
 export const SERIES_COLOURS = ["#2563eb", "#dc2626", "#16a34a", "#9333ea", "#ea580c", "#0891b2", "#db2777", "#65a30d", "#475569", "#ca8a04"];
+// High-contrast overlay colours legible on both dark (#0f1218) and light (#ffffff) plot backgrounds.
+export const OVERLAY_COLOURS = ["#f59e0b", "#ec4899", "#22c55e", "#06b6d4", "#a855f7", "#ef4444"];
 
 export class Chart {
   constructor(parent, { onHover } = {}) {
@@ -195,12 +197,12 @@ export class Chart {
       }
       if (s.marker) {
         ctx.setLineDash([]);
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.6;
         for (let i = 0; i < s.x.length; i++) {
           const X = mx(s.x[i]), Y = my(s.y[i]);
           if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
           ctx.beginPath();
-          ctx.arc(X, Y, 3.2, 0, 2 * Math.PI);
+          ctx.arc(X, Y, 3.4, 0, 2 * Math.PI);
           ctx.stroke();
         }
       }

@@ -3,7 +3,7 @@
 import { h, fmt, download, csv, basename, toast } from "../util.js";
 import * as api from "../api.js";
 import { Pane } from "../workspace.js";
-import { Chart, SERIES_COLOURS } from "../chart.js";
+import { Chart, SERIES_COLOURS, OVERLAY_COLOURS } from "../chart.js";
 import { section, row, toggle, number, button, buttons, select, note, slider } from "../ui.js";
 import { pickFile } from "../files.js";
 
@@ -227,11 +227,11 @@ export class ProfilePane extends Pane {
     return series.filter((q) => q.y.some((v) => Number.isFinite(v)));     // no empty legend entries
   }
 
-  draw() {
+  draw(keepView = false) {
     const d = this.data;
     if (!d || !this.regions) return;
     const xs = this._x();
-    if (this.compare.length) return this._drawCompare();
+    if (this.compare.length) return this._drawCompare(keepView);
     const shown = this.fields.filter((f) => d.series[f]);     // a field just added arrives with the next fetch
     const series = shown.map((f, i) => ({
       label: f, colour: SERIES_COLOURS[i % SERIES_COLOURS.length], x: xs, y: d.series[f].map((v) => this._y(v)),
@@ -248,7 +248,8 @@ export class ProfilePane extends Pane {
       }
     }
     this.overlays.forEach((o, i) => {
-      series.push({ label: o.label, colour: ["#111", "#b43a62", "#2f7d32", "#7a4fb5", "#c77700", "#00838f"][i % 6], marker: true,
+      const colour = o.colour || (o.colour = OVERLAY_COLOURS[i % OVERLAY_COLOURS.length]);
+      series.push({ label: o.label, colour, marker: true,
         x: o.x.map((v) => (v === null ? NaN : v + this.shift)), y: o.y.map((v) => this._y(v)) });
     });
     const bands = [];
@@ -266,13 +267,14 @@ export class ProfilePane extends Pane {
     const yl = this.fields.length === 1 ? this.fields[0] : "value";
     let lo = Infinity, hi = -Infinity;
     for (const v of xs) { if (v < lo) lo = v; if (v > hi) hi = v; }
-    this.chart.set({ series, bands, xFixed: [lo, hi], xlog: false, ylog: this.opts.log, xlabel: xl, ylabel: (this.opts.abs && !this.opts.log ? `|${yl}|` : yl) + (this.fields.every((f) => /cm-3|Doping|Donor|Acceptor|Boron|Phosph|Arsenic|Antimony/i.test(f)) ? " (cm⁻³)" : "") });
+    this.chart.set({ series, bands, xFixed: [lo, hi], xlog: false, ylog: this.opts.log, keepView, xlabel: xl, ylabel: (this.opts.abs && !this.opts.log ? `|${yl}|` : yl) + (this.fields.every((f) => /cm-3|Doping|Donor|Acceptor|Boron|Phosph|Arsenic|Antimony/i.test(f)) ? " (cm⁻³)" : "") });
   }
 
-  _drawCompare() {
+  _drawCompare(keepView = false) {
     const series = this._compareSeries();
     this.overlays.forEach((o, i) => {
-      series.push({ label: o.label, colour: ["#111", "#b43a62", "#2f7d32", "#7a4fb5", "#c77700", "#00838f"][i % 6], marker: true,
+      const colour = o.colour || (o.colour = OVERLAY_COLOURS[i % OVERLAY_COLOURS.length]);
+      series.push({ label: o.label, colour, marker: true,
         x: o.x.map((v) => (v === null ? NaN : v + this.shift)), y: o.y.map((v) => this._y(v)) });
     });
     let lo = Infinity, hi = -Infinity;
@@ -280,7 +282,7 @@ export class ProfilePane extends Pane {
     const xl = this.opts.xaxis === "distance" ? (this.opts.depth ? "depth below the silicon surface (µm)" : "distance (µm)") : `${this.opts.xaxis} (µm)`;
     const yl = this.fields.length === 1 ? this.fields[0] : "value";
     // no material bands: the structures' layers differ along the line
-    this.chart.set({ series, bands: [], xFixed: [lo, hi], xlog: false, ylog: this.opts.log, xlabel: xl,
+    this.chart.set({ series, bands: [], xFixed: [lo, hi], xlog: false, ylog: this.opts.log, keepView, xlabel: xl,
       ylabel: (this.opts.abs && !this.opts.log ? `|${yl}|` : yl) + (this.fields.every((f) => /cm-3|Doping|Donor|Acceptor|Boron|Phosph|Arsenic|Antimony/i.test(f)) ? " (cm⁻³)" : "") });
   }
 
@@ -336,7 +338,14 @@ export class ProfilePane extends Pane {
     out.push(section("Reference data", [
       buttons(button("Add CSV…", () => this.addOverlay(), { small: true }), button("Clear", () => { this.overlays = []; this.draw(); this.refreshInspector(); }, { small: true })),
       row("x shift (µm)", number(this.shift, (v) => { this.shift = v || 0; this.draw(); })),
-      ...this.overlays.map((o) => h("div", { class: "muted small" }, o.label)),
+      ...this.overlays.map((o, i) => {
+        const colour = o.colour || (o.colour = OVERLAY_COLOURS[i % OVERLAY_COLOURS.length]);
+        return h("div", { class: "compare-item", title: o.label },
+          h("input", { type: "color", class: "swatch-in", value: colour, title: "Overlay colour",
+            oninput: (e) => { o.colour = e.target.value; this.draw(true); } }),
+          h("span", { class: "compare-label muted small" }, o.label),
+          h("button", { class: "icon", title: "Remove overlay", onclick: () => { this.overlays.splice(i, 1); this.draw(); this.refreshInspector(); } }, "✕"));
+      }),
     ]));
     out.push(section("Export", [buttons(button("Save PNG", () => this.savePng(), { small: true }), button("Save CSV", () => this.saveCsv(), { small: true }))]));
     return h("div", {}, out);
@@ -355,7 +364,10 @@ export class ProfilePane extends Pane {
     if (!path) return;
     try {
       const { series } = await api.get("overlay", { path });
-      for (const s of series) this.overlays.push({ label: s.label, x: s.x, y: s.y });
+      for (const s of series) {
+        const colour = OVERLAY_COLOURS[this.overlays.length % OVERLAY_COLOURS.length];
+        this.overlays.push({ label: s.label, x: s.x, y: s.y, colour });
+      }
       this.draw();
       this.refreshInspector();
     } catch (e) { toast(e.message, "error"); }
