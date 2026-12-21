@@ -592,8 +592,8 @@ private:
     BP_LUC   = 1.510000E+07*cm/s;
     CN_LUC   = 1.700000E+04*cm*cm/V/s*std::pow(V/cm,PetscScalar(1.0/3.0))*std::pow(cm,3*EXN4_LUC);
     CP_LUC   = 4.180000E+03*cm*cm/V/s*std::pow(V/cm,PetscScalar(1.0/3.0))*std::pow(cm,3*EXP4_LUC);
-    DN_LUC   = 1.450000E+18*cm*cm/V/s;
-    DP_LUC   = 2.800000E+15*cm*cm/V/s;
+    DN_LUC   = 1.150000E+18*cm*cm/V/s;
+    DP_LUC   = 1.500000E+15*cm*cm/V/s;
     FN_LUC   = 6.850000E-21*std::pow(cm,3*(1-EXN9_LUC));
     FP_LUC   = 7.820000E-21*std::pow(cm,3*(1-EXP9_LUC));
     KN_LUC   = 1.700000E+00;
@@ -621,11 +621,14 @@ private:
     ACC_COUL   = 0.25;
     ACC_SR     = 0.0;
 
+    // High-field velocity saturation (calibrated on UCB CMOS161 Fig. 17 ID-VD and RIT Sub-CMOS):
+    // at 300 K (1 + 0.8*exp(0.5) = 2.319), VSATN0=1.80e7 -> vsat_n = 7.76e6 cm/s and
+    // VSATP0=1.75e7 -> vsat_p = 7.55e6 cm/s (previous 2.40e7 gave unphysical vsat_p > vsat_n).
     BETAN   = 2.000000E+00;
     BETAP   = 1.000000E+00;
-    VSATN0  = 2.150000E7*cm/s;
+    VSATN0  = 1.800000E7*cm/s;
     VSATN_A = 0.8;
-    VSATP0  = 2.400000E7*cm/s;
+    VSATP0  = 1.750000E7*cm/s;
     VSATP_A = 0.8;
 
 #ifdef __CALIBRATE__

@@ -255,8 +255,11 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
         lines += trap_lines(region, interfaces, models.dit)
         trap = " Trap=true" if models.dit > 0 else ""
         lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}{trap}")
+    # Heavily doped polysilicon gates (~1e19-4e19 cm^-3) are degenerate: always use Fermi-Dirac
+    # statistics in PolySi so gate workfunction and poly depletion are accurate even when the Si
+    # channel uses Boltzmann statistics.
     for region in poly:
-        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}")
+        lines.append(f"MODEL Region={region} Fermi=true")
     method = "MaxIteration=80 Damping=Potential" if models.damping else "MaxIt=30"
     lines += ["", f"METHOD Type=DDML1 NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
               f"EXPORT VTKFile={Path(tif).stem}_equilibrium.vtu", "", "END"]

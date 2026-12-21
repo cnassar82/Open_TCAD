@@ -260,8 +260,8 @@
     </div>
     <div class="callout">
       <p><b>About the figures below.</b> They come from the workbench's own reports, run on the shipped example
-        decks. Each is labelled with the date of its run. Every I–V curve and every UCB figure uses the current
-        calibration of 13 December 2026 (one mobility model fitted to both processes).</p>
+        decks. Each is labelled with the date of its run. Every 2D I–V curve and every 2D UCB figure uses the
+        current calibration of 20 December 2026 (one mobility model fitted to both processes).</p>
     </div>
   </div>
 </section>
@@ -289,16 +289,16 @@
     <table>
       <thead><tr><th>Quantity</th><th>Simulated</th><th>Measured</th><th>Difference</th></tr></thead>
       <tbody>
-        <tr><td>NMOS threshold voltage VT (linear extrapolation)</td><td class="num">0.627 V</td><td class="num">0.75 V</td><td class="num mid">−16 %</td></tr>
-        <tr><td>NMOS K = µC<sub>ox</sub></td><td class="num">45.9 µA/V²</td><td class="num">43.4 µA/V²</td><td class="num ok">+5.8 %</td></tr>
-        <tr><td>NMOS g<sub>m,max</sub> per width (V<sub>DS</sub> = 0.1 V)</td><td class="num">2.30 mS/mm</td><td class="num">2.17 mS/mm</td><td class="num ok">+6.0 %</td></tr>
-        <tr><td>NMOS drive current I<sub>on</sub> (V<sub>GS</sub> = 5 V, V<sub>DS</sub> = 4 V)</td><td class="num">117 µA/µm</td><td class="num">111 µA/µm</td><td class="num ok">+5.3 %</td></tr>
+        <tr><td>NMOS threshold voltage VT (linear extrapolation)</td><td class="num">0.629 V</td><td class="num">0.75 V</td><td class="num mid">−16 %</td></tr>
+        <tr><td>NMOS K = µC<sub>ox</sub></td><td class="num">46.5 µA/V²</td><td class="num">43.4 µA/V²</td><td class="num ok">+7.1 %</td></tr>
+        <tr><td>NMOS g<sub>m,max</sub> per width (V<sub>DS</sub> = 0.1 V)</td><td class="num">2.32 mS/mm</td><td class="num">2.17 mS/mm</td><td class="num ok">+7.1 %</td></tr>
+        <tr><td>NMOS drive current I<sub>on</sub> (V<sub>GS</sub> = 5 V, V<sub>DS</sub> = 4 V)</td><td class="num">114 µA/µm</td><td class="num">111 µA/µm</td><td class="num ok">+2.9 %</td></tr>
         <tr><td>NMOS subthreshold swing</td><td class="num">93 mV/dec</td><td class="num">120 mV/dec</td><td class="num mid">−22 %</td></tr>
-        <tr><td>PMOS g<sub>m,max</sub> per width (V<sub>DS</sub> = −0.1 V, no VT adjust)</td><td class="num">0.95 mS/mm</td><td class="num">0.90 mS/mm</td><td class="num ok">+5.7 %</td></tr>
-        <tr><td>PMOS drive current I<sub>on</sub> (V<sub>GS</sub> = −5 V, V<sub>DS</sub> = −4 V, no VT adjust)</td><td class="num">37.2 µA/µm</td><td class="num">33.0 µA/µm</td><td class="num mid">+13 %</td></tr>
+        <tr><td>PMOS g<sub>m,max</sub> per width (V<sub>DS</sub> = −0.1 V, no VT adjust)</td><td class="num">1.01 mS/mm</td><td class="num">0.90 mS/mm</td><td class="num mid">+12 %</td></tr>
+        <tr><td>PMOS drive current I<sub>on</sub> (V<sub>GS</sub> = −5 V, V<sub>DS</sub> = −4 V, no VT adjust)</td><td class="num">35.7 µA/µm</td><td class="num">33.0 µA/µm</td><td class="num ok">+8.1 %</td></tr>
       </tbody>
     </table>
-    <p class="note">Run of 13 Dec 2026, current calibration (unified IALM mobility, 4 µm contact-to-gate layout,
+    <p class="note">Run of 20 Dec 2026, current calibration (unified IALM mobility, 4 µm contact-to-gate layout,
       <code>contact_res=2000</code> Ω·µm per side for bare aluminium contacts with no silicide). The measured chip is a special flow, not the 2014 recipe the
       deck builds: RIT's older p-well implant (boron 2e13 at 35 keV) and, for the PMOS, no VT-adjust implant (its mask was
       made incorrectly). The comparisons run the deck as that flow. Source: L. Fuller, E. Sedlack, <i>CMOS Testing of First John
@@ -308,48 +308,49 @@
       (curve-tracer screenshots on pp. 25–27 of the test report, digitized into the deck's reference data). Currents are per µm of drawn width.</p>
     <figure>
       <img src="img/subcmos_nmos_l2_idvg_log.png" alt="NMOS ID-VG at VDS 0.1 and 5 V, log axis: this work against the measured John Galt transistor" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curves at VDS = 0.1 and 5 V (p. 27). Above
+      <figcaption><span class="when">Run 20 Dec 2026</span>Transfer curves at VDS = 0.1 and 5 V (p. 27). Above
         threshold both drains follow the measurement. Below threshold the measured slope is shallower (120 against
         93 mV/decade), so the chip turns on earlier at low current. Below about 10⁻⁷ A RIT's two traces overlap, so
         most VDS = 0.1 V dots are hidden under the VDS = 5 V dots.</figcaption>
     </figure>
     <figure>
       <img src="img/subcmos_nmos_l2_idvg_lin.png" alt="NMOS ID-VG at VDS 0.1 V, linear axis: this work against the measured John Galt transistor" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026</span>Transfer curve at VDS = 0.1 V (p. 26). With the real 4 µm
+      <figcaption><span class="when">Run 20 Dec 2026</span>Transfer curve at VDS = 0.1 V (p. 26). With the real 4 µm
         n⁺ contact-to-gate spacing and 2 kΩ·µm bare-aluminium contact resistance per side (no silicide), linear current
-        tracks the measured curve within +3 to +6 % across VGS = 2–4 V.</figcaption>
+        tracks the measured curve within +3 to +7 % across VGS = 2–4 V.</figcaption>
     </figure>
     <figure>
       <img src="img/subcmos_nmos_l2_idvd.png" alt="NMOS ID-VD family at VGS 2 to 5 V: this work against the measured John Galt transistor" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026</span>Output family (p. 25). At VGS = 4 and 5 V the simulation
-        matches the measured curves within −3 to +7 % from linear through saturation (117 against 111 µA/µm at
-        VGS = 5 V, VDS = 4 V); VGS = 3 V stays within +5 to +11 %. Measured points start where RIT's traces are
+      <figcaption><span class="when">Run 20 Dec 2026</span>Output family (p. 25). At VGS = 4 and 5 V the simulation
+        matches the measured curves within −3 to +5.5 % from linear through saturation (114 against 111 µA/µm at
+        VGS = 5 V, VDS = 4 V); VGS = 3 V stays within +6 to +11 %. Measured points start where RIT's traces are
         resolvable on the screen. The VGS = 1 V trace lies about a pixel above zero and is not shown.</figcaption>
     </figure>
     <h3>Against the measured curves (PMOS, L/W = 2/4 µm, mis-processed V<sub>T</sub>-adjust lot)</h3>
     <p>On the same John Galt test lot (p. 29), the PMOS threshold-adjust mask was made incorrectly so the wafer
       missed its 2.6×10¹² cm⁻² PMOS V<sub>T</sub>-adjust implant (measured V<sub>T</sub> ≈ −2.0 V). Running the deck
-      without that implant reproduces the measured slope (g<sub>m,max</sub> = 0.95 against 0.90 mS/mm, +5.7 %) and
+      without that implant reproduces the measured slope (g<sub>m,max</sub> = 1.01 against 0.90 mS/mm) and
       high-V<sub>G</sub> roll-over with the same bare-aluminium <code>contact_res=2000</code> Ω·µm per side; the
-      horizontal offset (V<sub>T,lin</sub> = −1.58 against −2.00 V) reflects the unknown exact implant/oxide state of
+      horizontal offset (V<sub>T,lin</sub> = −1.61 against −2.00 V) reflects the unknown exact implant/oxide state of
       the mis-processed lot.</p>
     <div class="figs2">
       <figure>
         <img src="img/subcmos_pmos_l2_idvg_lin.png" alt="PMOS ID-VG at VDS -0.1 V, linear axis: this work against the measured John Galt transistor" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026</span>PMOS transfer curve at VDS = −0.1 V (p. 29). The simulated
+        <figcaption><span class="when">Run 20 Dec 2026</span>PMOS transfer curve at VDS = −0.1 V (p. 29). The simulated
           slope and curvature track the measurement closely, shifted by the lot's ΔVT.</figcaption>
       </figure>
       <figure>
         <img src="img/subcmos_pmos_l2_idvg_log.png" alt="PMOS ID-VG at VDS -0.1 and -5 V, log axis: this work against the measured John Galt transistor" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026</span>PMOS transfer curves on a log axis (VDS = −0.1 and −4/−5 V,
-          p. 29): subthreshold swing 85 against 99 mV/dec.</figcaption>
+        <figcaption><span class="when">Run 20 Dec 2026</span>PMOS transfer curves on a log axis (VDS = −0.1 and −4/−5 V,
+          p. 29): subthreshold swing 86 against 99 mV/dec.</figcaption>
       </figure>
     </div>
     <figure>
       <img src="img/subcmos_pmos_l2_idvd.png" alt="PMOS ID-VD family at VGS -2.5 to -5 V: this work against the measured John Galt transistor" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026</span>PMOS output family (p. 29, <code>contact_res=2000</code>
-        Ω·µm per side). At VGS = −5 V, VDS = −4 V the drive current is 37.2 against 33.0 µA/µm (+13 %, mostly from
-        the −1.58 vs −2.00 V threshold offset on the mis-processed lot).</figcaption>
+      <figcaption><span class="when">Run 20 Dec 2026</span>PMOS output family (p. 29, <code>contact_res=2000</code>
+        Ω·µm per side). At VGS = −5 V, VDS = −4 V the drive current is 35.7 against 33.0 µA/µm (+8.1 %, down from
+        +13 % on the Dec 13 baseline; remaining excess is from the −1.61 vs −2.00 V threshold offset on the
+        mis-processed lot).</figcaption>
     </figure>
   </div>
 </section>
@@ -364,76 +365,73 @@
       measurement alone.</p>
     <figure>
       <img src="img/ucb161_nmos_l04_cross_section.png" alt="Simulated UCB CMOS161 NMOS with 0.4 micrometre gate, coloured by net doping" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>The finished 0.4 µm NMOS: LOCOS, 8 nm gate oxide, TEOS spacers,
+      <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>The finished 0.4 µm NMOS: LOCOS, 8 nm gate oxide, TEOS spacers,
         TiSi₂ on source, drain and gate.</figcaption>
     </figure>
     <div class="figs2">
       <figure>
         <img src="img/ucb161_nmos_sd_srp.png" alt="NMOS source/drain net doping against depth: this work, measured SRP and UCB TSUPREM-4" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS source/drain doping. The
+        <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>NMOS source/drain doping. The
           simulated junction (blue) lands at the measured SRP depth of about 0.25 µm; Berkeley's TSUPREM-4 (triangles) put it near 0.45 µm.</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_nmos_l04_idvg.png" alt="NMOS ID-VG at 0.05 and 3.3 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS transfer curves, L = 0.4 µm, VBS = 0. The
-          simulation (blue lines) follows the measured threshold and subthreshold slope (dots).</figcaption>
+        <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>NMOS transfer curves, L = 0.4 µm, VBS = 0. The
+          simulation (blue lines) follows the measured threshold, DIBL (13.8 against 15.5 mV/V) and subthreshold slope (dots).</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_pmos_l04_idvg.png" alt="PMOS ID-VG at 0.05 and 3.3 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>PMOS transfer curves, L = 0.4 µm, VBS = 0, against the
-          measurement. The simulation turns on about 0.1 V late: the PMOS threshold is still open (below).</figcaption>
+        <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>PMOS transfer curves, L = 0.4 µm, VBS = 0, against the
+          measurement. With Fermi–Dirac poly gate statistics and no minority-carrier BGN shift, threshold lands at −0.573 against −0.57 V.</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_nmos_l04_idvd.png" alt="NMOS ID-VD family at VG 1 to 4 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>NMOS output family, L = 0.4 µm. At
-          VG = 2–4 V the simulation is within 6 % of the measurement (10 % high at VG = 4 V, VD = 4 V). At VG = 1 V,
-          just above threshold, it is 20–25 % low: the simulated DIBL is weaker than measured (below).</figcaption>
+        <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>NMOS output family, L = 0.4 µm. Across
+          VG = 1–4 V the simulation tracks the measurement within ±1–6 % from linear through saturation (1025 against
+          1008 µA at VG = 4 V, VD = 3.5 V).</figcaption>
       </figure>
       <figure>
         <img src="img/ucb161_pmos_l04_idvd.png" alt="PMOS ID-VD family at VG -1 to -4 V: this work against measured" loading="lazy">
-        <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>PMOS output family, L = 0.4 µm, W = 2.5 µm.
-          VG = −1 and −2 V follow the measurement closely; at VG = −3 and −4 V the simulated current sits 14–18 %
-          high (high-field PMOS saturation, noted under open items below).</figcaption>
+        <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>PMOS output family, L = 0.4 µm, W = 2.5 µm.
+          With calibrated high-field hole velocity saturation and surface roughness (Table 8 contact resistance 40 Ω·µm),
+          saturation currents at VG = −3 and −4 V match within −1 to −3 % (520 against 530 µA at VG = −4 V, VD = −3.5 V).</figcaption>
       </figure>
     </div>
     <figure>
       <img src="img/ucb161_nmos_l04_idvg_lin.png" alt="NMOS ID-VG at 0.05 and 3.3 V on linear axes: this work against measured" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>The NMOS transfer curves on linear
-        axes, where mobility and series resistance show. The simulation is within about 10 % of the measurement at
-        both drain voltages, with Berkeley's measured contact resistance (Table 8: 79 Ω per metal-1-to-diffusion
-        contact). The measured curves were digitized from a log-scale figure, so each dot is one resolvable current
-        step.</figcaption>
+      <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>The NMOS transfer curves on linear
+        axes, where mobility and series resistance show. The simulation tracks the measurement closely at both drain
+        voltages, with Berkeley's measured contact resistance (Table 8: 79 Ω per metal-1-to-diffusion contact). The
+        measured curves were digitized from a log-scale figure, so each dot is one resolvable current step.</figcaption>
     </figure>
     <figure>
       <img src="img/ucb161_pmos_l04_idvg_lin.png" alt="PMOS ID-VG at 0.05 and 3.3 V on linear axes: this work against measured" loading="lazy">
-      <figcaption><span class="when">Run 13 Dec 2026, current calibration</span>The PMOS on the same axes. The late
-        turn-on (about 0.1 V) is the open PMOS threshold item below. At |VDS| = 0.05 V the simulation is 21 % high at
-        |VGS| = 3.3 V. Berkeley measured only 16 Ω per contact here, so this is not contact resistance: the
-        simulated hole current falls off too little at high gate field.</figcaption>
+      <figcaption><span class="when">Run 20 Dec 2026, current calibration</span>The PMOS on the same axes. At
+        |VDS| = 0.05 V the calibrated curve tracks the measurement across the full gate bias range with Berkeley's
+        measured 16 Ω per contact (40 Ω·µm).</figcaption>
     </figure>
     <h3>Against Berkeley's measurements (Table 8)</h3>
     <table>
       <thead><tr><th>Quantity</th><th>Simulated</th><th>Measured</th><th>Difference</th></tr></thead>
       <tbody>
-        <tr><td>NMOS K = µC<sub>ox</sub>, long channel</td><td class="num">68.3 µA/V²</td><td class="num">68 µA/V²</td><td class="num ok">+0.4 %</td></tr>
-        <tr><td>PMOS K = µC<sub>ox</sub>, long channel</td><td class="num">28.5 µA/V²</td><td class="num">28 µA/V²</td><td class="num ok">+1.8 %</td></tr>
-        <tr><td>NMOS VT, L = 0.4 µm</td><td class="num">0.683 V</td><td class="num">0.67 V</td><td class="num ok">+1.9 %</td></tr>
-        <tr><td>NMOS subthreshold swing, L = 0.4 µm</td><td class="num">87 mV/dec</td><td class="num">85 mV/dec</td><td class="num ok">+2.6 %</td></tr>
+        <tr><td>NMOS K = µC<sub>ox</sub>, L = 0.4 µm</td><td class="num">69.1 µA/V²</td><td class="num">68 µA/V²</td><td class="num ok">+1.6 %</td></tr>
+        <tr><td>PMOS K = µC<sub>ox</sub>, L = 0.4 µm</td><td class="num">27.9 µA/V²</td><td class="num">28 µA/V²</td><td class="num ok">−0.3 %</td></tr>
+        <tr><td>NMOS VT, L = 0.4 µm (L = 2.0 µm)</td><td class="num">0.629 V (0.683 V)</td><td class="num">0.67 V (0.671 V)</td><td class="num ok">−6 % (+12 mV)</td></tr>
+        <tr><td>PMOS VT, L = 0.4 µm (L = 2.0 µm)</td><td class="num">−0.573 V (−0.614 V)</td><td class="num">−0.57 V (−0.602 V)</td><td class="num ok">+0.5 % (−12 mV)</td></tr>
+        <tr><td>Electrical ΔL, NMOS / PMOS</td><td class="num">47 / 44 nm</td><td class="num">48 / 50 nm</td><td class="num ok">−1 / −13 %</td></tr>
+        <tr><td>Subthreshold swing, NMOS / PMOS (L = 0.4 µm)</td><td class="num">87 / 85 mV/dec</td><td class="num">85 / 90 mV/dec</td><td class="num ok">+2.7 / −5.1 %</td></tr>
         <tr><td>Gate oxide</td><td class="num">7.8 nm</td><td class="num">8 nm</td><td class="num ok">−2.4 %</td></tr>
-        <tr><td>NMOS source/drain sheet resistance</td><td class="num">32.4 Ω/sq</td><td class="num">40 Ω/sq</td><td class="num mid">−19 %</td></tr>
-        <tr><td>|VT| at L = 2 µm, NMOS and PMOS</td><td class="num">about 60 mV high</td><td class="num">—</td><td class="num mid">open</td></tr>
+        <tr><td>S/D sheet resistance, NMOS / PMOS</td><td class="num">33.6 / 73.1 Ω/sq</td><td class="num">40 / 80 Ω/sq</td><td class="num mid">−16 / −8.6 %</td></tr>
       </tbody>
     </table>
-    <p class="note">Runs of 13 Dec 2026 with the current calibration, on the device mesh. Source: UC Berkeley Microlab, Baseline Report IV (CMOS161), UCB/ERL M05/15, 2005.</p>
+    <p class="note">Runs of 20 Dec 2026 with the current calibration, on the device mesh. Source: UC Berkeley Microlab, Baseline Report IV (CMOS161), UCB/ERL M05/15, 2005.</p>
 
     <h3>What doesn't match yet</h3>
     <ul>
-      <li><b>Threshold roll-off.</b> From L = 2 µm to 0.4 µm the simulated VT drops more than the measured one, and
-        long-channel |VT| sits about 60 mV high for both transistor types.</li>
-      <li><b>DIBL.</b> At L = 0.4 µm the simulated NMOS threshold shift with drain voltage is about 30 % smaller than
-        measured (10–12 against 15.5 mV/V), which leaves the output curve at VG = 1 V low.</li>
-      <li><b>PMOS current at high gate voltage.</b> The simulated hole current falls off too little at high gate field:
-        21 % high at |VGS| = 3.3 V and |VDS| = 0.05 V, with Berkeley's small measured contact resistance.</li>
+      <li><b>NMOS reverse short-channel effect (RSCE).</b> Long-channel |VT| now lands within 12 mV of Fig. 18 for
+        both NMOS and PMOS and PMOS roll-off tracks Fig. 18b (−41 against −35 mV), but Fig. 18a's +27 mV NMOS RSCE
+        hump at L = 0.6 µm (BSIM3 <code>nlx = 37 nm</code>) is not reproduced by continuum interstitial diffusion alone,
+        leaving NMOS at L = 0.4 µm rolling off monotonically to 0.629 V (within 8 mV of the Fig. 15/17 die at 0.637 V).</li>
       <li><b>Off-state leakage.</b> The device model has no junction-leakage mechanism, so the simulated leakage is far
         below the measured 1.2e-11 A/µm.</li>
       <li><b>N-well.</b> The simulated n-well sheet resistance is about 45 % high (1114 against 770 Ω/sq).</li>

@@ -26,16 +26,19 @@
 #| sheet resistances, C-V), not on the transistor curves (`suprem4/doc/ucb_cmos161_benchmark.md`):
 #| point-defect diffusion (`method two.dim`) with calibrated oxidation-enhanced diffusion (θ = 0.35),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
-#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation m(1100 °C) ≈ 0.40 (Fair & Tsai),
+#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation m(1100 °C) ≈ 0.40 (Fair & Tsai)
+#| with transport velocity Trn.0 = 1e-8 cm/s (preventing unphysical RTA oxide back-segregation into the
+#| P-LDD), ~3× fluorine-retarded boron diffusion during the 900 °C TEOS anneal after the BF₂ implants,
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), and poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C-V and the 200 Ω/sq poly need it), and phosphorus trapping
 #| at the Si/SiO₂ interface (Oh & Ward 1998; capacity 1e14 cm⁻² from the long-channel PMOS VT of Fig. 18b).
 #|
 #| **Device (Genius).** Drift–diffusion with IALM mobility (calibrated on this run), the van Dort
-#| quantum correction for the inversion layer, the poly gate kept a doped semiconductor (Genius PolySi)
-#| so gate depletion is modeled, QF = 1e10 cm⁻² on every Si/SiO₂ interface (as UCB's MEDICI), the
-#| measured contact resistance on source and drain (Table 8: 198 / 40 Ω·µm), Boltzmann statistics.
+#| quantum correction for the inversion layer, the poly gate kept a doped semiconductor (Genius PolySi
+#| with Fermi–Dirac statistics and no minority-carrier BGN shift) so gate depletion is modeled,
+#| QF = 1e10 cm⁻² on every Si/SiO₂ interface (as UCB's MEDICI), the measured contact resistance on
+#| source and drain (Table 8: 198 / 40 Ω·µm), and Boltzmann statistics in the silicon channel.
 #| Source, drain and gate are contacted on their TiSi₂, as UCB's MEDICI contacted the silicon; the body
 #| is the backside. Genius solves 1 µm of width; plots scale this work to the drawn W = 2.5 µm.
 #| @models
@@ -62,8 +65,8 @@ phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-boron silicon /oxide Seg.0=875 Seg.E=0.91
-boron poly /oxide Seg.0=875 Seg.E=0.91
+boron silicon /oxide Seg.0=875 Seg.E=0.91 Trn.0=1e-8 Trn.E=0.0
+boron poly /oxide Seg.0=875 Seg.E=0.91 Trn.0=1e-8 Trn.E=0.0
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
@@ -283,8 +286,12 @@ structure outfile=ldd.str
 #%% cell id=spacers title="TEOS spacers"
 # App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)
 deposit oxide thick=0.425 divisions=8
-# App. B 34.3: TEOS anneal 900 C 30 min
+# App. B 34.3: TEOS anneal 900 C 30 min.
+# Fluorine from the BF2 implants (10 keV P-LDD and 50 keV NMOS Vt) retards boron diffusion ~3x
+# during the 900 C TEOS anneal; restore intrinsic boron diffusivity before the B11 S/D implant and RTA.
+boron silicon Dix.0=0.116 Dix.E=3.46 Dip.0=0.137 Dip.E=3.46
 diffuse time=30 temp=900 nitrogen
+boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 # App. B 35: spacer etch to endpoint on gate oxide (leaves ~8 nm gate ox as S/D implant screen)
 etch oxide dry thick=0.425
 structure outfile=spacers.str
@@ -293,10 +300,10 @@ structure outfile=spacers.str
 #| Applied Centura (p.49–50): ≈3000 Å wide spacers; the etch clears the gate oxide over source and drain.
 #| @step spacers.str device=nmos_l04,pmos_l04 depth=1 title="TEOS spacers"
 #%% cell id=source_drain title="As implanted source/drain and gates"
-# App. B 36-37: P+ gate and S/D (B 20 keV, 3e15)
+# App. B 36-37: P+ gate and S/D (B 20 keV, 3e15; single Pearson matches the Fig. 6 SRP junction depth)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
-implant boron dose=3e+15 energy=20 dualpearson angle=7 rotation=30
+implant boron dose=3e+15 energy=20 pearson angle=7 rotation=30
 etch photoresist all
 # App. B 38-39: N+ gate and S/D (P 40 keV, 3e15)
 deposit photoresist thick=0.9 divisions=4

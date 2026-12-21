@@ -64,7 +64,10 @@ private:
     NV_F      = 1.85;
 
     N0_BGN    = 1.300000e+17*std::pow(cm,-3);
-    V0_BGN    = 6.920000e-03*eV;
+    // Disabled by default for polysilicon gates: Slotboom's minority-carrier ni^2 BGN fit with
+    // a 50/50 Ec/Ev split shifts the majority-carrier band edge by ~35-40 meV at 1-4e19 cm^-3,
+    // creating an unphysical ~45 mV gate workfunction / Vt error on both n+ and p+ poly gates.
+    V0_BGN    = 0.000000e+00*eV;
     CON_BGN   = 5.000000e-01;
 
 #ifdef __CALIBRATE__
