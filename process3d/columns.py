@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from .grid import graded_lines, line_spacing
-from .stack import EPS, Stack
+from .stack import EPS, Stack, like
 
 
 
@@ -60,8 +60,7 @@ class ColumnMesh:
         self.y1 = np.concatenate(Y1)
         self.layer = np.concatenate(LAY)
         self.start = np.array(starts)
-        mats = np.array([l.material for l in stack.layers], dtype=object)
-        self.mat = mats[self.layer]
+        self.set_materials()
         self.fields: dict[str, np.ndarray] = {}
         self.n_unique = len(cache)
 
@@ -82,6 +81,12 @@ class ColumnMesh:
         lay = np.searchsorted(-yi, -mid) - 1
         lay = np.clip(lay, 0, len(yi) - 2)
         return yb, lay
+
+    def set_materials(self):
+        """mat: the material whose physics a cell uses; name: the material it is (sige, teos, ...)."""
+        names = [l.material for l in self.stack.layers]
+        self.name = np.array(names, dtype=object)[self.layer]
+        self.mat = np.array([like(m) for m in names], dtype=object)[self.layer]
 
     # --------------------------------------------------------------- queries
     @property
@@ -117,7 +122,7 @@ class ColumnMesh:
         return self.fields[name]
 
     # ----------------------------------------------------------------- remap
-    def remapped(self, new_stack: Stack, transfer=None, follow_top=None) -> "ColumnMesh":
+    def remapped(self, new_stack: Stack, transfer=None, follow_top=None, fixed=frozenset()) -> "ColumnMesh":
         """A mesh on new_stack with every field carried over conservatively.
 
         Each new layer takes the dopant of the old layers whose ids it holds (merges unite
@@ -128,6 +133,7 @@ class ColumnMesh:
         dopant of converted material (silicon consumed by oxidation). `follow_top`: layer
         uids whose dopant moves rigidly with the layer top (oxidising semiconductor: the
         moving-interface frame; the slab dropped at the bottom is the caller's business).
+        `fixed`: layer uids whose dopant stays in place whatever edges move (growing epitaxy).
         """
         new = ColumnMesh(new_stack, self.background, h_if=self.h_if, ratio=self.ratio,
                          h_max=self.h_max)
@@ -157,6 +163,8 @@ class ColumnMesh:
             s = np.where(same_bottom, 0.0, np.where(same_thick, nb - ob, nt - ot))
             if follow_top and (layer.uids & follow_top):
                 s = nt - ot
+            if layer.uids & fixed:
+                s = np.zeros_like(ot)
             shift[L], lo[L], hi[L] = s, ot, ob
         # flat cumulative of every old field: keys col*stride + y at old cell boundaries
         KEY, y_ref = column_keys(self, new)

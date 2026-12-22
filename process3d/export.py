@@ -10,7 +10,7 @@ import numpy as np
 
 VIEWER_NAMES = {"silicon": "Si", "oxide": "SiO2", "nitride": "Si3N4", "poly": "Poly",
                 "hfo2": "HfO2", "tungsten": "W",
-                "photoresist": "Photoresist", "aluminum": "Al", "titanium": "Ti",
+                "photoresist": "Photoresist", "aluminum": "Al", "titanium": "Ti", "sige": "SiGe", "sic": "SiC", "teos": "TEOS", "psg": "PSG", "sicn": "SiCN",
                 "tisi2": "TiSi2", "molybdenum": "Mo", "oxynitride": "OxNi", "gaas": "GaAs"}
 
 # VTK hexahedron corner order: face 0-1-2-3 at y0, wound so that its right-hand normal
@@ -146,7 +146,7 @@ def stack_boxes(stack):
     boxes, mats = [], []
     for k, layer in enumerate(stack.layers):
         sel = layer.T > 1e-6
-        if not sel.any():
+        if not sel.any() or layer.material == "gas":
             continue
         a, b = ix[sel], iz[sel]
         boxes.append(np.column_stack([stack.xe[a], stack.xe[a + 1],

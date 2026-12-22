@@ -28,6 +28,7 @@ import numpy as np
 from scipy.special import erf
 
 from .columns import ColumnMesh
+from .stack import GAS as GAP, like
 
 ROOT = Path(__file__).resolve().parents[1]
 PRS_DX = 5.0e-4  # um, as SUPREM
@@ -456,7 +457,7 @@ def implant(mesh: ColumnMesh, ion: str, dose: float, energy: float, *, tilt=0.0,
 def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, total_dose=None):
     stack = mesh.stack
     nx, nz = stack.shape
-    materials = sorted({l.material for l in stack.layers})
+    materials = sorted({like(l.material) for l in stack.layers if l.material != GAP})
     if not abs(tilt) < 90.0:
         raise ValueError(f"implant tilt {tilt} deg: |tilt| must be below 90")
     # signed tilt: angle=-t is the beam mirrored through the normal (rotation + 180); the
@@ -513,7 +514,7 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, tot
     xc, zc = stack.xc, stack.zc
     mat_names = materials
     mat_id = {m: i for i, m in enumerate(mat_names)}
-    layer_mat = [mat_id[l.material] for l in stack.layers]
+    layer_mat = [mat_id.get(like(l.material), -1) for l in stack.layers]
     # the real column each sheared ray is in at each level
     xr = np.clip(xc[:, None] + tx * ymid[None, :], stack.xe[0], stack.xe[-1] - 1e-12)
     zr = np.clip(zc[:, None] + tz * ymid[None, :], stack.ze[0], stack.ze[-1] - 1e-12)
@@ -521,6 +522,8 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, tot
     izr = np.clip(np.searchsorted(stack.ze, zr, side="right") - 1, 0, nz - 1)   # (nz, nlev)
     Lk = np.full((nx, nz, nlev), -1, np.int16)    # layer index at each level, -1 gas
     for k in range(len(stack.layers)):
+        if layer_mat[k] < 0:
+            continue                              # a gap under an overhang stops nothing
         top = y_if[k + 1][ixr[:, None, :], izr[None, :, :]]
         bot = y_if[k][ixr[:, None, :], izr[None, :, :]]
         Lk[(ymid[None, None, :] > top) & (ymid[None, None, :] <= bot)] = k
@@ -621,6 +624,8 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, tot
     # occupancy of every material in every (column, level) of the real geometry
     occ = np.zeros((len(mat_names), nx, nz, nlev), np.float32)
     for k, l in enumerate(stack.layers):
+        if layer_mat[k] < 0:
+            continue
         lo_ = np.maximum(y_if[k + 1][:, :, None], lev[None, None, :-1])
         hi_ = np.minimum(y_if[k][:, :, None], lev[None, None, 1:])
         occ[layer_mat[k]] += np.clip(hi_ - lo_, 0.0, None) / dy
@@ -649,7 +654,7 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, tot
         if not is_m.any():
             continue
         cols = np.unique(mesh.col[is_m])
-        mlayers = [k for k, l in enumerate(stack.layers) if l.material == m]
+        mlayers = [k for k, l in enumerate(stack.layers) if like(l.material) == m]
         for c in cols:
             ix, iz = divmod(int(c), nzc)
             prof = out[mi][ix, iz]

@@ -47,6 +47,7 @@ from pathlib import Path
 import numpy as np
 
 from . import masks as mk
+from .stack import like
 
 DONORS = ("phosphorus", "arsenic", "antimony")
 ACCEPTORS = ("boron",)
@@ -141,7 +142,7 @@ def _columns(state):
     xe, ze = state["xe"], state["ze"]
     nz = len(ze) - 1
     T = state["layer_T"]                              # (nl, nx, nz)
-    mats = state["layer_material"]
+    mats = [like(m) for m in state["layer_material"]]   # SiGe and Si:C are silicon here, TEOS oxide
     y_if = state["y_bottom"] - np.concatenate([np.zeros((1,) + T.shape[1:]), np.cumsum(T, axis=0)])
     return xe, ze, nz, T, mats, y_if
 
@@ -206,7 +207,7 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
 def _profiles(state):
     """Per column: dict material -> (yc, {species: values}) of its cells (top first)."""
     col, y0, y1, layer = state["col"], state["y0"], state["y1"], state["layer"]
-    mats = np.array(state["layer_material"], dtype=object)[layer]
+    mats = np.array([like(m) for m in state["layer_material"]], dtype=object)[layer]
     start = state["start"]
     fields = state["fields"]
     species = [s for s in fields if s in DONORS + ACCEPTORS]

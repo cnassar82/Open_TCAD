@@ -32,7 +32,7 @@ the substrate up, each a material plus a thickness map `T_k(x, z) ≥ 0` on the 
 - oxidation volume expansion is automatic: layer tops are cumulative sums from a fixed
   substrate bottom, so consuming 0.44 t of silicon and adding t of oxide lifts the nitride.
 
-The price: no voids or overhangs (a column is one contiguous stack). Undercut of a buried
+The price: overhangs only as `gas` layers left by epitaxy (below). Undercut of a buried
 layer (pad oxide under a nitride edge) is not represented; `etch … all` removes only the
 exposed runs of a material and warns when some stays buried.
 
@@ -48,6 +48,34 @@ centre of column c to the rectangle of column n:
 - **dry (directional) etch** t, optionally through a mask: removes up to t of the top run of m;
 - **masked etch** (`etch MAT mask=NAME [invert]`): removes the top run of m in the openings;
 - **CMP** at a plane: clips every layer above it.
+
+## Epitaxy (`epitaxy.py`, card `epitaxy`)
+
+One solver for every use: blanket and buried-layer epi, raised or recessed source/drain, SiGe / Si:C
+stressors, Si/SiGe stacks, and poly beside crystal in nonselective growth.
+
+```
+epitaxy silicon thick=2 phosphorus=1e16 time=20 temp=1050      # blanket, with up-diffusion
+epitaxy sige thick=0.03 ge=0.75 boron=2e20 r111=0.4            # selective, faceted, doped
+```
+
+- **Seeds:** exposed `silicon`, `sige`, `sic` (tops, side walls, undersides). Dielectrics stay bare unless
+  `nonselective`; exposed poly takes poly unless `nopoly`.
+- **Front:** T(p) = max over facet planes n of (n·p − max over the terrace of n·s) / R_n. Rates are relative
+  to (100): `r110=` (1), `r111=`, `r311=`. Without them the film is conformal. No reactor model: `thick=`
+  is what a flat (100) wafer would get, and loading effects are not included. (100) wafers only with facets.
+- **Overhangs:** the space under a lower facet is a `gas` layer of the stack. Conformal films then use the
+  same front solver, so they coat it; dry etches and CMP open it. Isotropic etches still see the open
+  surface only, and oxidation does not work inside gaps.
+- **Alloys:** `sige` and `sic` have their own names for etches and display and silicon's physics elsewhere;
+  the composition is the `germanium` / `carbon` field (5e22 cm⁻³ × mole fraction). `teos`, `psg` (oxide) and
+  `sicn` (nitride) work the same way. Not modelled: Ge interdiffusion, dopant diffusion and segregation in
+  SiGe, oxidation of SiGe, strain.
+- **Growth at temperature:** `time=` and `temp=` anneal the wafer in `steps=` parts at the mean thickness of
+  each, shorter at the start. Antimony kept (buried layer, 0.2 µm in 10 min at 1100 °C): 72 % with 4 steps,
+  74 % with 8.
+
+Tests: `suprem4/tests/test_process3d_epitaxy.py`.
 
 ## Oxidation emulation (no moving-mesh solve, nothing that can fail to converge)
 

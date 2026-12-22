@@ -17,7 +17,7 @@ from scipy.sparse.linalg import spsolve
 from .columns import ColumnMesh
 from .diffuse import Diffuser, DONORS, ACCEPTORS
 from .models import Models
-from .stack import EPS, Layer, Stack
+from .stack import EPS, Layer, Stack, like
 
 SEMI = ("silicon", "poly")
 SI_RATIO = 0.44           # silicon consumed per unit oxide grown
@@ -33,7 +33,7 @@ def oxidizing_interface(stack: Stack):
     shape = stack.shape
     ks = np.full(shape, -1)
     for k, l in enumerate(stack.layers):
-        if l.material in SEMI:
+        if like(l.material) in SEMI:
             ks[l.T > EPS] = k
     x = np.zeros(shape)
     opened = ks >= 0
@@ -43,7 +43,7 @@ def oxidizing_interface(stack: Stack):
         l = stack.layers[k]
         above = k > ks
         present = l.T > EPS
-        if l.material == "oxide":
+        if like(l.material) == "oxide":
             x += np.where(above & in_ox & present, l.T, 0.0)
         else:
             stop = above & present & in_ox
@@ -68,7 +68,7 @@ def oxidant(stack: Stack, ks, x, semi_top, opened, B, BA_of, stiff=1.0):
     n = nx * nz
     dxs, dzs = np.diff(stack.xe), np.diff(stack.ze)
     area = (dxs[:, None] * dzs[None, :]).ravel()
-    mat = np.array([[stack.layers[k].material if k >= 0 else "" for k in row] for row in ks])
+    mat = np.array([[like(stack.layers[k].material) if k >= 0 else "" for k in row] for row in ks])
     k_lin = np.zeros((nx, nz))
     for m in SEMI:
         k_lin[mat == m] = BA_of(m)
@@ -458,7 +458,7 @@ def oxidize(state, ambient: str, T_of_t, duration: float, *, orient=100, stiff=1
             # interstitials are injected only where the silicon itself oxidises: a column
             # whose oxidising layer is poly (gate re-oxidation) injects into the poly, not
             # into the channel under the gate oxide (that interface only recombines)
-            ks_si = np.array([[stack.layers[k].material == "silicon" if k >= 0 else False
+            ks_si = np.array([[like(stack.layers[k].material) == "silicon" if k >= 0 else False
                                for k in row] for row in ks])
             s = supersaturation(state.mesh, models, Tm, np.where(ks_si, rate, 0.0), BA + C)
         diffuser = Diffuser(state.mesh, models, log=log)

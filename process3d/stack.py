@@ -15,9 +15,15 @@ import numpy as np
 EPS = 1e-6  # um: thinner than this is no material
 
 MATERIALS = ("silicon", "oxide", "nitride", "poly", "photoresist", "aluminum",
-             "oxynitride", "titanium", "tisi2", "molybdenum", "gaas", "hfo2", "tungsten")
+             "oxynitride", "titanium", "tisi2", "molybdenum", "gaas", "hfo2", "tungsten",
+             "sige", "sic", "teos", "psg", "sicn")
+# materials with their own name for etching and display; everything else treats them as the second one
+# (SiGe and Si:C: silicon with a germanium / carbon field)
+LIKE = {"sige": "silicon", "sic": "silicon", "teos": "oxide", "psg": "oxide", "sicn": "nitride"}
+CRYSTALS = ("silicon", "sige", "sic")   # epitaxy grows on these
+GAS = "gas"                             # an open gap below an overhang (a layer with nothing in it)
 ALIASES = {"oxynitr": "oxynitride", "resist": "photoresist", "polysilicon": "poly",
-           "aluminium": "aluminum", "al": "aluminum",
+           "aluminium": "aluminum", "al": "aluminum", "sicarbon": "sic", "si:c": "sic",
            "hafnia": "hfo2", "metal": "tungsten"}
 
 
@@ -27,6 +33,11 @@ def material_name(word: str) -> str:
     if w not in MATERIALS:
         raise ValueError(f"unknown material {word!r}")
     return w
+
+
+def like(material: str) -> str:
+    """The material whose physics `material` uses."""
+    return LIKE.get(material, material)
 
 
 _UID = [0]
@@ -171,6 +182,12 @@ class Stack:
         """Conformal deposit: new top surface is the solid grown by a ball of radius thick."""
         if thick <= 0:
             return
+        if any(layer.material == GAS for layer in self.layers):
+            from .epitaxy import deposit_conformal, fill_gaps    # the film also coats the gaps under overhangs
+            if thick < max(layer.T.max() for layer in self.layers if layer.material == GAS):
+                self.layers = deposit_conformal(self, material_name(material), float(thick)).layers
+                return
+            fill_gaps(self, material_name(material))             # thicker than every gap: they are full
         H = self.surface()
         new_top = self._ball(H, float(thick), -1)
         self.layers.append(Layer(material_name(material), np.maximum(H - new_top, 0.0)))
@@ -184,6 +201,9 @@ class Stack:
         removed = np.zeros(self.shape)
         for layer in reversed(self.layers):
             present = layer.T > EPS
+            if layer.material == GAS:             # opened from above: no longer a gap, the etch goes on below
+                layer.T = np.where(active, 0.0, layer.T)
+                continue
             if layer.material != material:
                 active &= ~present
                 continue
@@ -237,6 +257,11 @@ class Stack:
             layer.T = np.minimum(layer.T, keep)
             if k > 0:
                 layer.T[layer.T <= EPS] = 0.0   # no sub-EPS slivers left by the plane
+        covered = np.zeros(self.shape, bool)
+        for layer in reversed(self.layers):     # a gap cut open is outside the wafer
+            if layer.material == GAS:
+                layer.T = np.where(covered, layer.T, 0.0)
+            covered |= (layer.T > EPS) & (layer.material != GAS)
         self._drop_empty()
 
     def _drop_empty(self):

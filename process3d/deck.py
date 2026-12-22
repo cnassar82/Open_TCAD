@@ -26,7 +26,8 @@ from .implant import implant as do_implant_3d
 from .models import Models
 from .oxidize import oxidize
 from .grid import graded_lines, line_spacing
-from .stack import _UID, MATERIALS, Layer, Stack, material_name
+from .epitaxy import Front, GrowthShape
+from .stack import _UID, CRYSTALS, GAS, MATERIALS, Layer, Stack, material_name, new_uid
 
 maskdeck = mk.maskdeck
 IMPURITIES = {"boron", "phosphorus", "arsenic", "antimony", "bf2", "indium", "germanium",
@@ -252,6 +253,99 @@ class Process3D:
                      f"{material} is undoped; use `doping`): {line}")
         self._geometry(lambda st: st.deposit(material, thick))
 
+    def do_epitaxy(self, params, words, line):
+        """Epitaxial growth on the exposed crystal (epitaxy.py): silicon, SiGe or Si:C, doped as it grows.
+
+            epitaxy sige thick=0.03 ge=0.75 boron=2e20 r111=0.4
+            epitaxy silicon thick=2 phosphorus=1e16 time=20 temp=1050
+
+        thick: growth on a flat (100) surface, um. ge= / c=: mole fraction; <dopant>=: concentration, cm^-3.
+        r110=, r111=, r311=: growth rate on those facets relative to (100) (none given: the same in every
+        direction, rounded corners; r110 is 1 when only another is given); channel=110|100: crystal direction of the window's x axis. nonselective: poly grows on
+        everything that is not crystal (rate poly.rate=). Exposed poly always takes poly, unless nopoly.
+        time= (min) and temp= (C): the wafer is annealed as the film grows, in steps= parts (4)."""
+        self._need_stack(line)
+        material = material_name(words[1]) if len(words) > 1 and "=" not in words[1] else ""
+        if material not in CRYSTALS:
+            raise DeckError(f"epitaxy grows {', '.join(CRYSTALS)}: {line}")
+
+        def value(key, default=None, lo=0.0, hi=np.inf):
+            if key not in params:
+                return default
+            try:
+                v = float(params[key])
+            except (TypeError, ValueError):
+                raise DeckError(f"{key}= needs a number: {line}") from None
+            if not lo <= v <= hi:
+                raise DeckError(f"{key}={v:g} is outside {lo:g} .. {hi:g}: {line}")
+            return v
+        known = {"thick", "ge", "c", "channel", "poly.rate", "time", "temp", "steps", "r110", "r111", "r311",
+                 "nonselective", "nopoly", material, words[1].lower(), *DONORS, *ACCEPTORS}
+        unknown = sorted(set(params) - known)
+        if unknown:
+            raise DeckError(f"epitaxy: unknown {', '.join(unknown)}: {line}")
+        thick = value("thick")
+        if not thick:
+            raise DeckError(f"epitaxy needs thick= (um): {line}")
+        grown = {s: value(s) for s in DONORS + ACCEPTORS if s in params}
+        x_ge, x_c = value("ge", 0.0, hi=1.0), value("c", 0.0, hi=1.0)
+        if (material == "sige") != (x_ge > 0) or (material == "sic") != (x_c > 0):
+            raise DeckError(f"epitaxy sige needs ge= and sic needs c= (mole fractions, > 0), silicon neither: {line}")
+        alloy = {"germanium": x_ge * SI_DENSITY, "carbon": x_c * SI_DENSITY}
+        grown.update({s: v for s, v in alloy.items() if v})
+        rates = {f: value(f"r{f}") for f in ("110", "111", "311") if f"r{f}" in params}
+        time_, temp = value("time", 0.0), value("temp")
+        if (time_ > 0) != (temp is not None):
+            raise DeckError(f"epitaxy: time= and temp= go together: {line}")
+        steps = int(value("steps", 4, lo=1, hi=8))
+        if rates and self.orient != 100:
+            raise DeckError(f"facet rates are for (100) wafers, not ({self.orient}): {line}")
+        try:
+            growths = [(material, CRYSTALS, GrowthShape(rates, str(params.get("channel", "110"))))]
+            solids = tuple({l.material for l in self.stack.layers} - set(CRYSTALS) - {GAS})
+            on = solids if params.get("nonselective") is True else () if params.get("nopoly") is True else ("poly",)
+            if set(on) & set(solids):
+                rate = value("poly.rate", 1.0, lo=1e-3)
+                growths.append(("poly", on, GrowthShape(speed=rate)))
+            front = Front(self.stack, thick, growths)
+        except ValueError as exc:
+            raise DeckError(f"{exc}: {line}") from None
+        uids = [frozenset([new_uid()]) for _ in growths]
+        both = frozenset().union(*uids)
+        for s in grown:
+            self.mesh.add_field(s)
+        t0 = time.time()
+        # each anneal at the mean thickness of its share of the growth, then the rest of the film. The
+        # shares grow with time: dopant escapes, or enters the film, mostly while the film is thin
+        ends = (np.arange(steps + 1) / steps) ** 2
+        shares, clocks = np.diff(ends), [1.0]
+        if time_:
+            clocks = [*(0.5 * (ends[1:] + ends[:-1])), 1.0]
+        for part, clock in enumerate(clocks):
+            stack, where = front.at(thick * clock, uids)
+            layers = [i for w in where.values() for i in w]
+            if not layers and clock == 1.0:
+                raise DeckError(f"epitaxy: no {material} grew (no exposed crystal in the window): {line}")
+            # the part of each cell that was there before keeps its profile; the new part is as grown
+            old = self.mesh.add_field("_grown")
+            old[np.isin(self.mesh.layer, [i for i, l in enumerate(self.stack.layers) if l.uids & both])] = 1.0
+            self.mesh = self.mesh.remapped(stack, fixed=both)
+            self.stack = stack
+            fresh = np.isin(self.mesh.layer, layers) * (1.0 - np.clip(self.mesh.fields.pop("_grown"), 0.0, 1.0))
+            for s, conc in grown.items():
+                sel = fresh if s not in alloy else fresh * np.isin(self.mesh.layer, where[material])
+                self.mesh.fields[s] += conc * sel
+            if time_ and part < steps:
+                Diffuser(self.mesh, self.models, log=self.log).anneal(lambda _t: temp + 273.0, 60.0 * time_ * shares[part])
+        for i in layers:                          # from here on every layer is its own
+            self.stack.layers[i].uids = frozenset([new_uid()])
+        area = np.diff(self.stack.xe)[:, None] * np.diff(self.stack.ze)[None, :]
+        got = {name: sum(float((self.stack.layers[i].T * area).sum()) for i in w) for name, w in where.items()}
+        gaps = any(l.material == GAS for l in self.stack.layers)
+        self.log(f"process3d: epitaxy {material} {1e3 * thick:g} nm: "
+                 + ", ".join(f"{v * 1e9:.4g} nm3 {n}" for n, v in got.items() if v > 0)
+                 + (", open gaps under overhangs" if gaps else "") + f", {time.time() - t0:.1f} s")
+
     def do_doping(self, params, words, line):
         """Analytic Gaussian doping of the semiconductors (an ideal junction, no implant tables):
 
@@ -380,6 +474,9 @@ class Process3D:
         elif params.get("isotropic") is True:
             if thick is None:
                 raise DeckError(f"isotropic etch needs thick=: {line}")
+            if any(l.material == GAS for l in stack.layers):
+                self.log("process3d: isotropic etch works on the open surface only, not inside the gaps "
+                         f"under overhangs: {line}")
             stack.etch_isotropic(material, thick, where)
         elif params.get("dry") is True:
             if thick is None:
@@ -503,6 +600,9 @@ DONORS = ("phosphorus", "arsenic", "antimony")
 ACCEPTORS = ("boron",)
 
 
+SI_DENSITY = 5.0e22        # atoms per cm^3: mole fractions are kept as germanium / carbon concentrations
+
+
 VIEW_BINS = np.concatenate([[0.0], 0.004 * 1.5 ** np.arange(40)])   # um below the column top
 
 
@@ -575,7 +675,7 @@ def mesh_from_state(state: dict) -> ColumnMesh:
     mesh._bg = line_spacing(mesh.background)
     for name in ("col", "y0", "y1", "layer", "start"):
         setattr(mesh, name, np.array(state[name]))
-    mesh.mat = np.array([l.material for l in stack.layers], dtype=object)[mesh.layer]
+    mesh.set_materials()
     mesh.fields = {k: np.array(v, float) for k, v in state["fields"].items()}
     mesh.n_unique = int(state["n_unique"])
     return mesh
@@ -584,6 +684,8 @@ def mesh_from_state(state: dict) -> ColumnMesh:
 def write_mesh_vtu(path, mesh: ColumnMesh):
     st = mesh.stack
     first, last, merged = view_cells(mesh)
+    solid = mesh.name[first] != GAS
+    first, last, merged = first[solid], last[solid], {k: v[solid] for k, v in merged.items()}
     ix, iz = np.divmod(mesh.col[first], st.shape[1])
     boxes = np.column_stack([st.xe[ix], st.xe[ix + 1], mesh.y0[first], mesh.y1[last],
                              st.ze[iz], st.ze[iz + 1]])
@@ -596,7 +698,7 @@ def write_mesh_vtu(path, mesh: ColumnMesh):
     fields["Nd[cm-3]"] = np.where(semi, nd, 0.0)
     fields["Na[cm-3]"] = np.where(semi, na, 0.0)
     fields["Net Doping"] = fields["Nd[cm-3]"] - fields["Na[cm-3]"]
-    write_hex_vtu(path, boxes, list(mat), point_fields=fields)
+    write_hex_vtu(path, boxes, list(mesh.name[first]), point_fields=fields)
 
 
 def main(argv=None):
