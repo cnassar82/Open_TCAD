@@ -13,6 +13,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Genius band-to-band tunneling:** `MODEL BBT=hurkx` multiplies the local rate by Hurkx's carrier factor, and `P.BTBT` sets the field exponent (2 by default). **HfO2** is a new insulator material (relative permittivity 22).
 - **Device physics options (`physics` card, Electrical view):** `quantum=on` (density gradient) and `bbt=off|local|hurkx`.
 - **3D process and device simulation (`process3d`):** `deposit hfo2` and `tungsten`, metal gates as Genius electrodes, analytic `doping` card, `mask … film=` grid lines for sidewall films, `maskgrid symmetric=`, and flat-level fin meshes (**3D mesh…** in the Electrical view). Implants below the lowest tabulated energy (boron below 10 keV) now scale with TRIM's energy dependence. Saving that form no longer drops the `half_z` and `top_cap` settings, and the Results table now counts the full device current for `half_z` meshes.
+- **Dual-Pearson implant table (`sup4gs.dual`, `suprem4/tools/extend_dual_table.py`):** rows outside the measured energies, scaled with TRIM, at every tilt: BF2 from 5 keV, B from 10 keV, P 10–750 keV, As up to 300 keV. Such implants were skipped before with an error in the log. Implants inside the old range are unchanged. The channeled tail of the new rows is an estimate.
 - **Tests:** `suprem4/tests/test_genius_quantum.py` checks the slab charge against Schrödinger–Poisson, HfO2 against oxide of equal capacitance, and both tunneling forms.
 
 ## [0.4.0] — 2026-12-20

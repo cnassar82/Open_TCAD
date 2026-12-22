@@ -132,6 +132,35 @@ comes from TRIM at normal incidence.
 
 - Above 10° tilt the lookup clamps to 10°.
 
+## Energies outside the measured data (2026-12-22)
+
+The sources stop at 15 keV (B, BF2, P), 80 keV (BF2) and 180 keV (P, As), and an implant outside
+the table is skipped with `ERROR: implant aborted` while the run goes on. The higher B, P and As
+energies added on 2026-12-07 cover some tilts only (P 6-10°, As 6-8°).
+
+`tools/extend_dual_table.py` adds rows below and above the measured energies at every tilt,
+rotation and dose, scaled from the nearest tabulated energy with TRIM (SRIM-2013, 5000 ions):
+
+| ion | added energies (keV) |
+|---|---|
+| B, BF2 | 5, 10 |
+| P | 5, 10, and 200, 250, 300, 500, 750 at the tilts that stopped at 180 |
+| As | 200, 250, 300 at the tilts that stopped at 180 |
+
+- **Main component:** the lengths take TRIM's ratio, skewness and kurtosis take TRIM's change.
+- **Channeled part:** the same length ratios, with the dose fraction of the edge row. TRIM's target
+  is amorphous, so this part is an estimate, not data.
+- **Accuracy** (`--check`, predicting the last measured energy from the one before it, rms): main
+  component 1-13 %, dose fraction 1-8 %, channeled part 5-24 % (B, BF2) and 16-55 % (P, As).
+- **Unchanged:** every implant the table accepted before gives the same moments (about 200 000
+  lookups through `imp_dual.c`).
+- **B, P and As below 10 keV** still abort in SUPREM-IV, although the table has rows there: the oxide
+  and the dechanneled fraction use `sup4gs.imp`, which starts at 10 keV for them. BF2 goes down to
+  5 keV.
+
+`build_dual_table.py` writes the measured rows only, without the 2026-12-07 rows. Run the extension
+after it; running it again replaces its own section.
+
 ## Tests (build/tmp/dual_test, build/tmp/dual_tasch)
 
 - ratio 1 is identical to a single Pearson;
