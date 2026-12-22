@@ -45,6 +45,9 @@ centre of column c to the rectangle of column n:
   Minkowski sum of the solid with a ball, sampled at column centres);
 - **isotropic etch** t of material m: gas front `F(c) = max_n H(n) + sqrt(t² − d²)`,
   removal limited to the contiguous top run of m (substeps give geodesic fronts);
+- **isotropic etch with `undercut`** (`undercut.py`): arrival times of the etchant from every open face of m,
+  carried through m alone with the epitaxy front's relaxation; removed where the time is within t. Exact for
+  straight faces, up to 5 % of t long on the diagonals. Space under what is left becomes a `gas` layer;
 - **dry (directional) etch** t, optionally through a mask: removes up to t of the top run of m;
 - **masked etch** (`etch MAT mask=NAME [invert]`): removes the top run of m in the openings;
 - **CMP** at a plane: clips every layer above it.

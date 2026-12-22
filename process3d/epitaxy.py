@@ -479,8 +479,8 @@ class Front:
         return out
 
 
-def fill_gaps(stack: Stack, material: str):
-    """Fill the gaps the ambient reaches (in place); a sealed void stays."""
+def open_gaps(stack: Stack) -> dict:
+    """{index of a gas layer: bool (nx, nz), where the ambient reaches it}. A sealed void is not reached."""
     nx, nz = stack.shape
     surf = stack.surface()
     y_if = stack.interfaces()
@@ -505,11 +505,29 @@ def fill_gaps(stack: Stack, material: str):
                 for q in gaps:
                     hit |= touches(np.where(reached[q], y_if[q + 1], np.inf), np.where(reached[q], y_if[q], -np.inf),
                                    k, axis, step)
+            for q in gaps:                                # one gap on top of the other
+                if q != k:
+                    meet = np.minimum(np.abs(y_if[q] - y_if[k + 1]), np.abs(y_if[q + 1] - y_if[k]))
+                    hit |= reached[q] & (stack.layers[q].T > EPS) & (meet < EPS)
             hit &= stack.layers[k].T > EPS
             news |= bool((hit & ~reached[k]).any())
             reached[k] = hit
         if not news:
-            break
+            return reached
+
+
+def gap_height(stack: Stack) -> float:
+    """The tallest gap; gas layers on top of each other are one."""
+    best, run = 0.0, np.zeros(stack.shape)
+    for l in stack.layers:
+        run = np.where(l.T > EPS, run + l.T if l.material == GAS else 0.0, run)
+        best = max(best, float(run.max()))
+    return best
+
+
+def fill_gaps(stack: Stack, material: str):
+    """Fill the gaps the ambient reaches (in place); a sealed void stays."""
+    reached = open_gaps(stack)
     layers = []
     for k, layer in enumerate(stack.layers):
         if k in reached:

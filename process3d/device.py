@@ -208,7 +208,9 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
 
 
 def _profiles(state, names=DONORS + ACCEPTORS):
-    """Per column: dict material -> (yc, {species: values}) of its cells (top first)."""
+    """Per column: dict material -> (y, y top, y bottom, {species: values}) of its cells (top first). Where
+    the material is interrupted (a sheet above a sheet, epi over an oxide) each side keeps its own values up to
+    the middle of the gap: nothing is interpolated from one body to the other."""
     col, y0, y1, layer = state["col"], state["y0"], state["y1"], state["layer"]
     mats = np.array([like(m) for m in state["layer_material"]], dtype=object)[layer]
     start = state["start"]
@@ -221,8 +223,14 @@ def _profiles(state, names=DONORS + ACCEPTORS):
         for m in SEMI:
             sel = np.nonzero(mats[a:b] == m)[0] + a
             if sel.size:
-                d[m] = (0.5 * (y0[sel] + y1[sel]), y0[sel].min(), y1[sel].max(),
-                        {s: fields[s][sel] for s in species})
+                yc, take = 0.5 * (y0[sel] + y1[sel]), np.arange(sel.size)
+                o = np.argsort(yc)
+                g = np.nonzero(y0[sel[o[1:]]] - y1[sel[o[:-1]]] > 1e-7)[0]
+                if g.size:
+                    mid = 0.5 * (y1[sel[o[g]]] + y0[sel[o[g + 1]]])
+                    yc = np.concatenate([yc, mid - 2e-8, mid + 2e-8])
+                    take = np.concatenate([take, o[g], o[g + 1]])
+                d[m] = (yc, y0[sel].min(), y1[sel].max(), {s: fields[s][sel][take] for s in species})
         out.append(d)
     return out, species
 
@@ -264,7 +272,7 @@ def _check_mirror(state, T, xc, zc_all, nz_all, ix_sel, iz_low, z_sym, tol_dex=0
         o = np.argsort(yc)[:3]
         d = sum((v[s][o] for s in species if s in DONORS), np.zeros(len(o)))
         a = sum((v[s][o] for s in species if s in ACCEPTORS), np.zeros(len(o)))
-        return np.log10(np.array([np.mean(d), np.mean(a)]) + 1.0)
+        return np.log10(np.array([np.mean(d), np.mean(a)]) + 1e13)      # below that: rounding, no doping
 
     worst_d, worst_t, where_d, where_t = 0.0, 0.0, None, None
     for k in iz_low:

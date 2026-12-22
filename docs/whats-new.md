@@ -20,6 +20,7 @@
 
 - **2.5D extrusion & joined cuts *(experimental)*:** Extrude a 2D channel cut into a 3D `PRISM6` / `TIF3D` Genius mesh — uniformly across `width_um`, or shaped across the width by orthogonal 2D width cuts (capturing LOCOS bird's beak, active-edge doping falloff, channel stop, and poly over field oxide) in minutes instead of hours. Configure mesh options via **2.5D mesh…** in the Electrical view.
 - **Full 3D window simulation (`process3d`, *experimental*):** Simulate a rectangular GDS layout window directly in 3D using the same process deck, with per-cell `.vtu`/state caching, exact restarts at splits, 3D device meshing for Genius, GDS-label contacts, and a **3D mesh…** form.
+- **Epitaxy, sideways etching and stress in 3D *(experimental)*:** grow faceted, doped silicon, SiGe or Si:C; recess or release a buried layer; solve the lattice-misfit stress and pass it to Genius. Enough for FinFETs and gate-all-around nanosheets, with a worked example in [3D Devices](process-3d.md).
 - **Structure Viewer updates:** GPU WebGL2 3D/2.5D viewer with live cutaway sliders and 2D slices; separate **Net doping** (all dopant, showing implants immediately) and **Net active doping** fields.
 
 ---

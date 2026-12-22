@@ -1633,10 +1633,11 @@ def test_gui_gap_fixes_device_and_wizards():
         == "epitaxy sige thick=0.01 ge=0.75 boron=2e20 r111=0.5"
     assert film("epitaxy", {"thick": "2", "time": "20", "temp": "1050"}) == "epitaxy silicon thick=2 time=20 temp=1050"
     assert film("stress", {}) == "stress channel=110"
+    assert film("undercut", {"material": "sige", "thick": "0.005"}) == "etch sige isotropic thick=0.005 undercut"
     assert film("stress", {"relax": "0.3"}) == "stress channel=110 relax=0.3"
     assert film("stress", {"channel": "100", "material": "nitride", "value": "-1.5"}) == "stress channel=100 nitride=-1.5e+09"
     for mode, bad in (("epitaxy", {}), ("epitaxy", {"material": "sige", "thick": "0.01"}), ("epitaxy", {"thick": "1", "fraction": "0.2"}),
-                      ("epitaxy", {"thick": "1", "dopant": "boron"}), ("stress", {"material": "nitride"}), ("stress", {"relax": "2"})):
+                      ("epitaxy", {"thick": "1", "dopant": "boron"}), ("stress", {"material": "nitride"}), ("stress", {"relax": "2"}), ("undercut", {"thick": "0"})):
         try:
             film(mode, bad)
         except ValueError:

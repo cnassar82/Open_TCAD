@@ -441,10 +441,18 @@ def mask_grid_command(mode: str, values: dict) -> str:
 FILM_3D_MODES = {
     "epitaxy": "Epitaxy: crystal on exposed silicon (epitaxy ...)",
     "stress": "Mechanical stress of the wafer (stress ...)",
+    "undercut": "Sideways etch: recess or release a layer (etch ... undercut)",
 }
 
 
 def film_3d_fields(mode: str) -> list[dict]:
+    if mode == "undercut":
+        return [
+            field("material", "Material to etch", "Only this material is removed.", default="sige",
+                  choices=("sige", "silicon", "oxide", "nitride", "poly", "teos", "psg", "sicn", "photoresist")),
+            field("thick", "Etch depth (µm)", "From every exposed face: up, down and sideways, under masks and in gaps. "
+                  "More than half the width sets a layer's neighbours free.", default="0.005"),
+        ]
     if mode == "stress":
         return [
             field("channel", "Crystal direction of X", "On a (100) wafer; the usual channel is <110>.", choices=("110", "100"), default="110"),
@@ -467,6 +475,9 @@ def film_3d_fields(mode: str) -> list[dict]:
 
 def film_3d_command(mode: str, values: dict) -> str:
     get = lambda name: str(values.get(name) or "").strip()
+    if mode == "undercut":
+        number("Etch depth", get("thick"), positive=True)
+        return f"etch {get('material') or 'sige'} isotropic thick={get('thick')} undercut"
     if mode == "stress":
         if bool(get("material")) != bool(get("value")):
             raise ValueError("Give both the film and its stress, or neither.")

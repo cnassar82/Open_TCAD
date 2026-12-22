@@ -47,7 +47,7 @@ Genius solves a 1 µm wide slice: currents are per µm of width. Reports and the
 
 ### Stress
 
-A 3D wafer whose deck has a `stress` card ([Mask decks](mask-decks.md)) takes its stress to Genius with the mesh; nothing needs switching on. In silicon it does two things:
+A 3D wafer whose deck has a `stress` card ([3D Devices](process-3d.md#stress)) takes its stress to Genius with the mesh; nothing needs switching on. In silicon it does two things:
 
 - **Bands:** deformation potentials for the three conduction valley pairs and the two valence bands (Bir and Pikus). The device then turns on at a slightly lower gate voltage.
 - **Mobility:** first-order piezoresistance, $\mu = \mu_0 (1 + t)$ with $t = -\pi : \sigma$ along the current, on the low-field mobility of the Lombardi and IALM models. The coefficients are Smith's for lightly doped silicon (`PI11N`, `PI12N`, `PI44N`, `PI11P`, `PI12P`, `PI44P`, in 1/Pa).

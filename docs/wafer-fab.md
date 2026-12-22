@@ -153,6 +153,8 @@ A device that is a **window** runs the same deck in 3D with process3d: the same 
 
 **Fins and metal gates.** Thin fins need a mesh that keeps the vertical walls exact. In **3D mesh…**, set **Levels follow the surface** to *no*, name the fin mask in **Active silicon mask**, and use about 0.5 nm for **Spacing at the silicon surface**. `"half_z": true` in `devices.json` simulates half of a symmetric fin, and the Results table still gives the current of the whole device. A tungsten gate becomes a metal electrode with the `WorkFunction=` of its `CONTACT` card.
 
+For the 3D-only cards, a worked nanosheet and mesh settings, see [3D Devices](process-3d.md).
+
 ## 2.5D wafers (experimental)
 
 !!! warning "Experimental"

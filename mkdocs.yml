@@ -35,6 +35,7 @@ nav:
   - Calibration Parameters: calibration-parameters.md
   - Meshing Strategy & Best Practices: meshing.md
   - Mask-Driven Decks: mask-decks.md
+  - 3D Devices (process3d): process-3d.md
   - Device Simulation: device-simulation.md
   - Example Flows: examples.md
   - GUI Walkthrough (UCB161 NMOS): ucb161-gui-walkthrough.md

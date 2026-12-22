@@ -29,6 +29,7 @@ from .grid import graded_lines, line_spacing
 from .stress import FIELDS, balance
 from .epitaxy import Front, GrowthShape
 from .stack import _UID, CRYSTALS, GAS, MATERIALS, Layer, Stack, material_name, new_uid
+from .undercut import etch_undercut
 
 maskdeck = mk.maskdeck
 IMPURITIES = {"boron", "phosphorus", "arsenic", "antimony", "bf2", "indium", "germanium",
@@ -496,6 +497,19 @@ class Process3D:
                             f"meaning with it: {line}")
         where = self._openings(params, line) if "mask" in params else None
         thick = float(params["thick"]) if "thick" in params else None
+        if params.get("undercut") is True:
+            # etch sige isotropic thick=0.005 undercut: from every face the ambient touches, sideways too
+            if params.get("isotropic") is not True or material is None or thick is None or "mask" in params:
+                raise DeckError(f"undercut goes with `etch <material> isotropic thick=`, without mask=: {line}")
+            try:
+                new, cut = etch_undercut(stack, material, thick)
+            except ValueError as exc:
+                raise DeckError(f"{exc}: {line}") from None
+            if not cut:
+                self.log(f"process3d: nothing to etch, no {material} is exposed: {line}")
+            self.mesh = self.mesh.remapped(new, fixed=cut)
+            self.stack = new
+            return
         self._geometry(lambda st: self._etch(st, material, where, thick, params, line))
 
     def _etch(self, stack, material, where, thick, params, line):
@@ -522,7 +536,7 @@ class Process3D:
                 raise DeckError(f"isotropic etch needs thick=: {line}")
             if any(l.material == GAS for l in stack.layers):
                 self.log("process3d: isotropic etch works on the open surface only, not inside the gaps "
-                         f"under overhangs: {line}")
+                         f"under overhangs (add `undercut` for that): {line}")
             stack.etch_isotropic(material, thick, where)
         elif params.get("dry") is True:
             if thick is None:

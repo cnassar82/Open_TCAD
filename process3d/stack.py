@@ -183,8 +183,8 @@ class Stack:
         if thick <= 0:
             return
         if any(layer.material == GAS for layer in self.layers):
-            from .epitaxy import deposit_conformal, fill_gaps    # the film also coats the gaps under overhangs
-            if thick < max(layer.T.max() for layer in self.layers if layer.material == GAS):
+            from .epitaxy import deposit_conformal, fill_gaps, gap_height    # the film also coats the gaps under overhangs
+            if thick < gap_height(self):
                 self.layers = deposit_conformal(self, material_name(material), float(thick)).layers
                 return
             fill_gaps(self, material_name(material))             # thicker than every gap: they are full

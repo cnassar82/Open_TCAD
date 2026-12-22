@@ -440,3 +440,32 @@ def test_top_cap_without_active_or_follow():
     Y = dev.node_y()
     top = Y[0, np.argmax((dev.material != "")[0, :, 0]), 0]
     assert abs((3.0 - 2.75) - top - 0.1) < 1e-6, top
+
+
+def test_doping_is_not_interpolated_across_a_gap():
+    """Silicon at 2e21 over oxide over silicon at 1e15: each side keeps its own doping up to its surface."""
+    y = np.arange(0.0, 0.05, 0.001)
+    silicon = (y < 0.0199) | (y > 0.0299)
+    cell = np.nonzero(silicon)[0]
+    state = dict(col=np.zeros(cell.size, int), y0=y[cell], y1=y[cell] + 0.001, start=np.array([0, cell.size]),
+                 layer=(y[cell] < 0.025).astype(int), layer_material=["silicon", "silicon"],
+                 fields={"phosphorus": np.where(y[cell] < 0.025, 2e21, 1e15)})
+    prof = dv._profiles(state)[0][0]["silicon"]
+    v = dv._sample(prof, np.array([0.0195, 0.02, 0.024, 0.026, 0.03, 0.0305]), 0.005)["phosphorus"]
+    assert np.allclose(v, [2e21] * 3 + [1e15] * 3)
+
+
+def test_half_z_ignores_rounding_dust():
+    """1e8 cm^-3 of boron on one side only is no asymmetry; 1e16 is."""
+    import pytest
+    for boron in (1e8, 1e16):
+        n = {"phosphorus": 2e20, "boron": 0.0}
+        cols = [[("silicon", 2.85, {**n, "boron": boron} if k == 3 else n), ("oxide", 0.01, {})] for k in range(4)]
+        state, lay = _state_from_columns(cols, ze=(0.0, 1.0, 2.0, 3.0, 4.0))
+        lay.polygons = {"ACTIVE": [np.array([[0, 0], [1, 0], [1, 4], [0, 4]], float)]}
+        spec = dv.DeviceSpec(depth=0.5, h_bulk=0.05, half_z=True)
+        if boron > 1e13:
+            with pytest.raises(ValueError, match="not mirror symmetric"):
+                dv.build(state, lay, spec, log=lambda *a: None)
+        else:
+            dv.build(state, lay, spec, log=lambda *a: None)

@@ -27,7 +27,9 @@ body > section:first-of-type h1 { page-break-before: auto; }
 h2 { font-size: 14pt; color: #2b6cb0; margin-top: 16pt; page-break-after: avoid; }
 h3 { font-size: 11.5pt; color: #2d3748; page-break-after: avoid; }
 code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #edf2f7; padding: 1px 3px; border-radius: 3px; }
-pre { background: #f7fafc; border: 1px solid #cbd5e0; padding: 8pt 10pt; border-radius: 4px; overflow-x: auto; font-size: 8.2pt; page-break-inside: avoid; }
+img { max-width: 100%; max-height: 210mm; }
+blockquote { border-left: 3px solid #dd6b20; background: #fffaf0; margin: 8pt 0; padding: 4pt 10pt; }
+pre { background: #f7fafc; border: 1px solid #cbd5e0; padding: 8pt 10pt; border-radius: 4px; white-space: pre-wrap; font-size: 8.2pt; page-break-inside: avoid; }
 pre code { background: none; padding: 0; }
 table { border-collapse: collapse; width: 100%; margin: 10pt 0; font-size: 8.8pt; }
 th, td { border: 1px solid #cbd5e0; padding: 4pt 6pt; text-align: left; vertical-align: top; }
@@ -55,6 +57,21 @@ def nav_pages() -> list[tuple[str, Path]]:
     return pages
 
 
+def admonitions(text: str) -> str:
+    """`!!! warning "Title"` with its indented body (a MkDocs extension) as a quote with a bold title."""
+    def quote(m):
+        title = m.group(2) or m.group(1).capitalize()
+        body = re.sub(r"(?m)^(?: {4}|\t)", "", m.group(3)).strip().splitlines()
+        return "\n".join([f"> **{title}**", ">", *(f"> {line}" for line in body)]) + "\n\n"
+    return re.sub(r'(?m)^!!! (\w+)(?: "([^"]*)")?[ \t]*\n((?:(?: {4}|\t).*\n?|[ \t]*\n)+)', quote, text)
+
+
+def version() -> str:
+    """The newest release named in What's New."""
+    m = re.search(r"(?m)^## Open TCAD v(\S+)", (DOCS / "whats-new.md").read_text(encoding="utf-8"))
+    return m.group(1) if m else ""
+
+
 def main() -> int:
     try:
         import mistune
@@ -73,16 +90,18 @@ def main() -> int:
         if not path.is_file():
             print(f"ERROR: missing manual chapter {path}", file=sys.stderr)
             return 1
-        body = md(path.read_text(encoding="utf-8"))
+        body = md(admonitions(path.read_text(encoding="utf-8")))
+        # the HTML is printed from a temporary folder: images by their full address
+        body = re.sub(r'(<img src=")(?!\w+:)([^"]+)', lambda m: m.group(1) + (path.parent / m.group(2)).resolve().as_uri(), body)
         sections.append(f'<section data-chapter="{title}">\n{body}\n</section>')
 
     html = (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        "<title>Open TCAD Manual (v0.15.0)</title>"
+        f"<title>Open TCAD Manual (v{version()})</title>"
         f"<style>{PRINT_CSS}</style></head><body>"
         "<div class='cover'><h1>Open TCAD User Manual</h1>"
-        "<p>Version 0.15.0 — Desktop Semiconductor Process &amp; Device Simulation Suite "
-        "(Open TCAD Workbench, SUPREM-IV, Genius)</p></div>"
+        f"<p>Version {version()} — Semiconductor Process &amp; Device Simulation Suite "
+        "(Wafer Fab, SUPREM-IV, Genius)</p></div>"
         + "\n".join(sections)
         + "</body></html>"
     )
