@@ -23,6 +23,7 @@ export class Structure2DPane extends Pane {
     this.cache = new Map();
     this.vecCache = new Map();
     this.profiles = [];        // linked profile panes (their lines are drawn here)
+    this.thicknesses = [];     // linked material-thickness panes (follow vertical 1D cut)
     this.thicknessRange = null;
     this.view = new View2D(this.body, {
       onHover: (p) => this._hover(p),
@@ -230,7 +231,13 @@ export class Structure2DPane extends Pane {
       this.openProfile(d);
     } else if (kind === "xrange") {
       const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1);
-      this.openThickness(x0, x1, x1 - x0 < 1e-9 ? 1 : 11);
+      const span = this.view.view ? (this.view.view.x1 - this.view.view.x0) : 1;
+      if (x1 - x0 < 0.01 * Math.abs(span)) {
+        const xm = (x0 + x1) / 2;
+        this.openThickness(xm, xm, 1);
+      } else {
+        this.openThickness(x0, x1, 11);
+      }
     }
   }
 
@@ -257,8 +264,10 @@ export class Structure2DPane extends Pane {
 
   openThickness(x0, x1, samples) {
     this.thicknessRange = { x0, x1 };
-    this.ws.create("thickness", { doc: this.doc, x0, x1, samples, source: this });
+    const pane = this.ws.create("thickness", { doc: this.doc, x0, x1, samples, source: this });
+    this.thicknesses.push(pane);
     this.apply();
+    return pane;
   }
 
   // Re-cut the 3D structure. Cuts asked for while one is on its way: only the latest is shown; the
@@ -413,17 +422,32 @@ export class Structure2DPane extends Pane {
         (a) => { c.axis = a; const r = a === "v" ? b[0] : b[1]; c.value = (r[0] + r[1]) / 2; c.show = true; this.apply(); this.refreshInspector(); })),
       row("Position", slider(rng[0], rng[1], c.value, { onInput: (v) => { c.value = v; c.show = true; showT.set(true); this.apply(); this._follow1(); } })),
       row("", showT, toggle("open cuts follow", c.follow, (v) => { c.follow = v; })),
-      buttons(button("Open 1D cut", () => this.openProfile(this._cut1Line(), true), { primary: true })),
-      note(`A cut opens as a profile pane (doping, carriers, any field; log or linear; material bands; CSV). Tools │ ─ ╱ also cut with a click or a drag.`),
+      buttons(
+        button("Open 1D cut", () => this.openProfile(this._cut1Line(), true), { primary: true }),
+        c.axis === "v" ? button("Layer thicknesses", () => this.openThickness(c.value, c.value, 1), {
+          title: "Extract material thicknesses along this vertical cut line" }) : null),
+      note(`A cut opens as a profile pane (doping, carriers, any field; log or linear; material bands; CSV) or layer thicknesses along the same vertical line. Tools │ ─ ╱ also cut with a click or a drag.`),
     ]);
   }
 
-  // open 1D cuts of the same orientation move with the slider (as 2D cuts follow the 3D plane)
+  // open 1D cuts and thickness panes of the same orientation move with the slider (as 2D cuts follow the 3D plane)
   _follow1 = debounce(() => {
     const c = this._cut1();
     if (!c.follow) return;
     for (const p of this.profiles.filter((q) => this.ws.panes.includes(q))) {
       if (p._axis && p._axis() === c.axis) { p.line = this._cut1Line(); p.fetch({ keepInspector: true }); p._syncStrip && p._syncStrip(); }
+    }
+    if (c.axis === "v") {
+      this.thicknesses = this.thicknesses.filter((q) => this.ws.panes.includes(q));
+      for (const t of this.thicknesses) {
+        const half = Math.abs(t.x1 - t.x0) / 2;
+        t.x0 = c.value - half;
+        t.x1 = c.value + half;
+        this.thicknessRange = { x0: t.x0, x1: t.x1 };
+        t.fetch();
+        t._syncStrip && t._syncStrip();
+      }
+      if (this.thicknesses.length) this.apply();
     }
   }, 60);
 

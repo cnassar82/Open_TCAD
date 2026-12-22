@@ -699,7 +699,7 @@ function renderResults() {
 
 // ---- the docked Viewer: an embedded Viewer page (?embed=1) that takes commands by postMessage
 const dock = {
-  frame: null, ready: false, queue: [], last: null,
+  frame: null, ready: false, queue: [], last: null, items: [],
   show(on = true) {
     $("dock").hidden = !on;
     $("dock-toggle").classList.toggle("on", on);
@@ -716,14 +716,42 @@ const dock = {
     if (this.ready) this.frame.contentWindow.postMessage(m, location.origin);
     else this.queue.push(m);
   },
-  // show files, or a comparison, in the dock (replacing what it showed)
-  open(paths, title) {
-    this.last = { type: "open", paths };
+  _refreshTitle(fallback) {
+    if (this.items.length > 1) {
+      $("dock-title").textContent = `${this.items.length} open: ` + this.items.map((it) => it.label || basename(it.path)).join("  |  ");
+    } else if (this.items.length === 1) {
+      $("dock-title").textContent = this.items[0].label || fallback || basename(this.items[0].path);
+    } else {
+      $("dock-title").textContent = fallback || "Viewer";
+    }
+  },
+  // show labeled items [{path, label?, color?}] in the dock (append by default so multiple structures stay side-by-side)
+  openItems(items, title, { replace = false, overlayCurves = false } = {}) {
+    const norm = items.map((it) => (typeof it === "string" ? { path: it } : { ...it })).filter((it) => it.path);
+    if (!norm.length) return;
+    if (replace || this.last?.type === "compare") this.items = [];
+    for (const it of norm) {
+      const existing = this.items.find((x) => x.path === it.path);
+      if (existing) {
+        if (it.label) existing.label = it.label;
+        if (it.color) existing.color = it.color;
+      } else {
+        if (!it.color) it.color = SERIES[this.items.length % SERIES.length];
+        this.items.push(it);
+      }
+    }
+    const overlay = overlayCurves || (this.last?.type === "open" && !!this.last.overlayCurves);
+    this.last = { type: "open", items: this.items.map((x) => ({ ...x })), paths: this.items.map((x) => x.path), overlayCurves: overlay };
     this.show(true);
-    this.post({ type: "open", paths, replace: true });
-    $("dock-title").textContent = title || paths.map(basename).join(", ");
+    this.post({ type: "open", items: norm, replace: replace || false, overlayCurves });
+    this._refreshTitle(title);
+  },
+  // show files (e.g. curves or .vtu) in the dock (replacing what it showed)
+  open(paths, title) {
+    this.openItems(paths.map((p) => ({ path: p, label: title && paths.length === 1 ? title : undefined })), title, { replace: true });
   },
   compare(items, title) {
+    this.items = [];
     this.last = { type: "compare", items };
     this.show(true);
     this.post({ type: "compare", items, replace: true });
@@ -732,9 +760,19 @@ const dock = {
   tabUrl() {
     if (!this.last) return "/";
     if (this.last.type === "compare") return "/?compare=" + encodeURIComponent(JSON.stringify({ items: this.last.items }));
-    return viewerLink(this.last.paths);
+    if (this.last.items?.length) return viewerItemsLink(this.last.items, this.last.overlayCurves);
+    return viewerLink(this.last.paths || []);
   },
 };
+window.addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "pane-closed") return;
+  dock.items = dock.items.filter((it) => it.path !== e.data.path);
+  if (dock.last?.type === "open") {
+    dock.last.items = dock.items.map((x) => ({ ...x }));
+    dock.last.paths = dock.items.map((x) => x.path);
+  }
+  dock._refreshTitle();
+});
 themeToDock = (t) => { if (dock.frame) dock.post({ type: "theme", theme: t }); };
 $("dock-toggle").addEventListener("click", () => dock.show($("dock").hidden));
 $("dock-close").addEventListener("click", () => dock.show(false));
@@ -780,9 +818,41 @@ function compareLabels(nodes) {
   const differ = keys.filter((k) => new Set(nodes.map((n) => n.common[k])).size > 1);
   return nodes.map((n) => {
     const parts = differ.filter((k) => n.common[k] !== undefined)
-      .map((k) => (k.startsWith("cell:") ? `${k.slice(5)} ${n.common[k]}` : `${k}=${n.common[k]}`));
-    return `W${n.label}` + (parts.length ? " " + parts.join(" ") : "");
+      .map((k) => (k.startsWith("cell:") ? `${k.slice(5)}=${n.common[k]}` : `${k}=${n.common[k]}`));
+    return `W${n.label}` + (parts.length ? ` (${parts.join(", ")})` : "");
   });
+}
+
+// a self-contained label for one node: wafer number, DOE choices, and cell step
+function nodeStructureLabel(n, cell, suffix = "") {
+  const parts = Object.entries(n.common || {})
+    .filter(([k, v]) => k !== "device" && v !== undefined && v !== null)
+    .map(([k, v]) => (k.startsWith("cell:") ? `${k.slice(5)}=${v}` : `${k}=${v}`));
+  const tag = `W${n.label}` + (parts.length ? ` (${parts.join(", ")})` : "");
+  return `${tag} · ${cell.index + 1}. ${cell.title}` + (suffix ? ` ${suffix}` : "");
+}
+
+function nodeColor(n) {
+  const idx = Number.parseInt(String(n.label).split(/[–,-]/)[0], 10);
+  return SERIES[(Number.isFinite(idx) && idx > 0 ? idx - 1 : 0) % SERIES.length];
+}
+
+async function showNodes(nodes) {
+  const infos = await Promise.all(nodes.map((n) => api.post("fab/node", { path: state.path, key: n.key }).catch(() => null)));
+  const ok = nodes.map((n, i) => ({ n, path: infos[i]?.checkpoint })).filter((x) => x.path);
+  const missing = nodes.length - ok.length;
+  if (!ok.length) {
+    toast("None of the picked wafers have run yet.", "error", 6000);
+    return;
+  }
+  const labels = ok.length > 1 ? compareLabels(ok.map((x) => x.n)) : [null];
+  const items = ok.map((x, i) => {
+    const cell = rowCell(state.tree, x.n.row);
+    const lbl = ok.length > 1 ? `${labels[i]} · ${cell.index + 1}. ${cell.title}` : nodeStructureLabel(x.n, cell);
+    return { path: x.path, label: lbl, color: SERIES[i % SERIES.length] };
+  });
+  dock.openItems(items, null, { replace: true });
+  if (missing) toast(`${missing} picked wafer${missing === 1 ? " has" : "s have"} not run yet and were left out.`, "info", 5000);
 }
 
 async function compareNodes(nodes) {
@@ -795,7 +865,7 @@ async function compareNodes(nodes) {
   }
   const labels = compareLabels(ok.map((x) => x.n));
   const cell = rowCell(state.tree, ok[0].n.row);
-  dock.compare(ok.map((x, i) => ({ path: x.path, label: labels[i] })),
+  dock.compare(ok.map((x, i) => ({ path: x.path, label: labels[i], color: SERIES[i % SERIES.length] })),
     `${ok.length} wafers after ${cell.index + 1}. ${cell.title}` + (missing ? ` (${missing} not run yet, left out)` : ""));
 }
 
@@ -812,12 +882,17 @@ function compareSection(n) {
     buttons(
       button(state.marked.has(n.id) ? "Unpick this node" : "Pick this node", () => { toggleMark(n.id); renderInspector(); },
         { title: "Or Ctrl+click nodes in the wafer flow" }),
-      marked.length >= 2 ? button(`Compare ${marked.length}`, () => compareNodes(marked), { primary: true,
+      marked.length >= 2 ? button(`Show ${marked.length} structures`, () => showNodes(marked), { primary: true,
+        title: "Open all picked structures side-by-side in the docked Viewer" }) : null,
+      marked.length >= 2 ? button(`Compare ${marked.length} (1D cut)`, () => compareNodes(marked), {
         title: "Cut every picked structure along the same line in the docked Viewer" }) : null,
       marked.length ? button("Clear", () => { state.marked.clear(); treeView.marked = state.marked; treeView.draw(); renderInspector(); }) : null),
-    sameRow.length > 1 ? buttons(button(`Compare all ${sameRow.length} at this cell`, () => compareNodes(sameRow),
-      { title: "Every node of this row of the wafer flow" })) : null,
-    note("Ctrl+click nodes to pick them. The docked Viewer cuts each picked structure along the same line, one colour per wafer."),
+    sameRow.length > 1 ? buttons(
+      button(`Show all ${sameRow.length} structures`, () => showNodes(sameRow),
+        { title: "Open every wafer at this cell side-by-side in the docked Viewer" }),
+      button(`Compare all ${sameRow.length} (1D cut)`, () => compareNodes(sameRow),
+        { title: "Cut every wafer at this cell along the same line" })) : null,
+    note("Ctrl+click nodes to pick them. Show structures opens them side-by-side with colour-coded headers; Compare cuts them along the same line."),
   ]);
 }
 
@@ -938,6 +1013,7 @@ async function loadNodeInfo() {
 const rowCell = (t, row) => (row < t.flow.cells.length ? t.flow.cells[row] : row === t.assembly?.index ? t.assembly : t.electrical);
 
 const viewerLink = (paths) => "/?" + paths.map((p) => "open=" + encodeURIComponent(p)).join("&");
+const viewerItemsLink = (items, overlay = false) => "/?items=" + encodeURIComponent(JSON.stringify(items)) + (overlay ? "&overlay=1" : "");
 const VIEWABLE = /\.(str|vtu|tif3d|dat|csv|tsv)$/i;
 
 function nodePanel() {
@@ -977,17 +1053,29 @@ function nodePanel() {
 const TEST_KEYS = [["VT_V", "VT", "V", 1], ["VT_lin_V", "VT lin", "V", 1], ["Idlin_A", "Idlin", "µA/µm", 1e6],
   ["Ion_A", "Ion", "µA/µm", 1e6], ["Ioff_A", "Ioff", "pA/µm", 1e12], ["gm_max_S", "gm max", "µS/µm", 1e6],
   ["SS_mV_dec", "SS", "mV/dec", 1], ["DIBL_mV_V", "DIBL", "mV/V", 1], ["BVDSS_V", "BVDSS", "V", 1]];
-function testResult(test) {
+function nodeShortTag(n) {
+  const parts = Object.entries(n.common || {})
+    .filter(([k, v]) => k !== "device" && v !== undefined && v !== null)
+    .map(([k, v]) => (k.startsWith("cell:") ? `${k.slice(5)}=${v}` : `${k}=${v}`));
+  return `W${n.label}` + (parts.length ? ` (${parts.join(", ")})` : "");
+}
+
+function testResult(test, n) {
   const r = test.result || {};
   const pairs = TEST_KEYS.filter(([k]) => typeof r[k] === "number").map(([k, label, unit, scale]) => [label, `${fmt(r[k] * scale, 4)} ${unit}`]);
   const actions = [];
+  const tag = n ? nodeShortTag(n) : "";
   if (test.report_path) {
-    actions.push(button("Curves", () => dock.open([test.report_path], `${test.prefix} curves`), { small: true, title: test.report_path }));
+    const lbl = tag ? `${tag} · ${test.prefix}` : `${test.prefix} curves`;
+    actions.push(button("Curves", () => dock.openItems([{ path: test.report_path, label: lbl }], lbl, { replace: false, overlayCurves: true }),
+      { small: true, title: "Open or overlay on the active I-V plot: " + test.report_path }));
   }
   if (test.vtu) {
+    const lbl = tag ? `${tag} · ${test.prefix} (${basename(test.vtu)})` : `${test.prefix} (${basename(test.vtu)})`;
+    const item = { path: test.vtu, label: lbl, color: n ? nodeColor(n) : undefined };
     actions.push(
-      button("View .vtu", () => dock.open([test.vtu], `${test.prefix} (${basename(test.vtu)})`), { small: true, title: test.vtu }),
-      h("a", { class: "icon-link", href: viewerLink([test.vtu]), target: "_blank", title: "Open .vtu in a Viewer tab" }, "↗"));
+      button("View .vtu", () => dock.openItems([item], lbl, { replace: false }), { small: true, title: "Open alongside any open structures: " + test.vtu }),
+      h("a", { class: "icon-link", href: viewerItemsLink([item]), target: "_blank", title: "Open .vtu in a Viewer tab" }, "↗"));
   }
   return h("div", { class: "test-result" },
     h("div", {}, h("b", {}, test.prefix), ` · ${test.kind || ""} · `, h("span", { class: "status-" + (test.status === "Completed" ? "ok" : "error") }, test.status || "")),
@@ -1008,27 +1096,41 @@ function resultSection(n) {
         const old = await api.post("fab/node", { path: state.path, key: n.previous });
         if (!old.checkpoint) throw new Error("The earlier result is no longer in the cache.");
         const cell = rowCell(state.tree, n.row);
-        dock.open([old.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title} (before the change)`);
+        const label = nodeStructureLabel(n, cell, "(before change)");
+        dock.openItems([{ path: old.checkpoint, label, color: nodeColor(n) }], label, { replace: false });
       } catch (e) { toast(e.message, "error"); }
-    }, { title: "The structure this node had when it last ran" })));
+    }, { title: "The structure this node had when it last ran (opens alongside any open structures)" })));
   }
   if (info?.error) parts.push(h("div", { class: "problems" }, info.error));
-  if (info?.tests?.length) parts.push(...info.tests.map(testResult));
+  if (info?.tests?.length) parts.push(...info.tests.map((t) => testResult(t, n)));
   if (info?.checkpoint) {
     const cell = rowCell(state.tree, n.row);
+    const label = nodeStructureLabel(n, cell);
+    const item = { path: info.checkpoint, label, color: nodeColor(n) };
+    const marked = state.tree.nodes.filter((x) => state.marked.has(x.id));
+    const showMarked = marked.length >= 2 && state.marked.has(n.id);
     parts.push(buttons(
-      button("Show the structure", () => dock.open([info.checkpoint], `W${n.label} after ${cell.index + 1}. ${cell.title}`),
-        { primary: true, title: "In the docked Viewer: " + info.checkpoint }),
-      h("a", { class: "icon-link", href: viewerLink([info.checkpoint]), target: "_blank", title: "In a Viewer tab" }, "↗")));
+      button(showMarked ? `Show ${marked.length} structures` : "Show the structure",
+        () => (showMarked ? showNodes(marked) : dock.openItems([item], label, { replace: false })),
+        { primary: true, title: showMarked
+          ? "Open all picked structures side-by-side in the docked Viewer"
+          : "Open in the docked Viewer alongside any already-open structures: " + info.checkpoint }),
+      h("a", { class: "icon-link", href: viewerItemsLink([item]), target: "_blank", title: "In a Viewer tab" }, "↗")));
   } else if (st === "pending" && !stale) {
     parts.push(note("Not run yet. Run wafers, or Run to this node."));
   }
   if (info?.files?.length) {
+    const tag = nodeShortTag(n);
     parts.push(h("div", { class: "note" }, "Files of the run that produced it:"),
-      h("div", { class: "files" }, info.files.map((f) => VIEWABLE.test(f.name)
-        ? h("a", { href: viewerLink([f.path]), target: "_blank", title: f.path + "\n(Ctrl+click: in a Viewer tab)",
-          onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); dock.open([f.path], f.name); } }, f.name)
-        : h("span", { class: "muted", title: f.path }, f.name))));
+      h("div", { class: "files" }, info.files.map((f) => {
+        const isCurve = /\.(dat|csv|tsv|tab|txt)$/i.test(f.name);
+        const lbl = `${tag} · ${f.name}`;
+        const item = { path: f.path, label: lbl, color: nodeColor(n) };
+        return VIEWABLE.test(f.name)
+          ? h("a", { href: viewerItemsLink([item], isCurve), target: "_blank", title: f.path + (isCurve ? "\n(Overlays on active I-V plot; Ctrl+click for Viewer tab)" : "\n(Ctrl+click: in a Viewer tab)"),
+            onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); dock.openItems([item], lbl, { replace: false, overlayCurves: isCurve }); } }, f.name)
+          : h("span", { class: "muted", title: f.path }, f.name);
+      })));
   }
   if (info?.log_tail) parts.push(h("div", { class: "note" }, "Log (end):"), h("pre", { class: "log" }, info.log_tail));
   return section("Result", parts);

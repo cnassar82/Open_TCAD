@@ -37,9 +37,10 @@ export class Pane {
     this.id = "p" + ++paneSeq;
     this.titleEl = h("span", { class: "title" }, title);
     this.badgeEl = h("span", { class: "badge" }, badge);
+    this.swatchEl = h("span", { class: "pane-swatch", hidden: true });
     this.tools = h("div", { class: "pane-tools" });
     const btn = (glyph, tip, fn) => h("button", { class: "icon", title: tip, onclick: (e) => { e.stopPropagation(); fn(); } }, glyph);
-    this.head = h("div", { class: "pane-head" }, h("span", { class: "pane-icon" }, icon), this.badgeEl, this.titleEl, this.tools,
+    this.head = h("div", { class: "pane-head" }, this.swatchEl, h("span", { class: "pane-icon" }, icon), this.badgeEl, this.titleEl, this.tools,
       h("div", { class: "pane-btns" },
         btn("⧉", "Open in a new window", () => ws.popout(this)),
         btn("⤢", "Maximize / restore (double-click the title bar)", () => ws.maximize(this)),
@@ -50,11 +51,20 @@ export class Pane {
     this.head.addEventListener("dblclick", () => ws.maximize(this));
   }
 
+  setAccent(color) {
+    this.accentColor = color || null;
+    this.el.style.borderTop = color ? `3px solid ${color}` : "";
+    this.swatchEl.hidden = !color;
+    this.swatchEl.style.background = color || "";
+    this.ws.updateDocs();
+  }
+
   setTitle(t, badge = null) {
-    this.titleEl.textContent = t;
-    this.titleEl.title = t;
+    const shown = this.customTitle || t;
+    this.titleEl.textContent = shown;
+    this.titleEl.title = this.doc?.path ? `${shown}\n${this.doc.path}` : shown;
     if (badge !== null) this.badgeEl.textContent = badge;
-    if (this.ws.active === this) document.title = `${t} — Open TCAD Viewer`;
+    if (this.ws.active === this) document.title = `${shown} — Open TCAD Viewer`;
     this.ws.updateDocs();
   }
 
@@ -131,6 +141,7 @@ export class Workspace {
   }
 
   close(pane, { keepDoc = false } = {}) {
+    const closedPath = pane.doc?.path || pane.path || null;
     pane._destroyed = true;
     pane.destroy();
     pane.el.remove();
@@ -142,6 +153,9 @@ export class Workspace {
     if (!this.panes.length) this.status("");
     this.layout();
     this.updateDocs();
+    if (closedPath && window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "pane-closed", path: closedPath }, location.origin);
+    }
   }
 
   // documents the panes of this window show (the server keeps them while any window does)

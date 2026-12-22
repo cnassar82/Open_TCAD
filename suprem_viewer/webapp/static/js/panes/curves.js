@@ -19,24 +19,31 @@ export class CurvesPane extends Pane {
     this.groups = [];
     this.overlays = spec.overlays || [];
     this.extra = spec.extra || [];
+    this.extraLabels = spec.extraLabels || {};
+    this.mainLabel = spec.label || null;
     this.wrap = h("div", { class: "curves" });
     this.body.append(this.wrap);
     this.chartEl = h("div", { class: "chart-host" });
     this.resultEl = h("div", { class: "extract" });
     this.wrap.append(this.chartEl, this.resultEl);
     this.chart = new Chart(this.chartEl);
-    this.load();
+    this.ready = this.load();
   }
 
-  spec() { return { kind: "curves", path: this.path, state: this.st, overlays: this.overlays, extra: this.extra }; }
+  spec() { return { kind: "curves", path: this.path, label: this.mainLabel, state: this.st, overlays: this.overlays, extra: this.extra, extraLabels: this.extraLabels }; }
 
   async load() {
     try {
       this.loading(true);
       const main = await api.get("curves", { path: this.path });
+      if (this.mainLabel) main.label = this.mainLabel;
       const groups = [main];
-      for (const p of this.extra) groups.push(await api.get("curves", { path: p }));
-      if (this._destroyed) return;
+      for (const p of this.extra) {
+        const g = await api.get("curves", { path: p });
+        if (this.extraLabels[p]) g.label = this.extraLabels[p];
+        groups.push(g);
+      }
+      if (this._destroyed) return false;
       this.groups = groups;
       const st = this.st;
       if (!st.x) st.x = main.x;
@@ -49,7 +56,32 @@ export class CurvesPane extends Pane {
       this.loading(false);
       this.draw();
       this.refreshInspector();
-    } catch (e) { this.error(e); }
+      return true;
+    } catch (e) { this.error(e); return false; }
+  }
+
+  async addCurve(path, label = null) {
+    if (!path) return;
+    if (this.ready) await this.ready;
+    if (this._destroyed) return;
+    if (path === this.path) {
+      if (label && this.groups[0]) { this.mainLabel = label; this.groups[0].label = label; this.draw(true); this.refreshInspector(); }
+      return;
+    }
+    const idx = this.extra.indexOf(path);
+    if (idx >= 0) {
+      if (label && this.groups[idx + 1]) { this.extraLabels[path] = label; this.groups[idx + 1].label = label; this.draw(true); this.refreshInspector(); }
+      return;
+    }
+    try {
+      const g = await api.get("curves", { path });
+      if (label) { g.label = label; this.extraLabels[path] = label; }
+      this.groups.push(g);
+      this.extra.push(path);
+      this.setTitle(this.groups.length > 1 ? `${this.groups.length} curves overlaid` : `${this.groups[0].label}`, "I-V");
+      this.draw();
+      this.refreshInspector();
+    } catch (e) { toast(e.message, "error"); }
   }
 
   names() {
@@ -128,8 +160,18 @@ export class CurvesPane extends Pane {
     ]));
     out.push(section("Compare", [
       buttons(button("Add result…", () => this.addResult(), { small: true }), button("Add measured CSV…", () => this.addOverlay(), { small: true }),
-        button("Clear", () => { this.overlays = []; this.extra = []; this.groups = this.groups.slice(0, 1); this.draw(); this.refreshInspector(); }, { small: true })),
-      ...this.groups.slice(1).map((g) => h("div", { class: "muted small" }, "＋ " + g.label)),
+        button("Clear", () => { this.overlays = []; this.extra = []; this.extraLabels = {}; this.groups = this.groups.slice(0, 1); this.draw(); this.refreshInspector(); }, { small: true })),
+      ...this.groups.map((g, gi) => this.groups.length > 1 ? h("div", { class: "compare-item", title: g.label },
+        h("span", { class: "swatch", style: { background: SERIES_COLOURS[gi % SERIES_COLOURS.length] } }),
+        h("span", { class: "compare-label muted small" }, g.label),
+        gi > 0 ? h("button", { class: "icon", title: "Remove result", onclick: () => {
+          const p = this.extra[gi - 1];
+          this.extra.splice(gi - 1, 1);
+          delete this.extraLabels[p];
+          this.groups.splice(gi, 1);
+          this.draw();
+          this.refreshInspector();
+        } }, "✕") : null) : null),
       ...this.overlays.map((o, i) => {
         const colour = o.colour || (o.colour = OVERLAY_COLOURS[i % OVERLAY_COLOURS.length]);
         return h("div", { class: "compare-item", title: o.label },

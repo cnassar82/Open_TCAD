@@ -77,6 +77,48 @@ window.addEventListener("keydown", (e) => {
   } else if (p instanceof Structure2DPane && e.key === "m") p.set({ mesh: !p.st.mesh }, true);
 });
 
+// Open one item {path, label?, color?}, focusing it if already open instead of duplicating.
+// If it is a curve (.dat / test report) and overlayCurves is true with a CurvesPane open, overlay onto it.
+async function openItem(it, view = null, { overlayCurves = false } = {}) {
+  const path = typeof it === "string" ? it : it?.path;
+  if (!path || typeof path !== "string") return null;
+  const label = typeof it === "object" ? (it.label || null) : null;
+  const color = typeof it === "object" ? (it.color || null) : null;
+  if (overlayCurves) {
+    const curvePane = ws.panes.find((p) => p instanceof CurvesPane);
+    if (curvePane && /\.(dat|csv|tsv|tab|txt|inp)$/i.test(path)) {
+      ws.activate(curvePane);
+      await curvePane.addCurve(path, label);
+      return curvePane;
+    }
+  }
+  let pane = ws.panes.find((p) => (p.doc?.path || p.path) === path);
+  if (pane) {
+    ws.activate(pane);
+  } else {
+    pane = await ws.openPath(path, view);
+  }
+  if (!pane) return null;
+  if (pane instanceof CurvesPane && label) {
+    pane.mainLabel = label;
+    if (pane.groups[0]) { pane.groups[0].label = label; pane.draw(true); pane.refreshInspector(); }
+  }
+  if (label) { pane.customTitle = label; pane.setTitle(label); }
+  if (color && !(pane instanceof CurvesPane)) pane.setAccent(color);
+  if (pane.ready) {
+    await pane.ready;
+    if (pane instanceof CurvesPane && label && !pane._destroyed && pane.groups[0]) {
+      pane.mainLabel = label;
+      pane.groups[0].label = label;
+      pane.draw(true);
+      pane.refreshInspector();
+    }
+    if (label && !pane._destroyed) { pane.customTitle = label; pane.setTitle(label); }
+    if (color && !pane._destroyed && !(pane instanceof CurvesPane)) pane.setAccent(color);
+  }
+  return pane;
+}
+
 // Compare structures (wafers of a DOE): the first opens as a structure with a vertical cut through
 // its middle, and the profile of that cut draws the same line through the others.
 // spec: {items: [{path, label}], fields?: [...]}
@@ -86,7 +128,9 @@ async function showCompare(spec) {
   const [first, ...rest] = items;
   const pane = await ws.openPath(first.path);
   if (!pane || !(pane instanceof Structure2DPane) || !(await pane.ready)) return;
-  pane.setTitle(first.label ? `${first.label} · ${pane.doc.title}` : pane.doc.title, "2D");
+  if (first.label) pane.customTitle = `${first.label} · ${pane.doc.title}`;
+  pane.setTitle(pane.customTitle || pane.doc.title, "2D");
+  if (first.color) pane.setAccent(first.color);
   const prof = pane.openProfile(pane._cut1Line(), true);
   if (!prof) return;
   prof.label = first.label || null;
@@ -97,15 +141,15 @@ async function showCompare(spec) {
 
 // Embedded in another page of this server (the Wafer Fab's docked viewer): no file list, not the
 // main window, and commands by postMessage from the same origin:
-//   {type: "open", paths: [...], replace}   {type: "compare", items: [...], fields, replace}
+//   {type: "open", items|paths: [...], replace}   {type: "compare", items: [...], fields, replace}
 const embedded = params.get("embed") === "1";
 if (embedded) document.body.classList.add("no-side", "embedded");
 window.addEventListener("message", async (e) => {
   if (e.origin !== location.origin || !e.data || typeof e.data !== "object") return;
   const m = e.data;
   if (m.replace && ["open", "compare"].includes(m.type)) for (const p of [...ws.panes]) ws.close(p);
-  if (m.type === "open" && Array.isArray(m.paths)) {
-    for (const path of m.paths) if (typeof path === "string") await ws.openPath(path);
+  if (m.type === "open" && (Array.isArray(m.items) || Array.isArray(m.paths))) {
+    for (const it of (m.items || m.paths)) await openItem(it, null, { overlayCurves: !!m.overlayCurves });
   } else if (m.type === "compare") {
     await showCompare(m);
   } else if (m.type === "theme" && ["dark", "light"].includes(m.theme)) {
@@ -116,7 +160,7 @@ window.addEventListener("message", async (e) => {
   }
 });
 
-// start-up: ?open=path, ?compare={items}, or ?pane=spec (a popped-out pane)
+// start-up: ?open=path, ?items=JSON, ?compare={items}, or ?pane=spec (a popped-out pane)
 (async () => {
   if (params.get("pane")) {
     try {
@@ -128,6 +172,13 @@ window.addEventListener("message", async (e) => {
   let view = null;
   try { view = params.get("view") ? JSON.parse(params.get("view")) : null; } catch (e) { view = null; }
   for (const path of params.getAll("open")) await ws.openPath(path, view);
+  if (params.get("items")) {
+    try {
+      const items = JSON.parse(params.get("items"));
+      const overlayCurves = params.get("overlay") === "1";
+      for (const it of items) await openItem(it, view, { overlayCurves });
+    } catch (e) { toast("Could not open items: " + e.message, "error"); }
+  }
   if (params.get("compare")) {
     try { await showCompare(JSON.parse(params.get("compare"))); } catch (e) { toast("Could not compare: " + e.message, "error"); }
   }

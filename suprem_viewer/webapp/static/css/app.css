@@ -79,6 +79,7 @@ body.offline #offline { display: inline; }
 .pane.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .pane-head { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border-bottom: 1px solid var(--line); background: var(--bg2); min-height: 30px; user-select: none; }
 .pane-icon { color: var(--accent); width: 14px; text-align: center; }
+.pane-swatch { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .badge { font-size: 10.5px; padding: 1px 6px; border-radius: 10px; background: var(--bg3); color: var(--fg2); border: 1px solid var(--line2); }
 .pane-head .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .pane-tools { display: flex; gap: 4px; } .pane-btns { display: flex; gap: 1px; }

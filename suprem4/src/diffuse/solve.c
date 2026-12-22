@@ -439,6 +439,14 @@ double **update;
                 {
                   tmp = 1.0;
                 }
+                else if ( tmp < 0.0 && !IS_PSEUDO( imp ) && ABE[imp] > 0.0 &&
+                          vars[si][j] < ABE[imp] && -tmp < 0.01 * ABE[imp] )
+                {
+                  /* Sub-tolerance negative undershoot on an undoped node
+                   * (e.g. tiny obtuse-angle negative coupling at zero conc):
+                   * clamp to zero instead of halving dt to exhaustion. */
+                  tmp = 0.0;
+                }
 
 		/*check to see if the new conc will be negative*/
 		if ( tmp < 0 ) {
