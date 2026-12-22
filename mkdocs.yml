@@ -31,6 +31,8 @@ nav:
   - Wafer Fab (tcad-fab): wafer-fab.md
   - Workbench Guide (Legacy Tk): workbench.md
   - Process Modeling: process-modeling.md
+  - Diffusion and Oxidation Models: diffusion-oxidation-models.md
+  - Calibration Parameters: calibration-parameters.md
   - Meshing Strategy & Best Practices: meshing.md
   - Mask-Driven Decks: mask-decks.md
   - Device Simulation: device-simulation.md

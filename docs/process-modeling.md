@@ -71,12 +71,14 @@ For practical guidance on sizing grids, node budgets, `regrid` vs. `keep.grid`, 
 
 ## Thermal Oxidation
 
-- **Growth kinetics:** Deal–Grove with the Massoud thin-oxide enhancement for dry and wet O₂, chlorine enhancement (`f.hcl`), and orientation dependence.
+- **Growth kinetics:** Deal–Grove for dry and wet O₂, with the Massoud thin-oxide enhancement in dry O₂, chlorine enhancement (`f.hcl`), and orientation dependence.
 - **Mechanical models (`method`):**
   - `vertical` — fast 1D-vertical oxide expansion (planar gate and re-oxidation steps).
   - `compress` / `viscous` — 2D mechanical flow that forms the LOCOS bird's beak. On nitride-masked LOCOS steps, `oxide stress.dep=false` improves the convergence of the viscous solver while keeping the bird's beak.
   - `erfc` — analytical approximation only; do not use it for masked LOCOS (it ignores nitride masks).
-- Oxidation of polysilicon is not modeled: only silicon grows oxide in a re-oxidation step.
+- Polysilicon oxidizes only with `method compress`. With the other models, only silicon grows oxide in a re-oxidation step.
+
+[Diffusion and Oxidation Models](diffusion-oxidation-models.md) compares the models, with their equations and realistic parameter ranges.
 
 ## Silicide
 
@@ -84,8 +86,8 @@ Depositing titanium (`deposit titanium thick=0.03`) and annealing (`diffuse time
 
 ## Point Defects, TED, Activation, and Interface Trapping
 
-- **Diffusion models:** `method fermi` (equilibrium point defects) and `method two.dim` / `full.cpl` (coupled interstitial/vacancy diffusion with oxidation-enhanced diffusion).
-- **Reversible `{311}` TED:** On `interstitial` (`s311.0`, `s311.E`, `s311.rc`, or first-order `k311.0`, `k311.E`), paired with `implant plus.n=... i311.thr=...`.
+- **Diffusion models:** `method fermi` (equilibrium point defects), `method two.dim` / `full.cpl` (coupled interstitial/vacancy diffusion with oxidation-enhanced diffusion) and `method steady` (steady-state point defects, no TED). See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#diffusion-models).
+- **Reversible `{311}` TED:** On `interstitial` (`s311.0`, `s311.E`, `s311.rc`, or first-order `k311.0`, `k311.E`), paired with `implant plus.n=... i311.thr=...`. For boron, load the fitted settings in `suprem4/data/models/ted_boron.mod` ([Turning On TED](diffusion-oxidation-models.md#turning-on-ted)).
 - **Boron–interstitial clusters (BIC):** On `boron` (`cl.ac`, `cl.fac`, `cl.n`, `cl.mmax`, `cl.sh`, `cl.kex`).
 - **Activation kinetics:** `act.tau.0`, `act.tau.E` and `act.thresh` on `boron`, `phosphorus`, `arsenic` and `antimony` relax high-concentration active doping toward solid solubility during short RTAs.
 - **Polysilicon active limit:** `act.poly` caps the electrically active concentration in poly (grain-boundary segregation); it reproduces gate depletion in C–V.
@@ -96,7 +98,7 @@ Depositing titanium (`deposit titanium thick=0.03`) and annealing (`diffuse time
 - **Built-in `modelrc` defaults** include the conserved intrinsic boron diffusivity (`boron silicon Dix.0=0.347 Dip.0=0.41 Dix.E=3.46 Dip.E=3.46`), the Ghezzo–Brown / TSUPREM-4 phosphorus diffusivity in SiO₂ (`phosphorus oxide Dix.0=7.23 Dix.E=4.44`), the damage and SPER parameters above, and Fair–Tsai boron segregation.
 - **`calibrated_2026.mod`** (selectable as **Calibrated 2026** in **Set up starting structure**) adds the UCB CMOS161-validated set: OED (θ = 0.35), phosphorus pair diffusivities, boron segregation, activation kinetics, and poly activation limits. Several example decks state these cards inline so they read stand-alone.
 
-The model calibration and its validation against literature and measured data are summarized in [Model Validation](validation.md).
+[Calibration Parameters](calibration-parameters.md) explains each of these cards: what it does, its equation, and the physically realistic range. The model calibration and its validation against literature and measured data are summarized in [Model Validation](validation.md).
 
 ## Outputs
 

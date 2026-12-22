@@ -1,10 +1,10 @@
 # Model Validation
 
-Open TCAD's physical model defaults (`suprem4/data/modelrc`, `suprem4/data/models/calibrated_2026.mod`, and Genius IALM / van Dort QM) are calibrated against published physical benchmarks and measured silicon data rather than per-deck parameter tuning.
+Open TCAD's physical model defaults (`suprem4/data/modelrc`, `suprem4/data/models/calibrated_2026.mod`, and Genius IALM / van Dort QM) are shared by all decks. They come from published values and were matched to one measured process, UCB CMOS161 (section 7). The mobility model was also matched to one RIT Sub-CMOS transistor (section 8). Some example decks add a few values of their own.
 
 ## 1. Thin-Oxide Growth Kinetics (Massoud Model)
 
-SUPREM-IV's Deal–Grove oxidation model with Massoud thin-oxide enhancement was validated against dry $\text{O}_2$ growth curves at 800–1000 °C down to sub-10 nm gate oxides. Calibrated recipes reproduce the 700 Å PMOS150 gate oxide, 150 Å Sub-CMOS 2014 gate oxide, 100 Å Adv-CMOS 2014 gate oxide, and 78 Å UCB CMOS 161 gate oxide within $\pm 2\%$.
+SUPREM-IV's Deal–Grove model with the Massoud thin-oxide term was compared with Massoud's measured dry $\text{O}_2$ growth curves at 800–1000 °C (15 to 600 Å). The default constants give oxides that are too thin, by 5 to 22 % rms, worst at 800 °C. The optional `suprem4/data/models/oxidation_massoud1985.mod` reduces this to 3 to 5 %. Calibrated recipes reproduce the 700 Å PMOS150 gate oxide, 150 Å Sub-CMOS 2014 gate oxide, 100 Å Adv-CMOS 2014 gate oxide, and 78 Å UCB CMOS 161 gate oxide within $\pm 2\%$.
 
 ## 2. Conserved Intrinsic Boron Diffusivity & Extrinsic Diffusion
 
@@ -20,7 +20,9 @@ Upstream SUPREM-IV's 1991 oxide phosphorus diffusivity (`Dix.0=7.6e-3, Dix.E=3.5
 
 ## 4. Transient Enhanced Diffusion (`{311}` Defects & BCL)
 
-Reversible `{311}` interstitial clusters (`s311.0`, `s311.E`, `s311.rc`) and boron-interstitial clustering (`cl.*`) were validated against published Michel (1987) and Cowern / Mannino TED annealing series (`suprem4/doc/` technical notes).
+The TED model is valid for boron in inert anneals **with its fitted settings, not with the defaults**. The settings were fitted to four published experiments (Packan, Stolk, Cowern and Lim). They then predicted the boron depths of a fifth, Michel (1987), within 22 nm rms over 14 anneals from 800 to 1000 °C. With the default point-defect values, boron moves several times too far.
+
+TED is off unless a deck sets `plus.n`, and no example deck does, so the UCB CMOS161 match does not test it. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
 
 ## 5. Continuous Furnace Temperature Ramps
 
