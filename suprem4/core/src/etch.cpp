@@ -537,12 +537,23 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             return false;
         };
         CDT::Triangulation<double> cdt(CDT::VertexInsertionOrder::Auto, CDT::IntersectingConstraintEdges::TryResolve, 0.0);
-        try {
-            cdt.insertVertices(V);
-            cdt.insertEdges(E);
-            cdt.eraseSuperTriangle();
-        } catch (const std::exception &e) {
-            res.message = std::string("band triangulation: ") + e.what();
+        bool cdt_ok = false;
+        std::string cdt_err;
+        for (double tol : {0.0, 1e-12, 1e-9, 1e-7}) {
+            try {
+                cdt = CDT::Triangulation<double>(CDT::VertexInsertionOrder::Auto,
+                                                 CDT::IntersectingConstraintEdges::TryResolve, tol);
+                cdt.insertVertices(V);
+                cdt.insertEdges(E);
+                cdt.eraseSuperTriangle();
+                cdt_ok = true;
+                break;
+            } catch (const std::exception &e) {
+                cdt_err = e.what();
+            }
+        }
+        if (!cdt_ok) {
+            res.message = std::string("band triangulation: ") + cdt_err;
             return res;
         }
         TriangleLocator loc(m);

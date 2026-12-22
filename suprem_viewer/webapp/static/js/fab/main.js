@@ -228,6 +228,14 @@ async function openDeck(path) {
     if (deckEditor) deckEditor.set(r.text);
     state.saved = JSON.stringify(r.tree.design);
     state.design = JSON.parse(state.saved);
+    const pruned = pruneStaleFactors(r.tree.flow, state.design);
+    if (pruned.length) {
+      try {
+        state.tree = await api.post("fab/design-save", { path: state.path, design: state.design });
+        state.saved = JSON.stringify(state.design);
+        toast(`Removed unused factor${pruned.length === 1 ? "" : "s"} from design: ${pruned.join(", ")}`, "info", 5000);
+      } catch (_) {}
+    }
     state.selectedNode = null;
     state.nodeInfo = null;
     state.open.clear();
@@ -249,10 +257,27 @@ async function openDeck(path) {
 }
 
 // ---- design editing: a live preview of the tree, saved on request
+function pruneStaleFactors(flow, design) {
+  if (!flow || !design?.factors) return [];
+  const valid = new Set(Object.keys(flow.factors || {}));
+  const removed = Object.keys(design.factors).filter((k) => !valid.has(k));
+  if (!removed.length) return [];
+  for (const k of removed) delete design.factors[k];
+  if (Array.isArray(design.prune)) {
+    const dropped = new Set(removed);
+    design.prune = design.prune.filter((p) => !Object.keys(p).some((k) => dropped.has(k)));
+  }
+  return removed;
+}
 const dirty = () => state.design && JSON.stringify(state.design) !== state.saved;
 const preview = debounce(async () => {
   try {
-    const t = await api.post("fab/tree", { path: state.path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
+    let t = await api.post("fab/tree", { path: state.path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
+    const pruned = pruneStaleFactors(t.flow, state.design);
+    if (pruned.length) {
+      t = await api.post("fab/tree", { path: state.path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
+      toast(`Removed unused factor${pruned.length === 1 ? "" : "s"} from design: ${pruned.join(", ")}`, "info", 5000);
+    }
     state.tree = t;
     if (state.selectedNode && !t.nodes.some((n) => n.id === state.selectedNode)) state.selectedNode = null;
     for (const id of [...state.marked]) if (!t.nodes.some((n) => n.id === id)) state.marked.delete(id);
@@ -373,14 +398,24 @@ function doePanel() {
     ]));
   }
   const factors = Object.entries(t.flow.factors);
-  out.push(section("Factors", factors.length
-    ? factors.map(([name, def]) => {
-      const sweep = h("div", { hidden: true }, sweepBox(name, def));
-      return h("div", { "data-dim": name },
-        row(name, h("div", { class: "levels-row" }, levelsInput(name, def), h("button", { class: "icon", title: "Levels from a range (linear or log)",
-          onclick: () => { sweep.hidden = !sweep.hidden; } }, "⋯"))),
-        sweep);
-    })
+  const orphanFactors = Object.keys(d.factors || {}).filter((k) => !(k in (t.flow.factors || {})));
+  out.push(section("Factors", factors.length || orphanFactors.length
+    ? [
+      ...factors.map(([name, def]) => {
+        const sweep = h("div", { hidden: true }, sweepBox(name, def));
+        return h("div", { "data-dim": name },
+          row(name, h("div", { class: "levels-row" }, levelsInput(name, def), h("button", { class: "icon", title: "Levels from a range (linear or log)",
+            onclick: () => { sweep.hidden = !sweep.hidden; } }, "⋯"))),
+          sweep);
+      }),
+      ...orphanFactors.map((name) => h("div", { class: "prune-item" },
+        h("code", { title: "Not in the flow anymore" }, `${name} = ${(d.factors[name] || []).join(", ")} (unused)`),
+        h("button", { class: "icon", title: "Remove unused factor from design", onclick: () => {
+          delete d.factors[name];
+          d.prune = (d.prune || []).filter((p) => !(name in p));
+          changed();
+        } }, "✕"))),
+    ]
     : [note("The flow has no factors. To sweep a value, write it as {{name=default}} in a cell (✎), for example dose={{dose=1e13}}.")]));
   const variantCells = t.flow.cells.filter((c) => c.variants.length || (d.cells[c.id] || []).length);
   const skipSel = h("select", {}, h("option", { value: "" }, "Bypass a cell in some wafers…"),
@@ -458,6 +493,11 @@ async function applyEdit(op, args) {
     state.text = r.text;
     state.tree = r.tree;
     if (deckEditor) deckEditor.set(r.text);
+    const pruned = pruneStaleFactors(r.tree.flow, state.design);
+    if (pruned.length) {
+      toast(`Removed unused factor${pruned.length === 1 ? "" : "s"} from design: ${pruned.join(", ")}`, "info", 5000);
+      changed();
+    }
     renderAll();
     return r;
   } catch (e) {
