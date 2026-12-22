@@ -8,6 +8,8 @@ Ported from suprem4/src/implant (same tables, same rules):
   sup4gs.tilt tilt factors (imp_tilt.c), else the independent-spread projection
   multilayer  dose-matching equivalent-depth chain (pearson.c / imp_zeqv.c)
   photoresist keeps no dopant
+  below the table (sup4gs.imp starts at 10 keV for boron) the lowest row is scaled by the
+  TRIM energy dependence of sup4gs.tilt's normal-incidence rows (low_energy_moments)
 
 3D placement: with the beam direction b = (sin t cos r, cos t, sin t sin r), the shear
 x' = x - y tan t cos r, z' = z - y tan t sin r makes every ray vertical. Each sheared
@@ -31,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRS_DX = 5.0e-4  # um, as SUPREM
 
 MAT_CODE = {"oxide": 1, "nitride": 2, "silicon": 3, "poly": 4, "oxynitride": 2,
-            "photoresist": 2, "aluminum": 6, "gaas": 8, "molybdenum": 11}
+            "photoresist": 2, "hfo2": 2, "tungsten": 6, "aluminum": 6, "gaas": 8, "molybdenum": 11}
 ION_CODE = {"arsenic": 2, "phosphorus": 3, "antimony": 4, "boron": 5, "bf2": 6}
 ION_NAME = {"arsenic": "As", "phosphorus": "P", "antimony": "Sb", "boron": "B", "bf2": "BF2"}
 SPECIES = {"bf2": "boron"}  # BF2 implants boron
@@ -78,6 +80,10 @@ def fgtmom(ion: int, mat: int, energy: float):
     first_block = np.concatenate([[True], np.diff(e) > 0]).cumprod().astype(bool)
     tab = tab[first_block]
     e = tab[:, 0]
+    if energy < e[0]:
+        low = low_energy_moments(ion, mat, energy, float(e[0]), tab[0, 1:])
+        if low is not None:
+            return low
     if energy < e[0] or energy > e[-1]:
         raise ValueError(f"energy {energy} keV outside the table ({e[0]}-{e[-1]} keV)")
     k = int(np.searchsorted(e, energy))
@@ -85,6 +91,27 @@ def fgtmom(ion: int, mat: int, energy: float):
         return tuple(tab[k, 1:])
     w = (energy - e[k - 1]) / (e[k] - e[k - 1])
     return tuple((1 - w) * tab[k - 1, 1:] + w * tab[k, 1:])
+
+
+def low_energy_moments(ion: int, mat: int, energy: float, e_ref: float, ref):
+    """(rp, sig, gam, kurt, lat) below the lowest tabulated energy e_ref, whose moments are `ref`:
+    the lengths times TRIM(energy) / TRIM(e_ref), gamma and beta plus their TRIM change, from the
+    tilt-0 TRIM rows of sup4gs.tilt (log-log in energy). Continuous at e_ref. Silicon and poly use
+    the Si rows, every other material the SiO2 rows. None where TRIM has no data that low."""
+    name = {code: ION_NAME[k] for k, code in ION_CODE.items()}.get(ion)
+    tm = "Si" if mat in (MAT_CODE["silicon"], MAT_CODE["poly"]) else "SiO2"
+    rows = np.array(sorted(r[2:] for r in _tilt_table() if r[0] == name and r[1] == tm and r[3] == 0))
+    if not len(rows) or energy < rows[0, 0] or e_ref > rows[-1, 0]:
+        return None
+
+    def at(en):
+        x, xs = math.log(en), np.log(rows[:, 0])
+        lengths = [math.exp(np.interp(x, xs, np.log(rows[:, c]))) for c in (2, 3, 6)]
+        return lengths, [float(np.interp(x, xs, rows[:, c])) for c in (4, 5)]
+    (l1, s1), (l0, s0) = at(energy), at(e_ref)
+    rp, sig, gam, kurt, lat = (float(v) for v in ref)
+    return (rp * l1[0] / l0[0], sig * l1[1] / l0[1], gam + s1[0] - s0[0], kurt + s1[1] - s0[1],
+            lat * l1[2] / l0[2])
 
 
 def _fold_rot(r):

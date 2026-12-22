@@ -41,7 +41,10 @@ using PhysicalUnit::A;
 using PhysicalUnit::Ohm;
 
 
-//#define __Dirichlet_bc__
+// The quantum potential is zero at an ohmic contact. The contact fixes n and p at their classical
+// neutral values; with a free quantum band edge there, the quasi-Fermi level of the contact differs
+// from the applied voltage (0.17 eV on a 6 nm slab, 200x too few channel electrons).
+#define __Dirichlet_bc__
 
 /*---------------------------------------------------------------------
  * fill ohmic electrode potential into initial vector
@@ -239,6 +242,9 @@ void OhmicContactBC::DG_Function(PetscScalar * x, Vec f, InsertMode &add_value_f
             PetscScalar dEg = semi_region->material()->band->EgNarrow(p, n, T);
             PetscScalar Ec =  -(e*V + node_data->affinity() );
             PetscScalar Ev =  -(e*V + node_data->affinity() + Eg);
+            // band edges with bandgap narrowing: the quantum band edges of the contact
+            const PetscScalar Ec_bgn = Ec + node_data->dEcStrain() - semi_region->material()->band->EgNarrowToEc(p, n, T);
+            const PetscScalar Ev_bgn = Ev + node_data->dEvStrain() + semi_region->material()->band->EgNarrowToEv(p, n, T);
 
             //governing equation for Ohmic contact boundary
             if(semi_region->get_advanced_model()->Fermi) //Fermi
@@ -291,7 +297,7 @@ void OhmicContactBC::DG_Function(PetscScalar * x, Vec f, InsertMode &add_value_f
             {
               unsigned int qn_offset = semi_region->dg_variable_offset(EQC);
               PetscScalar Eqc   =  x[local_offset+qn_offset];
-              y.push_back( Eqc - Ec );
+              y.push_back( Eqc - Ec_bgn );
               iy.push_back(global_offset+qn_offset);
             }
 
@@ -299,7 +305,7 @@ void OhmicContactBC::DG_Function(PetscScalar * x, Vec f, InsertMode &add_value_f
             {
               unsigned int qp_offset = semi_region->dg_variable_offset(EQV);
               PetscScalar Eqv   =  x[local_offset+qp_offset];
-              y.push_back( Eqv - Ev );
+              y.push_back( Eqv - Ev_bgn );
               iy.push_back(global_offset+qp_offset);
             }
 #endif
@@ -744,12 +750,18 @@ void OhmicContactBC::DG_Jacobian(PetscScalar * x, SparseMatrix<PetscScalar> *jac
             {
               unsigned int qn_offset = semi_region->dg_variable_offset(EQC);
               jac->add( fvm_nodes[i]->global_offset()+qn_offset,  fvm_nodes[i]->global_offset()+qn_offset,  1.0 );
+              // the classical band edge moves with psi and the bandgap narrowing
+              AutoDScalar dE = semi_region->material()->band->EgNarrowToEc(p, n, T) + e*V;
+              jac->add_row(  fvm_nodes[i]->global_offset()+qn_offset,  3,  &col[0],  dE.getADValue() );
             }
 
             if(semi_region->get_advanced_model()->QPEnabled)
             {
               unsigned int qp_offset = semi_region->dg_variable_offset(EQV);
               jac->add( fvm_nodes[i]->global_offset()+qp_offset,  fvm_nodes[i]->global_offset()+qp_offset,  1.0 );
+              // the classical band edge moves with psi and the bandgap narrowing
+              AutoDScalar dE = -1.0*semi_region->material()->band->EgNarrowToEv(p, n, T) + e*V;
+              jac->add_row(  fvm_nodes[i]->global_offset()+qp_offset,  3,  &col[0],  dE.getADValue() );
             }
 #endif
             // displacement current

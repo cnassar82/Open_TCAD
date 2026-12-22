@@ -54,7 +54,7 @@ See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troublesh
 
 ## Shipped Example Technology Flows
 
-Ten mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS layout + one Genius file per device), so NMOS, PMOS, multiple gate lengths, and test monitors all come from a single deck. Nine of them include pre-built HTML reports in `docs/examples/` comparing each step against published measurements or reference simulations:
+Eleven mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS layout + one Genius file per device), so NMOS, PMOS, multiple gate lengths, and test monitors all come from a single deck. Ten of them include pre-built HTML reports in `docs/examples/` comparing each step against published measurements or reference simulations:
 
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
@@ -67,6 +67,7 @@ Ten mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS 
 | **UCB CMOS 180** (`decks/ucbcmos180`) | 180 nm LOCOS CMOS | NMOS & PMOS | UCB 180 nm reference targets |
 | **UCB CMOS 180 STI** (`decks/ucbcmos180_sti`) | 180 nm STI CMOS | NMOS & PMOS | UCB 180 nm STI reference targets |
 | **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET (*L* = 4–24 µm) | Measured PFET *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub> (Nassar 2011) |
+| **RIT 10 nm FinFET** (`decks/rit_finfet10nm`) | 3D bulk FinFET, high-k metal gate, 20 nm gate *(experimental)* | 3D n-FinFET (fin 6 nm default; 8, 12, 14 nm) | Thesis simulation: *I*<sub>D</sub>–*V*<sub>G</sub>, swing, DIBL, GIDL (Walke 2017) |
 | **RIT 1991 NPN** (`decks/rit_npn1991`) | Triple-diffused bipolar, planar solid sources | Vertical NPN | Measured sheet resistances, gain, Early voltage, *I*<sub>C</sub>–*V*<sub>CE</sub> |
 
 ---

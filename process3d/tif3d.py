@@ -17,7 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
-TIF_MATERIAL = {"silicon": "Si", "oxide": "SiO2", "poly": "PolySi", "nitride": "Si3N4"}
+TIF_MATERIAL = {"silicon": "Si", "oxide": "SiO2", "poly": "PolySi", "nitride": "Si3N4",
+                "hfo2": "HfO2"}
 
 
 def orient_tets(points, tets):

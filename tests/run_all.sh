@@ -82,6 +82,8 @@ else
 fi
 echo "  run  suprem4/tests/test_genius_3d_prism.py (3D PRISM6_FVM + TIF3D + STI extrusion)"
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_3d_prism.py"
+echo "  run  suprem4/tests/test_genius_quantum.py (density gradient, HfO2, band-to-band tunneling)"
+OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_quantum.py"
 
 step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'

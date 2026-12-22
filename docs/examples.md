@@ -1,6 +1,6 @@
 # Example Flows
 
-Open TCAD ships with **ten mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Nine include pre-built HTML reports in `docs/examples/`; the tenth (`ucbcmos161_3d`) is an experimental 2.5D/3D companion flow to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **eleven mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Ten include pre-built HTML reports in `docs/examples/`; the other, `ucbcmos161_3d`, is an experimental 2.5D/3D companion to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](workbench.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`) — or in the legacy Tk Workbench (`tcad-workbench`):
 
@@ -92,3 +92,12 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
 - **Highlights:** Replaces LOCOS with `1.5 µm` deep dry Si trenches, `250 Å` thermal liner oxidation, `2.0 µm` TEOS fill, and native nitride-stop CMP (`etch nitride cmp`), with Table 1's shallower STI wells and adjusted NMOS $V_T$ implant ($V_T = +0.577\text{ V} / -0.603\text{ V}$, $SS = 84.5 / 85.8\text{ mV/dec}$).
 - **Shipped HTML Report:** [UCB CMOS180 STI Report](examples/ucbcmos180_sti.html)
+
+## 10. RIT 10 nm FinFET (3D, experimental)
+
+- **Deck:** `decks/rit_finfet10nm/process.in` (3D windows, run by `process3d`); **Genius file:** `genius/finfet.inp`
+- **Source:** `process_flows/Design Strategies for Ultralow Power 10nm FinFETs.pdf` (A. M. Walke, M.S. thesis, RIT 2017)
+- **Devices:** `fin_t6` (fin 6 nm wide and 40 nm tall, $L_g = 20\text{ nm}$, default); `fin_t8`, `fin_t12`, `fin_t14` are defined but have not been run through the electrical test
+- **Highlights:** Bulk n-FinFET with a punch-through stop, 0.5 nm SiO2 + 1.9 nm HfO2 and a 4.6 eV metal gate, solved with density-gradient quantum correction and band-to-band tunneling. Compared with the thesis's **simulated** curves (Victory Device; no measured data): swing 67 against 70.9 mV/dec, DIBL 46 against 57.5 mV/V, on current 505 against about 475 µA/µm. The $V_D = 0.75\text{ V}$ curve lies 42–49 mV to the right of the thesis's Fig. 5.7 and 12–22 mV to the left of its Fig. 3.4, which themselves disagree (see `decks/rit_finfet10nm/README.md`).
+- **Run time:** about an hour on one core, 0.7 GB.
+- **Shipped HTML Report:** [RIT 10 nm FinFET Report](examples/rit_finfet10nm.html)

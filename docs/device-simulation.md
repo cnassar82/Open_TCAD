@@ -35,6 +35,8 @@ The `physics` card stands in for the Genius `BOUNDARY`, `PMI` and `MODEL` cards 
 | `fermi=on` | Fermi–Dirac instead of Boltzmann statistics |
 | `poly_depletion`, `poly_active_max` | semiconducting poly gate and its active-doping cap, cm⁻³ |
 | `contact_res` | series resistance on the ohmic contacts, Ω·µm |
+| `quantum=on` | density-gradient quantum correction for electrons in silicon (Genius `QDDM`), for thin fins and films where both surfaces confine the carriers. Replaces `vandort`. Used and checked in 3D; the 2D deck is written but not validated |
+| `bbt=` | band-to-band tunneling (gate-induced drain leakage). `local`: from the field alone, $G = A F^{P} e^{-B/F}$. `hurkx`: the same times Hurkx's carrier factor, which can lower the leakage by 100×. Set `A.BTBT`, `B.BTBT` and `P.BTBT` with a `PMI … Type=Band` card (`decks/rit_finfet10nm/genius/finfet.inp`) |
 | `damping` | Newton damping scheme |
 
 IALM's surface terms were fitted on device meshes (a 1 nm first silicon row, see [The device mesh](#the-device-mesh)): the interface-charge Coulomb scattering uses `NINT` = 9.5e11 cm⁻² for both carriers, with `D1N.COUL` = 2.0e14 and `D1P.COUL` = 1.07e14 V⁻¹s⁻¹, and accumulation-layer weights `ACC.COUL` = 0.25 and `ACC.SR` = 0.0 (`Genius-TCAD-Open/src/material/Si/Si_mob_IALM.cc`). On a coarse mesh the inversion layer is not resolved and the same parameters give different currents. To try other values on one device, add a card such as `PMI Region=region_0 Type=Mobility Model=IALM real<NINT>=8e11` before the first `test` card, naming the silicon region of that device's export (the `PMI … Model=IALM` line of the generated `device.inp` in the test's folder shows it).

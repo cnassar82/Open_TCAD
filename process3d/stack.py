@@ -15,9 +15,10 @@ import numpy as np
 EPS = 1e-6  # um: thinner than this is no material
 
 MATERIALS = ("silicon", "oxide", "nitride", "poly", "photoresist", "aluminum",
-             "oxynitride", "titanium", "tisi2", "molybdenum", "gaas")
+             "oxynitride", "titanium", "tisi2", "molybdenum", "gaas", "hfo2", "tungsten")
 ALIASES = {"oxynitr": "oxynitride", "resist": "photoresist", "polysilicon": "poly",
-           "aluminium": "aluminum", "al": "aluminum"}
+           "aluminium": "aluminum", "al": "aluminum",
+           "hafnia": "hfo2", "metal": "tungsten"}
 
 
 def material_name(word: str) -> str:

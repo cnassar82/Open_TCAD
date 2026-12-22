@@ -28,8 +28,10 @@ def main():
     # dict round trip, defaults for missing keys, unknown keys rejected
     assert DeviceModels.from_dict(CALIBRATED_2026.to_dict()) == CALIBRATED_2026
     assert DeviceModels.from_dict({}) == DeviceModels()
+    assert not DeviceModels().quantum and DeviceModels().bbt == 'off'      # off unless asked for
     expect_error(lambda: DeviceModels.from_dict({'mobilty': 'IALM'}), 'Unknown device model')
     expect_error(lambda: DeviceModels.from_dict({'mobility': 'Nope'}), 'Unknown mobility')
+    expect_error(lambda: DeviceModels.from_dict({'bbt': 'on'}), 'bbt= is one of')
 
     # only GENIUS_* names pass from a deck into the job environment
     deck = '# @env GENIUS_VANDORT=1\n#@env PATH=/tmp\n  # @env GENIUS_VANDORT_BETA=4e-8\nGLOBAL T=300\n'

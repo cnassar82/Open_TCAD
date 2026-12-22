@@ -22,6 +22,7 @@
 //  $Id: ddm1_semiconductor.cc,v 1.26 2008/07/09 05:58:16 gdiso Exp $
 
 #include "elem.h"
+#include "bbt_hurkx.h"
 #include "simulation_system.h"
 #include "semiconductor_region.h"
 #include "solver_specify.h"
@@ -569,6 +570,15 @@ void SemiconductorSimulationRegion::DDM1_Function(PetscScalar * x, Vec f, Insert
 
           PetscScalar GBTBT1 = mt->band->BB_Tunneling(T, E.size());
           PetscScalar GBTBT2 = mt->band->BB_Tunneling(T, E.size());
+          if(get_advanced_model()->BandBandHurkx)
+          {
+            mt->mapping(fvm_n1->root_node(), n1_data, SolverSpecify::clock);
+            PetscScalar nie1 = mt->band->nie(p1, n1, T);
+            GBTBT1 = GBTBT1*bbt_hurkx_factor<PetscScalar>(p1, n1, nie1);
+            mt->mapping(fvm_n2->root_node(), n2_data, SolverSpecify::clock);
+            PetscScalar nie2 = mt->band->nie(p2, n2, T);
+            GBTBT2 = GBTBT2*bbt_hurkx_factor<PetscScalar>(p2, n2, nie2);
+          }
 
           if( fvm_n1->on_processor() )
           {
@@ -1252,6 +1262,15 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
         {
           AutoDScalar GBTBT1 = mt->band->BB_Tunneling(T, E.size());
           AutoDScalar GBTBT2 = mt->band->BB_Tunneling(T, E.size());
+          if(get_advanced_model()->BandBandHurkx)
+          {
+            mt->mapping(fvm_n1->root_node(), n1_data, SolverSpecify::clock);
+            AutoDScalar nie1 = mt->band->nie(p1, n1, T);
+            GBTBT1 = GBTBT1*bbt_hurkx_factor<AutoDScalar>(p1, n1, nie1);
+            mt->mapping(fvm_n2->root_node(), n2_data, SolverSpecify::clock);
+            AutoDScalar nie2 = mt->band->nie(p2, n2, T);
+            GBTBT2 = GBTBT2*bbt_hurkx_factor<AutoDScalar>(p2, n2, nie2);
+          }
 
           if( fvm_n1->on_processor() )
           {

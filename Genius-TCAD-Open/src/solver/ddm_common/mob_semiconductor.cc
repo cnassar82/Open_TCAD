@@ -252,7 +252,7 @@ void SemiconductorSimulationRegion::Mob_Evaluation()
 
         if(highfield_mob)
         {
-          if ( get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !insulator_interface_elem )
+          if ( get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !(get_advanced_model()->ESurface && insulator_interface_elem) )
           {
             PetscScalar Epn = std::abs((V1-V2)/length);
             PetscScalar Epp = std::abs((V2-V1)/length);
@@ -544,7 +544,7 @@ void SemiconductorSimulationRegion::Mob_Evaluation( std::vector< std::pair<unsig
 
         if(highfield_mob)
         {
-          if ( get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !insulator_interface_elem )
+          if ( get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !(get_advanced_model()->ESurface && insulator_interface_elem) )
           {
             PetscScalar Epn = std::abs((V1-V2)/length);
             PetscScalar Epp = std::abs((V2-V1)/length);

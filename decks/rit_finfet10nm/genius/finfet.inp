@@ -1,0 +1,22 @@
+# Genius tests of the bulk FinFETs (fin_t6 ... fin_t14), run by the Wafer Fab on the 3D process result.
+# Device models of A. M. Walke, "Design Strategies for Ultralow Power 10nm FinFETs" (RIT, 2017):
+#   quantum=on   density-gradient electrons (the thesis: Bohm quantum potential)
+#   bbt=local    band-to-band tunneling from the field alone, thesis eq. 3.5: G = A F^2.5 exp(-B/F)
+#                (bbt=hurkx adds Hurkx's carrier factor: about 100x less leakage with these A and B)
+# The thesis's A = 3.29e15 and B = 23.8e6 V/cm in Genius' form A/sqrt(Eg), B Eg^1.5 (Eg = 1.124 eV).
+# The mesh is half the fin (symmetry plane at mid-fin): the criterion is half the device's current,
+# and the Results table gives currents per um of 2 Hfin + Tfin.
+
+physics mobility=Lombardi qf=1e10 quantum=on bbt=local
+
+CONTACT Type=OhmicContact ID=source
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=GateContact  ID=gate WorkFunction=4.6
+CONTACT Type=OhmicContact ID=body Label=backside
+
+PMI Region=silicon Type=Band Model=Default real<A.BTBT>=3.488e15 real<B.BTBT>=1.997e7 real<P.BTBT>=2.5
+
+# tighter current balance than the default 1e-14 A: the off current of one fin is about 1e-11 A
+METHOD Type=QDDM NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential elec.continuity.tol=1e-16 hole.continuity.tol=1e-16
+
+test transfer vds=0.05 vds.high=0.75 vgs.start=-0.4 vgs.stop=0.75 vgs.step=0.05 criterion=2e-7

@@ -43,6 +43,7 @@ MATERIAL_COLOURS = {
     "oxide": OXIDE, "sio2": OXIDE, "ox": OXIDE,
     "poly": POLY, "polysi": POLY, "polysilicon": POLY,
     "nitride": NITRIDE, "si3n4": NITRIDE,
+    "hfo2": "#b07cc6",
     "oxynitride": OXYNITRIDE, "oxni": OXYNITRIDE, "sion": OXYNITRIDE,
     "aluminum": "#b0b7c3", "al": "#b0b7c3",
     "photoresist": "#e0b84f", "resist": "#e0b84f",

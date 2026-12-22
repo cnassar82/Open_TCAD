@@ -27,10 +27,12 @@ Traditional 2D process simulation required maintaining separate hand-coded decks
 
 ## Mask Card Reference
 
-- **`mask name=NAME gds=LAYER/DATATYPE [edge.spac=...] [halo=...] [halo.spac=...] [grow=G] [shrink=S] [shift=X] [shift.left=L] [shift.right=R]`**
-  Maps a logical mask name to a GDS layer/datatype. `edge.spac` puts an X mesh line at each of the layer's edges in the cut; `halo` adds lines `halo` µm outside each drawn shape and at its center, at spacing `halo.spac` (the LDD and channel around a gate). `grow`/`shrink` (µm per side) and `shift` (µm, positive to the right) transform the drawn shapes before meshing and etching: a mask bias or misalignment that can be a DOE factor (`grow={{gate_grow=0}}`). The Process Wizard's mask dialog exposes them.
-- **`maskgrid spac=S [left.spac=S] [right.spac=S]`**
-  Generates the initial X `line` cards (`tag=left` through `tag=right`) aligned to every mask edge along the selected cut. `left.spac`/`right.spac` set the spacing at the cut ends, for a cut that starts inside a shape, such as the symmetry plane of a mirrored half-cell.
+- **`mask name=NAME gds=LAYER/DATATYPE [edge.spac=...] [halo=...] [halo.spac=...] [film=T1,T2] [grow=G] [shrink=S] [shift=X] [shift.left=L] [shift.right=R]`**
+  Maps a logical mask name to a GDS layer/datatype. `edge.spac` puts an X mesh line at each of the layer's edges in the cut; `halo` adds lines `halo` µm outside each drawn shape and at its center, at spacing `halo.spac` (the LDD and channel around a gate). `film=0.0005,0.0019` adds lines at the outer faces of films deposited on the sidewall (first film first), so a thin gate stack on a fin keeps its thickness in 3D. `grow`/`shrink` (µm per side) and `shift` (µm, positive to the right) transform the drawn shapes before meshing and etching: a mask bias or misalignment that can be a DOE factor (`grow={{gate_grow=0}}`). The Process Wizard's mask dialog exposes them.
+- **`maskgrid spac=S [left.spac=S] [right.spac=S] [symmetric=x|z|xz]`**
+  Generates the initial X `line` cards (`tag=left` through `tag=right`) aligned to every mask edge along the selected cut. `left.spac`/`right.spac` set the spacing at the cut ends, for a cut that starts inside a shape, such as the symmetry plane of a mirrored half-cell. `symmetric=` (3D windows only) mirrors the grid about the window centre, with a line on it, so a device can be cut in half there (`half_z`).
+- **`doping SPECIES conc=C|dose=D [peak=P] sigma=S [lateral=L] [y=Y] [mask=NAME [invert] [grow=G] [edge.conc=C]]`** (3D windows only)
+  Adds an analytic Gaussian profile to the silicon, for an ideal junction. `peak` and `sigma` (µm) set the depth profile, and `lateral` how it falls outside the mask opening. `edge.conc=1e19` puts that concentration on the opening's edge, and `grow=` then moves it, so one number sets the gate overlap or underlap.
 - **`etch MATERIAL mask=NAME [invert] [grow=G] [shrink=S] [shift=X] [bias=B] [top=Y] [bottom=Y]`**
   Removes `MATERIAL` where the mask is drawn (or where it is *not* drawn when `invert` is specified). `grow`/`shrink`/`shift` transform the drawn shapes before `invert`; `bias=` moves each opening edge outward after `invert` (negative shrinks openings). An opening that reaches a cut end becomes an `etch left`/`etch right`, an interior one a polygon from `top` to `bottom`, and a full-width opening `etch all`.
 

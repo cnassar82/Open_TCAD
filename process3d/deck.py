@@ -50,6 +50,7 @@ class Process3D:
         self.log = log
         self.mask_layers = maskdeck.parse_layers(deck)
         self.maskgrid = {}
+        self.symmetric = ""       # axes whose column grid mirrors itself about the window centre
         self.ylines: list[tuple[float, float, str | None]] = []
         self.regions: list[tuple[str, dict]] = []
         self.model_cards: list[str] = []
@@ -129,7 +130,10 @@ class Process3D:
         pass  # parsed up front by maskdeck.parse_layers
 
     def do_maskgrid(self, params, words, line):
-        self.maskgrid = {k: float(v) for k, v in params.items() if v is not True}
+        self.maskgrid = {k: float(v) for k, v in params.items() if v is not True and k != "symmetric"}
+        self.symmetric = str(params.get("symmetric", "")).lower()
+        if self.symmetric not in ("", "x", "z", "xz"):
+            raise DeckError(f"maskgrid symmetric= takes x, z or xz: {line}")
 
     def do_line(self, params, words, line):
         axis = words[1].lower() if len(words) > 1 else ""
@@ -165,6 +169,11 @@ class Process3D:
                     x, z = mk.edge_anchors([p], W, L, layer.edge_spacing)
                     ax += x
                     az += z
+                for off, h in layer.film_lines():        # outer faces of the sidewall films
+                    for p in mk.transformed(polys, grow=off):
+                        x, z = mk.edge_anchors([p], W, L, h)
+                        ax += x
+                        az += z
             if layer.halo is not None:
                 for p in polys:
                     p = np.asarray(p)
@@ -172,11 +181,33 @@ class Process3D:
                                         (p[:, 1].min(), p[:, 1].max(), az)):
                         for v in (lo - layer.halo, 0.5 * (lo + hi), hi + layer.halo):
                             acc.append((float(v), layer.halo_spacing))
-        xe = graded_lines(0.0, W, ax, spac=spac, ratio=1.3,
-                          end_spac=self.maskgrid.get("left.spac", spac),
-                          end_spac_hi=self.maskgrid.get("right.spac", self.maskgrid.get("left.spac", spac)))
-        ze = graded_lines(0.0, L, az, spac=spac, ratio=1.3)
+        left = self.maskgrid.get("left.spac", spac)
+        right = self.maskgrid.get("right.spac", left)
+        if "x" in self.symmetric:
+            if left != right:
+                raise DeckError("maskgrid symmetric=x needs equal left.spac and right.spac")
+            xe = self._mirrored(W, ax, spac, left, "x")
+        else:
+            xe = graded_lines(0.0, W, ax, spac=spac, ratio=1.3, end_spac=left, end_spac_hi=right)
+        ze = (self._mirrored(L, az, spac, spac, "z") if "z" in self.symmetric
+              else graded_lines(0.0, L, az, spac=spac, ratio=1.3))
         return xe, ze
+
+    @staticmethod
+    def _mirrored(length, anchors, spac, end, axis):
+        """Grid lines of a mirror symmetric layout: the lower half's lines and their images, with
+        the centre a line (a half device cuts there)."""
+        mid = 0.5 * length
+        here = np.unique(np.round([a for a, _ in anchors], 7))
+        if here.size and np.max(np.abs(here + here[::-1] - length)) > 1e-6:
+            raise DeckError(f"maskgrid symmetric={axis}: the mask edges are not mirror symmetric about "
+                            f"the window centre ({axis} = {mid:g} um)")
+        near = min((h for a, h in anchors), default=spac)
+        low = [(a, h) for a, h in anchors if a <= mid + 1e-9]
+        reach = min((mid - a for a, _ in low if mid - a > 1e-9), default=mid)
+        centre = min(spac, max(near, reach / 3))
+        lines = graded_lines(0.0, mid, low, spac=spac, ratio=1.3, end_spac=end, end_spac_hi=centre)
+        return np.concatenate([lines, length - lines[-2::-1]])
 
     # ------------------------------------------------------------ initialize
     def do_initialize(self, params, words, line):
@@ -218,10 +249,75 @@ class Process3D:
         doped = [k for k in params if k in IMPURITIES and k != "silicon"]
         if doped or "conc" in params:
             self.log(f"process3d: in-situ deposit doping is not modelled in 3D yet (the "
-                     f"{material} is undoped): {line}")
+                     f"{material} is undoped; use `doping`): {line}")
         self._geometry(lambda st: st.deposit(material, thick))
 
+    def do_doping(self, params, words, line):
+        """Analytic Gaussian doping of the semiconductors (an ideal junction, no implant tables):
+
+            doping arsenic conc=1.5e20 peak=0.01 sigma=0.013 lateral=0.0025 mask=GATE edge.conc=1e19
+
+        conc (peak, cm^-3) or dose (cm^-2, = conc sigma sqrt(2 pi)); N = conc
+        exp(-(d - peak)^2 / (2 sigma^2)) with d the depth below y= (default: the highest silicon
+        surface). mask=/invert/grow/... open it as in `etch`: outside the openings it falls as
+        exp(-(s / lateral)^2), s the distance from the opening's edge. edge.conc=C puts the
+        concentration C (at the peak depth), not the peak, on the opening's edge."""
+        self._need_stack(line)
+        species = next((w.lower() for w in words[1:] if "=" not in w and w.lower() in DONORS + ACCEPTORS), None)
+        if species is None:
+            raise DeckError(f"doping needs a dopant ({', '.join(DONORS + ACCEPTORS)}): {line}")
+
+        def value(key, default=None):
+            if key not in params:
+                if default is None:
+                    raise DeckError(f"doping needs {key}=: {line}")
+                return default
+            try:
+                return float(params[key])
+            except (TypeError, ValueError):
+                raise DeckError(f"{key}= needs a number: {line}") from None
+        peak, sigma, lateral = value("peak", 0.0), value("sigma"), value("lateral", 0.0)
+        if sigma <= 0 or lateral < 0:
+            raise DeckError(f"doping needs sigma > 0 and lateral >= 0: {line}")
+        if ("conc" in params) == ("dose" in params):
+            raise DeckError(f"doping needs conc= or dose= (one of them): {line}")
+        conc = value("conc") if "conc" in params else value("dose") / (np.sqrt(2 * np.pi) * sigma * 1e-4)
+        mesh, st = self.mesh, self.stack
+        semi = np.isin(mesh.mat, ("silicon", "poly"))
+        if not semi.any():
+            raise DeckError(f"no silicon to dope: {line}")
+        y0 = value("y") if "y" in params else float(mesh.y0[semi].min())
+        shape = np.ones(st.shape)
+        if "mask" in params:
+            polys, invert = self._mask_shapes(params, line)
+            s = mk.signed_distance(polys, st.xc, st.zc)
+            s = -s if invert else s                        # > 0 outside the opening
+            edge = value("edge.conc", conc)
+            if not 0 < edge <= conc:
+                raise DeckError(f"edge.conc= must lie between 0 and the peak {conc:.3g}: {line}")
+            if lateral > 0:
+                s = s + lateral * np.sqrt(np.log(conc / edge))
+                shape = np.exp(-(np.maximum(s, 0.0) / lateral) ** 2)
+            else:
+                shape = (s <= 0).astype(float)
+        # cell averages in depth: exact for the Gaussian, whatever the cell height
+        from scipy.special import erf
+        a, b = ((y - y0 - peak) / (np.sqrt(2) * sigma) for y in (mesh.y0, mesh.y1))
+        mean = np.sqrt(np.pi / 2) * sigma * (erf(b) - erf(a)) / mesh.h
+        added = np.where(semi, conc * mean * shape.ravel()[mesh.col], 0.0)
+        field = mesh.add_field(species)
+        field += added
+        area = self.layout.width_x * self.layout.width_z
+        self.log(f"process3d: doping {species} peak {conc:.3g} cm-3: "
+                 f"{float((added * mesh.volume()).sum()) * 1e-4 / area:.4g} cm-2 per window area")
+
     def _openings(self, params, line):
+        polys, invert = self._mask_shapes(params, line)
+        drawn = mk.coverage(polys, self.stack.xc, self.stack.zc)
+        return ~drawn if invert else drawn
+
+    def _mask_shapes(self, params, line):
+        """(drawn shapes with the cards' grow / shrink / bias / shift, invert) of a mask= card."""
         name = str(params["mask"]).upper()
         if name not in self.mask_layers:
             raise DeckError(f"mask {name} has no `mask name=` card")
@@ -235,8 +331,7 @@ class Process3D:
         grow += -bias if invert else bias
         polys = mk.transformed(self.layout.drawn(name), grow=grow, shrink=shrink,
                                shift_x=self._shift(layer, params))
-        drawn = mk.coverage(polys, self.stack.xc, self.stack.zc)
-        return ~drawn if invert else drawn
+        return polys, invert
 
     @staticmethod
     def _shift(layer, params):

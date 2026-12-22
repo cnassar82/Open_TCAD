@@ -9,12 +9,15 @@ the result runs on any SUPREM-IV binary.
 Directives (all other lines pass through unchanged):
 
   mask name=POLY gds=4/0 [edge.spac=0.01] [halo=0.35 halo.spac=0.02]
-       [grow=G] [shrink=S] [shift=X] [shift.left=L] [shift.right=R]
+       [film=T1[,T2...]] [grow=G] [shrink=S] [shift=X] [shift.left=L] [shift.right=R]
       Map a mask name to a GDS layer/datatype. With edge.spac, maskgrid puts
       an X mesh line at each of the layer's edges in the cut (drawn and as
       etched). halo adds lines halo um outside each drawn shape and at its
       center, at spacing halo.spac (for example, the LDD and channel around a
-      gate). Layers without edge.spac add no mesh lines. Optional grow/shrink
+      gate). film adds a line outside each edge at the outer face of each film
+      of a stack deposited on the sidewall (thicknesses in um, first film first:
+      film=0.0005,0.0019), so thin conformal films keep their thickness on
+      process3d's columns. Layers without edge.spac add no mesh lines. Optional grow/shrink
       (um per side) and shift / shift.left / shift.right (um; positive shift
       moves right, negative moves left) transform the drawn shapes before
       meshing and etching — ideal for DOE factors (e.g. grow=@gate_grow=0@).
@@ -302,6 +305,16 @@ class MaskLayer:
     shift: float = 0.0
     shift_left: float = 0.0
     shift_right: float = 0.0
+    films: tuple = ()          # sidewall film thicknesses (um), first film first
+
+    def film_lines(self):
+        """[(distance outside the edge, spacing)] of the outer face of each sidewall film."""
+        out, total = [], 0.0
+        for k, t in enumerate(self.films):
+            total += t
+            after = self.films[k + 1] if k + 1 < len(self.films) else t
+            out.append((total, min(t, after)))
+        return out
 
 
 def parse_layers(deck):
@@ -314,7 +327,7 @@ def parse_layers(deck):
         pair = params.get("gds")
         if not isinstance(name, str) or not isinstance(pair, str) or not re.fullmatch(r"\d+/\d+", pair):
             raise ValueError(f"use `mask name=NAME gds=LAYER/DATATYPE`: {line.strip()}")
-        allowed = {"name", "gds", "edge.spac", "halo", "halo.spac",
+        allowed = {"name", "gds", "edge.spac", "halo", "halo.spac", "film",
                    "grow", "shrink", "shift", "shift.left", "shift.right"}
         unknown = sorted(set(params) - allowed)
         if unknown:
@@ -324,6 +337,16 @@ def parse_layers(deck):
         halo_spacing = number(params, "halo.spac", None, line) if halo is not None else None
         if halo is not None and spacing is None:
             raise ValueError(f"halo= needs edge.spac= too: {line.strip()}")
+        films = ()
+        if "film" in params:
+            if spacing is None:
+                raise ValueError(f"film= needs edge.spac= too: {line.strip()}")
+            try:
+                films = tuple(float(t) for t in str(params["film"]).split(","))
+            except ValueError:
+                films = ()
+            if not films or min(films) <= 0:
+                raise ValueError(f"film= needs positive thicknesses in um (film=0.0005,0.0019): {line.strip()}")
         grow = number(params, "grow", 0.0, line)
         shrink = number(params, "shrink", 0.0, line)
         shift = number(params, "shift", 0.0, line)
@@ -332,7 +355,7 @@ def parse_layers(deck):
         layer, datatype = (int(v) for v in pair.split("/"))
         layers[name.upper()] = MaskLayer(
             name.upper(), (layer, datatype), spacing, halo, halo_spacing,
-            grow=grow, shrink=shrink, shift=shift, shift_left=shift_left, shift_right=shift_right,
+            grow=grow, shrink=shrink, shift=shift, shift_left=shift_left, shift_right=shift_right, films=films,
         )
     return layers
 
@@ -411,6 +434,9 @@ def grid_cards(layout, layers, used, line):
         for lo, hi in used.get(name, ()):
             put(lo, layer.edge_spacing)
             put(hi, layer.edge_spacing)
+            for off, h in layer.film_lines():
+                put(lo - off, h)
+                put(hi + off, h)
         if layer.halo is not None:
             for lo, hi in layout.layers[name]:
                 for x in (lo - layer.halo, (lo + hi) / 2, hi + layer.halo):

@@ -23,6 +23,7 @@
 #include <numeric>
 
 #include "elem.h"
+#include "bbt_hurkx.h"
 #include "simulation_system.h"
 #include "semiconductor_region.h"
 #include "solver_specify.h"
@@ -403,6 +404,8 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
         // The same comment applies to Ec2/Ev2.
         PetscScalar Ec1 =  -(e*V1 + n1_data->affinity() - n1_data->dEcStrain() + mt->band->EgNarrowToEc(p1, n1, T) + kb*T*log(n1_data->Nc()));
         PetscScalar Ev1 =  -(e*V1 + n1_data->affinity() - n1_data->dEvStrain() - mt->band->EgNarrowToEv(p1, n1, T) - kb*T*log(n1_data->Nv()) + mt->band->Eg(T));
+        const PetscScalar Ec1_cl = Ec1 + kb*T*log(n1_data->Nc());
+        const PetscScalar Ev1_cl = Ev1 - kb*T*log(n1_data->Nv());
         PetscScalar qc1  = 0.0;
         PetscScalar qv1  = 0.0;
 
@@ -416,11 +419,15 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
 
         PetscScalar Ec2 =  -(e*V2 + n2_data->affinity() - n2_data->dEcStrain() + mt->band->EgNarrowToEc(p2, n2, T) + kb*T*log(n2_data->Nc()));
         PetscScalar Ev2 =  -(e*V2 + n2_data->affinity() - n2_data->dEvStrain() - mt->band->EgNarrowToEv(p2, n2, T) - kb*T*log(n2_data->Nv()) + mt->band->Eg(T));
+        const PetscScalar Ec2_cl = Ec2 + kb*T*log(n2_data->Nc());
+        const PetscScalar Ev2_cl = Ev2 - kb*T*log(n2_data->Nv());
         PetscScalar qc2  = 0.0;
         PetscScalar qv2  = 0.0;
 
-        PetscScalar effn = (n1_data->n()+n2_data->n())/(n1_data->n()+n2_data->n() + mt->band->ni(T));
-        PetscScalar effp = (n1_data->p()+n2_data->p())/(n1_data->p()+n2_data->p() + mt->band->ni(T));
+        // No density cut-off on the quantum flux: the interface term of the insulator boundary has none, so with
+        // one the quantum potential ran away wherever the carrier is absent (17 eV at the corner of a fin in
+        // the off state), and a weight from the last solution changed the equation from solve to solve.
+
 
         if(get_advanced_model()->QNEnabled)
         {
@@ -452,7 +459,7 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
 
         if(highfield_mob)
         {
-          if (get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !insulator_interface_elem )
+          if (get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !(get_advanced_model()->ESurface && insulator_interface_elem) )
           {
             PetscScalar Ep = fabs((V2-V1)/length);
             PetscScalar Et = 0;
@@ -523,13 +530,13 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
           if(qn_offset != invalid_uint)
           {
             iy.push_back( fvm_n1->global_offset()+qn_offset );
-            y.push_back ( - effn*QNFactor*gn*bn*qV(qc1,qc2,length)*partial_area );
+            y.push_back ( - QNFactor*gn*bn*qV(qc1,qc2,length)*partial_area );
           }
 
           if(qp_offset != invalid_uint)
           {
             iy.push_back( fvm_n1->global_offset()+qp_offset );
-            y.push_back (  effp*QPFactor*gp*bp*qV(qv1,qv2,length)*partial_area );
+            y.push_back (  QPFactor*gp*bp*qV(qv1,qv2,length)*partial_area );
           }
 
         }
@@ -552,13 +559,13 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
           if(qn_offset != invalid_uint)
           {
             iy.push_back( fvm_n2->global_offset()+qn_offset );
-            y.push_back ( - effn*QNFactor*gn*bn*qV(qc2,qc1,length)*partial_area );
+            y.push_back ( - QNFactor*gn*bn*qV(qc2,qc1,length)*partial_area );
           }
 
           if(qp_offset != invalid_uint)
           {
             iy.push_back( fvm_n2->global_offset()+qp_offset );
-            y.push_back ( effp*QPFactor*gp*bp*qV(qv2,qv1,length)*partial_area );
+            y.push_back ( QPFactor*gp*bp*qV(qv2,qv1,length)*partial_area );
           }
 
         }
@@ -567,6 +574,23 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
         {
           PetscScalar GBTBT1 = mt->band->BB_Tunneling(T, E.size());
           PetscScalar GBTBT2 = mt->band->BB_Tunneling(T, E.size());
+          if(get_advanced_model()->BandBandHurkx)
+          {
+            mt->mapping(fvm_n1->root_node(), n1_data, SolverSpecify::clock);
+            PetscScalar nc1 = n1, pc1 = p1;
+            // classical-equivalent densities (their product is nie^2 in equilibrium)
+            if(qn_offset != invalid_uint) nc1 = n1*exp((Ec1 - Ec1_cl)/(kb*T));
+            if(qp_offset != invalid_uint) pc1 = p1*exp((Ev1_cl - Ev1)/(kb*T));
+            PetscScalar nie1 = mt->band->nie(p1, n1, T);
+            GBTBT1 = GBTBT1*bbt_hurkx_factor<PetscScalar>(pc1, nc1, nie1);
+            mt->mapping(fvm_n2->root_node(), n2_data, SolverSpecify::clock);
+            PetscScalar nc2 = n2, pc2 = p2;
+            // classical-equivalent densities (their product is nie^2 in equilibrium)
+            if(qn_offset != invalid_uint) nc2 = n2*exp((Ec2 - Ec2_cl)/(kb*T));
+            if(qp_offset != invalid_uint) pc2 = p2*exp((Ev2_cl - Ev2)/(kb*T));
+            PetscScalar nie2 = mt->band->nie(p2, n2, T);
+            GBTBT2 = GBTBT2*bbt_hurkx_factor<PetscScalar>(pc2, nc2, nie2);
+          }
 
           if( fvm_n1->root_node()->processor_id()==Genius::processor_id() )
           {
@@ -706,14 +730,14 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
     {
       PetscScalar Eqc = x[local_offset+qn_offset];
       iy.push_back(global_offset + qn_offset);
-      y.push_back((Eqc+V+node_data->affinity())*fvm_node->volume());
+      y.push_back((Eqc+V+node_data->affinity()-node_data->dEcStrain()+mt->band->EgNarrowToEc(p, n, T))*fvm_node->volume());
     }
 
     if(qp_offset != invalid_uint)
     {
       PetscScalar Eqv = x[local_offset+qp_offset];
       iy.push_back(global_offset + qp_offset);
-      y.push_back((Eqv+V+node_data->affinity()+node_data->Eg())*fvm_node->volume());
+      y.push_back((Eqv+V+node_data->affinity()-node_data->dEvStrain()+mt->band->Eg(T)-mt->band->EgNarrowToEv(p, n, T))*fvm_node->volume());
     }
 
     if (get_advanced_model()->Trap)
@@ -1055,6 +1079,8 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
         AutoDScalar Ec1 =  -(e*V1 + n1_data->affinity() - n1_data->dEcStrain() + mt->band->EgNarrowToEc(p1, n1, T) + kb*T*log(n1_data->Nc()));
         AutoDScalar Ev1 =  -(e*V1 + n1_data->affinity() - n1_data->dEvStrain() - mt->band->EgNarrowToEv(p1, n1, T) - kb*T*log(n1_data->Nv()) + mt->band->Eg(T));
 
+        const AutoDScalar Ec1_cl = Ec1 + kb*T*log(n1_data->Nc());
+        const AutoDScalar Ev1_cl = Ev1 - kb*T*log(n1_data->Nv());
         AutoDScalar qc1  = 0.0;
         AutoDScalar qv1  = 0.0;
 
@@ -1068,11 +1094,11 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
         AutoDScalar Ec2 =  -(e*V2 + n2_data->affinity() - n2_data->dEcStrain() + mt->band->EgNarrowToEc(p2, n2, T) + kb*T*log(n2_data->Nc()));
         AutoDScalar Ev2 =  -(e*V2 + n2_data->affinity() - n2_data->dEvStrain() - mt->band->EgNarrowToEv(p2, n2, T) - kb*T*log(n2_data->Nv()) + mt->band->Eg(T));
 
+        const AutoDScalar Ec2_cl = Ec2 + kb*T*log(n2_data->Nc());
+        const AutoDScalar Ev2_cl = Ev2 - kb*T*log(n2_data->Nv());
         AutoDScalar qc2  = 0.0;
         AutoDScalar qv2  = 0.0;
 
-        PetscScalar effn = (n1_data->n()+n2_data->n())/(n1_data->n()+n2_data->n() + mt->band->ni(T));
-        PetscScalar effp = (n1_data->p()+n2_data->p())/(n1_data->p()+n2_data->p() + mt->band->ni(T));
 
         if(get_advanced_model()->QNEnabled)
         {
@@ -1104,7 +1130,7 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
 
         if(highfield_mob)
         {
-          if ( get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !insulator_interface_elem )
+          if ( get_advanced_model()->Mob_Force == ModelSpecify::ESimple && !(get_advanced_model()->ESurface && insulator_interface_elem) )
           {
             Point _dir = (*fvm_n1->root_node() - *fvm_n2->root_node()).unit();
             VectorValue<AutoDScalar> dir(_dir(0), _dir(1), _dir(2));
@@ -1170,13 +1196,13 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
 
           if(qn_offset != invalid_uint)
           {
-            AutoDScalar fqn = ( - effn*QNFactor*gn*bn*qV(qc1,qc2,length)*partial_area );
+            AutoDScalar fqn = ( - QNFactor*gn*bn*qV(qc1,qc2,length)*partial_area );
             jac->add_row(  row[qn_offset],  cell_col.size(),  &cell_col[0],  fqn.getADValue() );
           }
 
           if(qp_offset != invalid_uint)
           {
-            AutoDScalar fqp = ( effp*QPFactor*gp*bp*qV(qv1,qv2,length)*partial_area );
+            AutoDScalar fqp = ( QPFactor*gp*bp*qV(qv1,qv2,length)*partial_area );
             jac->add_row(  row[qp_offset],  cell_col.size(),  &cell_col[0],  fqp.getADValue() );
           }
         }
@@ -1193,13 +1219,13 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
 
           if(qn_offset != invalid_uint)
           {
-            AutoDScalar fqn = ( - effn*QNFactor*gn*bn*qV(qc2,qc1,length)*partial_area );
+            AutoDScalar fqn = ( - QNFactor*gn*bn*qV(qc2,qc1,length)*partial_area );
             jac->add_row(  row[n_variables+qn_offset],  cell_col.size(),  &cell_col[0],  fqn.getADValue() );
           }
 
           if(qp_offset != invalid_uint)
           {
-            AutoDScalar fqp = ( effp*QPFactor*gp*bp*qV(qv2,qv1,length)*partial_area );
+            AutoDScalar fqp = ( QPFactor*gp*bp*qV(qv2,qv1,length)*partial_area );
             jac->add_row(  row[n_variables+qp_offset],  cell_col.size(),  &cell_col[0],  fqp.getADValue() );
           }
         }
@@ -1208,6 +1234,23 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
         {
           AutoDScalar GBTBT1 = mt->band->BB_Tunneling(T, E.size());
           AutoDScalar GBTBT2 = mt->band->BB_Tunneling(T, E.size());
+          if(get_advanced_model()->BandBandHurkx)
+          {
+            mt->mapping(fvm_n1->root_node(), n1_data, SolverSpecify::clock);
+            AutoDScalar nc1 = n1, pc1 = p1;
+            // classical-equivalent densities (their product is nie^2 in equilibrium)
+            if(qn_offset != invalid_uint) nc1 = n1*exp((Ec1 - Ec1_cl)/(kb*T));
+            if(qp_offset != invalid_uint) pc1 = p1*exp((Ev1_cl - Ev1)/(kb*T));
+            AutoDScalar nie1 = mt->band->nie(p1, n1, T);
+            GBTBT1 = GBTBT1*bbt_hurkx_factor<AutoDScalar>(pc1, nc1, nie1);
+            mt->mapping(fvm_n2->root_node(), n2_data, SolverSpecify::clock);
+            AutoDScalar nc2 = n2, pc2 = p2;
+            // classical-equivalent densities (their product is nie^2 in equilibrium)
+            if(qn_offset != invalid_uint) nc2 = n2*exp((Ec2 - Ec2_cl)/(kb*T));
+            if(qp_offset != invalid_uint) pc2 = p2*exp((Ev2_cl - Ev2)/(kb*T));
+            AutoDScalar nie2 = mt->band->nie(p2, n2, T);
+            GBTBT2 = GBTBT2*bbt_hurkx_factor<AutoDScalar>(pc2, nc2, nie2);
+          }
 
           if( fvm_n1->root_node()->processor_id()==Genius::processor_id() )
           {
@@ -1336,14 +1379,14 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
     if(qn_offset != invalid_uint)
     {
       AutoDScalar Eqc = x[local_offset+qn_offset];  Eqc.setADValue(qn_offset, 1.0);
-      AutoDScalar fq  = (Eqc+V+node_data->affinity())*fvm_node->volume();
+      AutoDScalar fq  = (Eqc+V+node_data->affinity()-node_data->dEcStrain()+mt->band->EgNarrowToEc(p, n, T))*fvm_node->volume();
       jac->add_row(  index[qn_offset],  index.size(),  &index[0],  fq.getADValue() );
     }
 
     if(qp_offset != invalid_uint)
     {
       AutoDScalar Eqv = x[local_offset+qp_offset];  Eqv.setADValue(qp_offset, 1.0);
-      AutoDScalar fq  = (Eqv+V+node_data->affinity()+node_data->Eg())*fvm_node->volume();
+      AutoDScalar fq  = (Eqv+V+node_data->affinity()-node_data->dEvStrain()+mt->band->Eg(T)-mt->band->EgNarrowToEv(p, n, T))*fvm_node->volume();
       jac->add_row(  index[qp_offset],  index.size(),  &index[0],  fq.getADValue() );
     }
 

@@ -27,6 +27,13 @@ levels and is applied when given a temperature).
 Contacts come from the layout labels: a label on the CONTACT mask names the contact
 opening under it; a label on another mask (the gate label on POLY) names the contact
 openings that lie on that mask's polygon. `body` is the bottom of the silicon.
+Metal gates (METALS): the metal under a label becomes one Genius electrode region of that
+name, so the gate acts on every dielectric face it touches (fin top and side walls, spacer
+side walls). Only the metal next to a dielectric is meshed.
+
+Fins and other vertical walls: follow=False (the levels are flat; the walls are column
+edges, so fin, films and gate keep their exact shape), with field_depth= to keep the fine
+levels down to a fixed depth instead of the deepest trench floor.
 """
 from __future__ import annotations
 
@@ -43,8 +50,11 @@ from . import masks as mk
 
 DONORS = ("phosphorus", "arsenic", "antimony")
 ACCEPTORS = ("boron",)
-TIF_MATERIAL = {"silicon": "Si", "oxide": "SiO2", "poly": "PolySi", "nitride": "Si3N4"}
+TIF_MATERIAL = {"silicon": "Si", "oxide": "SiO2", "poly": "PolySi", "nitride": "Si3N4",
+                "hfo2": "HfO2"}
 SEMI = ("silicon", "poly")
+REGION_ORDER = ("silicon", "oxide", "nitride", "hfo2", "poly")
+METALS = ("tungsten",)            # kept in the device mesh as electrode regions (metal gates)
 REMOVABLE = ("oxide", "nitride", "photoresist", "titanium", "oxynitride")
 
 
@@ -67,6 +77,8 @@ class DeviceSpec:
     top_cap: float | None = None     # remove everything higher than this above the active Si
                                      # surface (um); the cut poly top is the gate electrode.
                                      # None keeps the full stack
+    field_depth: float | None = None  # h_field spacing down to this depth below the active Si
+                                     # surface (um); None: to the deepest silicon surface + 0.05
     half_z: bool = False             # keep the lower half of the z window (a symmetry plane
                                      # at its centre); terminal currents are then half
 
@@ -81,6 +93,7 @@ class DeviceMesh:
     acceptor: dict = field(default_factory=dict)
     contacts: dict = field(default_factory=dict)   # name -> list of (ix, jy, iz, side)
     notes: list = field(default_factory=list)
+    electrodes: tuple = ()           # materials of `material` that are metal electrode regions
     yn: np.ndarray | None = None     # (nx+1, ny+1, nz+1) node y when the levels follow the
                                      # silicon surface; None = flat levels ye
 
@@ -160,7 +173,8 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
             real |= T[k] > 1e-9
         if k > 0:
             real |= T[k - 1] > 1e-9
-        ys = y_if[k][active & real]
+        # flat levels: the fields' heights (a recessed oxide beside a fin, its films) count too
+        ys = y_if[k][(active & real) if spec.follow else real]
         # only heights shared by many active columns (the flat gate stack, the S/D
         # surface); the beak and spacer slopes are followed by the h_field spacing
         vals, counts = np.unique(np.round(ys, 4), return_counts=True)
@@ -171,7 +185,8 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
     anchors += [(float(y), spec.h_surface) for y in extra]
     from .grid import graded_lines
     # field / spacer height range: bounded spacing so the staircase follows the shapes
-    cap_field = (lambda y: spec.h_field if y < y_si_max + 0.05 else spec.h_bulk)
+    y_fine = y_si_max + 0.05 if spec.field_depth is None else y_si_act + spec.field_depth
+    cap_field = (lambda y: spec.h_field if y < y_fine else spec.h_bulk)
     # the bottom (body contact, uniform substrate) needs no refinement: bulk spacing there
     lines = graded_lines(y_top, y_bot, anchors, spac=spec.h_bulk, ratio=spec.ratio,
                          end_spac=spec.h_field, end_spac_hi=spec.h_bulk, cap=cap_field)
@@ -336,8 +351,12 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     for k in range(nl):
         poly_top |= (mats[k] == "poly") & (Tl[k] > 1e-9) & (top_semi == k)
     opened = poly_top.copy()
-    for cols in contacts_cols.values():
-        opened |= cols
+    metal = np.zeros((nx, nz), bool)
+    for k in range(nl):
+        metal |= (mats[k] in METALS) & (Tl[k] > 1e-9)
+    for name, cols in contacts_cols.items():
+        # a label on a metal gate names the metal itself: nothing is opened down to the silicon
+        opened |= cols & ~metal if name in owner_cols else cols
     keep_top = np.where(opened, np.take_along_axis(yi, (top_semi + 1)[None], 0)[0],
                         yi[-1])
     # silicon surface per column and the surface-following map (level frame u)
@@ -395,13 +414,14 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     if y_cap is not None:
         material[:, ym < y_cap, :] = ""
         had_poly = any(m == "poly" and bool((Tl[k] > 1e-9).any()) for k, m in enumerate(mats))
-        if had_poly and not np.any(material == "poly"):
+        if had_poly and not np.any(material == "poly") and not np.isin(material, METALS).any():
             raise ValueError(f"top_cap {spec.top_cap:g} um removes all the poly (it lies higher than the "
                              "cut, e.g. top_cap not above the gate oxide); raise top_cap")
-    for m in np.unique(material):
-        if m and m not in TIF_MATERIAL:
-            material[material == m] = ""        # resist / metals left over: not in the device
     notes = []
+    electrodes = _metal_electrodes(material, owner_cols, notes)
+    for m in np.unique(material):
+        if m and m not in TIF_MATERIAL and m not in electrodes:
+            material[material == m] = ""        # resist / metals left over: not in the device
     if y_cap is not None:
         notes.append(f"stack cut {spec.top_cap:g} um above the active silicon surface")
     if z_sym is not None:
@@ -411,6 +431,11 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     n_fix = _separate(material, "poly", "silicon", "oxide")
     if n_fix:
         notes.append(f"{n_fix} poly boxes touching silicon made oxide (gate oxide thinner than the y lines)")
+    for m in electrodes:
+        n_fix = _separate(material, m, "silicon", "oxide")
+        if n_fix:
+            notes.append(f"{n_fix} {m} metal boxes touching silicon made oxide (gate dielectric thinner "
+                         "than the mesh lines)")
     n_clr = _gate_clearance(material, ye, "poly", "silicon", "oxide")
     if n_clr:
         notes.append(f"{n_clr} poly boxes closer to a neighbour column's silicon than the gate "
@@ -493,8 +518,8 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
             notes.append(f"levels tilt up to {theta:.0f} deg: prism conduction there is off by "
                          f"up to {100 * (1 - math.cos(math.radians(theta)) ** 2):.0f} % "
                          "(non-orthogonal tilted faces; --elements kuhn avoids it)")
-    dev = DeviceMesh(xe, ye, ze, material, donor, acceptor, notes=notes, yn=yn)
-    _contacts(dev, contacts_cols, spec, owner_cols)
+    dev = DeviceMesh(xe, ye, ze, material, donor, acceptor, notes=notes, yn=yn, electrodes=electrodes)
+    _contacts(dev, {k: v for k, v in contacts_cols.items() if k not in electrodes}, spec, owner_cols)
     return dev
 
 
@@ -527,6 +552,36 @@ def _contact_columns(layout, spec, xc, zc, owners_out=None):
         if cols.any():
             out[name] = cols
     return out
+
+
+def _metal_electrodes(material, owners, notes):
+    """Rename the metal boxes under each labelled conductor to the label (an electrode region) and
+    keep only the metal that shares a face with a dielectric or semiconductor box; metal without a
+    label is removed. Changes `material`; returns the electrode names."""
+    metal = np.isin(material, METALS)
+    if not metal.any():
+        return ()
+    solid = (material != "") & ~metal
+    beside = np.zeros(material.shape, bool)
+    for ax in range(3):
+        a, b = np.moveaxis(solid, ax, 0), np.moveaxis(beside, ax, 0)
+        b[1:] |= a[:-1]
+        b[:-1] |= a[1:]
+    names = []
+    kept = np.zeros(material.shape, bool)
+    for name, cols in owners.items():
+        own = metal & beside & cols[:, None, :] & ~kept
+        if own.any():
+            if name in TIF_MATERIAL:
+                raise ValueError(f"the gate label {name!r} is a material name; rename the label")
+            material[own] = name
+            kept |= own
+            names.append(name)
+    lost = metal & beside & ~kept
+    if lost.any():
+        notes.append(f"{int(lost.sum())} metal boxes under no label removed (the metal floats)")
+    material[metal & ~kept] = ""
+    return tuple(names)
 
 
 def _inside(poly, x, z):
@@ -685,7 +740,7 @@ def write_tif3d(dev: DeviceMesh, path, elements="prism"):
         raise ValueError(f"elements: prism or kuhn, not {elements!r}")
     mat = dev.material
     nx, ny, nz = mat.shape
-    regions = [m for m in ("silicon", "oxide", "nitride", "poly") if np.any(mat == m)]
+    regions = [m for m in REGION_ORDER if np.any(mat == m)] + list(dev.electrodes)
     reg_of = {m: r for r, m in enumerate(regions)}
     used = np.zeros((nx + 1, ny + 1, nz + 1), bool)
     for m in regions:
@@ -698,7 +753,7 @@ def write_tif3d(dev: DeviceMesh, path, elements="prism"):
     lines += [f"c {n} {dev.xe[i]:.9g} {Y[i, j, k]:.9g} {dev.ze[k]:.9g}"
               for n, i, j, k in zip(nid[used], I, J, K)]
     for r, m in enumerate(regions):
-        lines.append(f"r {r} {TIF_MATERIAL[m]} {m}")
+        lines.append(f"r {r} {'Elec' if m in dev.electrodes else TIF_MATERIAL[m]} {m}")
     names = list(dev.contacts)
     for b, name in enumerate(names):
         lines.append(f"i {b} {name} {b}")
@@ -764,10 +819,11 @@ def write_tif3d(dev: DeviceMesh, path, elements="prism"):
     Path(path).write_text("\n".join(lines) + "\n")
     kind = "tets" if elements == "kuhn" else "prisms"
     return {"nodes": int(used.sum()), kind: p, "elements": p, "element_kind": kind,
-            "contact_faces": q, "regions": regions, "interfaces": interfaces(mat)}
+            "contact_faces": q, "regions": [m for m in regions if m not in dev.electrodes],
+            "electrodes": list(dev.electrodes), "interfaces": interfaces(mat, dev.electrodes)}
 
 
-def interfaces(material):
+def interfaces(material, electrodes=()):
     """Sorted (semiconductor, insulator) region pairs whose boxes share a face."""
     out = set()
     for ax in range(3):
@@ -776,7 +832,7 @@ def interfaces(material):
         diff = (p != q) & (p != "") & (q != "")
         for u, v in set(zip(p[diff].tolist(), q[diff].tolist())):
             for s_, i_ in ((u, v), (v, u)):
-                if s_ in SEMI and i_ not in SEMI:
+                if s_ in SEMI and i_ not in SEMI and i_ not in electrodes:
                     out.add((s_, i_))
     return sorted(out)
 
@@ -784,22 +840,28 @@ def interfaces(material):
 def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=1e10,
                       mobility="IALM", vandort=True, vds=0.05, vg_stop=3.3, vg_step=0.1,
                       gate="gate", drain="drain", out_prefix="idvg", esurface=True,
-                      truncation=None, body="body", interfaces=None, comments=()):
+                      truncation=None, body="body", interfaces=None, comments=(),
+                      electrodes=(), work_function=4.6, quantum=False, bbt="off"):
     """Linear-region transfer curve deck. contact_res: ohm per source/drain contact.
     esurface: Genius' interface-normal field split; True for surface-following meshes
     (as in 2D), False for staircase meshes (see below). truncation: Genius' Voronoi
     truncation (default "always" clips negative couplings); "no" for tet meshes, whose
     signed duals are consistent only unclipped (1 % on a Delaunay resistor).
+    electrodes: metal gate regions, at work_function (eV). quantum: density-gradient electrons
+    in silicon (Type=QDDM) instead of the van Dort correction. bbt: band-to-band tunneling,
+    "local" (the field alone) or "hurkx" (with the carrier factor).
     interfaces: the (semiconductor, insulator) pairs that share faces (write_tif3d's
     info["interfaces"]); default every pair of the regions."""
     semis = [r for r in regions if r in SEMI]
     ins = [r for r in regions if r not in SEMI]
-    lines = ["# @env GENIUS_VANDORT=1"] if vandort else []
+    lines = ["# @env GENIUS_VANDORT=1"] if vandort and not quantum else []
     lines += [f"# {c}" for c in comments]
     lines += ["GLOBAL TExternal=300 DopingScale=1e18", "", f'IMPORT TIF3DFile="{tif_name}"', ""]
     for c in contacts:
         res = contact_res if c not in (gate, body) else 0.0
         lines.append(f"BOUNDARY Type=OhmicContact ID={c} Res={res:g} Cap=0 Ind=0")
+    for c in electrodes:
+        lines.append(f"CONTACT Type=GateContact ID={c} WorkFunction={work_function:g} Res=0 Cap=0 Ind=0")
     pairs = interfaces if interfaces is not None else [(s, i) for s in semis for i in ins]
     for s, i in pairs:
         lines.append(f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted((s, i)))} QF={qf:g}")
@@ -813,8 +875,10 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
     # a flat channel slice it matches the 2D ESurface result within 2-6 %. Surface-
     # following meshes keep ESurface on (2D physics; on and off agree there).
     for s in semis:
-        lines.append(f"MODEL Region={s} Fermi=false" + ("" if esurface else " ESurface=false"))
-    lines += ["", "METHOD Type=DDML1 NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
+        lines.append(f"MODEL Region={s} Fermi=false" + ("" if esurface else " ESurface=false")
+                     + (" DG.Elec=true" if quantum and s == "silicon" else "")
+                     + (f" BBT={bbt}" if bbt != "off" and s == "silicon" else ""))
+    lines += ["", f"METHOD Type={'QDDM' if quantum else 'DDML1'} NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
               "elec.continuity.tol=1e-14 hole.continuity.tol=1e-14"
               + (f" Truncation={truncation}" if truncation else ""),
               "SOLVE Type=EQUILIBRIUM"]
@@ -856,6 +920,20 @@ def main(argv=None):
     ap.add_argument("--top-cap", type=float, default=None,
                     help="cut the stack this far above the active silicon surface (um); the "
                          "cut poly top is the gate electrode")
+    ap.add_argument("--h-surface", type=float, default=DeviceSpec.h_surface,
+                    help="y spacing at the silicon surface and the gate dielectric, um")
+    ap.add_argument("--h-bulk", type=float, default=DeviceSpec.h_bulk, help="largest y spacing in the silicon, um")
+    ap.add_argument("--field-depth", type=float, default=None,
+                    help="keep the --h-field spacing down to this depth below the active silicon surface (um; "
+                         "default: the deepest silicon surface + 0.05)")
+    ap.add_argument("--no-follow", action="store_true",
+                    help="flat mesh levels: for fins and other vertical silicon walls")
+    ap.add_argument("--active-mask", default=DeviceSpec.active_mask,
+                    help="the mask drawn over the active silicon (a fin mask)")
+    ap.add_argument("--work-function", type=float, default=4.6, help="metal gate work function, eV")
+    ap.add_argument("--quantum", action="store_true", help="density-gradient electrons (Genius QDDM) in silicon")
+    ap.add_argument("--bbt", choices=("off", "local", "hurkx"), default="off",
+                    help="band-to-band tunneling in silicon: the field alone, or with the Hurkx carrier factor")
     ap.add_argument("--half-z", action="store_true",
                     help="mesh the lower half of the z window (symmetry plane at its centre); "
                          "currents are half the device's, contact resistances are doubled")
@@ -875,12 +953,15 @@ def main(argv=None):
     layout = mk.load_layout3d(a.devices, a.device, {n: l.gds for n, l in layers.items()})
     state = load_state(a.state)
     spec = DeviceSpec(depth=a.depth, h_field=a.h_field, ratio=a.ratio, top_cap=a.top_cap,
-                      half_z=a.half_z,
+                      half_z=a.half_z, h_surface=a.h_surface, h_bulk=a.h_bulk, field_depth=a.field_depth,
+                      follow=not a.no_follow, active_mask=a.active_mask,
                       crop_x=tuple(a.crop_x) if a.crop_x else None,
                       crop_z=tuple(a.crop_z) if a.crop_z else None)
     dev = build(state, layout, spec)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if a.elements == "hybrid" and dev.electrodes:
+        raise ValueError("hybrid elements do not support metal gates; use prism")
     if a.elements == "hybrid":
         from . import hybrid
         ps = hybrid.PlaneSpec()
@@ -895,11 +976,13 @@ def main(argv=None):
                       mobility=a.mobility, vandort=not a.no_vandort,
                       esurface=dev.yn is not None,
                       truncation=_truncation(a.truncation, a.elements), body=spec.body,
-                      interfaces=info.get("interfaces"),
+                      interfaces=info.get("interfaces"), electrodes=dev.electrodes,
+                      work_function=a.work_function, quantum=a.quantum, bbt=a.bbt,
                       comments=[n for n in dev.notes if n.startswith("half device")])
     print(f"device mesh: {len(dev.xe)-1} x {len(dev.ye)-1} x {len(dev.ze)-1} boxes, "
           f"{info['nodes']} nodes, {info['elements']} {info['element_kind']}, regions {info['regions']}, "
-          f"contacts " + ", ".join(f"{k} ({len(v)} faces)" for k, v in dev.contacts.items()))
+          f"contacts " + ", ".join(f"{k} ({len(v)} faces)" for k, v in dev.contacts.items())
+          + "".join(f", {name} (metal electrode)" for name in dev.electrodes))
     for n in dev.notes:
         print("  note:", n)
 

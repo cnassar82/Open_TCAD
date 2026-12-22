@@ -57,6 +57,7 @@ struct AdvancedModel
     FNTunneling = false;
     TunnelingSelfConsistently = false;
     BandBandTunneling = false;
+    BandBandHurkx = false;
 
     ImpactIonization = false;
     II_Force = ModelSpecify::GradQf;
@@ -158,6 +159,11 @@ struct AdvancedModel
    * specify if band band tunneling should be supported
    */
   bool    BandBandTunneling;
+
+  /**
+   * multiply the local band band tunneling rate by the Hurkx factor (no net tunneling in equilibrium)
+   */
+  bool    BandBandHurkx;
 
 
   //-----------------------------------------------------------

@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 VIEWER_NAMES = {"silicon": "Si", "oxide": "SiO2", "nitride": "Si3N4", "poly": "Poly",
+                "hfo2": "HfO2", "tungsten": "W",
                 "photoresist": "Photoresist", "aluminum": "Al", "titanium": "Ti",
                 "tisi2": "TiSi2", "molybdenum": "Mo", "oxynitride": "OxNi", "gaas": "GaAs"}
 

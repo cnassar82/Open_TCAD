@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "suprem4" / "tools"))
 import maskdeck  # noqa: E402  (mask card syntax shared with the 2D renderer)
 
 PAD = 5.0  # um kept around the window for grow / shrink / shift / halo
+GDS_PRECISION = 1e-6  # um: gdstk rounds polygon operations to 1 nm by default
 
 
 @dataclass
@@ -71,7 +72,7 @@ def load_layout3d(devices_file, device: str, layer_map: dict) -> Layout3D:
     by_pair = {}
     for mask, (layer, datatype) in layer_map.items():
         polys = cell.get_polygons(layer=layer, datatype=datatype)
-        clipped = gdstk.boolean(polys, box, "and") if polys else []
+        clipped = gdstk.boolean(polys, box, "and", precision=GDS_PRECISION) if polys else []
         layout.polygons[mask] = [p.points - (x0, y0) for p in clipped]
         by_pair[(layer, datatype)] = mask
     for label in cell.get_labels():
@@ -94,7 +95,7 @@ def transformed(polys, *, grow: float = 0.0, shrink: float = 0.0,
         import gdstk
 
         polys = [p.points for p in gdstk.offset([gdstk.Polygon(p) for p in polys], d,
-                                                join="miter", use_union=True)]
+                                                join="miter", use_union=True, precision=GDS_PRECISION)]
     return polys
 
 
@@ -140,3 +141,27 @@ def edge_anchors(polys, width_x: float, width_z: float, spacing: float):
             if 1e-9 < z < width_z - 1e-9:
                 az.append((float(z), spacing))
     return ax, az
+
+
+def signed_distance(polys, xc: np.ndarray, zc: np.ndarray) -> np.ndarray:
+    """(nx, nz): distance (um) of every column centre from the edge of the drawn shapes,
+    negative inside. The shapes are united first, so an edge two of them share is none."""
+    if not polys:
+        return np.full((len(xc), len(zc)), np.inf)
+    if len(polys) > 1:
+        import gdstk
+
+        polys = [p.points for p in gdstk.boolean([gdstk.Polygon(p) for p in polys], [], "or",
+                                                 precision=GDS_PRECISION)]
+    X, Z = np.meshgrid(xc, zc, indexing="ij")
+    best = np.full(X.shape, np.inf)
+    for poly in polys:
+        p = np.asarray(poly, float)
+        for (ax, az), (bx, bz) in zip(p, np.roll(p, -1, axis=0)):
+            dx, dz = bx - ax, bz - az
+            L2 = dx * dx + dz * dz
+            if L2 <= 0:
+                continue
+            t = np.clip(((X - ax) * dx + (Z - az) * dz) / L2, 0.0, 1.0)
+            best = np.minimum(best, np.hypot(X - ax - t * dx, Z - az - t * dz))
+    return np.where(coverage(polys, xc, zc), -best, best)

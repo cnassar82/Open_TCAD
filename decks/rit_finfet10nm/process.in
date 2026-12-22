@@ -1,0 +1,76 @@
+#%% cell id=wafer title="Starting wafer and masks"
+# RIT 10 nm node bulk FinFET (n-channel), simulated in 3D (process3d).
+# Source: process_flows/Design Strategies for Ultralow Power 10nm FinFETs.pdf (A. M. Walke, RIT M.S. thesis,
+# 2017): Chapter 3 (structure and models), Appendix A.1 (the author's Victory Process deck).
+#| # RIT 10 nm node FinFET (3D)
+#| A bulk n-FinFET with a 20 nm gate and a fin 6 nm wide and 40 nm tall, after A. M. Walke, *Design
+#| Strategies for Ultralow Power 10nm FinFETs* (RIT M.S. thesis, 2017): punch-through stop implant under
+#| the fin, HfO2 (1.9 nm) on 0.5 nm oxide, a metal gate of 4.6 eV, and source/drain junctions that overlap
+#| the gate by 1 nm. The thesis is a simulation study, so its curves are a **simulation reference**.
+#| @layout device=fin_t6
+#|
+#| ## Process flow
+#| | Step | Thesis | This deck |
+#| |---|---|---|
+#| | Fin | 0.15 µm silicon etch, 6 nm wide | the same |
+#| | Isolation | oxide fill and etch-back | the same; 40 nm of fin above it |
+#| | Punch-through stop | boron 1e13 cm⁻², 4 keV, 7° tilt; 0.2 min at 1050 °C | the same, four rotations |
+#| | Source/drain | analytic arsenic profile, peak 1.5e20 cm⁻³, lateral spread 2.5 nm | the same; 1e19 cm⁻³ at 1 nm under the gate |
+#| | Gate stack | 0.5 nm oxide, 1.9 nm HfO2, gate | the same; tungsten as the metal |
+#| | Spacers | oxide | the same |
+option quiet
+mask name=FIN gds=1/0 edge.spac=0.0005 film=0.0005,0.0019
+mask name=GATE gds=2/0 edge.spac=0.0015
+mask name=SPACER gds=3/0 edge.spac=0.003
+mask name=CONTACT gds=4/0 edge.spac=0.004
+maskgrid spac=0.006 symmetric=xz
+line y loc=0 spac=0.002 tag=top
+line y loc=0.06 spac=0.002
+line y loc=0.15 spac=0.006
+line y loc=0.5 spac=0.05 tag=bottom
+region silicon ylo=top yhi=bottom
+initialize boron conc=1e16
+
+#%% cell id=fin title="Fin etch and STI"
+#| The fin is etched 0.15 µm into the wafer and the trenches are filled with oxide.
+deposit photoresist thick=0.03
+etch photoresist mask=FIN invert
+etch silicon dry thick=0.15 mask=FIN invert
+deposit oxide thick=0.2
+etch cmp y=-0.03
+etch oxide dry thick=0.06
+#%% cell id=pts title="Punch-through stop implant"
+#| Boron stops punch-through below the gate and leaves the top of the fin lightly doped.
+implant boron dose=1e13 energy=4 angle=7 rotation=45 mult.rot=4
+etch photoresist all
+diffuse time=0.2 temp=1050
+structure outfile=pts.str
+#%% cell id=sd title="Source/drain doping"
+# grow: the 1e19 cm-3 contour against the gate edge (um). -0.001 = 1 nm overlap (OL1);
+# 0.001 = 1 nm underlap (UL1), 0.004 = 4 nm underlap (UL4)
+#| The thesis defines overlap by the 1e19 cm⁻³ contour (Section 5.2). `grow` places it: -0.001 is its 1 nm
+#| overlap device, 0.001 and 0.004 its 1 nm and 4 nm underlap devices.
+doping arsenic conc=1.5e20 peak=0.01 sigma=0.013 lateral=0.0025 mask=GATE invert edge.conc=1e19 grow=-0.001
+#%% cell id=gate title="Fin reveal and high-k metal gate"
+#| The oxide is recessed 10 nm to expose 40 nm of fin, then the gate stack wraps three sides of it.
+etch oxide dry thick=0.01
+deposit oxide thick=0.0005
+deposit hfo2 thick=0.0019
+deposit tungsten thick=0.06
+etch cmp y=-0.02
+etch tungsten mask=GATE invert
+etch hfo2 mask=GATE invert
+#%% cell id=spacer title="Spacers"
+deposit oxide thick=0.06
+etch cmp y=-0.02
+etch oxide dry thick=0.06 mask=SPACER invert
+structure outfile=device.str
+#|
+#| ## Electrical
+#| Currents are per µm of fin perimeter (2 × 40 nm + 6 nm); the mesh is half the fin, so they are divided
+#| by 0.043 µm. The leakage below 0 V is band-to-band tunneling.
+#| @curve transfer device=fin_t6 scale=log abs=y width=23.256 ymin=1e-10 xlabel="Gate voltage (V)" ylabel="Drain current (A/µm)" role=high ref=reference/rit_finfet10nm.json#idvg_ol1_vd0.75 title="ID–VG at VD = 0.75 V vs the thesis's 1 nm overlap device (Fig. 5.7)"
+#| @curve transfer device=fin_t6 scale=log abs=y width=23.256 ymin=1e-10 xlabel="Gate voltage (V)" ylabel="Drain current (A/µm)" ref=reference/rit_finfet10nm.json#idvg_validation_vd0.05,idvg_validation_vd0.75 title="ID–VG at VD = 0.05 and 0.75 V vs the thesis's 20 nm validation device (Fig. 3.4)"
+#| @value transfer.measurement.json result.SS_mV_dec device=fin_t6 title="Subthreshold swing (thesis 70.9)" unit=mV/dec
+#| @value transfer.measurement.json result.DIBL_mV_V device=fin_t6 title="DIBL at constant current (thesis 57.5)" unit=mV/V
+quit

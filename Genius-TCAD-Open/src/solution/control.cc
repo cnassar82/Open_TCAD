@@ -565,11 +565,17 @@ int SolverControl::set_model ( const Parser::Card & c )
 
   // band to band tunneling
   model.BandBandTunneling = false;
+  model.BandBandHurkx = false;
   if(c.is_parameter_exist("bandbandtunneling") || c.is_parameter_exist("bbt"))
   {
     if(c.is_enum_value("bandbandtunneling", "local") || c.is_enum_value("bbt", "local"))
     {
       model.BandBandTunneling = true;
+    }
+    if(c.is_enum_value("bandbandtunneling", "hurkx") || c.is_enum_value("bbt", "hurkx"))
+    {
+      model.BandBandTunneling = true;
+      model.BandBandHurkx = true;
     }
   }
 

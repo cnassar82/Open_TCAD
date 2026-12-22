@@ -2,6 +2,19 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
+## [Unreleased]
+
+- **RIT 10 nm FinFET example (`decks/rit_finfet10nm`):** a bulk n-FinFET (20 nm gate, 6 nm fin, HfO2/metal gate) simulated in 3D from process to $I_D$–$V_G$, after A. M. Walke's RIT M.S. thesis (2017). Digitized thesis curves, a comparison and the HTML report ship with it.
+- **Genius density-gradient solver (`METHOD Type=QDDM`, `src/solver/dg/`):**
+  - The quantum band edge was left free at ohmic contacts, which shifted the quasi-Fermi level (0.17 eV on a 6 nm slab, 200× too few electrons). It is now fixed there, with bandgap narrowing.
+  - Removed a density cut-off on the bulk quantum flux that the interface term did not have. It let the quantum potential run away where carriers are absent (17 eV at a fin's top corner) and stopped the solver.
+  - With `ESurface=false`, elements at an oxide interface got no field in their mobility (no surface scattering or velocity saturation). They now do.
+  - DC sweeps predict log densities, as the DDML1 solver does.
+- **Genius band-to-band tunneling:** `MODEL BBT=hurkx` multiplies the local rate by Hurkx's carrier factor, and `P.BTBT` sets the field exponent (2 by default). **HfO2** is a new insulator material (relative permittivity 22).
+- **Device physics options (`physics` card, Electrical view):** `quantum=on` (density gradient) and `bbt=off|local|hurkx`.
+- **3D process and device simulation (`process3d`):** `deposit hfo2` and `tungsten`, metal gates as Genius electrodes, analytic `doping` card, `mask … film=` grid lines for sidewall films, `maskgrid symmetric=`, and flat-level fin meshes (**3D mesh…** in the Electrical view). Implants below the lowest tabulated energy (boron below 10 keV) now scale with TRIM's energy dependence. Saving that form no longer drops the `half_z` and `top_cap` settings, and the Results table now counts the full device current for `half_z` meshes.
+- **Tests:** `suprem4/tests/test_genius_quantum.py` checks the slab charge against Schrödinger–Poisson, HfO2 against oxide of equal capacitance, and both tunneling forms.
+
 ## [0.4.0] — 2026-12-20
 
 - **UCB CMOS161 & Unified Genius Calibration (`PolySi_band.cc`, `Si_mob_IALM.cc`, `workbench/contact_export.py`, `decks/ucbcmos161{,_3d}/process.in`, `pages/`):**

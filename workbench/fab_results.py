@@ -203,8 +203,10 @@ def table(deck: Path, text: str, tree: dict) -> dict:
                 import fab_3d
                 width = fab_3d.width_um(Path(tree["layout"]), electrical.get("device") or "") if tree.get("layout") else None
                 if width:
-                    per_um = 1.0 / width
-                    row_notes["status"] = f"3D device: currents divided by its width_um = {width:g} µm"
+                    half = bool(fab_3d.mesh_options(Path(tree["layout"]), electrical["device"]).get("half_z"))
+                    per_um = (2.0 if half else 1.0) / width      # a half_z mesh carries half the current
+                    row_notes["status"] = (f"3D device: currents divided by its width_um = {width:g} µm"
+                                           + (" / 2 (half_z: the mesh is half the device)" if half else ""))
                 else:
                     per_um = None
                     row_notes["status"] = ("3D device without \"width_um\" in devices.json: its currents and gm are "

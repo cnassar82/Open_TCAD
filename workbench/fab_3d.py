@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -206,13 +207,16 @@ class Process3DJob:
 MESH_DIR = "device3d"
 MESH = "device.tif3d"
 MESH_KEYS = {"depth": float, "h_field": float, "ratio": float, "top_cap": float, "crop_x": list, "crop_z": list,
-             "half_z": bool, "elements": str}
+             "half_z": bool, "elements": str,
+             # fins and other vertical silicon walls (flat levels, fine levels down to field_depth)
+             "h_surface": float, "h_bulk": float, "field_depth": float, "follow": bool, "active_mask": str}
 ELEMENTS = ("prism", "hybrid", "kuhn")
 
 
 def mesh_options(layout: Path, device: str) -> dict:
     """The device mesh settings of a 3D device: its devices.json entry's "mesh3d" (process3d.device
-    options: depth, h_field, ratio, top_cap, crop_x, crop_z, half_z, elements), checked."""
+    options: depth, h_surface, h_field, h_bulk, field_depth, ratio, top_cap, crop_x, crop_z, half_z,
+    follow, active_mask, elements), checked."""
     data = json.loads(Path(layout).read_text(encoding="utf-8"))
     return check_mesh(((data.get("devices") or {}).get(device) or {}).get("mesh3d") or {}, device, Path(layout).name)
 
@@ -235,7 +239,10 @@ def check_mesh(raw, device: str, where: str = "devices.json") -> dict:
             raise ValueError(f"{device}: mesh3d {key} must be [low, high] in µm (window coordinates).")
         if kind is bool and not isinstance(value, bool):
             raise ValueError(f"{device}: mesh3d {key} must be true or false.")
-        if kind is str and value not in ELEMENTS:
+        if key == "active_mask":
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{device}: mesh3d active_mask must be a mask name.")
+        elif kind is str and value not in ELEMENTS:
             raise ValueError(f"{device}: mesh3d elements must be one of {', '.join(ELEMENTS)}.")
         out[key] = value
     return out
@@ -250,9 +257,9 @@ def width_um(layout: Path, device: str) -> float | None:
 
 def mesh_argv(state: Path, deck: Path, layout: Path, device: str, options: dict, models) -> list[str]:
     """The process3d.device command that meshes a 3D structure for Genius, with the Genius file's
-    physics (mobility, Qf, van Dort, contact resistance)."""
+    physics (mobility, Qf, van Dort or density gradient, tunneling, contact resistance)."""
     argv = ["-m", "process3d.device", str(state), str(deck), str(layout), device, "--out", MESH_DIR]
-    for key in ("depth", "h_field", "ratio", "top_cap"):
+    for key in ("depth", "h_surface", "h_field", "h_bulk", "field_depth", "ratio", "top_cap"):
         if key in options:
             argv += ["--" + key.replace("_", "-"), f"{options[key]:g}"]
     for key in ("crop_x", "crop_z"):
@@ -260,16 +267,40 @@ def mesh_argv(state: Path, deck: Path, layout: Path, device: str, options: dict,
             argv += ["--" + key.replace("_", "-"), *(f"{v:g}" for v in options[key])]
     if options.get("half_z"):
         argv.append("--half-z")
+    if options.get("follow") is False:
+        argv.append("--no-follow")
+    if "active_mask" in options:
+        argv += ["--active-mask", options["active_mask"]]
     argv += ["--elements", options.get("elements", "prism")]
     if models is not None:
         mobility = "" if models.mobility == "Genius default" else models.mobility
         argv += ["--qf", f"{models.qf:g}", "--mobility", mobility]
         if not models.vandort:
             argv.append("--no-vandort")
+        if models.quantum:
+            argv.append("--quantum")
+        if models.bbt != "off":
+            argv += ["--bbt", models.bbt]
         width = width_um(layout, device)
         if models.contact_res and width:          # 2D: ohm um; 3D: ohm per contact
             argv += ["--contact-res", f"{models.contact_res / width:g}"]
     return argv
+
+
+def _keep_models(head: str, test: str) -> str:
+    """A MODEL card resets the settings it does not name, so the test's own MODEL cards (impact
+    ionization) repeat the header's for their region."""
+    base = {}
+    for card in re.findall(r"^MODEL\s+(.*)$", head, flags=re.M):
+        words = dict(word.split("=", 1) for word in card.split() if "=" in word)
+        base[words.pop("Region", "")] = words
+
+    def merged(match):
+        words = dict(word.split("=", 1) for word in match[1].split() if "=" in word)
+        have = {key.casefold() for key in words}
+        more = [f"{k}={v}" for k, v in base.get(words.get("Region", ""), {}).items() if k.casefold() not in have]
+        return " ".join([match[0], *more])
+    return re.sub(r"^MODEL\s+(.*)$", merged, test, flags=re.M)
 
 
 def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple[str, str, str, Path, Path]]:
@@ -297,8 +328,12 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
             if words[:1] in (["p"], ["t"]):
                 break
     if spec.method_card:
-        import re
         head = re.sub(r"^METHOD\b.*$", lambda _: spec.method_card, head, count=1, flags=re.M)
+    # a metal gate region takes the work function of its CONTACT card, so one mesh serves every value
+    for item in spec.contacts:
+        if item["kind"] == "gate":
+            head = re.sub(rf"^(CONTACT Type=GateContact ID={re.escape(item['name'])} WorkFunction=)\S+",
+                          lambda m, wf=item["work_function"]: f"{m[1]}{wf:g}", head, flags=re.M)
     options = "\n".join(spec.options)
     runs = []
     for entry in spec.tests:
@@ -308,6 +343,7 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
         test = "SOLVE Type=Equilibrium" if kind == device_deck.CUSTOM else measurement_cards(kind, item)
         if extra:
             test += "\n" + "\n".join(extra)
+        test = _keep_models(head, test)
         runs.append((kind, item["prefix"], f"{head}{options}\n{test}\nEND\n", header, mesh))
     return runs
 

@@ -1,0 +1,138 @@
+{
+  "gds": "rit_finfet10nm.gds",
+  "layers": {
+    "FIN": "1/0",
+    "GATE": "2/0",
+    "SPACER": "3/0",
+    "CONTACT": "4/0"
+  },
+  "default_devices": [
+    "fin_t6"
+  ],
+  "devices": {
+    "fin_t6": {
+      "cell": "FINFET_L20_T6",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.08,
+          0.06
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 0.02,
+      "fin_width_um": 0.006,
+      "width_um": 0.086,
+      "description": "Bulk FinFET, Lg 20 nm, fin 6 nm wide and 40 nm tall (W = 2 Hfin + Tfin = 86 nm)",
+      "genius": "finfet.inp",
+      "mesh3d": {
+        "depth": 0.25,
+        "h_surface": 0.0005,
+        "h_field": 0.003,
+        "h_bulk": 0.04,
+        "field_depth": 0.06,
+        "ratio": 1.4,
+        "top_cap": 0.005,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "FIN"
+      }
+    },
+    "fin_t8": {
+      "cell": "FINFET_L20_T8",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.08,
+          0.06
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 0.02,
+      "fin_width_um": 0.008,
+      "width_um": 0.088,
+      "description": "Bulk FinFET, Lg 20 nm, fin 8 nm wide and 40 nm tall (W = 2 Hfin + Tfin = 88 nm)",
+      "genius": "finfet.inp",
+      "mesh3d": {
+        "depth": 0.25,
+        "h_surface": 0.0005,
+        "h_field": 0.003,
+        "h_bulk": 0.04,
+        "field_depth": 0.06,
+        "ratio": 1.4,
+        "top_cap": 0.005,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "FIN"
+      }
+    },
+    "fin_t12": {
+      "cell": "FINFET_L20_T12",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.08,
+          0.06
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 0.02,
+      "fin_width_um": 0.012,
+      "width_um": 0.092,
+      "description": "Bulk FinFET, Lg 20 nm, fin 12 nm wide and 40 nm tall (W = 2 Hfin + Tfin = 92 nm)",
+      "genius": "finfet.inp",
+      "mesh3d": {
+        "depth": 0.25,
+        "h_surface": 0.0005,
+        "h_field": 0.003,
+        "h_bulk": 0.04,
+        "field_depth": 0.06,
+        "ratio": 1.4,
+        "top_cap": 0.005,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "FIN"
+      }
+    },
+    "fin_t14": {
+      "cell": "FINFET_L20_T14",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.08,
+          0.06
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 0.02,
+      "fin_width_um": 0.014,
+      "width_um": 0.094,
+      "description": "Bulk FinFET, Lg 20 nm, fin 14 nm wide and 40 nm tall (W = 2 Hfin + Tfin = 94 nm)",
+      "genius": "finfet.inp",
+      "mesh3d": {
+        "depth": 0.25,
+        "h_surface": 0.0005,
+        "h_field": 0.003,
+        "h_bulk": 0.04,
+        "field_depth": 0.06,
+        "ratio": 1.4,
+        "top_cap": 0.005,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "FIN"
+      }
+    }
+  }
+}

@@ -1417,12 +1417,14 @@
     <description></description>
     <parameter name="bandbandtunneling" type="enum" default="no">
       <description></description>
+      <enum>hurkx</enum>
       <enum>local</enum>
       <enum>no</enum>
       <enum>nonlocal</enum>
     </parameter>
     <parameter name="bbt" type="enum" default="no">
       <description></description>
+      <enum>hurkx</enum>
       <enum>local</enum>
       <enum>no</enum>
       <enum>nonlocal</enum>

@@ -27,6 +27,7 @@ TERMINALS = {
 CONDUCTORS = {4, 6, 9, 10, 11}   # poly, Al, Ti, TiSi2, Mo: touching ones form one electrode
 
 
+BBT_MODELS = ("off", "local", "hurkx")
 MOBILITY_MODELS = ("Genius default", "IALM", "Lucent", "Philips", "Lombardi", "HP", "Constant")
 # A deck line "# @env NAME=VALUE" sets NAME in that Genius job's environment (runner.deck_environment);
 # Genius reads some model switches, such as the van Dort quantum correction, from its environment.
@@ -59,10 +60,21 @@ class DeviceModels:
     # acceptor-like above midgap, donor-like below, as 12 Genius trap levels 0.1 eV apart (2026-12-10).
     # Low-temperature films need it: the SiOG PFET (Nassar 2011, 50 nm LPCVD oxide, 600 C) fits 1e12.
     dit: float = 0.0
+    # Density-gradient electrons in silicon (Genius Type=QDDM; replaces the van Dort correction): thin
+    # fins and films, where both surfaces confine the carriers (2026-12-22, 6-14 nm slabs against
+    # Schroedinger-Poisson).
+    quantum: bool = False
+    # Band-to-band tunneling (gate-induced drain leakage): local = the field alone, A F^P exp(-B/F);
+    # hurkx = the same times Hurkx's carrier factor (no net tunneling in equilibrium). The factor can lower
+    # the leakage 100x (10 nm FinFET, 2026-12-22), so A and B fitted without it need local. Parameters:
+    # Genius' Si defaults unless the file has a PMI Type=Band card (A.BTBT, B.BTBT, P.BTBT).
+    bbt: str = "off"
 
     def check(self):
         if self.mobility not in MOBILITY_MODELS:
             raise ValueError(f"Unknown mobility model {self.mobility}.")
+        if self.bbt not in BBT_MODELS:
+            raise ValueError(f"bbt= is one of {', '.join(BBT_MODELS)}.")
         if not isfinite(self.qf) or abs(self.qf) > 1e14:
             raise ValueError("Enter an interface charge between -1e14 and 1e14 cm^-2.")
         if not isfinite(self.poly_active_max) or not 0 <= self.poly_active_max <= 1e22:
@@ -231,7 +243,7 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
     # every Si/PolySi - Ox/Nit interface (2026-12-02, audit G5); contact_mesh gives dense region ids,
     # so the TIF indices are the triangle region ids
     interfaces = insulator_interfaces(triangles, names)
-    lines = [f"{ENV_DIRECTIVE} GENIUS_VANDORT=1"] if models.vandort else []
+    lines = [f"{ENV_DIRECTIVE} GENIUS_VANDORT=1"] if models.vandort and not models.quantum else []
     lines += ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
     for contact in contacts:
         if contact.target == "region":
@@ -254,14 +266,15 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
             lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
         lines += trap_lines(region, interfaces, models.dit)
         trap = " Trap=true" if models.dit > 0 else ""
-        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}{trap}")
+        extra = (" DG.Elec=true" if models.quantum else "") + (f" BBT={models.bbt}" if models.bbt != "off" else "")
+        lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}{trap}{extra}")
     # Heavily doped polysilicon gates (~1e19-4e19 cm^-3) are degenerate: always use Fermi-Dirac
     # statistics in PolySi so gate workfunction and poly depletion are accurate even when the Si
     # channel uses Boltzmann statistics.
     for region in poly:
         lines.append(f"MODEL Region={region} Fermi=true")
     method = "MaxIteration=80 Damping=Potential" if models.damping else "MaxIt=30"
-    lines += ["", f"METHOD Type=DDML1 NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
+    lines += ["", f"METHOD Type={'QDDM' if models.quantum else 'DDML1'} NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
               f"EXPORT VTKFile={Path(tif).stem}_equilibrium.vtu", "", "END"]
     Path(deck).write_text("\n".join(lines) + "\n")
 

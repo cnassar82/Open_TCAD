@@ -832,6 +832,23 @@ def test_3d_electrical_parts():
         assert "--elements hybrid" in joined and "--h-field 0.05" in joined and "--crop-x 0.5 3.5" in joined
         assert "--qf 5e+10" in joined and "--mobility Lucent" in joined and "--no-vandort" in joined
         assert "--contact-res 100" in joined                      # 200 ohm um over 2 um
+        assert "--quantum" not in joined and "--bbt" not in joined and "--no-follow" not in joined
+        # a fin: flat levels, density gradient and tunneling; what the form does not show survives a save
+        data = json.loads(layout.read_text())
+        data["devices"]["w"]["mesh3d"].update(half_z=True, top_cap=0.005)
+        layout.write_text(json.dumps(data))
+        kept = genius_specs.save_mesh3d(layout, "w", {"follow": "no", "field_depth": "0.06", "active_mask": "FIN",
+                                                      "h_surface": "0.0005"})["mesh3d"]
+        assert kept == {"half_z": True, "top_cap": 0.005, "follow": False, "field_depth": 0.06,
+                        "active_mask": "FIN", "h_surface": 0.0005}
+        form = {f["name"]: f["default"] for f in genius_specs.mesh3d_form({"mesh3d": kept})}
+        assert form["follow"] == "no" and form["active_mask"] == "FIN" and form["field_depth"] == "0.06"
+        fin = device_deck.parse("physics mobility=Lombardi quantum=on bbt=local\n").models
+        joined = " ".join(fab_3d.mesh_argv(Path("s.p3d.npz"), deck, layout, "w", kept, fin))
+        assert all(flag in joined for flag in ("--no-follow", "--active-mask FIN", "--field-depth 0.06", "--half-z",
+                                               "--h-surface 0.0005", "--quantum", "--bbt local"))
+        assert genius_specs.physics_card({"bbt": "hurkx", "quantum": "on"}) == "physics quantum=on bbt=hurkx"
+        genius_specs.save_mesh3d(layout, "w", {"elements": "hybrid"})
         # the decks: the mesh header, then each test's sweeps
         case = Path(tmp) / "case"
         (case / fab_3d.MESH_DIR).mkdir(parents=True)
@@ -847,6 +864,13 @@ def test_3d_electrical_parts():
             assert content.startswith("GLOBAL TExternal=300\nIMPORT TIF3DFile") and content.rstrip().endswith("END")
             assert "SOLVE" in content and header.name == "device.inp" and mesh.name == fab_3d.MESH
         assert "VScan=drain" in runs[1][2] and "out.prefix=bvdss" in runs[1][2]
+        # a metal gate: the CONTACT card's work function; a test's MODEL card keeps the header's settings
+        (case / fab_3d.MESH_DIR / "device.inp").write_text(
+            "CONTACT Type=GateContact ID=gate WorkFunction=4.6 Res=0\nMODEL Region=silicon Fermi=false DG.Elec=true\n"
+            "METHOD Type=QDDM\nSOLVE Type=EQUILIBRIUM\nEND\n")
+        metal = fab_3d.test_decks(case, text.replace("vds.stop=10", "vds.stop=10 impact=local"), "w.inp")
+        assert "ID=gate WorkFunction=4.17 Res=0" in metal[0][2]
+        assert "II=Local II.Force=GradQf Fermi=false DG.Elec=true" in metal[1][2], metal[1][2]
         # the tree: the window's electrical node is 3D and keyed by its mesh settings
         (deck.parent / "genius").mkdir()
         (deck.parent / "genius" / "w.inp").write_text(text)

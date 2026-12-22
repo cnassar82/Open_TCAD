@@ -20,7 +20,7 @@ import json
 from pathlib import Path
 import re
 
-from contact_export import MOBILITY_MODELS, DeviceModels
+from contact_export import BBT_MODELS, MOBILITY_MODELS, DeviceModels
 import device_deck
 
 SHORT = {short: kind for short, kind in device_deck.KINDS.items()}
@@ -285,6 +285,8 @@ def physics_form(current: dict | None = None) -> list[dict]:
              "vandort": "van Dort quantum correction in the inversion layer (raises |VT| about 0.1 V at 10 nm oxide).",
              "contact_res": "Lumped resistance of each source/drain contact (Ω·µm).",
              "dit": "Interface traps (cm⁻² eV⁻¹, uniform over the gap).",
+             "quantum": "Density-gradient electrons in silicon (thin fins and films); replaces van Dort.",
+             "bbt": "Band-to-band tunneling (gate-induced drain leakage). local: the field alone; hurkx: with the carrier factor.",
              "fermi": "Fermi-Dirac statistics.", "poly_depletion": "Poly gate as a doped semiconductor.",
              "poly_active_max": "Cap on the active poly doping (cm⁻³; 0 = none).", "damping": "Potential damping."}
     out = []
@@ -292,6 +294,8 @@ def physics_form(current: dict | None = None) -> list[dict]:
         value = current.get(item.name, getattr(defaults, item.name))
         if item.name == "mobility":
             out.append(_f("mobility", "Mobility", hints["mobility"], value, list(MOBILITY_MODELS)))
+        elif item.name == "bbt":
+            out.append(_f("bbt", "bbt", hints["bbt"], value, list(BBT_MODELS)))
         elif isinstance(getattr(defaults, item.name), bool):
             out.append(_f(item.name, item.name.replace("_", " "), hints.get(item.name, ""),
                           "on" if value else "off", ["on", "off"]))
@@ -311,6 +315,9 @@ def physics_card(values: dict) -> str:
         if item.name == "mobility":
             if value != default:
                 words.append(f"mobility={'default' if value == 'Genius default' else value}")
+        elif item.name == "bbt":
+            if value != default:
+                words.append(f"bbt={value}")
         elif isinstance(default, bool):
             if (value == "on") != default:
                 words.append(f"{item.name}={value}")
@@ -534,6 +541,15 @@ MESH3D_FORM = [
     _f("h_field", "Spacing above the surface (µm)", "Largest y spacing over poly, LOCOS and spacers: 0.05 cuts the "
        "nodes about 3x with Id within 0.5 %.", "0.02"),
     _f("ratio", "Spacing growth", "y spacing growth per level away from interfaces (1.4: fewer nodes).", "1.25"),
+    _f("h_surface", "Spacing at the silicon surface (µm)", "y spacing at the silicon surface and the gate "
+       "dielectric.", "0.001"),
+    _f("h_bulk", "Largest spacing in the silicon (µm)", "y spacing in the substrate.", "0.2"),
+    _f("follow", "Levels follow the surface", "yes: smooth levels along the silicon surface (planar and LOCOS "
+       "devices). no: flat levels, for fins and other vertical silicon walls.", "yes", ["yes", "no"]),
+    _f("field_depth", "Fine levels down to (µm)", "Optional: depth below the active surface that keeps the spacing "
+       "above the surface (fins: the fin height plus about 0.02). Empty: the deepest silicon surface.", ""),
+    _f("active_mask", "Active silicon mask", "The mask drawn over the active silicon (a fin mask).",
+       "ACTIVE"),
     _f("crop_x", "Crop x (µm)", "Optional: low, high in window coordinates. Crop to the contacts plus about 0.4 µm "
        "of field; leave empty for the whole window.", ""),
     _f("crop_z", "Crop z (µm)", "Optional: low, high in window coordinates (the gate pad can go).", ""),
@@ -542,14 +558,19 @@ MESH3D_FORM = [
 ]
 
 
+MESH3D_WORDS = ("elements", "active_mask")
+
+
 def mesh3d_values(values: dict) -> tuple[dict, float | None]:
     """(the "mesh3d" entry, width_um) from the form's text values; defaults are left out."""
     defaults = {f["name"]: f["default"] for f in MESH3D_FORM}
     out = {}
-    for key in ("elements", "depth", "h_field", "ratio"):
+    for key in ("elements", "active_mask", "depth", "h_surface", "h_field", "h_bulk", "field_depth", "ratio"):
         value = str(values.get(key, "")).strip()
         if value and value != defaults[key]:
-            out[key] = value if key == "elements" else _number(value, key)
+            out[key] = value if key in MESH3D_WORDS else _number(value, key)
+    if str(values.get("follow", "")).strip() == "no":
+        out["follow"] = False
     for key in ("crop_x", "crop_z"):
         value = str(values.get(key, "")).strip()
         if value:
@@ -586,7 +607,8 @@ def mesh3d_form(entry: dict) -> list[dict]:
         elif key in ("crop_x", "crop_z") and key in mesh:
             field["default"] = ", ".join(f"{v:g}" for v in mesh[key])
         elif key in mesh:
-            field["default"] = str(mesh[key]) if key == "elements" else f"{mesh[key]:g}"
+            field["default"] = ("yes" if mesh[key] else "no") if key == "follow" else (
+                str(mesh[key]) if key in MESH3D_WORDS else f"{mesh[key]:g}")
         out.append(field)
     return out
 
@@ -599,6 +621,8 @@ def save_mesh3d(layout: Path, device: str, values: dict) -> dict:
     if not (isinstance(entry, dict) and "window" in entry and "cut" not in entry):
         raise ValueError(f"{device} is not a 3D window.")
     mesh, width = mesh3d_values(values)
+    shown = {f["name"] for f in MESH3D_FORM}      # settings the form does not show stay (top_cap, half_z)
+    mesh = {**{k: v for k, v in (entry.get("mesh3d") or {}).items() if k not in shown}, **mesh}
     fab_3d.check_mesh(mesh, device)          # what the run will accept, before anything is written
     if mesh:
         entry["mesh3d"] = mesh

@@ -1081,13 +1081,16 @@ private:
   // [band to band Tunneling]
   PetscScalar  A_BTBT;
   PetscScalar  B_BTBT;
+  PetscScalar  P_BTBT;   // field exponent: 2 direct, 2.5 indirect (Hurkx)
   void   BBTunneling_Init()
   {
     A_BTBT = 3.500000E+21*sqrt(e*V)/cm/s/V/V;
     B_BTBT = 2.250000E+07*V/cm/std::pow(e*V,PetscScalar(1.5));
+    P_BTBT = 2.0;
 #ifdef __CALIBRATE__
     parameter_map.insert(para_item("A.BTBT",    PARA("A.BTBT",    "The prefactor in Kane's model of band-to-band tunneling .", "eV^(-1/2) cm^-1 s^-1 V^-2", sqrt(e*V)/cm/s/V/V, &A_BTBT)) );
     parameter_map.insert(para_item("B.BTBT",    PARA("B.BTBT",    "The prefactor in the exponential factor of Kane's model of band-to-band tunneling .", "V cm^-1 eV^-(2/3)", V/cm/std::pow(e*V,PetscScalar(1.5)), &B_BTBT)) );
+    parameter_map.insert(para_item("P.BTBT",    PARA("P.BTBT",    "The field exponent of the band-to-band tunneling rate: E^2 (E/(1 V/cm))^(P-2).", "-", 1.0, &P_BTBT)) );
 #endif
 
   }
@@ -1096,11 +1099,15 @@ public:
   // band to band Tunneling
   PetscScalar BB_Tunneling(const PetscScalar &Tl, const PetscScalar &E)
   {
-    return A_BTBT*E*E/sqrt(Eg(Tl))*exp(-B_BTBT*std::pow(Eg(Tl),PetscScalar(1.5))/(E+1*V/cm));
+    PetscScalar G = A_BTBT*E*E/sqrt(Eg(Tl))*exp(-B_BTBT*std::pow(Eg(Tl),PetscScalar(1.5))/(E+1*V/cm));
+    if(P_BTBT != 2.0) G = G*std::pow((E+1*V/cm)/(V/cm), PetscScalar(P_BTBT-2.0));
+    return G;
   }
   AutoDScalar BB_Tunneling(const AutoDScalar &Tl, const AutoDScalar &E)
   {
-    return A_BTBT*E*E/sqrt(Eg(Tl))*exp(-B_BTBT*adtl::pow(Eg(Tl),PetscScalar(1.5))/(E+1*V/cm));
+    AutoDScalar G = A_BTBT*E*E/sqrt(Eg(Tl))*exp(-B_BTBT*adtl::pow(Eg(Tl),PetscScalar(1.5))/(E+1*V/cm));
+    if(P_BTBT != 2.0) G = G*adtl::pow((E+1*V/cm)/(V/cm), PetscScalar(P_BTBT-2.0));
+    return G;
   }
 
 

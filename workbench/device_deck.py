@@ -162,6 +162,8 @@ def physics(params: dict[str, str], line: int) -> DeviceModels:
             if not match:
                 raise ValueError(f"Line {line}: mobility= is one of {', '.join(MOBILITY_MODELS)}.")
             values[name] = match[0]
+        elif name == "bbt":
+            values[name] = value.casefold()
         elif names[name] in {"bool", bool}:   # annotations may be strings (from __future__ import annotations)
             values[name] = flag(value, name)
         else:
