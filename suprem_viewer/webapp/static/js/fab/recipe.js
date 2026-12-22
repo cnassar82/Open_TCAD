@@ -48,6 +48,7 @@ export const ADD_CHOICES = [
   ["Regrid", "Adaptive regrid (mesh refinement)"],
   ["Checkpoint", "Save checkpoint (structure outfile=)"],
   ["MaskGrid", "Mask / Grid (edge.spac, maskgrid, line y)"],
+  ["Film3D", "Epitaxy / Stress (3D devices)"],
   ["Extract", "Extract measurement (thickness, Xj, Rs, profile)"],
   ["Report", "Report item (figure, profile, note)"],
   ["Model", "Model or coefficient cards"],

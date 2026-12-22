@@ -35,7 +35,7 @@ The `physics` card stands in for the Genius `BOUNDARY`, `PMI` and `MODEL` cards 
 | `fermi=on` | Fermi–Dirac instead of Boltzmann statistics |
 | `poly_depletion`, `poly_active_max` | semiconducting poly gate and its active-doping cap, cm⁻³ |
 | `contact_res` | series resistance on the ohmic contacts, Ω·µm |
-| `quantum=on` | density-gradient quantum correction for electrons in silicon (Genius `QDDM`), for thin fins and films where both surfaces confine the carriers. Replaces `vandort`. Used and checked in 3D; the 2D deck is written but not validated |
+| `quantum=on`, `holes` | density-gradient quantum correction for electrons (`on`) or holes (`holes`, for a PMOS) in silicon (Genius `QDDM`), for thin fins and films where both surfaces confine the carriers. Replaces `vandort`. Used and checked in 3D; the 2D deck is written but not validated |
 | `bbt=` | band-to-band tunneling (gate-induced drain leakage). `local`: from the field alone, $G = A F^{P} e^{-B/F}$. `hurkx`: the same times Hurkx's carrier factor, which can lower the leakage by 100×. Set `A.BTBT`, `B.BTBT` and `P.BTBT` with a `PMI … Type=Band` card (`decks/rit_finfet10nm/genius/finfet.inp`) |
 | `damping` | Newton damping scheme |
 
@@ -44,6 +44,15 @@ IALM's surface terms were fitted on device meshes (a 1 nm first silicon row, see
 Genius cards placed before the first `test` card (`MODEL`, `PMI`, …) go into every test's run; a `METHOD` card replaces the generated one. Bipolar devices set their lifetimes with Genius's own cards (`decks/rit_npn1991/genius/npn.inp`).
 
 Genius solves a 1 µm wide slice: currents are per µm of width. Reports and the viewer scale them to a drawn width (`width=` in `@curve`, **Device width** in the viewer).
+
+### Stress
+
+A 3D wafer whose deck has a `stress` card ([Mask decks](mask-decks.md)) takes its stress to Genius with the mesh; nothing needs switching on. In silicon it does two things:
+
+- **Bands:** deformation potentials for the three conduction valley pairs and the two valence bands (Bir and Pikus). The device then turns on at a slightly lower gate voltage.
+- **Mobility:** first-order piezoresistance, $\mu = \mu_0 (1 + t)$ with $t = -\pi : \sigma$ along the current, on the low-field mobility of the Lombardi and IALM models. The coefficients are Smith's for lightly doped silicon (`PI11N`, `PI12N`, `PI44N`, `PI11P`, `PI12P`, `PI44P`, in 1/Pa).
+
+The saturation velocity stays unchanged unless a share of $t$ is given: `PMI Region=silicon Type=Mobility Model=Lombardi real<PI.SATP>=0.27`. The first-order law is meant for a few hundred MPa. Beyond about 1 GPa it overestimates or underestimates the measured mobility, depending on direction and carrier, so treat those currents as trends.
 
 ## Electrical Tests
 

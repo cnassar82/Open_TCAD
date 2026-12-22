@@ -1627,6 +1627,22 @@ def test_gui_gap_fixes_device_and_wizards():
     assert process_cards.mask_grid_command("maskgrid", {"spac": "0.1"}) == "maskgrid spac=0.1"
     assert process_cards.mask_grid_command("line_y", {"loc": "0.3", "spac": "0.03"}) == "line y loc=0.3 spac=0.03"
 
+    # the 3D cards: what the forms write, process3d reads
+    film = process_cards.film_3d_command
+    assert film("epitaxy", {"material": "sige", "thick": "0.01", "fraction": "0.75", "dopant": "boron", "conc": "2e20", "r111": "0.5"}) \
+        == "epitaxy sige thick=0.01 ge=0.75 boron=2e20 r111=0.5"
+    assert film("epitaxy", {"thick": "2", "time": "20", "temp": "1050"}) == "epitaxy silicon thick=2 time=20 temp=1050"
+    assert film("stress", {}) == "stress channel=110"
+    assert film("stress", {"relax": "0.3"}) == "stress channel=110 relax=0.3"
+    assert film("stress", {"channel": "100", "material": "nitride", "value": "-1.5"}) == "stress channel=100 nitride=-1.5e+09"
+    for mode, bad in (("epitaxy", {}), ("epitaxy", {"material": "sige", "thick": "0.01"}), ("epitaxy", {"thick": "1", "fraction": "0.2"}),
+                      ("epitaxy", {"thick": "1", "dopant": "boron"}), ("stress", {"material": "nitride"}), ("stress", {"relax": "2"})):
+        try:
+            film(mode, bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"{mode} {bad} was accepted")
+
     # 4. Generic device (e.g. IGBT: W without L) and starter Genius file
     import genius_specs
     gname, gentry = device_specs.device_entry({

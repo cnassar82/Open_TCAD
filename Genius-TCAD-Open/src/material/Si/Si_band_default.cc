@@ -174,9 +174,9 @@ public:
     PetscScalar E23 = strain[5];
 
     PetscScalar dEv1 = DV1[0]*E11 + DV1[1]*E22 + DV1[2]*E33 +
-                       DV1[3]*(0.5*DV1[4]*DV1[4]*((E11-E22)*(E11-E22)+(E22-E33)*(E22-E33)+(E33-E11)*(E33-E11))+DV1[5]*DV1[5]*(E23*E23+E13*E13+E12*E12));
+                       DV1[3]*std::sqrt(0.5*DV1[4]*DV1[4]*((E11-E22)*(E11-E22)+(E22-E33)*(E22-E33)+(E33-E11)*(E33-E11))+DV1[5]*DV1[5]*(E23*E23+E13*E13+E12*E12));
     PetscScalar dEv2 = DV2[0]*E11 + DV2[1]*E22 + DV2[2]*E33 +
-                       DV2[3]*(0.5*DV2[4]*DV2[4]*((E11-E22)*(E11-E22)+(E22-E33)*(E22-E33)+(E33-E11)*(E33-E11))+DV2[5]*DV2[5]*(E23*E23+E13*E13+E12*E12));
+                       DV2[3]*std::sqrt(0.5*DV2[4]*DV2[4]*((E11-E22)*(E11-E22)+(E22-E33)*(E22-E33)+(E33-E11)*(E33-E11))+DV2[5]*DV2[5]*(E23*E23+E13*E13+E12*E12));
 
     return log((exp(dEv1*eV/(kb*T300))+exp(dEv2*eV/(kb*T300)))/2.0)*kb*T300;
   }

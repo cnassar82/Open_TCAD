@@ -112,6 +112,15 @@ public:
   { return _crystal_coord_matrix; }
 
   /**
+   * unit vector from a to b in crystal coordinates
+   */
+  VectorValue<PetscScalar> crystal_direction(const Point & a, const Point & b) const
+  {
+    const Point d = (b - a).unit();
+    return _crystal_coord_matrix * VectorValue<PetscScalar>(d(0), d(1), d(2));
+  }
+
+  /**
    * @return the quality if each fvm cell
    */
   virtual Real fvm_cell_quality() const;

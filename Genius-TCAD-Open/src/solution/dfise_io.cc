@@ -696,7 +696,8 @@ void DFISEIO::_set_region()
 
             TensorValue<PetscScalar> stress(stress_xx, stress_xy, stress_xz, stress_xy, stress_yy, stress_yz, stress_xz, stress_yz, stress_zz);
 
-            node_data->stress() = region->crystal_coord_matrix() * stress;
+            const TensorValue<PetscScalar> R = region->crystal_coord_matrix();
+            node_data->stress() = R * stress * R.transpose();
           }
 
           // after import previous solutions, we re-init region here

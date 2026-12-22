@@ -17,7 +17,7 @@ from deck_report import REPORT_FILES
 from contact_export import CONDUCTORS, DeviceModels, build_edges, contact_mesh, export_device
 import device_deck
 import tcad_paths
-from electrical import BIPOLAR, MEASUREMENTS, PREFIX, measurement_cards
+from electrical import BIPOLAR, MEASUREMENTS, PREFIX, measurement_cards, quantum_start
 from make_genius_contacts import ContactSpec, find_body_edges, parse_suprem
 from measurements import evaluate_response, response_recipe
 from runner import (MAX_CASES, Job, artifact_paths, design, device_cases, factors, maskdeck, prepare_batch,
@@ -675,7 +675,7 @@ def device_runs(project, current, values, flow=True):
             content = f"{head}{options}\n{test}\nEND\n"
         else:
             content = f"{head}{options}\n{test}\n{tail}"
-        runs.append((kind, item["prefix"], content, deck, tif))
+        runs.append((kind, item["prefix"], quantum_start(content), deck, tif))
     return runs
 
 

@@ -48,6 +48,7 @@ import numpy as np
 
 from . import masks as mk
 from .stack import like
+from .tif3d import STRESS, solution_header
 
 DONORS = ("phosphorus", "arsenic", "antimony")
 ACCEPTORS = ("boron",)
@@ -97,6 +98,8 @@ class DeviceMesh:
     electrodes: tuple = ()           # materials of `material` that are metal electrode regions
     yn: np.ndarray | None = None     # (nx+1, ny+1, nz+1) node y when the levels follow the
                                      # silicon surface; None = flat levels ye
+    stress: dict = field(default_factory=dict)   # region material -> {STRESS name: node values, Pa}
+    channel: int | None = None       # crystal direction of x (110 or 100) if there is stress
 
     def node_y(self):
         if self.yn is not None:
@@ -204,13 +207,13 @@ def _y_lines(T, mats, y_if, spec: DeviceSpec, active, keep_top, extra=()):
     return np.array(keep), y_si_act
 
 
-def _profiles(state):
+def _profiles(state, names=DONORS + ACCEPTORS):
     """Per column: dict material -> (yc, {species: values}) of its cells (top first)."""
     col, y0, y1, layer = state["col"], state["y0"], state["y1"], state["layer"]
     mats = np.array([like(m) for m in state["layer_material"]], dtype=object)[layer]
     start = state["start"]
     fields = state["fields"]
-    species = [s for s in fields if s in DONORS + ACCEPTORS]
+    species = [s for s in fields if s in names]
     out = []
     for c in range(len(start) - 1):
         a, b = start[c], start[c + 1]
@@ -224,15 +227,18 @@ def _profiles(state):
     return out, species
 
 
-def _sample(prof, y, ext):
-    """Column profile (yc, ytop, ybot, values) at depths y: log-linear between cell
-    centres, clamped beyond; NaN farther than `ext` outside the material."""
+def _sample(prof, y, ext, log=True):
+    """Column profile (yc, ytop, ybot, values) at depths y: log-linear (or linear) between
+    cell centres, clamped beyond; NaN farther than `ext` outside the material."""
     yc, ytop, ybot, vals = prof
     order = np.argsort(yc)
     yc = yc[order]
     ok = (y >= ytop - ext) & (y <= ybot + ext)
     res = {}
     for s, v in vals.items():
+        if not log:
+            res[s] = np.where(ok, np.interp(y, yc, v[order]), np.nan)
+            continue
         lv = np.log(np.maximum(v[order], 1.0))
         r = np.exp(np.interp(y, yc, lv))
         r[r <= 1.0 + 1e-12] = 0.0
@@ -446,10 +452,12 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     profiles, species = _profiles(state)
     nxa, nza = len(xc_all), len(zc_all)
     ext = 0.5 * max(np.max(np.diff(ye)), 0.01)
-    donor, acceptor = {}, {}
+    donor, acceptor, stress = {}, {}, {}
+    stresses, strained = _profiles(state, STRESS)
     for m in SEMI:
         if not np.any(material == m):
             continue
+        acc_s = {s: np.zeros((nx + 1, ny + 1, nz + 1)) for s in strained}
         acc_d = np.zeros((nx + 1, ny + 1, nz + 1))
         acc_a = np.zeros_like(acc_d)
         cnt = np.zeros_like(acc_d)
@@ -475,18 +483,23 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
                 adj[1:] |= own
                 okv &= adj
                 d, a = np.nan_to_num(d), np.nan_to_num(a)
+                t = _sample(stresses[c][m], yq, ext, log=False) if strained else {}
                 for di in (0, 1):
                     for dj in (0, 1):
                         acc_d[i + di, okv, j + dj] += d[okv]
                         acc_a[i + di, okv, j + dj] += a[okv]
                         cnt[i + di, okv, j + dj] += 1
+                        for s, v in t.items():
+                            acc_s[s][i + di, okv, j + dj] += v[okv]
         donor[m] = acc_d / np.maximum(cnt, 1)
         acceptor[m] = acc_a / np.maximum(cnt, 1)
+        if strained:
+            stress[m] = {s: v / np.maximum(cnt, 1) for s, v in acc_s.items()}
         # nodes of region m no column reached (staircase corners): nearest in y
         used = _region_nodes(material, m)
         miss = used & (cnt == 0)
         if miss.any():
-            for arr in (donor[m], acceptor[m]):
+            for arr in (donor[m], acceptor[m], *stress.get(m, {}).values()):
                 _fill_nearest_y(arr, cnt > 0, ye)
             notes.append(f"{int(miss.sum())} {m} nodes took the nearest sampled depth")
 
@@ -519,7 +532,8 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
             notes.append(f"levels tilt up to {theta:.0f} deg: prism conduction there is off by "
                          f"up to {100 * (1 - math.cos(math.radians(theta)) ** 2):.0f} % "
                          "(non-orthogonal tilted faces; --elements kuhn avoids it)")
-    dev = DeviceMesh(xe, ye, ze, material, donor, acceptor, notes=notes, yn=yn, electrodes=electrodes)
+    dev = DeviceMesh(xe, ye, ze, material, donor, acceptor, notes=notes, yn=yn, electrodes=electrodes,
+                     stress=stress, channel=state.get("run", {}).get("channel") if stress else None)
     _contacts(dev, {k: v for k, v in contacts_cols.items() if k not in electrodes}, spec, owner_cols)
     return dev
 
@@ -805,8 +819,7 @@ def write_tif3d(dev: DeviceMesh, path, elements="prism"):
             n1 = [nid[u, v, k + 1] for u, v in tri]
             lines.append(f"p {p} {r} {n0[0]} {n0[1]} {n0[2]} {n1[0]} {n1[1]} {n1[2]}")
             p += 1
-    lines.append("s 2 Donor Acceptor")
-    lines.append("u 2 cm^-3 cm^-3")
+    lines += solution_header(dev.stress)
     for m in regions:
         if m not in dev.donor and m not in SEMI:
             continue
@@ -815,8 +828,10 @@ def write_tif3d(dev: DeviceMesh, path, elements="prism"):
         rn = _region_nodes(mat, m)
         zero = np.zeros(rn.shape)
         nd, na = dev.donor.get(m, zero), dev.acceptor.get(m, zero)
+        more = [dev.stress.get(m, {}).get(s, zero) for s in STRESS] if dev.stress else []
         for i, j, k in zip(*np.nonzero(rn)):
-            lines.append(f"n {nid[i, j, k]} {reg_of[m]} {nd[i, j, k]:.6e} {na[i, j, k]:.6e}")
+            lines.append(f"n {nid[i, j, k]} {reg_of[m]} {nd[i, j, k]:.6e} {na[i, j, k]:.6e}"
+                         + "".join(f" {v[i, j, k]:.6e}" for v in more))
     Path(path).write_text("\n".join(lines) + "\n")
     kind = "tets" if elements == "kuhn" else "prisms"
     return {"nodes": int(used.sum()), kind: p, "elements": p, "element_kind": kind,
@@ -842,22 +857,25 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
                       mobility="IALM", vandort=True, vds=0.05, vg_stop=3.3, vg_step=0.1,
                       gate="gate", drain="drain", out_prefix="idvg", esurface=True,
                       truncation=None, body="body", interfaces=None, comments=(),
-                      electrodes=(), work_function=4.6, quantum=False, bbt="off"):
+                      electrodes=(), work_function=4.6, quantum=False, bbt="off", channel=None):
     """Linear-region transfer curve deck. contact_res: ohm per source/drain contact.
     esurface: Genius' interface-normal field split; True for surface-following meshes
     (as in 2D), False for staircase meshes (see below). truncation: Genius' Voronoi
     truncation (default "always" clips negative couplings); "no" for tet meshes, whose
     signed duals are consistent only unclipped (1 % on a Delaunay resistor).
     electrodes: metal gate regions, at work_function (eV). quantum: density-gradient electrons
-    in silicon (Type=QDDM) instead of the van Dort correction. bbt: band-to-band tunneling,
+    (True) or holes ("holes") in silicon (Type=QDDM) instead of the van Dort correction. bbt: band-to-band tunneling,
     "local" (the field alone) or "hurkx" (with the carrier factor).
+    channel: the crystal direction of x (110 or 100) on a (100) wafer, for a mesh with stress.
     interfaces: the (semiconductor, insulator) pairs that share faces (write_tif3d's
     info["interfaces"]); default every pair of the regions."""
     semis = [r for r in regions if r in SEMI]
     ins = [r for r in regions if r not in SEMI]
     lines = ["# @env GENIUS_VANDORT=1"] if vandort and not quantum else []
     lines += [f"# {c}" for c in comments]
-    lines += ["GLOBAL TExternal=300 DopingScale=1e18", "", f'IMPORT TIF3DFile="{tif_name}"', ""]
+    axes = {None: "", 110: " axis.x=[1, 1, 0] axis.y=[0, 0, 1] axis.z=[1, -1, 0]",
+            100: " axis.x=[1, 0, 0] axis.y=[0, 0, 1] axis.z=[0, 1, 0]"}[channel]
+    lines += ["GLOBAL TExternal=300 DopingScale=1e18" + axes, "", f'IMPORT TIF3DFile="{tif_name}"', ""]
     for c in contacts:
         res = contact_res if c not in (gate, body) else 0.0
         lines.append(f"BOUNDARY Type=OhmicContact ID={c} Res={res:g} Cap=0 Ind=0")
@@ -877,8 +895,18 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
     # following meshes keep ESurface on (2D physics; on and off agree there).
     for s in semis:
         lines.append(f"MODEL Region={s} Fermi=false" + ("" if esurface else " ESurface=false")
-                     + (" DG.Elec=true" if quantum and s == "silicon" else "")
+                     + (f" DG.{'Hole' if quantum == 'holes' else 'Elec'}=true" if quantum and s == "silicon" else "")
                      + (f" BBT={bbt}" if bbt != "off" and s == "silicon" else ""))
+    if quantum:      # start from the classical solution (as workbench/electrical.quantum_start)
+        lines += ["", "METHOD Type=Poisson NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=100", "SOLVE Type=EQUILIBRIUM",
+                  "METHOD Type=DDML1 NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
+                  "elec.continuity.tol=1e-14 hole.continuity.tol=1e-14", "SOLVE Type=EQUILIBRIUM",
+                  "METHOD Type=QDDM NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
+                  "elec.continuity.tol=1e-14 hole.continuity.tol=1e-14"]
+        model = next(line for line in lines if line.startswith("MODEL Region=silicon"))
+        for share in (0.03, 0.2):
+            lines += [f"{model} QNFactor={share} QPFactor={share}", "SOLVE Type=EQUILIBRIUM"]
+        lines.append(model)
     lines += ["", f"METHOD Type={'QDDM' if quantum else 'DDML1'} NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
               "elec.continuity.tol=1e-14 hole.continuity.tol=1e-14"
               + (f" Truncation={truncation}" if truncation else ""),
@@ -932,7 +960,8 @@ def main(argv=None):
     ap.add_argument("--active-mask", default=DeviceSpec.active_mask,
                     help="the mask drawn over the active silicon (a fin mask)")
     ap.add_argument("--work-function", type=float, default=4.6, help="metal gate work function, eV")
-    ap.add_argument("--quantum", action="store_true", help="density-gradient electrons (Genius QDDM) in silicon")
+    ap.add_argument("--quantum", nargs="?", const="electrons", choices=("electrons", "holes"), default=None,
+                    help="density-gradient electrons (default) or holes (Genius QDDM) in silicon")
     ap.add_argument("--bbt", choices=("off", "local", "hurkx"), default="off",
                     help="band-to-band tunneling in silicon: the field alone, or with the Hurkx carrier factor")
     ap.add_argument("--half-z", action="store_true",
@@ -978,7 +1007,7 @@ def main(argv=None):
                       esurface=dev.yn is not None,
                       truncation=_truncation(a.truncation, a.elements), body=spec.body,
                       interfaces=info.get("interfaces"), electrodes=dev.electrodes,
-                      work_function=a.work_function, quantum=a.quantum, bbt=a.bbt,
+                      work_function=a.work_function, quantum=a.quantum, bbt=a.bbt, channel=dev.channel,
                       comments=[n for n in dev.notes if n.startswith("half device")])
     print(f"device mesh: {len(dev.xe)-1} x {len(dev.ye)-1} x {len(dev.ze)-1} boxes, "
           f"{info['nodes']} nodes, {info['elements']} {info['element_kind']}, regions {info['regions']}, "

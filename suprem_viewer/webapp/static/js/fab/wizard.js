@@ -6,7 +6,7 @@ import * as api from "../api.js";
 
 export const STEPS = ["Deposit", "Implant", "Diffuse", "Oxidize", "Etch"];
 const TITLES = { Deposit: "Deposit", Implant: "Implant", Diffuse: "Anneal", Oxidize: "Oxidation", Etch: "Etch",
-  Regrid: "Adaptive regrid", Checkpoint: "Save checkpoint", MaskGrid: "Mask / Grid",
+  Regrid: "Adaptive regrid", Checkpoint: "Save checkpoint", MaskGrid: "Mask / Grid", Film3D: "Epitaxy / Stress (3D)",
   Extract: "Extract measurement", Report: "Report item", Model: "Model cards", Structure: "Starting structure" };
 
 function control(field, value, onChange) {

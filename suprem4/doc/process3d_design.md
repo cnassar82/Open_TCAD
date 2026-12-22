@@ -70,12 +70,31 @@ epitaxy sige thick=0.03 ge=0.75 boron=2e20 r111=0.4            # selective, face
 - **Alloys:** `sige` and `sic` have their own names for etches and display and silicon's physics elsewhere;
   the composition is the `germanium` / `carbon` field (5e22 cm⁻³ × mole fraction). `teos`, `psg` (oxide) and
   `sicn` (nitride) work the same way. Not modelled: Ge interdiffusion, dopant diffusion and segregation in
-  SiGe, oxidation of SiGe, strain.
+  SiGe, oxidation of SiGe. Strain: next section.
 - **Growth at temperature:** `time=` and `temp=` anneal the wafer in `steps=` parts at the mean thickness of
   each, shorter at the start. Antimony kept (buried layer, 0.2 µm in 10 min at 1100 °C): 72 % with 4 steps,
   74 % with 8.
 
 Tests: `suprem4/tests/test_process3d_epitaxy.py`.
+
+## Mechanical stress (`stress.py`, card `stress`)
+
+Linear elasticity with a history. The stress is six cell fields (`stress_xx` …, Pa, tension positive) that move
+with their material through etches, films and remaps; a card solves div(σ + C:∇u) = 0 on the present geometry.
+
+- **Sources:** the misfit of SiGe (Dismukes) and Si:C (Kelires) relative to silicon, and `stress nitride=1e9`
+  for films. Each is added once, by the first card after the material appears (`stress_done`).
+- **History:** removed material lets go of its load at the next card. In a 25 nm gate with 75 % SiGe source/drain
+  the mid-channel stress goes from −0.5 GPa under the dummy gate to −1.2 GPa once it is gone.
+- **Solver:** trilinear hexahedra on a tensor grid, mean strain per element plus 0.5 % hourglass stiffness, so
+  the stored cell stress is itself in balance (a second card changes nothing); conjugate gradients with a
+  vertical-line preconditioner. Limit 250 000 nodes.
+- **Boundaries:** mirror planes at the window's sides, clamped bottom, free top.
+- **Materials:** cubic Si and Ge (in between linear), the rest isotropic with handbook constants.
+- **To Genius:** node columns `stress_xx` … in the TIF3D file, and the crystal axes on the `GLOBAL` card.
+- **Not modelled:** plasticity, viscous flow of oxides, thermal mismatch, dislocations (`relax=` scales the misfit).
+
+Tests: `suprem4/tests/test_process3d_stress.py`, `suprem4/tests/test_genius_stress.py`.
 
 ## Oxidation emulation (no moving-mesh solve, nothing that can fail to converge)
 

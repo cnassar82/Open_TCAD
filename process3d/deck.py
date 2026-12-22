@@ -26,6 +26,7 @@ from .implant import implant as do_implant_3d
 from .models import Models
 from .oxidize import oxidize
 from .grid import graded_lines, line_spacing
+from .stress import FIELDS, balance
 from .epitaxy import Front, GrowthShape
 from .stack import _UID, CRYSTALS, GAS, MATERIALS, Layer, Stack, material_name, new_uid
 
@@ -62,6 +63,7 @@ class Process3D:
         self.skipped: dict[str, int] = {}
         self.outputs: list[Path] = []
         self.orient = 100
+        self.channel = None           # crystal direction of x (110, 100), known once a `stress` card ran
         self._prev_oxidizing = False
         self._prev_oxidizing = False
 
@@ -324,8 +326,9 @@ class Process3D:
         for part, clock in enumerate(clocks):
             stack, where = front.at(thick * clock, uids)
             layers = [i for w in where.values() for i in w]
-            if not layers and clock == 1.0:
-                raise DeckError(f"epitaxy: no {material} grew (no exposed crystal in the window): {line}")
+            if not layers and not time_:      # one deck, many devices: this window is masked
+                self.log(f"process3d: epitaxy {material}: nothing grew (no exposed crystal in the window)")
+                return
             # the part of each cell that was there before keeps its profile; the new part is as grown
             old = self.mesh.add_field("_grown")
             old[np.isin(self.mesh.layer, [i for i, l in enumerate(self.stack.layers) if l.uids & both])] = 1.0
@@ -345,6 +348,49 @@ class Process3D:
         self.log(f"process3d: epitaxy {material} {1e3 * thick:g} nm: "
                  + ", ".join(f"{v * 1e9:.4g} nm3 {n}" for n, v in got.items() if v > 0)
                  + (", open gaps under overhangs" if gaps else "") + f", {time.time() - t0:.1f} s")
+
+    def do_stress(self, params, words, line):
+        """Mechanical equilibrium of the wafer as it stands (stress.py):
+
+            stress                      after the source/drain epitaxy, and again after the dummy gate is gone
+            stress nitride=1e9          the nitride deposited since the last card has 1 GPa of tension
+
+        Each card adds the lattice misfit of the SiGe or Si:C grown since the last one, and the intrinsic
+        stress <material>= (Pa, biaxial, tension positive) of new films, then relaxes the whole structure.
+        Material removed between two cards lets go of its load. relax=0.3: dislocations have taken 30 % of
+        the misfit of the alloys new to this card (a measured input, not a prediction). channel=110|100: the crystal direction of
+        the window's x axis; spac=: the vertical grid of the structured part, um."""
+        self._need_stack(line)
+        if self.orient != 100:
+            raise DeckError(f"stress is for (100) wafers, not ({self.orient}): {line}")
+        films, spac, relax = {}, None, 0.0
+        for key, text in params.items():
+            if key == words[0].lower():
+                continue
+            try:
+                if key == "channel":
+                    if str(text) not in ("110", "100"):
+                        raise ValueError
+                elif key == "relax":
+                    relax = float(text)
+                    if not 0 <= relax <= 1:
+                        raise ValueError
+                elif key == "spac":
+                    spac = float(text)
+                    if not spac > 0:
+                        raise ValueError
+                else:
+                    films[material_name(key)] = float(text)
+            except (TypeError, ValueError):
+                raise DeckError(f"stress: {key}={text} is not understood: {line}") from None
+        channel = int(params.get("channel", self.channel or 110))
+        if self.channel not in (None, channel):
+            raise DeckError(f"stress: the channel direction was <{self.channel}> in the card before: {line}")
+        self.channel = channel                    # the device deck gives Genius the crystal axes (device.py)
+        try:
+            balance(self.mesh, channel=channel, intrinsic=films, relax=relax, spac=spac, log=self.log)
+        except (ValueError, RuntimeError) as exc:
+            raise DeckError(f"{exc}: {line}") from None
 
     def do_doping(self, params, words, line):
         """Analytic Gaussian doping of the semiconductors (an ideal junction, no implant tables):
@@ -577,7 +623,7 @@ class Process3D:
         path = self.out / (Path(name).stem + ".vtu")
         write_mesh_vtu(path, self.mesh)
         save_state(path.with_suffix(".p3d.npz"), self.mesh,
-                   run={"orient": self.orient, "prev_oxidizing": self._prev_oxidizing})
+                   run={"orient": self.orient, "prev_oxidizing": self._prev_oxidizing, "channel": self.channel})
         self.outputs.append(path)
         self.log(f"process3d: wrote {path.name} ({self.mesh.n} cells, layers "
                  + " ".join(l.material for l in stack.layers) + ")")
@@ -592,6 +638,7 @@ class Process3D:
         self.stack = self.mesh.stack
         run = state["run"]
         self.orient = int(run.get("orient", 100))
+        self.channel = run.get("channel")
         self._prev_oxidizing = bool(run.get("prev_oxidizing", False))
         self.log(f"process3d: restarted from {Path(path).name} ({self.mesh.n} cells)")
 
@@ -691,7 +738,8 @@ def write_mesh_vtu(path, mesh: ColumnMesh):
                              st.ze[iz], st.ze[iz + 1]])
     mat = mesh.mat[first]
     n = len(first)
-    fields = {f"{k}[cm-3]": v for k, v in merged.items()}
+    fields = {f"{k}[cm-3]": v for k, v in merged.items() if not k.startswith("stress_")}
+    fields.update({f"Stress {k[7:]}[GPa]": 1e-9 * v for k, v in merged.items() if k in FIELDS})
     nd = sum((merged[k] for k in DONORS if k in merged), np.zeros(n))
     na = sum((merged[k] for k in ACCEPTORS if k in merged), np.zeros(n))
     semi = np.isin(mat, ("silicon", "poly"))

@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 LITERATURE = ROOT / "suprem4/doc/literature.md"
 VALID_KINDS = {"profile", "idvg", "idvd", "cv", "vt_vs_l", "gummel", "icvce", "scalar"}
-VALID_PROVENANCE = {"measured", "rit_simulation", "ucb_simulation", "target", "hand_calc"}
+VALID_PROVENANCE = {"measured", "rit_simulation", "ucb_simulation", "simulation", "target", "hand_calc"}
 FLOWS = tuple(json.loads((Path(__file__).resolve().parents[1] / "decks/examples.json").read_text())["examples"])
 
 

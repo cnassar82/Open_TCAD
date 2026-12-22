@@ -379,6 +379,9 @@ void SemiconductorSimulationRegion::Poissin_Update_Solution(PetscScalar *lxx)
       node_data->Eg() = Eg;
       node_data->Ec() = -(e*V + node_data->affinity());
       node_data->Ev() = -(e*V + node_data->affinity()+ Eg);
+      // a density-gradient solve that follows starts from this solution
+      node_data->Eqc() = node_data->Ec();
+      node_data->Eqv() = node_data->Ev();
 
       node_data->qFn() = node_data->Ec() + log(fabs(n/node_data->Nc()))*kb*T;
       node_data->qFp() = node_data->Ev() - log(fabs(p/node_data->Nv()))*kb*T;

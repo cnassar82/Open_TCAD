@@ -1605,6 +1605,9 @@ void SemiconductorSimulationRegion::DDM2_Update_Solution(PetscScalar *lxx)
     node_data->Eg() = mt->band->Eg(T) - mt->band->EgNarrow(p, n, T);
     node_data->Ec() = -(e*V + node_data->affinity() + mt->band->EgNarrowToEc(p, n, T));
     node_data->Ev() = -(e*V + node_data->affinity() - mt->band->EgNarrowToEv(p, n, T) + mt->band->Eg(T));
+    // a density-gradient solve that follows starts from this solution
+    node_data->Eqc() = node_data->Ec();
+    node_data->Eqv() = node_data->Ev();
 
     if(get_advanced_model()->Fermi)
     {

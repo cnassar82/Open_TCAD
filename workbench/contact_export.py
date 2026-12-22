@@ -28,6 +28,7 @@ CONDUCTORS = {4, 6, 9, 10, 11}   # poly, Al, Ti, TiSi2, Mo: touching ones form o
 
 
 BBT_MODELS = ("off", "local", "hurkx")
+QUANTUM_MODELS = ("off", "on", "holes")
 MOBILITY_MODELS = ("Genius default", "IALM", "Lucent", "Philips", "Lombardi", "HP", "Constant")
 # A deck line "# @env NAME=VALUE" sets NAME in that Genius job's environment (runner.deck_environment);
 # Genius reads some model switches, such as the van Dort quantum correction, from its environment.
@@ -60,17 +61,29 @@ class DeviceModels:
     # acceptor-like above midgap, donor-like below, as 12 Genius trap levels 0.1 eV apart (2026-12-10).
     # Low-temperature films need it: the SiOG PFET (Nassar 2011, 50 nm LPCVD oxide, 600 C) fits 1e12.
     dit: float = 0.0
-    # Density-gradient electrons in silicon (Genius Type=QDDM; replaces the van Dort correction): thin
+    # off; on = density-gradient electrons, holes = holes, in silicon (Genius Type=QDDM; replaces the van
+    # Dort correction). The carrier of the channel is the one that needs it. Thin
     # fins and films, where both surfaces confine the carriers (2026-12-22, 6-14 nm slabs against
     # Schroedinger-Poisson).
-    quantum: bool = False
+    quantum: str = "off"
     # Band-to-band tunneling (gate-induced drain leakage): local = the field alone, A F^P exp(-B/F);
     # hurkx = the same times Hurkx's carrier factor (no net tunneling in equilibrium). The factor can lower
     # the leakage 100x (10 nm FinFET, 2026-12-22), so A and B fitted without it need local. Parameters:
     # Genius' Si defaults unless the file has a PMI Type=Band card (A.BTBT, B.BTBT, P.BTBT).
     bbt: str = "off"
 
+    def __post_init__(self):
+        if isinstance(self.quantum, bool):          # projects saved before holes were an option
+            self.quantum = "on" if self.quantum else "off"
+
+    @property
+    def density_gradient(self) -> str:
+        """The MODEL parameter of the density-gradient carrier, or an empty string."""
+        return {"on": "DG.Elec=true", "holes": "DG.Hole=true"}.get(self.quantum, "")
+
     def check(self):
+        if self.quantum not in QUANTUM_MODELS:
+            raise ValueError(f"quantum= is one of {', '.join(QUANTUM_MODELS)}.")
         if self.mobility not in MOBILITY_MODELS:
             raise ValueError(f"Unknown mobility model {self.mobility}.")
         if self.bbt not in BBT_MODELS:
@@ -243,7 +256,7 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
     # every Si/PolySi - Ox/Nit interface (2026-12-02, audit G5); contact_mesh gives dense region ids,
     # so the TIF indices are the triangle region ids
     interfaces = insulator_interfaces(triangles, names)
-    lines = [f"{ENV_DIRECTIVE} GENIUS_VANDORT=1"] if models.vandort and not models.quantum else []
+    lines = [f"{ENV_DIRECTIVE} GENIUS_VANDORT=1"] if models.vandort and not models.density_gradient else []
     lines += ["GLOBAL TExternal=300 DopingScale=1e18 Z.Width=1.0", "", f'IMPORT TIFFile="{Path(tif).name}"', ""]
     for contact in contacts:
         if contact.target == "region":
@@ -266,7 +279,7 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
             lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
         lines += trap_lines(region, interfaces, models.dit)
         trap = " Trap=true" if models.dit > 0 else ""
-        extra = (" DG.Elec=true" if models.quantum else "") + (f" BBT={models.bbt}" if models.bbt != "off" else "")
+        extra = (f" {models.density_gradient}" if models.density_gradient else "") + (f" BBT={models.bbt}" if models.bbt != "off" else "")
         lines.append(f"MODEL Region={region} Fermi={'true' if models.fermi else 'false'}{trap}{extra}")
     # Heavily doped polysilicon gates (~1e19-4e19 cm^-3) are degenerate: always use Fermi-Dirac
     # statistics in PolySi so gate workfunction and poly depletion are accurate even when the Si
@@ -274,7 +287,7 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
     for region in poly:
         lines.append(f"MODEL Region={region} Fermi=true")
     method = "MaxIteration=80 Damping=Potential" if models.damping else "MaxIt=30"
-    lines += ["", f"METHOD Type={'QDDM' if models.quantum else 'DDML1'} NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
+    lines += ["", f"METHOD Type={'QDDM' if models.density_gradient else 'DDML1'} NS=Basic LS=MUMPS {method}", "SOLVE Type=EQUILIBRIUM", "",
               f"EXPORT VTKFile={Path(tif).stem}_equilibrium.vtu", "", "END"]
     Path(deck).write_text("\n".join(lines) + "\n")
 

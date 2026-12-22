@@ -452,6 +452,8 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
           qv2 =  (-Eqv2)/(kb*T);
         }
 
+        mt->mob->set_direction(crystal_direction(*fvm_n1->root_node(), *fvm_n2->root_node()));
+
         PetscScalar mun1;  // electron mobility
         PetscScalar mup1;  // hole mobility
         PetscScalar mun2;   // electron mobility
@@ -499,6 +501,9 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
           mun2 = mt->mob->ElecMob(p2, n2, T, 0, 0, T);
           mup2 = mt->mob->HoleMob(p2, n2, T, 0, 0, T);
         }
+
+
+        mt->mob->set_direction(VectorValue<PetscScalar>());
 
 
         PetscScalar mun = 0.5*(mun1+mun2); // the electron mobility at the mid point of the edge, use linear interpolation
@@ -1123,6 +1128,8 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
           qv2 =  (-Eqv2)/(kb*T);
         }
 
+        mt->mob->set_direction(crystal_direction(*fvm_n1->root_node(), *fvm_n2->root_node()));
+
         AutoDScalar mun1;   // electron mobility for node 1 of the edge
         AutoDScalar mup1;   // hole mobility for node 1 of the edge
         AutoDScalar mun2;   // electron mobility  for node 2 of the edge
@@ -1168,6 +1175,8 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
           mun2 = mt->mob->ElecMob(p2, n2, T, 0, 0, T);
           mup2 = mt->mob->HoleMob(p2, n2, T, 0, 0, T);
         }
+
+        mt->mob->set_direction(VectorValue<PetscScalar>());
 
         AutoDScalar mun = 0.5*(mun1+mun2);  // the electron mobility at the mid point of the edge, use linear interpolation
         AutoDScalar mup = 0.5*(mup1+mup2);  // the hole mobility at the mid point of the edge, use linear interpolation

@@ -450,6 +450,16 @@ void TIF3DIO::read (const std::string& filename)
   unsigned int mole_x       = tif3d_reader.sol_head().solution_index("mole_x");
   unsigned int mole_y       = tif3d_reader.sol_head().solution_index("mole_y");
 
+  // stress in Pa, tension positive, in the coordinates of the mesh: all six components or none
+  static const char * stress_name[6] = {"stress_xx", "stress_yy", "stress_zz", "stress_xy", "stress_yz", "stress_xz"};
+  unsigned int stress_index[6];
+  unsigned int n_stress = 0;
+  for(int i=0; i<6; ++i)
+  {
+    stress_index[i] = tif3d_reader.sol_head().solution_index(stress_name[i]);
+    if(stress_index[i] != invalid_uint) ++n_stress;
+  }
+
   for(unsigned int r=0; r<system.n_regions(); r++)
   {
     SimulationRegion * region = system.region(r);
@@ -482,6 +492,16 @@ void TIF3DIO::read (const std::string& filename)
 
         if(mole_y!=invalid_uint)
           node_data->mole_y()  = tif3d_reader.sol_data(data_index).data_array[mole_y];
+
+        if(n_stress == 6)
+        {
+          const std::vector<double> & v = tif3d_reader.sol_data(data_index).data_array;
+          const double Pa = PhysicalUnit::Pa;
+          const double xx = v[stress_index[0]]*Pa, yy = v[stress_index[1]]*Pa, zz = v[stress_index[2]]*Pa;
+          const double xy = v[stress_index[3]]*Pa, yz = v[stress_index[4]]*Pa, xz = v[stress_index[5]]*Pa;
+          const TensorValue<PetscScalar> R = region->crystal_coord_matrix();
+          node_data->stress() = R * TensorValue<PetscScalar>(xx, xy, xz, xy, yy, yz, xz, yz, zz) * R.transpose();
+        }
       }
     }
   }
@@ -495,6 +515,7 @@ void TIF3DIO::read (const std::string& filename)
     if(solname == "Acceptor" || solname == "Donor") continue;
     if(solname == "Net" || solname == "Total")      continue;
     if(solname == "mole_x" || solname == "mole_y")  continue;
+    if(solname.compare(0, 7, "stress_") == 0)       continue;
 
     const std::string & solunit = head.sol_unit_array[i];
     ConstanteExprEvalute unitexp(solunit);

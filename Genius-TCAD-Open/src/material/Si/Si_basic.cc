@@ -52,7 +52,8 @@ private:
     PetscScalar S44      = 1.25*1e-12*cm*cm/din;
 
     T1 = TensorValue<PetscScalar>(S11, S12, S12, S12, S11, S12, S12, S12, S11);
-    T2 = TensorValue<PetscScalar>(S44, 0, 0, 0, S44, 0, 0, 0, S44);
+    // tensor shear strain is half the engineering one: e12 = S44/2 * s12
+    T2 = TensorValue<PetscScalar>(0.5*S44, 0, 0, 0, 0.5*S44, 0, 0, 0, 0.5*S44);
 
 #ifdef __CALIBRATE__
     parameter_map.insert(para_item("PERMITTI",    PARA("PERMITTI",    "The relative dielectric permittivity of silicon", "-", 1.0, &PERMITTI)) );

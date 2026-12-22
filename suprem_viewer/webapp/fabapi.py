@@ -583,6 +583,12 @@ class FabAPI:
             return {"op": op, "fields": process_cards.regrid_fields()}
         if op == "Checkpoint":
             return {"op": op, "fields": process_cards.checkpoint_fields()}
+        if op == "Film3D":
+            mode = str(b.get("mode") or "epitaxy")
+            return {"op": op, "mode": mode, "mode_label": "Card",
+                    "mode_hint": "For 3D devices (a window of the cell); 2D cuts do not have these cards.",
+                    "modes": [{"value": k, "label": v} for k, v in process_cards.FILM_3D_MODES.items()],
+                    "fields": process_cards.film_3d_fields(mode)}
         if op == "MaskGrid":
             mode = str(b.get("mode") or "mask")
             return {"op": op, "mode": mode, "mode_label": "Card type",
@@ -647,6 +653,8 @@ class FabAPI:
                 return {"text": process_cards.regrid_command(values)}
             if op == "Checkpoint":
                 return {"text": process_cards.checkpoint_command(values)}
+            if op == "Film3D":
+                return {"text": process_cards.film_3d_command(str(b.get("mode") or "epitaxy"), values)}
             if op == "MaskGrid":
                 return {"text": process_cards.mask_grid_command(str(b.get("mode") or "mask"), values)}
             lines = []

@@ -388,6 +388,15 @@ TensorValue<PetscScalar> PMIS_Server::ReadStrain() const
   return _strain;
 }
 
+/**
+ * aux function return stress tensor
+ */
+TensorValue<PetscScalar> PMIS_Server::ReadStress() const
+{
+  if(pp_node_data) return (*pp_node_data)->stress();
+  return TensorValue<PetscScalar>();
+}
+
 
 
 

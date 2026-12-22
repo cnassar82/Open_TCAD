@@ -356,8 +356,9 @@ def write_tif3d(dev: DeviceMesh, plane: Plane, path):
     for m in ("silicon", "poly"):
         if m in reg_of and reg_of[m] not in doping:   # Genius needs node records: zeros
             doping[reg_of[m]] = (np.zeros(len(uv)), np.zeros(len(uv)))
+    stress = {reg_of[m]: {k: v[I[uv], uj, K[uv]] for k, v in t.items()} for m, t in dev.stress.items() if m in reg_of}
     info = T.write_tif3d(path, pts, regions, prisms=prisms, prism_region=preg,
-                         contacts=contacts, doping=doping)
+                         contacts=contacts, doping=doping, stress=stress)
     info["regions"] = regions
     info["elements"], info["element_kind"] = info["prisms"], "prisms"
     from .device import interfaces

@@ -277,8 +277,8 @@ def mesh_argv(state: Path, deck: Path, layout: Path, device: str, options: dict,
         argv += ["--qf", f"{models.qf:g}", "--mobility", mobility]
         if not models.vandort:
             argv.append("--no-vandort")
-        if models.quantum:
-            argv.append("--quantum")
+        if models.density_gradient:
+            argv += ["--quantum"] + (["holes"] if models.quantum == "holes" else [])
         if models.bbt != "off":
             argv += ["--bbt", models.bbt]
         width = width_um(layout, device)
@@ -308,7 +308,7 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
     wafer's Genius file: the device mesh's header (process3d.device: import, contacts from the
     labels, interfaces, models, method), then the test's sweeps as in 2D (electrical.measurement_cards)."""
     import device_deck
-    from electrical import measurement_cards
+    from electrical import measurement_cards, quantum_start
     spec = device_deck.parse(genius_text, genius_name)
     if not spec.tests:
         return []
@@ -316,6 +316,9 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
     mesh = Path(case_dir) / MESH_DIR / MESH
     template = header.read_text(encoding="utf-8")
     head, separator, _ = template.partition("SOLVE Type=EQUILIBRIUM")
+    methods = re.findall(r"^METHOD\b.*$", template, flags=re.M)
+    if len(methods) > 1:                 # a quantum deck's classical start: quantum_start adds it to each test
+        head = template[:template.index(methods[0])] + methods[-1] + "\n"
     if not separator:
         raise ValueError("The 3D device deck has no equilibrium stage.")
     silicon = "silicon"                  # process3d's; a joined 2.5D mesh keeps the 2D names (fab_25d)
@@ -344,7 +347,7 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
         if extra:
             test += "\n" + "\n".join(extra)
         test = _keep_models(head, test)
-        runs.append((kind, item["prefix"], f"{head}{options}\n{test}\nEND\n", header, mesh))
+        runs.append((kind, item["prefix"], quantum_start(f"{head}{options}\n{test}\nEND\n"), header, mesh))
     return runs
 
 

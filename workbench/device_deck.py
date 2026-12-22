@@ -164,6 +164,8 @@ def physics(params: dict[str, str], line: int) -> DeviceModels:
             values[name] = match[0]
         elif name == "bbt":
             values[name] = value.casefold()
+        elif name == "quantum":
+            values[name] = "holes" if value.casefold() == "holes" else "on" if flag(value, name) else "off"
         elif names[name] in {"bool", bool}:   # annotations may be strings (from __future__ import annotations)
             values[name] = flag(value, name)
         else:

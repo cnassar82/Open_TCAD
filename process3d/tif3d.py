@@ -9,6 +9,7 @@ Records (coordinates in um):
   t id region a b c d             tetrahedron (libMesh TET4 order)
   p id region a b c d e f         prism (libMesh PRISM6 order: 0-1-2 bottom, 3-4-5 top)
   s 2 Donor Acceptor / u 2 cm^-3 cm^-3 / n node region donor acceptor
+     with stress: s 8 Donor Acceptor stress_xx .. stress_xz (Pa, tension positive, mesh axes)
 Interfaces and outer boundaries are discovered by Genius; only contacts are listed.
 """
 from __future__ import annotations
@@ -19,6 +20,16 @@ import numpy as np
 
 TIF_MATERIAL = {"silicon": "Si", "oxide": "SiO2", "poly": "PolySi", "nitride": "Si3N4",
                 "hfo2": "HfO2"}
+
+STRESS = ("stress_xx", "stress_yy", "stress_zz", "stress_xy", "stress_yz", "stress_xz")
+
+
+def solution_header(stress):
+    """The s and u records: the node columns are the doping, then the stress if there is any."""
+    names, units = ["Donor", "Acceptor"], ["cm^-3", "cm^-3"]
+    if stress:
+        names, units = names + list(STRESS), units + ["Pa"] * 6
+    return [f"s {len(names)} " + " ".join(names), f"u {len(units)} " + " ".join(units)]
 
 
 def orient_tets(points, tets):
@@ -44,11 +55,12 @@ def orient_prisms(points, prisms):
 
 
 def write_tif3d(path, points, regions, *, tets=None, tet_region=None, prisms=None,
-                prism_region=None, contacts=None, doping=None):
+                prism_region=None, contacts=None, doping=None, stress=None):
     """points (N, 3) um; regions: list of material names (region index = position);
     tets (M, 4) / prisms (P, 6) node ids with per-element region indices;
     contacts: name -> list of node-id tuples (3 = triangle face, 4 = quad face);
-    doping: region index -> (donor (N,), acceptor (N,)) node values (cm^-3)."""
+    doping: region index -> (donor (N,), acceptor (N,)) node values (cm^-3).
+    stress: region index of `doping` -> {STRESS name: (N,) node values, Pa}, tension positive, mesh axes."""
     points = np.asarray(points, float)
     tets = np.zeros((0, 4), np.int64) if tets is None else orient_tets(points, tets)
     prisms = np.zeros((0, 6), np.int64) if prisms is None else orient_prisms(points, prisms)
@@ -81,13 +93,14 @@ def write_tif3d(path, points, regions, *, tets=None, tet_region=None, prisms=Non
     for i, (p, r) in enumerate(zip(prisms, prism_region)):
         lines.append(f"p {i} {r} {p[0]} {p[1]} {p[2]} {p[3]} {p[4]} {p[5]}")
     if doping:
-        lines.append("s 2 Donor Acceptor")
-        lines.append("u 2 cm^-3 cm^-3")
+        lines += solution_header(stress)
+        none = np.zeros(len(points))
         for r, (nd, na) in doping.items():
             used = np.unique(np.concatenate([tets[tet_region == r].ravel(),
                                              prisms[prism_region == r].ravel()]))
+            more = [stress.get(r, {}).get(name, none) for name in STRESS] if stress else []
             for n in used:
-                lines.append(f"n {n} {r} {nd[n]:.6e} {na[n]:.6e}")
+                lines.append(f"n {n} {r} {nd[n]:.6e} {na[n]:.6e}" + "".join(f" {v[n]:.6e}" for v in more))
     Path(path).write_text("\n".join(lines) + "\n")
     return {"nodes": len(points), "tets": len(tets), "prisms": len(prisms),
             "tri_faces": nf, "quad_faces": nq}

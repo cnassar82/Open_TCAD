@@ -436,6 +436,66 @@ def mask_grid_command(mode: str, values: dict) -> str:
     return f"mask name={name} gds={gds}" + (f" edge.spac={es}" if es else "")
 
 
+# ---- cards of the 3D simulator (process3d)
+
+FILM_3D_MODES = {
+    "epitaxy": "Epitaxy: crystal on exposed silicon (epitaxy ...)",
+    "stress": "Mechanical stress of the wafer (stress ...)",
+}
+
+
+def film_3d_fields(mode: str) -> list[dict]:
+    if mode == "stress":
+        return [
+            field("channel", "Crystal direction of X", "On a (100) wafer; the usual channel is <110>.", choices=("110", "100"), default="110"),
+            field("material", "Film with its own stress (optional)", "A film deposited since the last stress card.",
+                  choices=("", "nitride", "oxide", "poly", "tungsten", "hfo2")),
+            field("value", "Film stress (GPa)", "Biaxial; tension positive, compression negative."),
+            field("relax", "Relaxed share of the misfit (optional)", "0 to 1: what dislocations took from new SiGe or Si:C, from a measurement. Empty: none."),
+        ]
+    return [
+        field("material", "Crystal", choices=("silicon", "sige", "sic"), default="silicon"),
+        field("thick", "Thickness (µm)", "Growth on a flat (100) surface.", default="0.02"),
+        field("fraction", "Ge or C mole fraction", "SiGe and Si:C only, e.g. 0.3 (Ge) or 0.02 (C)."),
+        field("dopant", "Dopant", "In-situ doping.", choices=("", "boron", "phosphorus", "arsenic", "antimony")),
+        field("conc", "Doping (cm⁻³)", "e.g. 2e20"),
+        field("r111", "{111} facet rate (optional)", "Relative to (100), e.g. 0.4 for a diamond shape; empty: conformal."),
+        field("time", "Growth time (min, optional)", "With a temperature: dopants diffuse while the film grows."),
+        field("temp", "Growth temperature (°C, optional)"),
+    ]
+
+
+def film_3d_command(mode: str, values: dict) -> str:
+    get = lambda name: str(values.get(name) or "").strip()
+    if mode == "stress":
+        if bool(get("material")) != bool(get("value")):
+            raise ValueError("Give both the film and its stress, or neither.")
+        film = f" {get('material')}={number('Film stress', get('value')) * 1e9:g}" if get("material") else ""
+        if get("relax"):
+            if not 0 <= number("The relaxed share", get("relax")) <= 1:
+                raise ValueError("The relaxed share is between 0 and 1.")
+            film += f" relax={get('relax')}"
+        return f"stress channel={get('channel') or '110'}{film}"
+    material = get("material") or "silicon"
+    number("Thickness", get("thick"), positive=True)
+    card = f"epitaxy {material} thick={get('thick')}"
+    if material != "silicon":
+        if not 0 < number("The mole fraction", get("fraction"), positive=True) <= 1:
+            raise ValueError("The mole fraction is between 0 and 1.")
+        card += f" {'ge' if material == 'sige' else 'c'}={get('fraction')}"
+    elif get("fraction"):
+        raise ValueError("Silicon has no mole fraction; choose sige or sic.")
+    if bool(get("dopant")) != bool(get("conc")):
+        raise ValueError("Give both the dopant and its concentration, or neither.")
+    if bool(get("time")) != bool(get("temp")):
+        raise ValueError("Give both the growth time and temperature, or neither.")
+    for name, label, key in (("conc", "Doping", get("dopant")), ("r111", "Facet rate", "r111"), ("time", "Time", "time"), ("temp", "Temperature", "temp")):
+        if get(name):
+            number(label, get(name), positive=True)
+            card += f" {key}={get(name)}"
+    return card
+
+
 # ---- starting structure
 
 # Model sets for a new deck: SUPREM-IV's own defaults, or the calibrated set

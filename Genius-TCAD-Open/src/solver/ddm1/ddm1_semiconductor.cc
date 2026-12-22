@@ -454,6 +454,8 @@ void SemiconductorSimulationRegion::DDM1_Function(PetscScalar * x, Vec f, Insert
         const PetscScalar n2   =  x[n2_local_offset+1];                   // electron density
         const PetscScalar p2   =  x[n2_local_offset+2];                   // hole density
 
+        mt->mob->set_direction(crystal_direction(*fvm_n1->root_node(), *fvm_n2->root_node()));
+
         PetscScalar mun1;  // electron mobility
         PetscScalar mup1;  // hole mobility
         PetscScalar mun2;   // electron mobility
@@ -518,6 +520,9 @@ void SemiconductorSimulationRegion::DDM1_Function(PetscScalar * x, Vec f, Insert
           mun2 = mt->mob->ElecMob(p2, n2, T, 0, 0, T);
           mup2 = mt->mob->HoleMob(p2, n2, T, 0, 0, T);
         }
+
+
+        mt->mob->set_direction(VectorValue<PetscScalar>());
 
 
         const PetscScalar mun = 0.5*(mun1+mun2); // the electron mobility at the mid point of the edge, use linear interpolation
@@ -1139,6 +1144,8 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
         AutoDScalar n2(x[n2_local_offset+1]);       n2.setADValue(3*edge_nodes.second+1, 1.0);          // electron density
         AutoDScalar p2(x[n2_local_offset+2]);       p2.setADValue(3*edge_nodes.second+2, 1.0);          // hole density
 
+        mt->mob->set_direction(crystal_direction(*fvm_n1->root_node(), *fvm_n2->root_node()));
+
         AutoDScalar mun1;   // electron mobility for node 1 of the edge
         AutoDScalar mup1;   // hole mobility for node 1 of the edge
         AutoDScalar mun2;   // electron mobility  for node 2 of the edge
@@ -1203,6 +1210,9 @@ void SemiconductorSimulationRegion::DDM1_Jacobian(PetscScalar * x, SparseMatrix<
           mun2 = mt->mob->ElecMob(p2, n2, T, 0, 0, T);
           mup2 = mt->mob->HoleMob(p2, n2, T, 0, 0, T);
         }
+
+
+        mt->mob->set_direction(VectorValue<PetscScalar>());
 
 
         AutoDScalar mun = 0.5*(mun1+mun2);  // the electron mobility at the mid point of the edge, use linear interpolation
@@ -1759,6 +1769,9 @@ void SemiconductorSimulationRegion::DDM1_Update_Solution(PetscScalar *lxx)
     node_data->Eg() = mt->band->Eg(T) - mt->band->EgNarrow(p, n, T);
     node_data->Ec() = -(e*V + node_data->affinity() + mt->band->EgNarrowToEc(p, n, T));
     node_data->Ev() = -(e*V + node_data->affinity() + mt->band->Eg(T) - mt->band->EgNarrowToEv(p, n, T) );
+    // a density-gradient solve that follows starts from this solution, not from the guess at import
+    node_data->Eqc() = node_data->Ec();
+    node_data->Eqv() = node_data->Ev();
 
     if(get_advanced_model()->Fermi)
     {

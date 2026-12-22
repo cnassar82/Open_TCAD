@@ -507,6 +507,11 @@ public:
    * aux function return strain tensor
    */
   TensorValue<PetscScalar> ReadStrain() const;
+
+  /**
+   * aux function return stress tensor, in crystal coordinates
+   */
+  TensorValue<PetscScalar> ReadStress() const;
 };
 
 
@@ -965,7 +970,64 @@ public:
   /**
    * constructor
    */
-  PMIS_Mobility(const PMIS_Environment &env):PMIS_Server(env) { }
+  PMIS_Mobility(const PMIS_Environment &env):PMIS_Server(env),
+    PI11N(0.0), PI12N(0.0), PI44N(0.0), PI11P(0.0), PI12P(0.0), PI44P(0.0), PI_SATN(0.0), PI_SATP(0.0) { }
+
+  /**
+   * direction of the current (a mesh edge) in crystal coordinates, for the piezoresistance;
+   * a zero vector (the default): no direction, the mobility is that of unstressed material
+   */
+  void set_direction(const VectorValue<PetscScalar> & dir) { _direction = dir; }
+
+protected:
+
+  /**
+   * First-order piezoresistance: the low-field mobility along the current is mu0*(1+t) with
+   * t = -(e.pi:stress.e), and the saturation velocity vsat*(1+PI.SAT*t). Zero coefficients: no effect.
+   */
+  PetscScalar PI11N, PI12N, PI44N, PI11P, PI12P, PI44P;
+  PetscScalar PI_SATN, PI_SATP;
+
+  PetscScalar ElecPiezo() const { return piezo(PI11N, PI12N, PI44N); }
+  PetscScalar HolePiezo() const { return piezo(PI11P, PI12P, PI44P); }
+
+  /**
+   * lightly doped silicon at 300 K, C.S. Smith, Phys. Rev. 94, 42 (1954)
+   */
+  void SiliconPiezo_Init()
+  {
+    const PetscScalar Pa = kg/(m*s*s);
+    const PetscScalar u = 1e-11/Pa;
+    PI11N = -102.2*u;  PI12N = 53.4*u;  PI44N = -13.6*u;
+    PI11P =    6.6*u;  PI12P = -1.1*u;  PI44P = 138.1*u;
+#ifdef __CALIBRATE__
+    parameter_map.insert(para_item("PI11N",  PARA("PI11N",  "electron piezoresistance pi11", "1/Pa", 1.0/Pa, &PI11N)) );
+    parameter_map.insert(para_item("PI12N",  PARA("PI12N",  "electron piezoresistance pi12", "1/Pa", 1.0/Pa, &PI12N)) );
+    parameter_map.insert(para_item("PI44N",  PARA("PI44N",  "electron piezoresistance pi44", "1/Pa", 1.0/Pa, &PI44N)) );
+    parameter_map.insert(para_item("PI11P",  PARA("PI11P",  "hole piezoresistance pi11", "1/Pa", 1.0/Pa, &PI11P)) );
+    parameter_map.insert(para_item("PI12P",  PARA("PI12P",  "hole piezoresistance pi12", "1/Pa", 1.0/Pa, &PI12P)) );
+    parameter_map.insert(para_item("PI44P",  PARA("PI44P",  "hole piezoresistance pi44", "1/Pa", 1.0/Pa, &PI44P)) );
+    parameter_map.insert(para_item("PI.SATN", PARA("PI.SATN", "share of the electron mobility change in the saturation velocity", "-", 1.0, &PI_SATN)) );
+    parameter_map.insert(para_item("PI.SATP", PARA("PI.SATP", "share of the hole mobility change in the saturation velocity", "-", 1.0, &PI_SATP)) );
+#endif
+  }
+
+private:
+
+  VectorValue<PetscScalar> _direction;
+
+  PetscScalar piezo(PetscScalar p11, PetscScalar p12, PetscScalar p44) const
+  {
+    const PetscScalar x = _direction(0), y = _direction(1), z = _direction(2);
+    if( (x == 0.0 && y == 0.0 && z == 0.0) || (p11 == 0.0 && p12 == 0.0 && p44 == 0.0) ) return 0.0;
+    const TensorValue<PetscScalar> s = ReadStress();
+    const PetscScalar tr = s[0] + s[4] + s[8];
+    const PetscScalar t = -( p12*tr + (p11-p12)*(s[0]*x*x + s[4]*y*y + s[8]*z*z)
+                             + 2*p44*(s[1]*x*y + s[2]*x*z + s[5]*y*z) );
+    return t > -0.9 ? t : -0.9;   // the first-order law has no floor of its own
+  }
+
+public:
 
   /**
    * destructor

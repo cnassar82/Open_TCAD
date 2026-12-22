@@ -905,14 +905,15 @@ public:
                       const PetscScalar &Ep, const PetscScalar &Et, const PetscScalar &Tn) const
   {
     ensure_T_cache(Tl);
+    const PetscScalar t = ElecPiezo(), vsat = vsat_n*(1.0 + PI_SATN*t);
     PetscScalar d1, d2, d3, d4, d5, d6;
     const PetscScalar inv_mu0 = ElecInvMobPhilips_iso(p, n, d1, d2)
                               + ElecInvMobSurface_iso(p, n, Et, d3, d4)
                               + ElecInvMobCoulomb_iso(p, n, d5, d6);
-    const PetscScalar mu0 = 1.0 / inv_mu0;
+    const PetscScalar mu0 = (1.0 + t) / inv_mu0;
     const PetscScalar aEp = std::fabs(Ep);
     if(aEp == 0.0) return mu0;
-    const PetscScalar u = 2.0 * mu0 * aEp / vsat_n;
+    const PetscScalar u = 2.0 * mu0 * aEp / vsat;
     if(BETAN == 2.0)
       return 2.0 * mu0 / (1.0 + std::sqrt(1.0 + u * u));
     if(BETAN == 1.0)
@@ -925,6 +926,7 @@ public:
     if(is_const_ad(Tl))
     {
       ensure_T_cache(Tl.getValue());
+      const PetscScalar t = ElecPiezo(), vsat = vsat_n*(1.0 + PI_SATN*t);
       const PetscScalar pv = p.getValue();
       const PetscScalar nv = n.getValue();
       const PetscScalar Etv = Et.getValue();
@@ -934,8 +936,8 @@ public:
       const PetscScalar inv_mu0 = ElecInvMobPhilips_iso(pv, nv, dp_ph, dn_ph)
                                 + ElecInvMobSurface_iso(pv, nv, Etv, dnp_s, dEt_s)
                                 + ElecInvMobCoulomb_iso(pv, nv, dp_c, dn_c);
-      const PetscScalar mu0 = 1.0 / inv_mu0;
-      const PetscScalar neg_mu02 = -mu0 * mu0;
+      const PetscScalar mu0 = (1.0 + t) / inv_mu0;
+      const PetscScalar neg_mu02 = -mu0 * mu0 / (1.0 + t);
       const PetscScalar dmu0_dp  = neg_mu02 * (dp_ph + dnp_s + dp_c);
       const PetscScalar dmu0_dn  = neg_mu02 * (dn_ph + dnp_s + dn_c);
       const PetscScalar dmu0_dEt = neg_mu02 * dEt_s;
@@ -950,7 +952,7 @@ public:
       }
       else
       {
-        const PetscScalar inv_vs = 1.0 / vsat_n;
+        const PetscScalar inv_vs = 1.0 / vsat;
         const PetscScalar u = 2.0 * mu0 * aEp * inv_vs;
         PetscScalar g, dg_du; // mu = 2*mu0 / (1 + g)
         if(BETAN == 2.0)
@@ -980,11 +982,12 @@ public:
                          dmu_dmu0*dmu0_dEt, Et, dmu_dEp, Ep);
     }
 
-    AutoDScalar vsat = VSATN0/(1+VSATN_A*exp(Tl/(2*T300)));
+    const PetscScalar t = ElecPiezo();
+    AutoDScalar vsat = (1+PI_SATN*t)*VSATN0/(1+VSATN_A*exp(Tl/(2*T300)));
     AutoDScalar inv_mu0 = 1.0/ElecMobPhilips(p,n,Tl)
                         + ElecInvMobSurface(p,n,Tl,Et)
                         + ElecInvMobCoulomb(p,n,Tl);
-    AutoDScalar mu0 = 1.0/inv_mu0;
+    AutoDScalar mu0 = (1+t)/inv_mu0;
     return 2*mu0/(1+adtl::pow(1+adtl::pow(2*mu0*fabs(Ep)/vsat,BETAN),1.0/BETAN));
   }
 
@@ -994,14 +997,15 @@ public:
                       const PetscScalar &Ep, const PetscScalar &Et, const PetscScalar &Tp) const
   {
     ensure_T_cache(Tl);
+    const PetscScalar t = HolePiezo(), vsat = vsat_p*(1.0 + PI_SATP*t);
     PetscScalar d1, d2, d3, d4, d5, d6;
     const PetscScalar inv_mu0 = HoleInvMobPhilips_iso(p, n, d1, d2)
                               + HoleInvMobSurface_iso(p, n, Et, d3, d4)
                               + HoleInvMobCoulomb_iso(p, n, d5, d6);
-    const PetscScalar mu0 = 1.0 / inv_mu0;
+    const PetscScalar mu0 = (1.0 + t) / inv_mu0;
     const PetscScalar aEp = std::fabs(Ep);
     if(aEp == 0.0) return mu0;
-    const PetscScalar u = 2.0 * mu0 * aEp / vsat_p;
+    const PetscScalar u = 2.0 * mu0 * aEp / vsat;
     if(BETAP == 1.0)
       return 2.0 * mu0 / (2.0 + u);
     if(BETAP == 2.0)
@@ -1014,6 +1018,7 @@ public:
     if(is_const_ad(Tl))
     {
       ensure_T_cache(Tl.getValue());
+      const PetscScalar t = HolePiezo(), vsat = vsat_p*(1.0 + PI_SATP*t);
       const PetscScalar pv = p.getValue();
       const PetscScalar nv = n.getValue();
       const PetscScalar Etv = Et.getValue();
@@ -1023,8 +1028,8 @@ public:
       const PetscScalar inv_mu0 = HoleInvMobPhilips_iso(pv, nv, dp_ph, dn_ph)
                                 + HoleInvMobSurface_iso(pv, nv, Etv, dnp_s, dEt_s)
                                 + HoleInvMobCoulomb_iso(pv, nv, dp_c, dn_c);
-      const PetscScalar mu0 = 1.0 / inv_mu0;
-      const PetscScalar neg_mu02 = -mu0 * mu0;
+      const PetscScalar mu0 = (1.0 + t) / inv_mu0;
+      const PetscScalar neg_mu02 = -mu0 * mu0 / (1.0 + t);
       const PetscScalar dmu0_dp  = neg_mu02 * (dp_ph + dnp_s + dp_c);
       const PetscScalar dmu0_dn  = neg_mu02 * (dn_ph + dnp_s + dn_c);
       const PetscScalar dmu0_dEt = neg_mu02 * dEt_s;
@@ -1039,7 +1044,7 @@ public:
       }
       else
       {
-        const PetscScalar inv_vs = 1.0 / vsat_p;
+        const PetscScalar inv_vs = 1.0 / vsat;
         const PetscScalar u = 2.0 * mu0 * aEp * inv_vs;
         PetscScalar g, dg_du;
         if(BETAP == 1.0)
@@ -1069,11 +1074,12 @@ public:
                          dmu_dmu0*dmu0_dEt, Et, dmu_dEp, Ep);
     }
 
-    AutoDScalar vsat = VSATP0/(1+VSATP_A*exp(Tl/(2*T300)));
+    const PetscScalar t = HolePiezo();
+    AutoDScalar vsat = (1+PI_SATP*t)*VSATP0/(1+VSATP_A*exp(Tl/(2*T300)));
     AutoDScalar inv_mu0 = 1.0/HoleMobPhilips(p,n,Tl)
                         + HoleInvMobSurface(p,n,Tl,Et)
                         + HoleInvMobCoulomb(p,n,Tl);
-    AutoDScalar mu0 = 1.0/inv_mu0;
+    AutoDScalar mu0 = (1+t)/inv_mu0;
     return 2*mu0/(1+adtl::pow(1+adtl::pow(2*mu0*fabs(Ep)/vsat,BETAP),1.0/BETAP));
   }
 
@@ -1081,6 +1087,7 @@ public:
   {
     PMI_Info = "Inversion and Accumulation Layer Mobility (IALM) model for Silicon";
     Mob_IALM_Init();
+    SiliconPiezo_Init();
   }
 
   ~GSS_Si_Mob_IALM(){}

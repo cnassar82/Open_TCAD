@@ -287,10 +287,37 @@ def test_deck_superlattice():
         assert np.allclose(p.stack.surface(), -0.045)
 
 
+def test_deck_masked_window():
+    """No crystal exposed (another device's step of the same deck): no film, but the furnace still heats."""
+    with tempfile.TemporaryDirectory() as folder:
+        head = "implant antimony dose=1e14 energy=50\ndeposit oxide thick=0.01\n"
+        base, _ = run(head, folder, spac=0.06)
+        cold, _ = run(head + "epitaxy silicon thick=0.05 phosphorus=1e20\n", folder, spac=0.06)
+        hot, _ = run(head + "epitaxy silicon thick=0.05 phosphorus=1e20 time=2 temp=1100\n", folder, spac=0.06)
+        for p in (cold, hot):
+            assert [l.material for l in p.stack.layers] == [l.material for l in base.stack.layers]
+            assert "phosphorus" not in p.mesh.fields or p.mesh.total("phosphorus") == 0   # none in the wafer, none grown
+        assert np.array_equal(cold.mesh.fields["antimony"], base.mesh.fields["antimony"])
+        assert hot.mesh.fields["antimony"].max() < 0.95 * base.mesh.fields["antimony"].max()
+
+
+def test_deck_stress_once_strained():
+    """`stress` on an unstrained wafer solves nothing; SiGe grown after it still brings its misfit."""
+    with tempfile.TemporaryDirectory() as folder:
+        head = "epitaxy silicon thick=0.01 boron=1e18\nstress\n"
+        p, log = run(head, folder)
+        assert "stress: none" in log and not p.mesh.fields["stress_xx"].any()
+        p, _ = run(head + "epitaxy sige thick=0.01 ge=0.3\nstress\n", folder)
+        film = p.mesh.name == "sige"
+        assert np.allclose(p.mesh.fields["stress_xx"][film], -1.94e9, rtol=0.01)
+        assert abs(p.mesh.fields["stress_xx"][~film]).max() < 1e7
+        half, _ = run(head + "epitaxy sige thick=0.01 ge=0.3\nstress relax=0.5\nstress\n", folder)
+        assert np.allclose(half.mesh.fields["stress_xx"][film], 0.5 * p.mesh.fields["stress_xx"][film], rtol=1e-3)
+
+
 def test_deck_errors():
     bad = ("epitaxy oxide thick=0.01", "epitaxy silicon", "epitaxy sige thick=0.01", "epitaxy silicon thick=0.01 ge=0.2",
-           "epitaxy silicon thick=0.01 r111=0", "epitaxy silicon thick=0.01 time=1", "epitaxy silicon thick=0.01 born=1e20",
-           "deposit oxide thick=0.002\nepitaxy silicon thick=0.01")
+           "epitaxy silicon thick=0.01 r111=0", "epitaxy silicon thick=0.01 time=1", "epitaxy silicon thick=0.01 born=1e20")
     with tempfile.TemporaryDirectory() as folder:
         for cards in bad:
             try:

@@ -201,7 +201,7 @@ class ColumnMesh:
                 sel = L == Lg
                 Qa[sel], Qb[sel] = (v[sel] for v in mapped(np.where(np.isin(self.layer, group), q, 0.0)))
             out = np.where(valid, (Qb - Qa) / np.maximum(new.h, 1e-30), 0.0)
-            new.fields[name] = np.maximum(out, 0.0)
+            new.fields[name] = out if name.startswith("stress_") else np.maximum(out, 0.0)
         if transfer:
             transfer(self, new)
         return new

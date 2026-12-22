@@ -32,6 +32,30 @@ def number_list(text, label, limit):
     return levels
 
 
+QUANTUM_STAGES = (0.03, 0.2)       # shares of the density-gradient term solved before the whole of it
+
+
+def quantum_start(deck: str) -> str:
+    """A density-gradient deck that starts from the classical solution: Poisson, drift-diffusion, then QDDM
+    with the quantum term switched on in stages (for holes the oxide's term is four times that of electrons).
+
+    From Genius' charge-neutral guess the quantum equations diverge at abrupt 2e20 cm^-3 junctions next to a
+    lightly doped channel (6 nm slabs and the 5 nm FinFETs, 2026-12-22). Other decks are returned as they are."""
+    card = re.search(r"^METHOD\b.*\bType=QDDM\b.*$", deck, flags=re.M | re.I)
+    first = re.search(r"^SOLVE\s+Type=EQUILIBRIUM\b", deck, flags=re.M | re.I)
+    if not card or not first or first.start() < card.start():
+        return deck
+    classical = re.sub(r"\bType=QDDM\b", "Type=DDML1", card[0], flags=re.I)
+    solver = " ".join(re.findall(r"\b(?:LS|PC)=\S+", card[0], flags=re.I))
+    stages = (f"METHOD Type=Poisson NS=Basic {solver} MaxIteration=100\nSOLVE Type=EQUILIBRIUM\n"
+              f"{classical}\nSOLVE Type=EQUILIBRIUM\n{card[0]}\n")
+    models = [m[0] for m in re.finditer(r"^MODEL\b.*\bDG\.(?:Elec|Hole)=true\b.*$", deck[:first.start()], flags=re.M | re.I)]
+    for share in QUANTUM_STAGES if models else ():
+        stages += "".join(f"{m} QNFactor={share} QPFactor={share}\n" for m in models) + "SOLVE Type=EQUILIBRIUM\n"
+    stages += "".join(m + "\n" for m in models)
+    return deck[:card.start()] + stages + deck[card.end():].lstrip("\n")
+
+
 def measurement_cards(kind, values):
     def number(name):
         try:

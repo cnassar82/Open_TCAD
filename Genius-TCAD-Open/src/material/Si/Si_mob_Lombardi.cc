@@ -263,15 +263,17 @@ public:
   PetscScalar ElecMob(const PetscScalar &p, const PetscScalar &n, const PetscScalar &Tl,
                       const PetscScalar &Ep, const PetscScalar &Et, const PetscScalar &Tn) const
   {
-    PetscScalar vsat = VSATN0/(1+VSATN_A*exp(Tl/(2*T300)));
-    PetscScalar mu0  = 1.0/(1.0/ElecMobLowField(Tl)+1.0/ElecMobSurface(Tl,Et));
+    const PetscScalar t = ElecPiezo();
+    PetscScalar vsat = (1+PI_SATN*t)*VSATN0/(1+VSATN_A*exp(Tl/(2*T300)));
+    PetscScalar mu0  = (1+t)/(1.0/ElecMobLowField(Tl)+1.0/ElecMobSurface(Tl,Et));
     return mu0/std::pow(1+std::pow(mu0*fabs(Ep)/vsat,BETAN),1.0/BETAN);
   }
   AutoDScalar ElecMob(const AutoDScalar &p, const AutoDScalar &n, const AutoDScalar &Tl,
                       const AutoDScalar &Ep, const AutoDScalar &Et, const AutoDScalar &Tn) const
   {
-    AutoDScalar vsat = VSATN0/(1+VSATN_A*exp(Tl/(2*T300)));
-    AutoDScalar mu0  = 1.0/(1.0/ElecMobLowField(Tl)+1.0/ElecMobSurface(Tl,Et));
+    const PetscScalar t = ElecPiezo();
+    AutoDScalar vsat = (1+PI_SATN*t)*VSATN0/(1+VSATN_A*exp(Tl/(2*T300)));
+    AutoDScalar mu0  = (1+t)/(1.0/ElecMobLowField(Tl)+1.0/ElecMobSurface(Tl,Et));
     return mu0/adtl::pow(1+adtl::pow(mu0*fabs(Ep)/vsat,BETAN),1.0/BETAN);
   }
 
@@ -280,15 +282,17 @@ public:
   PetscScalar HoleMob (const PetscScalar &p, const PetscScalar &n, const PetscScalar &Tl,
                        const PetscScalar &Ep, const PetscScalar &Et, const PetscScalar &Tp) const
   {
-    PetscScalar vsat = VSATP0/(1+VSATP_A*exp(Tl/(2*T300)));
-    PetscScalar mu0  = 1.0/(1.0/HoleMobLowField(Tl)+1.0/HoleMobSurface(Tl,Et));
+    const PetscScalar t = HolePiezo();
+    PetscScalar vsat = (1+PI_SATP*t)*VSATP0/(1+VSATP_A*exp(Tl/(2*T300)));
+    PetscScalar mu0  = (1+t)/(1.0/HoleMobLowField(Tl)+1.0/HoleMobSurface(Tl,Et));
     return mu0/std::pow(1+std::pow(mu0*fabs(Ep)/vsat,BETAP),1.0/BETAP);
   }
   AutoDScalar HoleMob(const AutoDScalar &p, const AutoDScalar &n, const AutoDScalar &Tl,
                       const AutoDScalar &Ep, const AutoDScalar &Et, const AutoDScalar &Tp) const
   {
-    AutoDScalar vsat = VSATP0/(1+VSATP_A*exp(Tl/(2*T300)));
-    AutoDScalar mu0  = 1.0/(1.0/HoleMobLowField(Tl)+1.0/HoleMobSurface(Tl,Et));
+    const PetscScalar t = HolePiezo();
+    AutoDScalar vsat = (1+PI_SATP*t)*VSATP0/(1+VSATP_A*exp(Tl/(2*T300)));
+    AutoDScalar mu0  = (1+t)/(1.0/HoleMobLowField(Tl)+1.0/HoleMobSurface(Tl,Et));
     return mu0/adtl::pow(1+adtl::pow(mu0*fabs(Ep)/vsat,BETAP),1.0/BETAP);
   }
 
@@ -298,6 +302,7 @@ public:
   {
     PMI_Info = "This is the Lombardi mobility model of Silicon";
     Mob_Lombardi_Init();
+    SiliconPiezo_Init();
   }
 
   ~GSS_Si_Mob_Lombardi(){}

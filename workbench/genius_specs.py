@@ -20,7 +20,7 @@ import json
 from pathlib import Path
 import re
 
-from contact_export import BBT_MODELS, MOBILITY_MODELS, DeviceModels
+from contact_export import BBT_MODELS, QUANTUM_MODELS, MOBILITY_MODELS, DeviceModels
 import device_deck
 
 SHORT = {short: kind for short, kind in device_deck.KINDS.items()}
@@ -285,7 +285,7 @@ def physics_form(current: dict | None = None) -> list[dict]:
              "vandort": "van Dort quantum correction in the inversion layer (raises |VT| about 0.1 V at 10 nm oxide).",
              "contact_res": "Lumped resistance of each source/drain contact (Ω·µm).",
              "dit": "Interface traps (cm⁻² eV⁻¹, uniform over the gap).",
-             "quantum": "Density-gradient electrons in silicon (thin fins and films); replaces van Dort.",
+             "quantum": "Density gradient in silicon (thin fins and films): on for electrons (NMOS), holes for a PMOS; replaces van Dort.",
              "bbt": "Band-to-band tunneling (gate-induced drain leakage). local: the field alone; hurkx: with the carrier factor.",
              "fermi": "Fermi-Dirac statistics.", "poly_depletion": "Poly gate as a doped semiconductor.",
              "poly_active_max": "Cap on the active poly doping (cm⁻³; 0 = none).", "damping": "Potential damping."}
@@ -296,6 +296,8 @@ def physics_form(current: dict | None = None) -> list[dict]:
             out.append(_f("mobility", "Mobility", hints["mobility"], value, list(MOBILITY_MODELS)))
         elif item.name == "bbt":
             out.append(_f("bbt", "bbt", hints["bbt"], value, list(BBT_MODELS)))
+        elif item.name == "quantum":
+            out.append(_f("quantum", "quantum", hints["quantum"], value, list(QUANTUM_MODELS)))
         elif isinstance(getattr(defaults, item.name), bool):
             out.append(_f(item.name, item.name.replace("_", " "), hints.get(item.name, ""),
                           "on" if value else "off", ["on", "off"]))
@@ -315,9 +317,9 @@ def physics_card(values: dict) -> str:
         if item.name == "mobility":
             if value != default:
                 words.append(f"mobility={'default' if value == 'Genius default' else value}")
-        elif item.name == "bbt":
+        elif item.name in ("bbt", "quantum"):
             if value != default:
-                words.append(f"bbt={value}")
+                words.append(f"{item.name}={value}")
         elif isinstance(default, bool):
             if (value == "on") != default:
                 words.append(f"{item.name}={value}")

@@ -249,43 +249,18 @@ SimulationSystem::~SimulationSystem()
 
 void SimulationSystem::_build_coord_to_crystal_coord()
 {
-  Point crystal_x(1.0, 0.0, 0.0);
-  Point crystal_y(0.0, 1.0, 0.0);
-  Point crystal_z(0.0, 0.0, 1.0);
+  // the device axes in crystal coordinates are the columns of the rotation
+  const Point x = Point(_axis_x[0], _axis_x[1], _axis_x[2]).unit();
+  const Point y = Point(_axis_y[0], _axis_y[1], _axis_y[2]).unit();
+  const Point z = Point(_axis_z[0], _axis_z[1], _axis_z[2]).unit();
 
-
-  Point x = Point(_axis_x[0], _axis_x[1], _axis_x[2]).unit();
-  Point y = Point(_axis_y[0], _axis_y[1], _axis_y[2]).unit();
-  Point z = Point(_axis_z[0], _axis_z[1], _axis_z[2]).unit();
-
-  double alpha, beta, gramma;
-
-  if (z==crystal_z)
+  if( std::abs(x*y) > 1e-6 || std::abs(y*z) > 1e-6 || std::abs(z*x) > 1e-6 )
   {
-    alpha=acos(x[0]);
-    beta=0;
-    gramma=0;
-  }
-  else if (z == -crystal_z)
-  {
-    alpha=acos(x[0]);
-    beta=3.14159265358979323846;
-    gramma=0;
-  }
-  else
-  {
-    alpha=acos(-z[1]/sqrt(1-z[2]*z[2]));
-    beta=acos(z[2]);
-    gramma=acos(Point(cos(alpha), sin(alpha), 0)*x);
+    MESSAGE<<"ERROR: GLOBAL axis.x, axis.y and axis.z must be perpendicular to each other.\n"; RECORD();
+    genius_error();
   }
 
- TensorValue<double> D(cos(alpha), sin(alpha), 0,-sin(alpha), cos(alpha), 0,0, 0, 1);
- TensorValue<double> C(1, 0, 0, 0, cos(beta), sin(beta), 0, -sin(beta), cos(beta));
- TensorValue<double> B(cos(gramma), sin(gramma), 0, -sin(gramma), cos(gramma), 0, 0, 0, 1);
-
- _coord_to_crystal_coord = B*C*D;
-
- //std::cout<<_coord_to_crystal_coord;
+  _coord_to_crystal_coord = TensorValue<double>(x(0), y(0), z(0), x(1), y(1), z(1), x(2), y(2), z(2));
 }
 
 

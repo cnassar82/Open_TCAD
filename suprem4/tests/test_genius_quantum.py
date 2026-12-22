@@ -8,6 +8,8 @@ HfO2 material and the two band-to-band tunneling forms (MODEL BBT=local, hurkx).
 2. The same slab with HfO2 of equal capacitance: the same charge.
 3. A p+/n+ junction at 1 V reverse bias: BBT=local tunnels, hurkx never more; without bias hurkx
    carries no current, the plain form does.
+4. The slab with abrupt 2e20 source/drain, n and p (quantum=on, holes), started as the test decks do
+   (electrical.quantum_start): without the classical start both diverge at equilibrium.
 
 Uses PREFIX/lib/genius (OPEN_TCAD_PREFIX) or Genius-TCAD-Open/build/install.
 """
@@ -21,6 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "workbench"), str(ROOT / "suprem4/tests")]
 import genius_vtu  # noqa: E402
+from electrical import quantum_start  # noqa: E402
 from process3d import tif3d  # noqa: E402
 from test_genius_3d_prism import find_genius, run_genius  # noqa: E402
 
@@ -28,9 +31,9 @@ FIN, EOT = 0.006, 0.00083                       # um
 SHEET_SP = {0.4: 7.10e11, 0.75: 9.89e12}        # cm^-2, 1D Schroedinger-Poisson
 
 
-def bar(path, xe, ze, layers, donor, acceptor, contact):
+def bar(path, xe, ze, layers, donor, acceptor, contact, stress=None):
     """A bar of prisms, one cell deep in y: layers[k] is the material of z cell k; contact(axis, side,
-    material) names an outer face."""
+    material) names an outer face; stress: {stress_xx: Pa, ...} in the silicon."""
     ye = np.array([0.0, 0.005])
     nx, nz = len(xe) - 1, len(ze) - 1
     node = lambda i, j, k: (i * 2 + j) * (nz + 1) + k
@@ -53,7 +56,8 @@ def bar(path, xe, ze, layers, donor, acceptor, contact):
                     contacts.setdefault(name, []).extend([(a + up, b + up, c + up), (a + up, c + up, d + up)])
     tif3d.write_tif3d(path, np.column_stack([x, y, z]), regions, prisms=np.array(prisms),
                       prism_region=np.array(region), contacts=contacts,
-                      doping={regions.index("silicon"): (donor(x), acceptor(x))})
+                      doping={regions.index("silicon"): (donor(x), acceptor(x))},
+                      stress={regions.index("silicon"): {k: v + 0 * x for k, v in stress.items()}} if stress else None)
 
 
 def solve(folder, name, cards):
@@ -139,11 +143,51 @@ def test_tunneling(folder):
     assert current["hurkx"][0] < 1e-3 * current["local"][0]
 
 
+def carriers(vtu, name):
+    """Sheet density (cm^-2) of a carrier in the middle of the doped slab."""
+    data = genius_vtu.read(vtu)
+    p, n = data["points"], data["point"][f"{name}_density[cm-3]"]
+    column = p[np.argmin(abs(p[:, 0] - 0.0475)), 0]
+    here = (abs(p[:, 0] - column) < 1e-6) & (abs(p[:, 1]) < 1e-6) & (p[:, 2] > -1e-7) & (p[:, 2] < FIN + 1e-7)
+    z = np.round(p[here, 2], 7)
+    levels = np.unique(z)
+    n = np.array([n[here][z == level].max() for level in levels])
+    return float(((n[1:] + n[:-1]) / 2 * np.diff(levels)).sum()) * 1e-4
+
+
+def test_doped_start(folder):
+    ze = np.concatenate([[-EOT, -EOT / 2], np.linspace(0, FIN, 13), [FIN + EOT / 2, FIN + EOT]])
+    xe = np.linspace(0, 0.095, 64)
+    heavy, light = (lambda x: np.where(abs(x - 0.0475) > 0.0185, 2e20, 3e16)), (lambda x: 0 * x + 1e17)
+
+    def contact(axis, side, material):
+        if axis == "z":
+            return "gate"
+        return {-1: "source", 1: "drain"}[side] if material == "silicon" else None
+    # mirrored work functions about midgap (affinity 4.17 eV, gap 1.124 eV)
+    for name, donor, acceptor, model, wf, bias in (("nslab", heavy, light, "DG.Elec=true", 4.6, 0.75),
+                                                   ("pslab", light, heavy, "DG.Hole=true", 4.864, -0.75)):
+        bar(folder / f"{name}.tif3d", xe, ze, ["oxide"] * 2 + ["silicon"] * 12 + ["oxide"] * 2, donor, acceptor, contact)
+        cards = (f"BOUNDARY Type=GateContact ID=gate WorkFunction={wf}\nBOUNDARY Type=OhmicContact ID=source\n"
+                 f"BOUNDARY Type=OhmicContact ID=drain\nMODEL Region=silicon {model} H.Mob=false\n"
+                 "METHOD Type=QDDM NS=Basic LS=MUMPS MaxIteration=40 Damping=Potential elec.continuity.tol=1e-13 "
+                 "hole.continuity.tol=1e-13\nSOLVE Type=EQUILIBRIUM\n"
+                 f"SOLVE Type=DCSWEEP VScan=gate VStart=0 VStep={bias / 6} VStop={bias}\nEXPORT VTKFile={name}.vtu\n")
+        staged = quantum_start(cards)
+        assert staged.index("Type=Poisson") < staged.index("Type=DDML1") < staged.index("Type=QDDM")
+        solve(folder, name, staged)
+        sheet = carriers(folder / f"{name}.vtu", "elec" if bias > 0 else "hole")
+        print(f"  2e20 source/drain, {name[0]} channel at {bias} V: {sheet:.3g} cm^-2")
+        assert 0.8 < sheet / SHEET_SP[0.75] < 1.4, sheet
+    assert quantum_start("METHOD Type=DDML1 NS=Basic\nSOLVE Type=EQUILIBRIUM\n").count("SOLVE") == 1
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         test_slab(Path(folder))
         test_tunneling(Path(folder))
-    print("PASS Genius quantum: slab against Schroedinger-Poisson, HfO2, band-to-band tunneling")
+        test_doped_start(Path(folder))
+    print("PASS Genius quantum: slab against Schroedinger-Poisson, HfO2, band-to-band tunneling, doped junctions")
 
 
 if __name__ == "__main__":
