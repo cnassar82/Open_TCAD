@@ -44,7 +44,7 @@ The deck was recalibrated on 2026-12-23 with oxidation-enhanced and transient en
 | $I_D$–$V_D$, mean error at $\|V_G\|$ = 1 / 2 / 3 / 4 V | +7 / −2 / +3 / +1 % | +9 / +5 / +9 / +9 % |
 | $I_D$–$V_G$ at 3.3 V drain, mean error | +12 % | −13 % |
 
-Still open: the p-well holds about 40 % more boron than the SRP shows (dose from 0.25 to 2.45 µm; UCB's own TSUPREM4 profile holds 50 % more), the NMOS threshold-implant split moves $V_t$ by 182 mV where 222 mV was measured, the N+ sheet resistance is 62 Ω/sq against 40, and the gate $C$–$V$ turns on 0.13 V early unless it was measured at about 1 MHz, which UCB's report does not say. The 1 and 2 µm transistors have not been rerun.
+Still open: the p-well holds about 40 % more boron than the SRP shows (dose from 0.25 to 2.45 µm; UCB's own TSUPREM4 profile holds 50 % more), the NMOS threshold-implant split moves $V_t$ by 182 mV where 222 mV was measured, the N+ sheet resistance is 62 Ω/sq against 40, and the gate $C$–$V$ turns on early: by 0.13 V at the start of the rise (2.0 fF/µm²) and 0.23 V near its top (2.8 fF/µm²). If it was measured at about 1 MHz, which UCB's report does not say, the gap is 0.02 to 0.09 V. The 1 and 2 µm transistors have not been rerun.
 
 ## 8. Device Mesh and Mobility (v0.15)
 
