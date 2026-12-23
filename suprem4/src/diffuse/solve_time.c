@@ -160,7 +160,7 @@ int cont;
 
 
     /*initialize the equilibrium defect concentrations*/
-    err = start_step( temp, cont );
+    err = start_step( temp, cont, (cont && prev_temp > 0) ? prev_temp : temp );
     printf("estimated first time step %e\n", err);
 
     /*the time dependent writes*/
@@ -634,9 +634,10 @@ float time_form( expr, total, dt)
  *  Original:	MEL	10/86						*
  *									*
  ************************************************************************/
-double start_step( temp, cont )
+double start_step( temp, cont, from )
 float temp;
 int cont;
+float from;	/*temperature the defects are in equilibrium with (K)*/
 {
     double *oarea;
     register int j;
@@ -686,6 +687,12 @@ int cont;
 
     /*compute initial values of the steady state variables*/
     steady_state( temp, ss_nsol, ss_sol, new, oarea );
+
+    /* A continue card at a new temperature is an instant ramp: point defects and trap occupancy follow
+     * it as they do inside a ramp card (2026-12-23).  They used to keep the values of the old
+     * temperature, and the bulk traps then emptied into the wafer (I/I* = 16 after a step up to
+     * 1100 C, decaying over two hours).  Here and not earlier: C* needs the noni of init_dev(). */
+    if ( cont ) ramp_track_defects( from, temp );
 
     /*initialize, if needed, the defect concentrations*/
     if ( !damage_read && !cont ) {

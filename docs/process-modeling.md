@@ -59,7 +59,7 @@ For practical guidance on sizing grids, node budgets, `regrid` vs. `keep.grid`, 
 
 ## Diffusion and Temperature Ramps
 
-- **Isothermal steps:** `diffuse time=<min> temp=<°C> <ambient>` with `nitrogen`, `argon`, `dryo2` or `weto2`; `continue` chains steps of one furnace recipe.
+- **Isothermal steps:** `diffuse time=<min> temp=<°C> <ambient>` with `nitrogen`, `argon`, `dryo2` or `weto2`; `continue` chains steps of one furnace recipe. When the temperature changes between two chained cards, point defects and trapped interstitials follow it at once, as in a very fast ramp; the excess from an implant or an oxidation is kept.
 - **Continuous temperature ramps:** `t.final=<°C>` with `time=<min>` or `t.rate=<°C/min>`, plus optional `max.dtemp=<°C>` (default `5 °C`) on one `diffuse` card:
   ```text
   diffuse time=20 temp=800 t.final=1000 dryo2
