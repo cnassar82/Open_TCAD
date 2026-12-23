@@ -38,9 +38,11 @@ public:
   virtual Real partial_volume(unsigned int i) const { return v[i]; }
   virtual Real partial_volume_truncated(unsigned int i) const { return vt[i]; }
   virtual Real partial_area_with_edge(unsigned int e) const { return d[e]; }
-  virtual Real partial_volume_with_edge(unsigned int e) const { return 0.5 * d[e] * l[e]; }
+  // d*l/3 over the 9 edges is the prism's volume, and half of it per end node is that node's volume (d*l/2, the 2D
+  // weight, summed to 1.5 volumes)
+  virtual Real partial_volume_with_edge(unsigned int e) const { return d[e] * l[e] / 3.0; }
   virtual Real partial_area_with_edge_truncated(unsigned int e) const { return dt[e]; }
-  virtual Real partial_volume_with_edge_truncated(unsigned int e) const { return 0.5 * dt[e] * l[e]; }
+  virtual Real partial_volume_with_edge_truncated(unsigned int e) const { return dt[e] * l[e] / 3.0; }
 
   virtual void prepare_for_fvm();
 

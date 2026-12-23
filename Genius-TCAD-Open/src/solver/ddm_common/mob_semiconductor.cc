@@ -245,6 +245,9 @@ void SemiconductorSimulationRegion::Mob_Evaluation()
         PetscScalar p2    =  n2_data->p();           // hole density
         PetscScalar T2    =  n2_data->T();           // lattice temperature
 
+        // the current's crystal direction, for the piezoresistance (as in the DDM solvers)
+        mt->mob->set_direction(crystal_direction(*fvm_n1->root_node(), *fvm_n2->root_node()));
+
         PetscScalar mun1;  // electron mobility
         PetscScalar mup1;  // hole mobility
         PetscScalar mun2;   // electron mobility
@@ -293,6 +296,7 @@ void SemiconductorSimulationRegion::Mob_Evaluation()
           mun2 = mt->mob->ElecMob(p2, n2, T2, 0, 0, T2);
           mup2 = mt->mob->HoleMob(p2, n2, T2, 0, 0, T2);
         }
+        mt->mob->set_direction(VectorValue<PetscScalar>());
 
         PetscScalar In = std::max(Imin, highfield_mob ? std::abs(In_dd(kb*T1/e,(V1-V2),n1,n2,length)) : 1.0);
         PetscScalar Ip = std::max(Imin, highfield_mob ? std::abs(Ip_dd(kb*T2/e,(V1-V2),p1,p2,length)) : 1.0);
@@ -537,6 +541,9 @@ void SemiconductorSimulationRegion::Mob_Evaluation( std::vector< std::pair<unsig
         PetscScalar p2    =  n2_data->p();           // hole density
         PetscScalar T2    =  n2_data->T();           // lattice temperature
 
+        // the current's crystal direction, for the piezoresistance (as in the DDM solvers)
+        mt->mob->set_direction(crystal_direction(*fvm_n1->root_node(), *fvm_n2->root_node()));
+
         PetscScalar mun1;  // electron mobility
         PetscScalar mup1;  // hole mobility
         PetscScalar mun2;   // electron mobility
@@ -585,6 +592,7 @@ void SemiconductorSimulationRegion::Mob_Evaluation( std::vector< std::pair<unsig
           mun2 = mt->mob->ElecMob(p2, n2, T2, 0, 0, T2);
           mup2 = mt->mob->HoleMob(p2, n2, T2, 0, 0, T2);
         }
+        mt->mob->set_direction(VectorValue<PetscScalar>());
 
         PetscScalar mun = 0.5*(mun1+mun2); // the electron mobility at the mid point of the edge, use linear interpolation
         PetscScalar mup = 0.5*(mup1+mup2); // the hole mobility at the mid point of the edge, use linear interpolation

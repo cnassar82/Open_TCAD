@@ -257,14 +257,14 @@ void OhmicContactBC::EBM3_Function(PetscScalar * x, Vec f, InsertMode &add_value
               PetscScalar Ec =  -(e*V + node_data->affinity() + dEc);
               PetscScalar Ev =  -(e*V + node_data->affinity() + Eg - dEv);
 
-              // the quasi-fermi potential equals to electrode Vapp
-              PetscScalar phin = Ve;
-              PetscScalar phip = Ve;
+              // The electrode voltage is the quasi-Fermi level of both carriers. The level in the bands follows from charge
+              // neutrality alone, so the contact stays linear in V and Ve, like the Boltzmann one: with the densities
+              // written as functions of V-Ve, Newton jumped when a contact has a series resistance.
+              PetscScalar gap  = (Ec-Ev)/kb/T;
+              PetscScalar etan = neutral_fermi_level(node_data->Net_doping(), Nc, Nv, gap);
+              PetscScalar etap = -etan-gap;
 
-              PetscScalar etan = (-e*phin-Ec)/kb/T;
-              PetscScalar etap = (Ev+e*phip)/kb/T;
-
-              y.push_back( Nc*fermi_half(etan) - Nv*fermi_half(etap) -node_data->Net_doping() );
+              y.push_back( -(Ec+kb*T*etan)/e - Ve );
               y.push_back( n - Nc*fermi_half(etan) );
               y.push_back( p - Nv*fermi_half(etap) );
             }
@@ -779,14 +779,14 @@ void OhmicContactBC::EBM3_Jacobian(PetscScalar * x, SparseMatrix<PetscScalar> *j
               AutoDScalar Ec =  -(e*V + node_data->affinity() + dEc);
               AutoDScalar Ev =  -(e*V + node_data->affinity() + Eg - dEv);
 
-              // the quasi-fermi potential equals to electrode Vapp
-              AutoDScalar phin = Ve;
-              AutoDScalar phip = Ve;
+              // The electrode voltage is the quasi-Fermi level of both carriers. The level in the bands follows from charge
+              // neutrality alone, so the contact stays linear in V and Ve, like the Boltzmann one: with the densities
+              // written as functions of V-Ve, Newton jumped when a contact has a series resistance.
+              AutoDScalar gap  = (Ec-Ev)/kb/T;
+              AutoDScalar etan = neutral_fermi_level(node_data->Net_doping(), Nc, Nv, gap);
+              AutoDScalar etap = -etan-gap;
 
-              AutoDScalar etan = (-e*phin-Ec)/kb/T;
-              AutoDScalar etap = (Ev+e*phip)/kb/T;
-
-              ff1 =  Nc*fermi_half(etan) - Nv*fermi_half(etap) -node_data->Net_doping();
+              ff1 =  -1.0*(Ec+kb*T*etan)/e - Ve;
               ff2 =  n - Nc*fermi_half(etan);
               ff3 =  p - Nv*fermi_half(etap);
             }

@@ -1058,7 +1058,13 @@ void DGSolver::build_petsc_sens_jacobian(Vec x, Mat *, Mat *)
 
 void DGSolver::set_trace_electrode(BoundaryCondition *bc)
 {
-  genius_error();
+  // the current of an ohmic contact depends on psi, n and p only, stored as in the drift-diffusion solver
+  if( bc->bc_type() != OhmicContact )
+  {
+    MESSAGE<<"ERROR: SOLVE Type=TRACE with METHOD Type=QDDM needs an ohmic contact; "<<bc->label()<<" is not one. Use METHOD Type=DDML1."<<std::endl; RECORD();
+    genius_error();
+  }
+  bc->DDM1_Electrode_Trace(lx, Jac, pdI_pdx, pdF_pdV);
 }
 
 

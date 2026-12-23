@@ -171,6 +171,12 @@ public:
   virtual void build_petsc_sens_jacobian(Vec x, Mat *jac, Mat *pc);
 
   /**
+   * dI/dx of the electrode for the curve tracer: the Hall solver uses the contacts of the drift-diffusion solver
+   */
+  virtual void set_trace_electrode(BoundaryCondition *);
+
+
+  /**
    * function for line search post check. do Newton damping here
    */
   virtual void sens_line_search_post_check(Vec x, Vec y, Vec w, PetscBool *changed_y, PetscBool *changed_w)

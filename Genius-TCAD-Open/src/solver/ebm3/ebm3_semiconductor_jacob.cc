@@ -667,27 +667,30 @@ void SemiconductorSimulationRegion::EBM3_Jacobian(PetscScalar * x, SparseMatrix<
            genius_error();
          }
           }
-          GIIn = IIn * fabs(Jn)/e;
-          GIIp = IIp * fabs(Jp)/e;
+          // alpha*|J| over the cell from the edge currents: sum_e area_e*length_e*|J_e|*|cos(e,J)| = volume*|J| for a
+          // current in any direction. The edge volume of a scalar (area*length/dim) counted only half of it in 2D.
+          const double ii_volume = truncated_partial_area*length;
+          GIIn = IIn * fabs(Jn*(2.0*riin1 - 1.0))/e;
+          GIIp = IIp * fabs(Jp*(2.0*riip2 - 1.0))/e;
 
           if( fvm_n1->root_node()->processor_id()==Genius::processor_id() )
           {
             // continuity equation
-            AutoDScalar electron_continuity = (riin1*GIIn+riip1*GIIp)*truncated_partial_volume ;
-            AutoDScalar hole_continuity     = (riin1*GIIn+riip1*GIIp)*truncated_partial_volume ;
+            AutoDScalar electron_continuity = (riin1*GIIn+riip1*GIIp)*ii_volume ;
+            AutoDScalar hole_continuity     = (riin1*GIIn+riip1*GIIp)*ii_volume ;
             jac->add_row(  row1[node_n_offset],  cell_col.size(),  &cell_col[0],  electron_continuity.getADValue() );
             jac->add_row(  row1[node_p_offset],  cell_col.size(),  &cell_col[0],  hole_continuity.getADValue() );
 
             if (get_advanced_model()->enable_Tn())
             {
               Hn = - (Eg+1.5*kb*Tp) * riin1*GIIn + 1.5*kb*Tn * riip1*GIIp;
-              AutoDScalar electron_energy = Hn*truncated_partial_volume;
+              AutoDScalar electron_energy = Hn*ii_volume;
               jac->add_row(  row1[node_Tn_offset],  cell_col.size(),  &cell_col[0],  electron_energy.getADValue() );
             }
             if (get_advanced_model()->enable_Tp())
             {
               Hp = - (Eg+1.5*kb*Tn) * riip1*GIIp + 1.5*kb*Tp * riin1*GIIn;
-              AutoDScalar hole_energy = Hp*truncated_partial_volume;
+              AutoDScalar hole_energy = Hp*ii_volume;
               jac->add_row(  row1[node_Tp_offset],  cell_col.size(),  &cell_col[0],  hole_energy.getADValue() );
             }
           }
@@ -695,21 +698,21 @@ void SemiconductorSimulationRegion::EBM3_Jacobian(PetscScalar * x, SparseMatrix<
           if( fvm_n2->root_node()->processor_id()==Genius::processor_id() )
           {
             // continuity equation of electron
-            AutoDScalar electron_continuity = (riin2*GIIn+riip2*GIIp)*truncated_partial_volume ;
-            AutoDScalar hole_continuity     = (riin2*GIIn+riip2*GIIp)*truncated_partial_volume ;
+            AutoDScalar electron_continuity = (riin2*GIIn+riip2*GIIp)*ii_volume ;
+            AutoDScalar hole_continuity     = (riin2*GIIn+riip2*GIIp)*ii_volume ;
             jac->add_row(  row2[node_n_offset],  cell_col.size(),  &cell_col[0],  electron_continuity.getADValue() );
             jac->add_row(  row2[node_p_offset],  cell_col.size(),  &cell_col[0],  hole_continuity.getADValue() );
 
             if (get_advanced_model()->enable_Tn())
             {
               Hn = - (Eg+1.5*kb*Tp) * riin2*GIIn + 1.5*kb*Tn * riip2*GIIp;
-              AutoDScalar electron_energy = Hn*truncated_partial_volume;
+              AutoDScalar electron_energy = Hn*ii_volume;
               jac->add_row(  row2[node_Tn_offset],  cell_col.size(),  &cell_col[0],  electron_energy.getADValue() );
             }
             if (get_advanced_model()->enable_Tp())
             {
               Hp = - (Eg+1.5*kb*Tn) * riip2*GIIp + 1.5*kb*Tp * riin2*GIIn;
-              AutoDScalar hole_energy = Hp*truncated_partial_volume;
+              AutoDScalar hole_energy = Hp*ii_volume;
               jac->add_row(  row2[node_Tp_offset],  cell_col.size(),  &cell_col[0],  hole_energy.getADValue() );
             }
           }

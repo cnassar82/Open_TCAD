@@ -656,31 +656,34 @@ void SemiconductorSimulationRegion::DG_Function(PetscScalar * x, Vec f, InsertMo
               genius_error();
             }
           }
-          GIIn = IIn * fabs(Jn)/e;
-          GIIp = IIp * fabs(Jp)/e;
+          // alpha*|J| over the cell from the edge currents: sum_e area_e*length_e*|J_e|*|cos(e,J)| = volume*|J| for a
+          // current in any direction. The edge volume of a scalar (area*length/dim) counted only half of it in 2D.
+          const double ii_volume = truncated_partial_area*length;
+          GIIn = IIn * fabs(Jn*(2.0*riin1 - 1.0))/e;
+          GIIp = IIp * fabs(Jp*(2.0*riip2 - 1.0))/e;
 
           if( fvm_n1->root_node()->processor_id()==Genius::processor_id() )
           {
             // continuity equation
             iy.push_back( fvm_n1->global_offset() + 1);
-            y.push_back ( (riin1*GIIn+riip1*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin1*GIIn+riip1*GIIp)*ii_volume );
 
             iy.push_back( fvm_n1->global_offset() + 2);
-            y.push_back ( (riin1*GIIn+riip1*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin1*GIIn+riip1*GIIp)*ii_volume );
 
-            n1_data->ImpactIonization() += (riin1*GIIn+riip1*GIIp)*truncated_partial_volume/fvm_n1->volume();
+            n1_data->ImpactIonization() += (riin1*GIIn+riip1*GIIp)*ii_volume/fvm_n1->volume();
           }
 
           if( fvm_n2->root_node()->processor_id()==Genius::processor_id() )
           {
             // continuity equation
             iy.push_back( fvm_n2->global_offset() + 1);
-            y.push_back ( (riin2*GIIn+riip2*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin2*GIIn+riip2*GIIp)*ii_volume );
 
             iy.push_back( fvm_n2->global_offset() + 2);
-            y.push_back ( (riin2*GIIn+riip2*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin2*GIIn+riip2*GIIp)*ii_volume );
 
-            n2_data->ImpactIonization() += (riin2*GIIn+riip2*GIIp)*truncated_partial_volume/fvm_n2->volume();
+            n2_data->ImpactIonization() += (riin2*GIIn+riip2*GIIp)*ii_volume/fvm_n2->volume();
           }
         }
 
@@ -1320,14 +1323,17 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
               genius_error();
             }
           }
-          GIIn = IIn * fabs(Jn)/e;
-          GIIp = IIp * fabs(Jp)/e;
+          // alpha*|J| over the cell from the edge currents: sum_e area_e*length_e*|J_e|*|cos(e,J)| = volume*|J| for a
+          // current in any direction. The edge volume of a scalar (area*length/dim) counted only half of it in 2D.
+          const double ii_volume = truncated_partial_area*length;
+          GIIn = IIn * fabs(Jn*(2.0*riin1 - 1.0))/e;
+          GIIp = IIp * fabs(Jp*(2.0*riip2 - 1.0))/e;
 
           if( fvm_n1->root_node()->processor_id()==Genius::processor_id() )
           {
             // continuity equation
-            AutoDScalar electron_continuity = (riin1*GIIn+riip1*GIIp)*truncated_partial_volume ;
-            AutoDScalar hole_continuity     = (riin1*GIIn+riip1*GIIp)*truncated_partial_volume ;
+            AutoDScalar electron_continuity = (riin1*GIIn+riip1*GIIp)*ii_volume ;
+            AutoDScalar hole_continuity     = (riin1*GIIn+riip1*GIIp)*ii_volume ;
             jac->add_row(  row[1],  cell_col.size(),  &cell_col[0],  electron_continuity.getADValue() );
             jac->add_row(  row[2],  cell_col.size(),  &cell_col[0],  hole_continuity.getADValue() );
           }
@@ -1335,8 +1341,8 @@ void SemiconductorSimulationRegion::DG_Jacobian(PetscScalar * x, SparseMatrix<Pe
           if( fvm_n2->root_node()->processor_id()==Genius::processor_id() )
           {
             // continuity equation
-            AutoDScalar electron_continuity = (riin2*GIIn+riip2*GIIp)*truncated_partial_volume ;
-            AutoDScalar hole_continuity     = (riin2*GIIn+riip2*GIIp)*truncated_partial_volume ;
+            AutoDScalar electron_continuity = (riin2*GIIn+riip2*GIIp)*ii_volume ;
+            AutoDScalar hole_continuity     = (riin2*GIIn+riip2*GIIp)*ii_volume ;
             jac->add_row(  row[n_variables+1],  cell_col.size(),  &cell_col[0],  electron_continuity.getADValue() );
             jac->add_row(  row[n_variables+2],  cell_col.size(),  &cell_col[0],  hole_continuity.getADValue() );
           }

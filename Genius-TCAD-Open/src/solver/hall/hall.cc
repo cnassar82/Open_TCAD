@@ -900,3 +900,8 @@ void HallSolver::build_petsc_sens_jacobian(Vec x, Mat *, Mat *)
   STOP_LOG("DDM1Solver_Jacobian()", "HallSolver");
 
 }
+
+void HallSolver::set_trace_electrode(BoundaryCondition *bc)
+{
+  bc->DDM1_Electrode_Trace(lx, Jac, pdI_pdx, pdF_pdV);
+}

@@ -126,6 +126,19 @@ void DDMSolverBase::hook_ksp_post_solve()
 
 int DDMSolverBase::create_solver()
 {
+  // the Hurkx factor is in the DDML1 and density-gradient equations only: do not solve with the plain local rate instead
+  const SolverSpecify::SolverType type = this->solver_type();
+  if( type == SolverSpecify::DDML2 || type == SolverSpecify::EBML3 || type == SolverSpecify::HALLDDML1 )
+    for(unsigned int n=0; n<_system.n_regions(); n++)
+    {
+      const SimulationRegion * region = _system.region(n);
+      if( region->type() == SemiconductorRegion && region->get_advanced_model()->BandBandHurkx )
+      {
+        MESSAGE<<"ERROR: Region "<<region->name()<<": BBT=hurkx works with METHOD Type=DDML1 and QDDM only. Use BBT=local with this solver."<<std::endl; RECORD();
+        genius_error();
+      }
+    }
+
   set_nonlinear_solver_type ( SolverSpecify::NS );
   set_linear_solver_type    ( SolverSpecify::LS );
   set_preconditioner_type   ( SolverSpecify::PC );
@@ -1663,12 +1676,19 @@ void DDMSolverBase::solve_iv_trace_end()
 /* ----------------------------------------------------------------------------
  * DDMSolverBase::solve_iv_trace:  This function use continuation method to trace
  * IV curve automatically
+ *
+ * The contact is driven through a load resistor, Vapp = P + Rload*I, whose load line is kept across the curve:
+ * where the curve is flat this is a voltage drive, where it is steep a current drive. The curve's slope is taken
+ * with the voltage in units of Vref and the current in units of the present |I| (at most Iref):
+ *   g = Vref/|I| * dI/dV  (= Vref * dln|I|/dV),   Rload = (Vref/|I|)^2 * dI/dV.
+ * So the load line takes over where the current starts to run away (avalanche breakdown, whose current rises as
+ * 1/(BV - P)) also at picoamperes. With a fixed current unit the drive was still a plain voltage there, a step could
+ * pass BV, and beyond BV a voltage drive has a second, unphysical solution with a small (even reversed) current.
  */
 int DDMSolverBase::solve_iv_trace()
 {
   int         error=0;
   int         first_step=1;
-  int         slope_flag=0;
 
   const double PI = 3.14159265358979323846264338327950;
   const double degree = PI/180.0;
@@ -1692,21 +1712,27 @@ int DDMSolverBase::solve_iv_trace()
   // the current potential of vscan electrode
   PetscScalar Potential = bc_trace->ext_circuit()->potential();
 
-  // r=dI/dV
-  PetscScalar r;
-  PetscScalar r_new;
-
-  // load resistance
+  // load resistance: the installed one, and the one for the next step
   PetscScalar Rload=0;
   PetscScalar Rload_new=0;
 
-  // scaling factor
-  PetscScalar Rref=PhysicalUnit::V/(1e-5*PhysicalUnit::A);
+  // units of the curve's slope
+  const PetscScalar Vref = PhysicalUnit::V;
+  const PetscScalar Iref = 1e-5*PhysicalUnit::A;
+  const PetscScalar Ifloor = 1e-18*PhysicalUnit::A;
+  const PetscScalar Inoise = 1e-9*PhysicalUnit::A;    // below it a negative dI/dV on a flat curve is leakage noise
 
-  // slope of load line
-  PetscScalar slope=PI/2;
-  PetscScalar slope_new;
+  // slope of the curve (dimensionless) at the last accepted point and at the new one, and as angles
+  PetscScalar g=0;
+  PetscScalar g_new=0;
+  PetscScalar slope=0;
+  PetscScalar slope_new=0;
   PetscScalar slope_chord;
+
+  // a step's current may grow by this factor at most; steps rejected in a row before a point is taken anyway
+  const PetscScalar growth_max = 3.0;
+  const int reject_max = 8;
+  int rejected = 0;
 
   // set electrode with transient time 0 value of stimulate source(s)
   _system.get_electrical_source()->update ( 0 );
@@ -1761,6 +1787,10 @@ int DDMSolverBase::solve_iv_trace()
   //loop here
   while(Potential*SolverSpecify::VStep < SolverSpecify::VStop*SolverSpecify::VStep && fabs(I)<SolverSpecify::IStop)
   {
+    // the last accepted point
+    const PetscScalar I_old = I;
+    const PetscScalar P_old = Potential;
+
     // for last Rload, increase VStep
     int recovery=0;
     do
@@ -1804,6 +1834,24 @@ int DDMSolverBase::solve_iv_trace()
     // for the new bias point, recompute slope
     // calculate the dynamic resistance of IV curve by different approximation
     this->set_trace_electrode(bc_trace);
+    // -dF/dV of the contact's equations is the Jacobian's column of the electrode potential: the same for every contact,
+    // with Boltzmann or Fermi statistics, and scaled row by row like the matrix. The electrode's own row stays zero.
+    {
+      const PetscInt electrode = bc_trace->global_offset();
+      const bool owner = Genius::is_last_processor();
+      Vec unit;
+      VecDuplicate(x, &unit);
+      VecZeroEntries(unit);
+      if(owner) VecSetValue(unit, electrode, 1.0, INSERT_VALUES);
+      VecAssemblyBegin(unit);
+      VecAssemblyEnd(unit);
+      MatMult(J, unit, pdF_pdV);
+      VecScale(pdF_pdV, -1.0);
+      if(owner) VecSetValue(pdF_pdV, electrode, 0.0, INSERT_VALUES);
+      VecAssemblyBegin(pdF_pdV);
+      VecAssemblyEnd(pdF_pdV);
+      VecDestroy(PetscDestroyObject(unit));
+    }
 
 #if PETSC_VERSION_GE(3,5,0)
     KSPSetOperators(kspc, J, J);
@@ -1813,106 +1861,96 @@ int DDMSolverBase::solve_iv_trace()
     KSPSolve(kspc, pdF_pdV, pdx_pdV); // KSPSolve(ksp, b, x)
     VecDot(pdI_pdx, pdx_pdV, &dI_dV);
 
-    // compute tangent line of IV curve as well as load resistance
+    // the slope of the curve and the load line across it
     {
-
       I = bc_trace->ext_circuit()->current();
       Parallel::sum(I);
       Potential = bc_trace->ext_circuit()->potential();
 
-      //if( std::abs(I) > 1e-5*PhysicalUnit::A )
-      //  Rref = PhysicalUnit::V/std::abs(I);
-
-      if(first_step)
+      const PetscScalar Iunit = std::min(std::max(std::abs(I), Ifloor), Iref);
+      PetscScalar conductance = dI_dV;
+      if (std::abs(I) < Inoise && conductance > 0.0)
       {
-        r = r_new = 1/dI_dV;
-        Rload_new=Rref*Rref/r_new;
-        slope=slope_new=atan(Rload_new);
+        // At leakage currents dI_dV may be rounding noise. A step raises the current growth_max times at most, so the
+        // tangent of a real curve is not steeper than about 3 times the slope between the last two points.
+        const PetscScalar secant = Potential != P_old ? std::max(0.0, (I-I_old)/(Potential-P_old)) : 0.0;
+        if (conductance > 4.0*secant) conductance = secant;
       }
-      else
-      {
-        r_new = 1/dI_dV;
-        Rload_new=Rref*Rref/r_new;
-        slope_new = atan(Rload_new);
-        Rload = Rref*Rref/r;
-        slope = atan(Rload);
-      }
-
-      if (std::abs(I) < 1e-9 * PhysicalUnit::A && Rload_new < 0.0)
-      {
-        // Off-state leakage noise can momentarily make dI/dV negative without a real turning point.
-        Rload_new = std::abs(Rload_new);
-        slope_new = atan(Rload_new);
-      }
-
-      /*
-      MESSAGE<<"I="<<std::abs(I)/PhysicalUnit::A << " " <<"V="<< std::abs(Potential) <<std::endl;
-      RECORD();
-      MESSAGE<<"Rref="<<Rref << " " <<"V/I="<<std::abs(Potential/I)<<" "<<"r_new="<< r_new << " " <<"Rload_new="<< Rload_new<<std::endl;
-      RECORD();
-      MESSAGE<<"slope="<<slope/degree<< " " <<"slope_new="<< slope_new/degree << "  "<<"dslope="<<(slope_new-slope)/degree  <<std::endl;
-      RECORD();
-      */
+      if (std::abs(I) < Iref && conductance > 0.0)
+        // only the rise above that of a resistor counts: a leakage current starting from 0 V needs no load
+        conductance = std::max(0.0, conductance - (Potential != 0.0 ? std::abs(I/Potential) : conductance));
+      if (std::abs(I) < Inoise && conductance < 0.0 && std::abs(slope) < 60*degree)
+        conductance = 0.0;
+      g_new = Vref/Iunit*conductance;
+      Rload_new = Vref/Iunit*g_new;
+      slope_new = atan(g_new);
     }
 
-    // check the slope change
+    // does the point continue the curve? If not, go back and halve the step
+    std::string reject;
+    bool flip_vstep = false;
+    VStepFactor = 1.0;
     if(!first_step)
     {
+      const bool rising = std::abs(Potential) > std::abs(P_old) && Potential*P_old >= 0.0;
+      if(rising && std::abs(I_old) > Ifloor && (I*I_old < 0.0 || std::abs(I) < 0.5*std::abs(I_old)))
+        reject = "The current falls with rising voltage (breakdown passed?)";
+      else if(rising && std::abs(I_old) > Ifloor && P_old != 0.0 &&
+              std::abs(I) > growth_max*std::abs(Potential/P_old)*std::abs(I_old))
+        reject = "The current rises too quickly";
+
       PetscScalar angle=fabs(slope-slope_new);
       if(angle>90*degree) angle=PI-angle;
 
-      if(angle<1*degree)       VStepFactor=2.0;     // slope change less than 1 degree
+      if(std::abs(I) < Inoise) VStepFactor=2.0;   // the slope of a leakage current is noisy: its growth limits the step
+      else if(angle<1*degree)  VStepFactor=2.0;   // slope change less than 1 degree
       else if(angle<5*degree)  VStepFactor=1.5;   // slope change less than 5 degree
       else if(angle<10*degree) VStepFactor=1.0;   // slope change less than 10 degree, but greater than 5  degree
       else if(angle<15*degree) VStepFactor=0.5;   // slope change less than 15 degree, but greater than 10 degree
       else                                        // slope greater than 15 degree, reject this solution
       {
-        MESSAGE<<"Slope of IV curve changes too quickly, do recovery...\n\n";
-        RECORD();
-        this->diverged_recovery();
-        V -= VStep;
-        VStep/=2;
-        Potential=0.0;
-        continue;
+        VStepFactor=0.5;
+        if(reject.empty()) reject = "Slope of IV curve changes too quickly";
+      }
+
+      if(reject.empty() && g*g_new<0) //the sign is changed: a turning point
+      {
+        slope_chord = atan(Vref/std::min(std::max(std::abs(I), Ifloor), Iref)*(I-I_old)/(Potential-P_old));
+
+        //for vertical turning point
+        if(fabs(slope)>60*degree && fabs(slope_new)>60*degree &&
+            ((slope_chord*slope>0 && fabs(slope_chord)>fabs(slope)) || (slope_chord*slope_new>0 && fabs(slope_chord)>fabs(slope_new))))
+          flip_vstep = true;
+        //otherwise it must be a horizontal turning point
+        else if(!(fabs(slope)<30*degree && fabs(slope_new)<30*degree &&
+            ((slope_chord*slope>0 && fabs(slope_chord)<fabs(slope)) || (slope_chord*slope_new>0 && fabs(slope_chord)<fabs(slope_new)))))
+          reject = "Trace slope sign changed sharply";
       }
     }
 
-    //resolve turning point before committing solution so sharp knees can cleanly halve VStep
-    bool flip_vstep = false;
-    if(Rload*Rload_new<0) //the sign is changed
+    if(!reject.empty() && rejected < reject_max)
     {
-      PetscScalar chord = (bc_trace->ext_circuit()->potential()-bc_trace->ext_circuit()->potential_old())/
-                          (bc_trace->ext_circuit()->current()-bc_trace->ext_circuit()->current_old());
-      slope_chord = atan(Rref*Rref/chord);
-
-      //for vertical turning point
-      if(fabs(slope)>60*degree && fabs(slope_new)>60*degree &&
-          ((slope_chord*slope>0 && fabs(slope_chord)>fabs(slope)) || (slope_chord*slope_new>0 && fabs(slope_chord)>fabs(slope_new))))
+      MESSAGE<<reject<<", do recovery...\n\n"; RECORD();
+      this->diverged_recovery();
+      V -= VStep;
+      VStep /= 2;
+      I = I_old;
+      Potential = P_old;
+      rejected++;
+      continue;
+    }
+    if(!reject.empty())
+    {
+      MESSAGE<<"Warning: "<<reject<<", also in "<<reject_max<<" times halved steps; the point at V="
+             <<Potential/PhysicalUnit::V<<"(V) is kept.\n\n"; RECORD();
+      if(g_new < 0.0 && !flip_vstep)
       {
-        //MESSAGE<<"vertical turning point"<<std::endl;
-        flip_vstep = true;
-      }
-      //for horizontal turning point
-      else if(fabs(slope)<30*degree && fabs(slope_new)<30*degree &&
-          ((slope_chord*slope>0 && fabs(slope_chord)<fabs(slope)) || (slope_chord*slope_new>0 && fabs(slope_chord)<fabs(slope_new))))
-      {
-        //MESSAGE<<"horizontal turning point"<<std::endl;
-      }
-      else if (std::abs(VStep) > 1e-3 * PhysicalUnit::V && std::abs(I) >= 1e-8 * PhysicalUnit::A)
-      {
-        MESSAGE<<"Trace slope sign changed sharply, do recovery...\n\n"; RECORD();
-        this->diverged_recovery();
-        V -= VStep;
-        VStep /= 2;
-        Potential = 0.0;
-        continue;
-      }
-      else
-      {
+        g_new = std::abs(g_new);
         Rload_new = std::abs(Rload_new);
-        slope_new = atan(Rload_new);
+        slope_new = atan(g_new);
       }
     }
+    rejected = 0;
 
     // ok, update solutions
     this->post_solve_process();
@@ -1928,10 +1966,10 @@ int DDMSolverBase::solve_iv_trace()
 
     Rload = Rload_new;
     slope = slope_new;
-    r     = r_new;
+    g     = g_new;
 
 
-    // limit the VStep so neither |dV_dev| nor |dI| exceeds VStepMax / IStepMax
+    // limit the VStep so neither |dV_dev| nor |dI| exceeds VStepMax / IStepMax, nor the current its growth per step
     {
       const double denom = 1.0 + std::abs(Rload * dI_dV);
       if (SolverSpecify::VStepMax > 0.0)
@@ -1939,6 +1977,12 @@ int DDMSolverBase::solve_iv_trace()
         const double max_vstep = SolverSpecify::VStepMax * denom;
         if (std::abs(VStep) > max_vstep)
           VStep = (VStep >= 0.0 ? 1.0 : -1.0) * max_vstep;
+      }
+      if (g > 0.0)
+      {
+        const double max_vstep_g = 0.8*std::log(growth_max) * Vref/g * denom;
+        if (std::abs(VStep) > max_vstep_g)
+          VStep = (VStep >= 0.0 ? 1.0 : -1.0) * max_vstep_g;
       }
       if (SolverSpecify::IStepMax > 0.0 && std::abs(dI_dV) > 1e-30)
       {

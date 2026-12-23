@@ -496,7 +496,7 @@ void SemiconductorSimulationRegion::HALL_Function(const VectorValue<PetscScalar>
             iy.push_back( fvm_n1->global_offset() + 1);
             y.push_back ( 0.5*GBTBT1*truncated_partial_volume );
 
-            iy.push_back( fvm_n1->global_offset() + 1);
+            iy.push_back( fvm_n1->global_offset() + 2);
             y.push_back ( 0.5*GBTBT1*truncated_partial_volume );
           }
 
@@ -506,7 +506,7 @@ void SemiconductorSimulationRegion::HALL_Function(const VectorValue<PetscScalar>
             iy.push_back( fvm_n2->global_offset() + 1);
             y.push_back ( 0.5*GBTBT2*truncated_partial_volume );
 
-            iy.push_back( fvm_n2->global_offset() + 1);
+            iy.push_back( fvm_n2->global_offset() + 2);
             y.push_back ( 0.5*GBTBT2*truncated_partial_volume );
           }
         }
@@ -558,27 +558,30 @@ void SemiconductorSimulationRegion::HALL_Function(const VectorValue<PetscScalar>
               genius_error();
             }
           }
-          GIIn = IIn * fabs(Jn)/e;
-          GIIp = IIp * fabs(Jp)/e;
+          // alpha*|J| over the cell from the edge currents: sum_e area_e*length_e*|J_e|*|cos(e,J)| = volume*|J| for a
+          // current in any direction. The edge volume of a scalar (area*length/dim) counted only half of it in 2D.
+          const double ii_volume = truncated_partial_area*length;
+          GIIn = IIn * fabs(Jn*(2.0*riin1 - 1.0))/e;
+          GIIp = IIp * fabs(Jp*(2.0*riip2 - 1.0))/e;
 
           if( fvm_n1->on_processor() )
           {
             // continuity equation
             iy.push_back( fvm_n1->global_offset() + 1);
-            y.push_back ( (riin1*GIIn+riip1*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin1*GIIn+riip1*GIIp)*ii_volume );
 
             iy.push_back( fvm_n1->global_offset() + 2);
-            y.push_back ( (riin1*GIIn+riip1*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin1*GIIn+riip1*GIIp)*ii_volume );
           }
 
           if( fvm_n2->on_processor() )
           {
             // continuity equation
             iy.push_back( fvm_n2->global_offset() + 1);
-            y.push_back ( (riin2*GIIn+riip2*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin2*GIIn+riip2*GIIp)*ii_volume );
 
             iy.push_back( fvm_n2->global_offset() + 2);
-            y.push_back ( (riin2*GIIn+riip2*GIIp)*truncated_partial_volume );
+            y.push_back ( (riin2*GIIn+riip2*GIIp)*ii_volume );
           }
         }
       }
@@ -1203,14 +1206,17 @@ void SemiconductorSimulationRegion::HALL_Jacobian(const VectorValue<PetscScalar>
               genius_error();
             }
           }
-          GIIn = IIn * fabs(Jn)/e;
-          GIIp = IIp * fabs(Jp)/e;
+          // alpha*|J| over the cell from the edge currents: sum_e area_e*length_e*|J_e|*|cos(e,J)| = volume*|J| for a
+          // current in any direction. The edge volume of a scalar (area*length/dim) counted only half of it in 2D.
+          const double ii_volume = truncated_partial_area*length;
+          GIIn = IIn * fabs(Jn*(2.0*riin1 - 1.0))/e;
+          GIIp = IIp * fabs(Jp*(2.0*riip2 - 1.0))/e;
 
           if( fvm_n1->on_processor() )
           {
             // continuity equation
-            AutoDScalar electron_continuity = (riin1*GIIn+riip1*GIIp)*truncated_partial_volume ;
-            AutoDScalar hole_continuity     = (riin1*GIIn+riip1*GIIp)*truncated_partial_volume ;
+            AutoDScalar electron_continuity = (riin1*GIIn+riip1*GIIp)*ii_volume ;
+            AutoDScalar hole_continuity     = (riin1*GIIn+riip1*GIIp)*ii_volume ;
             jac->add_row(  row[1],  cell_col.size(),  &cell_col[0],  electron_continuity.getADValue() );
             jac->add_row(  row[2],  cell_col.size(),  &cell_col[0],  hole_continuity.getADValue() );
           }
@@ -1218,8 +1224,8 @@ void SemiconductorSimulationRegion::HALL_Jacobian(const VectorValue<PetscScalar>
           if( fvm_n2->on_processor() )
           {
             // continuity equation
-            AutoDScalar electron_continuity = (riin2*GIIn+riip2*GIIp)*truncated_partial_volume ;
-            AutoDScalar hole_continuity     = (riin2*GIIn+riip2*GIIp)*truncated_partial_volume ;
+            AutoDScalar electron_continuity = (riin2*GIIn+riip2*GIIp)*ii_volume ;
+            AutoDScalar hole_continuity     = (riin2*GIIn+riip2*GIIp)*ii_volume ;
             jac->add_row(  row[4],  cell_col.size(),  &cell_col[0],  electron_continuity.getADValue() );
             jac->add_row(  row[5],  cell_col.size(),  &cell_col[0],  hole_continuity.getADValue() );
           }

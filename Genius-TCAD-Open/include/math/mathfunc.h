@@ -379,6 +379,50 @@ inline AutoDScalar fermi_half(const AutoDScalar &x)
 }
 */
 
+/* ----------------------------------------------------------------------------
+ * neutral_fermi_level:  (Ef-Ec)/kT of a charge-neutral semiconductor with Fermi statistics,
+ *     Nc*F(eta) - Nv*F(-eta-gap) = N,  gap = (Ec-Ev)/kT
+ * for ohmic contacts: it depends on the doping and the bands only, not on the voltages.
+ */
+inline double neutral_fermi_level(double N, double Nc, double Nv, double gap)
+{
+  // Boltzmann solution, and a bracket around it (degenerate levels lie further out)
+  const double ni = std::sqrt(Nc*Nv)*std::exp(-0.5*gap);
+  const double target = std::asinh(0.5*N/ni);
+  double eta = target + std::log(ni/Nc);
+  double lo = eta-1.0, hi = eta+1.0;
+  for(double w=1.0; w<1e6 && Nc*fermi_half(lo)-Nv*fermi_half(-lo-gap) > N; w*=2) lo -= w;
+  for(double w=1.0; w<1e6 && Nc*fermi_half(hi)-Nv*fermi_half(-hi-gap) < N; w*=2) hi += w;
+  // Newton on the nearly linear asinh of the charge, inside the bracket
+  for(int i=0; i<200 && hi-lo > 1e-15*(1.0+std::abs(eta)); ++i)
+  {
+    const double q = 0.5*(Nc*fermi_half(eta) - Nv*fermi_half(-eta-gap))/ni;
+    const double r = std::asinh(q) - target;
+    if(r > 0.0) hi = eta; else lo = eta;
+    const double slope = 0.5*(Nc*fermi_mhalf(eta) + Nv*fermi_mhalf(-eta-gap))/ni/std::sqrt(1.0+q*q);
+    double next = eta - r/slope;
+    if(!(next > lo && next < hi)) next = 0.5*(lo+hi);
+    if(std::abs(next-eta) <= 1e-15*(1.0+std::abs(eta))) break;
+    eta = next;
+  }
+  return eta;
+}
+
+/* ----------------------------------------------------------------------------
+ * neutral_fermi_level:  AD version, by differentiating the neutrality condition
+ */
+inline AutoDScalar neutral_fermi_level(double N, const AutoDScalar &Nc, const AutoDScalar &Nv, const AutoDScalar &gap)
+{
+  const double eta = neutral_fermi_level(N, Nc.getValue(), Nv.getValue(), gap.getValue());
+  AutoDScalar en(eta);                      en.setADValue(0, 1.0);
+  AutoDScalar ep(-eta-gap.getValue());      ep.setADValue(0, 1.0);
+  const double slope = Nc.getValue()*fermi_half(en).getADValue(0) + Nv.getValue()*fermi_half(ep).getADValue(0);
+  AutoDScalar charge = Nc*fermi_half(eta) - Nv*fermi_half(-eta-gap);
+  AutoDScalar level = -charge/slope;        // d(eta) = -d(charge)/slope at fixed doping
+  level.setValue(eta);
+  return level;
+}
+
 /*-----------------------------------------------------------------------
  *
  *     fhfm2 evaluates the fermi-dirac integral of minus one-half order
