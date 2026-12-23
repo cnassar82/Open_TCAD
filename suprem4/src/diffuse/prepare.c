@@ -55,8 +55,13 @@ init_diffuse()
     /*if we need to, initialize velocity*/
     if ( vx != -1 ) {
 	extern void ResetFuse(void);
-	for(i = 0; i < nn; i++)
+	/* The velocities at the start of a step, sol[MAXIMP-5] and [MAXIMP-6] (do_oxide, do_vel), too: only
+	 * an oxidation step sets them, so an inert card after an oxidation kept those of the last oxidation
+	 * step, and the first half of each of its steps saw a growing oxide (2026-12-23). */
+	for(i = 0; i < nn; i++) {
 	    nd[i]->sol[vx] = nd[i]->sol[vy] = 0.0;
+	    nd[i]->sol[MAXIMP-5] = nd[i]->sol[MAXIMP-6] = 0.0;
+	}
 	point_vel();
 	ResetFuse();   /* the zeroed field must be re-solved (oxide/oxide_vel.c) */
     }
