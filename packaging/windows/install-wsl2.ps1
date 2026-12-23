@@ -43,16 +43,17 @@ if ($distros -notcontains $Distro) {
 Write-Host "==> Installing / updating Open TCAD inside WSL2 ($Distro)..." -ForegroundColor Cyan
 $bashScript = @"
 set -euo pipefail
-if [ ! -d "\$HOME/Open_TCAD/.git" ]; then
-    git clone --branch "$Branch" "$RepoUrl" "\$HOME/Open_TCAD"
+if [ ! -d "`$HOME/Open_TCAD/.git" ]; then
+    git clone --branch "$Branch" "$RepoUrl" "`$HOME/Open_TCAD"
 else
-    cd "\$HOME/Open_TCAD"
+    cd "`$HOME/Open_TCAD"
     git fetch origin
     git checkout "$Branch"
     git pull --ff-only origin "$Branch"
 fi
-cd "\$HOME/Open_TCAD"
+cd "`$HOME/Open_TCAD"
 ./install.sh --prefix "$InstallPrefix" --deps install --no-desktop
+# PowerShell ends piped text with CRLF: this comment keeps the CR off the last command
 "@
 
 # Write script to a temp file in WSL first so bash runs with an interactive TTY (needed for sudo).

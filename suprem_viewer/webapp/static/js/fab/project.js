@@ -162,6 +162,7 @@ export async function openDevices({ path, design, deckDirty, onSaved }) {
 
   function openLayersEditor() {
     if (deckDirty?.()) { toast("The deck has unsaved changes. Save the deck first: the mask layers are written to its file.", "error", 7000); return; }
+    if (dirty()) { toast("The devices have unsaved changes. Save the devices file first: saving the layers reads it again.", "error", 7000); return; }
     const lm = modal("Mask layers (process.in)", "pj-small");
     const rows = (info.mask_rows || []).map((r) => ({ was: r.name, name: r.name || "", gds: r.gds || "", edge_spac: r.edge_spac || "" }));
     const tbody = h("tbody");
@@ -396,8 +397,14 @@ export async function openDevices({ path, design, deckDirty, onSaved }) {
     if (!cell || !st.data) { svg.replaceChildren(); return; }
     if (st.pictureCell !== cell) {
       st.pictureCell = cell;
-      try { st.picture = await api.post("fab/device-picture", { path, data: st.data, cell }); }
-      catch (e) { st.picture = null; svg.replaceChildren(); notice.textContent = e.message; return; }
+      try {
+        const picture = await api.post("fab/device-picture", { path, data: st.data, cell });
+        if (st.pictureCell !== cell) return;     // another cell was chosen meanwhile
+        st.picture = picture;
+      } catch (e) {
+        if (st.pictureCell !== cell) return;
+        st.picture = null; st.pictureCell = null; svg.replaceChildren(); notice.textContent = e.message; return;
+      }
     }
     const p = st.picture;
     if (!p) return;
@@ -418,13 +425,16 @@ export async function openDevices({ path, design, deckDirty, onSaved }) {
         g.append(el);
       }
     });
-    const legend = p.layers.map((l, i) => `<span style="color:${MASK_COLOURS[i % MASK_COLOURS.length]}">■</span> ${l.mask}`).join("  ");
     svg.replaceChildren(g);
-    legendEl.innerHTML = legend + (p.truncated ? "  (some polygons not drawn)" : "")
-      + (st.values?.kind === "point" ? "  · click to place the 1D point"
-        : st.values?.kind === "window" ? "  · drag a rectangle: the 3D window"
-        : st.values?.kind === "join" ? "  · <b style=\"color:#f43f5e\">base cut</b>, <b style=\"color:#facc15\">width cuts</b>; drag across the base cut to add a width cut"
-        : "  · drag to draw the cut (Shift: any angle)");
+    // text nodes: the mask names come from the deck
+    legendEl.replaceChildren(
+      ...p.layers.flatMap((l, i) => [h("span", { style: { color: MASK_COLOURS[i % MASK_COLOURS.length] } }, "■"), ` ${l.mask}  `]),
+      p.truncated ? "(some polygons not drawn)  " : "",
+      ...(st.values?.kind === "point" ? ["· click to place the 1D point"]
+        : st.values?.kind === "window" ? ["· drag a rectangle: the 3D window"]
+        : st.values?.kind === "join" ? ["· ", h("b", { style: { color: "#f43f5e" } }, "base cut"), ", ",
+          h("b", { style: { color: "#facc15" } }, "width cuts"), "; drag across the base cut to add a width cut"]
+        : ["· drag to draw the cut (Shift: any angle)"]));
     drawCut();
   }
   const legendEl = h("div", { class: "muted small dv-legend" });
