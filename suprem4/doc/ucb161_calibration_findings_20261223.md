@@ -19,7 +19,9 @@ How sure each statement is:
   to be refitted.
 - **Neither blind test passes yet.** In both, VT came out too low. The evidence points to wrong device inputs (real gate
   length, interface charge) more than to the OED or segregation values.
-- **PMOS drive current is too high in both UCB processes.** That is the next model problem to look at.
+- **PMOS current is too high at low drain voltage in both UCB processes** (17 to 19 %), but only 4 to 6 % high in saturation.
+  It looks like missing series resistance. The cause is not found yet (section 13).
+- **A second UCB process, 1.3 µm CMOS, was added as a cross-check** (section 12). It gives no reason to change the set.
 
 "Calibrated" here means SRP, C-V, ID-VG and ID-VDS all match for NMOS and PMOS. VT roll-off is a bonus.
 
@@ -183,21 +185,26 @@ only means something with `suprem4/build/latest`.
   within 7 %, and UCB's own TSUPREM4 profile is 50 % above the CMOS161 SRP. Do not tune the well to it.
 - **CMOS180's Table 6 disagrees with its own figures.** Its body-effect values are 0.18 and 0.14 where Fig. 5 gives 0.35
   and 0.41, and its PMOS gain of 69 µA/V² is about 18 to 20 from the curve. Use the curves.
+- **UCB's two 0.4 µm PMOS devices differ by 14 to 24 %** in current at the same bias (3.3 V drain, 1 to 3 V gate, Fig. 11
+  against Fig. 17). The simulation lies between them at 2 and 3 V gate, so neither figure alone can judge the drive current.
+- **UCB's oxide charge is a blanket-monitor value** (surface charge analyzer, before gate and sinter). CMOS161: 9e10 cm⁻².
+- **CMOS150's surface doping in Table 13 was calculated with a 30 nm oxide** instead of 20 nm, so it is 2.25 times too low.
 - **Best VT data in CMOS161:** Figs. 19 and 20, medians of 185 devices, with two VT implant doses.
 
 ## 8. Open points
 
 | Point | Simulated | Measured | What we know |
 |---|---|---|---|
-| PMOS drive current | 5 to 9 % high (CMOS161), 5 to 21 % (CMOS180 at 0.40 µm) | | In both UCB processes. Suggested next |
-| CMOS180 real gate length | | not reported | Inferred 0.39 µm (NMOS). A gate measurement would settle it |
+| PMOS current at low drain voltage | 19 % high (CMOS161), 17 % (CMOS180 at 0.40 µm) | | Behaves like 200 to 600 Ω of missing series resistance. Section 13 |
+| CMOS180 real gate length | | not reported | Inferred 0.39 µm (NMOS). UCB's SEM photos show nominal 0.6 µm lines at 0.65 to 0.75 µm; the same offset gives about 0.39 µm. No photo of the 0.3 µm gate itself |
 | Sub-CMOS turn-on | VT 117 mV low | 0.719 V | Too sharp near threshold, even with uniform traps |
 | N+ sheet resistance | 62 / 63 Ω/sq | 40 / 52 Ω/sq | Too high in both UCB processes: phosphorus activation |
 | NMOS VT step, 4e12 to 6e12 implant | 182 mV | 222 mV | The whole grid gives 178 to 197 mV, so OED and segregation cannot fix it |
 | PMOS VT split between UCB's wafers | about 10 mV | 64 mV | Seen before the final card; not studied |
 | C-V turn-on | 0.13 to 0.23 V early | | Mostly gone if measured at 1 MHz |
 | OED in steam | about 6 times the dry excess | | Published work gives roughly the square root of the growth rate. A factor of 0.4 raised the Sub-CMOS 1D VT by about 45 mV. Needs measured steam data |
-| PMOS VT at 3 V body bias, long channel (1D) | 52 mV low | 1.158 V | Hardly changes with OED or segregation |
+| PMOS VT at 3 V body bias, long channel (1D) | 52 mV low | 1.158 V | Closed: most likely the plot, not the model (section 12) |
+| Channel width under the field oxide | about 1.4 µm of 2.5 µm (width cross-section) | lost width 0.06 (NMOS), 0.29 µm (PMOS), fitted by UCB | The simulated field oxide reaches much further in. Does not affect the 2D results, which use the full 2.5 µm. Not studied |
 
 **Not done with the new set:** 1 and 2 µm CMOS161 devices, a full-width Wafer Fab run, the example report and website
 figures, `ucbcmos161_3d`, and the STI version of CMOS180.
@@ -215,6 +222,8 @@ old OED and segregation. `ucbcmos161_3d` and the two CMOS180 decks also change t
 | Channeling tail of the BF2 VT implant | About 30 times too small |
 | Screen oxide thickness | 7 mV per nm, but the step between the two doses stays the same. UCB measured 20 nm, we have 19.4 |
 | Different VT extraction explains the NMOS gap | No. The same method on both curves still left 68 mV at that stage |
+| PMOS body effect as a shared model error (CMOS161 and CMOS150) | No. Two different causes, both within the data's uncertainty (section 12) |
+| Raising the CMOS161 charge to UCB's 9e10 | Helps the long-channel PMOS, but doubles the VT error at 0.4 µm (section 12) |
 | One common doping error behind both blind tests | Not supported: the signs differ (slope in Sub-CMOS, channel length in CMOS180) |
 
 ## 10. Working method
@@ -243,10 +252,114 @@ Some of these are in earlier messages, commits or notes:
 - *"CMOS180 has no measured I-V curves."* It has (Figs. 5 to 7).
 - *"The p-well is 30 % high."* By dose it is 41 %.
 - *"C-V is only 0.02 V early at 1 MHz."* True at 2.0 fF/µm², but 0.06 to 0.09 V higher up.
+- *"PMOS drive current is 5 to 9 % high in CMOS161."* That is an average over the drain sweep. At 2 to 4 V gate it is
+  19 % high up to 0.5 V drain and 4 % high from 2 V up.
+- *"P-LDD BF₂ 5e13 in two halves"* (comment in `process.in`). UCB implanted 5e13 twice, 1e14 in total. The cards are right,
+  the comment is not.
 - The 2 µm NMOS VT values from the "remeshing off" run in the TED handoff come from a device mesh with the row error of
   section 6. Do not use them as a reference.
 
-## 12. Files
+## 12. Second process: UCB 1.3 µm CMOS (lots 58 to 61 and CMOS150)
+
+Chosen because five lots ran nearly the same recipe, so the lot-to-lot spread is a real error bar. It has no LDD and no
+silicide, and boron sets VT in both channels. Sources: Baseline Reports II and III and UCB's online run cards [6, 7]. There
+is no C-V curve, so it cannot meet the four-curve test alone. A 1D column takes 50 to 80 s, a restarted one 10 to 30 s.
+
+**1D blind test**, CMOS161 set unchanged, CMOS150 at L = 5 µm. VT error in mV at 0 / 1 / 2 / 3 V body bias:
+
+| Gate oxide, interface charge | NMOS | PMOS |
+|---|---|---|
+| 20 nm, 3e10 cm⁻² (assumed) | −1 / −17 / −40 / −59 | −61 / −148 / −146 / −151 |
+| 20 nm, 1.1e11 (UCB's monitor value) | −75 / −91 / −114 / −133 | −22 / −73 / −71 / −77 |
+| 21 nm, 1.1e11 | −36 / −32 / −41 / −48 | −29 / −74 / −64 / −63 |
+
+- UCB reports 20 nm from C-V and 17 to 23 nm on its monitor wafers. One nm moves NMOS VT by 42 to 89 mV.
+- Long-channel VT differs between lots by about 110 mV (NMOS) and 170 mV (PMOS, without lot 60, which is far off).
+- N-well sheet resistance: 1,597 Ω/sq against 1,460 measured (all lots 1,390 to 1,590).
+- The spreading-resistance profile of the N-channel cannot be right near the surface: on its own it gives a VT of 0.46 V,
+  and 0.82 V was measured.
+
+**PMOS body effect: no model error found.**
+- **CMOS161:** only the 3 V point is off (52 mV). At L = 0.4 µm UCB's VT plot reads 18 to 46 mV above UCB's own curves, most at
+  3 V. The 2 to 3 V step also shrinks from 146 mV at 2 µm to 118 mV at 0.8 µm; the simulation gives 115 mV at 2 µm.
+- **CMOS150:** the measured VTs need 9 to 17 % less boron in the channel, which is within the lot spread. This PMOS conducts
+  below the surface, so its first body step depends on the mobility law used to extract VT: 186 or 228 mV (measured 272 mV).
+
+**Interface charge in CMOS161: keep 1e10.** Effect at L = 0.4 µm, from the stored curves with the gate voltage shifted by
+q·ΔQf/Cox (at 1e10 this reproduces section 3):
+
+| rms error | 1e10 (now) | 5e10 | 9e10 (UCB) |
+|---|---|---|---|
+| VT, NMOS / PMOS | 11 / 12 mV | 9 / 13 mV | 22 / 26 mV |
+| ID-VDS, NMOS / PMOS | 4.0 / 7.9 % | 5.5 / 6.7 % | 7.3 / 5.6 % |
+
+**OED energy and segregation.** Long-channel VT of both processes together, at UCB's charges and 21 nm for CMOS150:
+
+| Energy, segregation at 900 °C | rms VT error |
+|---|---|
+| 0.90 eV, 0.22 | 34 mV |
+| **0.70 eV, 0.26 (used)** | **40 mV** |
+| 0.70 eV, 0.30 | 55 mV |
+| 0.90 eV, 0.30 | 70 mV |
+
+This speaks against 0.30, though mostly through the CMOS150 PMOS with its large lot spread. The first two are too close to
+separate; the oxidation data of section 2 still favor 0.70 eV.
+
+## 13. PMOS current: looks like missing series resistance
+
+Stored 0.4 µm curves, W = 2.5 µm, CMOS180 simulated at L = 0.40 µm. Mean error of ID-VDS:
+
+| | Drain up to 0.5 V | Drain 2 V and up |
+|---|---|---|
+| CMOS161 PMOS, gate 2 to 4 V | +19 % | +4 % |
+| CMOS180 PMOS, gate 2 to 3 V | +17 % | +6 % |
+| CMOS161 NMOS, gate 2 to 4 V | +2 % | +1 % |
+| CMOS180 NMOS, gate 2 to 3 V | −3 % | −5 % |
+
+**One fixed extra resistance** (source plus drain) fits the PMOS better than a narrower channel does:
+
+| Measured curves | Extra resistance, PMOS | rms error before / after | Extra resistance, NMOS |
+|---|---|---|---|
+| CMOS161 ID-VDS (Fig. 17) | 575 Ω | 14.0 / 4.6 % | 26 Ω |
+| CMOS180 ID-VDS | 602 Ω | 12.7 / 3.0 % | −63 Ω |
+| CMOS161 ID-VG at 50 mV (Fig. 15) | 253 Ω | 4.5 / 0.3 % | 142 Ω |
+| CMOS161 ID-VG at 50 mV (Fig. 11/12) | 192 Ω | 5.1 / 1.5 % | 152 Ω |
+
+- The value depends on the measured device: 200 to 600 Ω for the PMOS. It also depends on the assumed CMOS180 gate length.
+- 250 Ω would improve every PMOS set except ID-VG at 3.3 V drain (Fig. 11), which goes from −14 to −16 %.
+
+**Checked and not the cause:**
+
+| Suspect | Result |
+|---|---|
+| Channel mobility | Simulated 64 cm²/Vs at 2 µm, UCB's Table 8 gives 66 (NMOS 195 against 205) |
+| Metal contact resistance | The decks use UCB's measured values. CMOS180's contacts are far better, the excess is the same |
+| Extension implant dose | UCB's run cards confirm 5e13 twice |
+| BF₂ stopped in the gate oxide | 69 % reaches the silicon; a hand estimate gives 60 to 71 % |
+| Spacer width | Ours are 350 to 380 nm. UCB's CMOS180 photo shows 238 nm, which would lower the resistance |
+| Narrower PMOS channel | The simulated widths of NMOS and PMOS differ by 0.05 µm; a width factor fits worse |
+| Boron moving faster in the spacer oxide | 300 times faster raises the extension only from 1,500 to 1,641 Ω/sq |
+
+**Still possible (inferred, not tested in a device):**
+- **Silicide to P+ silicon.** The silicide takes up boron, which raises the resistance of this interface for P+ only. The
+  decks do not model it, and a metal-to-diffusion contact test may not see it.
+- **Boron trapped at the silicon/oxide interface.** Kohli [8] writes that it is not uncommon for 50 % of a shallow implant to be
+  trapped there and inactive. The set has such a trap for phosphorus but none for boron. SUPREM supports it (`boron silicon
+  trap.max=`). In a 1D column of the extension, with the phosphorus values for the other trap parameters:
+
+| Boron trap density | Boron lost from silicon | Extension sheet resistance | Extra resistance, source plus drain (estimate) |
+|---|---|---|---|
+| none (now) | 4 % | 1,500 Ω/sq | 0 |
+| 3e13 cm⁻² | 50 % | 2,131 Ω/sq | about 130 Ω |
+| 1e14 cm⁻² | 73 % | 3,104 Ω/sq | about 320 Ω |
+
+The estimate assumes 0.25 µm of extension on each side. A boron trap would also act on the channel boron of both transistors,
+so it cannot be switched on without checking VT and segregation again.
+
+CMOS150 can separate these two from everything else: it has neither silicide nor LDD. If its PMOS shows no excess at low
+drain voltage, one of the two is the likely cause.
+
+## 14. Files
 
 Runs and scripts are in `~/.cache/open-tcad-ucb161-recal/` (5.4 GB, on this machine only): `py/` scripts, `v/` runs,
 `c180/` and `pwell/` digitized profiles and curves. Run the scripts from `py/` with
@@ -261,6 +374,10 @@ Runs and scripts are in `~/.cache/open-tcad-ucb161-recal/` (5.4 GB, on this mach
 | `gl180.py n\|p L`, `scoreL.py`, `modelfree.py` | CMOS180 at other gate lengths; UCB's two processes compared without simulation |
 | `subr3.py`, `subgen.py`, `subqf.py`, `subscore.py` | Sub-CMOS process, Genius, Genius with traps and charge, scores |
 | `cvfreq.py`, `pwell.py`, `leff.py` | C-V with channel fill time; p-well by depth; metallurgical channel length |
+| `c150.py`, `c150_var.py`, `c150_score.py` | CMOS150 1D columns, variants, scores. Data and run cards in `c150/` |
+| `pb_joint.py`, `pb_inv.py`, `pb_shift04.py` | Both processes together; boron the measured VTs need; charge as a gate shift |
+| `pd_fit.py`, `pd_meas.py`, `pd_250.py` | Width or resistance fit; UCB's figures against each other; a given resistance on every curve |
+| `pd_ext.py`, `pd_ldd.py`, `pd_col.py`, `pd_trap.py` | Extension sheet resistance, its dose by step, and a 5 s 1D column of it without and with a boron trap |
 
 Figures and data for the website, CMOS161 only, not live: `suprem4/experiments/ucb161_recal_20261223/website/` (ignored by Git).
 
@@ -271,3 +388,6 @@ Figures and data for the website, CMOS161 only, not live: `suprem4/experiments/u
 3. M. E. Law et al., *J. Appl. Phys.* 84, 3555 (1998): interstitial injection against oxidation rate.
 4. R. B. Fair and J. C. C. Tsai, *J. Electrochem. Soc.* 125, 2050 (1978): boron segregation.
 5. UC Berkeley Microlab baseline reports for CMOS161 (UCB/ERL M05/15, 2005) and CMOS180.
+6. UC Berkeley Microlab baseline reports for the 1.3 µm process: Report II (UCB/ERL M00/61, lots 58 to 60) and Report III (CMOS150).
+7. UC Berkeley run cards and SEM photos: [nanolab.berkeley.edu/public/process/baseline](https://nanolab.berkeley.edu/public/process/baseline/baseline.shtml).
+8. P. Kohli, PhD thesis, University of Texas at Austin (2003): boron lost from shallow extensions at the oxide.
