@@ -1,0 +1,127 @@
+#%% cell id=wafer title="Starting wafer and masks"
+# CMOS bulk FinFETs with epitaxial source/drain, simulated in 3D (process3d).
+# Source: process_flows/FINFET_GAA_SPROCESS.pdf (M. Pelosi, From FinFET to Nanosheet Si-SiGe GAAFET, M.S. thesis,
+# Politecnico di Torino, 2021): Chapter 2 (process), Chapter 3 (device results).
+#| # CMOS FinFETs with a 5 nm fin and epitaxial source/drain (3D)
+#| Bulk n- and p-FinFETs with a 25 nm gate and a fin 5 nm wide and 8 nm tall, after M. Pelosi, *From FinFET to
+#| Nanosheet Si-SiGe GAAFET* (M.S. thesis, Politecnico di Torino, 2021): fins by sidewall image transfer, a dummy
+#| gate, recessed source/drain regrown by selective epitaxy, and a replacement metal gate on 1 nm SiO2 and 1 nm
+#| HfO2. One deck makes both devices; the masks decide which wells, extensions and source/drains each gets. The
+#| thesis is a simulation study (Sentaurus), so its curves are a **simulation reference**, not measured data.
+#| The source/drains are silicon by default, the thesis's unstressed pair. Comments in the two epitaxy
+#| cells give its stressed devices: Si:C with 3 % C for the n-FinFET, SiGe with 75 % Ge and pure Ge for the p-FinFET.
+#| @layout device=nfin
+#|
+#| ## Process flow
+#| | Step | Thesis | This deck |
+#| |---|---|---|
+#| | Wells | 10 nm epi; 1e13 cm⁻² at 30 keV; then set to 2e18 cm⁻³ (substrate) and 1e15 (channel) | that end state |
+#| | Fin | sidewall image transfer, 5 nm wide | the same, one nitride mandrel |
+#| | Isolation | TEOS | 1 nm of TEOS, 8 nm of fin above it (scaled from its Fig. 2.23) |
+#| | Extensions | 1e12 cm⁻², tilt 10°; P 30 keV, B 6 keV; 1000 °C, 0.1 s | the same from the source and the drain side (as in its printed deck), gate under resist |
+#| | Spacers | nitride | nitride, 6 nm (from the source/drain edges in its Fig. 3.2) |
+#| | Source/drain | inserted 55° faceted shape, 2e20 cm⁻³; 0.1 s at 1000 °C (n), 800 °C (p) as in its printed deck | selective epitaxy, {111} at half the (100) rate; the same anneals |
+#| | Gate | 1 nm thermal SiO2, 1 nm HfO2, TiN/TaN/TiAl, W | 1 nm SiO2 (the dummy oxide, thinned), 1 nm HfO2, one metal |
+#| | Contacts | 1 nm TiSi2, W | ideal contacts on the epi |
+option quiet
+mask name=MANDREL gds=1/0 edge.spac=0.0005 film=0.005
+mask name=GATE gds=2/0 edge.spac=0.001
+mask name=NWELL gds=3/0
+mask name=NEXT gds=4/0
+mask name=PEXT gds=5/0
+mask name=NSD gds=6/0 edge.spac=0.001
+mask name=PSD gds=7/0 edge.spac=0.001
+mask name=CONTACT gds=8/0
+maskgrid spac=0.0025 symmetric=xz
+line y loc=0 spac=0.001 tag=top
+line y loc=0.03 spac=0.002
+line y loc=0.12 spac=0.01 tag=bottom
+region silicon ylo=top yhi=bottom
+initialize boron conc=1e15
+#%% cell id=wells title="Wells and channel epitaxy"
+# the thesis implants the wells through the 10 nm epi and then sets the doping: 2e18 in the substrate and 1e15 in
+# the channel (its section 2.1; the printed nanosheet deck shows how). Only that end state is made here.
+doping boron conc=2e18 sigma=10 mask=NWELL invert
+doping phosphorus conc=2e18 sigma=10 mask=NWELL
+# recessed first, so that the surface is at y = 0 again
+etch silicon dry thick=0.01
+epitaxy silicon thick=0.01 boron=1e15
+#%% cell id=fin title="Fin by sidewall image transfer"
+deposit nitride thick=0.01
+etch nitride mask=MANDREL invert
+deposit oxide thick=0.005
+etch oxide dry thick=0.005
+etch nitride all
+etch silicon dry thick=0.009
+etch oxide all
+deposit teos thick=0.03
+etch cmp y=0
+etch teos dry thick=0.008
+structure outfile=fin.str
+#%% cell id=dummy title="Dummy gate"
+deposit oxide thick=0.0015
+deposit poly thick=0.05
+etch cmp y=-0.03
+etch poly dry thick=0.1 mask=GATE invert
+#%% cell id=ext title="Extensions"
+deposit photoresist thick=0.2
+etch photoresist mask=NEXT
+implant phosphorus dose=1e12 energy=30 angle=10 rotation=0
+implant phosphorus dose=1e12 energy=30 angle=10 rotation=180
+etch photoresist all
+deposit photoresist thick=0.2
+etch photoresist mask=PEXT
+implant boron dose=1e12 energy=6 angle=10 rotation=0
+implant boron dose=1e12 energy=6 angle=10 rotation=180
+etch photoresist all
+diffuse time=0.0016667 temp=1000
+#%% cell id=spacer title="Spacers"
+deposit nitride thick=0.006
+etch nitride dry thick=0.0075
+#%% cell id=nsd title="n source/drain epitaxy"
+deposit sicn thick=0.003
+etch sicn mask=NSD
+etch nitride mask=NSD
+etch oxide mask=NSD
+etch silicon dry thick=0.004 mask=NSD
+epitaxy silicon thick=0.010 phosphorus=2e20 r111=0.5
+# stressed device, Si:C with 3 % C (replaces the silicon card): epitaxy sic thick=0.010 c=0.03 phosphorus=2e20 r111=0.5
+#%% cell id=nrta title="n source/drain anneal"
+diffuse time=0.0016667 temp=1000
+#%% cell id=psd title="p source/drain epitaxy"
+etch sicn all
+deposit sicn thick=0.003
+etch sicn mask=PSD
+etch nitride mask=PSD
+etch oxide mask=PSD
+etch silicon dry thick=0.004 mask=PSD
+epitaxy silicon thick=0.010 boron=2e20 r111=0.5
+# stressed device, SiGe with 75 % Ge (replaces the silicon card): epitaxy sige thick=0.010 ge=0.75 boron=2e20 r111=0.5
+# stressed device, pure Ge (replaces the silicon card): epitaxy sige thick=0.010 ge=1 boron=2e20 r111=0.5
+#%% cell id=prta title="p source/drain anneal"
+diffuse time=0.0016667 temp=800
+#%% cell id=stress title="Stress of the source/drains"
+etch sicn all
+# the lattice misfit of SiGe and Si:C; nothing to solve with silicon source/drains
+stress channel=110
+structure outfile=epi.str
+#%% cell id=gate title="Replacement metal gate"
+deposit psg thick=0.06
+etch cmp y=-0.029
+etch poly all
+# the thesis's text grows 1 nm of gate oxide, on silicon only (its printed nanosheet deck deposits it). Growing it is slow in 3D: the dummy oxide is thinned to 1 nm
+# instead, which keeps the spacer walls bare as well (the metal reaches 1 nm closer to the source and drain)
+etch oxide isotropic thick=0.0005 undercut
+# without the dummy gate the fin takes up more of the source/drain's stress
+stress
+deposit hfo2 thick=0.001
+deposit tungsten thick=0.03
+etch cmp y=-0.028
+structure outfile=device.str
+#| ## Electrical results
+#| Currents are those of the whole fin; the mesh is half of it.
+#| @curve transfer device=nfin scale=log abs=y width=2 ymin=1e-12 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_n_si_vd1.0 title="n-FinFET: ID–VG at VD = 1 V vs the thesis (Fig. 3.1)"
+#| @curve transfer device=nfin abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_n_si_vd1.0 title="The same, linear scale"
+#| @curve transfer device=pfin scale=log abs=y width=2 ymin=1e-12 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_p_si_vd-1.0 title="p-FinFET: ID–VG at VD = −1 V vs the thesis (Fig. 3.4)"
+#| @curve transfer device=pfin abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_p_si_vd-1.0 title="The same, linear scale"
+quit

@@ -1,0 +1,81 @@
+{
+  "gds": "polito_finfet5nm.gds",
+  "layers": {
+    "MANDREL": "1/0",
+    "GATE": "2/0",
+    "NWELL": "3/0",
+    "NEXT": "4/0",
+    "PEXT": "5/0",
+    "NSD": "6/0",
+    "PSD": "7/0",
+    "CONTACT": "8/0"
+  },
+  "default_devices": [
+    "nfin",
+    "pfin"
+  ],
+  "devices": {
+    "nfin": {
+      "cell": "NFIN",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.095,
+          0.045
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 0.025,
+      "fin_width_um": 0.005,
+      "width_um": 0.021,
+      "description": "Bulk n-FinFET, Lg 25 nm, fin 5 nm wide and 8 nm tall (W = 2 Hfin + Tfin = 21 nm)",
+      "genius": "nfin.inp",
+      "mesh3d": {
+        "depth": 0.1,
+        "h_surface": 0.0005,
+        "h_field": 0.0015,
+        "h_bulk": 0.015,
+        "field_depth": 0.012,
+        "ratio": 1.4,
+        "top_cap": 0.008,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "MANDREL"
+      }
+    },
+    "pfin": {
+      "cell": "PFIN",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.095,
+          0.045
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 0.025,
+      "fin_width_um": 0.005,
+      "width_um": 0.021,
+      "description": "Bulk p-FinFET, Lg 25 nm, fin 5 nm wide and 8 nm tall (W = 2 Hfin + Tfin = 21 nm)",
+      "genius": "pfin.inp",
+      "mesh3d": {
+        "depth": 0.1,
+        "h_surface": 0.0005,
+        "h_field": 0.0015,
+        "h_bulk": 0.015,
+        "field_depth": 0.012,
+        "ratio": 1.4,
+        "top_cap": 0.008,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "MANDREL"
+      }
+    }
+  }
+}

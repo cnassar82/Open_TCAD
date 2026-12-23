@@ -1,0 +1,79 @@
+{
+  "gds": "polito_nanosheet14nm.gds",
+  "layers": {
+    "MANDREL": "1/0",
+    "GATE": "2/0",
+    "NWELL": "3/0",
+    "NEXT": "4/0",
+    "PEXT": "5/0",
+    "NSD": "6/0",
+    "PSD": "7/0",
+    "CONTACT": "8/0"
+  },
+  "default_devices": [
+    "ngaa",
+    "pgaa"
+  ],
+  "devices": {
+    "ngaa": {
+      "cell": "NGAA",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.062,
+          0.07
+        ]
+      ],
+      "type": "nmos",
+      "gate_length_um": 0.014,
+      "width_um": 0.174,
+      "description": "Bulk n-channel nanosheet GAAFET, Lg 14 nm, three sheets of 22 x 7 nm (W = 3 x 2 x 29 nm = 174 nm)",
+      "genius": "ngaa.inp",
+      "mesh3d": {
+        "depth": 0.12,
+        "h_surface": 0.0007,
+        "h_field": 0.0025,
+        "h_bulk": 0.02,
+        "field_depth": 0.05,
+        "ratio": 1.4,
+        "top_cap": 0.008,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "MANDREL"
+      }
+    },
+    "pgaa": {
+      "cell": "PGAA",
+      "window": [
+        [
+          0,
+          0
+        ],
+        [
+          0.062,
+          0.07
+        ]
+      ],
+      "type": "pmos",
+      "gate_length_um": 0.014,
+      "width_um": 0.174,
+      "description": "Bulk p-channel nanosheet GAAFET, Lg 14 nm, three sheets of 22 x 7 nm (W = 3 x 2 x 29 nm = 174 nm)",
+      "genius": "pgaa.inp",
+      "mesh3d": {
+        "depth": 0.12,
+        "h_surface": 0.0007,
+        "h_field": 0.0025,
+        "h_bulk": 0.02,
+        "field_depth": 0.05,
+        "ratio": 1.4,
+        "top_cap": 0.008,
+        "half_z": true,
+        "follow": false,
+        "active_mask": "MANDREL"
+      }
+    }
+  }
+}

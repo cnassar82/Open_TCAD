@@ -1,0 +1,694 @@
+{
+ "sources": {
+  "pelosi2021": {
+   "citation": "M. Pelosi, From FinFET to Nanosheet Si-SiGe GAAFET: fabrication process simulation and analysis, M.S. thesis, Politecnico di Torino, 2021",
+   "file": "process_flows/FINFET_GAA_SPROCESS.pdf"
+  }
+ },
+ "methods": "Simulated by the author with Sentaurus Process and Device (Masetti and remote-phonon mobility, velocity saturation, quantum potential, Hurkx tunneling, piezo models). Page numbers are PDF pages. The gate work function is not given.",
+ "digitized": "raster read of the PDF figures at the author's bias points; near |VG| = 1 V they agree with the printed on currents within 3 %. Below about |VG| = 0.15 V the author's curves are numerical noise and are left out.",
+ "items": [
+  {
+   "id": "idvg_n_si_vd1.0",
+   "kind": "idvg",
+   "provenance": "simulation",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 43,
+    "figure": "Fig. 3.1"
+   },
+   "label": "ID–VG at VD = 1 V, n-FinFET, silicon source/drain (Sentaurus)",
+   "units": {
+    "x": "V",
+    "y": "A"
+   },
+   "conditions": {
+    "VD_V": 1.0,
+    "source_drain": "Si",
+    "L_nm": 25,
+    "Tfin_nm": 5
+   },
+   "series": [
+    [
+     0.17,
+     4.75e-13
+    ],
+    [
+     0.22,
+     2.24e-12
+    ],
+    [
+     0.27,
+     1.3e-11
+    ],
+    [
+     0.32,
+     7.96e-11
+    ],
+    [
+     0.37,
+     4.8e-10
+    ],
+    [
+     0.42,
+     2.96e-09
+    ],
+    [
+     0.47,
+     1.71e-08
+    ],
+    [
+     0.52,
+     8.73e-08
+    ],
+    [
+     0.57,
+     3.23e-07
+    ],
+    [
+     0.62,
+     8.26e-07
+    ],
+    [
+     0.67,
+     1.62e-06
+    ],
+    [
+     0.72,
+     2.68e-06
+    ],
+    [
+     0.77,
+     3.92e-06
+    ],
+    [
+     0.82,
+     5.37e-06
+    ],
+    [
+     0.87,
+     6.94e-06
+    ],
+    [
+     0.92,
+     8.63e-06
+    ],
+    [
+     0.97,
+     1.04e-05
+    ],
+    [
+     0.99,
+     1.11e-05
+    ]
+   ]
+  },
+  {
+   "id": "idvg_n_sic3_vd1.0",
+   "kind": "idvg",
+   "provenance": "simulation",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 43,
+    "figure": "Fig. 3.1"
+   },
+   "label": "ID–VG at VD = 1 V, n-FinFET, Si:C (3 %) source/drain (Sentaurus)",
+   "units": {
+    "x": "V",
+    "y": "A"
+   },
+   "conditions": {
+    "VD_V": 1.0,
+    "source_drain": "Si:C 3 %",
+    "L_nm": 25,
+    "Tfin_nm": 5
+   },
+   "series": [
+    [
+     0.17,
+     5.98e-13
+    ],
+    [
+     0.22,
+     2.56e-12
+    ],
+    [
+     0.27,
+     1.51e-11
+    ],
+    [
+     0.32,
+     9.32e-11
+    ],
+    [
+     0.37,
+     5.77e-10
+    ],
+    [
+     0.42,
+     3.57e-09
+    ],
+    [
+     0.47,
+     2.09e-08
+    ],
+    [
+     0.52,
+     1.07e-07
+    ],
+    [
+     0.57,
+     3.95e-07
+    ],
+    [
+     0.62,
+     1.05e-06
+    ],
+    [
+     0.67,
+     2.06e-06
+    ],
+    [
+     0.72,
+     3.38e-06
+    ],
+    [
+     0.77,
+     4.91e-06
+    ],
+    [
+     0.82,
+     6.69e-06
+    ],
+    [
+     0.87,
+     8.58e-06
+    ],
+    [
+     0.92,
+     1.05e-05
+    ],
+    [
+     0.97,
+     1.26e-05
+    ],
+    [
+     0.99,
+     1.35e-05
+    ]
+   ]
+  },
+  {
+   "id": "idvg_p_si_vd-1.0",
+   "kind": "idvg",
+   "provenance": "simulation",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 46,
+    "figure": "Fig. 3.4"
+   },
+   "label": "ID–VG at VD = -1 V, p-FinFET, silicon source/drain (Sentaurus)",
+   "units": {
+    "x": "V",
+    "y": "A"
+   },
+   "conditions": {
+    "VD_V": -1.0,
+    "source_drain": "Si",
+    "L_nm": 25,
+    "Tfin_nm": 5
+   },
+   "series": [
+    [
+     -0.12,
+     6.57e-13
+    ],
+    [
+     -0.17,
+     1.53e-11
+    ],
+    [
+     -0.22,
+     1.13e-10
+    ],
+    [
+     -0.27,
+     7.28e-10
+    ],
+    [
+     -0.32,
+     4.37e-09
+    ],
+    [
+     -0.37,
+     2.49e-08
+    ],
+    [
+     -0.42,
+     1.1e-07
+    ],
+    [
+     -0.47,
+     3.35e-07
+    ],
+    [
+     -0.52,
+     7.4e-07
+    ],
+    [
+     -0.57,
+     1.33e-06
+    ],
+    [
+     -0.62,
+     2.09e-06
+    ],
+    [
+     -0.67,
+     3.01e-06
+    ],
+    [
+     -0.72,
+     4.07e-06
+    ],
+    [
+     -0.77,
+     5.22e-06
+    ],
+    [
+     -0.82,
+     6.54e-06
+    ],
+    [
+     -0.87,
+     7.84e-06
+    ],
+    [
+     -0.92,
+     9.36e-06
+    ],
+    [
+     -0.97,
+     1.07e-05
+    ],
+    [
+     -0.985,
+     1.11e-05
+    ]
+   ]
+  },
+  {
+   "id": "idvg_p_sige75_vd-1.0",
+   "kind": "idvg",
+   "provenance": "simulation",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 46,
+    "figure": "Fig. 3.4"
+   },
+   "label": "ID–VG at VD = -1 V, p-FinFET, SiGe (75 %) source/drain (Sentaurus)",
+   "units": {
+    "x": "V",
+    "y": "A"
+   },
+   "conditions": {
+    "VD_V": -1.0,
+    "source_drain": "SiGe 75 %",
+    "L_nm": 25,
+    "Tfin_nm": 5
+   },
+   "series": [
+    [
+     -0.12,
+     5.54e-11
+    ],
+    [
+     -0.17,
+     1.52e-10
+    ],
+    [
+     -0.22,
+     7.69e-10
+    ],
+    [
+     -0.27,
+     4.55e-09
+    ],
+    [
+     -0.32,
+     2.41e-08
+    ],
+    [
+     -0.37,
+     1.02e-07
+    ],
+    [
+     -0.42,
+     3.1e-07
+    ],
+    [
+     -0.47,
+     7.36e-07
+    ],
+    [
+     -0.52,
+     1.41e-06
+    ],
+    [
+     -0.57,
+     2.35e-06
+    ],
+    [
+     -0.62,
+     3.52e-06
+    ],
+    [
+     -0.67,
+     4.92e-06
+    ],
+    [
+     -0.72,
+     6.52e-06
+    ],
+    [
+     -0.77,
+     8.23e-06
+    ],
+    [
+     -0.82,
+     1.01e-05
+    ],
+    [
+     -0.87,
+     1.21e-05
+    ],
+    [
+     -0.92,
+     1.41e-05
+    ],
+    [
+     -0.97,
+     1.61e-05
+    ],
+    [
+     -0.985,
+     1.65e-05
+    ]
+   ]
+  },
+  {
+   "id": "idvg_p_ge_vd-1.0",
+   "kind": "idvg",
+   "provenance": "simulation",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 46,
+    "figure": "Fig. 3.4"
+   },
+   "label": "ID–VG at VD = -1 V, p-FinFET, Ge source/drain (Sentaurus)",
+   "units": {
+    "x": "V",
+    "y": "A"
+   },
+   "conditions": {
+    "VD_V": -1.0,
+    "source_drain": "Ge",
+    "L_nm": 25,
+    "Tfin_nm": 5
+   },
+   "series": [
+    [
+     -0.12,
+     1.1e-10
+    ],
+    [
+     -0.17,
+     2.9e-10
+    ],
+    [
+     -0.22,
+     1.41e-09
+    ],
+    [
+     -0.27,
+     7.81e-09
+    ],
+    [
+     -0.32,
+     3.73e-08
+    ],
+    [
+     -0.37,
+     1.4e-07
+    ],
+    [
+     -0.42,
+     3.96e-07
+    ],
+    [
+     -0.47,
+     8.81e-07
+    ],
+    [
+     -0.52,
+     1.63e-06
+    ],
+    [
+     -0.57,
+     2.66e-06
+    ],
+    [
+     -0.62,
+     3.93e-06
+    ],
+    [
+     -0.67,
+     5.45e-06
+    ],
+    [
+     -0.72,
+     7.2e-06
+    ],
+    [
+     -0.77,
+     8.98e-06
+    ],
+    [
+     -0.82,
+     1.1e-05
+    ],
+    [
+     -0.87,
+     1.31e-05
+    ],
+    [
+     -0.92,
+     1.53e-05
+    ],
+    [
+     -0.97,
+     1.73e-05
+    ],
+    [
+     -0.985,
+     1.83e-05
+    ]
+   ]
+  },
+  {
+   "id": "vt_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage, n-FinFET, Si source/drain",
+   "value": 0.684,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 45,
+    "figure": "Table 3.6"
+   }
+  },
+  {
+   "id": "ss_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, n-FinFET, Si source/drain",
+   "value": 63.65,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 45,
+    "figure": "Table 3.6"
+   }
+  },
+  {
+   "id": "ion_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, n-FinFET, Si source/drain",
+   "value": 1.124e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 43,
+    "figure": "text"
+   }
+  },
+  {
+   "id": "vt_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage, n-FinFET, SiC3 source/drain",
+   "value": 0.671,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 45,
+    "figure": "Table 3.6"
+   }
+  },
+  {
+   "id": "ss_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, n-FinFET, SiC3 source/drain",
+   "value": 63.02,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 45,
+    "figure": "Table 3.6"
+   }
+  },
+  {
+   "id": "ion_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, n-FinFET, SiC3 source/drain",
+   "value": 1.352e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 43,
+    "figure": "text"
+   }
+  },
+  {
+   "id": "vt_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage, p-FinFET, Si source/drain",
+   "value": -0.596,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 48,
+    "figure": "Table 3.7"
+   }
+  },
+  {
+   "id": "ss_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, p-FinFET, Si source/drain",
+   "value": 62.88,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 48,
+    "figure": "Table 3.7"
+   }
+  },
+  {
+   "id": "ion_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, p-FinFET, Si source/drain",
+   "value": 1.139e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 46,
+    "figure": "text"
+   }
+  },
+  {
+   "id": "vt_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage, p-FinFET, SiGe75 source/drain",
+   "value": -0.571,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 48,
+    "figure": "Table 3.7"
+   }
+  },
+  {
+   "id": "ss_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, p-FinFET, SiGe75 source/drain",
+   "value": 66.68,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 48,
+    "figure": "Table 3.7"
+   }
+  },
+  {
+   "id": "ion_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, p-FinFET, SiGe75 source/drain",
+   "value": 1.707e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 46,
+    "figure": "text"
+   }
+  },
+  {
+   "id": "vt_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage, p-FinFET, Ge source/drain",
+   "value": -0.565,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 48,
+    "figure": "Table 3.7"
+   }
+  },
+  {
+   "id": "ss_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, p-FinFET, Ge source/drain",
+   "value": 70.02,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 48,
+    "figure": "Table 3.7"
+   }
+  },
+  {
+   "id": "ion_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, p-FinFET, Ge source/drain",
+   "value": 1.832e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 46,
+    "figure": "text"
+   }
+  }
+ ]
+}

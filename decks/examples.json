@@ -11,6 +11,8 @@
   "ucbcmos161_3d",
   "ucbcmos180",
   "ucbcmos180_sti",
-  "rit_finfet10nm"
+  "rit_finfet10nm",
+  "polito_finfet5nm",
+  "polito_nanosheet14nm"
  ]
 }

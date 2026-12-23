@@ -1,6 +1,6 @@
 # Example Flows
 
-Open TCAD ships with **eleven mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Ten include pre-built HTML reports in `docs/examples/`; the other, `ucbcmos161_3d`, is an experimental 2.5D/3D companion to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](device-simulation.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **thirteen mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). Ten include pre-built HTML reports in `docs/examples/`; the two `polito_…` flows (3D, experimental) have none yet, and `ucbcmos161_3d` is an experimental 2.5D/3D companion to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](device-simulation.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`):
 
@@ -101,3 +101,19 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Highlights:** Bulk n-FinFET with a punch-through stop, 0.5 nm SiO2 + 1.9 nm HfO2 and a 4.6 eV metal gate, solved with density-gradient quantum correction and band-to-band tunneling. Compared with the thesis's **simulated** curves (Victory Device; no measured data): swing 67 against 70.9 mV/dec, DIBL 46 against 57.5 mV/V, on current 505 against about 475 µA/µm. The $V_D = 0.75\text{ V}$ curve lies 42–49 mV to the right of the thesis's Fig. 5.7 and 12–22 mV to the left of its Fig. 3.4, which themselves disagree (see `decks/rit_finfet10nm/README.md`).
 - **Run time:** about an hour on one core, 0.7 GB.
 - **Shipped HTML Report:** [RIT 10 nm FinFET Report](examples/rit_finfet10nm.html)
+
+## 11. PoliTo FinFET with a 5 nm fin (3D, experimental)
+
+- **Deck:** `decks/polito_finfet5nm/process.in` (3D windows, run by `process3d`); **Genius files:** `genius/nfin.inp`, `genius/pfin.inp`
+- **Source:** `process_flows/FINFET_GAA_SPROCESS.pdf` (M. Pelosi, M.S. thesis, Politecnico di Torino 2021), Chapters 2 and 3
+- **Devices:** `nfin`, `pfin` (fin 5 nm wide and 8 nm tall, $L_g = 25\text{ nm}$)
+- **Highlights:** Fins by sidewall image transfer, source/drain regrown by selective epitaxy, replacement metal gate on 1 nm SiO2 + 1 nm HfO2. **The on-current is about 3 times too low** against the thesis's **simulated** curves (3.8 against 11.2 µA for n, 3.4 against 11.4 µA for p); the swing is 67–68 against 63–64 mV/dec. The gate work function is fitted. Use it to learn the 3D flow, not to predict drive current; `decks/polito_finfet5nm/README.md` lists what was ruled out.
+- **Run time:** about 30 minutes per device on one core in 0.1 V steps, 0.9 GB; the shipped 0.05 V steps take longer.
+
+## 12. PoliTo 14 nm gate-all-around nanosheet (3D, experimental)
+
+- **Deck:** `decks/polito_nanosheet14nm/process.in` (3D windows, run by `process3d`); **Genius files:** `genius/ngaa.inp`, `genius/pgaa.inp`
+- **Source:** the same thesis, Chapters 4 to 6 (it prints its process deck)
+- **Devices:** `ngaa`, `pgaa` (three sheets, 22 × 7 nm, $L_g = 14\text{ nm}$)
+- **Highlights:** Si/SiGe stack, inner spacers, source/drain epitaxy, sheets released and wrapped by the gate. On current 103 µA (n) and 73 µA (p), against 102–104 and 65 µA in the thesis's **simulated** devices with substrate isolation, and 157 and 95 µA in those without it. This deck has no isolation, so the substrate leakage the thesis finds there is missing; see `decks/polito_nanosheet14nm/README.md`. The gate work function is fitted.
+- **Run time:** about 1.7 hours per device on one core in 0.1 V steps, up to 2.6 GB; the shipped 0.05 V steps take longer.

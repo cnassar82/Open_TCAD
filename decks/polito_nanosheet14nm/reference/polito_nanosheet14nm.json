@@ -1,0 +1,480 @@
+{
+ "sources": {
+  "pelosi2021": {
+   "citation": "M. Pelosi, From FinFET to Nanosheet Si-SiGe GAAFET: fabrication process simulation and analysis, M.S. thesis, Politecnico di Torino, 2021",
+   "file": "process_flows/FINFET_GAA_SPROCESS.pdf"
+  }
+ },
+ "methods": "Simulated by the author with Sentaurus Process and Device (Masetti and remote-phonon mobility, velocity saturation, quantum potential, Hurkx tunneling, piezo models). Page numbers are PDF pages. The gate work function is not given.",
+ "digitized": "none yet: printed table values only",
+ "items": [
+  {
+   "id": "vt_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at |VD| = 1 V, nanosheet GAAFET without STI, n-channel, Si source/drain",
+   "value": 0.479,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "Table 5.1"
+   }
+  },
+  {
+   "id": "ss_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET without STI, n-channel, Si source/drain",
+   "value": 91.91,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "Table 5.1"
+   }
+  },
+  {
+   "id": "dibl_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between |VD| = 50 mV and 1 V, nanosheet GAAFET without STI, n-channel, Si source/drain",
+   "value": 111.25,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "Table 5.1"
+   }
+  },
+  {
+   "id": "ion_n_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, nanosheet GAAFET without STI, n-channel, Si source/drain",
+   "value": 0.00015744,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "text"
+   }
+  },
+  {
+   "id": "vt_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at |VD| = 1 V, nanosheet GAAFET without STI, n-channel, Si:C (3 % C) source/drain",
+   "value": 0.425,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "Table 5.1"
+   }
+  },
+  {
+   "id": "ss_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET without STI, n-channel, Si:C (3 % C) source/drain",
+   "value": 84.17,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "Table 5.1"
+   }
+  },
+  {
+   "id": "dibl_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between |VD| = 50 mV and 1 V, nanosheet GAAFET without STI, n-channel, Si:C (3 % C) source/drain",
+   "value": 129.65,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "Table 5.1"
+   }
+  },
+  {
+   "id": "ion_n_sic3",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, nanosheet GAAFET without STI, n-channel, Si:C (3 % C) source/drain",
+   "value": 0.00019893,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 70,
+    "figure": "text"
+   }
+  },
+  {
+   "id": "vt_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at |VD| = 1 V, nanosheet GAAFET without STI, p-channel, Si source/drain",
+   "value": -0.431,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ss_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET without STI, p-channel, Si source/drain",
+   "value": 68.44,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "dibl_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between |VD| = 50 mV and 1 V, nanosheet GAAFET without STI, p-channel, Si source/drain",
+   "value": 107.7,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ion_p_si",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, nanosheet GAAFET without STI, p-channel, Si source/drain",
+   "value": 9.522e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "vt_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at |VD| = 1 V, nanosheet GAAFET without STI, p-channel, SiGe (75 % Ge) source/drain",
+   "value": -0.242,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ss_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET without STI, p-channel, SiGe (75 % Ge) source/drain",
+   "value": 74.92,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "dibl_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between |VD| = 50 mV and 1 V, nanosheet GAAFET without STI, p-channel, SiGe (75 % Ge) source/drain",
+   "value": 189.68,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ion_p_sige75",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, nanosheet GAAFET without STI, p-channel, SiGe (75 % Ge) source/drain",
+   "value": 0.00010187,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "vt_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at |VD| = 1 V, nanosheet GAAFET without STI, p-channel, Ge source/drain",
+   "value": -0.227,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ss_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET without STI, p-channel, Ge source/drain",
+   "value": 77.89,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "dibl_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between |VD| = 50 mV and 1 V, nanosheet GAAFET without STI, p-channel, Ge source/drain",
+   "value": 195.36,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ion_p_ge",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, nanosheet GAAFET without STI, p-channel, Ge source/drain",
+   "value": 0.00010485,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 75,
+    "figure": "Table 5.6"
+   }
+  },
+  {
+   "id": "ion_n_si_sti5",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at VG = VD = 1 V, nanosheet GAAFET with 5 nm STI, n-channel, Si source/drain",
+   "value": 0.00010223,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 71,
+    "figure": "Table 5.2"
+   }
+  },
+  {
+   "id": "vt_n_si_sti5",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at VD = 1 V, nanosheet GAAFET with 5 nm STI, n-channel, Si source/drain",
+   "value": 0.441,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "ss_n_si_sti5",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET with 5 nm STI, n-channel, Si source/drain",
+   "value": 76.62,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "dibl_n_si_sti5",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between VD = 50 mV and 1 V, nanosheet GAAFET with 5 nm STI, n-channel, Si source/drain",
+   "value": 69.42,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "ion_n_si_sti6",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at VG = VD = 1 V, nanosheet GAAFET with 6 nm STI, n-channel, Si source/drain",
+   "value": 0.00010366,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 71,
+    "figure": "Table 5.2"
+   }
+  },
+  {
+   "id": "vt_n_si_sti6",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at VD = 1 V, nanosheet GAAFET with 6 nm STI, n-channel, Si source/drain",
+   "value": 0.471,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "ss_n_si_sti6",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET with 6 nm STI, n-channel, Si source/drain",
+   "value": 82.07,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "dibl_n_si_sti6",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between VD = 50 mV and 1 V, nanosheet GAAFET with 6 nm STI, n-channel, Si source/drain",
+   "value": 94.37,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "ion_n_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at VG = VD = 1 V, nanosheet GAAFET with 7 nm STI, n-channel, Si source/drain",
+   "value": 0.00010231,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 71,
+    "figure": "Table 5.2"
+   }
+  },
+  {
+   "id": "vt_n_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at VD = 1 V, nanosheet GAAFET with 7 nm STI, n-channel, Si source/drain",
+   "value": 0.445,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "ss_n_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET with 7 nm STI, n-channel, Si source/drain",
+   "value": 74.0,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "dibl_n_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between VD = 50 mV and 1 V, nanosheet GAAFET with 7 nm STI, n-channel, Si source/drain",
+   "value": 68.04,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 73,
+    "figure": "Table 5.3"
+   }
+  },
+  {
+   "id": "ion_p_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "On current at |VG| = |VD| = 1 V, nanosheet GAAFET with 7 nm STI, p-channel, Si source/drain",
+   "value": 6.475e-05,
+   "units": "A",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 76,
+    "figure": "Table 5.7"
+   }
+  },
+  {
+   "id": "vt_p_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Threshold voltage at |VD| = 1 V, nanosheet GAAFET with 7 nm STI, p-channel, Si source/drain",
+   "value": -0.438,
+   "units": "V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 76,
+    "figure": "Table 5.7"
+   }
+  },
+  {
+   "id": "ss_p_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "Subthreshold swing, nanosheet GAAFET with 7 nm STI, p-channel, Si source/drain",
+   "value": 75.96,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 76,
+    "figure": "Table 5.7"
+   }
+  },
+  {
+   "id": "dibl_p_si_sti7",
+   "kind": "scalar",
+   "provenance": "simulation",
+   "label": "DIBL between |VD| = 50 mV and 1 V, nanosheet GAAFET with 7 nm STI, p-channel, Si source/drain",
+   "value": 101.18,
+   "units": "mV/V",
+   "source": {
+    "pdf": "pelosi2021",
+    "page": 76,
+    "figure": "Table 5.7"
+   }
+  }
+ ]
+}

@@ -1,0 +1,141 @@
+#%% cell id=wafer title="Starting wafer and masks"
+# CMOS bulk nanosheet gate-all-around FETs, simulated in 3D (process3d).
+# Source: process_flows/FINFET_GAA_SPROCESS.pdf (M. Pelosi, From FinFET to Nanosheet Si-SiGe GAAFET, M.S. thesis,
+# Politecnico di Torino, 2021): Chapter 4 (process), Chapter 6 (printed deck), Chapter 5 (device results).
+#| # CMOS gate-all-around nanosheet FETs, 14 nm gate (3D)
+#| Bulk n- and p-channel nanosheet FETs with three sheets 22 nm wide and 7 nm thick, after M. Pelosi, *From FinFET
+#| to Nanosheet Si-SiGe GAAFET* (M.S. thesis, Politecnico di Torino, 2021): a Si/SiGe stack, a dummy gate, inner
+#| spacers, source/drain regrown by selective epitaxy, SiGe removed between the sheets, and a metal gate on 1 nm
+#| SiO2 and 1 nm HfO2 all around them. One deck makes both devices. The thesis is a simulation study (Sentaurus),
+#| so its values are a **simulation reference**, not measured data.
+#| **Work in progress:** the thesis's substrate leakage without isolation is missing here; see the README.
+#| @layout device=ngaa
+#|
+#| ## Process flow
+#| | Step | Thesis | This deck |
+#| |---|---|---|
+#| | Substrate and sheets | wells implanted, then set to 2e18 cm⁻³ (substrate) and 1e15 (sheets) | that end state |
+#| | Stack | three pairs of 8 nm SiGe and 7 nm Si | the same, 30 % Ge |
+#| | Sheets | sidewall image transfer, 21.5 nm oxide | the same, 22 nm wide |
+#| | Extensions | 1e10 cm⁻² B at 6 keV, tilt 10° (p, printed deck) | the same; P 1e9 cm⁻², 4 keV for n |
+#| | Inner spacers | SiGe recessed 5 nm, nitride | the same |
+#| | Source/drain | inserted 55° faceted shape, 2e21 cm⁻³; 0.1 s at 1000 °C (n), 800 °C (p) | selective epitaxy that merges between the sheets; the same anneals |
+#| | Gate | 1 nm SiO2, 1 nm HfO2, TiN/TaN/TiN/TiAl/W | 1 nm SiO2, 1 nm HfO2, one metal |
+#| | Contacts | 1 nm TiSi2, W | ideal contacts on the epi |
+option quiet
+mask name=MANDREL gds=1/0 edge.spac=0.0005 film=0.022
+mask name=GATE gds=2/0 edge.spac=0.001 film=0.002
+mask name=NWELL gds=3/0
+mask name=NEXT gds=4/0
+mask name=PEXT gds=5/0
+mask name=NSD gds=6/0 edge.spac=0.001
+mask name=PSD gds=7/0 edge.spac=0.001
+mask name=CONTACT gds=8/0
+maskgrid spac=0.0025 symmetric=xz
+line y loc=0 spac=0.001 tag=top
+line y loc=0.03 spac=0.003
+line y loc=0.12 spac=0.01 tag=bottom
+region silicon ylo=top yhi=bottom
+initialize boron conc=1e15
+#%% cell id=wells title="Wells"
+# the printed deck implants the wells, then sets the substrate to a uniform 2e18: only that is left
+doping boron conc=2e18 sigma=10 mask=NWELL invert
+doping phosphorus conc=2e18 sigma=10 mask=NWELL
+#%% cell id=sheets title="Si/SiGe stack"
+epitaxy sige thick=0.008 ge=0.3
+epitaxy silicon thick=0.007 boron=1e15
+epitaxy sige thick=0.008 ge=0.3
+epitaxy silicon thick=0.007 boron=1e15
+epitaxy sige thick=0.008 ge=0.3
+epitaxy silicon thick=0.007 boron=1e15
+#%% cell id=pattern title="Pattern by sidewall image transfer"
+deposit nitride thick=0.03
+etch nitride mask=MANDREL invert
+deposit oxide thick=0.022
+etch oxide dry thick=0.022
+etch nitride all
+etch silicon dry thick=0.007
+etch sige dry thick=0.008
+etch silicon dry thick=0.007
+etch sige dry thick=0.008
+etch silicon dry thick=0.007
+etch sige dry thick=0.008
+etch silicon dry thick=0.001
+etch oxide all
+deposit teos thick=0.06
+etch cmp y=-0.045
+etch teos dry thick=0.045
+structure outfile=stack.str
+#%% cell id=dummy title="Dummy gate and oxide walls"
+deposit oxide thick=0.0015
+deposit poly thick=0.12
+etch cmp y=-0.09
+etch poly dry thick=0.2 mask=GATE invert
+deposit oxide thick=0.002
+etch oxide dry thick=0.002
+#%% cell id=ext title="Extensions"
+deposit photoresist thick=0.2
+etch photoresist mask=NEXT
+implant phosphorus dose=1e9 energy=4 angle=10 rotation=0
+implant phosphorus dose=1e9 energy=4 angle=10 rotation=180
+etch photoresist all
+deposit photoresist thick=0.2
+etch photoresist mask=PEXT
+implant boron dose=1e10 energy=6 angle=10 rotation=0
+implant boron dose=1e10 energy=6 angle=10 rotation=180
+etch photoresist all
+diffuse time=0.0016667 temp=1000
+#%% cell id=spacer title="Spacers"
+deposit nitride thick=0.005
+etch nitride dry thick=0.0055
+#%% cell id=recess title="Source/drain recess and inner spacers"
+# SiCN is the hard mask of everything outside the source/drains
+deposit sicn thick=0.003
+etch sicn mask=NSD
+etch sicn mask=PSD
+etch nitride all
+etch oxide all
+etch silicon dry thick=0.007
+etch sige dry thick=0.008
+etch silicon dry thick=0.007
+etch sige dry thick=0.008
+etch silicon dry thick=0.007
+etch sige dry thick=0.008
+# inner spacers: the SiGe between the sheets goes back 5 nm; nitride fills the recess and is etched straight
+# down again, which leaves it in the grooves only
+etch sige isotropic thick=0.005 undercut
+deposit nitride thick=0.02
+etch nitride all
+structure outfile=recess.str
+#%% cell id=nsd title="n source/drain epitaxy"
+deposit sicn thick=0.003
+etch sicn mask=NSD
+epitaxy silicon thick=0.018 phosphorus=2e21 r111=0.75
+# stressed device, Si:C with 3 % C (replaces the silicon card): epitaxy sic thick=0.018 c=0.03 phosphorus=2e21 r111=0.75
+#%% cell id=nrta title="n source/drain anneal"
+diffuse time=0.0016667 temp=1000
+#%% cell id=psd title="p source/drain epitaxy"
+etch sicn isotropic thick=0.03 undercut
+deposit sicn thick=0.003
+etch sicn mask=PSD
+epitaxy silicon thick=0.018 boron=2e21 r111=0.75
+# stressed device, SiGe with 75 % Ge (replaces the silicon card): epitaxy sige thick=0.018 ge=0.75 boron=2e21 r111=0.75
+# stressed device, pure Ge (replaces the silicon card): epitaxy sige thick=0.018 ge=1 boron=2e21 r111=0.75
+#%% cell id=finish title="p source/drain anneal, interlayer oxide"
+diffuse time=0.0016667 temp=800
+etch sicn isotropic thick=0.03 undercut
+structure outfile=epi.str
+deposit psg thick=0.12
+etch cmp y=-0.085
+#%% cell id=release title="Dummy gate out, sheets released"
+etch poly all
+etch oxide mask=GATE
+etch sige isotropic thick=0.013 undercut
+structure outfile=release.str
+#%% cell id=gate title="Replacement metal gate"
+deposit oxide thick=0.001
+deposit hfo2 thick=0.001
+deposit tungsten thick=0.05
+etch cmp y=-0.084
+structure outfile=device.str
+quit

@@ -1,0 +1,16 @@
+# Genius tests of the n-channel FinFET (nfin), run by the Wafer Fab on the 3D process result.
+#   quantum=on   density-gradient electrons, as in the thesis (quantum potential)
+# The gate work function is fitted to the thesis's threshold voltage: the thesis does not give one.
+# The mesh is half the fin (symmetry plane at mid-fin): the criterion is half the device's current.
+
+physics mobility=Lombardi qf=1e10 quantum=on
+
+CONTACT Type=OhmicContact ID=source
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=GateContact  ID=gate WorkFunction=4.70
+CONTACT Type=OhmicContact ID=body Label=backside
+
+# tighter current balance than the default 1e-14 A
+METHOD Type=QDDM NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential elec.continuity.tol=1e-16 hole.continuity.tol=1e-16
+
+test transfer vds=0.1 vds.high=1.0 vgs.start=0 vgs.stop=1.0 vgs.step=0.05 criterion=5e-8
