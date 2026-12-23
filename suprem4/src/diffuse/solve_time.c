@@ -43,6 +43,7 @@
 extern double timed_milne(), timed_trbdf(), timed_hybrid();
 extern double start_step(), solstep(), do_oxide(), grid_dt();
 extern double do_poly();
+extern void film_exchange_step(double, double), film_exchange_done(int);
 extern int time_val();
 static double state_loss_step(float temp,double *area);
 static double rezone_loss_step(float temp);
@@ -478,6 +479,7 @@ int compute;	/*flag for computation of the split variable*/
     tsave = total;
 
     if (n_imp != 0) {
+	film_exchange_step( temp, del_df );   /* one exchange with the films for all stages (film_exchange.c) */
 	switch( timemeth ) {
 	case TRBDF  :   Kt = timed_trbdf( del_df, temp, compute );
 			Kt = (Kt > 1.0)?(DAMP * (Kt - 1.0) + 1.0): Kt;
@@ -491,6 +493,7 @@ int compute;	/*flag for computation of the split variable*/
 	case FORM   :   Kt = timed_trbdf( del_df, temp, FALSE );
 		        break;
 	}
+	film_exchange_done( Kt >= 0.0 );
     }
 
     /*if Kt is negative split in half and repeat*/

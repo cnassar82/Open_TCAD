@@ -159,6 +159,7 @@ struct bound_str {
     float cord[2];		/*location of the nodes*/
     double vmax;		/*maximum velocity*/
     double dela[2];		/*change in the area*/
+    double thick[2];		/*control area of the node / length of its interfaces*/
 } *bval;
 EXTERN int bcnum;
 

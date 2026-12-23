@@ -54,6 +54,7 @@
 #define TrnE(M1, M2) 	impur[P].seg[TRNE][M1][M2]
 
 extern double predep_gas_transport(int, int, int, double);
+extern void dopant_interface(int, int, struct bound_str *, double, double);
 
 /*solid solubility data*/
 static double Psolid[2][100];
@@ -264,67 +265,17 @@ struct call_str *cs;
 Pboundary( bval )
 struct bound_str *bval;
 {
-    double f;
-    double h,m;
-    int sol;		/*the solution location of antimony*/
-    int row0 = bval->loc[0][0];
-    int row1 = bval->loc[1][1];
-    int cp0  = bval->loc[0][1];
-    int cp1  = bval->loc[1][0];
     int mat0 = bval->mat[0];
     int mat1 = bval->mat[1];
     float temp = bval->temp;
+    double m = Seg0(mat0,mat1) * exp ( - SegE(mat0, mat1) / (kb * temp) );
+    double h = sqrt( m ) * Trn0(mat0,mat1) * exp ( - TrnE(mat0, mat1) / (kb * temp) );
 
-    sol = imptosol[P];
-
-    /*compute the moving boundary flux - if required*/
-    if ( (bval->dela[0] != 0.0) && (mat1 == SiO2) ) {
-	a[sol][sol][row0]  -= bval->dela[0];
-	a[sol][sol][cp1]   += bval->dela[0];
-	f = bval->dela[0] * bval->conc[0];
-	right_side( row0, sol, bval->rhs, f );
-	right_side( row1, sol, bval->rhs, -f );
-    }
-    if ( (bval->dela[1] != 0.0) && (mat0 == SiO2) ) {
-	a[sol][sol][row1]  -= bval->dela[1];
-	a[sol][sol][cp0]   += bval->dela[1];
-	f = bval->dela[1] * bval->conc[1];
-	right_side( row1, sol, bval->rhs, f );
-	right_side( row0, sol, bval->rhs, -f );
-    }
-
-    /*calculate the transport terms*/
-    m = Seg0(mat0,mat1) * exp ( - SegE(mat0, mat1) / (kb * temp) );
-    h = sqrt( m ) * Trn0(mat0,mat1) * exp ( - TrnE(mat0, mat1) / (kb * temp) );
-    h = predep_gas_transport( P, mat0, mat1, h );   /* fixed surface during a predeposition */
     /* a pair of materials with no segregation data (Seg.0 = 0, e.g. TiSi2 against the
-     * gas) has no transport across it; the terms below divide by m (2026-11-29) */
-    if ( !(m > 0.0) || !(h > 0.0) ) return(0);
-
-    /*material 1 side derivative of segregation terms*/
-    f = h * bval->cpl;
-    left_side(row0, sol, f);
-    a[sol][sol][cp1] -= f;
-
-    /*material 2 side derivative of segregation terms*/
-    f = h * bval->cpl / m;
-    left_side(row1, sol, f);
-    a[sol][sol][cp0] -= f;
-
-    /*right hand side of segregation terms*/
-    f = bval->cpl * h * ( bval->conc[0] - bval->conc[1] / m );
-    right_side(row0, sol, bval->rhs, -f);
-    right_side(row1, sol, bval->rhs, f);
-
-    /*if either side is gas, disallow any update*/
-    if ( mat0 == GAS ) {
-	clear_row(row0, sol);
-	left_side (row0, sol, 1.0);
-    }
-    if ( mat1 == GAS ) {
-	clear_row(row1, sol);
-	left_side (row1, sol, 1.0);
-    }
+     * gas) has no transport across it; the flux divides by m (2026-11-29) */
+    if ( !(m > 0.0) ) return(0);
+    h = predep_gas_transport( P, mat0, mat1, h );   /* fixed surface during a predeposition */
+    dopant_interface( P, imptosol[P], bval, m, h );
 }
 
 

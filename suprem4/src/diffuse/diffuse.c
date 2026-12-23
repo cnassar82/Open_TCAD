@@ -404,7 +404,9 @@ int diffuse( char *par, struct par_str *param )
     }
 
     if (!cont) {
+	extern void film_exchange_reset(void);
 	total = 0.0;
+	film_exchange_reset();   /* dopant exchange with films (film_exchange.c) */
 
 	/*compute temperature dependent material stuff*/
 	comp_mat( temp );

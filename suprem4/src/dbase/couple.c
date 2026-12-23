@@ -91,6 +91,20 @@ double *area;
 	    }
 	}
     }
+
+    /* thickness of each node's cell behind its interfaces (diffuse/film_exchange.c) */
+    if (bcnum > 0) {
+	double *len = salloc(double, nn);
+	for(i = 0; i < nn; i++) len[i] = 0.0;
+	for(i = 0; i < bcnum; i++)
+	    for(j = 0; j < 2; j++) len[bval[i].nx[j]] += bval[i].cpl;
+	for(i = 0; i < bcnum; i++)
+	    for(j = 0; j < 2; j++) {
+		n1 = bval[i].nx[j];
+		bval[i].thick[j] = (len[n1] > 0.0) ? area[n1] / len[n1] : 0.0;
+	    }
+	free(len);
+    }
 }
 
 

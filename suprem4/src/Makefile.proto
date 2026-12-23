@@ -151,7 +151,7 @@ DIFFUSESRCS = diffuse/Antimony.c diffuse/Arsenic.c diffuse/Beryllium.c \
 	diffuse/Selenium.c diffuse/Silicon.c diffuse/Tin.c \
 	diffuse/Trap.c diffuse/Vacancy.c diffuse/Zinc.c \
 	diffuse/active.c diffuse/sper.c diffuse/block_set.c diffuse/defect.c \
-	diffuse/diff_init.c diffuse/diffuse.c diffuse/movie.c \
+	diffuse/diff_init.c diffuse/diffuse.c diffuse/film_exchange.c diffuse/movie.c \
 	diffuse/moving.c diffuse/norm.c diffuse/poly.c \
 	diffuse/predep.c diffuse/prepare.c diffuse/setup.c \
 	diffuse/solve.c diffuse/solve_time.c diffuse/species.c \
@@ -163,7 +163,7 @@ DIFFUSEOBJS = diffuse/Antimony.o diffuse/Arsenic.o diffuse/Beryllium.o \
 	diffuse/Selenium.o diffuse/Silicon.o diffuse/Tin.o \
 	diffuse/Trap.o diffuse/Vacancy.o diffuse/Zinc.o \
 	diffuse/active.o diffuse/sper.o diffuse/block_set.o diffuse/defect.o \
-	diffuse/diff_init.o diffuse/diffuse.o diffuse/movie.o \
+	diffuse/diff_init.o diffuse/diffuse.o diffuse/film_exchange.o diffuse/movie.o \
 	diffuse/moving.o diffuse/norm.o diffuse/poly.o \
 	diffuse/predep.o diffuse/prepare.o diffuse/setup.o \
 	diffuse/solve.o diffuse/solve_time.o diffuse/species.o \

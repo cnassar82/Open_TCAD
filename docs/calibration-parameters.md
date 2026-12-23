@@ -188,6 +188,7 @@ With $m < 1$, a growing oxide draws boron out of the silicon and leaves the surf
 
 - Only a trace of water (about 20 ppm) moves a dry oxidation to the wet values [5], so the wet row suits most furnaces.
 - The set matches that row at 1100 °C, where the wells are driven. At lower temperatures it depletes the surface more than Fair and Tsai's data suggest.
+- An oxide that does not grow takes little boron, whatever $m$ is, because boron hardly moves in it: 0.2 nm in 30 min at 900 °C. SUPREM-IV follows that depth until the dopant has crossed the mesh cell at the interface, so the loss no longer depends on the height of the oxide's rows. For a BF₂ extension (1e14 cm⁻², 10 keV through 7.5 nm oxide, 30 min at 900 °C) it is 6 to 7 %, and 5 % when resolved exactly. With $m$ = 0.16 the exact loss is about 3 %, and with 0.51 there is none.
 
 ## Boron Transport Across the Oxide Interface: `Trn`
 
@@ -202,16 +203,16 @@ $$
 F = \frac{h}{\sqrt{m}}\left(C_{Si} - m\, C_{SiO_2}\right), \qquad h = T_{rn,0}\, e^{-T_{rn,E}/kT}
 $$
 
-and it stops when $C_{Si} = m\,C_{SiO_2}$. In time $t$ the interface can exchange the boron held in about $\sqrt{m}\,h\,t$ of oxide. With `1e-8` that is 0.3 nm in a 5 s RTA at 1050 °C, and about 60 nm in 30 min at 900 °C. Furnace steps therefore still reach equilibrium, and a short RTA does not.
+and it stops when $C_{Si} = m\,C_{SiO_2}$. In time $t$ the interface can exchange the boron held in about $\sqrt{m}\,h\,t$ of oxide. With `1e-8` that is 0.3 nm in a 5 s RTA at 1050 °C, and about 60 nm in 30 min at 900 °C. Boron's slow diffusion in the oxide limits the exchange further (see [`Seg`](#boron-segregation-at-the-oxide-seg)): equilibrium holds at the interface, not through the whole oxide.
 
 | | Set value | Hard limit | Realistic range |
 |---|---|---|---|
 | `Trn.0` | 1 × 10⁻⁸ cm/s | ≥ 0 (0 = blocked) | 1 × 10⁻⁸† to 1.7 × 10⁻⁷ cm/s |
 | `Trn.E` | 0 eV | ≥ 0 | 0 in published sets; a real interface jump is thermally activated |
 
-**Raising it** returns more implanted boron from the screen oxide to the silicon during the RTA. In this process that spreads the P-LDD under the gate and increases the PMOS $\Delta L$.
+**Raising it** returns more implanted boron from the screen oxide to the silicon during the RTA. In this process that spreads the P-LDD under the gate and increases the PMOS $\Delta L$. Since 2026-12-23 the oxide's own diffusion limits this: in a 1D test of the P-LDD, transport 17 times faster changed the boron left in the silicon by less than 1 %.
 
-- Below about 1 × 10⁻⁹ cm/s, even a 30 min furnace step at 900 °C no longer reaches equilibrium across an 8 nm oxide.
+- Below about 1 × 10⁻¹⁰ cm/s, even a 30 min furnace step at 900 °C no longer reaches equilibrium at the interface.
 - The published default is 1.66 × 10⁻⁷ cm/s (0.1 µm/min in TSUPREM-4).
 
 !!! warning "This value depends on the oxide mesh"
