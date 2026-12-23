@@ -159,6 +159,7 @@ Use `deposit oxide` here, not an oxidizing `diffuse`: oxidation does not work in
 | `h_field` | 0.0015–0.0025 µm | largest spacing within `field_depth` |
 | `field_depth` | the height of the fin or stack | must reach the lowest sheet |
 | `half_z` | `true` | half the nodes. Needs a symmetric device and `maskgrid symmetric=` |
+| `depth` | 0.12 µm | silicon kept, counted down **from the top of the silicon**. Include a raised source/drain and the whole stack, or the substrate contact touches the drain |
 | `top_cap` | 0.008 µm | cuts off the gate metal that high above the silicon |
 
 If the mesher reports that the structure *is not mirror symmetric*, look for a tilted implant from one side only or a missing `symmetric=`. For channels this thin, also set `quantum=on` (n-channel) or `quantum=holes` (p-channel) on the [`physics` card](device-simulation.md#physical-models).
@@ -179,6 +180,7 @@ Genius memory grows with the node count. Before raising `fab_slots_3d` above 1, 
 - **One side of the device is doped less:** a tilted implant was shadowed by the resist. Implant from both sides (`rotation=0` and `rotation=180`).
 - **The source/drain does not touch a sheet or fin:** look at the structure right after the recess for a film left on the end faces.
 - **A material is still there:** the log says `buried … is kept` when `etch … all` could not reach it from above.
+- **A large drain current the gate does not change:** compare `I(source)` with `I(body)` in the result file. If the drain current goes to the body, increase `depth`.
 - **The current is too low:** check the doping under the spacers. Without an anneal after the epitaxy there may be nothing there.
 - **The swing is poor:** check the doping just below the fin or the lowest sheet, where the gate has least control.
 

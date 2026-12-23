@@ -62,7 +62,7 @@ REMOVABLE = ("oxide", "nitride", "photoresist", "titanium", "oxynitride")
 
 @dataclass
 class DeviceSpec:
-    depth: float = 2.5               # silicon kept below the highest active Si surface (um)
+    depth: float = 2.5               # silicon kept below the highest active Si surface (um): include raised S/D
     crop_x: tuple | None = None      # (x0, x1) window crop (um); None = whole window
     crop_z: tuple | None = None
     h_surface: float = 0.001         # y spacing at the active Si surface and gate oxide (um)
@@ -543,6 +543,7 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
     dev = DeviceMesh(xe, ye, ze, material, donor, acceptor, notes=notes, yn=yn, electrodes=electrodes,
                      stress=stress, channel=state.get("run", {}).get("channel") if stress else None)
     _contacts(dev, {k: v for k, v in contacts_cols.items() if k not in electrodes}, spec, owner_cols)
+    _check_body(dev, state, spec)
     return dev
 
 
@@ -754,6 +755,23 @@ def _contacts(dev: DeviceMesh, contacts_cols, spec, owner_cols=None):
 
 
 # ------------------------------------------------------------------------ write
+def _check_body(dev, state, spec):
+    """Note a mesh that ends inside a source/drain: the body contact would short that junction to the substrate."""
+    faces = dev.contacts.get(spec.body, [])
+    if not faces or "silicon" not in dev.donor:
+        return
+    i, k = np.array([(f[0] + a, f[2] + b) for f in faces for a in (0, 1) for b in (0, 1)]).T
+    net = np.abs(dev.donor["silicon"][i, -1, k] - dev.acceptor["silicon"][i, -1, k]).max()
+    low = np.asarray(state["start"][1:]) - 1          # the lowest cell of every column of the wafer
+    f = state["fields"]
+    wafer = np.abs(sum(np.asarray(f[s])[low] for s in DONORS if s in f)
+                   - sum(np.asarray(f[s])[low] for s in ACCEPTORS if s in f))
+    if net > 1e19 and net > 10 * np.max(wafer):
+        dev.notes.append(f"WARNING contact {spec.body}: the mesh ends in heavily doped silicon ({net:.1e} cm^-3), such as a "
+                         "source/drain, which shorts it to the substrate contact; increase the mesh depth (it counts "
+                         "from the top of the active silicon)")
+
+
 def write_tif3d(dev: DeviceMesh, path, elements="prism"):
     """TIF3D V1.1, coordinates in um, y down. elements: "prism" (two PRISM6 per box) or
     "kuhn" (six TET4 per box sharing the box diagonal 0-7: on a box grid the tets share
@@ -912,7 +930,7 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
                   "METHOD Type=QDDM NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "
                   "elec.continuity.tol=1e-14 hole.continuity.tol=1e-14"]
         model = next(line for line in lines if line.startswith("MODEL Region=silicon"))
-        for share in (0.03, 0.2):
+        for share in (0.03, 0.07, 0.12, 0.2, 0.35, 0.5, 0.7, 0.85):      # as QUANTUM_STAGES
             lines += [f"{model} QNFactor={share} QPFactor={share}", "SOLVE Type=EQUILIBRIUM"]
         lines.append(model)
     lines += ["", f"METHOD Type={'QDDM' if quantum else 'DDML1'} NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential "

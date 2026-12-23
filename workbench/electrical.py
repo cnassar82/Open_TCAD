@@ -32,7 +32,8 @@ def number_list(text, label, limit):
     return levels
 
 
-QUANTUM_STAGES = (0.03, 0.2)       # shares of the density-gradient term solved before the whole of it
+# shares of the density-gradient term solved before the whole of it (0.03 and 0.2 alone diverged on nanosheets)
+QUANTUM_STAGES = (0.03, 0.07, 0.12, 0.2, 0.35, 0.5, 0.7, 0.85)
 
 
 def quantum_start(deck: str) -> str:

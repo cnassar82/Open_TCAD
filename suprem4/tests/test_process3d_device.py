@@ -469,3 +469,15 @@ def test_half_z_ignores_rounding_dust():
                 dv.build(state, lay, spec, log=lambda *a: None)
         else:
             dv.build(state, lay, spec, log=lambda *a: None)
+
+
+def test_mesh_ending_in_a_raised_drain_is_reported():
+    """A raised 2e20 region beside a 2e18 substrate: a depth that stops inside it warns, a deeper one does not."""
+    p, n = {"boron": 2e18, "phosphorus": 0.0}, {"boron": 0.0, "phosphorus": 2e20}
+    cols = [[("silicon", 2.0, p), ("silicon", 0.1, n), ("oxide", 0.01, {})],
+            [("silicon", 2.0, p), ("silicon", 0.0, n), ("oxide", 0.11, {})]]
+    state, lay = _state_from_columns(cols)
+    for depth, warned in ((0.05, True), (0.4, False)):
+        dev = dv.build(state, lay, dv.DeviceSpec(depth=depth, h_bulk=0.05, follow=False), log=lambda *a: None)
+        assert dev.contacts["body"]
+        assert any("mesh ends in heavily doped" in x for x in dev.notes) is warned, (depth, dev.notes)
