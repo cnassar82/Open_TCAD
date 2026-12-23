@@ -29,7 +29,7 @@
 #include "check.h"
 #include "global.h"
 
-static void stop_on_input_error(const char *what);
+void stop_on_input_error(const char *what);
 
 /************************************************************************
  *									*
@@ -103,8 +103,10 @@ int reperr;	/*report errors in the file open?*/
 	sfree(oldbuf);
 
     }
-    else if ( reperr )
+    else if ( reperr ) {
 	fprintf(stderr, "Could not find file %s to open\n", file);
+	stop_on_input_error("a source file could not be opened (see the message above)");
+    }
 
     /*clean up the output buffer*/
     if (redirect != NULL) {
@@ -295,7 +297,7 @@ int back;	/*the flag for background of the command*/
 	fflush(stdout);
 	fflush(stderr);
 	if ((pid = vfork()) == 0) {
-	    if (execl(sh, sh, "-c", str, 0) == -1)
+	    if (execl(sh, sh, "-c", str, (char *)0) == -1)
 		printf("error number %d\n", 127);
 	    _exit(127);
 	}
@@ -318,7 +320,7 @@ int back;	/*the flag for background of the command*/
  * SUPREM rejects: it used to skip the card and go on, so a typo or an inline "# comment" on an
  * implant line silently removed a process step from an otherwise "completed" run (2026-12-12).
  * An interactive session still reports the error and waits for the next command. */
-static void stop_on_input_error(const char *what)
+void stop_on_input_error(const char *what)
 {
     if (isatty(fileno(stdin)))
 	return;
@@ -366,7 +368,18 @@ int no_exec;
 
     /*if not in no exec mode, do the work*/
     if (! no_exec) {
-	command[index].func( par, cards[command[index].param] );
+	/* these return a negative status when the step was not done: an implant without range data,
+	 * a structure file that could not be read or written, an etch or deposit that was refused */
+	static const char *steps[] = { "implant", "structure", "etch", "deposit", "initialize", "diffuse", "regrid" };
+	int ier = command[index].func( par, cards[command[index].param] ), i;
+
+	for (i = 0; i < (int)(sizeof(steps)/sizeof(steps[0])); i++)
+	    if (ier < 0 && !strcmp( command[index].name, steps[i])) {
+		char what[240];
+		snprintf(what, sizeof(what), "this %s command failed (see the message above): %s %.120s",
+			 command[index].name, command[index].name, par ? par : "");
+		stop_on_input_error(what);
+	    }
     }
     return;
 

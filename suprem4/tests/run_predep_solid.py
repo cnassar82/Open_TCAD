@@ -10,7 +10,6 @@
   skipped the starting oxide, so nothing grew.
 """
 import argparse
-import os
 from pathlib import Path
 import re
 import subprocess

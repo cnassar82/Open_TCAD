@@ -25,4 +25,4 @@ extern int depth;
 extern int cardnum;
 extern char depthstr[20];
 
-extern struct par_str *cards[NUMPAR];
+extern struct par_str *cards[NUMPAR+1];

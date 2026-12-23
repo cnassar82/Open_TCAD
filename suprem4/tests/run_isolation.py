@@ -28,8 +28,7 @@ CHECKPOINTS["sti_rounded"] = CHECKPOINTS["sti"]
 
 
 def source_deck(name):
-    folder = "sti" if name == "sti_rounded" else name
-    return ROOT.parent / "decks" / folder / (name + ".in")
+    return ROOT / "tests/fixtures" / (name + ".in")
 
 
 def trench_polygon(text):

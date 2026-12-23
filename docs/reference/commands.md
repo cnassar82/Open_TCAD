@@ -438,7 +438,7 @@ Deposit a conformal or planar material layer onto the top surface of the structu
 | `concentration` | `float` | `1.0e10` | concentration of doping |
 | `thick` | `float` | `-999.0` | thickness of the new layer |
 | `divisions` | `integer` | `1` | number of grid lines in this material |
-| `space` | `float` | — | space between grid on outer edge of new material |
+| `space` | `float` | — | the minimum spacing between points on the new surface line |
 | `square` | `boolean` | — | square up the sides?? |
 | `temperature` | `float` | `0.0` | temperature of deposition |
 | `pressure` | `float` | `0.0` | pressure of deposition |
@@ -540,7 +540,7 @@ Remove material isotropically, directionally, by polygon, CMP, or all of a mater
 | `dry` _(in `type_etch`)_ | `boolean` | — | straight down form the top |
 | `isotropic` _(in `type_etch`)_ `NEW` | `boolean` | — | isotropic (wet) etch from the exposed surface |
 | `cmp` _(in `type_etch`)_ `NEW` | `boolean` | — | planarize: remove every material above a plane |
-| `physical` _(in `type_etch`)_ | `boolean` | — | give a rate constant and time |
+| `physical` _(in `type_etch`)_ | `boolean` | — | not available: use dry or isotropic with thick |
 | `r.silicon` _(in `type_etch.physical`)_ | `float` | `0.0` | etch rate for silicon |
 | `r.oxide` _(in `type_etch.physical`)_ | `float` | `0.0` | etch rate for oxide |
 | `r.oxynitride` _(in `type_etch.physical`)_ | `float` | `0.0` | etch rate for oxynitride |

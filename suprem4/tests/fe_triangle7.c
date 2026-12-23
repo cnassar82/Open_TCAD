@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "triangle7.h"
+#include "suprem_options.h"
 int noderiv=0;
 /* The historical default modifies obtuse geometry. The patch test must
  * work with this value too; it must not need a model-card workaround. */
@@ -55,8 +56,8 @@ int main(void){
   for(i=0;i<7;i++) {
    double s=reference[i][0],t=reference[i][1],l0=1-s-t;
    double dx=9*t*(l0-s),projected=-1.8*(s-l0);
-   assert(fabs(eps[i][0]-(getenv("SUPREM4_FE_BBAR_P1")?.5*(dx+projected):dx))<1e-13);
-   assert(fabs(eps[i][1]-(getenv("SUPREM4_FE_BBAR_P1")?.5*(projected-dx):0))<1e-13);
+   assert(fabs(eps[i][0]-(suprem_option("SUPREM4_FE_BBAR_P1")?.5*(dx+projected):dx))<1e-13);
+   assert(fabs(eps[i][1]-(suprem_option("SUPREM4_FE_BBAR_P1")?.5*(projected-dx):0))<1e-13);
    assert(fabs(eps[i][2]-9*s*(l0-t))<1e-13);
    assert(fabs(elastic_eps[i][0]-dx)<1e-13);
    assert(fabs(elastic_eps[i][1])<1e-13);

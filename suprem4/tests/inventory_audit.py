@@ -9,7 +9,28 @@ from math import fsum, isfinite
 from pathlib import Path
 
 
-def inventories(path, species=(3, 5)):
+def control_volumes(a, b, c):
+    """SUPREM's area of a triangle for each vertex (dbase/geometry.c): Voronoi, or mixed when obtuse."""
+    p = (a, b, c)
+    area = ((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2
+    dots = []
+    for i in range(3):
+        q, r = p[(i+1) % 3], p[(i+2) % 3]
+        dots.append((q[0]-p[i][0])*(r[0]-p[i][0])+(q[1]-p[i][1])*(r[1]-p[i][1]))
+    if min(dots) < 0:
+        return [area/2 if d < 0 else area/4 for d in dots]
+    out = [0.0, 0.0, 0.0]
+    for i in range(3):
+        j, k = (i+1) % 3, (i+2) % 3
+        piece = dots[i]/(2*area)*((p[j][0]-p[k][0])**2+(p[j][1]-p[k][1])**2)/8
+        out[j] += piece
+        out[k] += piece
+    return out
+
+
+def inventories(path, species=(3, 5), box=False):
+    """box: weight the nodes with SUPREM's control volumes, the measure its solver and
+    the geometry core conserve, instead of a third of each triangle."""
     coordinates, regions, nodes, triangles = {}, {}, {}, []
     streams = []
     for line in Path(path).read_text().splitlines():
@@ -33,12 +54,13 @@ def inventories(path, species=(3, 5)):
         if not isfinite(area) or area <= 0:
             raise ValueError('invalid triangle area in inventory audit')
         material = regions[region]
-        for v in vertices:
+        weights = control_volumes(a, b, c) if box else [area/3]*3
+        for v, weight in zip(vertices, weights):
             for imp in species:
                 value = nodes[v, material][imp]
                 if not isfinite(value) or value < 0:
                     raise ValueError('invalid chemical concentration')
-                terms[material, imp].append(area/3*value)
+                terms[material, imp].append(weight*value)
     if not terms:
         raise ValueError('no inventory records')
     return {key: fsum(values) for key, values in terms.items()}

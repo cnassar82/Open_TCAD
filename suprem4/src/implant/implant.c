@@ -312,8 +312,11 @@ int implant( char * par, struct par_str *param )
 	    if (want > 0 && got < 0.1 * want)
 		fprintf(stderr, "ERROR: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface): no exposed surface?\n",
 			got / want, got, want);
-	    else if (want > 0 && got < 0.7 * want)
-		fprintf(stderr, "WARNING: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface; thick masking oxide/field regions may under-sample shallow peaks)\n",
+	    /* the profile is sampled at the nodes: elements taller than its width give a wrong dose, too
+	     * low or too high (2026-12-22: 0.4 - 1.6 for shallow implants after the automatic regrid of
+	     * a wafer with widely spaced lines; the loss was reported below 0.7 only) */
+	    else if (want > 0 && (got < 0.9 * want || got > 1.1 * want))
+		fprintf(stderr, "WARNING: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface): some elements are taller than this profile. Harmless in a thick mask or field oxide; for silicon put `regrid hmax=0.05 hmin=0.002` before the implant\n",
 			got / want, got, want);
 	}
     }

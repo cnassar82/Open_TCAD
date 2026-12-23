@@ -50,7 +50,7 @@ PARAMETERS
     cmp                boolean  [type_etch] [NEW]
         planarize: remove every material above a plane
     physical           boolean  [type_etch]
-        give a rate constant and time
+        not available: use dry or isotropic with thick
     r.silicon          float    (default=0.0) [type_etch.physical]
         etch rate for silicon
     r.oxide            float    (default=0.0) [type_etch.physical]

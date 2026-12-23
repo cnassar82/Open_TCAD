@@ -1355,35 +1355,19 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
         };
         struct Head { Point p; double r; };
         std::vector<Head> heads;   // column tops (on the film surface), for splitting the top outline
-        std::map<int, std::vector<int>> level_pts;   // accepted points of each layer
         // Oxide-like films (the viscous-flow materials) keep every angle above the update's
         // flow_min_angle (15 deg): columns at most 3 layer steps apart (>= 18 deg), the extra
         // columns rising from feet inserted into the surface edges; other films follow the
         // substrate's spacing.
         const bool flow_film = material == SIO2 || material == SINI || material == OXNI;
         const double max_col = flow_film ? 3.0 * step : 1e300;
+        struct Column { Point p; double nx, ny, cs; int reach; };   // reach: its highest layer
+        std::vector<Column> columns;
         auto column = [&](const Point &p, double nx, double ny, double cs) {
             const double probe = 0.25 * std::min(step, cs);
             if (!inside(Point{p.x + probe * nx, p.y + probe * ny})) { nx = -nx; ny = -ny; }
             if (!inside(Point{p.x + probe * nx, p.y + probe * ny})) return;
-            // lateral size graded with the height d above the surface (1 + 0.5 d / cs: a film
-            // coarsens away from a fine surface), capped for oxide-like films; a column's point
-            // is dropped where an accepted point is within 0.7 of that size
-            auto size_at = [&](double d) { return std::min(max_col, cs + 0.5 * d); };
-            for (int lev = 1; lev < L; ++lev) {
-                const double d = lev * step, h = std::min(step, cs), hl = std::max(h, std::min(size_at(d), d));
-                const Point q{p.x + d * nx, p.y + d * ny};
-                // any layer: the column's own size; the same layer: the graded lateral size
-                if (!inside(q) || outline_dist(q) < 0.3 * h || too_close(q, 0.7 * h)) continue;
-                auto &row = level_pts[lev];
-                bool near_row = false;
-                for (int qi : row) if (std::hypot(interior[qi].x - q.x, interior[qi].y - q.y) < 0.7 * hl) { near_row = true; break; }
-                if (near_row) continue;
-                row.push_back((int)interior.size());
-                acc[{(int64_t)std::floor(q.x / ac), (int64_t)std::floor(q.y / ac)}].push_back((int)interior.size());
-                interior.push_back(q);
-            }
-            heads.push_back({Point{p.x + thick_um * nx, p.y + thick_um * ny}, 0.7 * std::max(std::min(step, cs), size_at(thick_um))});
+            columns.push_back({p, nx, ny, cs, 0});
         };
         for (Shape &sh : shapes)
             for (auto &loop : sh.loops) {
@@ -1426,6 +1410,49 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
                 }
                 loop = std::move(with_feet);
             }
+        // Over a fine surface the film coarsens with the height d (cs + 0.5 d), until its columns are
+        // one layer apart.  Two rules keep the layers whole (2026-12-22):
+        //  - whole columns end, thinned from the top down: a column missing in one layer is missing
+        //    in every layer above it and in the top outline;
+        //  - columns never get further apart than a layer is thick: above the end of a column the
+        //    Delaunay triangles fan out over half a column spacing, across every layer in reach.
+        // Dropping points layer by layer up to any width broke both; a 2e16 implant into 0.5 um of
+        // flat poly then kept 55-70 % of its dose, whatever `divisions` was.
+        {
+            auto at = [&](const Column &c, double d) { return Point{c.p.x + d * c.nx, c.p.y + d * c.ny}; };
+            std::vector<int> standing;
+            for (int k = 0; k < (int)columns.size(); ++k)   // the reflecting sides carry every layer
+                if (std::fabs(columns[k].p.x - xmin) < 1e-5 || std::fabs(columns[k].p.x - xmax) < 1e-5) { columns[k].reach = L; standing.push_back(k); }
+            for (int lev = L; lev >= 1; --lev) {
+                const double d = lev * step;
+                std::vector<Point> row;   // the standing columns' points of this layer
+                for (int k : standing) row.push_back(at(columns[k], d));
+                for (int k = 0; k < (int)columns.size(); ++k) {
+                    Column &c = columns[k];
+                    if (c.reach) continue;
+                    const double clear = 0.7 * std::max(std::min(step, c.cs), std::min({step, c.cs + 0.5 * d, d}));
+                    const Point q = at(c, d);
+                    bool near_row = false;
+                    for (const Point &o : row)
+                        if (std::fabs(o.x - q.x) < clear && std::hypot(o.x - q.x, o.y - q.y) < clear) { near_row = true; break; }
+                    if (near_row) continue;
+                    c.reach = lev;
+                    standing.push_back(k);
+                    row.push_back(q);
+                }
+            }
+            for (const Column &c : columns) {
+                const double h = std::min(step, c.cs);
+                for (int lev = 1; lev <= std::min(c.reach, L - 1); ++lev) {
+                    const Point q = at(c, lev * step);
+                    // any layer: the column's own size (converging normals at concave corners)
+                    if (!inside(q) || outline_dist(q) < 0.3 * h || too_close(q, 0.7 * h)) continue;
+                    acc[{(int64_t)std::floor(q.x / ac), (int64_t)std::floor(q.y / ac)}].push_back((int)interior.size());
+                    interior.push_back(q);
+                }
+                if (c.reach == L) heads.push_back({at(c, thick_um), 0.7 * h});
+            }
+        }
         // the top outline (the film's new surface: outline edges between new points) takes a vertex
         // at the foot of every column head that lies on it
         for (Shape &sh : shapes)

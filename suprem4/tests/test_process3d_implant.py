@@ -95,7 +95,11 @@ print.1d x.val=0.5
 quit
 """
     (work / "in").write_text(deck)
-    out = subprocess.run([exe, "in"], cwd=work, capture_output=True, text=True).stdout
+    sys.path.insert(0, str(ROOT / "suprem4" / "tests"))
+    from suprem_env import suprem_env   # a raw build executable needs its data files
+    run = subprocess.run([exe, "in"], cwd=work, env=suprem_env(Path(exe)), capture_output=True, text=True)
+    assert run.returncode == 0, f"SUPREM-IV exit code {run.returncode}: {run.stderr[-500:]}"
+    out = run.stdout
     ref = np.array(sorted({(float(w[0]), float(w[1]) - 1e10) for w in (l.split() for l in out.splitlines())
                            if len(w) == 3 and w[2] == "silicon"}))
     s = Stack(np.linspace(0, 1, 6), np.linspace(0, 0.2, 3), 2.0)

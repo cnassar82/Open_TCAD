@@ -26,8 +26,7 @@
 #include "global.h"
 #include "constant.h"
 #include "geom.h"
-#include "material.h"
-#include "impurity.h"
+#include "conservative_transfer.h"	/* material.h and impurity.h too */
 #include "regrid.h"
 #include "refine.h"
 #include "poly.h"
@@ -236,6 +235,44 @@ unresolved:
     free(queue.entry);
     fprintf(stderr,"ERROR: requested deposition spacing cannot be represented without invalid elements\n");
     return -1;
+}
+
+/* A film on the same material shares the old surface nodes (one node per point and
+ * material), whose volume grows by the film's share.  Keeping their concentration there
+ * created dopant: undoped oxide on a 5 nm oxide implanted with 1e15 boron tripled the
+ * oxide's boron, and the geometry core then restored that inflated inventory by raising
+ * the concentrations (2026-12-22).  Each shared node keeps its own dose plus the film's:
+ * c = (c Vold + cfilm Vfilm) / (Vold + Vfilm), the active part in proportion.
+ * Species a deposit does not dope are absent from the film (cfilm = 0); point defects
+ * and ambients keep their values. */
+static void deposit_share_dose(int region,int doped,double conc)
+{
+    int t,i,j,k,n,mater=mat_reg(region);
+    double *vold=salloc(double,nn+1),*vfilm=salloc(double,nn+1);
+    for(i=0;i<nn;i++)vold[i]=vfilm[i]=0;
+    for(t=0;t<ne;t++) {
+        if(tri[t]==NULL || mat_reg(tri[t]->regnum)!=mater)continue;
+        for(k=0;k<nvrt;k++) {
+            n=tri[t]->nd[k];
+            if(tri[t]->regnum==region)vfilm[n]+=tri[t]->earea[k];
+            else vold[n]+=tri[t]->earea[k];
+        }
+    }
+    for(n=0;n<nn;n++) {
+        if(!(vold[n]>0 && vfilm[n]>0))continue;
+        for(j=0;j<n_imp;j++) {
+            int imp=soltoimp[j];
+            double c=nd[n]->sol[j],film,shared;
+            if(imp==V || imp==I || !conserved_density(imp,mater))continue;
+            film=imp==doped?conc:0.0;
+            shared=(c*vold[n]+film*vfilm[n])/(vold[n]+vfilm[n]);
+            if(c>0)
+                for(i=0;i<n_imp;i++)
+                    if(conserved_parent(soltoimp[i])==imp)nd[n]->sol[i]*=shared/c;
+            nd[n]->sol[j]=shared;
+        }
+    }
+    free(vold);free(vfilm);
 }
 
 /************************************************************************
@@ -522,7 +559,7 @@ film_built:
 	}
     }
     if (old_pts) { free(old_pts); old_pts = NULL; old_pts_n = 0; }
-
+    deposit_share_dose( r, imp, conc );
 
     /*make sure things are okey-dokey*/
     mtest1( "after deposit" );

@@ -779,6 +779,7 @@ double grid_dt()
     int ix, iy, i, in;
     int reg1,reg2;
     double vel, maxVel, spacing;
+    float rough_perp();
 
     /*
      * Figure the fastest moving point
@@ -827,9 +828,9 @@ double grid_dt()
         /* Look at polyinterface nodes */
         for( i = 0; i < nn; i++)
             if (ask(nd[i],REG_BND) && (pl_interface(i,&reg1,&reg2)) >= 2) {
-                float SilToOx[2], d, rough_perp2();
+                float SilToOx[2], d;
                 assert( 0 == local_normal2( i, reg2, SilToOx));
-                d = rough_perp( i, reg2, SilToOx);
+                d = rough_perp( nd[ i]->pt, reg2, SilToOx);
                 if( d > spacing)
                         spacing = d;
             }

@@ -433,7 +433,11 @@ int ig2_write (name, lflip, scale)
     fprintf( lu, "\n" );
 
     process_surface_write(lu,scal[0],scal[1]);
-    /* Bye now. */
-    fclose (lu);
+    /* a full disk shows only here: the file would be cut short */
+    i = ferror(lu);
+    if (fclose(lu) || i) {
+	fprintf(stderr, "ig2_write: could not write all of %s (disk full?)\n", name);
+	return(-1);
+    }
     return(0);
 }

@@ -97,7 +97,7 @@ Offline replay: `core_etch IN.str CUTTER` (cutter dumped with SUPREM4_ETCH_DUMP)
 
 Bugs found on the way: restoring the inventory after an etch put the removed oxide's P back
 into the rest (5.5x); the spacer oxide DEPOSIT adds 1.27e14 P to the oxide (3.4e12 ->
-1.30e14) - open.  Local repair's contact/flat closing rebuilds globally per operation (same
+1.30e14) - fixed 2026-12-22 (`deposit_share_dose`, test `run_deposit_dose.py`).  Local repair's contact/flat closing rebuilds globally per operation (same
 pattern as the old weld) - open; the polygon etch avoids most of it.
 
 ## Slow S/D activation anneal (SubCmos, after `source_drain`)

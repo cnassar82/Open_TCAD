@@ -28,15 +28,15 @@ dev_lmts(dxmin, dxmax, dymin, dymax)
 float *dxmin, *dxmax, *dymin, *dymax;
 {
     register float *val;
-    register struct pt_str **p;
+    register int i;
 
     /*initialize max and mins to first values**/
     *dxmin = *dxmax = pt[0]->cord[0];
     *dymin = *dymax = pt[0]->cord[1];
 
-    /*loop through all the points*/
-    for(p = pt; *p != NULL; p++) {
-	val = p[0]->cord;
+    /*loop through all the points (the list has np entries and no NULL at its end)*/
+    for(i = 0; i < np; i++) {
+	val = pt[i]->cord;
 	*dxmin = (*dxmin < *val) ? *dxmin : *val;
 	*dxmax = (*dxmax > *val) ? *dxmax : *val;
 	val++;	/*advance to y coordinate*/

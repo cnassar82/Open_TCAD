@@ -277,7 +277,7 @@ FEfdiff( ia, aoff, a, il, loff, l, rhs, solo, deln, delo, derr)
 	if (odl == 0) {
 	    odl = dl;
 	    dl  = dl;
-	    VECTOR delo[ k] = FEnd[ i]->sol[ j] - solo[ k];
+	    VECTOR2 delo[ k] = FEnd[ i]->sol[ j] - solo[ k];
 	}
 	/*
 	 * Otherwise see how linear the answer was

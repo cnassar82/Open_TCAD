@@ -65,10 +65,28 @@ if [ -z "$SUPREM_BIN" ] && [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/suprem4" ]; the
     SUPREM_BIN="$PREFIX/bin/suprem4"
 fi
 SUPREM_BIN="${SUPREM_BIN:-$ROOT/suprem4/bin/suprem4}"
+MESH_OUT="$(mktemp -d)"   # output folders of the mesh checks
+trap 'rm -rf "$MESH_OUT"' EXIT
 for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors run_damage_pisces; do
     echo "  run  suprem4/tests/$t.py"
     "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
 done
+# mesh, etch, deposit and dose checks (each a few seconds; run_large_mesh about 15 s)
+for t in run_macros run_deposit_dose run_deposition_spacing run_deposit_etch_identity run_etch_buffer_regression run_native_oxide_join run_native_oxide_end_face run_native_seed_loops run_rit_locos_strip run_structure_roundtrip run_diffusion_restart run_implant_failure run_large_mesh; do
+    echo "--- $t"
+    case $t in
+        run_deposition_spacing|run_deposit_etch_identity|run_etch_buffer_regression|run_native_seed_loops)
+            "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN" --output "$MESH_OUT/$t" ;;
+        *)  "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN" ;;
+    esac
+done
+"$PY" "$ROOT/suprem4/tests/run_fe_triangle7.py"
+# 3D process simulation (no simulator needed; about two minutes)
+if "$PY" -c 'import pytest' 2>/dev/null; then
+    PYTHONPATH="$ROOT" "$PY" -m pytest -q -p no:cacheprovider "$ROOT"/suprem4/tests/test_process3d_*.py
+else
+    echo "  skip suprem4/tests/test_process3d_*.py (pytest is not installed)"
+fi
 # test_deck_points runs SUPREM as the Wafer Fab does, through a launcher that sets the data
 # files: for a raw executable it uses the default launcher instead
 echo "  run  suprem4/tests/test_deck_points.py (run to line, restart from checkpoint)"

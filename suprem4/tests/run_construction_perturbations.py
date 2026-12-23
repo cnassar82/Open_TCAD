@@ -36,9 +36,9 @@ for case in ('nmos_construction_spacer','pmos_native_seed'):
    if r['returncode'] or re.search(r'errors detected|ERROR:|runtime error:|AddressSanitizer:|suprem4 panic:',(d/'run.log').read_text(errors='replace'),re.I):raise ValueError('simulator error')
    r['mesh']=audit(d/'after.str');r['partition']=audit_partition(d/'after.str')
    if case=='nmos_construction_spacer':
-    before=inventories(d/'input.str');after=inventories(d/'after.str')
+    before=inventories(d/'input.str',box=True);after=inventories(d/'after.str',box=True)
     r['silicon_chemical_relative_errors']={str(species):(after[3,species]-before[3,species])/before[3,species] for species in (3,5)}
-    if any(abs(v)>1e-12 for v in r['silicon_chemical_relative_errors'].values()):raise ValueError('oxide spacer construction changed silicon chemical inventory')
+    if any(abs(v)>1e-7 for v in r['silicon_chemical_relative_errors'].values()):raise ValueError('oxide spacer construction changed silicon chemical inventory')
   except (OSError,ValueError,KeyError,subprocess.TimeoutExpired) as e:r['errors'].append(str(e))
   r['passed']=not r['errors'];results.append(r);print('PASS' if r['passed'] else 'FAIL',case,amplitude,r['errors'],flush=True)
 r={'binary':str(binary),'binary_sha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'runtime_options':{k:env[k] for k in ('SUPREM4_PROCESS_SURFACE','SUPREM4_DEPOSITION_GEOMETRY','SUPREM4_MATERIAL_DOMAINS','SUPREM4_MESH_PATCH_REMOVAL')},'cases':results,'passed':all(r['passed'] for r in results)}

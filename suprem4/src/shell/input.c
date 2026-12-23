@@ -78,6 +78,8 @@ int per;
     if ( (depth == -1) && per ) {
 	/*do the macro expansions*/
 	if (expand_macro( &buffer, &buflen, macro ) == -1) {
+	    extern void stop_on_input_error(const char *);
+	    stop_on_input_error("a macro call has the wrong arguments (see the message above)");
 	    strcpy(buffer, "\n");
 	}
     }

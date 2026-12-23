@@ -168,14 +168,17 @@ void define_macro(char *str, struct macro_table ** macro)
  *	Original	Mark E. Law		Sept, 1984		*
  *									*
  ************************************************************************/
+static char *arg_expand(char *s, struct macro_table * mac);
+int undef_macro(char *name, struct macro_table ** macro);
+
 int expand_macro( char **expand_str, int *len, struct macro_table * macro )
 {
     int j;
     char *s, *t;
     char *save;
     char *buf;
-    char *body;
-    char name[80];
+    char *body, *argbody;
+    char name[256];
     int length, nl;
     struct macro_table *mac;
     int domac = TRUE;
@@ -200,16 +203,16 @@ int expand_macro( char **expand_str, int *len, struct macro_table * macro )
 	    /*find the next token for checking*/
 	    if ( *(buf+1) == '{' ) {
 		/*find the end of the bracket set*/
-		for( buf+=2, nl=0;  *buf && ( *buf != '}' ); name[nl++] = *(buf++) );
-		buf++;
+		for( buf+=2, nl=0;  *buf && ( *buf != '}' ); buf++ ) if ( nl < sizeof(name)-1 ) name[nl++] = *buf;
+		if ( *buf ) buf++;
 	    }
 	    /*macros must be alphanumeric*/
 	    else
-		for( buf++, nl=0; isalnum( *buf ) ; name[nl++] = *(buf++) );
+		for( buf++, nl=0; isalnum( *buf ) ; buf++ ) if ( nl < sizeof(name)-1 ) name[nl++] = *buf;
 	    mac = macro;
 	}
 	else  {
-	    for( nl=0; isalnum( *buf ) ; name[nl++] = *(buf++) );
+	    for( nl=0; isalnum( *buf ) ; buf++ ) if ( nl < sizeof(name)-1 ) name[nl++] = *buf;
 	    if ( domac )
 		mac = macro;
 	    else
@@ -225,10 +228,11 @@ int expand_macro( char **expand_str, int *len, struct macro_table * macro )
 	if ( mac != NULL ) {
 
 	    /*check for arguments in this pup*/
-	    if (*buf == '(' ) {
+	    argbody = NULL;
+	    if (*buf == '(' && mac->args != NULL) {
 		/*returns a pointer to the string to be put in*/
-                if (arg_expand(buf, mac) == 0) {
-		    fprintf(stderr, "argument mismatch with macro\n");
+		if ( (body = argbody = arg_expand(buf, mac)) == NULL ) {
+		    fprintf(stderr, "macro %s takes the arguments %s\n", mac->name, mac->args);
 		    return( -1 );
 		}
 		/*advance s past the end of the macro args*/
@@ -256,6 +260,7 @@ int expand_macro( char **expand_str, int *len, struct macro_table * macro )
 	    /*now copy on the save portion*/
 	    strcpy(save, s);
 	    sfree( s );
+	    if ( argbody != NULL ) sfree( argbody );
 	    buf = save;
 	}
 	while ( *buf && !isalnum( *buf ) && (*buf != '$') && (*buf != '%') ) buf++;
@@ -316,60 +321,57 @@ int undef_macro(char *name, struct macro_table ** macro)
 /************************************************************************
  *									*
  *	arg_expand(s , mac) - This routine expands the argument list	*
- *  and returns a pointer to the replacement string to be used.		*
+ *  and returns the replacement string (NULL: wrong argument list).	*
+ *  The caller frees it.						*
  *									*
  *  Original:	MEL	2/85						*
  *									*
  ************************************************************************/
-int arg_expand(char *s, struct macro_table * mac)
+static char *arg_expand(char *s, struct macro_table * mac)
 {
-    char *argvalue[20];
-    char *argnames[20];
-    char *body;
-    char *list, *args;
-    char str[256];
-    int i;
-    int cval, cnam;
     struct macro_table *m = NULL;
+    char *list, *args, *name, *value, *str, *body, *end;
     char *list_parse();
+    int len;
 
-    list = salloc(char , strlen(s) + 1);
-    strcpy(list, s);
+    /*the argument list ends at the closing parenthesis*/
+    if ( (end = strchr(s, ')')) == NULL ) return( NULL );
+    len = end - s + 1;
+    list = salloc(char , len + 1);
+    memcpy(list, s, len);
+    list[len] = '\0';
     args = salloc(char , strlen(mac->args) + 1);
     strcpy(args, mac->args);
 
-    /*now build the array of strings*/
-    for(cval=0; (argnames[cval]=list_parse(&args,FALSE)) != NULL; cval++);
-
-    for(cnam=0; (argvalue[cnam]=list_parse(&list,FALSE)) != NULL; cnam++);
-
-    /*if we don't get the same number, exit*/
-    if ( (cval != cnam) || (cval == 0) ) return 0;
-
-    /*build a sub macro table from these pups*/
-    for(i = 0; i < cval; i++) {
-	strcpy(str, argnames[i]);
-	strcat(str, " ");
-	strcat(str, argvalue[i]);
+    /*build a sub macro table of the argument names and values*/
+    for(;;) {
+	name = list_parse(&args, FALSE);
+	value = list_parse(&list, FALSE);
+	if ( name == NULL || value == NULL ) break;
+	str = salloc(char , strlen(name) + strlen(value) + 2);
+	sprintf(str, "%s %s", name, value);
 	define_macro(str, &m);
+	sfree(str);
+	sfree(name);
+	sfree(value);
     }
 
-    /*do little recursion by calling the routine which called us*/
-    body = salloc(char , i = 256);
-    strcpy(body, mac->replace);
-    strcat(body, "\n");		/*this is to get the last part of the string*/
-    (void)expand_macro(&body, &i, m);
-    body[ strlen(body)-1 ] = '\0';
+    /*as many values as names, and expand them in the body*/
+    body = NULL;
+    if ( name == NULL && value == NULL && m != NULL ) {
+	len = strlen(mac->replace) + 2;
+	body = salloc(char , len);
+	strcpy(body, mac->replace);
+	strcat(body, "\n");		/*this is to get the last part of the string*/
+	(void)expand_macro(&body, &len, m);
+	body[ strlen(body)-1 ] = '\0';
+    }
 
     /*free space*/
+    if ( name != NULL ) sfree(name);
+    if ( value != NULL ) sfree(value);
     while ( m != NULL ) (void)undef_macro( m->name, &m );
-    for(i = 0; i < cval; i++) {
-	sfree( argnames[i] );
-	sfree( argvalue[i] );
-    }
     sfree(list);
     sfree(args);
-
-    if(body) return 1;
-    return 0;
+    return( body );
 }

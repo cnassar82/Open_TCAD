@@ -21,10 +21,8 @@ A new vertex on a 2 um interface edge makes a fan of obtuse triangles (120-170 d
 """
 import argparse
 import math
-import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
 from suprem_env import suprem_env

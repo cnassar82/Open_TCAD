@@ -31,12 +31,14 @@ def main():
         parser.error("--cells must be unique")
     failed = False
     for cells in args.cells:
-        if not run_case(root, args, cells):
-            failed = True
+        for keep_grid in (True, False):
+            if not run_case(root, args, cells, keep_grid):
+                failed = True
     return int(failed)
 
 
-def run_case(root, args, cells):
+def run_case(root, args, cells, keep_grid):
+    """keep_grid: the deck's own lines (exact counts); else with SUPREM's regrid after initialize."""
     work = Path(tempfile.mkdtemp(prefix="suprem4_large_mesh_"))
     try:
         env = os.environ.copy()
@@ -46,7 +48,8 @@ def run_case(root, args, cells):
             env[variable] = str(root / "data" / name)
         deck = work / "large_mesh.in"
         text = (root / "tests/large_mesh.in").read_text()
-        deck.write_text(text.replace("spac=1 ", f"spac={160 / cells:.15g} "))
+        text = text.replace("spac=1 ", f"spac={160 / cells:.15g} ")
+        deck.write_text(("method keep.grid\n" if keep_grid else "") + text)
         started = time.monotonic()
         command = [str(args.binary.resolve()), str(deck)]
         metrics = work / "resource.json"
@@ -99,15 +102,15 @@ def run_case(root, args, cells):
             area += element_area
         if not math.isclose(area, 160 * 160, rel_tol=1e-6):
             raise RuntimeError(f"domain area changed: {area}")
-        if len(points) != (cells + 1) ** 2 or len(triangles) != 2 * cells ** 2:
+        if keep_grid and (len(points) != (cells + 1) ** 2 or len(triangles) != 2 * cells ** 2):
             raise RuntimeError("unexpected structured mesh dimensions")
-        report = dict(binary=str(args.binary.resolve()), cells=cells, points=len(points),
+        report = dict(binary=str(args.binary.resolve()), cells=cells, keep_grid=keep_grid, points=len(points),
                       triangles=len(triangles), area_um2=area, elapsed_seconds=elapsed,
                       audit=topology)
         if metrics.exists():
             report.update(json.loads(metrics.read_text()))
         (work / "results.json").write_text(json.dumps(report, indent=2) + "\n")
-        print(f"PASS: {len(points)} points, {len(triangles)} triangles, "
+        print(f"PASS {'deck grid' if keep_grid else 'regridded'}: {len(points)} points, {len(triangles)} triangles, "
               f"area={area:g} um^2, {elapsed:.2f}s, "
               f"peak RSS={report.get('max_rss_kib', 'unmeasured')} KiB")
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:

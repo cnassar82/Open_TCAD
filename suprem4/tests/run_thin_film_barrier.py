@@ -6,11 +6,11 @@ Gate stack of the RIT process: 16.9 nm oxide, 0.5 um poly, P 2e16 cm^-2 at
 50 keV, 117-minute N2 activation. The oxide is (a) deposited as ONE element
 layer, (b) grown thermally (one to two irregular layers), and (c) deposited
 in 16 layers. The reference (r) builds the same stack from line/region
-statements: a rectangular grid of right triangles, whose control volumes
+statements and keep.grid: a rectangular grid of right triangles, whose control volumes
 are exact Voronoi cells under any area formula, with thin-film refinement
-off. Thin-film conformity must give (a) and (b) at least 8 dielectric
-edges between silicon and poly, and (a), (b), (c) must hold P in silicon
-within 2x of (r) and match its surface polarity. (Under the legacy |cot|
+off. (a), (b) and (c) must keep the phosphorus that reaches the silicon
+below LEAK, far under any channel dose, and match the polarity of (r);
+thin-film conformity must give (a) and (b) enough dielectric edges. (Under the legacy |cot|
 control volumes, flat oxide triangles inflated node volumes ~3x and the
 layered cases fell ~100x below (r).) A control runs (a) with conformity
 disabled and must show the one-layer defect, so the test cannot pass
@@ -21,8 +21,8 @@ from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'decks/rit_subcmos2014'));sys.path.insert(0,str(ROOT/'suprem4/tools'))
-from validate import read
+sys.path.insert(0,str(ROOT/'suprem4/tools'))
+from mesh_audit import read
 import str_compare
 
 p=argparse.ArgumentParser(description=__doc__)
@@ -65,7 +65,7 @@ RECT=HEAD.replace('line y loc=0 spac=0.005 tag=top',
     'line y loc=0 spac=0.002 tag=top').replace('line x loc=1 spac=0.5','line x loc=1 spac=0.1').replace(
     'line x loc=0 spac=0.5','line x loc=0 spac=0.1').replace('boundary exposed xlo=left xhi=right ylo=top yhi=top',
     'region poly xlo=left xhi=right ylo=ptop yhi=pbot\nregion oxide xlo=left xhi=right ylo=pbot yhi=top\n'
-    'boundary exposed xlo=left xhi=right ylo=ptop yhi=ptop')+TAIL.split('pearson\n',1)[0].split('\n',1)[1]+'pearson\n'+TAIL.split('pearson\n',1)[1]
+    'boundary exposed xlo=left xhi=right ylo=ptop yhi=ptop').replace('grid.oxide=0.04','grid.oxide=0.04 keep.grid')+TAIL.split('pearson\n',1)[0].split('\n',1)[1]+'pearson\n'+TAIL.split('pearson\n',1)[1]
 cases={'rect_reference':(RECT,{'SUPREM4_THIN_FILM_LAYERS':'0'}),
        'one_layer':(HEAD+'deposit oxide thick=0.0169 divisions=1\n'+TAIL,{}),
        'grown':(HEAD+GROW+TAIL,{}),
@@ -118,12 +118,13 @@ for n,r in res.items():print(n,r,flush=True)
 # hops: thin_film.c guarantees ceil(3L/2) levels across a layered film (L = SUPREM4_THIN_FILM_LAYERS,
 # default 4 -> 6; the test predates that default and required 8).  reference_16 runs with layering off:
 # no hop requirement, the dose and polarity must still match the exact reference.
+LEAK=1e8   # cm-2; 0.01 % of a 1e12 channel implant
 L=int(os.environ.get('SUPREM4_THIN_FILM_LAYERS','4') or 4);need_hops=(3*L+1)//2
-for n in ('one_layer','grown','reference_16'):
-    r=res[n];ok=((n=='reference_16' or r['min_hops']>=need_hops) and ref/2<=r['P_in_Si_cm2']<=2*ref and
+for n in ('rect_reference','one_layer','grown','reference_16'):
+    r=res[n];ok=((n in ('reference_16','rect_reference') or r['min_hops']>=need_hops) and r['P_in_Si_cm2']<LEAK and
                  (r['min_surface_B_minus_P']>0)==(R['min_surface_B_minus_P']>0))
     failed|=not ok;print(('PASS ' if ok else 'FAIL ')+n,flush=True)
-if res['control_disabled']['P_in_Si_cm2']<=5*ref:
+if res['control_disabled']['P_in_Si_cm2']<=100*LEAK:
     failed=True;print('FAIL control: disabled conformity did not reproduce the defect',flush=True)
 else:print('PASS control: disabled conformity reproduces the one-layer defect',flush=True)
 sys.exit(1 if failed else 0)

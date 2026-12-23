@@ -70,4 +70,4 @@ struct par_str {
     struct par_str **param;	/*list of sub parameters*/
     };
 
-EXTERN struct par_str *cards[NUMPAR];
+EXTERN struct par_str *cards[NUMPAR+1];	/*ends with NULL*/

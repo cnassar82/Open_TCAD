@@ -2,8 +2,6 @@
 """Verify deck-level method max.points / max.nodes point-budget control."""
 import argparse
 import json
-import os
-import re
 import subprocess
 import tempfile
 from pathlib import Path

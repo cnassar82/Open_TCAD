@@ -41,7 +41,7 @@ For practical guidance on sizing grids, node budgets, `regrid` vs. `keep.grid`, 
 
 ## Deposition and Etching
 
-- **`deposit <material> thick=... divisions=... [space=...]`:** Conformal deposition through the geometry core. `file=<profile.dat>` deposits up to a given top-surface contour (a planarized resist, as in `decks/rit_advcmos2014/resist_top.dat`). A doped layer takes `<impurity> concentration=...` (doped poly, or an epitaxial silicon layer; thick films in narrow columns are subdivided so the substrate doping does not smear into the new layer).
+- **`deposit <material> thick=... divisions=... [space=...]`:** Conformal deposition through the geometry core. `divisions` sets the layers through the film. Along the surface the film's grid follows the surface below; `space` only limits the chords on rounded corners. `file=<profile.dat>` deposits up to a given top-surface contour (a planarized resist, as in `decks/rit_advcmos2014/resist_top.dat`). A doped layer takes `<impurity> concentration=...` (doped poly, or an epitaxial silicon layer; thick films in narrow columns are subdivided so the substrate doping does not smear into the new layer).
 - **`etch <material> all`:** Removes all regions of the material.
 - **`etch <material> dry thick=...`:** Directional (anisotropic) etch straight down from the exposed surface, as used for spacer etch-back.
 - **`etch <material> isotropic thick=...` (new):** Isotropic (wet) etch from the exposed surface.

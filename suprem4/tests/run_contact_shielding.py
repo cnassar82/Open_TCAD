@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Captured contact etch: buried film, open contacts, depth/origin perturbations."""
-import argparse,gzip,hashlib,json,os,re,subprocess,sys
+import argparse,gzip,hashlib,json,os,re,subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from partition_audit import audit_partition
-from mesh_audit import audit
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/rit_subcmos2014'))
-from validate import read,gate_dielectric,intervals
+from mesh_audit import audit,read,gate_dielectric,intervals
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--binary',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
 a=p.parse_args();binary=a.binary.resolve();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)

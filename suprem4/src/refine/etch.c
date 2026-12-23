@@ -541,6 +541,10 @@ user_etch( par, param)
 	bd_connect("after etch");
     }
     else if ( CHOSEN( "physical" ) ) {
+	/* phys_etch (1988) was never finished: on a flat wafer it panics, or returns with the
+	 * surface where it was and half the mesh gone (2026-12-22) */
+	fprintf(stderr, "etch physical does not work in this version: use etch <material> dry thick=, or isotropic thick=\n");
+	return(-1);
 	for( i = 0; i < MAXMAT; i++ ) rate[i] = 0.0;
 	FETCHD( "r.silicon", rate[Si], 1.0e-4, 0.0 );
 	FETCHD( "r.oxide", rate[SiO2], 1.0e-4, 0.0 );

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Integration oracle for achieved film sizing, dose convergence and shifts."""
-import argparse,hashlib,json,math,os,re,subprocess,sys,time
+"""Dose of an implant into a deposited film: flat and beside a step, for several `space` values.
+
+`space` no longer sets the film's lateral spacing (2026-12-09): the film follows the surface it
+covers and `space` limits the chords of rounded corners.  The dose must not depend on it."""
+import argparse,hashlib,json,math,os,re,subprocess,time
 from pathlib import Path
 import numpy as np
 root=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(root/'decks/rit_subcmos2014'))
-from validate import read
+from mesh_audit import read
+
+# 50 nm film layers (the deck's divisions) sample a 30 nm wide implant peak
+TOL=.05
 
 def cut(mesh,x,material,species):
  coords,tris,nodes=mesh;points={}
@@ -54,15 +59,14 @@ structure outfile=initial.str
   assert r.returncode==0,(name,r.returncode)
   log=(d/'run.log').read_text();assert not re.search(r'ERROR:|panic:|AddressSanitizer:|runtime error:',log),name
   before=read(d/'before.str');after=read(d/'after.str');initial=read(d/'initial.str');pm=metrics(before,4,3);sm=metrics(before,3,5);im=metrics(initial,3,5)
-  assert pm['max_edge_um']<=math.sqrt(2)*h*(1+1e-5),(name,pm)
   assert abs(sm['area_um2']/im['area_um2']-1)<1e-6
   assert abs(sm['inventory_per_cm']/im['inventory_per_cm']-1)<1e-6
   cuts={str(x):dict(zip(('sheet_cm2','peak_cm3'),cut(after,x,4,3))) for x in (.25,.5,1.5,1.75)}
   # Flat cuts away from the rounded step must recover the incident dose.
-  assert all(abs(c['sheet_cm2']/2e16-1)<.015 for c in cuts.values()),(name,cuts)
+  assert all(abs(c['sheet_cm2']/2e16-1)<TOL for c in cuts.values()),(name,cuts)
   record=dict(name=name,h_um=h,step_x_um=step,elapsed_seconds=time.monotonic()-start,poly=pm,substrate=sm,cuts=cuts,binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest());results.append(record);(out/'results.json').write_text(json.dumps(results,indent=2)+'\n');print(record,flush=True)
  # Differences between actual h and h/2 are checked, rather than node counts.
  for x in ('0.25','0.5','1.5','1.75'):
   assert abs(results[1]['cuts'][x]['sheet_cm2']/results[2]['cuts'][x]['sheet_cm2']-1)<.01
- print('PASS: achieved spacing, positive elements, substrate inventory, profile convergence and shifted steps')
+ print('PASS: positive elements, substrate inventory, profile convergence and shifted steps')
 if __name__=='__main__':main()

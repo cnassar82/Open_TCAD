@@ -85,7 +85,7 @@ struct par_str *param;
     char *skelfile;
     char *piffile;
     char *instr;
-    char ext[4];
+    char ext[12];
     extern simpl_write();
     extern image_write();
     extern int newbackside( float line );
@@ -110,7 +110,6 @@ struct par_str *param;
 
     increment = get_bool(param, "count");
 
-    ext[3] =  '\0';
     if (increment)  {
 	sprintf(ext, "%3d", filecount);
 	filecount++;
@@ -140,7 +139,7 @@ struct par_str *param;
 
     /*Are we going in or out? */
     if ( infile ) {
-	if ((ier = ig2_read(infile, lflip, scale) < 0)) return(ier);
+	if ((ier = ig2_read(infile, lflip, scale)) < 0) return(ier);
 
 	create_db( (nn==0) );
 	{ extern void geometry_core_reset(void); geometry_core_reset(); }   /* (2026-12-02, audit C2) loaded structure: no stale core state */

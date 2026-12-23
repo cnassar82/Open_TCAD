@@ -83,7 +83,7 @@ method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=6000
 
 ### When to use explicit `regrid`
 
-Automatic regrid runs before diffusion, which is usually enough. There are two cases where an explicit `regrid` card helps:
+Automatic regrid runs before diffusion, which is usually enough. There are three cases where an explicit `regrid` card helps:
 
 1. **Right after shallow LDD / extension implants** (before spacer deposition and RTA):
    ```text
@@ -91,6 +91,22 @@ Automatic regrid runs before diffusion, which is usually enough. There are two c
    ```
    This captures steep lateral and vertical junction gradients immediately (`decks/ucbcmos161`, `decks/ucbcmos180`).
 2. **At the end of a non-mask or thin-film flow** (`regrid` in `decks/rit_siog_tft`) to produce well-conditioned triangles before device export.
+
+3. **Before a shallow implant into a wafer with widely spaced `line x` cards:** SUPREM-IV samples the implant at the mesh points. The automatic regrid after `initialize` makes the elements under the surface about as tall as the lateral spacing, whatever the `line y` cards say, and a profile thinner than an element gets a wrong dose. Refine first:
+   ```text
+   regrid hmax=0.05 hmin=0.002
+   ```
+   Dose in the silicon, 1e14 cm⁻² implants (`pearson`), as a fraction of the requested dose:
+
+   | Implant | Correct (fine rows, `keep.grid`) | Default, X lines 0.25 µm apart | Default, 0.05 µm | With the `regrid` above |
+   | --- | --- | --- | --- | --- |
+   | As 40 keV, bare silicon | 1.00 | **0.44** | – | 1.02 |
+   | B 10 keV, bare silicon | 1.00 | **0.65** | – | 1.02 |
+   | As 40 keV through 20 nm oxide | 0.86 | 0.82 | 0.77 | 0.88 |
+   | BF₂ 25 keV through 20 nm oxide | 0.64 | 0.76 | 0.59 | 0.66 |
+   | BF₂ 10 keV through 20 nm oxide | 0.07 | **0.30** | **0.16** | 0.09 |
+
+   The log warns when the total dose is off by more than 10 %. The warning is harmless when the loss is in a thick mask or field oxide, which are meshed coarsely. It cannot see an error in the silicon alone while most of the dose stays in an oxide.
 
 ### When to use `method keep.grid`
 

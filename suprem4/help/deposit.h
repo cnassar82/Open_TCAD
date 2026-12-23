@@ -68,7 +68,7 @@ PARAMETERS
     divisions          integer  (default=1)
         number of grid lines in this material
     space              float   
-        space between grid on outer edge of new material
+        the minimum spacing between points on the new surface line
     square             boolean 
         square up the sides??
     temperature        float    (default=0.0)

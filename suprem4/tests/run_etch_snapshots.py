@@ -5,6 +5,7 @@ This tests local geometric robustness; it does not establish full-flow convergen
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import gzip
 import json
 import os
 from pathlib import Path
@@ -17,13 +18,17 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from str_compare import parse_str,summarize
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--binary',type=Path,required=True)
-p.add_argument('--input',type=Path,required=True)
-p.add_argument('--depth',type=float,required=True)
+p.add_argument('--input',type=Path,help='structure before the etch (default: a stored contact etch)')
+p.add_argument('--depth',type=float,default=1.5)
 p.add_argument('--output',type=Path)
 a=p.parse_args();binary=a.binary.resolve();data=binary.parent.parent/'data'
-source=a.input.resolve();audit(source)
 work=a.output or Path(tempfile.mkdtemp(prefix='suprem4_etch_snapshots_'))
-work.mkdir(parents=True,exist_ok=True);print(f'workdir: {work}',flush=True)
+work.mkdir(parents=True,exist_ok=True)
+if a.input:source=a.input.resolve()
+else:
+ source=work/'before.str'
+ source.write_bytes(gzip.decompress((Path(__file__).resolve().parent/'fixtures/rit_nmos_contact_shielding/before.str.gz').read_bytes()))
+audit(source);print(f'workdir: {work}',flush=True)
 env=os.environ.copy()
 for key,name in [('SUP4KEYFILE','suprem.uk'),('SUP4MODELRC','modelrc')]:env[key]=str(data/name)
 def run(case):

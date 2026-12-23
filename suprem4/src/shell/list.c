@@ -47,15 +47,15 @@ int first;
 
     /*step over any leading parens*/
     if ( *str == '(' )
-	strcpy(str, str+1);
+	memmove(str, str+1, strlen(str));
 
-    while ( isspace( *str ) ) strcpy(str, str+1);
+    while ( isspace( *str ) ) memmove(str, str+1, strlen(str));
 
     if( *str == 0) return(NULL);
 
     /*find the end of the argument*/
     for(count = 0;
-	     (str[count] != ' ') && (str[count] != ')') && (str[count] != ',');
+	     str[count] && (str[count] != ' ') && (str[count] != ')') && (str[count] != ',');
 	count++);
 
     /*malloc off space to hold the result*/
@@ -66,7 +66,8 @@ int first;
     value[i] = '\0';
 
     /*update the list value*/
-    strcpy(str, (str + count + 1) );
+    if ( str[count] ) count++;
+    memmove(str, str + count, strlen(str + count) + 1);
 
     if ( strlen(value) == 0)
 	return(NULL);
