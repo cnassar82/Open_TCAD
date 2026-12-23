@@ -92,21 +92,22 @@ Automatic regrid runs before diffusion, which is usually enough. There are three
    This captures steep lateral and vertical junction gradients immediately (`decks/ucbcmos161`, `decks/ucbcmos180`).
 2. **At the end of a non-mask or thin-film flow** (`regrid` in `decks/rit_siog_tft`) to produce well-conditioned triangles before device export.
 
-3. **Before a shallow implant into a wafer with widely spaced `line x` cards:** SUPREM-IV samples the implant at the mesh points. The automatic regrid after `initialize` makes the elements under the surface about as tall as the lateral spacing, whatever the `line y` cards say, and a profile thinner than an element gets a wrong dose. Refine first:
+3. **Before a shallow implant into a wafer with widely spaced `line x` cards:** the automatic regrid after `initialize` makes the elements under the surface about as tall as the lateral spacing, whatever the `line y` cards say. Every mesh point takes the average of the implanted profile over its volume, so the dose in each layer is right on any mesh, but a profile thinner than an element is spread over the element and ends up too deep. SUPREM-IV warns when the silicon elements are more than twice as tall as the implant's straggle. Refine first:
    ```text
-   regrid hmax=0.05 hmin=0.002
+   regrid
    ```
-   Dose in the silicon, 1e14 cm⁻² implants (`pearson`), as a fraction of the requested dose:
+   Depth at 1e17 cm⁻³ after 1e14 cm⁻² implants (`pearson`), in nm:
 
-   | Implant | Correct (fine rows, `keep.grid`) | Default, X lines 0.25 µm apart | Default, 0.05 µm | With the `regrid` above |
+   | Implant | Correct (fine rows, `keep.grid`) | Default, X lines 0.25 µm apart | Default, 0.05 µm | 0.25 µm with `regrid` first |
    | --- | --- | --- | --- | --- |
-   | As 40 keV, bare silicon | 1.00 | **0.44** | – | 1.02 |
-   | B 10 keV, bare silicon | 1.00 | **0.65** | – | 1.02 |
-   | As 40 keV through 20 nm oxide | 0.86 | 0.82 | 0.77 | 0.88 |
-   | BF₂ 25 keV through 20 nm oxide | 0.64 | 0.76 | 0.59 | 0.66 |
-   | BF₂ 10 keV through 20 nm oxide | 0.07 | **0.30** | **0.16** | 0.09 |
+   | As 40 keV, bare silicon | 80 | **163** | 85 | 89 |
+   | B 10 keV, bare silicon | 92 | **167** | 101 | 104 |
+   | BF₂ 10 keV through 20 nm oxide | 14 | **82** | 23 | 17 |
+   | B 100 keV, 1e13 cm⁻², bare silicon | 456 | 467 | 451 | – |
 
-   The log warns when the total dose is off by more than 10 %. The warning is harmless when the loss is in a thick mask or field oxide, which are meshed coarsely. It cannot see an error in the silicon alone while most of the dose stays in an oxide.
+   Leave `hmax` out on a real wafer. It limits the elements of the whole wafer, so `hmax=0.05` took 38,000–60,000 points on the UCB 0.16 µm and Sub-CMOS wafers, where plain `regrid` takes 7,000–10,000. Above `method max.points` SUPREM-IV then coarsens the surface as well, and the shallow implant gets worse. If the warning stays after `regrid` (a deep implant into a very wide wafer), raise `max.points` and lower `hmax` step by step. Without the warning, no `regrid` is needed: for B 100 keV it made the depth worse (557 instead of 490 nm at 1e14 cm⁻²).
+
+   The other warning, `implant retained … of the requested dose`, means that ions left the structure: through the bottom of a thin one, or the open side of a tall gate or mask.
 
 ### When to use `method keep.grid`
 

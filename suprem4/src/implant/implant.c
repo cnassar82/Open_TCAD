@@ -258,6 +258,7 @@ int implant( char * par, struct par_str *param )
 	{
 	    int r;
 	    double sub_dose = dose / (double)mult_rot;
+	    imp_cell_start();
 	    for ( r = 0; r < mult_rot; r++ ) {
 		double rot_r = base_rot + r * (360.0 / (double)mult_rot);
 		double ang_r = (rot_r != 0.0) ? atan( tan(ang_in) * cos(rot_r * PI / 180.0) ) : ang_in;
@@ -270,6 +271,13 @@ int implant( char * par, struct par_str *param )
 		    for ( jj = 0; jj < mode; jj++ )
 			pt[ii]->cord[jj] = pt[ii]->cordo[jj];
 	    }
+	}
+	{   /* the averages keep the dose on any mesh, but elements much taller than the straggle spread the
+	     * profile downwards: junctions 10 - 20 % too deep at 2 straggles, twice too deep at 6 */
+	    double h, sig;
+	    if ( imp_cell_resolution(&h, &sig) > 2.0 )
+		fprintf(stderr, "WARNING: implant: the silicon elements are about %.3g nm tall where this implant stops, its straggle is %.3g nm. The dose is right, but the profile is spread too deep: put `regrid` before the implant (docs/meshing.md)\n",
+			h * 1e3, sig * 1e3);
 	}
 	if ( snap ) {
 	    int k, ts;
@@ -294,29 +302,32 @@ int implant( char * par, struct par_str *param )
 	    free( snap );
 	}
 	if (mode == TWOD && dose > 0) {
-	    /* expected: dose x the horizontal extent of the exposed surface that is not
-	     * photoresist (SUPREM keeps no dopant in resist: a masked implant lands only in
-	     * the windows) */
+	    /* expected: dose x the wafer width under the exposed surface, photoresist included (the
+	     * total counts the dopant it stops).  Undersides of overhangs count against their tops:
+	     * the extents are added with the direction of the edge around its triangle. */
 	    double got, want, open = 0;
 	    int ie2, k;
 	    for (ie2 = 0; ie2 < ne; ie2++) {
-		if (mat_reg(reg_tri(ie2)) == PhRs) continue;
+		float *c[3];
+		double turn;
+		for (k = 0; k < 3; k++) c[k] = pt[pt_nd(vert_tri(ie2, k))]->cordo;
+		turn = ((double)c[1][0] - c[0][0]) * ((double)c[2][1] - c[0][1]) -
+		       ((double)c[1][1] - c[0][1]) * ((double)c[2][0] - c[0][0]);
 		for (k = 0; k < 3; k++)
 		    if (tri[ie2]->nb[k] == EXPOSED) {
-			int a = pt_nd(vert_tri(ie2, (k + 1) % 3)), b = pt_nd(vert_tri(ie2, (k + 2) % 3));
-			open += fabs(pt[a]->cordo[0] - pt[b]->cordo[0]);
+			double dx = (double)c[(k + 2) % 3][0] - c[(k + 1) % 3][0];
+			open += (turn > 0) ? dx : -dx;
 		    }
 	    }
+	    open = fabs(open);
 	    got = implant_total(sol) - before_dose;
 	    want = dose * open;
 	    if (want > 0 && got < 0.1 * want)
-		fprintf(stderr, "ERROR: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface): no exposed surface?\n",
+		fprintf(stderr, "ERROR: implant retained %.3g of the requested dose (%.3e of %.3e atoms per cm of depth): no exposed surface?\n",
 			got / want, got, want);
-	    /* the profile is sampled at the nodes: elements taller than its width give a wrong dose, too
-	     * low or too high (2026-12-22: 0.4 - 1.6 for shallow implants after the automatic regrid of
-	     * a wafer with widely spaced lines; the loss was reported below 0.7 only) */
+	    /* every node takes the average over its volume (imp_cell.c), so the grid loses no dose */
 	    else if (want > 0 && (got < 0.9 * want || got > 1.1 * want))
-		fprintf(stderr, "WARNING: implant retained %.3g of the requested dose (%.3e of %.3e per cm width of open surface): some elements are taller than this profile. Harmless in a thick mask or field oxide; for silicon put `regrid hmax=0.05 hmin=0.002` before the implant\n",
+		fprintf(stderr, "WARNING: implant retained %.3g of the requested dose (%.3e of %.3e atoms per cm of depth): part of the ions passes the bottom or an open side of the structure\n",
 			got / want, got, want);
 	}
     }

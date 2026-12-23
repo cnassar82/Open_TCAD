@@ -9,6 +9,7 @@ S4=$(readlink -f "$1")
 SRC=$(cd "$(dirname "$0")" && pwd)
 D=$(readlink -f "$SRC/../../data")
 export SUP4KEYFILE=$D/suprem.uk KEYFILE=$D/suprem.uk SUP4MODELRC=$D/modelrc SUP4IMPDATA=$D/sup4gs.imp IMPFILE=$D/sup4gs.imp
+export PYTHONPATH=$(dirname "$SRC")${PYTHONPATH:+:$PYTHONPATH}   # inventory_audit
 W=$(mktemp -d); cp "$SRC"/*.in "$SRC"/*.py "$W"/; cd "$W"
 fail=0
 check() { # label value lo hi
@@ -33,8 +34,9 @@ echo "== poly gate on 10 nm oxide (geometry core mesh)"
 export SUPREM4_CORE_TMP=$W/core; mkdir -p $W/core
 for f in g_0 g_p30 g_m30; do run $f; done
 gt() { python3 -c "print($(tot $1.str s2 1)+$(tot $1.str s2 3)+$(tot $1.str s2 4))"; }
-check "dose 0 deg" "$(gt g_0)" 0.985e15 1.01e15
-check "dose +30 deg" "$(gt g_p30)" 0.99e15 1.01e15
+# the rest leaves through the side walls of the gate: 0.9919 and 0.983 also with 2.5 nm elements
+check "dose 0 deg" "$(gt g_0)" 0.990e15 0.994e15
+check "dose +30 deg" "$(gt g_p30)" 0.981e15 0.985e15
 check "dose -30 / +30" "$(python3 -c "print($(gt g_m30)/$(gt g_p30))")" 0.995 1.005
 check "poly -30 / +30" "$(python3 -c "print($(tot g_m30.str s2 4)/$(tot g_p30.str s2 4))")" 0.99 1.01
 echo "== dual Pearson (Tasch B / BF2) in a 0.2 um strip, 7 deg, rotation 30"

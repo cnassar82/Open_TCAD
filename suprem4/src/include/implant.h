@@ -46,6 +46,21 @@ struct surf_info {
     struct surf_info *next;
 };
 
+/* a beam column of one implant component, ready for the node averages (imp_cell.c): its range u0..u1
+ * across the beam, the slope m of its surface through uc, the dose it carries, and for every layer of
+ * the stack the equivalent-depth offset and whether any dose is left there */
+struct beam_col {
+    double u0, u1, uc, m, dose;
+    struct surf_info *s;
+    double bias[SURF_MAXL];
+    int live[SURF_MAXL];
+};
+struct imp_info;
+extern void imp_cell_component(struct beam_col *col, int ncol, struct imp_info *Idat, double maxlat, double *gain);
+extern void imp_cell_store(double *gain, int sol);
+extern void imp_cell_start(void);
+extern double imp_cell_resolution(double *h, double *sig);
+
 /*define ions which are not also impurities*/
 #define BF2 	-1
 #define FLUORINE -2	/* damage only (pre-amorphization); no fluorine species is kept (2026-12-09) */
@@ -143,7 +158,6 @@ extern void imp_cum_reset(void);
 extern struct cum *imp_cum(struct imp_info *d, double dx);
 extern double imp_cum_at(struct cum *c, double x, double dx, double maxz);
 extern double dam_vert();
-extern double imp_latr();
 extern double dam_lat();
 
 #define IMP_LAT( A, B, C ) (0.5 * ( erf((B)/(A)) - erf((C)/(A)) ) )

@@ -135,7 +135,7 @@ comes from TRIM at normal incidence.
 ## Energies outside the measured data (2026-12-22)
 
 The sources stop at 15 keV (B, BF2, P), 80 keV (BF2) and 180 keV (P, As), and an implant outside
-the table is skipped with `ERROR: implant aborted` while the run goes on. The higher B, P and As
+the table stops the run with `ERROR: implant aborted`. The higher B, P and As
 energies added on 2026-12-07 cover some tilts only (P 6-10°, As 6-8°).
 
 `tools/extend_dual_table.py` adds rows below and above the measured energies at every tilt,

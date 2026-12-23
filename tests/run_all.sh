@@ -72,7 +72,7 @@ for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_poi
     "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
 done
 # mesh, etch, deposit and dose checks (each a few seconds; run_large_mesh about 15 s)
-for t in run_macros run_deposit_dose run_deposition_spacing run_deposit_etch_identity run_etch_buffer_regression run_native_oxide_join run_native_oxide_end_face run_native_seed_loops run_rit_locos_strip run_structure_roundtrip run_diffusion_restart run_implant_failure run_large_mesh; do
+for t in run_macros run_deposit_dose run_deposition_spacing run_deposit_etch_identity run_etch_buffer_regression run_native_oxide_join run_native_oxide_end_face run_native_seed_loops run_rit_locos_strip run_structure_roundtrip run_diffusion_restart run_implant_failure run_implant_dose run_large_mesh; do
     echo "--- $t"
     case $t in
         run_deposition_spacing|run_deposit_etch_identity|run_etch_buffer_regression|run_native_seed_loops)
@@ -81,6 +81,9 @@ for t in run_macros run_deposit_dose run_deposition_spacing run_deposit_etch_ide
     esac
 done
 "$PY" "$ROOT/suprem4/tests/run_fe_triangle7.py"
+if command -v "${CC:-gcc}" >/dev/null 2>&1; then
+    sh "$ROOT/suprem4/tests/run_implant_cell.sh"
+fi
 if command -v "${CXX:-g++}" >/dev/null 2>&1; then
     sh "$ROOT/suprem4/tests/run_round_merge.sh"
 fi

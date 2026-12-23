@@ -87,6 +87,7 @@ line y loc=0 spac=0.001 tag=top
 line y loc=0.5 spac=0.003
 line y loc=2 spac=0.1 tag=bottom
 region silicon xlo=left xhi=right ylo=top yhi=bottom
+method keep.grid
 initialize boron conc=1e10 orient=100
 deposit oxide thick=0.025 divisions=25
 implant boron dose=5e12 energy=60 dualpearson angle=7 rotation=30

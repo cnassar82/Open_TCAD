@@ -1,9 +1,12 @@
 """Implanted dose in a SUPREM .str file.
 usage: dose.py FILE COL [nbins] [mat]
 COL: index of the solution in the 's' line (0-based among the values).
-Prints the total (cm^-2, per the domain width) and the dose per x bin (cm^-2),
-integrating the linear interpolant over each triangle (exact for P1)."""
+Prints the total (cm^-2, per the domain width) and the dose per x bin (cm^-2):
+the nodes' values times their control volumes, the dose SUPREM's solver conserves
+and its implants fill."""
 import sys
+
+from inventory_audit import control_volumes
 
 
 def load(f):
@@ -40,8 +43,8 @@ def integrate(f, col, nb=10, matsel=None):
             continue
         P = [c[i] for i in v]
         val = [nodes[(i - 1, m)][col] for i in v]   # 'c' ids are 1-based, 'n' 0-based
-        a = abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1])) / 2
-        q = a * sum(val) / 3 * 1e-8   # um^2 -> cm^2 : per cm of depth into the page
+        # um^2 -> cm^2 : per cm of depth into the page
+        q = sum(a * b for a, b in zip(control_volumes(*P), val)) * 1e-8
         tot += q
         xc = sum(p[0] for p in P) / 3
         k = min(nb - 1, int((xc - x0) / (x1 - x0) * nb))

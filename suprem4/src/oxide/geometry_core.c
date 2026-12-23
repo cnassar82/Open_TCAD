@@ -394,7 +394,7 @@ int geometry_core_after_geometry(const char *what)
     if (!geometry_core_on()) return 0;
     /* (2026-12-02, audit C2) deposit.c sets the film's metadata for this call; when the call is
      * skipped it must not reach a later, unrelated geometry call */
-    if (env_double("SUPREM4_CORE_ETCH_DEPOSIT", 1) == 0 || !suprem_core_geometry_check || nn == 0 || ne == 0) {
+    if (mode != TWOD || env_double("SUPREM4_CORE_ETCH_DEPOSIT", 1) == 0 || !suprem_core_geometry_check || nn == 0 || ne == 0) {
 	if (suprem_core_set_param) suprem_core_set_param("deposit_region", -1.0);
 	return 0;
     }

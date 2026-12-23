@@ -124,7 +124,7 @@ int sol;	/*storage location of implant*/
 int is;		/*storage location of I defects*/
 int vs;		/*storage location of V defects*/
 {
-    register int i, j, k, r;		/* every routine needs indices */
+    int r;
     static struct imp_info  Idat2[3][MAXREG];	/*per component, per region (2: amorphous Si)*/
     struct imp_info  *Idat;		/*the component being applied*/
     double cdose[3];			/*nominal dose of each component*/
@@ -134,12 +134,10 @@ int vs;		/*storage location of V defects*/
     struct imp_info  *data ;		/* pointer to constants */
     struct surf_info *surf, *cur;
     double bias, dosofar;
-    double	val;
-    int rx, rm, mat, id, il;
-    int *node_done;
-    double q, evaluate();
+    int rm, mat, ncol, nlive;
+    struct beam_col *cols;
+    double *gain;			/*implanted dopant of every node, atoms/cm*/
     double depth, tp, bt;
-    double l[MAXDIM];
     double maxlat = 0;
     double maxreach = 0;
 
@@ -229,38 +227,26 @@ int vs;		/*storage location of V defects*/
     /* Dose is counted per unit wafer area.  The columns integrate the flux across
      * the beam, and a beam tilted by angle in the plane covers a wafer width w over
      * a beam width w cos(angle): the flux per beam width is dose / cos(angle). */
-    if ( mode == TWOD ) {
-	beam_dose = dose / cos(angle);
-	for(c = 0; c < ncomp; c++) cdose[c] /= cos(angle);
-    }
-
-    /*compute a node to region mapping*/
-    node_done = salloc(int, nn);
+    beam_dose = dose / cos(angle);
+    for(c = 0; c < ncomp; c++) cdose[c] /= cos(angle);
 
     /*initialize the surface structure information*/
     if ( prof ) pt1 = prof_now();
     make_surf( &surf, angle, maxlat, maxreach );
     if ( prof ) pt2 = prof_now();
+    for( ncol = 0, cur = surf; cur != NULL; cur = cur->next ) ncol++;
+    cols = malloc( sizeof(struct beam_col) * (ncol + 1) );
+    gain = calloc( nn + 1, sizeof(double) );
 
-    /*using the mode information, figure out the depth dimension*/
-    if ( mode == ONED ) {
-	id = 0;
-	il = 1;
-    }
-    else {
-	id = 1;
-	il = 0;
-    }
-
-    /* For each component and vertical slice, compute the contribution.
-     * Each component has its own equivalent-depth chain through a stack. */
+    /* For each component and beam column, the equivalent-depth chain through the stack; then the
+     * average of the component's profile over the control volume of every node (imp_cell.c). */
     for(c = 0; c < ncomp; c++) {
     Idat = Idat2[c];
     if ( !dechannel_on && !(cdose[c] > 0.0) ) continue;
+    nlive = 0;
     for( cur = surf; cur != NULL; cur = cur->next ) {
-	double cbias[SURF_MAXL], ulo, uhi, flft[MAXDIM], frht[MAXDIM];
 	double col_dose;
-	int live[SURF_MAXL];
+	struct beam_col *bc = &cols[nlive];
 
 	/*work out the material by material offsets*/
 	if ( cur->nmat <= 0 ) continue;
@@ -280,92 +266,52 @@ int vs;		/*storage location of V defects*/
 	/* the equivalent-depth chain: the offset of every layer of the column */
 	for(rm = 0; rm < cur->nmat; rm++) {
 	    data = &(Idat[cur->mat[rm]]);
-	    live[rm] = ( dosofar <= col_dose );
-	    if ( !live[rm] ) continue;
+	    bc->live[rm] = ( dosofar <= col_dose );
+	    if ( !bc->live[rm] ) continue;
 	    if ( dosofar != 0.0 ) {
 		depth = (cur->bot[rm] - cur->top[rm]) * 1.0e4;
 		bias = cur->top[rm] - zeqv(dosofar,col_dose,PRS_DX,depth,data)*1e-4;
 	    }
-	    cbias[rm] = bias;
+	    bc->bias[rm] = bias;
 	    tp = (cur->top[rm] - bias) * 1.0e4;
 	    bt = (cur->bot[rm] - bias) * 1.0e4;
 	    dosofar += qeqv(tp, bt, col_dose, PRS_DX, data );
 	}
 
-	/* Every node takes the profile of its own material, with the offset of the
-	 * column's layer of that material that is nearest along the beam (2026-11-29),
- * after moving the stack along the surface to the node (below).
-	 * Before, a node was served only when its depth along the beam fell inside the
-	 * column's layer; with a tilted beam the interfaces are sloped across a column,
-	 * and silicon beside a column just under a screen oxide lay above the column's
-	 * own interface depth and got nothing from it: 30 deg through 10 nm oxide kept
-	 * 50 % of the dose.  Nodes beyond 8 lateral straggles are skipped. */
-	flft[0] = cur->lft[0]; frht[0] = cur->rht[0];
-	flft[1] = frht[1] = 0.5 * (cur->lft[1] + cur->rht[1]);
-	flft[2] = frht[2] = 0.0;
-	ulo = (mode == TWOD) ? fmin(cur->lft[0], cur->rht[0]) - 8.0 * maxlat * 1e-4 : -1e30;
-	uhi = (mode == TWOD) ? fmax(cur->lft[0], cur->rht[0]) + 8.0 * maxlat * 1e-4 :  1e30;
-	for(rx = 0; rx < nreg; rx++) {
-	    mat = mat_reg(rx);
-	    for(rm = 0; rm < cur->nmat; rm++)
-		if ( live[rm] && mat_reg(cur->mat[rm]) == mat ) break;
-	    if ( rm == cur->nmat ) continue;            /* material not in this column */
-	    for(j = 0; j < num_nd_reg(rx); j++) {
-		double y, ysel, dist, best = 1e30;
-		int bm = -1;
-		i = nd_reg(rx, j);
-		if ( mode == TWOD ) {
-		    double u = pt[ nd[i]->pt ]->cord[il];
-		    if ( u < ulo || u > uhi ) continue;
-		}
-		y = pt[ nd[i]->pt ]->cord[id];
-		/* the column's stack belongs to its entry point; beside the column it
-		 * is moved along the column's surface (slope m in the beam frame), which
-		 * is exact for layers parallel to the surface.  On a steep sidewall
-		 * (|dy| > |dx| in the wafer frame, e.g. a photoresist or gate wall),
-		 * the underlying layers are not parallel to the wall and |m| can reach
-		 * cot(angle) >> 1, which would shift nearby nodes by microns along the
-		 * beam; fall back to the horizontal wafer slope -tan(angle) there. */
-		if ( mode == TWOD && cur->rht[0] > cur->lft[0] ) {
-		    double du = cur->rht[0] - cur->lft[0];
-		    double dv = cur->rht[1] - cur->lft[1];
-		    double ca = cos(angle), sa = sin(angle);
-		    double dx_w = du * ca - dv * sa;
-		    double dy_w = du * sa + dv * ca;
-		    double m = (fabs(dy_w) > fabs(dx_w)) ? -tan(angle) : (dv / du);
-		    ysel = y - m * (pt[ nd[i]->pt ]->cord[il] - 0.5 * (cur->lft[0] + cur->rht[0]));
-		}
-		else ysel = y;
-		for(rm = 0; rm < cur->nmat; rm++) {
-		    if ( !live[rm] || mat_reg(cur->mat[rm]) != mat ) continue;
-		    dist = (ysel < cur->top[rm]) ? cur->top[rm] - ysel :
-			   (ysel > cur->bot[rm]) ? ysel - cur->bot[rm] : 0.0;
-		    if ( dist < best ) { best = dist; bm = rm; }
-		}
-		if ( bm < 0 ) continue;
-		data = &(Idat[cur->mat[bm]]);
-		/* depth along the beam below the moved entry point; the lateral weight is
-		 * the column's beam-normal width.  For layers parallel to the surface
-		 * every column then gives the node the same depth, and the weights sum
-		 * to one: the dose is conserved at any tilt. */
-		l[0] = ysel - cbias[bm];
-		l[1] = pt[ nd[i]->pt ]->cord[il];
-		l[2] = pt[ nd[i]->pt ]->cord[2];
-		val = evaluate(l,flft,frht,data)*col_dose/data->area;
-		nd[i]->sol[sol] += val;
-	    }
+	/* The stack belongs to the column's entry point; beside the column it is moved along the
+	 * column's surface (slope m in the beam frame), which is exact for layers parallel to the
+	 * surface: every column then gives a place the same depth, the lateral weights sum to
+	 * one, and the dose is conserved at any tilt.  On a steep sidewall (|dy| > |dx| in the
+	 * wafer frame, e.g. a photoresist or gate wall), the underlying layers are not parallel to
+	 * the wall and |m| can reach cot(angle) >> 1, which would shift nearby places by microns
+	 * along the beam; fall back to the horizontal wafer slope -tan(angle) there. */
+	bc->s = cur;
+	bc->dose = col_dose;
+	bc->m = 0;
+	bc->u0 = -1e30; bc->u1 = 1e30; bc->uc = 0;
+	if ( mode == TWOD ) {
+	    double du = cur->rht[0] - cur->lft[0];
+	    double dv = cur->rht[1] - cur->lft[1];
+	    double ca = cos(angle), sa = sin(angle);
+	    double dx_w = du * ca - dv * sa;
+	    double dy_w = du * sa + dv * ca;
+	    if ( !(du > 0) ) continue;
+	    bc->u0 = cur->lft[0]; bc->u1 = cur->rht[0];
+	    bc->uc = 0.5 * (cur->lft[0] + cur->rht[0]);
+	    bc->m = (fabs(dy_w) > fabs(dx_w)) ? -tan(angle) : (dv / du);
 	}
+	nlive++;
     }/*of foreach vertical slice */
+    if ( nlive > 0 ) imp_cell_component( cols, nlive, Idat, maxlat, gain );
     }/*of foreach component */
+    imp_cell_store( gain, sol );
 
-    if ( prof ) {
-	int ncol = 0;
-	for( cur = surf; cur != NULL; cur = cur->next ) ncol++;
+    if ( prof )
 	fprintf(stderr, "[implant-profile] setup %.3f s, columns %.3f s, nodes %.3f s: %d columns, %d nodes, %d components, reach %.3g um, lateral %.3g um\n",
 		pt1 - pt0, pt2 - pt1, prof_now() - pt2, ncol, nn, ncomp, maxreach, maxlat);
-    }
+    free( cols );
+    free( gain );
     free_surf( &surf );
-    free(node_done);
 
     return 0;	/* all ok */
 }

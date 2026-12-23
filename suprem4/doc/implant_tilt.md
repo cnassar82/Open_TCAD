@@ -38,17 +38,27 @@ Status 2026-11-29: implemented and tested. The tests are in
    - Each column's layer stack is traced through the padded structure. A column that
      crosses a side wall therefore continues in the pad, and a column that starts on a
      pad enters through the side wall.
-4. **Node profile.**
-   - A node takes the profile of its own material.
+4. **Node averages (`imp_cell.c`, 2026-12-23).**
+   - A node takes the average, over its control volume, of the profile of its own
+     material. `Σ c_i V_i`, the dose as the diffusion solver counts it, is then the
+     integral of the profile on every mesh. Before, a node took the profile's value at
+     the node, which was right only on a mesh that resolves the straggle.
+   - Along the beam the integral is exact (differences of the cumulative profile at the
+     ends of the chord through the volume). Across it, two Gauss points per panel, with
+     panels no wider than one lateral straggle and no further along the profile than one
+     vertical straggle.
+   - The control volumes are the polygons with SUPREM's own areas: Voronoi in acute
+     triangles, half / quarter / quarter in obtuse ones.
    - The column's stack is moved along the column's surface (slope `m` in the beam
-     frame) to the node. The layer is the one of the node's material nearest
+     frame) to the place. The layer is the one of the node's material nearest
      `y' − m (u − u_c)`, and the depth along the beam is measured from that moved
      entry point.
+   - Neighbouring columns that give the same profile are joined into one strip.
    - The lateral weight is the Gaussian integral over the column's width in `u`.
-   - For layers parallel to the surface, every column gives the node the same depth,
+   - For layers parallel to the surface, every column gives a place the same depth,
      and the weights sum to one: the dose is conserved exactly at any tilt, through
      any layer stack.
-   - Nodes beyond 8 lateral straggles of a column are skipped.
+   - Places beyond 8 lateral straggles of a column are skipped.
 5. **Moments at tilt (imp_setprs.c).**
    - Moving the stack removes the lateral spread that a tilted beam projects onto the
      vertical. The moments along the in-plane beam therefore carry it, so that a flat
