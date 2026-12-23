@@ -151,6 +151,13 @@ length in the simulation gives:
 - **PMOS:** six numbers ask for 0.42 to 0.49 µm. The other three (VT, body step, voltage at 10 nA) are not reached at any
   length up to 0.55 µm by extrapolation. At 0.40 µm the currents are still 5 to 21 % high.
 - **One gate length does not fit both,** so part of the PMOS error is in the model.
+- **SEM photos of this run (5 October 2007) [7]:** UCB marked four poly line widths, 648, 674, 700 and 751 nm. One photo is
+  labelled "0.6 µm lines"; the other has no label, and we assume the same size. On average the lines are 0.09 µm too wide,
+  which would make a 0.30 µm gate 0.39 µm (0.35 to 0.45 over the four). A wide line affects NMOS and PMOS alike.
+- **Against it:** UCB's SPICE model gives the CMOS161 NMOS a longer channel than we simulate (section 14). If that carried over,
+  the CMOS180 NMOS gate would come out at 0.28 to 0.31 µm. CMOS170, with the same LDD, does not show the long channel.
+- **Proposed, not done:** 0.40 µm for both transistors, together with CMOS161's series resistance and electrical width, then a
+  check in Genius. The gate alone leaves the current 47 to 58 % too high with the new mobility.
 - **Not proven:** the report calls for a microscope check of the poly lines but prints no gate length. Its own suggested
   layout rules give 0.4 µm as the smallest poly. The chip also has 0.35, 0.4, 0.5 and 1 µm transistors, so a mislabelled
   device is possible too.
