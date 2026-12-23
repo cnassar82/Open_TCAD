@@ -69,7 +69,7 @@ The UCB NMOS $I_D$–$V_G$ curves at $V_D = 0.05$ and $3.3$ V lie within ±10 % 
 | UCB CMOS161 PMOS, $L = 0.4\,\mu$m | 2e11 | −10 to +4 % | −2 to 0 % |
 | UCB CMOS161 NMOS, $L = 0.4\,\mu$m | 2e11 | −12 to +8 % | +10 to +20 % |
 
-On UCB CMOS180 ($L = 0.30\,\mu$m drawn), with nothing fitted, the new constants fail: the linear current is about twice the measured one (NMOS +91 to +98 %, PMOS +104 to +124 %; +25 to +33 % and +64 to +69 % with the old fit). Its real gate length and series resistance are not settled. No process is fully calibrated yet.
+On UCB CMOS180 ($L = 0.30\,\mu$m drawn), with nothing fitted, the new constants fail: the linear current is about twice the measured one (NMOS +91 to +98 %, PMOS +104 to +124 %; +25 to +33 % and +64 to +69 % with the old fit). The deck now has a 0.40 µm gate, inferred from UCB's SEM photos of the run, the drain shift and the body effect, and the series resistance and electrical width of CMOS161. That gives NMOS −7 to +11 %, PMOS +9 to +22 %. It is not a blind test, because the measured curves helped to choose the gate length. No process is fully calibrated yet.
 
 The CMOS161 NMOS got worse: its $K$ is now 94 µA/V² against 68 in Table 8 (84 on the transistor of UCB's Appendix E), and at a 1 V gate it carries about 50 % too much current. UCB's own SPICE model gives it a 0.50 µm channel under the 0.4 µm gate, where the simulation has 0.33 µm. The full account is in `suprem4/doc/ucb161_calibration_findings_20261223.md`, section 14.
 

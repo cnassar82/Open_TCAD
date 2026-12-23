@@ -156,8 +156,8 @@ length in the simulation gives:
   which would make a 0.30 µm gate 0.39 µm (0.35 to 0.45 over the four). A wide line affects NMOS and PMOS alike.
 - **Against it:** UCB's SPICE model gives the CMOS161 NMOS a longer channel than we simulate (section 14). If that carried over,
   the CMOS180 NMOS gate would come out at 0.28 to 0.31 µm. CMOS170, with the same LDD, does not show the long channel.
-- **Proposed, not done:** 0.40 µm for both transistors, together with CMOS161's series resistance and electrical width, then a
-  check in Genius. The gate alone leaves the current 47 to 58 % too high with the new mobility.
+- **In the deck since the evening of 2026-12-23:** 0.40 µm for both transistors (`grow=0.05` on the POLY mask, the layout stays as
+  drawn), with CMOS161's series resistance and electrical width. Results in section 14.
 - **Not proven:** the report calls for a microscope check of the poly lines but prints no gate length. Its own suggested
   layout rules give 0.4 µm as the smallest poly. The chip also has 0.35, 0.4, 0.5 and 1 µm transistors, so a mislabelled
   device is possible too.
@@ -209,7 +209,7 @@ only means something with `suprem4/build/latest`.
 | CMOS161 NMOS channel length | 0.33 µm under a 0.4 µm gate | 0.50 µm (UCB's SPICE card) | Leaves the linear current 10 to 20 % high. CMOS170, with the same LDD recipe, has 0.34 µm. Section 14 |
 | Series resistance beyond the contacts, CMOS161 | none in the process | about 470 Ω (NMOS), 530 Ω (PMOS) | In the deck as `contact_res`. The cause is not known; silicide to silicon is the guess. Section 14 |
 | CMOS150 PMOS in saturation, L = 1.2 µm | 25 % low | | Not mobility or saturation velocity alone. Section 13 |
-| CMOS180 real gate length | | not reported | Inferred 0.39 µm (NMOS). UCB's SEM photos show nominal 0.6 µm lines at 0.65 to 0.75 µm; the same offset gives about 0.39 µm. No photo of the 0.3 µm gate itself |
+| CMOS180 real gate length | | not reported | Inferred 0.39 µm (NMOS). UCB's SEM photos show nominal 0.6 µm lines at 0.65 to 0.75 µm; the same offset gives about 0.39 µm. No photo of the 0.3 µm gate itself. The deck uses 0.40 µm |
 | Sub-CMOS turn-on | VT 117 mV low | 0.719 V | Too sharp near threshold, even with uniform traps |
 | N+ sheet resistance | 62 / 63 Ω/sq | 40 / 52 Ω/sq | Too high in both UCB processes: phosphorus activation |
 | NMOS VT step, 4e12 to 6e12 implant | 182 mV | 222 mV | The whole grid gives 178 to 197 mV, so OED and segregation cannot fix it |
@@ -555,18 +555,34 @@ curves test anything, and they got slightly worse. Simulated over measured at 0.
 Do not compare the 2014 deck (`decks/rit_subcmos2014`) itself with this lot: it has another p-well implant (BF2 8e12 instead of
 B 2e13) and a PMOS threshold implant that the lot did not get. That was done by mistake on 2026-12-23 and thrown away.
 
-**CMOS180, nothing fitted to it** (charge, lost width and extra resistance of CMOS161 carried over; the last two by calculation):
+**CMOS180, nothing fitted to it** (charge, lost width and extra resistance of CMOS161 carried over):
 
 | | NMOS | PMOS |
 |---|---|---|
 | 0.30 µm gate, old mobility | +25 to +33 % | +64 to +69 % |
-| **0.30 µm gate, new defaults: the deck as it is now** | **+91 to +98 %** | **+104 to +124 %** |
+| 0.30 µm gate, new defaults | +91 to +98 % | +104 to +124 % |
 | 0.40 µm gate, new mobility and charge only | +47 to +53 % | +53 to +58 % |
-| 0.40 µm gate, with CMOS161's width and resistance | −8 to +9 % | +8 to +22 % |
+| 0.40 µm gate, with CMOS161's width and resistance, by calculation | −8 to +9 % | +8 to +22 % |
+| **The deck now, run through the whole process and Genius** | **−7 to +11 %** | **+9 to +22 %** |
 
 Only the first two rows are blind: the 0.40 µm gate was chosen because it fits better. The new mobility must not be used without
-the resistance and the width; the CMOS180 deck has neither, so it carries about twice the measured current. The best gate lengths are 0.41 µm (NMOS) and 0.47 µm
-(PMOS); the curves fix only the electrical channel, about 0.35 µm for both.
+the resistance and the width. The best gate lengths are 0.41 µm (NMOS) and 0.47 µm (PMOS); the curves fix only the electrical
+channel, about 0.35 µm for both.
+
+The deck as it is now (0.40 µm gate, `contact_res` 540 / 546, widths 2.29 / 2.07 µm), against UCB's curves:
+
+| | NMOS simulated | measured | PMOS simulated | measured |
+|---|---|---|---|---|
+| VT at 0, 1, 2, 3 V body bias (V) | 0.475, 0.631, 0.685, 0.719 | 0.500, 0.662, 0.723, 0.752 | 0.498, 0.686, 0.767, 0.798 | 0.526, 0.715, 0.785, 0.810 |
+| Drain shift at 100 nA (mV) | 46 | 46 | 49 | 40 |
+| Subthreshold swing at 50 mV (mV/dec) | 83 | 80 | 86 | 85 |
+| Mean ID-VDS error at 1, 2, 3, 4 V gate (%) | +19, +2, −4, −7 | | +28, +7, +4, +2 | |
+
+- **What still misses:** VT is 25 to 38 mV low (NMOS) and 12 to 29 mV low (PMOS), which shows as the large error at a 1 V gate. Table 6
+  quotes 0.54 and −0.55 V, more than UCB's own Fig. 5 gives (section 7). The PMOS linear
+  current stays 9 to 22 % high. Up to 0.5 V drain the NMOS is 9 to 16 % low at 3 and 4 V gate, so
+  CMOS161's resistance may be a little too high for it.
+- **`decks/ucbcmos180_sti` is unchanged:** 0.30 µm gate, no series resistance. The measured curves belong to the LOCOS wafers.
 
 ### Still open
 
@@ -579,7 +595,7 @@ the resistance and the width; the CMOS180 deck has neither, so it carries about 
 - Why the simulated thresholds are 75 to 77 mV below the Appendix E transistors. Against Fig. 15 they were within 20 mV before; the new
   mobility lowers the extracted threshold by another 19 mV (NMOS) and 9 mV (PMOS), and that has not been scored against Fig. 15 yet.
 - The saturation velocities were retuned in the same commit as the roughness and have not been looked at again.
-- The CMOS180 deck still has the 0.30 µm gate and gets worse with the new defaults until its gate length is decided.
+- The CMOS180 gate length is inferred, and its series resistance and lost width are CMOS161's. None of the three was measured on that run.
 
 ## 15. Files
 
@@ -592,6 +608,7 @@ Runs and scripts are in `~/.cache/open-tcad-ucb161-recal/` (5.4 GB, on this mach
 | `recal3.py`, `recal3b.py`, `rank3.py` | 1D grid and its ranking |
 | `half3.py n\|p E m` | Half 0.4 µm CMOS161 device with a given OED energy and segregation |
 | `fourplots.py`, `siteplots.py` | SRP, C-V, ID-VG and ID-VDS plots |
+| `c180_l04_score.py` | The CMOS180 deck with its 0.40 µm gate against the measured curves |
 | `half180.py n\|p`, `score180.py` | CMOS180 at the drawn gate |
 | `gl180.py n\|p L`, `scoreL.py`, `modelfree.py` | CMOS180 at other gate lengths; UCB's two processes compared without simulation |
 | `subr3.py`, `subgen.py`, `subqf.py`, `subscore.py` | Sub-CMOS process, Genius, Genius with traps and charge, scores |

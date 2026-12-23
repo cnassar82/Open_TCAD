@@ -13,7 +13,8 @@
 #| symmetric LDD; single Pearson for 10 keV BF₂ which is below the dual-Pearson table) and viscous
 #| LOCOS oxidation (`oxide stress.dep=false` for viscous solver convergence near sharp nitride corners).
 #| **Device (Genius).** `IALM` mobility, van Dort quantum correction, `poly_depletion=on`, `qf=1e10`,
-#| and Table 6 contact resistance (`3 / 2.3 Ω·µm`).
+#| and the series resistance and electrical width (2.29 / 2.07 µm) of `ucbcmos161`, with Table 6's own contact resistance.
+#| **Gate length.** Drawn 0.30 µm, simulated 0.40 µm: inferred from SEM photos and the drain shift, not reported by UCB.
 #| @models
 option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.025 max.points=10000
@@ -40,7 +41,9 @@ phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
 mask name=ACTIVE gds=3/0 edge.spac=0.05
-mask name=POLY gds=4/0 edge.spac=0.02
+# Gates are drawn 0.30 um and printed about 0.40 um: SEM photos of this run show 0.6 um poly lines 0.65-0.75 um wide, and
+# the drain shift and body effect fit 0.40 um. UCB does not give the length (ucb161_calibration_findings_20261223.md, section 5).
+mask name=POLY gds=4/0 edge.spac=0.02 grow=0.05
 mask name=NLDD gds=5/0
 mask name=PLDD gds=6/0
 mask name=NSELECT gds=7/0
@@ -121,8 +124,8 @@ diffuse time=37 temp=850 dryo2
 method max.points=20000 keep.grid
 diffuse time=30 temp=900 nitrogen continue
 structure outfile=gate_oxide.str
-#%% cell id=gate title="0.30 µm poly gates on 7.7 nm gate oxide"
-# 250 nm undoped poly, patterned to L = 0.30 um
+#%% cell id=gate title="Poly gates (0.30 µm drawn, 0.40 µm printed) on 7.7 nm gate oxide"
+# 250 nm undoped poly; each gate prints 0.05 um wider per side than drawn (grow= on the POLY mask)
 deposit poly thick=0.25 divisions=10
 etch poly mask=POLY invert
 structure outfile=gate.str
@@ -131,7 +134,7 @@ interst silicon Cstar.0=5.45005e17 Cstar.E=1.11691
 interst silicon /gas Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
 interst silicon /oxide Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
 boron silicon cl.ac=5e-9 cl.fac=1.9 cl.n=0
-#| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="0.30 µm poly gates on 7.7 nm gate oxide"
+#| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="Poly gates (0.30 µm drawn, 0.40 µm printed) on 7.7 nm gate oxide"
 #%% cell id=spacers title="Symmetric ±7 deg LDD implants + TEOS spacers (Table 4)"
 # Symmetric ±7 deg LDD implants (Table 4); 10 keV BF2 uses single pearson (below dual-Pearson table).
 deposit photoresist thick=0.9 divisions=4
@@ -176,9 +179,9 @@ etch titanium all
 structure outfile=silicide.str
 #| @step silicide.str device=nmos_l03,pmos_l03 depth=1 title="Finished LOCOS CMOS180 transistors with TiSi₂"
 #| ## Results (Table 6 Scorecard, W/L = 2.5/0.30 µm)
-#| The model set changed on 2026-12-23, and with it Genius's mobility. A blind run of this deck with the new process
-#| cards and a 0.30 µm gate gave 25 to 33 % (NMOS) and 64 to 69 % (PMOS) too much linear current with the old mobility.
-#| The new mobility raises it further: the measured curves ask for a gate of about 0.4 µm, which is still open.
+#| Rerun on 2026-12-23 with the new process cards, the new mobility and a 0.40 µm gate: the linear current at equal gate drive is
+#| within −7 to +11 % (NMOS) and +9 to +22 % (PMOS) of the measured curves. This is not a blind test, because those curves helped
+#| to choose the gate length. With the drawn 0.30 µm gate and no series resistance it was about twice the measured current.
 #| @check "Gate oxide" gate_oxide.str '{"kind":"Film thickness","settings":["4.20","SiO2"]}' device=nmos_l03 ref=reference/ucbcmos180.json#tox_um unit=µm
 #| @check "NMOS S/D sheet resistance" rta.str '{"kind":"Sheet resistance","settings":["2.775","Si","n","junction"]}' device=nmos_l03 ref=reference/ucbcmos180.json#nmos_rs_sd_ohm_sq unit=Ω/sq
 #| @check "PMOS S/D sheet resistance" rta.str '{"kind":"Sheet resistance","settings":["2.775","Si","p","junction"]}' device=pmos_l03 ref=reference/ucbcmos180.json#pmos_rs_sd_ohm_sq unit=Ω/sq
@@ -186,8 +189,8 @@ structure outfile=silicide.str
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l03 ref=reference/ucbcmos180.json#pmos_vt_V unit=V
 #| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos_l03 ref=reference/ucbcmos180.json#nmos_ss_mV_dec unit=mV/dec
 #| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos_l03 ref=reference/ucbcmos180.json#pmos_ss_mV_dec unit=mV/dec
-#| @curve transfer device=nmos_l03 scale=log abs=y width=2.5 title="NMOS ID–VG at VD = 0.05 and 3.3 V"
-#| @curve transfer device=pmos_l03 scale=log abs=xy width=2.5 title="PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
-#| @curve output device=nmos_l03 scale=linear abs=none width=2.5 title="NMOS ID–VD (VGS = 1..4 V)"
-#| @curve output device=pmos_l03 scale=linear abs=none width=2.5 title="PMOS ID–VD (VGS = −1..−4 V)"
+#| @curve transfer device=nmos_l03 scale=log abs=y width=2.29 title="NMOS ID–VG at VD = 0.05 and 3.3 V"
+#| @curve transfer device=pmos_l03 scale=log abs=xy width=2.07 title="PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
+#| @curve output device=nmos_l03 scale=linear abs=none width=2.29 title="NMOS ID–VD (VGS = 1..4 V)"
+#| @curve output device=pmos_l03 scale=linear abs=none width=2.07 title="PMOS ID–VD (VGS = −1..−4 V)"
 quit

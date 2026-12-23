@@ -82,7 +82,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/ucbcmos180/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (`IALM`, `vandort=on`, `poly_depletion=on`)
 - **Source:** L. Petho, A. Pongracz, *0.35 µm CMOS Process on Six-Inch Wafers, Baseline Report VI (CMOS180)*, UCB/EECS-2008-168 (Dec. 2008)
 - **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default — matching Table 6 & Figs. 5–8), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
-- **Highlights:** Twin-well, dual-poly, Ti-silicided LOCOS CMOS flow validated against Table 6 measured silicon ($t_{\text{ox}} = 7.7\text{ nm}$, NMOS $V_T = +0.559\text{ V}$ vs. `+0.54 V` measured, $I_D(1\text{ V}, 0.05\text{ V}) = 14.2\,\mu\text{A}$ vs. `~14 µA`).
+- **Highlights:** Twin-well, dual-poly, Ti-silicided LOCOS CMOS flow. Since 23 December 2026 the gate drawn 0.30 µm is simulated 0.40 µm long (inferred from UCB's SEM photos and curves, not reported), with the series resistance and electrical width of CMOS161. Linear current against the measured curves at equal gate drive: NMOS −7 to +11 %, PMOS +9 to +22 %. The report below is from before.
 - **Shipped HTML Report:** [UCB CMOS180 LOCOS Report](examples/ucbcmos180.html)
 
 ## 9. UCB CMOS180 STI (Shallow Trench Isolation Split)

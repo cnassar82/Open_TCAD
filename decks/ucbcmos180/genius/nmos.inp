@@ -1,5 +1,7 @@
-# Genius input for UCB CMOS180 NMOS (universal v0.15 IALM calibration, Table 6 Rc = 1.15 ohm on W=2.5 um -> 3 ohm um).
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=3
+# Genius input for UCB CMOS180 NMOS.
+# contact_res: series resistance per side at the electrical width, 2.29 um: this run's contact (1.15 ohm, Table 6) and what the
+# linear region of decks/ucbcmos161 lacks at every gate voltage (about 470 ohm for both sides; same fab, nearly the same recipe).
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=540
 
 CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=4.17
