@@ -2,7 +2,7 @@
 """Replay captured RIT process failures with an independent partition audit."""
 import argparse,gzip,hashlib,json,os,re,subprocess,tempfile
 from pathlib import Path
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 from partition_audit import audit_partition
 from inventory_audit import audit_transfer
 p=argparse.ArgumentParser(description=__doc__)

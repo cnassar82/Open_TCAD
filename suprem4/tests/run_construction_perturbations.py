@@ -8,7 +8,7 @@ import argparse,gzip,hashlib,json,math,os,re,struct,subprocess
 from pathlib import Path
 from partition_audit import audit_partition
 from inventory_audit import inventories
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--binary',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
 a=p.parse_args();binary=a.binary.resolve();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False);data=binary.parent.parent/'data'
 env={**os.environ,'SUPREM4_PROCESS_SURFACE':'1','SUPREM4_DEPOSITION_GEOMETRY':'domain','SUPREM4_MATERIAL_DOMAINS':'oxide','SUPREM4_MESH_PATCH_REMOVAL':'1'}

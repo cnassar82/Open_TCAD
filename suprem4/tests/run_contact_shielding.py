@@ -4,7 +4,7 @@ import argparse,gzip,hashlib,json,os,re,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from partition_audit import audit_partition
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'decks/rit_subcmos2014'))
 from validate import read,gate_dielectric,intervals
 p=argparse.ArgumentParser(description=__doc__)

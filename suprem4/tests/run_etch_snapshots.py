@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from str_compare import parse_str,summarize
 p=argparse.ArgumentParser(description=__doc__)

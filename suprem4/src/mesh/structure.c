@@ -88,7 +88,7 @@ struct par_str *param;
     char ext[4];
     extern simpl_write();
     extern image_write();
-    extern newbackside();
+    extern int newbackside( float line );
     extern skel_write();
     extern polygon_etch();
     extern pif_write();
@@ -174,7 +174,7 @@ struct par_str *param;
         if ((ier = pi_write( pifile, show)) < 0) return( ier);
 	if (backside > 0.0) {
 	    instr = "structure inf=suprem4temp.str";
-	    do_string(instr, "/dev/null", 0);
+	    do_string(instr, NULL, 0);
 	}
     }
 

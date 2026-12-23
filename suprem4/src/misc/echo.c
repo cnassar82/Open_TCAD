@@ -85,8 +85,7 @@ uPause()
 	    strcat(CommandBuf, "\n");
 #else
 	    CommandBuf = salloc( char, 256 );
-	    gets( CommandBuf);
-	    if (!CommandBuf[0]) break;
+	    if (!fgets( CommandBuf, 256, stdin) || CommandBuf[0] == '\n') break;
 #endif
 
 	    do_string( CommandBuf, NULL, 0);

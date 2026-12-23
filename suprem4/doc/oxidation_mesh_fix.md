@@ -67,7 +67,7 @@ The failures recorded in this section are resolved by the subsequent
 perturbations now complete and pass saved-mesh audits. The table below
 records the findings before those fixes.
 
-Run `python3 suprem4/tests/run_oxidation_perturbations.py` to repeat four
+Up to v0.15, `python3 suprem4/tests/run_oxidation_perturbations.py` repeated four
 full-process cases around surface spacing 0.0006. The gate cases translate
 only the gate-oxide opening, preserving its 40 micrometer width. The script
 retains decks, logs, checkpoint structures, and a JSON mesh-audit summary.

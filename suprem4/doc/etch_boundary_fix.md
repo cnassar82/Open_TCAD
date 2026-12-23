@@ -39,7 +39,7 @@ minimum-spacing preference can no longer erase a retained corner.
 make -C suprem4/src suprem4 COPT='-O1 -fcommon -std=gnu89'
 sh suprem4/tests/run_etch_corner.sh
 python3 suprem4/tests/run_mesh_density.py
-python3 suprem4/tests/run_oxidation_perturbations.py
+python3 suprem4/tests/run_oxidation_perturbations.py   # removed with its deck in v0.15
 python3 suprem4/tools/run_pmos_mesh_regression.py \
   --binary "$PWD/suprem4/src/suprem4" --spacings 0.0005 0.0006 --keep
 ```

@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "suprem_viewer"))
 import make_genius_contacts as mgc
 
+from suprem_env import suprem_env
+
 LOCOS_DECK = """\
 option quiet
 method fermi compress oxide.rel=1e-2 grid.oxide=0.04 max.points=4000
@@ -81,7 +83,7 @@ def main():
         # 1. LOCOS under method compress
         locos_in = work / "locos.in"
         locos_in.write_text(LOCOS_DECK)
-        r = subprocess.run([args.binary, str(locos_in)], cwd=work, capture_output=True, text=True)
+        r = subprocess.run([args.binary, str(locos_in)], cwd=work, env=suprem_env(Path(args.binary)), capture_output=True, text=True)
         if r.returncode != 0:
             raise SystemExit(f"LOCOS compress failed (rc={r.returncode}):\n{r.stdout[-800:]}\n{r.stderr[-800:]}")
         nodes, tris, regs, _, _ = mgc.parse_suprem(work / "locos.str")
@@ -95,7 +97,7 @@ def main():
         # 2. Poly re-oxidation with oxidizing temperature ramp + regrid device
         poly_in = work / "poly.in"
         poly_in.write_text(POLY_REDOX_DECK)
-        r = subprocess.run([args.binary, str(poly_in)], cwd=work, capture_output=True, text=True)
+        r = subprocess.run([args.binary, str(poly_in)], cwd=work, env=suprem_env(Path(args.binary)), capture_output=True, text=True)
         if r.returncode != 0:
             raise SystemExit(f"Poly redox compress failed (rc={r.returncode}):\n{r.stdout[-800:]}\n{r.stderr[-800:]}")
         nodes, tris, regs, _, _ = mgc.parse_suprem(work / "poly_redox.str")

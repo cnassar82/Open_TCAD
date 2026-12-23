@@ -10,7 +10,7 @@ import re
 import subprocess
 import tempfile
 
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 from partition_audit import audit_partition
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures/rit_nmos_spacer"

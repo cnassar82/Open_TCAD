@@ -203,7 +203,11 @@ int vs;		/*storage location of V defects*/
 
 	/* implant damage set up */
 	if ( ((mat == Si) || (mat == Poly) || (mat == GaAs) ) && (damage) ) {
-	    setdam(ion, energy, Idat[r].dam);
+	    if ( setdam(ion, energy, Idat[r].dam) ) {
+		fprintf(stderr, "ERROR: implant: the damage parameter has data for boron, phosphorus, arsenic and\n"
+				"       antimony only (ion=%d). Remove damage from this implant card.\n", ion);
+		return -1;
+	    }
 	}
 
 	if ( Idat[r].lat[LATSIG] > maxlat ) maxlat = Idat[r].lat[LATSIG];

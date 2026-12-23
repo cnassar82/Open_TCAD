@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include "constant.h"
 #include "geom.h"
@@ -24,7 +25,7 @@
 int newbackside( float line )
 {
     extern int dev_lmts();  /* in geom/limits.c */
-    char *instr;
+    char instr[256];
     int ie;
     float min_x;
     float max_x;
@@ -32,8 +33,8 @@ int newbackside( float line )
     float max_y;
     float offset = 1.0;
 
-    instr = malloc(80*sizeof(char));
-    instr = "structure outf=suprem4temp.str";
+    /* no redirection: do_string frees the name of the file it redirects to */
+    strcpy(instr, "structure outf=suprem4temp.str");
     do_string(instr, NULL, 0);
 
 /*    hack up grid here */
@@ -44,17 +45,17 @@ int newbackside( float line )
     max_y *= 1.0e4;
     if (line < max_y)  {
 	sprintf(instr, "etch silicon start x=%g y=%g", min_x - offset, line);
-        do_string(instr, "/dev/null", 0);
+        do_string(instr, NULL, 0);
 	sprintf(instr, "etch silicon continue x=%g y=%g", max_x + offset, line);
-        do_string(instr, "/dev/null", 0);
+        do_string(instr, NULL, 0);
 	sprintf(instr, "etch silicon continue x=%g y=%g", max_x + offset,
 		max_y + offset);
-        do_string(instr, "/dev/null", 0);
+        do_string(instr, NULL, 0);
 	sprintf(instr, "etch silicon done x=%g y=%g", min_x - offset,
 		max_y + offset);
-        do_string(instr, "/dev/null", 0);
-	instr = "structure outf=etch.str";
-	do_string(instr, "/dev/null", 0);
+        do_string(instr, NULL, 0);
+	strcpy(instr, "structure outf=etch.str");
+	do_string(instr, NULL, 0);
 
 	/* now that we have the final structure, recompute the backside
 	 *  boundary condition
@@ -77,7 +78,6 @@ int newbackside( float line )
 		        tri[ie]->nb[0] = BC_OFFSET + 1;
 	    }
 	}
-        free(instr);
     }
     return(0);
 }

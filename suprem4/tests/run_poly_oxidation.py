@@ -13,6 +13,8 @@ sys.path.insert(0, str(ROOT / "suprem_viewer"))
 import contact_export as CE
 import make_genius_contacts as mgc
 
+from suprem_env import suprem_env
+
 DECK = """\
 option quiet
 method two.dim compress oxide.rel=1e-2 grid.oxide=0.01
@@ -47,7 +49,7 @@ def main():
         work = Path(td)
         inp = work / "polyox.in"
         inp.write_text(DECK)
-        r = subprocess.run([args.binary, str(inp)], cwd=work, capture_output=True, text=True)
+        r = subprocess.run([args.binary, str(inp)], cwd=work, env=suprem_env(Path(args.binary)), capture_output=True, text=True)
         if r.returncode != 0:
             raise SystemExit(f"SUPREM-IV failed (rc={r.returncode}):\n{r.stdout[-1000:]}\n{r.stderr[-1000:]}")
         out_str = work / "polyox.str"

@@ -3,7 +3,7 @@
 import argparse, hashlib, json, os, re, subprocess
 from pathlib import Path
 from partition_audit import audit_partition
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--binary',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
 a=p.parse_args();binary=a.binary.resolve();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)

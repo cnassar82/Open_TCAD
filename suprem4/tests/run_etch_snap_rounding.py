@@ -12,7 +12,7 @@ import argparse, json, math, os, re, subprocess, sys
 from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from run_oxidation_perturbations import audit
+from mesh_audit import audit
 from partition_audit import audit_partition
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from str_compare import parse_str

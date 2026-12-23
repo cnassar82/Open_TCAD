@@ -1,7 +1,7 @@
 """Independent boundary ownership cases from the RIT spacer failure."""
 import unittest
 
-from run_oxidation_perturbations import boundary_axis_overlap
+from mesh_audit import boundary_axis_overlap
 
 
 class BoundaryAxisOverlapTest(unittest.TestCase):

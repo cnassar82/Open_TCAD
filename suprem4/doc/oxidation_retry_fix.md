@@ -60,7 +60,7 @@ sh suprem4/tests/run_mesh_trial.sh
 sh suprem4/tests/run_ear_clip.sh
 sh suprem4/tests/run_quad_split.sh
 sh suprem4/tests/run_mesh_memory.sh
-python3 suprem4/tests/run_oxidation_perturbations.py
+python3 suprem4/tests/run_oxidation_perturbations.py   # removed with its deck in v0.15
 python3 suprem4/tools/run_pmos_mesh_regression.py \
   --binary "$PWD/suprem4/src/suprem4" --spacings 0.0005 0.0006 --keep
 ```

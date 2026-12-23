@@ -69,7 +69,7 @@ def run_case(root, args, cells):
             raise RuntimeError(f"SUPREM exited {result.returncode}")
         elapsed = time.monotonic() - started
         # Reuse the full topology and field audit as well as domain-area checks.
-        from run_oxidation_perturbations import audit
+        from mesh_audit import audit
         topology = audit(work / "large_mesh.str")
         points, triangles = {}, []
         for line in (work / "large_mesh.str").read_text().splitlines():

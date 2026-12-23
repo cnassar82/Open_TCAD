@@ -72,7 +72,7 @@ double nvd[4][5] = {
 /************************************************************************
  *									*
  *	setdam( imp, energy, damstat ) - Calculate the damage stats	*
- *  for the given ion and energy.					*
+ *  for the given ion and energy. -1 for an ion without data here.	*
  *									*
  *  Original:	MEL	7/87						*
  *									*
@@ -84,7 +84,7 @@ double *damstat;
 {
     int in;
     double a, b, c, d, p, e0, e;
-    double a1, a2, a3, nv, z0, z1, c1, c2, wt;
+    double a1, a2, a3, nv, z0, z1, c1 = 0.0, c2 = 0.0, wt = 0.0;
     double sqpi = sqrt( PI / 2.0 );
     double sq2  = sqrt( 2.0 );
 
@@ -98,6 +98,7 @@ double *damstat;
 		 break;
 	case Sb: in = 3;
 		 break;
+	default: return( -1 );
     }
 
     /*compute the a1 term*/
@@ -194,6 +195,7 @@ double *damstat;
     damstat[DAM_C2] = c2;
     damstat[DAM_Z0] = z0;
     damstat[DAM_WT] = wt;
+    return( 0 );
 }
 
 
@@ -211,7 +213,7 @@ double dam_vert( depth, damstat )
 double depth;
 double *damstat;
 {
-    double val;
+    double val = 0.0;
 
     /*for light ions*/
     if ( damstat[DAM_WT] == 0.0 ) {

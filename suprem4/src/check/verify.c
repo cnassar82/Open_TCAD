@@ -185,7 +185,7 @@ struct par_str **parloc;
 		free_expr( rexp );
 		break;
     case INT  : if (par_value == NULL) {
-		    fprintf(stderr, "%s is not a legal integer\n", par_value);
+		    fprintf(stderr, "no integer given for %s\n", par_name);
 		    return(-1);
 		}
 		s = par_value;
