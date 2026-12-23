@@ -114,8 +114,8 @@ def check_extrude(raw, device: str) -> dict:
 
 
 def _span(value) -> bool:
-    return (isinstance(value, list) and len(value) == 2 and value[0] < value[1]
-            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value))
+    return (isinstance(value, list) and len(value) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value) and value[0] < value[1])
 
 
 def extrude_options(layout: Path, device: str) -> dict:
@@ -383,9 +383,10 @@ def plan_for(layout: Path, deck_text: str, device: str) -> dict:
 # ---- keys
 
 def source_identity() -> str:
-    """The code an assembly runs: this file and the extruder (a change re-runs assemblies)."""
+    """The code an assembly runs: this file, the extruder and the device meshing and contacts of its 2D cuts (a change
+    re-runs assemblies)."""
     parts = []
-    for name in ("fab_25d.py", "extrude_3d.py"):
+    for name in ("fab_25d.py", "extrude_3d.py", "implant_study.py", "contact_export.py"):
         parts.append(hashlib.sha256((HERE / name).read_bytes()).hexdigest())
     return "\n".join(parts)
 

@@ -8,7 +8,7 @@ Single mask-driven process deck based on UC Berkeley Baseline Report IV (*0.35 �
 
 ## How to run
 
-1. Launch **Open TCAD Wafer Fab** (`tcad-fab`, or the legacy Tk Workbench `tcad-workbench`).
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab`).
 2. Choose **Examples → UCB CMOS 161**: `process.in` opens with the layout's default 1D and 2D devices selected.
 3. Click **Devices…** to inspect the transistor, capacitor, and S/D monitor definitions in `layout/ucbcmos161.gds` (or enable the optional 2.5D/3D devices).
 4. Set **Workers** for your CPU cores and click **▶ Run wafers** to run SUPREM-IV and Genius (including quasi-static C–V, multi-$V_{BS}$ body effect, $V_t(L)$ roll-off, and sheet-resistance checks).

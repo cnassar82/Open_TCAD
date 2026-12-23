@@ -8,7 +8,7 @@ Single mask-driven process deck for the silicon-on-glass thin-film transistors o
 
 ## How to run
 
-1. Launch **Open TCAD Wafer Fab** (`tcad-fab`, or the legacy Tk Workbench `tcad-workbench`) and choose **Examples → RIT SiOG**. `process.in` opens with `nfet_l12` and `pfet_l12` selected.
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab`) and choose **Examples → RIT SiOG**. `process.in` opens with `nfet_l12` and `pfet_l12` selected.
 2. Click **▶ Run wafers**: each device runs SUPREM-IV and the Genius tests in `genius/nfet.inp` or `genius/pfet.inp`.
 3. Click **📄 Report** for the self-contained HTML report.
 

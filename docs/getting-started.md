@@ -1,6 +1,6 @@
 # Getting Started
 
-This walkthrough takes you through your first session in **Open TCAD Wafer Fab** (`tcad-fab`): running a 1D implant and anneal, trying a 2D LOCOS oxidation, and running a full mask-driven CMOS example project. (If you prefer the legacy Tk **Workbench**, `tcad-workbench`, the same wizards and example projects are available there too — see [Workbench Guide](workbench.md).)
+This walkthrough takes you through your first session in **Open TCAD Wafer Fab** (`tcad-fab`): running a 1D implant and anneal, trying a 2D LOCOS oxidation, and running a full mask-driven CMOS example project.
 
 ## 1. Launch Wafer Fab
 

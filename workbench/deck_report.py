@@ -98,11 +98,11 @@ class ReportRenderer:
 
     def select_device(self, device):
         """Point case-relative files at one device's case (project reports); a single case has none."""
-        raise ValueError("device= needs a project report (Report → Build project report (all devices)).")
+        raise ValueError("device= needs a report over the deck's devices (📄 Report in the Wafer Fab).")
 
     def devices(self, opts):
         """The devices a several-device directive draws (project reports)."""
-        raise ValueError("device= needs a project report (Report → Build project report (all devices)).")
+        raise ValueError("device= needs a report over the deck's devices (📄 Report in the Wafer Fab).")
 
     def needs_case(self, name):
         return name != "image"

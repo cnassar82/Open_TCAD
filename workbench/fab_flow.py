@@ -15,11 +15,11 @@ The deck file stays the only record of the process. Cells come from the deck its
 What may vary is written in the flow (`{{factor=default}}` values and variants); which values,
 variants and devices a DOE uses is chosen in the GUI (fab_doe).
 
-Every directive is a comment, so the file stays a valid deck that the Tk workbench, `maskdeck.py
-render` and SUPREM4 itself run unchanged; prefixing or unprefixing `#%> ` never changes the line count,
+Every directive is a comment, so the file stays a valid deck that `maskdeck.py render` and
+SUPREM4 itself run unchanged; prefixing or unprefixing `#%> ` never changes the line count,
 so a wafer's assembled deck has the same line numbers as the file.
 
-Node keys. A wafer's deck is rendered exactly as Run deck renders it (factor values, then mask
+Node keys. A wafer's deck is rendered as a plain run renders it (factor values, then mask
 cards). Each statement is attributed to its cell through the deck_points line markers, and the
 key of a cell is a hash chained from the previous cell's key and the signatures of the cell's
 statements that change the simulation state (deck_points.Card.compared, the same test Restart uses
@@ -733,6 +733,8 @@ def root_key(deck_path: Path | None, deck_text: str, *, engine: str | None = Non
         for path in sorted(runner.local_suprem_inputs(Path(deck_path), deck_text)):
             source = Path(staged) / Path(path).relative_to(Path(deck_path).parent) if staged else path
             inputs.append(f"{Path(path).name}:{file_digest(source)}")
+        for path in sorted(runner.outside_suprem_inputs(Path(deck_path), deck_text)):
+            inputs.append(f"{path}:{file_digest(path)}")
     payload = json.dumps([KEY_VERSION, engine, sorted(environment.items()), inputs])
     return hashlib.sha256(payload.encode()).hexdigest()
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check an Open TCAD installation: SUPREM-IV, mask rendering and Genius, as the workbench runs them.
+"""Check an Open TCAD installation: SUPREM-IV, mask rendering and Genius, as the Wafer Fab runs them.
 
     tcad-selftest [--keep]
 
@@ -7,9 +7,8 @@
 2. Mask decks: the RIT AdvCmos example renders for its NMOS device.
 3. Genius: the starter diode deck solves equilibrium and a forward sweep and writes a .vtu file.
 4. Wafer Fab: its server starts, serves the page and its editor, and answers the page's first API call.
-5. Workbench Python (the one running this check, as tcad-workbench does): its packages import, and its
-   Tk draws scalable Xft fonts (a warning, not a failure: without Xft the text is only blurry).
-The workbench's own path lookup (tcad_paths) finds the programs, so this checks what the GUI will use.
+5. Python packages: the interpreter running this check (the Wafer Fab's) imports them.
+The Wafer Fab's own path lookup (tcad_paths) finds the programs, so this checks what the GUI will use.
 """
 import os
 from pathlib import Path
@@ -99,10 +98,6 @@ def check_genius(folder):
     return None
 
 
-class Warn(str):
-    """A problem that does not stop the installation from working."""
-
-
 def check_fab(folder):
     """Start the Wafer Fab server as tcad-fab does (on its own: a private cache folder, so it starts
     no matter what else runs), load the page and its editor, and list the decks."""
@@ -147,22 +142,16 @@ def check_fab(folder):
             process.kill()
 
 
-def check_workbench_python():
+def check_python_packages():
     import importlib
     missing = []
-    for module in ("tkinter", "numpy", "scipy", "matplotlib", "gdstk", "mistune", "PIL"):
+    for module in ("numpy", "scipy", "matplotlib", "gdstk", "mistune", "PIL"):
         try:
             importlib.import_module(module)
         except ImportError:
             missing.append(module)
     if missing:
         return f"{sys.executable} cannot import {', '.join(missing)}"
-    import _tkinter   # read the Tk library's links: no display needed
-    links = subprocess.run(["ldd", _tkinter.__file__], capture_output=True, text=True).stdout
-    if "libXft" not in links:
-        return Warn(f"the Tk of {sys.executable} ({sys.version.split()[0]}, {_tkinter.__file__}) has no Xft "
-                    "fonts, so the workbench text is blurry; reinstall with --python naming a Python whose "
-                    "Tk has Xft (for example /usr/bin/python3)")
     return None
 
 
@@ -174,12 +163,12 @@ def main():
                         ("Mask deck rendering", check_masks),
                         ("Genius device simulation", lambda: check_genius(folder)),
                         ("Wafer Fab (browser)", lambda: check_fab(folder)),
-                        ("Workbench Python and fonts", check_workbench_python)):
+                        ("Python packages", check_python_packages)):
         try:
             problem = check()
         except Exception as error:   # report every check, whatever breaks
             problem = f"{type(error).__name__}: {error}"
-        status = "ok  " if problem is None else "warn" if isinstance(problem, Warn) else "FAIL"
+        status = "ok  " if problem is None else "FAIL"
         print(f"  {status}  {name}" + (f": {problem}" if problem else ""))
         failures += [name] if status == "FAIL" else []
     if failures:

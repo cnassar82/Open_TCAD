@@ -57,5 +57,5 @@ If concentration-dependent diffusion (e.g., very high-dose p+ isolation) causes 
 
 ## Scaling to Large Power Devices: 3D Corner Sub-Modeling
 To avoid meshing an entire mm-scale power die in 3D:
-- Extend the Workbench GDS view (currently 2D cut lines in `workbench/device_layouts.py`) with **3D clip boxes** (e.g., $50 \times 50 \times 50\,\mu\text{m}$) placed around each critical corner, isolation crossing, or termination end.
+- Extend the GDS view of the **Devices…** dialog (`suprem_viewer/webapp/static/js/fab/project.js`) with **3D clip boxes** (e.g., $50 \times 50 \times 50\,\mu\text{m}$) placed around each critical corner, isolation crossing, or termination end.
 - Apply Neumann (symmetry) boundary conditions on the box cut faces, refine the 3D mesh locally around junctions and corners in Gmsh, and run reverse-bias breakdown / punch-through simulations in Genius 3D.

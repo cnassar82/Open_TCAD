@@ -195,16 +195,26 @@ def complete_structure(path: Path) -> bool:
     """Whether a structure file was fully written (a killed run can leave a truncated one)."""
     try:
         with Path(path).open("rb") as stream:
-            data = stream.read()
+            size = stream.seek(0, 2)
+            block = 64 * 1024
+            while True:                    # the end of the file decides: structures are read on every status check
+                block = min(block, size)
+                stream.seek(size - block)
+                data = stream.read(block)
+                if not data.endswith(b"\n"):
+                    return False
+                lines = data.splitlines()
+                if block < size:
+                    lines = lines[1:]      # the first line of the block may be cut
+                for line in reversed(lines):
+                    if line.startswith(b"G"):      # process-surface records follow the impurity flags
+                        continue
+                    return line.startswith(b"I ")
+                if block == size:
+                    return False
+                block *= 8
     except OSError:
         return False
-    if not data.endswith(b"\n"):
-        return False
-    for line in reversed(data.splitlines()):
-        if line.startswith(b"G"):      # process-surface records follow the impurity flags
-            continue
-        return line.startswith(b"I ")
-    return False
 
 
 @dataclass(frozen=True)

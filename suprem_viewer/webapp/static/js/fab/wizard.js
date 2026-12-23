@@ -1,5 +1,5 @@
 // Process wizards of the Wafer Fab page. The fields and the cards they write come from the server
-// (fab/wizard, fab/wizard-cards: workbench/process_cards.py), the same as the Tk workbench's wizards.
+// (fab/wizard, fab/wizard-cards: workbench/process_cards.py).
 
 import { h, debounce } from "../util.js";
 import * as api from "../api.js";

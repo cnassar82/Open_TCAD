@@ -1,22 +1,22 @@
 # Troubleshooting, FAQ, and Known Limitations
 
-## Troubleshooting in Wafer Fab & Workbench
+## Troubleshooting in Wafer Fab
 
 ### Browser says "missing or wrong viewer token" (Wafer Fab / Docker)
 Every API call to `tcad-fab` requires the secret token in the URL fragment (`#t=...`). Always open the full `http://localhost:8765/fab.html#t=...` URL printed by `tcad-fab` or Docker (or use the OS Docker launcher script, which opens the tokenized URL automatically). If you restart the container with a new random token, reload using the newly printed URL or set `OPEN_TCAD_VIEWER_TOKEN` to a fixed 16+ character secret.
 
 ### A case failed — where do I see why?
-In **Wafer Fab**, click the red failed node in the wafer tree to read the end of its run log and open the case folder. In the legacy Tk **Workbench**, open **Run results**, select the failed case, and inspect the **Simulator log** pane (or click **Inspect process** to see the last completed checkpoint).
+In **Wafer Fab**, click the red failed node in the wafer tree to read the end of its run log and open the case folder.
 
 A process that ends within seconds with `suprem4: stopped: this … command was rejected` has a card SUPREM-IV cannot read, and the message quotes it; the line above gives the reason, such as `parameter # does not exist for this command`. Comments must be on lines of their own: a `#` after a card is read as a parameter. A misspelt command name stops the run with `"…" is not a SUPREM-IV command`. Before v0.15 such a card was skipped and the run went on. In an interactive SUPREM-IV session the error is reported and the session waits for the next command.
 
 ### The run watchdog stopped a simulation early
-Open TCAD Workbench automatically guards against runaway mesh growth, solver stalls, and excessive runtime:
+The Wafer Fab automatically guards against runaway mesh growth, solver stalls, and excessive runtime:
 
 - **Point blow-up:** Add `method max.points=20000` to your process deck (or adjust **Mesh point limit** in **Settings**).
-- **Timeout on a long 2D CMOS flow:** Full 2D twin-well CMOS runs (such as UCB CMOS 161 PMOS or RIT Sub-CMOS 2014) can take 30 minutes to several hours depending on mesh density and CPU speed. Increase the project's per-case timeout or enable `method max.points=20000`.
+- **Timeout on a long 2D CMOS flow:** Full 2D twin-well CMOS runs (such as UCB CMOS 161 PMOS or RIT Sub-CMOS 2014) can take 30 minutes to several hours depending on mesh density and CPU speed. Raise the time limit in **Settings… → Run limits** if you set one, or enable `method max.points=20000`.
 - **"crawl: median … s per diffusion step":** you have set the slow-step limit in **Settings → Run limits**. It measures wall time, so a busy computer can trip it on a healthy run; raise it or set it to 0 (the default, off).
-- **Retrying:** In **DOE results**, click **Rerun failed or canceled cases** to retry only the failed cases while reusing completed process checkpoints.
+- **Retrying:** Click **▶ Run wafers** again: finished nodes are reused and only the failed or stopped ones run.
 
 ### A LOCOS viscous oxidation step fails to converge
 In `process.in`, set `oxide stress.dep=false` before a viscous LOCOS step. Stress-dependent viscosity can stall the finite-element flow Newton solver near sharp nitride corners; disabling stress dependence preserves the bird's beak while converging reliably. Avoid `method erfc` for masked LOCOS, as SUPREM-IV's analytical `erfc` model ignores nitride masks.
@@ -25,8 +25,8 @@ In `process.in`, set `oxide stress.dep=false` before a viscous LOCOS step. Stres
 - Ensure GDS contact labels (`source`, `drain`, `gate`, `body`) lie inside the device's cut interval on the contact layer in **Devices**.
 - Occasional obtuse-angle mesh warnings from contact export are informational; if a Genius sweep fails to converge, inspect the final `.str` structure in the built-in viewer to verify that the gate oxide is intact and that metal contacts touch the intended silicon/poly regions.
 
-### Fonts are too small or too large on HiDPI monitors
-Open **Settings**, adjust **UI scale** (e.g., `1.25` or `1.5`), and restart the workbench.
+### Text is too small or too large
+Use the browser's zoom (Ctrl + / Ctrl −).
 
 ---
 

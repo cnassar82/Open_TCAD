@@ -28,7 +28,9 @@ def main():
     # dict round trip, defaults for missing keys, unknown keys rejected
     assert DeviceModels.from_dict(CALIBRATED_2026.to_dict()) == CALIBRATED_2026
     assert DeviceModels.from_dict({}) == DeviceModels()
-    assert not DeviceModels().quantum and DeviceModels().bbt == 'off'      # off unless asked for
+    assert DeviceModels().quantum == 'off' and DeviceModels().bbt == 'off'      # off unless asked for
+    assert DeviceModels.from_dict({'quantum': True}).quantum == 'on'            # saved before holes were an option
+    assert DeviceModels.from_dict({'quantum': False}).quantum == 'off'
     expect_error(lambda: DeviceModels.from_dict({'mobilty': 'IALM'}), 'Unknown device model')
     expect_error(lambda: DeviceModels.from_dict({'mobility': 'Nope'}), 'Unknown mobility')
     expect_error(lambda: DeviceModels.from_dict({'bbt': 'on'}), 'bbt= is one of')

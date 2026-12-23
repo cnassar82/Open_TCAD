@@ -1,9 +1,8 @@
-"""Shared desktop styles for the workbench and its dialogs."""
+"""Desktop styles of the Tk viewer (suprem_viewer.py --tk)."""
 
 import os
 import re
 import subprocess
-import tkinter as tk
 from tkinter import font, ttk
 
 # Pixel sizes in the UI code are written for a 96 dpi screen; px() scales them
@@ -59,9 +58,6 @@ def fit_window(window, width, height, min_width=None, min_height=None):
 def _desktop_dpi(root):
     """Logical DPI of the desktop; Tk itself assumes 96 on X11 and Xwayland."""
     override = os.environ.get("TCAD_UI_SCALE")
-    if not override:   # the Settings dialog's display scale
-        import tcad_paths
-        override = str(tcad_paths.load_settings().get("ui_scale", ""))
     if override:
         try:
             return 96.0 * float(override)
@@ -81,11 +77,6 @@ def _desktop_dpi(root):
     except ValueError:
         pass
     return root.winfo_fpixels("1i")
-
-
-def has_scalable_fonts(root):
-    """False when Tk was built without Xft and can only draw X11 bitmap fonts."""
-    return any(name != name.lower() for name in font.families(root))
 
 
 def apply_theme(root):
@@ -174,35 +165,3 @@ def apply_theme(root):
         theme.map(f"{direction}.TScrollbar", background=[("active", "#aebfd3")])
     theme.configure("TPanedwindow", sashwidth=px(9))
     theme.configure("TSeparator", background=EDGE)
-
-
-def figure_canvas(figure, master):
-    """FigureCanvasTkAgg with its HiDPI pixel ratio set before the widget maps.
-
-    Matplotlib applies the ratio on <Map>, after the first resize, which leaves
-    the figure larger than the widget when the window size is fixed."""
-    import sys
-    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-
-    canvas = FigureCanvasTkAgg(figure, master=master)
-    if sys.platform.startswith("linux") and hasattr(canvas, "_set_device_pixel_ratio"):
-        canvas._set_device_pixel_ratio(canvas.get_tk_widget().winfo_fpixels("1i") / 96)
-    return canvas
-
-
-def menu_widget(parent):
-    return tk.Menu(parent, tearoff=False, background=PANEL, foreground=FG,
-                   activebackground=SELECTION, activeforeground=FG,
-                   borderwidth=1, relief="solid", font="TkMenuFont")
-
-
-def code_widget(parent, *, wrap="none", **kwargs):
-    return tk.Text(
-        parent, background=CODE_BG, foreground=CODE_FG, insertbackground=CODE_FG,
-        selectbackground=CODE_SELECTION, selectforeground=CODE_FG, relief="flat",
-        highlightthickness=0, font="TkFixedFont", wrap=wrap, **kwargs,
-    )
-
-
-def style_table(tree):
-    tree.tag_configure("alternate", background="#f1f5fa")

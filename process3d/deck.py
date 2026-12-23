@@ -66,7 +66,6 @@ class Process3D:
         self.orient = 100
         self.channel = None           # crystal direction of x (110, 100), known once a `stress` card ran
         self._prev_oxidizing = False
-        self._prev_oxidizing = False
 
     # ---------------------------------------------------------------- driver
     def _lines(self):
@@ -245,7 +244,7 @@ class Process3D:
 
     # ------------------------------------------------------- deposit / etch
     def do_deposit(self, params, words, line):
-        stack = self._need_stack(line)
+        self._need_stack(line)
         material = material_name(words[1])
         thick = float(params.get("thick", params.get("thickness", 0)))
         if thick <= 0 and len(words) > 2 and re.fullmatch(r"[-+.\deE]+", words[2]):

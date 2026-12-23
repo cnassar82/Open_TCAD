@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Open TCAD installer: builds SUPREM-IV and Genius from this source tree and installs the workbench.
+# Open TCAD installer: builds SUPREM-IV and Genius from this source tree and installs the Wafer Fab.
 #
 #   ./install.sh [--prefix DIR] [--projects DIR] [--jobs N] [--deps print|install|skip] [--no-genius]
-#                [--no-workbench] [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
-#   ./install.sh --update [--prefix DIR]   (no compiling: new workbench, pages and examples, same simulators)
+#                [--no-gui] [--with-vtk DIR] [--python PYTHON] [--no-desktop] [--no-selftest]
+#   ./install.sh --update [--prefix DIR]   (no compiling: new Wafer Fab, pages and examples, same simulators)
 #
-# The result is PREFIX/bin/tcad-workbench, the program users start (also in the desktop menu), and
-# PREFIX/bin/tcad-fab, the Wafer Fab in the browser. The
-# simulators (PREFIX/bin/suprem4, PREFIX/lib/genius) are what the workbench runs; see INSTALL.md.
+# The result is PREFIX/bin/tcad-fab, the Wafer Fab in the browser: the program users start (also in
+# the desktop menu). The simulators (PREFIX/bin/suprem4, PREFIX/lib/genius) are what it runs; see
+# INSTALL.md.
 set -euo pipefail
 
 SRC=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -16,7 +16,7 @@ PROJECTS="$HOME/tcad_projects"
 JOBS=$(nproc 2>/dev/null || echo 2)
 DEPS=print
 GENIUS=1
-WORKBENCH=1
+GUI=1
 VTK_DIR=""
 DESKTOP=1
 SELFTEST=1
@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
         --jobs) JOBS=$2; shift 2 ;;
         --deps) DEPS=$2; shift 2 ;;
         --no-genius) GENIUS=0; shift ;;
-        --no-workbench) WORKBENCH=0; shift ;;
+        --no-gui|--no-workbench) GUI=0; shift ;;     # --no-workbench: its name up to v0.4
         --with-vtk) VTK_DIR=$2; shift 2 ;;
         --python) PYTHON=$2; shift 2 ;;
         --no-desktop) DESKTOP=0; shift ;;
@@ -59,7 +59,7 @@ if [ "$UPDATE" = 1 ]; then
     # --update: keep the installed SUPREM-IV and Genius builds; install everything else again
     [ -x "$SHARE/suprem4/bin/suprem4" ] && [ -x "$PREFIX/bin/suprem4" ] ||
         fail "there is no Open TCAD installation in $PREFIX to update: run ./install.sh without --update."
-    [ "$WORKBENCH" = 1 ] || fail "--update installs the workbench; it cannot be used with --no-workbench."
+    [ "$GUI" = 1 ] || fail "--update installs the Wafer Fab; it cannot be used with --no-gui."
     if [ -d "$PREFIX/lib/genius" ]; then GENIUS=1; else GENIUS=0; fi
 fi
 
@@ -68,12 +68,12 @@ fi
 case "${ID:-} ${ID_LIKE:-}" in
     *debian*|*ubuntu*)
         PM="sudo apt-get install -y"
-        PKGS="build-essential gfortran cmake flex bison libsuitesparse-dev libopenblas-dev python3 python3-venv python3-tk
+        PKGS="build-essential gfortran cmake flex bison libsuitesparse-dev libopenblas-dev python3 python3-venv
               python3-dev libopenmpi-dev openmpi-bin libpetsc-real-dev libcgns-dev libhdf5-openmpi-dev
               poppler-utils xdg-utils" ;;
     *fedora*|*rhel*)
         PM="sudo dnf install -y"
-        PKGS="gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel openblas-devel python3 python3-tkinter
+        PKGS="gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel openblas-devel python3
               python3-devel openmpi-devel petsc-openmpi-devel cgnslib-devel hdf5-openmpi-devel poppler-utils
               xdg-utils" ;;
     *) PM=""; PKGS="" ;;
@@ -94,63 +94,29 @@ for tool in gcc g++ gfortran cmake make python3 flex bison; do
     command -v "$tool" >/dev/null || fail "$tool is not installed (see the package list above)."
 done
 fi
-# The workbench's Python (its venv's base) needs a Tk that draws scalable Xft fonts. Some Pythons,
-# Anaconda's among them, ship a Tk without Xft that has only blurry X11 bitmap fonts. The test reads
-# the Tk library's links, so it needs no display (ssh, Docker).
-tk_status() {   # 0: Xft Tk + venv, 1: Tk without Xft + venv, 2: no Tk, 3: Xft Tk but no venv/ensurepip
-    "$1" -c 'import tkinter' 2>/dev/null || return 2
-    local lib xft=1
-    lib=$("$1" -c 'import _tkinter; print(_tkinter.__file__)' 2>/dev/null) || return 2
-    if ldd "$lib" 2>/dev/null | grep -q libXft; then xft=0; fi
-    if ! "$1" -c 'import venv, ensurepip' 2>/dev/null; then
-        if [ "$xft" = 0 ]; then return 3; fi
-        return 2
-    fi
-    return "$xft"
-}
+# The Wafer Fab's Python: the base of PREFIX/venv, so it needs the venv and ensurepip modules.
+has_venv() { "$1" -c 'import venv, ensurepip' 2>/dev/null; }
 venv_hint() {   # the package that gives a Python its venv module
     echo "python3-venv (on Ubuntu/Debian: sudo apt install python$("$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])')-venv)"
 }
-PYTHON_WARNING=""
 REUSE_VENV=0
-if [ "$UPDATE" = 1 ] && [ -z "$PYTHON" ] && "$PREFIX/venv/bin/python" -c 'import tkinter, venv' 2>/dev/null; then
+if [ "$UPDATE" = 1 ] && [ -z "$PYTHON" ] && "$PREFIX/venv/bin/python" -c 'import venv' 2>/dev/null; then
     REUSE_VENV=1
     WPY="$PREFIX/venv/bin/python"
-    echo "Workbench Python: $WPY (kept)"
-elif [ "$WORKBENCH" = 1 ]; then
-    WPY="" FALLBACK="" NOVENV=""
+    echo "Wafer Fab Python: $WPY (kept)"
+elif [ "$GUI" = 1 ]; then
+    WPY=""
     if [ -n "$PYTHON" ]; then
         command -v "$PYTHON" >/dev/null || fail "--python $PYTHON was not found."
-        rc=0; tk_status "$PYTHON" || rc=$?
-        [ "$rc" != 2 ] || fail "$PYTHON has no Tk or no venv module (install python3-tk and python3-venv)."
-        [ "$rc" != 3 ] || fail "$PYTHON has no venv support: install $(venv_hint "$PYTHON")."
-        [ "$rc" = 0 ] || PYTHON_WARNING="The Tk of $PYTHON has no Xft fonts, so the workbench text is blurry."
+        has_venv "$PYTHON" || fail "$PYTHON has no venv support: install $(venv_hint "$PYTHON")."
         WPY=$(command -v "$PYTHON")
     else
         for py in python3 /usr/bin/python3; do
-            command -v "$py" >/dev/null || continue
-            rc=0; tk_status "$py" || rc=$?
-            if [ "$rc" = 0 ]; then WPY=$(command -v "$py"); break; fi
-            if [ "$rc" = 1 ] && [ -z "$FALLBACK" ]; then FALLBACK=$(command -v "$py"); fi
-            if [ "$rc" = 3 ] && [ -z "$NOVENV" ]; then NOVENV=$(command -v "$py"); fi
+            if command -v "$py" >/dev/null && has_venv "$py"; then WPY=$(command -v "$py"); break; fi
         done
-        if [ -z "$WPY" ]; then
-            if [ -z "$FALLBACK" ] && [ -n "$NOVENV" ]; then
-                fail "$NOVENV has no venv support: install $(venv_hint "$NOVENV")."
-            fi
-            [ -n "$FALLBACK" ] || fail "no Python has Tk and venv (install python3-tk and python3-venv)."
-            WPY=$FALLBACK
-            if [ -n "$NOVENV" ]; then
-                PYTHON_WARNING="The Tk of $WPY has no Xft fonts, so the workbench text is blurry. $NOVENV has
-  an Xft Tk but no venv support: install $(venv_hint "$NOVENV"), then rerun install.sh."
-            else
-                PYTHON_WARNING="No Python with an Xft Tk was found, so the workbench text is blurry.
-  Install python3-tk for the system Python, or rerun with --python PYTHON."
-            fi
-        fi
+        [ -n "$WPY" ] || fail "python3 has no venv support: install $(venv_hint python3)."
     fi
-    echo "Workbench Python: $WPY"
-    [ -z "$PYTHON_WARNING" ] || echo "Warning: $PYTHON_WARNING" >&2
+    echo "Wafer Fab Python: $WPY"
 fi
 
 # ---------------------------------------------------------------- SUPREM-IV
@@ -168,7 +134,7 @@ mkdir -p "$SHARE/suprem4/help"
 [ -d "$SRC/suprem4/help" ] && cp -r "$SRC/suprem4/help/." "$SHARE/suprem4/help/" 2>/dev/null || true
 cat > "$PREFIX/bin/suprem4" <<'EOF'
 #!/bin/sh
-# SUPREM-IV with the data files of this installation (the workbench runs it; see INSTALL.md).
+# SUPREM-IV with the data files of this installation (the Wafer Fab runs it; see INSTALL.md).
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../share/open-tcad/suprem4" && pwd)
 SUPREM4_HOME=$root
 SUP4KEYFILE="$root/data/suprem.uk"; KEYFILE=$SUP4KEYFILE
@@ -212,9 +178,9 @@ fi
 python3 "$SRC/packaging/simulator-sources" record "$SRC" "$SHARE" "$BUILD" "$([ "$GENIUS" = 1 ] && echo genius)"
 fi
 
-# ---------------------------------------------------------------- workbench
-if [ "$WORKBENCH" = 1 ]; then
-step "Installing the workbench and the examples"
+# ---------------------------------------------------------------- Wafer Fab
+if [ "$GUI" = 1 ]; then
+step "Installing the Wafer Fab and the examples"
 for part in workbench suprem_viewer process3d process_flows Manuals docs; do
     [ -e "$SRC/$part" ] || continue
     rm -rf "${SHARE:?}/$part"
@@ -248,13 +214,7 @@ fi
 "$PREFIX/venv/bin/python" -m pip install --quiet -r "$SRC/requirements.txt" || fail "pip could not install requirements.txt."
 "$PREFIX/venv/bin/python" -c 'import json, sys; open(sys.argv[1], "w", encoding="utf-8").write(json.dumps({"projects": sys.argv[2]}, indent=2) + "\n")' \
     "$SHARE/install.json" "$PROJECTS"
-cat > "$PREFIX/bin/tcad-workbench" <<'EOF'
-#!/bin/sh
-# Start the Open TCAD workbench.
-prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-exec "$prefix/venv/bin/python" "$prefix/share/open-tcad/workbench/app.py" "$@"
-EOF
-chmod 755 "$PREFIX/bin/tcad-workbench"
+rm -f "$PREFIX/bin/tcad-workbench"     # the Tk workbench of releases up to v0.4: the Wafer Fab replaced it
 cat > "$PREFIX/bin/tcad-fab" <<'EOF'
 #!/bin/sh
 # Start the Open TCAD Wafer Fab in the browser: tcad-fab [DECK]
@@ -269,7 +229,7 @@ if [ "$DESKTOP" = 1 ]; then
     apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
     mkdir -p "$apps" "$SHARE/icons"
     cp "$SRC/packaging/open-tcad.svg" "$SHARE/icons/open-tcad.svg"
-    sed -e "s|@PREFIX@|$PREFIX|g" "$SRC/packaging/open-tcad.desktop" > "$apps/open-tcad.desktop"
+    if grep -qsF "Exec=$PREFIX/bin/tcad-workbench" "$apps/open-tcad.desktop"; then rm -f "$apps/open-tcad.desktop"; fi
     sed -e "s|@PREFIX@|$PREFIX|g" "$SRC/packaging/open-tcad-fab.desktop" > "$apps/open-tcad-fab.desktop"
     command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
 fi
@@ -282,9 +242,8 @@ fi
 
 step "Done"
 echo "Projects directory: $PROJECTS"
-echo "Start the workbench from your applications menu (Open TCAD Workbench) or with:"
-echo "  $PREFIX/bin/tcad-workbench"
-echo "Then choose Examples to open one of the example projects."
-echo "The Wafer Fab opens in your browser: Open TCAD Wafer Fab in the menu, or"
-echo "  $PREFIX/bin/tcad-fab"
-[ -z "$PYTHON_WARNING" ] || printf '\nWarning: %s\n' "$PYTHON_WARNING" >&2
+if [ "$GUI" = 1 ]; then
+    echo "Start Open TCAD Wafer Fab from your applications menu or with (it opens in your browser):"
+    echo "  $PREFIX/bin/tcad-fab"
+    echo "Then choose Examples to open one of the example projects."
+fi

@@ -491,20 +491,19 @@
   <div class="wrap">
     <p class="kicker">Get started</p>
     <h2>Try it</h2>
-    <p class="lead">Open TCAD runs on Linux, Windows 10/11 (native WSL2/WSLg installer or Docker), and macOS (Docker).
-      Launch <b>Wafer Fab</b> (<code>tcad-fab</code>) and open the shipped examples from its <b>Examples…</b> menu.
-      (The legacy Tk workbench remains available as <code>tcad-workbench</code>.)</p>
+    <p class="lead">Open TCAD runs on Linux, Windows 10/11 (native WSL2 installer or Docker), and macOS (Docker).
+      Launch <b>Wafer Fab</b> (<code>tcad-fab</code>) and open the shipped examples from its <b>Examples…</b> menu.</p>
 <pre># Linux (builds SUPREM-IV with OpenBLAS and Genius)
 git clone https://github.com/cnassar82/Open_TCAD.git
 cd Open_TCAD
 ./install.sh --prefix "$HOME/open-tcad" --deps install
 ~/open-tcad/bin/tcad-fab
 
-# Windows 10/11 (PowerShell: installs into WSL2 with Start Menu shortcuts for Wafer Fab &amp; Workbench)
+# Windows 10/11 (PowerShell: installs into WSL2 with Start Menu shortcut for Wafer Fab)
 irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/main/packaging/windows/install-wsl2.ps1 | iex
 
 # Docker (Linux, macOS, Windows PowerShell: pre-built image from GHCR)
-docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest</pre>
+docker run --rm -p 127.0.0.1:8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest</pre>
     <p>See the <a href="manual/installation/">installation guide</a> for Docker and WSL2 launchers, then
       <a href="manual/getting-started/">Getting started</a> and the <a href="manual/examples/">example flows</a>.</p>
   </div>

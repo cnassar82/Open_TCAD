@@ -1,5 +1,5 @@
-// New project and Devices dialogs of the Wafer Fab page. The server does the work with the same
-// code as the Tk workbench (new_project, device_specs): fab/project-new, fab/devices*, fab/device-*.
+// New project and Devices dialogs of the Wafer Fab page. The server does the work
+// (new_project, device_specs): fab/project-new, fab/devices*, fab/device-*.
 
 import { h, debounce, toast, basename } from "../util.js";
 import * as api from "../api.js";
@@ -65,7 +65,7 @@ export function openNewProject({ projectsDir, onCreated }) {
   name.focus();
 }
 
-/** Examples: copy a shipped example into the projects folder (once, as the Tk workbench does) and
+/** Examples: copy a shipped example into the projects folder (once) and
  * open it; or open the copy already there, or make a new copy beside it. */
 export async function openExamples({ onOpen }) {
   let r;
@@ -136,7 +136,7 @@ const joined = (spec) => spec && !spec.cut && !spec.window && !!spec.join;
 const cut2d = (spec) => spec && !!spec.cut;
 
 /** Devices of a mask deck. onSaved(answer) gets the server's answer (with the deck's new tree). */
-export async function openDevices({ path, design, onSaved }) {
+export async function openDevices({ path, design, deckDirty, onSaved }) {
   let info;
   try { info = await api.post("fab/devices", { path }); } catch (e) { toast(e.message, "error", 7000); return; }
   const m = modal("Device layouts", "pj-large");
@@ -161,8 +161,9 @@ export async function openDevices({ path, design, onSaved }) {
   setInfo(info);
 
   function openLayersEditor() {
+    if (deckDirty?.()) { toast("The deck has unsaved changes. Save the deck first: the mask layers are written to its file.", "error", 7000); return; }
     const lm = modal("Mask layers (process.in)", "pj-small");
-    const rows = (info.mask_rows || []).map((r) => ({ name: r.name || "", gds: r.gds || "", edge_spac: r.edge_spac || "" }));
+    const rows = (info.mask_rows || []).map((r) => ({ was: r.name, name: r.name || "", gds: r.gds || "", edge_spac: r.edge_spac || "" }));
     const tbody = h("tbody");
     const err = h("div", { class: "wz-notice err" });
     const chips = h("div", { class: "muted small", style: { marginTop: "6px" } });
@@ -203,7 +204,7 @@ export async function openDevices({ path, design, onSaved }) {
       saveLayers.disabled = true;
       err.textContent = "";
       try {
-        const r = await api.post("fab/layers-save", { path, layers: rows, design });
+        const r = await api.post("fab/layers-save", { path, layers: rows, deck_base: info.deck_base, design });
         setInfo(r);
         st.pictureCell = null;     // redraw GDS cell with updated layers
         renderAll();

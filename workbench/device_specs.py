@@ -1,8 +1,7 @@
 """Device layouts of a mask deck without a user interface: check and store devices, preview cuts.
 
 A devices file (layout/devices.json) names a GDS file and, per device, a GDS cell and a straight cut
-through it (`maskdeck`). The Tk Devices dialog (device_layouts) and the Wafer Fab page (fabapi) both
-edit it through these functions, so they accept and write the same devices.
+through it (`maskdeck`). The Wafer Fab page (fabapi) edits it through these functions.
 """
 
 from __future__ import annotations
@@ -126,13 +125,30 @@ def check_join(data: dict, name: str) -> None:
     fab_25d.check_extrude(devices[name].get("extrude") or {}, name)
 
 
-def rewrite_mask_layers(deck_text: str, rows: list[dict]) -> tuple[str, dict[str, str]]:
-    """Validate and rewrite `mask name=... gds=... [edge.spac=...]` cards in `deck_text`.
+def _set_option(card: str, name: str, value: str | None) -> str:
+    """A card with its option NAME=... replaced, added (after the options before the comment) or removed (None)."""
+    code, mark, comment = card.partition("#")
+    found = re.search(rf"(?i)(?<!\S){re.escape(name)}\s*=\s*(?:\"[^\"]*\"|'[^']*'|\S+)", code)
+    if found:
+        if value is None:
+            return code[:found.start()].rstrip() + (" " + code[found.end():].lstrip() if code[found.end():].strip() else
+                                                    code[found.end():]) + mark + comment
+        return code[:found.start()] + f"{name}={value}" + code[found.end():] + mark + comment
+    if value is None:
+        return card
+    end = len(code.rstrip())
+    return code[:end] + f" {name}={value}" + code[end:] + mark + comment
 
-    Returns `(new_deck_text, {name: 'layer/dt'})`.
+
+def rewrite_mask_layers(deck_text: str, rows: list[dict]) -> tuple[str, dict[str, str]]:
+    """The deck with its `mask name=... gds=... [edge.spac=...]` cards edited to match the rows
+    {name, gds, edge_spac[, was: the name before the edit]}, and {name: 'layer/dt'}.
+
+    Only what a row changes is changed: a card keeps its place, its comment and the options the rows do not
+    hold (halo, film, grow, ...). A card without a row is removed, a new row is added after the last card.
     """
     seen: set[str] = set()
-    cards: list[str] = []
+    wanted: list[tuple[str, str, str, str]] = []
     layer_map: dict[str, str] = {}
     for row in rows:
         name = str(row.get("name") or "").strip()
@@ -146,26 +162,53 @@ def rewrite_mask_layers(deck_text: str, rows: list[dict]) -> tuple[str, dict[str
             raise ValueError(f"Mask name {name!r} is defined twice.")
         if not re.fullmatch(r"\d+/\d+", gds):
             raise ValueError(f"Mask {name}: GDS layer must be layer/datatype (for example 4/0), not {gds!r}.")
-        line = f"mask name={name} gds={gds}"
-        if es:
-            if not re.fullmatch(NUMBER, es) or float(es) <= 0:
-                raise ValueError(f"Mask {name}: edge.spac must be a positive number (µm).")
-            line += f" edge.spac={es}"
+        if es and (not re.fullmatch(NUMBER, es) or float(es) <= 0):
+            raise ValueError(f"Mask {name}: edge.spac must be a positive number (µm).")
         seen.add(name.casefold())
-        cards.append(line)
+        wanted.append((str(row.get("was") or name).strip().casefold(), name, gds, es))
         layer_map[name] = gds
 
-    lines = deck_text.splitlines()
-    mask_re = re.compile(r"^\s*mask\s+", re.I)
-    first_mask = next((i for i, l in enumerate(lines) if mask_re.match(l)), None)
-    kept = [l for l in lines if not mask_re.match(l)]
-    if first_mask is not None:
-        insert_at = sum(1 for l in lines[:first_mask] if not mask_re.match(l))
-    else:
-        anchor = re.compile(r"^\s*(maskgrid|line|region|initialize)\b", re.I)
-        insert_at = next((i for i, l in enumerate(kept) if anchor.match(l)), 0)
-    out = kept[:insert_at] + cards + kept[insert_at:]
-    return "\n".join(out) + ("\n" if deck_text.endswith("\n") or not deck_text else ""), layer_map
+    lines = deck_text.splitlines(keepends=True)
+    cards = {}                                 # name -> (line index, its options)
+    for index, line in enumerate(lines):
+        command, params = maskdeck.tokens(line)
+        if command == "mask":
+            cards[str(params.get("name", "")).casefold()] = (index, params)
+    edited, removed, added = {}, {index for index, _ in cards.values()}, []
+    for was, name, gds, es in wanted:
+        if was not in cards:
+            added.append(f"mask name={name} gds={gds}" + (f" edge.spac={es}" if es else ""))
+            continue
+        index, params = cards.pop(was)
+        removed.discard(index)
+        line = lines[index]
+        if name.casefold() != was:
+            line = _set_option(line, "name", name)
+        if [int(v) for v in gds.split("/")] != [int(v) for v in re.findall(r"\d+", str(params.get("gds", "")))]:
+            line = _set_option(line, "gds", gds)
+        old = params.get("edge.spac")
+        if bool(es) != (old is not None) or (es and float(es) != float(f"{float(old):g}") and float(es) != float(old)):
+            for option in ("halo", "film"):    # both need edge.spac: say so rather than write a deck that does not run
+                if not es and option in params:
+                    raise ValueError(f"Mask {name} has {option}={params[option]}, which needs edge.spac.")
+            line = _set_option(line, "edge.spac", es or None)
+        edited[index] = line
+    newline = "\r\n" if deck_text.count("\r\n") else "\n"
+    out, where = [], None
+    for index, line in enumerate(lines):
+        if index in removed:
+            continue
+        out.append(edited.get(index, line))
+        if index in edited:
+            where = len(out)
+    if added:
+        if where is None:
+            anchor = re.compile(r"^\s*(maskgrid|line|region|initialize)\b", re.I)
+            where = min(removed) if removed else next((i for i, l in enumerate(out) if anchor.match(l)), 0)
+        if where and not out[where - 1].endswith("\n"):
+            out[where - 1] += newline
+        out[where:where] = [card + newline for card in added]
+    return "".join(out), layer_map
 
 
 def set_device(data: dict, old_name: str | None, name: str, entry: dict) -> dict:

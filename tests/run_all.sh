@@ -4,7 +4,7 @@
 #   ./tests/run_all.sh --quick [--python PYTHON] [--prefix DIR]
 #
 # Runs the fast verification suite:
-#   1. Workbench unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, run status, transfer metrics)
+#   1. Wafer Fab unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, run status, transfer metrics)
 #   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
 #   3. Mask-deck rendering check for every device of the shipped example flows (decks/examples.json)
 #   4. Reference JSON schema validation
@@ -32,7 +32,7 @@ fi
 
 step() { printf '\n==> %s\n' "$*"; }
 
-step "1. Workbench unit tests"
+step "1. Wafer Fab and viewer unit tests"
 for t in \
     suprem4/tests/test_bipolar_tests.py \
     suprem4/tests/test_cv_measurement.py \
@@ -41,6 +41,9 @@ for t in \
     suprem4/tests/test_new_project.py \
     suprem4/tests/test_extracted.py \
     suprem4/tests/test_measurement_recipes.py \
+    suprem4/tests/test_doe_analysis.py \
+    suprem4/tests/test_boundary_axis_overlap.py \
+    suprem4/tests/test_mask_doe.py \
     suprem4/tests/test_project_report.py \
     suprem4/tests/test_viewer_curves.py \
     suprem4/tests/test_smooth_map.py \
@@ -62,13 +65,13 @@ if [ -z "$SUPREM_BIN" ] && [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/suprem4" ]; the
     SUPREM_BIN="$PREFIX/bin/suprem4"
 fi
 SUPREM_BIN="${SUPREM_BIN:-$ROOT/suprem4/bin/suprem4}"
-for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors; do
+for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors run_damage_pisces; do
     echo "  run  suprem4/tests/$t.py"
     "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
 done
-# test_deck_points runs SUPREM as the workbench does, through a launcher that sets the data
-# files: for a raw executable it uses the workbench's default launcher instead
-echo "  run  suprem4/tests/test_deck_points.py (workbench run to line, restart from checkpoint)"
+# test_deck_points runs SUPREM as the Wafer Fab does, through a launcher that sets the data
+# files: for a raw executable it uses the default launcher instead
+echo "  run  suprem4/tests/test_deck_points.py (run to line, restart from checkpoint)"
 if head -c 2 "$SUPREM_BIN" | grep -q '#!'; then
     TCAD_SUPREM4="$SUPREM_BIN" "$PY" "$ROOT/suprem4/tests/test_deck_points.py"
 else
@@ -84,6 +87,10 @@ echo "  run  suprem4/tests/test_genius_3d_prism.py (3D PRISM6_FVM + TIF3D + STI 
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_3d_prism.py"
 echo "  run  suprem4/tests/test_genius_quantum.py (density gradient, HfO2, band-to-band tunneling)"
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_quantum.py"
+echo "  run  suprem4/tests/test_genius_breakdown.py (impact ionization, curve tracer, breakdown voltage)"
+OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_breakdown.py"
+echo "  run  suprem4/tests/test_genius_stress.py (mechanical stress)"
+OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_stress.py"
 
 step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'

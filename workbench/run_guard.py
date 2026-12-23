@@ -7,7 +7,7 @@ A case is stopped, and the reason recorded, when
   - it crawls (off by default): the median wall time between the last `window` diffusion steps
     ('Solving' lines) is above step_s seconds;
   - it runs longer than the per-case time limit (hours; 0 = none).
-The limits are the workbench Settings ("Run limits"). The crawl rule is off by default (step_s 0, v0.15):
+The limits are the Settings of the Wafer Fab page ("Run limits"). The crawl rule is off by default (step_s 0, v0.15):
 wall time per step depends on the computer's load as much as on the run. The same healthy oxidizing ramp
 took a worst 8-step median of 37 s on an idle 8-core machine and 90-97 s with seven examples running, and
 the run that motivated the rule (~180 s per step) was barely slower than that. A runaway step is still
@@ -56,6 +56,7 @@ class RunGuard:
         self.clock = clock
         self.started = self.last_growth = clock()
         self.position = 0
+        self.partial = b""
         self.steps = []
         self.peak = self.event_peak = 0
 
@@ -67,12 +68,13 @@ class RunGuard:
         except OSError:
             size = 0
         if size > self.position:
-            with self.log.open("r", errors="replace") as stream:
+            with self.log.open("rb") as stream:
                 stream.seek(self.position)
                 chunk = stream.read()
-            self.position = size
+                self.position = stream.tell()          # may be past `size`: the simulator writes on
             self.last_growth = now
-            for line in chunk.splitlines():
+            *lines, self.partial = (self.partial + chunk).split(b"\n")      # the last line may be half written
+            for line in (raw.decode("utf-8", errors="replace") for raw in lines):
                 self.peak = max([self.peak, *(int(m[1]) for m in NP.finditer(line))])
                 self.event_peak = max([self.event_peak, *(int(m[2]) for m in POINTS.finditer(line))])
                 if line.startswith("Solving"):

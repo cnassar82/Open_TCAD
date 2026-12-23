@@ -1,7 +1,7 @@
 """Reports that cover a whole process-to-device project: every device, with reference data.
 
 A project report renders the `#|` notes of the project's process deck against all of its cases
-(Report → Build project report (all devices)). Every directive of a single-case report works, with
+(📄 Report in the Wafer Fab). Every directive of a single-case report works, with
 `device=NAME` choosing that device's case. A directive with device=a,b,… draws the devices that have
 a finished case and notes the others under the figure; it fails only when none has. Added directives:
 
@@ -41,7 +41,6 @@ from io import BytesIO
 import json
 import math
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
@@ -535,16 +534,6 @@ def project_cases(batch, folder):
             continue
         device = case["values"].get("device", "")
         cases.setdefault(device, (Path(folder) / case["name"], case["values"]))
-    return cases
-
-
-def project_cases_from_runs(runs):
-    """{device: (case folder, values)} over several runs of one project, [(folder, batch)] oldest first:
-    each device's case comes from the newest run that finished it. Devices of a project can then be run
-    as separate batches side by side and reported together."""
-    cases = {}
-    for folder, batch in runs:
-        cases.update(project_cases(batch, folder))
     return cases
 
 

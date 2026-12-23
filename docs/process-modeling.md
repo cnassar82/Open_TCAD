@@ -6,11 +6,11 @@ Open TCAD's process wizards generate standard SUPREM-IV cards. This chapter summ
 
 SUPREM-IV decks are plain text files executed line by line:
 
-- Comments begin with `#`. Report annotations for the workbench report builder begin with `#|` (see [Project Reports](workbench.md#project-reports)).
+- Comments begin with `#`. Report annotations begin with `#|` (see [Project Reports](reports.md)).
 - Built-in control statements: `source <file>` (include a model file or sub-deck), `set name value` / `unset name`, `define` / `undef`, and `foreach var (v1 v2 ...) ... end`.
 - Parameter expressions may use arithmetic inside parentheses, e.g. `time=(10+5)`.
-- `{{name=value}}` marks a DOE factor (the workbench substitutes the value; see [Design of Experiments](workbench.md#design-of-experiments-doe-and-analysis)).
-- `mask`, `maskgrid` and `etch … mask=` cards make a **mask deck** that the workbench renders for each device of a GDS layout (see [Mask-Driven Decks](mask-decks.md)).
+- `{{name=value}}` marks a DOE factor (the Wafer Fab substitutes the value; see [Design of experiments](wafer-fab.md#design-of-experiments)).
+- `mask`, `maskgrid` and `etch … mask=` cards make a **mask deck** that the Wafer Fab renders for each device of a GDS layout (see [Mask-Driven Decks](mask-decks.md)).
 
 ## Materials
 
@@ -33,7 +33,7 @@ For practical guidance on sizing grids, node budgets, `regrid` vs. `keep.grid`, 
 - **Initial grid:** `line x loc=... spac=... tag=...`, `line y ...`, `region <material> xlo=... xhi=... ylo=... yhi=...` and `boundary exposed|backside ...` create the initial 2D tensor grid. Several `region` cards build a stacked starting substrate, such as a silicon film on glass (`decks/rit_siog_tft`). If a deck names no `boundary exposed`, the top line is exposed.
 - **Geometry core:** Always on. Deposition, etching, planarization, oxidation and silicidation update an exact boundary model of the material polygons and rebuild or adapt the solver triangulation with **CDT** and **Mmg2d**. One sizing rule covers small and large devices: a domain-wide largest element size from the structure's size, interface spacing owned by the semiconductor side, and an automatic aspect-ratio guard for thin, wide films.
 - **Automatic regrid:** Before each diffusion the silicon mesh is refined (never coarsened) where the doping changes faster than the mesh resolves.
-- **`regrid` (new):** An explicit, one-time adaptation of the whole mesh: `hmax` (largest element, µm), `decades` (largest dopant change per element, log₁₀), `hmin`, `hgrad`, `scale` (multiplies current sizes) and `coarsen` (growth factor allowed in flat silicon). Typical use: once before the device export, to give Genius a well-conditioned mesh (`regrid` in `decks/rit_siog_tft`), or after shallow implants (`regrid decades=0.5 hmin=0.005` in `decks/ucbcmos161`). `regrid device` instead writes the device copy Genius solves on. It keeps the geometry and adds a structured silicon layer under thin gate dielectrics (`surf.first`, default 1 nm; `surf.depth`, default 25 nm). The workbench runs it after every process, so a deck needs it only for its own exports ([Device Simulation](device-simulation.md#the-device-mesh)).
+- **`regrid` (new):** An explicit, one-time adaptation of the whole mesh: `hmax` (largest element, µm), `decades` (largest dopant change per element, log₁₀), `hmin`, `hgrad`, `scale` (multiplies current sizes) and `coarsen` (growth factor allowed in flat silicon). Typical use: once before the device export, to give Genius a well-conditioned mesh (`regrid` in `decks/rit_siog_tft`), or after shallow implants (`regrid decades=0.5 hmin=0.005` in `decks/ucbcmos161`). `regrid device` instead writes the device copy Genius solves on. It keeps the geometry and adds a structured silicon layer under thin gate dielectrics (`surf.first`, default 1 nm; `surf.depth`, default 25 nm). The Wafer Fab runs it after every process, so a deck needs it only for its own exports ([Device Simulation](device-simulation.md#the-device-mesh)).
 - **`remesh silicon|oxide|all`:** Rebuild the mesh of a material through the geometry core.
 - **Mesh point budget (`method max.points=N` / `max.nodes=N`):** Caps 2D mesh growth during long CMOS flows with material-aware coarsening, guarded by dopant-inventory ($\le 10^{-3}$) and silicon-area ($\le 0.1\%$) conservation checks. `max.points=0` removes the cap. While photoresist is on the wafer the budget is relaxed, so masked implants do not trigger a remesh of the silicon.
 - **`method keep.grid` (new):** Keeps the deck's `line` grid in silicon: no automatic regrid (the point budget still applies). Use it when every column of a device must keep one vertical profile, for example the uniform emitter of a bipolar transistor (`decks/rit_npn1991`). `keep.grid` and `max.points` persist for the rest of the deck, like the other `method` options.
@@ -102,5 +102,5 @@ Depositing titanium (`deposit titanium thick=0.03`) and annealing (`diffuse time
 
 ## Outputs
 
-- `structure outfile=<name>.str` saves a checkpoint. The workbench indexes every saved `.str` for viewing, checkpoint comparison, measurements, restart, report figures and Genius export.
+- `structure outfile=<name>.str` saves a checkpoint. Saved `.str` files feed the Viewer, measurements, report figures and the Genius export.
 - `print.1d`, `plot.1d`, `plot.2d` and `select` print or plot solution values along lines from inside the deck.

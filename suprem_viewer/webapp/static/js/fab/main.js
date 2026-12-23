@@ -12,6 +12,7 @@ import { openWizard } from "./wizard.js";
 import { openVariant } from "./variant.js";
 import { openNewProject, openDevices, openExamples } from "./project.js";
 import { watchAllRuns } from "./runs.js";
+import { openSettings } from "./settings.js";
 import { showElectrical, electricalDirty } from "./electrical.js";
 
 const $ = (id) => document.getElementById(id);
@@ -193,7 +194,7 @@ $("new-project").addEventListener("click", () => openNewProject({ projectsDir, o
 
 function editDevices() {
   if (!state.path) return;
-  openDevices({ path: state.path, design: state.design, onSaved: (r) => {
+  openDevices({ path: state.path, design: state.design, deckDirty: () => deckDirty() || !!state.editing, onSaved: (r) => {
     if (typeof r.text === "string") {
       state.text = r.text;
       state.savedText = r.text;
@@ -228,14 +229,9 @@ async function openDeck(path) {
     if (deckEditor) deckEditor.set(r.text);
     state.saved = JSON.stringify(r.tree.design);
     state.design = JSON.parse(state.saved);
-    const pruned = pruneStaleFactors(r.tree.flow, state.design);
-    if (pruned.length) {
-      try {
-        state.tree = await api.post("fab/design-save", { path: state.path, design: state.design });
-        state.saved = JSON.stringify(state.design);
-        toast(`Removed unused factor${pruned.length === 1 ? "" : "s"} from design: ${pruned.join(", ")}`, "info", 5000);
-      } catch (_) {}
-    }
+    const stale = staleFactors(r.tree.flow, state.design);
+    if (stale.length) toast(`The deck no longer has the factor${stale.length === 1 ? "" : "s"} ${stale.join(", ")} of the saved design. `
+      + "The DOE panel lists what is unused; ✕ removes it.", "info", 8000);
     state.selectedNode = null;
     state.nodeInfo = null;
     state.open.clear();
@@ -257,27 +253,21 @@ async function openDeck(path) {
 }
 
 // ---- design editing: a live preview of the tree, saved on request
-function pruneStaleFactors(flow, design) {
-  if (!flow || !design?.factors) return [];
+// Factors of the design the flow no longer has. None when the deck cannot be read whole (a factor with two
+// defaults, a card being typed): its factor list is empty or short then, and the design is still right.
+// They stay until the user removes them (DOE panel): their values are typed by hand, and the factor may come back.
+function staleFactors(flow, design) {
+  if (!flow || flow.problems?.length || !design?.factors) return [];
   const valid = new Set(Object.keys(flow.factors || {}));
-  const removed = Object.keys(design.factors).filter((k) => !valid.has(k));
-  if (!removed.length) return [];
-  for (const k of removed) delete design.factors[k];
-  if (Array.isArray(design.prune)) {
-    const dropped = new Set(removed);
-    design.prune = design.prune.filter((p) => !Object.keys(p).some((k) => dropped.has(k)));
-  }
-  return removed;
+  return Object.keys(design.factors).filter((k) => !valid.has(k));
 }
 const dirty = () => state.design && JSON.stringify(state.design) !== state.saved;
+let treeRequest = 0;            // answers can arrive out of order: only the last request's tree is shown
 const preview = debounce(async () => {
+  const request = ++treeRequest, path = state.path;
   try {
-    let t = await api.post("fab/tree", { path: state.path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
-    const pruned = pruneStaleFactors(t.flow, state.design);
-    if (pruned.length) {
-      t = await api.post("fab/tree", { path: state.path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
-      toast(`Removed unused factor${pruned.length === 1 ? "" : "s"} from design: ${pruned.join(", ")}`, "info", 5000);
-    }
+    const t = await api.post("fab/tree", { path, design: state.design, ...(deckDirty() ? { text: state.text } : {}) });
+    if (request !== treeRequest || path !== state.path) return;
     state.tree = t;
     if (state.selectedNode && !t.nodes.some((n) => n.id === state.selectedNode)) state.selectedNode = null;
     for (const id of [...state.marked]) if (!t.nodes.some((n) => n.id === id)) state.marked.delete(id);
@@ -290,10 +280,12 @@ const preview = debounce(async () => {
 function changed() { preview(); status("Updating the wafer flow…"); }
 
 async function saveDesign() {
+  const path = state.path, sent = JSON.stringify(state.design);
   try {
-    const t = await api.post("fab/design-save", { path: state.path, design: state.design });
-    state.tree = t;
-    state.saved = JSON.stringify(state.design);
+    const t = await api.post("fab/design-save", { path, design: JSON.parse(sent) });
+    if (path !== state.path) return;
+    state.saved = sent;                       // what was sent: edits made since stay unsaved
+    if (JSON.stringify(state.design) === sent) { treeRequest++; state.tree = t; } else preview();
     toast("Saved " + basename(t.design_file));
     renderAll();
   } catch (e) {
@@ -473,7 +465,8 @@ function doePanel() {
     t.masked ? row("Electrical tests", electrical) : null,
     note(`Saved beside the deck as ${basename(t.design_file || "")}. The deck file is not changed.`),
     buttons(button("Save design", saveDesign, { primary: true }),
-      button("Revert", () => { state.design = JSON.parse(state.saved); changed(); }, { title: "Back to the saved design" })),
+      button("Revert", () => { state.design = JSON.parse(state.saved); changed(); }, { title: "Back to the saved design" }),
+      button("Settings…", () => openSettings({ onSaved: () => { if (state.path) preview(); } }), { title: "SUPREM-IV options and run limits of every run" })),
   ]));
   return out;
 }
@@ -484,20 +477,19 @@ const cellOf = (id) => state.tree?.flow.cells.find((c) => c.id === id);
 const cellBody = (id) => cellOf(id)?.body ?? "";
 
 async function applyEdit(op, args) {
-  const flow = state.tree.flow;
+  const flow = state.tree.flow, path = state.path;
   if (STRUCTURAL.has(op) && !flow.explicit && !confirm("This deck has no cell markers yet. Moving, adding, renaming or "
       + "turning off cells writes a `#%% cell id=… title=…` comment line before every cell, so the cells stay as they are. "
       + "The deck runs the same. Continue?")) return null;
   try {
-    const r = await api.post("fab/edit", { path: state.path, text: state.text, op, args, design: state.design });
+    const sent = state.text;
+    const r = await api.post("fab/edit", { path, text: sent, op, args, design: state.design });
+    if (path !== state.path) return null;
+    if (state.text !== sent) { toast("The deck changed while this edit was applied. Try it again.", "error"); return null; }
+    treeRequest++;
     state.text = r.text;
     state.tree = r.tree;
     if (deckEditor) deckEditor.set(r.text);
-    const pruned = pruneStaleFactors(r.tree.flow, state.design);
-    if (pruned.length) {
-      toast(`Removed unused factor${pruned.length === 1 ? "" : "s"} from design: ${pruned.join(", ")}`, "info", 5000);
-      changed();
-    }
     renderAll();
     return r;
   } catch (e) {
@@ -631,14 +623,16 @@ function closeCellEditor(ask = false) {
 
 async function saveDeck() {
   if (!state.path || !deckDirty()) return true;
+  const path = state.path, sent = state.text;
   try {
-    const r = await api.post("fab/save", { path: state.path, text: state.text, base: state.base, design: state.design });
+    const r = await api.post("fab/save", { path, text: sent, base: state.base, design: state.design });
+    if (path !== state.path) return false;
     state.base = r.base;
-    state.savedText = state.text;
-    state.tree = r.tree;
-    toast("Saved " + basename(state.path));
+    state.savedText = sent;                   // what was sent: text typed since stays unsaved
+    if (state.text === sent) { treeRequest++; state.tree = r.tree; } else preview();
+    toast("Saved " + basename(path));
     renderAll();
-    return true;
+    return state.text === sent;
   } catch (e) {
     toast(e.message, "error", 9000);
     return false;
@@ -1005,19 +999,23 @@ $("stop-run").addEventListener("click", async () => {
   try { await api.post("fab/stop", { path: state.path }); toast("Stopping…"); } catch (e) { toast(e.message, "error"); }
 });
 
-let watching = null;
+let watching = null, watchedPath = null, watcher = 0;
 function setRunning(on) {
   document.body.classList.toggle("running", on);
   $("stop-run").hidden = !on;
 }
 function watchRun() {
   setRunning(true);
-  if (watching) return;
-  const path = state.path;
+  if (watching && watchedPath === state.path) return;
+  clearTimeout(watching);                     // another deck's watcher
+  const path = watchedPath = state.path;
+  const mine = ++watcher;
   const tick = async () => {
+    if (mine !== watcher) return;             // replaced by the watcher of the deck now shown
     if (state.path !== path) { watching = null; setRunning(false); return; }
     let r;
-    try { r = await api.post("fab/status", { path }); } catch (e) { watching = setTimeout(tick, 2000); return; }
+    try { r = await api.post("fab/status", { path }); } catch (e) { if (mine === watcher) watching = setTimeout(tick, 2000); return; }
+    if (mine !== watcher || state.path !== path) { if (mine === watcher) { watching = null; setRunning(false); } return; }
     for (const n of state.tree.nodes) if (r.statuses[n.key]) { n.status = r.statuses[n.key]; if (n.status !== "pending") delete n.changed; }
     state.tree.run = r.run;
     treeView.draw();
@@ -1089,10 +1087,6 @@ function nodePanel() {
   ];
 }
 
-// one Genius test of an electrical node: its status and scalar results
-const TEST_KEYS = [["VT_V", "VT", "V", 1], ["VT_lin_V", "VT lin", "V", 1], ["Idlin_A", "Idlin", "µA/µm", 1e6],
-  ["Ion_A", "Ion", "µA/µm", 1e6], ["Ioff_A", "Ioff", "pA/µm", 1e12], ["gm_max_S", "gm max", "µS/µm", 1e6],
-  ["SS_mV_dec", "SS", "mV/dec", 1], ["DIBL_mV_V", "DIBL", "mV/V", 1], ["BVDSS_V", "BVDSS", "V", 1]];
 function nodeShortTag(n) {
   const parts = Object.entries(n.common || {})
     .filter(([k, v]) => k !== "device" && v !== undefined && v !== null)
@@ -1100,9 +1094,9 @@ function nodeShortTag(n) {
   return `W${n.label}` + (parts.length ? ` (${parts.join(", ")})` : "");
 }
 
+// one Genius test of an electrical node: its status and scalar results
 function testResult(test, n) {
-  const r = test.result || {};
-  const pairs = TEST_KEYS.filter(([k]) => typeof r[k] === "number").map(([k, label, unit, scale]) => [label, `${fmt(r[k] * scale, 4)} ${unit}`]);
+  const pairs = (test.values || []).map((v) => [v.label, `${fmt(v.value, 4)} ${v.unit}`]);   // as in the results table
   const actions = [];
   const tag = n ? nodeShortTag(n) : "";
   if (test.report_path) {
@@ -1120,6 +1114,7 @@ function testResult(test, n) {
   return h("div", { class: "test-result" },
     h("div", {}, h("b", {}, test.prefix), ` · ${test.kind || ""} · `, h("span", { class: "status-" + (test.status === "Completed" ? "ok" : "error") }, test.status || "")),
     pairs.length ? kv(pairs) : null,
+    test.note ? note(test.note) : null,
     actions.length ? buttons(...actions) : null);
 }
 

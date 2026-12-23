@@ -27,6 +27,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 
 from deck_points import cards, unmark
 import fab_flow
@@ -146,6 +147,9 @@ def segment_deck(flow: fab_flow.Flow, rendered: str, rows: list[int], restart: b
     return "\n".join(out) + "\n"
 
 
+KILL_AFTER = 5.0       # seconds between SIGTERM and SIGKILL when a run is stopped
+
+
 class Process3DJob:
     """One process3d run in a case folder (by default the deck; `argv` another process3d module), with
     the interface fab_run uses of runner.Job: tick(), done, cancel() and batch["cases"][0] (name,
@@ -155,6 +159,7 @@ class Process3DJob:
         self.case_dir = Path(case_dir)
         self.batch = {"engine": "process3d", "cases": [{"name": self.case_dir.name, "status": "Running"}]}
         self.canceled = False
+        self.stop_time = None
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join([str(tcad_paths.ROOT), env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
         env["PYTHONUNBUFFERED"] = "1"
@@ -173,7 +178,11 @@ class Process3DJob:
         return self.batch["cases"][0]["status"] != "Running"
 
     def tick(self):
-        if self.done or self.process.poll() is None:
+        if self.done:
+            return
+        if self.process.poll() is None:
+            if self.stop_time is not None and time.monotonic() - self.stop_time > KILL_AFTER:
+                self._signal(signal.SIGKILL)        # it did not end on SIGTERM
             return
         self.log.close()
         case = self.batch["cases"][0]
@@ -194,12 +203,16 @@ class Process3DJob:
         return lines[-1][:300] if lines else ""
 
     def cancel(self):
-        if self.process.poll() is None:
+        if self.process.poll() is None and self.stop_time is None:
             self.canceled = True
-            try:
-                os.killpg(self.process.pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                pass
+            self.stop_time = time.monotonic()
+            self._signal(signal.SIGTERM)
+
+    def _signal(self, number):
+        try:
+            os.killpg(self.process.pid, number)
+        except (ProcessLookupError, PermissionError):
+            pass
 
 
 # ---- electrical tests of a 3D wafer

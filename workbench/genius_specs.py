@@ -1,11 +1,11 @@
-"""The electrical tests of a mask deck's devices, without Tk: what the Wafer Fab page edits.
+"""The electrical tests of a mask deck's devices: what the Wafer Fab page edits.
 
 A device runs `genius/<device>.inp` or the file its devices.json entry names (device_deck). This module
 gives the page
 
 * the devices and their Genius files (device_files), and the GDS labels in each device's cut, which the
   CONTACT cards name (cut_labels);
-* the forms of the `test` cards (TEST_FORMS: the fields and hints of the workbench's Electrical
+* the forms of the `test` cards (TEST_FORMS: the fields and hints of the Electrical
   wizard, biases in the device's own polarity) and the card a form's values write (test_card,
   checked by device_deck's parser);
 * the forms of the CONTACT and physics cards and the cards they write;
@@ -22,6 +22,7 @@ import re
 
 from contact_export import BBT_MODELS, QUANTUM_MODELS, MOBILITY_MODELS, DeviceModels
 import device_deck
+import device_specs
 
 SHORT = {short: kind for short, kind in device_deck.KINDS.items()}
 TITLES = {"transfer": "ID–VGS transfer (VT, gm, SS, DIBL, Idlin, Idsat, Ioff)",
@@ -49,8 +50,8 @@ TEST_FORMS = {
         _f("sweep_step", "VGS step (V)", "", "0.05"),
         _f("drain_bias_high", "High VDS (V)", "Optional. A second sweep at this VDS (the supply) gives DIBL, "
            "Idsat (Ion) and Ioff.", "3.3"),
-        _f("criterion", "VT current criterion (A/µm)", "Optional. Constant-current VT; leave empty for the "
-           "linear extrapolation only.", "1e-7"),
+        _f("criterion", "VT current criterion (A)", "Optional. Constant-current VT; leave empty for the "
+           "linear extrapolation only. Per µm of width for a 2D device, the device's own current in 3D.", "1e-7"),
         _f("body_biases", "Body biases (V)", "Optional. One curve per VBS, for example 0, -1, -2 (start with 0).", ""),
         _f("phi_b", "2φF for body effect (V)", "Optional. With body biases, gives γ.", ""),
         _f("ramp_step", "Ramp step (V)", "Step of the bias ramps between sweeps.", "0.1"),
@@ -64,7 +65,7 @@ TEST_FORMS = {
     "bvdss": [
         _f("stop", "VDS stop (V)", "VGS is held at 0 V. Breakdown is where |ID| reaches the criterion.", "20"),
         _f("sweep_step", "VDS step (V)", "", "0.1"),
-        _f("criterion", "Drain current criterion (A/µm)", "", "2.5e-4"),
+        _f("criterion", "Drain current criterion (A)", "Current of the simulated mesh: per µm of width for a 2D device, the device's own in 3D.", "2.5e-4"),
         _f("impact", "Impact ionization", "", "Existing model", ["Existing model", "Local", "Nonlocal"]),
     ],
     "cv": [
@@ -512,7 +513,7 @@ def create_file(deck: Path, layout: Path, device: str, *, name: str | None = Non
         entry.pop("genius")
     else:
         entry["genius"] = name
-    Path(layout).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    device_specs.save(Path(layout), data)
     return name
 
 
@@ -634,7 +635,7 @@ def save_mesh3d(layout: Path, device: str, values: dict) -> dict:
         entry.pop("width_um", None)
     else:
         entry["width_um"] = width
-    Path(layout).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    device_specs.save(Path(layout), data)
     return entry
 
 
@@ -742,5 +743,5 @@ def save_extrude(layout: Path, device: str, values: dict) -> dict:
         entry.pop("width_um", None)
     else:
         entry["width_um"] = width
-    Path(layout).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    device_specs.save(Path(layout), data)
     return entry

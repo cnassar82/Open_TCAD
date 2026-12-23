@@ -108,6 +108,62 @@ def _electrical(folder: Path | None, data: dict | None) -> dict[str, dict]:
     return out
 
 
+def current_scale(layout: Path | None, node: dict) -> tuple[float | None, str]:
+    """(factor from an electrical node's currents to currents per µm of width, what was done as text). The
+    factor is None when the width of a 3D device is not known. node needs its dim, device and width_um."""
+    if node.get("dim") == 2.5 and node.get("width_um"):
+        return 1.0 / node["width_um"], (f"2.5D device: the mesh is half the device ({node['width_um']:g} µm of "
+                                        "active width); currents divided by it (per µm)")
+    if node.get("dim") == 3:                     # a 3D device's currents are its own: per µm of its drawn width
+        import fab_3d
+        width = fab_3d.width_um(Path(layout), node.get("device") or "") if layout else None
+        if not width:
+            return None, ("3D device without \"width_um\" in devices.json: its currents and gm are "
+                          "left out (the table shows them per µm)")
+        half = bool(fab_3d.mesh_options(Path(layout), node["device"]).get("half_z"))
+        return (2.0 if half else 1.0) / width, (f"3D device: currents divided by its width_um = {width:g} µm"
+                                                + (" / 2 (half_z: the mesh is half the device)" if half else ""))
+    return 1.0, ""
+
+
+def metrics(result: dict, per_um: float | None) -> list[tuple[str, str, str, float]]:
+    """(metric, label, unit, value) of a test's result (from _electrical), as the results table shows them."""
+    out = []
+    for metric, label, unit, scale in ELECTRICAL:
+        value = result.get(metric)
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not isfinite(value):
+            continue
+        current = unit.endswith("/µm")
+        if current and per_um is None:
+            continue
+        out.append((metric, label, unit, value * scale * (per_um if current else 1.0)))
+    return out
+
+
+def failure(kind: str, result: dict) -> str:
+    """Why a breakdown test has no BVDSS, as text; empty when it has one."""
+    if kind != "BVDSS" or "BVDSS_V" in result or not result.get("status"):
+        return ""
+    if result["status"] == "current_lost_after_breakdown":
+        return (f"the current rose near {result['breakdown_near_V']:.4g} V and was then lost before the criterion of "
+                f"{result['criterion_A']:g} A: breakdown is near that voltage, but this curve does not give BVDSS")
+    if result["status"] == "criterion_not_reached" and "last_Vds_V" in result:
+        return f"{result['criterion_A']:g} A not reached up to {result['last_Vds_V']:.4g} V"
+    return str(result["status"]).replace("_", " ")
+
+
+def node_tests(layout: Path | None, root: Path, key: str) -> dict[str, dict]:
+    """{prefix: {"values": [{label, value, unit}], "note"}} of an electrical node, for the page's node panel."""
+    data = fab_run.read_node(root, key) or {}
+    if data.get("status") != "ok" or data.get("kind") != fab_electrical.ROW_ID:
+        return {}
+    per_um, note = current_scale(layout, data)
+    return {prefix: {"values": [{"label": label, "unit": unit, "value": value}
+                                for _, label, unit, value in metrics(test["result"], per_um)],
+                     "note": "; ".join(filter(None, (failure(test["kind"], test["result"]), note)))}
+            for prefix, test in _electrical(_node_dir(root, {"key": key}), data).items()}
+
+
 def table(deck: Path, text: str, tree: dict) -> dict:
     """{columns: [{id, label, unit, group}], rows: [{wafer, values: {id: value}, notes: {id: text}}]}."""
     deck = Path(deck)
@@ -194,39 +250,26 @@ def table(deck: Path, text: str, tree: dict) -> dict:
         if electrical is not None and e_status == "ok":
             data = fab_run.read_node(root, electrical["key"])
             tests = _electrical(_node_dir(root, electrical), data)
-            per_um = 1.0                 # a 3D device's currents are its own: per µm of its drawn width
-            if electrical.get("dim") == 2.5 and electrical.get("width_um"):
-                per_um = 1.0 / electrical["width_um"]
-                row_notes["status"] = (f"2.5D device: the mesh is half the device ({electrical['width_um']:g} µm of "
-                                       f"active width); currents divided by it (per µm)")
-            elif electrical.get("dim") == 3:
-                import fab_3d
-                width = fab_3d.width_um(Path(tree["layout"]), electrical.get("device") or "") if tree.get("layout") else None
-                if width:
-                    half = bool(fab_3d.mesh_options(Path(tree["layout"]), electrical["device"]).get("half_z"))
-                    per_um = (2.0 if half else 1.0) / width      # a half_z mesh carries half the current
-                    row_notes["status"] = (f"3D device: currents divided by its width_um = {width:g} µm"
-                                           + (" / 2 (half_z: the mesh is half the device)" if half else ""))
-                else:
-                    per_um = None
-                    row_notes["status"] = ("3D device without \"width_um\" in devices.json: its currents and gm are "
-                                           "left out (the table shows them per µm)")
+            per_um, note = current_scale(tree.get("layout"), electrical)
+            if note:
+                row_notes["status"] = note
             kinds = {}
             for prefix, test in tests.items():
                 kinds.setdefault(test["kind"], []).append(prefix)
             for prefix, test in tests.items():
                 several = len(kinds[test["kind"]]) > 1
-                for metric, label, unit, scale in ELECTRICAL:
-                    value = test["result"].get(metric)
-                    if not isinstance(value, (int, float)) or isinstance(value, bool) or not isfinite(value):
-                        continue
-                    current = unit.endswith("/µm")
-                    if current and per_um is None:
-                        continue
+                found = metrics(test["result"], per_um)
+                missing = failure(test["kind"], test["result"])
+                if missing:
+                    found.append(("BVDSS_V", "BVDSS", "V", None))
+                for metric, label, unit, value in found:
                     column = f"elec:{prefix if several else test['kind']}:{metric}"
                     used_electrical.setdefault(column, (f"{label} ({prefix})" if several else label, unit,
                                                         ELECTRICAL.index(next(e for e in ELECTRICAL if e[0] == metric))))
-                    values[column] = value * scale * (per_um if current else 1.0)
+                    if value is None:
+                        row_notes[column] = missing
+                    else:
+                        values[column] = value
         rows.append({"wafer": number, "values": values, "notes": row_notes})
     for column, (label, unit, order) in sorted(used_electrical.items(), key=lambda item: (item[1][2], item[0])):
         columns.append({"id": column, "label": label, "unit": unit, "group": "Electrical"})

@@ -1,4 +1,4 @@
-"""The extracted results of one case, for the Run results → Extracted Results pane.
+"""The extracted results of one case, for the Wafer Fab's Results table and node panel.
 
 Two sources, both already produced by a run or declared by the deck:
 
@@ -33,6 +33,7 @@ LABELS = {
     "Idlin_A": ("Idlin", "A/µm"),
     "Ioff_A": ("Ioff", "A/µm"),
     "BVDSS_V": ("BVDSS", "V"),
+    "breakdown_near_V": ("Breakdown near (current lost before the criterion)", "V"),
     "C_min_fF_um2": ("C min", "fF/µm²"),
     "C_max_fF_um2": ("C max", "fF/µm²"),
     "C_at_min_V": ("VG at C min", "V"),
@@ -232,9 +233,3 @@ def case_rows(case_dir: Path, deck_path: Path | None, deck_dir: Path | None, dev
     if deck_path is not None and deck_path.is_file():
         rows += deck_rows(deck_path.read_text(encoding="utf-8", errors="replace"), case_dir, deck_dir, device)
     return rows + electrical_rows(case_dir)
-
-
-def format_value(value):
-    if value is None:
-        return "—"
-    return f"{value:.4g}" if isinstance(value, float) else str(value)

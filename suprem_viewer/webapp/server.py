@@ -29,6 +29,7 @@ import math
 import mimetypes
 import os
 import secrets
+import signal
 import socketserver
 import struct
 import sys
@@ -497,6 +498,12 @@ def serve(*, host=None, port=None, idle=True, ready=None, app=None):
         threading.Thread(target=watchdog, daemon=True).start()
     if ready:
         ready(url)
+    if threading.current_thread() is threading.main_thread():
+        # a stopped service or closed session sends SIGTERM/SIGHUP: leave the loop below, so the runs are stopped too
+        for name in ("SIGTERM", "SIGHUP"):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name),
+                              lambda *_: threading.Thread(target=httpd.shutdown, daemon=True).start())
     try:
         httpd.serve_forever(poll_interval=0.5)
     finally:

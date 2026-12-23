@@ -48,11 +48,6 @@ ARTIFACTS = {".str", ".vtu", ".csv", ".dat", ".tsv", ".cgns", ".log", ".sol", ".
 MAX_CASES = 128
 
 
-def infer_engine(path: Path, deck: str) -> str:
-    genius_cards = r"^\s*(?:GLOBAL|X\.MESH|Y\.MESH|BOUNDARY|SOLVE|IMPORT|EXPORT|PROFILE)\b"
-    return "Genius" if path.suffix.lower() == ".inp" or re.search(genius_cards, deck, re.M) else "SUPREM4"
-
-
 def local_tif_inputs(path: Path, deck: str) -> list[Path]:
     """Stage local Genius meshes referenced by a one-line IMPORT card."""
     inputs = []
@@ -69,25 +64,43 @@ def local_tif_inputs(path: Path, deck: str) -> list[Path]:
     return inputs
 
 
+_INPUT_CARDS = ((r"(?:depo\w*|etch)", "file"), (r"source", None), (r"struct\w*", r"inf\w*"))
+
+
+def suprem_input_names(path: Path, deck: str, *, _seen=None) -> list[str]:
+    """The files a SUPREM deck reads, as written in it: deposit/etch (file=), structure (infile=) and source,
+    with the files a sourced file reads itself. Continued lines count as one card."""
+    names, seen = [], set() if _seen is None else _seen
+    for card in re.sub(r"\\[ \t]*\r?\n", " ", deck).splitlines():
+        for command, option in _INPUT_CARDS:
+            start = rf"\b{option}\s*=\s*" if option else rf"^\s*{command}\s+"
+            if not re.match(rf"\s*{command}\s", card, re.I):
+                continue
+            matched = re.search(start + r"""(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", card, re.I)
+            name = next((value for value in matched.groups() if value), None) if matched else None
+            if name is None or name in names:
+                break
+            names.append(name)
+            if option is None and name not in seen:
+                seen.add(name)
+                try:
+                    text = (Path(path).parent / name).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    break
+                names += [n for n in suprem_input_names(path, text, _seen=seen) if n not in names]
+            break
+    return names
+
+
 def local_suprem_inputs(path: Path, deck: str) -> list[Path]:
-    """Stage local files that deposit/etch (file=), source, or structure (infile=) read by relative path."""
-    inputs = []
-    for line in deck.splitlines():
-        if re.match(r"\s*(?:depo\w*|etch)\s", line, re.I):
-            matched = re.search(r"""\bfile\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
-        elif re.match(r"\s*source\s+", line, re.I):
-            matched = re.match(r"""\s*source\s+(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
-        elif re.match(r"\s*struct\w*\s", line, re.I):
-            matched = re.search(r"""\binf\w*\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s#]+))""", line, re.I)
-        else:
-            continue
-        if not matched:
-            continue
-        relative = Path(next(value for value in matched.groups() if value))
-        candidate = path.parent / relative
-        if not relative.is_absolute() and ".." not in relative.parts and candidate.is_file() and candidate not in inputs:
-            inputs.append(candidate)
-    return inputs
+    """The input files a deck names relative to its folder: copied into every case folder, where SUPREM runs."""
+    return [Path(path).parent / name for name in suprem_input_names(path, deck)
+            if not Path(name).is_absolute() and ".." not in Path(name).parts and (Path(path).parent / name).is_file()]
+
+
+def outside_suprem_inputs(path: Path, deck: str) -> list[Path]:
+    """The input files a deck names with an absolute path: read where they are, not copied."""
+    return [Path(name) for name in suprem_input_names(path, deck) if Path(name).is_absolute() and Path(name).is_file()]
 
 
 def uses_masks(deck: str) -> bool:
@@ -287,7 +300,7 @@ def restart_options(path: Path, deck: str, batches: dict, *, busy=(), runs: Path
     """Where an edited SUPREM4 deck can restart from the structures earlier runs of it saved.
 
     Every case of the last `limit` finished batches of `path` is compared with the current deck,
-    rendered for that case's device with the current factor defaults (as Run deck would). Returns
+    rendered for that case's device with the current factor defaults (as a run would). Returns
     the options, latest batch first, and how many saved checkpoints did not match because the deck
     changed before them.
     """

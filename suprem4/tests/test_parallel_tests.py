@@ -8,6 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp()
+os.environ.pop('TCAD_GENIUS_CORES', None)      # the test sets it itself
 sys.path[:0] = [str(ROOT / 'workbench'), str(ROOT / 'suprem_viewer')]
 import device_deck  # noqa: E402
 import implant_study as I  # noqa: E402

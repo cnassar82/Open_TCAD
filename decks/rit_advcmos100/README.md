@@ -6,11 +6,11 @@ Single mask-driven process deck for the 100 nm effective-channel-length NMOS and
 - **Devices in `layout/devices.json`:** `nmos`, `pmos` (125 nm drawn poly) and the long-channel `nmos_l1`, `pmos_l1` (1 µm). The defaults are `nmos` and `pmos`.
 - **Reference data (`reference/rit_advcmos100.json`):** RIT's Athena net-doping cuts (well drive-in, retrograde well) and Atlas electrical metrics. All reference data are RIT TCAD simulations (fabricated wafers suffered excessive gate leakage through the 3 nm dielectric).
 
-## How to run in Open TCAD Workbench
+## How to run in Open TCAD Wafer Fab
 
 1. Choose **Examples → RIT 100 nm Advanced CMOS**: `process.in` opens with `nmos` and `pmos` selected.
-2. Click **Run** (`F5`): each device runs the SUPREM-IV process and the Genius tests of `genius/<nmos|pmos>.inp`.
-3. Open **Report → Build project report (all devices)** for the HTML report (pre-built copy at `docs/examples/rit_advcmos100.html`).
+2. Click **▶ Run wafers**: each device runs the SUPREM-IV process and the Genius tests of `genius/<nmos|pmos>.inp`.
+3. Click **📄 Report** for the HTML report (pre-built copy at `docs/examples/rit_advcmos100.html`).
 
 ## Model notes
 

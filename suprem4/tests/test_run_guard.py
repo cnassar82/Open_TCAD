@@ -65,6 +65,17 @@ def main():
         fake = Path(tmp) / 'fake_suprem4'
         fake.write_text('#!/bin/sh\necho "np 60000"\nsleep 60\n')
         fake.chmod(0o755)
+        # a line written in two parts, and output added while the log is read, count once
+        log = Path(tmp) / 'parts.log'
+        log.write_text('Solving a\nSolv')
+        guard = RunGuard(log, {}, clock=lambda: 0.0)
+        guard.check()
+        assert len(guard.steps) == 1
+        with log.open('a') as stream:
+            stream.write('ing b\nSolving c\n')
+        guard.check()
+        guard.check()
+        assert len(guard.steps) == 3, guard.steps
         folder = Path(tmp) / 'batch'
         (folder / 'case-001').mkdir(parents=True)
         (folder / 'case-001' / 'deck.in').write_text('quit\n')

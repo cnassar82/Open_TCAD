@@ -159,8 +159,7 @@ class Front:
     RING = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
 
     def _solve(self, is_seed, shape):
-        y, dy, gas, rid = self.y, self.dy, self.gas, self.rid
-        ny = len(y)
+        dy, ny = self.dy, len(self.y)
         limit = self.thick + 2.0 * float(shape(0.0, dy, 0.0))
         t = np.full((self.nc, ny), np.inf)
         slope = float(shape(0.0, 1.0, 0.0))

@@ -68,7 +68,35 @@ def check(sign):
     assert len(result['per_curve']) == 4 and result['per_curve'][1]['Vbs_V'] == -sign * 1
 
 
+def check_breakdown():
+    """The breakdown voltage is the device's own (P), without the drop over the curve tracer's load resistor; a
+    current that is lost after breakdown is reported as such."""
+    from electrical import breakdown
+    columns = ['Vapp(d) [V]', 'P(d) [V]', 'I(d) [A]', 'Vapp(g) [V]', 'P(g) [V]', 'Vapp(s) [V]', 'P(s) [V]']
+    test = {'drain': 'd', 'gate': 'g', 'source': 's', 'y': 'I(d) [A]', 'criterion_A': 1e-6, 'target_V': 20.0}
+
+    def curve(points):
+        vapp, p, i = zip(*points)
+        zero = [0.0] * len(points)
+        return [vapp, p, i, zero, zero, zero, zero]
+
+    points = [(0, 0, 0), (5, 5, 1e-15), (10, 10, 3e-15), (13, 13, 3e-14), (40, 13.4, 1e-12), (4e3, 13.5, 1e-7),
+              (6e3, 13.5, 1e-5)]
+    result = breakdown(columns, curve(points), test)
+    assert result['status'] == 'criterion_reached' and result['BVDSS_V'] == 13.5, result      # vertical: P does not move
+    negative = [(-a, -b, -i) for a, b, i in points]
+    assert breakdown(columns, curve(negative), test)['BVDSS_V'] == -13.5
+    result = breakdown(columns[:1] + columns[2:4] + columns[5:6], [curve(points)[k] for k in (0, 2, 3, 5)], test)
+    assert 4e3 < result['BVDSS_V'] < 6e3, result                     # a curve without P columns: its Vapp, as before
+    lost = points[:5] + [(14, 14, -5e-13), (17, 17, -3e-14), (20, 20, -1e-14)]
+    result = breakdown(columns, curve(lost), test)
+    assert result['status'] == 'current_lost_after_breakdown' and result['breakdown_near_V'] == 13.4, result
+    leakage = [(v, v, i) for v, i in ((1, 2e-17), (2, 1e-17), (3, 4e-17), (4, 1e-17), (20, 3e-17))]
+    assert breakdown(columns, curve(leakage), test)['status'] == 'criterion_not_reached'       # noise is no breakdown
+
+
 def main():
+    check_breakdown()
     for sign in (1, -1):
         check(sign)
     # the plain test keeps its old cards and its old result keys

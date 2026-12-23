@@ -74,7 +74,7 @@ class DeviceModels:
 
     def __post_init__(self):
         if isinstance(self.quantum, bool):          # projects saved before holes were an option
-            self.quantum = "on" if self.quantum else "off"
+            object.__setattr__(self, "quantum", "on" if self.quantum else "off")     # the class is frozen
 
     @property
     def density_gradient(self) -> str:

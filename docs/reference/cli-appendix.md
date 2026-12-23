@@ -1,6 +1,6 @@
 # Appendix: Direct Simulator Invocation
 
-> **Note:** Open TCAD is designed to be used through **Open TCAD Workbench** (`tcad-workbench`). This short appendix is provided for scripting experts and CI pipelines that invoke the underlying simulator binaries directly.
+> **Note:** Open TCAD is designed to be used through **Open TCAD Wafer Fab** (`tcad-fab`). This short appendix is provided for scripting experts and CI pipelines that invoke the underlying simulator binaries directly.
 
 ## Running SUPREM-IV
 

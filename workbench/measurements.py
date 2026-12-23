@@ -1,15 +1,9 @@
 """Reusable process and electrical measurements for comparison and reports."""
 
-import csv
 from dataclasses import dataclass
 import json
 from math import isfinite
 from pathlib import Path
-import shlex
-import tkinter as tk
-from tkinter import filedialog, ttk
-import file_dialogs
-from ui_theme import fit_window, px
 
 KINDS = ("Doping point", "Doping cutline", "Junction depth", "Film thickness", "VT", "BVDSS",
          "Sheet resistance", "Transfer metric", "Bipolar metric")
@@ -72,11 +66,6 @@ class Measurement:
             raise ValueError("Enter finite coordinates, a positive current criterion, a valid nonzero cut "
                              "(2–2000 samples and linear or log scale), a sheet-resistance layer (Si or Poly, "
                              "n or p, depth in µm or 'junction'), or a known transfer metric.") from None
-
-    def report_line(self, artifact):
-        value = json.dumps(self.as_dict(), separators=(",", ":"), ensure_ascii=False)
-        return "#| @measure " + shlex.join([str(artifact), value])
-
 
 # Each entry contains the field label and its initial value.
 FIELDS = {
@@ -379,176 +368,3 @@ def evaluate_response(entry, directory):
     else:
         result["status"] = "multiple_values" if values else (rows[0][-1] if rows else "no_data")
     return name, result
-
-
-class MeasurementDialog:
-    def __init__(self, app, sources, peers, artifact=None):
-        from ui_theme import style_table
-
-        self.app, self.sources, self.peers, self.artifact = app, sources, peers, artifact
-        self.columns, self.rows, self.profiles = (), [], []
-        self.window = tk.Toplevel(app.root)
-        self.window.title("Reusable measurements")
-        fit_window(self.window, 920, 570)
-        body = ttk.Frame(self.window, padding=px(12))
-        body.pack(fill="both", expand=True)
-        initial_kind = KINDS[0]
-        if artifact and artifact.name.endswith(".measurement.json"):
-            initial_kind = "VT"
-            try:
-                if json.loads(sources[0][1].read_text(encoding="utf-8")).get("kind") == "BVDSS":
-                    initial_kind = "BVDSS"
-            except (OSError, ValueError, AttributeError):
-                pass
-        self.kind = tk.StringVar(value=initial_kind)
-        tools = ttk.Frame(body)
-        tools.pack(fill="x")
-        combo = ttk.Combobox(tools, textvariable=self.kind, values=KINDS, state="readonly", width=19)
-        combo.pack(side="left")
-        combo.bind("<<ComboboxSelected>>", lambda _: self.build_fields())
-        for label, operation in (
-            ("Load recipe", self.load), ("Save recipe", self.save), ("Open files", self.choose_files),
-            ("Add to report", self.add_report),
-        ):
-            ttk.Button(tools, text=label, command=operation).pack(side="left", padx=px(6, 0))
-        self.all_cases = tk.BooleanVar()
-        if peers:
-            ttk.Checkbutton(tools, text="Across DOE cases", variable=self.all_cases).pack(side="right")
-        self.fields = ttk.Frame(body)
-        self.fields.pack(fill="x", pady=px(9, 3))
-        self.build_fields()
-        self.info = tk.StringVar(value=self.source_label())
-        ttk.Label(body, textvariable=self.info, style="Muted.TLabel", wraplength=850).pack(anchor="w", pady=px(5))
-        table_frame = ttk.Frame(body)
-        table_frame.pack(fill="both", expand=True)
-        self.results = ttk.Treeview(table_frame, show="headings")
-        style_table(self.results)
-        self.results.grid(row=0, column=0, sticky="nsew")
-        vertical = ttk.Scrollbar(table_frame, command=self.results.yview)
-        vertical.grid(row=0, column=1, sticky="ns")
-        horizontal = ttk.Scrollbar(table_frame, orient="horizontal", command=self.results.xview)
-        horizontal.grid(row=1, column=0, sticky="ew")
-        self.results.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
-        table_frame.rowconfigure(0, weight=1)
-        table_frame.columnconfigure(0, weight=1)
-        footer = ttk.Frame(self.window, padding=px(12, 0, 12, 12))
-        footer.pack(fill="x")
-        ttk.Button(footer, text="Evaluate", style="Primary.TButton", command=self.run).pack(side="right")
-        ttk.Button(footer, text="Plot cutlines", command=self.plot).pack(side="right", padx=px(6))
-        ttk.Button(footer, text="Export CSV", command=self.export).pack(side="right")
-
-    def source_label(self):
-        return "Files: " + ", ".join(path.name for _, path in self.sources) if self.sources else (
-            "Open structures or electrical measurement JSON files, or launch from a run output file."
-        )
-
-    def build_fields(self, spec=None):
-        for child in self.fields.winfo_children():
-            child.destroy()
-        self.vars = []
-        for i, (label, default) in enumerate(FIELDS[self.kind.get()]):
-            variable = tk.StringVar(value=spec.settings[i] if spec else default)
-            self.vars.append(variable)
-            row, section = divmod(i, 3)
-            ttk.Label(self.fields, text=label).grid(row=row, column=section * 2, sticky="w", pady=px(3))
-            ttk.Entry(self.fields, textvariable=variable, width=16).grid(
-                row=row, column=section * 2 + 1, sticky="w", padx=px(4, 12)
-            )
-
-    def spec(self):
-        return Measurement.from_dict({"kind": self.kind.get(), "settings": [var.get().strip() for var in self.vars]})
-
-    def load(self):
-        chosen = filedialog.askopenfilename(parent=self.window, filetypes=[("Measurement recipe", "*.json")])
-        if chosen:
-            try:
-                value = json.loads(Path(chosen).read_text(encoding="utf-8"))
-                spec = Measurement.from_dict(value)
-                self.kind.set(spec.kind)
-                self.build_fields(spec)
-            except (OSError, ValueError, KeyError, TypeError) as error:
-                self.app.error(error, self.window)
-
-    def save(self):
-        try:
-            spec = self.spec()
-            name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".json",
-                                                initialfile="measurement.recipe.json")
-            if name:
-                Path(name).write_text(json.dumps(spec.as_dict(), indent=2) + "\n", encoding="utf-8")
-        except (OSError, ValueError) as error:
-            self.app.error(error, self.window)
-
-    def choose_files(self):
-        initial = self.sources[0][1].parent if self.sources else Path.cwd()
-        chosen = filedialog.askopenfilenames(parent=self.window, initialdir=initial, filetypes=[
-            ("Structures and electrical measurements", "*.str *.vtu *.measurement.json"), ("All files", "*")
-        ])
-        if chosen:
-            self.sources = [(str(Path(name).parent.name + "/" + Path(name).name), Path(name)) for name in chosen]
-            self.artifact = None
-            self.all_cases.set(False)
-            self.info.set(self.source_label())
-
-    def add_report(self):
-        try:
-            if self.artifact is None:
-                raise ValueError("Open the dialog from a case output file to target its case-relative name in the report.")
-            self.app.insert_command(self.spec().report_line(self.artifact))
-            self.info.set("Recipe inserted in the editor. Build an editor report with a matching case.")
-        except ValueError as error:
-            self.app.error(error, self.window)
-
-    def run(self):
-        try:
-            spec = self.spec()
-            sources = self.peers if self.artifact and self.all_cases.get() else self.sources
-            if not sources:
-                raise ValueError("Choose one or more files.")
-            samples, failures = [], []
-            columns = ()
-            for label, path in sources:
-                try:
-                    if not matches_artifact(spec, path):
-                        raise ValueError("The output file type does not match this measurement.")
-                    columns, rows = evaluate(spec, path)
-                    samples.append((label, rows))
-                except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
-                    failures.append((label, str(error)))
-            self.columns = ("Source", *columns, "Message")
-            self.rows = [(label, *row, "") for label, rows in samples for row in rows]
-            self.rows.extend((label, *("" for _ in columns), error) for label, error in failures)
-            self.profiles = [(label, columns, tuple(zip(*rows))) for label, rows in samples if rows
-                             and spec.kind == "Doping cutline"]
-            self.results.delete(*self.results.get_children())
-            self.results.configure(columns=tuple(str(i) for i in range(len(self.columns))))
-            for index, heading in enumerate(self.columns):
-                self.results.heading(index, text=heading, anchor="w")
-                self.results.column(index, width=px(150 if index == 0 else 113), stretch=True)
-            for index, row in enumerate(self.rows[:2500]):
-                self.results.insert("", "end", values=tuple(map(cell, row)),
-                                    tags=("alternate",) if index % 2 else ())
-            self.info.set(f"{len(samples)} evaluated · {len(failures)} unavailable · showing "
-                          f"{min(2500, len(self.rows))} of {len(self.rows)} rows")
-        except (OSError, ValueError, ImportError) as error:
-            self.app.error(error, self.window)
-
-    def plot(self):
-        if self.profiles:
-            self.app.plot_curves("Saved cutline comparison", [], tables=self.profiles, extraction=False)
-        else:
-            self.info.set("Evaluate a doping cutline before plotting.")
-
-    def export(self):
-        if not self.rows:
-            self.info.set("Evaluate a measurement before exporting.")
-            return
-        name = file_dialogs.asksaveasfilename(parent=self.window, defaultextension=".csv", initialfile="measurements.csv")
-        if name:
-            try:
-                with Path(name).open("w", newline="", encoding="utf-8") as output:
-                    table = csv.writer(output)
-                    table.writerow(self.columns)
-                    table.writerows(tuple(map(cell, row)) for row in self.rows)
-            except OSError as error:
-                self.app.error(error, self.window)

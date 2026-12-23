@@ -4,7 +4,7 @@
 // share one). The view lists the devices with their files, creates a starter file for a device that has
 // none (or lets it share one), and edits the files: one tab per file in the deck's editor, with forms
 // for the `test`, CONTACT and physics cards (fab/genius-form, fab/genius-card: workbench/genius_specs.py,
-// the same fields as the workbench's Electrical wizard). The server checks a file as it is typed.
+// checked by the same code that writes the decks). The server checks a file as it is typed.
 
 import { h, toast, debounce } from "../util.js";
 import * as api from "../api.js";
@@ -36,9 +36,12 @@ export async function showElectrical(root, ctx) {
 
 async function load() {
   const info = await api.post("fab/genius", { path: state.ctx.path, design: state.ctx.design });
+  const keep = new Set(Object.keys(state.texts).filter((f) => state.info?.files[f] && dirtyFile(f)));
   state.info = info;
   for (const [f, item] of Object.entries(info.files)) {
-    if (state.texts[f] === undefined || !dirtyFile(f)) state.texts[f] = item.text;
+    // a file with unsaved edits keeps the version it was read at: saving it over someone else's change is refused
+    if (keep.has(f)) continue;
+    state.texts[f] = item.text;
     state.bases[f] = item.base;
     state.problems[f] = item.problems;
   }
@@ -234,13 +237,15 @@ const contactsOf = (text) => [...text.matchAll(/^\s*CONTACT\b[^#\n]*?\bID\s*=\s*
 async function save(root) {
   const file = state.tab;
   if (!file) return;
+  const path = state.ctx.path, sent = state.texts[file];
   try {
-    const r = await api.post("fab/genius-save", { path: state.ctx.path, file, text: state.texts[file], base: state.bases[file] || "" });
+    const r = await api.post("fab/genius-save", { path, file, text: sent, base: state.bases[file] || "" });
+    if (path !== state.ctx.path) return;
     state.bases[file] = r.base;
-    state.problems[file] = r.problems;
+    if (state.info.files[file]) state.info.files[file].text = sent;      // saved; text typed since stays unsaved
     await load();
-    state.texts[file] = state.info.files[file]?.text ?? state.texts[file];
-    render(root);
+    state.problems[file] = r.problems;
+    if (state.texts[file] === sent) render(root);       // else the editor keeps what was typed meanwhile
     toast(r.problems.length ? `Saved genius/${file}, but: ${r.problems[0]}` : `Saved genius/${file}`, r.problems.length ? "error" : "info", 6000);
     state.ctx.onSaved?.();
   } catch (e) { toast(e.message, "error", 8000); }

@@ -46,6 +46,21 @@ def run_genius(exe: Path, gdir: Path, inp: Path) -> subprocess.CompletedProcess:
     )
 
 
+def equilibrium_deck(mesh: str, info: dict) -> str:
+    """A Genius deck that solves an extruded mesh at equilibrium: every contact and Si / SiO2 interface named."""
+    names = {material: [name for _, mat, name in info["regions"] if mat == material] for material in ("Silicon", "PolySi", "SiO2")}
+    semiconductors = names["Silicon"] + names["PolySi"]
+    lines = ["GLOBAL TExternal=300 DopingScale=1e18", f'IMPORT TIF3DFile="{mesh}"']
+    lines += [f"BOUNDARY Type=OhmicContact ID={contact} Res=0 Cap=0 Ind=0" for contact in info["contacts"]]
+    lines += [f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted((s, ox)))} QF=1e+10"
+              for s in semiconductors for ox in names["SiO2"]]
+    lines += [f"PMI Region={s} Type=Mobility Model=IALM" for s in names["Silicon"]]
+    lines += [f"MODEL Region={s} Fermi=false" for s in semiconductors]
+    lines += ["METHOD Type=DDML1 NS=Basic LS=BCGS MaxIteration=80 Damping=Potential", "SOLVE Type=Equilibrium",
+              f"EXPORT VTKFile={Path(mesh).with_suffix('.vtu').name}", "END"]
+    return "\n".join(lines) + "\n"
+
+
 def test_3d_prism_resistor(exe: Path, gdir: Path, tmp: Path) -> None:
     """Verify 3D PRISM6_FVM TIF3D import, DDML1 sweep, current conservation, and VTK export."""
     work = tmp / "res3d"
@@ -256,24 +271,19 @@ END
     assert p.returncode == 0, f"3D STI extrude failed (rc={p.returncode}):\n{p.stdout}\n{p.stderr}"
     print(f"PASS test_2d_to_3d_sti_extrude: {info['n3d_nodes']} nodes, {info['n3d_prisms']} prisms")
 
-    # Verify Workbench 3D wizard deck builder, auto-crop, and runner TIF3DFile staging
+    # The extruded MOSFET as Genius reads it (every contact and Si/SiO2 interface named), and runner's TIF3DFile staging
     sys.path.insert(0, str(ROOT / "workbench"))
-    import extrude_3d_wizard as ew
     import runner as wb_runner
 
-    xlo, xhi, ymax = ew.suggest_crop_window(tif2d)
-    assert xlo <= xhi and ymax > 0.0
-    gen_deck = ew.build_3d_genius_deck(
-        "mos3d.tif3d", info, linear_solver="BCGS", vandort=False, sweep="Equilibrium only", export_vtu=True
-    )
+    gen_deck = equilibrium_deck("mos3d.tif3d", info)
     gen_inp = work / "gen_3d.inp"
     gen_inp.write_text(gen_deck)
     staged = wb_runner.local_tif_inputs(gen_inp, gen_deck)
     assert work / "mos3d.tif3d" in staged, f"TIF3DFile not staged: {staged}"
     p2 = run_genius(exe, gdir, gen_inp)
-    assert p2.returncode == 0, f"Generated 3D wizard deck failed (rc={p2.returncode}):\n{p2.stdout}\n{p2.stderr}"
+    assert p2.returncode == 0, f"Extruded 3D deck failed (rc={p2.returncode}):\n{p2.stdout}\n{p2.stderr}"
     assert (work / "mos3d.vtu").stat().st_size > 1000
-    print("PASS test_3d_wizard_deck_and_staging: generated deck ran & exported mos3d.vtu")
+    print("PASS test_extruded_deck_and_staging: deck ran & exported mos3d.vtu")
 
     # Test multi-cut 3D synthesis: combine Base X-Y + Z-Y LOCOS/PFIELD cut + X-Y Z-band cut!
     # Cut 2 (Z-Y): u in [0, 0.30], y in [0.00, 0.40]; Oxide for u > 0.15 & y < 0.18, PFIELD Na=5e18 under Oxide
@@ -340,9 +350,7 @@ END
     assert "5.00000000e+18" in txt, "Z-Y cut PFIELD acceptor doping not fused"
     assert "2.00000000e+18" in txt, "X-Y Z-band cut donor doping not fused"
 
-    multi_deck = ew.build_3d_genius_deck(
-        multi_tif3d.name, minfo, linear_solver="BCGS", vandort=False, sweep="Equilibrium only", export_vtu=True
-    )
+    multi_deck = equilibrium_deck(multi_tif3d.name, minfo)
     multi_inp = work / "multi_3d.inp"
     multi_inp.write_text(multi_deck)
     p3 = run_genius(exe, gdir, multi_inp)

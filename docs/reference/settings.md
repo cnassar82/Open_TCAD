@@ -1,12 +1,12 @@
 # Settings & Advanced Options
 
-Users configure simulator behavior inside **Open TCAD Workbench → Settings** without setting shell environment variables. Settings are stored in `$XDG_CONFIG_HOME/open-tcad/settings.json` (typically `~/.config/open-tcad/settings.json`).
+**Settings…** in the Design section of the Wafer Fab's DOE panel sets the SUPREM-IV options and run limits, without shell environment variables. Settings are stored in `$XDG_CONFIG_HOME/open-tcad/settings.json` (typically `~/.config/open-tcad/settings.json`).
 
 ## Curated SUPREM-IV Options in Settings
 
 These options map directly to the validated defaults in `suprem4/src/include/suprem_options.h`:
 
-| Setting in Workbench | Internal Option | Default | Effect |
+| Setting | Internal Option | Default | Effect |
 |---|---|---|---|
 | **Mesh point limit** | `SUPREM4_MAX_POINTS` | `25000` | Soft point-count limit used by the geometry core (also settable per deck via `method max.points=N`). |
 | **Point budget factor** | `SUPREM4_POINT_BUDGET` | `1.5` | Multiplicative node-growth budget before adaptive coarsening triggers. |
@@ -15,7 +15,7 @@ These options map directly to the validated defaults in `suprem4/src/include/sup
 
 ## Run Limits
 
-The **Run limits** tab sets the watchdog that stops a runaway SUPREM-IV case and marks it failed with the reason (rerun it from **DOE results → Rerun failed or canceled cases** after changing the deck or the limit):
+**Run limits** in the same dialog sets the watchdog that stops a runaway SUPREM-IV run and marks its wafers failed with the reason (run them again after changing the deck or the limit):
 
 | Limit | Default |
 |---|---|
@@ -28,11 +28,10 @@ The **Run limits** tab sets the watchdog that stops a runaway SUPREM-IV case and
 
 The slow-step rule is off by default: wall time per diffusion step depends on how busy the computer is as much as on the run, so a fixed limit stops healthy runs on a loaded machine. Set it only on a dedicated machine, well above the slowest healthy step you have seen. A step that cannot converge is stopped by SUPREM-IV itself ("diffusion retry budget exhausted"). To cap the time a case may take, use the per-case limit.
 
-## Workbench Paths & Display
+## Simulators, Folders and Cores
 
-- **SUPREM-IV launcher / Genius executable / Genius data folder / Projects folder / Run folder override:** Auto-detected from the installed prefix (`PREFIX/bin/suprem4`, `PREFIX/lib/genius/bin/genius.LINUX`) or source checkout; override only when testing a custom build.
-- **Genius CPU cores (MPI processes per run):** splits each Genius run over this many processes with `mpirun` (Open MPI); empty means 1. Results are the same as on one core. It pays off on large 3D devices only, because the sparse solves are limited by memory bandwidth: on a 4-core laptop, 2 cores give about 1.2–1.4× on a 500k-unknown 3D device. Device tests that run side by side share the cores, so fewer of them run at once.
-- **UI scale:** Overrides automatic Xft DPI scaling (`1.0` = 96 DPI).
+- **SUPREM-IV, Genius and projects folder:** auto-detected from the installed prefix (`PREFIX/bin/suprem4`, `PREFIX/lib/genius/bin/genius.LINUX`, the `--projects` folder of `install.sh`) or the source checkout; the Settings dialog shows which are in use. To test a custom build, set `TCAD_SUPREM4`, `TCAD_GENIUS` and `TCAD_GENIUS_DIR` before starting `tcad-fab`, or the keys `suprem4`, `genius`, `genius_dir` and `projects` in `settings.json`.
+- **Genius CPU cores (MPI processes per run, in the ⟳ runs menu):** splits each Genius run over this many processes with `mpirun` (Open MPI); empty means 1. Results are the same as on one core. It pays off on large 3D devices only, because the sparse solves are limited by memory bandwidth: on a 4-core laptop, 2 cores give about 1.2–1.4× on a 500k-unknown 3D device. Device tests that run side by side share the cores, so fewer of them run at once.
 
 ## Additional Built-In SUPREM-IV Defaults (Developer Reference)
 

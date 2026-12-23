@@ -1,9 +1,7 @@
 """Process wizards without a user interface: their fields and the deck cards they write.
 
-The Tk wizards (process_wizard, setup_wizard) and the browser wizard of the wafer fab (fabapi) both
-build their forms from these field lists and their cards with these functions, so the two always
-write the same deck for the same choices. Fields come from the SUPREM4 command catalog of the build
-the workbench runs (suprem_cards.catalog), so they list exactly the parameters that build accepts.
+The browser wizard of the wafer fab (fabapi) builds its forms from these field lists and its cards with
+these functions. Fields come from the SUPREM4 command catalog of the build the Wafer Fab runs (suprem_cards.catalog), so they list exactly the parameters that build accepts.
 
 A field is a dict:
     {"name", "label", "hint", "kind": "text" | "choice" | "bool" | "points", "default",
@@ -20,8 +18,12 @@ import json
 import re
 from shlex import quote
 
-from layout import fmt
 from suprem_cards import BOOLEAN, CHOICE, numeric_literal, parameter_token, polygon_cards
+
+
+def fmt(value):
+    return format(value, ".10g") if value else "0"
+
 
 OPERATIONS = ("Deposit", "Implant", "Diffuse", "Oxidize", "Etch")
 NO_MODEL_OPERATIONS = frozenset(OPERATIONS)

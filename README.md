@@ -1,6 +1,6 @@
 # Open TCAD
 
-**Open TCAD** is an open-source semiconductor process and device simulation suite. Its main interface is **Open TCAD Wafer Fab** (`tcad-fab`), a browser GUI that connects a 64-bit **SUPREM-IV** process simulator with the **Genius** finite-volume device simulator. The older Tk **Workbench** (`tcad-workbench`) is still included for classic desktop workflows.
+**Open TCAD** is an open-source semiconductor process and device simulation suite. Its main interface is **Open TCAD Wafer Fab** (`tcad-fab`), a browser GUI that connects a 64-bit **SUPREM-IV** process simulator with the **Genius** finite-volume device simulator.
 
 Define a process once with a GDS layout and a single mask-driven deck, simulate every transistor and test structure in parallel, run I–V and quasi-static C–V sweeps, extract parameters (*V*<sub>t</sub>, *S*, DIBL, γ, *I*<sub>on</sub>/*I*<sub>off</sub>, *R*<sub>s</sub>, *X*<sub>j</sub>, *t*<sub>ox</sub>), and generate self-contained HTML reports comparing your runs against measured data.
 
@@ -22,12 +22,12 @@ Define a process once with a GDS layout and a single mask-driven deck, simulate 
 ### Option A — Docker (Windows, macOS, and Linux)
 
 ```bash
-docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
+docker run --rm -p 127.0.0.1:8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 ```
 
 *(On Windows Command Prompt, replace `"$HOME/tcad_projects:/work"` with `"%USERPROFILE%\tcad_projects:/work"`.)*
 
-Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal to run **Open TCAD Wafer Fab** in your browser. For one-click startup (auto-pulls the image and opens your browser when ready), use the OS launchers (`packaging/windows/run-docker.bat`, `packaging/macos/run-docker.command`, `packaging/linux/run-docker.sh`) or run `docker compose up` from a checkout. To launch the legacy Tk Workbench over noVNC instead, add `-p 6080:6080` and append `workbench`.
+Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal to run **Open TCAD Wafer Fab** in your browser. For one-click startup (auto-pulls the image and opens your browser when ready), use the OS launchers (`packaging/windows/run-docker.bat`, `packaging/macos/run-docker.command`, `packaging/linux/run-docker.sh`) or run `docker compose up` from a checkout.
 
 ### Option B — Native Linux install (Ubuntu 24.04/26.04, Debian 12+, Fedora 41+)
 
@@ -37,8 +37,6 @@ cd Open_TCAD
 ./install.sh --prefix "$HOME/open-tcad" --deps install
 ~/open-tcad/bin/tcad-fab
 ```
-
-The legacy Tk workbench remains available at `~/open-tcad/bin/tcad-workbench`.
 
 See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troubleshooting.
 
@@ -79,7 +77,6 @@ Eleven mask-driven process decks ship in `decks/examples.json` (`process.in` + G
 - **2.5D & 3D Simulation *(experimental)*:**
   - **2.5D:** Extrude a 2D cut into a 3D device mesh (either uniform or shaped across the width by orthogonal width cuts for bird's beak and narrow-width effects) and solve it in 3D Genius.
   - **3D:** Run a rectangular GDS window directly through `process3d`, mesh it for Genius, and run 3D electrical tests.
-- **Legacy Tk Workbench (`tcad-workbench`):** The classic desktop GUI with text editor, wizards, GDS **Devices** dialog, built-in structure/doping viewer, measurement recipes, DOE sweeps, run watchdogs, and the `#|` HTML report builder.
 - **Modernized 64-bit SUPREM-IV:** New C++ geometry and meshing core (`CDT` + `Mmg2d`), node-budget coarsening (`method max.points=...`), thin-film mesh preservation, and an AMD + UMFPACK finite-element solver. Physics updates include continuous `diffuse` temperature ramps (`t.final`, `t.rate`, `max.dtemp`), dual-Pearson and tilted implants, reversible `{311}` TED, activation kinetics (`act.tau.0/E`, `act.poly`), P/B interface trapping, implant damage with amorphization and SPER, solid-source predeposition, furnace gas flows, titanium salicide, and calibrated 2026 defaults (`calibrated_2026.mod`).
 - **Modernized Genius:** Compiles cleanly on current Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15) with a built-in native `.vtu` writer (no VTK 5.8 needed), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift. Both GUIs drive MOSFET (*I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *BV*<sub>DSS</sub>), MOS capacitor (quasi-static *C*–*V*), and bipolar (Gummel, *I*<sub>C</sub>–*V*<sub>CE</sub>) sweeps with automatic parameter extraction.
 

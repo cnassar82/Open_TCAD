@@ -1,9 +1,9 @@
-"""Where the workbench finds its simulators, data files and run folders.
+"""Where the Wafer Fab finds its simulators, data files and run folders.
 
 Each item is looked up in this order:
 
 1. an environment variable (for tests and expert use; users never need one),
-2. the user's settings, written by the workbench Settings dialog
+2. the user's settings, written by the Wafer Fab's Settings dialog
    (``$XDG_CONFIG_HOME/open-tcad/settings.json``),
 3. an installed tree: ``PREFIX/bin`` beside ``PREFIX/share/open-tcad`` (and
    ``PREFIX/share/open-tcad/install.json`` written by ``install.sh``),
@@ -16,6 +16,7 @@ checkout, an ``install.sh`` prefix and the Docker image.
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -225,13 +226,6 @@ def runs_override() -> Path | None:
     return None
 
 
-def legacy_runs_dir() -> Path:
-    """Pre-v0.11 global run folder, scanned on startup so older runs stay visible."""
-    if INSTALLED:
-        return _xdg("XDG_DATA_HOME", ".local/share") / "open-tcad/runs"
-    return ROOT / "tmp/workbench"
-
-
 def runs_dir() -> Path:
     """Default/fallback run folder when no project folder applies (or when overridden)."""
     override = runs_override()
@@ -265,6 +259,35 @@ SUPREM_OPTIONS = {
     "SUPREM4_THIN_FILM_LAYERS": ("Minimum element layers across thin dielectric films", "4"),
     "SUPREM4_MIN_DIFFUSION_TEMP": ("Skip inert anneals below (°C)", "700"),
 }
+
+
+def save_run_settings(options: dict, limits: dict) -> None:
+    """Save the SUPREM-IV options and run limits (the page's Settings dialog); an empty value keeps the default.
+    Settings the dialog does not show stay as they are."""
+    from run_guard import DEFAULTS, LABELS
+
+    def checked(values, known, whole):
+        out = {}
+        for name, value in values.items():
+            text = str(value).strip()
+            if name not in known:
+                raise ValueError(f"{name!r} is not a setting.")
+            if not text:
+                continue
+            try:
+                number = float(text)
+            except ValueError:
+                number = math.nan
+            if not math.isfinite(number) or number < 0 or (name in whole and number != int(number)):
+                raise ValueError(f"{known[name]}: enter a {'whole ' if name in whole else ''}number of 0 or more.")
+            out[name] = str(int(number)) if name in whole else text
+        return out
+
+    options = checked(options, {name: label for name, (label, _) in SUPREM_OPTIONS.items()},
+                      {"SUPREM4_MAX_POINTS", "SUPREM4_THIN_FILM_LAYERS"})
+    limits = checked(limits, LABELS, {name for name, value in DEFAULTS.items() if isinstance(value, int)})
+    settings = {**load_settings(), "suprem_options": options, "run_limits": limits}
+    save_settings({key: value for key, value in settings.items() if value != {}})
 
 
 def suprem_environment() -> dict[str, str]:

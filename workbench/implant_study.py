@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 
 from collections import namedtuple
 from deck_report import REPORT_FILES
-from contact_export import CONDUCTORS, DeviceModels, build_edges, contact_mesh, export_device
+from contact_export import CONDUCTORS, DeviceModels, build_edges, export_device
 import device_deck
 import tcad_paths
 from electrical import BIPOLAR, MEASUREMENTS, PREFIX, measurement_cards, quantum_start
@@ -49,34 +49,6 @@ def point_in_triangle(nodes, tri, x, y):
     u = (ux * v2[1] - uy * v2[0]) / det
     v = (v1[0] * uy - v1[1] * ux) / det
     return u >= -1e-9 and v >= -1e-9 and 1 - u - v >= -1e-9
-
-
-def make_contact_map(nodes, triangles, regions, contacts):
-    contact_mesh(triangles, regions, contacts)
-    edges, numbers, _ = build_edges(triangles)
-    by_number = {numbers[e]: e for e in edges}
-    maps = []
-    for contact in contacts:
-        item = dict(name=contact.name, kind=contact.kind, target=contact.target,
-                    work_function=contact.work_function)
-        if contact.target == "region":
-            same = [t for t in triangles if t.region == contact.region]
-
-            def area(t):
-                a, b, c = (nodes[i] for i in t.nodes)
-                return abs((b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x))
-
-            # Large triangles give anchors that are less sensitive to local remeshing.
-            anchor_triangles = sorted(same, key=area, reverse=True)[:8]
-            item["material"] = regions[contact.region].mat_id
-            item["anchors"] = [
-                [sum(getattr(nodes[n], axis) for n in tri.nodes) / 3 for axis in ("x", "y")]
-                for tri in anchor_triangles
-            ]
-        else:
-            item["segments"] = [[[nodes[n].x, nodes[n].y] for n in by_number[e]] for e in contact.edges]
-        maps.append(item)
-    return {"version": 1, "contacts": maps}
 
 
 def segment_distance(x, y, a, b):
@@ -117,30 +89,6 @@ def label_region(nodes, triangles, regions, item, labels, conductors=CONDUCTORS)
         raise ValueError(f"Contact {item['name']} (label {item['label']!r}, x = {x:g} um) "
                          f"matched {len(hits)} regions of {what}.")
     return hits.pop()
-
-
-def resolve_project(project, path):
-    """A saved project with its relative references made absolute (shipped examples use them).
-
-    "process_file" (a deck next to the project) supplies "process"; "layout", "source_dir" and each
-    input's "source" may be relative to the project file's folder.
-    """
-    folder = Path(path).resolve().parent
-    project = dict(project)
-
-    def absolute(value):
-        return str(value if Path(value).is_absolute() else (folder / value).resolve())
-
-    if project.get("process_file"):
-        deck = (folder / project["process_file"]).read_text(encoding="utf-8")
-        # the runner appends its own final save and quit
-        project["process"] = re.sub(r"^[ \t]*(?:quit|exit)[ \t]*(?:#.*)?$", "", deck, flags=re.I | re.M)
-        project.setdefault("source_dir", str((folder / project["process_file"]).parent))
-    for key in ("layout", "source_dir"):
-        if project.get(key):
-            project[key] = absolute(project[key])
-    project["inputs"] = [dict(item, source=absolute(item["source"])) for item in project.get("inputs", [])]
-    return project
 
 
 # Test fields that hold terminal voltages; a "type": "pmos" device mirrors them (tests are written once,
@@ -935,17 +883,3 @@ class StudyJob:
             if case["status"] == "Canceled":
                 case["vt_status"] = "Canceled"
         self.write_results()
-
-
-def retry_study(folder, batch, runs=None):
-    if not batch.get("flow"):
-        raise ValueError("Select a process-to-device DOE run.")
-    selected = [case for case in batch["cases"] if case["status"] in {"Failed", "Canceled"}]
-    if not selected:
-        raise ValueError("This DOE has no failed or canceled cases to rerun.")
-    project = json.loads((folder / "study-project.json").read_text(encoding="utf-8"))
-    if project["checkpoint"]:
-        project["checkpoint"] = str(folder / batch["cases"][0]["name"] / INPUT)
-    for entry in project.get("inputs", []):
-        entry["source"] = str(folder / batch["cases"][0]["name"] / entry["relative"])
-    return start_study(project, Path(batch["source"]), runs or folder.parent, retry=(selected, folder))

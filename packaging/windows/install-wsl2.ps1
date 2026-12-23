@@ -1,11 +1,10 @@
 <#
 .SYNOPSIS
-    Install Open TCAD on Windows 10/11 using WSL2 + WSLg and create Desktop / Start Menu shortcuts.
+    Install Open TCAD on Windows 10/11 using WSL2 and create Desktop / Start Menu shortcuts.
 .DESCRIPTION
     1. Checks that WSL2 and an Ubuntu distro are installed (installing Ubuntu-24.04 if needed).
     2. Clones (or updates) Open TCAD inside WSL2 and runs ./install.sh --deps install.
-    3. Creates Windows Desktop and Start Menu shortcuts for "Open TCAD Wafer Fab" (primary browser GUI)
-       and "Open TCAD Workbench" (legacy Tk GUI via WSLg).
+    3. Creates Windows Desktop and Start Menu shortcuts for "Open TCAD Wafer Fab" (opens in the browser).
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1
 #>
@@ -78,11 +77,6 @@ $shortcuts = @(
         Name = "Open TCAD Wafer Fab.lnk"
         Cmd  = "$InstallPrefix/bin/tcad-fab"
         Desc = "Open TCAD Wafer Fab (browser GUI via WSL2)"
-    },
-    @{
-        Name = "Open TCAD Workbench.lnk"
-        Cmd  = "$InstallPrefix/bin/tcad-workbench"
-        Desc = "Open TCAD Workbench (legacy Tk GUI via WSL2/WSLg)"
     }
 )
 
@@ -101,5 +95,5 @@ foreach ($entry in $shortcuts) {
 }
 
 Write-Host ""
-Write-Host "Installation complete! Launch 'Open TCAD Wafer Fab' (or 'Open TCAD Workbench') from your Desktop or Start Menu." -ForegroundColor Green
+Write-Host "Installation complete! Launch 'Open TCAD Wafer Fab' from your Desktop or Start Menu." -ForegroundColor Green
 Write-Host "Projects are saved in ~/tcad_projects inside $Distro (accessible in Explorer at \\wsl.localhost\$Distro\home)." -ForegroundColor Gray

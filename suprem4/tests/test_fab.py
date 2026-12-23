@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -1376,7 +1377,7 @@ def test_fab_api():
                 assert saved["tree"]["devices"] == ["nmos"] and saved["data"]["devices"]["nmos"]["cell"] == "NMOS"
                 assert "changed on disk" in error("fab/devices-save", {"path": str(new_deck), "data": checked["data"],
                                                                        "base": devices["base"]})[1]
-            # examples: copied into the projects folder once (as the Tk workbench does), or as a new copy
+            # examples: copied into the projects folder once, or as a new copy
             projects = Path(tmp) / "projects"
             saved = os.environ.get("TCAD_PROJECTS")
             os.environ["TCAD_PROJECTS"] = str(projects)
@@ -1667,6 +1668,154 @@ def test_gui_gap_fixes_device_and_wizards():
     ])
     assert lmap == {"ACTIVE": "3/0", "POLY": "4/0"}
     assert rewritten == "option quiet\nmask name=ACTIVE gds=3/0 edge.spac=0.05\nmask name=POLY gds=4/0 edge.spac=0.02\nmaskgrid spac=0.1\n"
+
+
+def test_mask_layer_edits_keep_the_rest_of_the_deck():
+    """The mask layer editor changes what a row changes: other options, comments and places stay."""
+    import device_specs
+    from runner import maskdeck
+    sys.path.insert(0, str(ROOT / "suprem_viewer" / "webapp"))
+    import fabapi
+    decks = [p for p in sorted((ROOT / "decks").glob("*/process.in")) if maskdeck.parse_layers(p.read_text())]
+    assert len(decks) >= 5
+    for deck in decks:
+        with tempfile.TemporaryDirectory() as tmp:          # through the rows the page gets and sends back
+            copy = Path(tmp) / "process.in"
+            shutil.copy2(deck, copy)
+            rows = [{**row, "was": row["name"]} for row in fabapi.FabAPI()._devices(copy)["mask_rows"]]
+        assert device_specs.rewrite_mask_layers(deck.read_text(), rows)[0] == deck.read_text(), deck
+    text = ("# head\nmask name=Active gds=3/0 edge.spac=0.050 halo=0.35 halo.spac=0.02   # field\nline x loc=0\n"
+            "mask name=POLY film=0.01 gds=4/0 edge.spac=0.02\nmask name=NW gds=1/0\nmaskgrid spac=0.1\n")
+    rows = [{"was": "ACTIVE", "name": "AA", "gds": "3/0", "edge_spac": "0.05"},
+            {"was": "POLY", "name": "POLY", "gds": "5/1", "edge_spac": "0.01"}, {"name": "NEW", "gds": "8/0", "edge_spac": ""}]
+    new, layers = device_specs.rewrite_mask_layers(text, rows)
+    assert new == ("# head\nmask name=AA gds=3/0 edge.spac=0.050 halo=0.35 halo.spac=0.02   # field\nline x loc=0\n"
+                   "mask name=POLY film=0.01 gds=5/1 edge.spac=0.01\nmask name=NEW gds=8/0\nmaskgrid spac=0.1\n"), new
+    assert layers == {"AA": "3/0", "POLY": "5/1", "NEW": "8/0"}
+    try:
+        device_specs.rewrite_mask_layers(text, [{"name": "POLY", "gds": "4/0", "edge_spac": ""}])
+        raise AssertionError("edge.spac was removed under film=")
+    except ValueError as error:
+        assert "needs edge.spac" in str(error)
+
+
+def test_layer_save_needs_the_deck_the_page_read():
+    from fabapi import FabAPI, _digest
+    with tempfile.TemporaryDirectory() as tmp:
+        deck = Path(tmp) / "process.in"
+        deck.write_text("mask name=A gds=1/0\n")
+        api, rows = FabAPI(), [{"was": "A", "name": "A", "gds": "2/0", "edge_spac": ""}]
+        for base in (None, _digest("something else")):
+            try:
+                api.h_fab_layers_save({}, {"path": str(deck), "layers": rows, "deck_base": base})
+                raise AssertionError("saved over a deck the page did not read")
+            except ValueError as error:
+                assert "changed on disk" in str(error)
+        out = api.h_fab_layers_save({}, {"path": str(deck), "layers": rows, "deck_base": api._devices(deck)["deck_base"]})
+        assert deck.read_text() == out["text"] == "mask name=A gds=2/0\n"
+        deck.write_bytes("# 5 µm\nimplant dose=1e13\n".encode("latin-1"))      # not UTF-8: refuse, do not lose the µ
+        before = deck.read_bytes()
+        try:
+            api.h_fab_save({}, {"path": str(deck), "text": "quit\n", "base": _digest(fabapi_text(deck))})
+            raise AssertionError("a deck that is not UTF-8 was overwritten")
+        except ValueError as error:
+            assert "UTF-8" in str(error)
+        assert deck.read_bytes() == before
+
+
+def fabapi_text(deck):
+    return deck.read_text(encoding="utf-8", errors="replace")
+
+
+def test_settings_dialog():
+    """The page edits the SUPREM-IV options and run limits; settings it does not show stay, bad values are refused."""
+    import run_guard
+    import tcad_paths
+    from fabapi import FabAPI
+    kept = tcad_paths.CONFIG_DIR, tcad_paths.SETTINGS_FILE
+    with tempfile.TemporaryDirectory() as tmp:
+        tcad_paths.CONFIG_DIR, tcad_paths.SETTINGS_FILE = Path(tmp), Path(tmp) / "settings.json"
+        try:
+            tcad_paths.save_settings({"fab_slots": 3, "suprem_options": {"SUPREM4_MAX_POINTS": "9000"}})
+            api = FabAPI()
+            shown = api.h_fab_settings({}, {})
+            assert [o["value"] for o in shown["options"]] == ["9000", "", "", ""] and len(shown["limits"]) == len(run_guard.DEFAULTS)
+            api.h_fab_settings_save({}, {"options": {"SUPREM4_MAX_POINTS": "", "SUPREM4_POINT_BUDGET": "2.5"},
+                                         "limits": {"stall_s": "600", "window": ""}})
+            assert tcad_paths.load_settings() == {"fab_slots": 3, "suprem_options": {"SUPREM4_POINT_BUDGET": "2.5"},
+                                                  "run_limits": {"stall_s": "600"}}
+            assert tcad_paths.suprem_environment() == {"SUPREM4_POINT_BUDGET": "2.5"}
+            assert run_guard.limits(tcad_paths.load_settings()["run_limits"])["stall_s"] == 600
+            before = tcad_paths.SETTINGS_FILE.read_text()
+            for body in ({"options": {"PATH": "1"}}, {"options": {"SUPREM4_POINT_BUDGET": "a lot"}}, {"limits": {"window": "2.5"}},
+                         {"limits": {"stall_s": "-1"}}, {"limits": {"case_hours": "inf"}}):
+                try:
+                    api.h_fab_settings_save({}, body)
+                    raise AssertionError(f"accepted {body}")
+                except ValueError:
+                    pass
+            assert tcad_paths.SETTINGS_FILE.read_text() == before
+            api.h_fab_settings_save({}, {})
+            assert tcad_paths.load_settings() == {"fab_slots": 3}
+        finally:
+            tcad_paths.CONFIG_DIR, tcad_paths.SETTINGS_FILE = kept
+
+
+def test_currents_per_width():
+    """The node panel and the results table give currents per µm of the drawn width, or none when it is not known."""
+    import fab_results
+    with tempfile.TemporaryDirectory() as tmp:
+        layout = Path(tmp) / "devices.json"
+        layout.write_text(json.dumps({"devices": {
+            "fin": {"window": [[0, 0], [1, 1]], "width_um": 0.1, "mesh3d": {"half_z": True}}, "bare": {"window": [[0, 0], [1, 1]]}}}))
+        assert fab_results.current_scale(layout, {"dim": 2}) == (1.0, "")
+        assert fab_results.current_scale(layout, {"dim": 2.5, "width_um": 2.0})[0] == 0.5
+        scale, note = fab_results.current_scale(layout, {"dim": 3, "device": "fin"})
+        assert abs(scale - 20.0) < 1e-12 and "half_z" in note
+        assert fab_results.current_scale(layout, {"dim": 3, "device": "bare"})[0] is None
+    result = {"VT_V": 0.4, "Ion_A": 5e-5, "gm_max_S": 1e-4}
+    assert [(m, round(v, 9)) for m, _, _, v in fab_results.metrics(result, 20.0)] == [
+        ("VT_V", 0.4), ("Ion_A", 1000.0), ("gm_max_S", 2000.0)]
+    assert [m for m, *_ in fab_results.metrics(result, None)] == ["VT_V"]
+    lost = {"status": "current_lost_after_breakdown", "breakdown_near_V": 13.4, "criterion_A": 1e-6}
+    assert "near 13.4 V" in fab_results.failure("BVDSS", lost) and not fab_results.failure("BVDSS", {"BVDSS_V": 1.0, "status": "x"})
+
+
+def test_page_keeps_factors_of_an_unreadable_deck():
+    """The page never deletes a design's factors by itself; while the deck cannot be read it does not call them unused."""
+    node = shutil.which("node")
+    if node is None:
+        return "SKIP: node is not installed"
+    source = (ROOT / "suprem_viewer/webapp/static/js/fab/main.js").read_text(encoding="utf-8")
+    start = source.index("function staleFactors")
+    function = source[start:source.index("\n}\n", start) + 3]
+    assert "delete design.factors" not in source
+    code = function + """
+const design = { factors: { dose: ["1e13"], temp: ["900"] } };
+console.log(JSON.stringify([staleFactors({ factors: { dose: "1e13" }, problems: [] }, design),
+  staleFactors({ factors: {}, problems: ["Factor dose has two defaults"] }, design), design]));"""
+    out = json.loads(subprocess.run([node, "-e", code], capture_output=True, text=True, check=True).stdout)
+    assert out == [["temp"], [], {"factors": {"dose": ["1e13"], "temp": ["900"]}}], out
+
+
+def test_inputs_in_the_key():
+    """Every file a deck reads counts: continued cards, files of a sourced file, absolute paths."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "deck"
+        folder.mkdir()
+        deck, outside = folder / "process.in", Path(tmp) / "outside.dat"
+        for name, text in (("a.in", "deposit nitride file=b.dat\nsource c.in\n"), ("c.in", "source a.in\nquit\n"),
+                           ("b.dat", "1"), ("e.pol", "1")):
+            (folder / name).write_text(text)
+        outside.write_text("1")
+        text = f"source a.in  # more\netch silicon \\\n  file=e.pol\ndeposit oxide file={outside}\n"
+        deck.write_text(text)
+        assert [p.name for p in fab_flow.runner.local_suprem_inputs(deck, text)] == ["a.in", "b.dat", "c.in", "e.pol"]
+        keys = {fab_flow.root_key(deck, text, engine="x", environment={})}
+        for path in (folder / "b.dat", folder / "c.in", folder / "e.pol", outside):
+            path.write_text(path.read_text() + "# changed\n")
+            keys.add(fab_flow.root_key(deck, text, engine="x", environment={}))
+        assert len(keys) == 5
 
 
 def main():

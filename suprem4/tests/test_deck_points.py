@@ -104,7 +104,7 @@ def unit_checks():
 def mask_flows():
     """Markers must not change what any device of a shipped mask flow renders to."""
     import maskdeck
-    from device_layouts import find_devices_file
+    from runner import find_devices_file
     count = 0
     for flow in ('rit_pmos150', 'rit_subcmos2014', 'rit_advcmos2014', 'ucbcmos161'):
         path = ROOT / 'decks' / flow / 'process.in'

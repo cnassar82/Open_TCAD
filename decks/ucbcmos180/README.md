@@ -8,7 +8,7 @@ Single mask-driven process deck for UC Berkeley Microlab's fourth 6-inch 0.35 µ
 
 ## How to run
 
-1. Launch **Open TCAD Wafer Fab** (`tcad-fab`, or the legacy Tk Workbench `tcad-workbench`) and choose **Examples → UCB CMOS 180**.
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab`) and choose **Examples → UCB CMOS 180**.
 2. Click **▶ Run wafers** to run SUPREM-IV and the Genius $I_D$–$V_G$ / $I_D$–$V_D$ sweeps for `nmos_l03` and `pmos_l03`.
 3. Click **📄 Report** to regenerate the self-contained HTML report comparing against Table 6 measurements.
 

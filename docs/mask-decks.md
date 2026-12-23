@@ -5,7 +5,7 @@ Traditional 2D process simulation required maintaining separate hand-coded decks
 ## How It Works
 
 1. **Draw or import a GDSII layout** containing cells for each device (e.g., `NMOS`, `PMOS`, `NMOS_L040`, `GATE_CAP`, `NSD_MON`), with text labels (`source`, `drain`, `gate`, `body`) placed on the contact layer.
-2. **Define devices in `layout/devices.json`** (or build them interactively in **Devices…** in Wafer Fab or the legacy Workbench). Each entry specifies its GDS cell, geometry (`point` for 1D, `cut` for 2D, `join` for 2.5D, or `window` for 3D), device `type` (`nmos`, `pmos`, `bipolar`, `generic`), gate length/width, and optional Genius overrides (such as `gate_wf` for dual-poly CMOS).
+2. **Define devices in `layout/devices.json`** (or build them interactively in **Devices…** in Wafer Fab). Each entry specifies its GDS cell, geometry (`point` for 1D, `cut` for 2D, `join` for 2.5D, or `window` for 3D), device `type` (`nmos`, `pmos`, `bipolar`, `generic`), gate length/width, and optional Genius overrides (such as `gate_wf` for dual-poly CMOS).
 3. **Write one `process.in`** using mask cards instead of hardcoded coordinates:
    ```text
    mask name=NWELL  gds=1/0 edge.spac=0.1
@@ -40,7 +40,7 @@ Traditional 2D process simulation required maintaining separate hand-coded decks
 
 ## Automatic Resist and Blocked-Implant Elision
 
-When the workbench renders `process.in` for a specific device cut:
+When the Wafer Fab renders `process.in` for a specific device cut:
 
 - If a mask **completely covers** the cut (e.g., the N-well resist mask over an NMOS cell), the resist deposit, resist etch, blocked implant, and resist strip are **elided completely**.
 - If a mask **completely exposes** the cut (e.g., an open well window over the entire cell), the unnecessary resist deposit/etch/strip are elided and only the implant is kept.
@@ -60,7 +60,7 @@ Per device: the GDS `cell`, the `cut` endpoints (µm), an optional `origin` (dec
 
 ## GDS Labels as Device Contacts
 
-Text labels in the GDS name the interval of their layer that contains them. A device's Genius file places each electrode on the conductor under the label of the same name (`CONTACT Type=OhmicContact ID=drain`), so one file serves every gate length and both polarities of a layout. See [Device Genius Files](workbench.md#device-genius-files) and [Electrodes](device-simulation.md#electrodes). DOE projects (**Process-to-device DOE → New DOE project**) use the same labels through **Contacts from GDS labels**.
+Text labels in the GDS name the interval of their layer that contains them. A device's Genius file places each electrode on the conductor under the label of the same name (`CONTACT Type=OhmicContact ID=drain`), so one file serves every gate length and both polarities of a layout. See [Device Genius Files](device-simulation.md#device-genius-files) and [Electrodes](device-simulation.md#electrodes).
 
 ## Examples
 

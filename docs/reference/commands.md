@@ -3,7 +3,7 @@
 Auto-generated from `suprem4/src/data/suprem.key` by `docs/tools/gen_command_ref.py`.
 Covers **47 commands** (2 new commands and 227 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
 
-> **Tip:** In Open TCAD Workbench, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
+> **Tip:** In Open TCAD Wafer Fab, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
 
 ## Command Index
 

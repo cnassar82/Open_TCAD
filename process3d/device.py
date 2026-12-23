@@ -38,9 +38,7 @@ levels down to a fixed depth instead of the deepest trench floor.
 from __future__ import annotations
 
 import argparse
-import json
 import math
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -211,7 +209,7 @@ def _profiles(state, names=DONORS + ACCEPTORS):
     """Per column: dict material -> (y, y top, y bottom, {species: values}) of its cells (top first). Where
     the material is interrupted (a sheet above a sheet, epi over an oxide) each side keeps its own values up to
     the middle of the gap: nothing is interpolated from one body to the other."""
-    col, y0, y1, layer = state["col"], state["y0"], state["y1"], state["layer"]
+    y0, y1, layer = state["y0"], state["y1"], state["layer"]
     mats = np.array([like(m) for m in state["layer_material"]], dtype=object)[layer]
     start = state["start"]
     fields = state["fields"]
@@ -458,7 +456,7 @@ def build(state, layout: mk.Layout3D, spec: DeviceSpec = DeviceSpec(), log=print
 
     # doping at nodes
     profiles, species = _profiles(state)
-    nxa, nza = len(xc_all), len(zc_all)
+    nza = len(zc_all)
     ext = 0.5 * max(np.max(np.diff(ye)), 0.01)
     donor, acceptor, stress = {}, {}, {}
     stresses, strained = _profiles(state, STRESS)

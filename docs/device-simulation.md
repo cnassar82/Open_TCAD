@@ -1,10 +1,10 @@
 # Device Simulation (Genius)
 
-After SUPREM-IV produces a device's final 2D structure (or after a 2.5D/3D mesh is assembled in Wafer Fab), Open TCAD converts the mesh and active doping to a Genius structure, places the electrodes, writes the physical models, runs the electrical tests in Genius (in parallel across **Workers** in **Wafer Fab**), and extracts standard MOSFET, capacitor, and bipolar parameters. In a mask deck, all of this lives in one Genius input file per device, `genius/<device>.inp`, editable in Wafer Fab's **Electrical** tab or in the legacy Tk Workbench (syntax in [Device Genius Files](workbench.md#device-genius-files)).
+After SUPREM-IV produces a device's final 2D structure (or after a 2.5D/3D mesh is assembled in Wafer Fab), Open TCAD converts the mesh and active doping to a Genius structure, places the electrodes, writes the physical models, runs the electrical tests in Genius (in parallel across **Workers** in **Wafer Fab**), and extracts standard MOSFET, capacitor, and bipolar parameters. In a mask deck, all of this lives in one Genius input file per device, `genius/<device>.inp`, editable in Wafer Fab's **Electrical** view (syntax in [Device Genius Files](#device-genius-files)).
 
 ## The device mesh
 
-Genius does not solve on the process mesh. After the last process step the workbench runs `regrid device`, which writes a separate device copy, `study-device-mesh.str`; the process result itself is still saved as `study-device.str`. The device copy changes only the mesh:
+Genius does not solve on the process mesh. After the last process step the Wafer Fab runs `regrid device`, which writes a separate device copy, `study-device-mesh.str`; the process result itself is still saved as `study-device.str`. The device copy changes only the mesh:
 
 - every boundary and interface vertex is kept, so the geometry and contacts stay exactly as the process left them;
 - the doping is transferred with its inventory conserved;
@@ -76,19 +76,51 @@ Each finished test writes `<prefix>.measurement.json` with its curves and result
 
 | Test | Result | Definition |
 |---|---|---|
-| transfer | `VT_V` | constant-current threshold at `criterion` (A per µm) |
+| transfer | `VT_V` | constant-current threshold at `criterion` (A; per µm of width for a 2D device, the current of the whole mesh in 3D) |
 | | `VT_lin_V` | linear extrapolation from the peak transconductance (UCB Table 8 method) |
 | | `VT_high_V`, `DIBL_mV_V` | threshold at `vds.high` and the drain-induced barrier lowering |
 | | `SS_mV_dec` | subthreshold swing |
 | | `gm_max_S`, `beta_A_V2` | peak transconductance and $\beta = g_{m,\max}/|V_{DS}|$ |
 | | `Ion_A`, `Ioff_A` | on and off current (per µm) at the sweep's end and at VGS = 0 |
 | | `gamma_V05` | body-effect coefficient from the thresholds at the body biases: ΔVT / (√(`phi_b` + \|VBS\|) − √`phi_b`). `phi_b` is the potential under the root, usually 2φF; use the convention of the data you compare with (UCB's Table 8 uses φB = kT/q ln(N/ni)) |
-| bvdss | `BVDSS_V` | drain voltage where the current reaches `criterion` |
+| bvdss | `BVDSS_V` | voltage between drain and source where the current reaches `criterion` (the load resistor of the curve tracer is not counted) |
+| | `breakdown_near_V` | only when the current was lost after it rose at breakdown: the voltage of the last point before it; the curve gives no `BVDSS_V` |
 | cv | `C_max_fF_um2`, `C_min_fF_um2`, `C_at_min_V` | accumulation (oxide) and minimum capacitance per µm², and the gate voltage of the minimum |
 | gummel | `beta_max`, `beta_max_IC_A`, `beta_max_VBE_V` | peak current gain and where it occurs |
 | | `NF`, `NE`, `IS_A`, `ISE_A` | IC and IB ideality factors and saturation currents (fit window above the VBE = 0 leakage) |
 | icvce | `beta`, `IC_A`, `VA_V` | gain at the highest base current and the Early voltage (VCE-axis intercept, negative for an NPN; median over the curves) |
 
-## From Process to Device in One Run
+## Device Genius Files
 
-**Run deck** on a mask deck runs, for each selected device, the process and then the device's Genius file. **Run deck** on a Genius file reruns only its tests, from the latest process structure that still matches the process deck. See [Running Simulations](workbench.md#running-simulations-and-inspecting-results).
+A mask deck's devices run their electrical tests from Genius input files beside the deck, one per device: the device `nmos` runs `genius/nmos.inp`. A device's entry in `layout/devices.json` can name another file instead (`"genius": "nmos.inp"`), so several devices (for example the gate lengths of one transistor type) share one file. A device without a file runs only the process. `"default_devices"` in `devices.json` lists the devices a new design starts with.
+
+Running wafers in the Wafer Fab runs, for each device, the process and then that device's file on the final structure ([Electrical tests](wafer-fab.md#electrical-tests)). After an edit of a device file only the electrical row runs again. **Set up tests…** and the **Electrical** view write and edit these files with forms.
+
+A device file is Genius input. The Wafer Fab writes `IMPORT`, the electrodes, equilibrium and `END`, plus `GLOBAL` and `METHOD` unless the file has its own. Two cards of Open TCAD stand in for the parts that depend on the mesh the process makes, and `test` cards write the standard measurements:
+
+```
+physics mobility=IALM qf=1e10 vandort=on            # BOUNDARY / PMI / MODEL for every interface and region
+CONTACT Type=GateContact  ID=gate WorkFunction=5.29
+CONTACT Type=OhmicContact ID=source
+CONTACT Type=OhmicContact ID=drain
+CONTACT Type=OhmicContact ID=body Label=backside
+METHOD  Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80   # optional: replaces the generated METHOD
+test transfer vds=-0.05 vds.high=-3.3 vgs.stop=-3.3 criterion=1e-7
+test output   vgs=-1.1,-2.2,-3.3 vds.stop=-3.3
+test custom   prefix=breakdown                      # a run of your own Genius cards:
+SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdown
+```
+
+- **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `dit` (interface traps, cm⁻² eV⁻¹, uniform over the gap), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts). See [Device Simulation](#physical-models).
+- **`CONTACT`**: the electrode `ID` sits on the conductor under the GDS label of the same name in the device's cut. `Label=` names another label, `Label=a+b` wires the conductors under several labels to one electrode (Kelvin force and sense fingers), and `Label=backside` puts it on the wafer backside. Use `Material=poly|aluminum|titanium|tisi2` only when separate conductors lie under the label. A `GateContact` needs `WorkFunction=` (eV).
+- **`test`** (one Genius run each, with extraction):
+    - `transfer`: `vds`, `vgs.stop`, and optionally `vgs.start`, `vgs.step`, `ramp`, `criterion` (VT current, A), `vds.high` (DIBL), `body` and `vbs` (body biases), `phi_b` (the potential in γ's square roots, usually 2φF).
+    - `output`: `vgs` (gate biases, comma-separated), `vds.stop`, and optionally `vds.step` and `ramp`.
+    - `bvdss`: `vds.stop`, and optionally `criterion`, `impact` (local/nonlocal) and `region`.
+    - `cv`: `vg.start`, `vg.stop`, and optionally `vg.step`, `x_center` and `half_width`.
+    - `gummel` (bipolar): `vce` (fixed VCE), `vbe.stop`, and optionally `vbe.start`, `vbe.step` and `ramp`. Extracts the peak gain, the IC and IB ideality factors (NF, NE) and IS.
+    - `icvce` (bipolar): `ib` (base currents in A, comma-separated), `vce.stop`, and optionally `vce.step`. The base is current-driven; extracts the gain and the Early voltage (the VCE-axis intercept, negative for an NPN).
+    - `custom`: `prefix=`, followed by your own Genius cards (no extraction).
+    - Every test takes `prefix=` (output file names; defaults `transfer`, `output`, `bvdss`, `cv`, `gummel`, `icvce`) and electrode names (`drain`, `gate`, `source`, `body`, or for the bipolar tests `emitter`, `base`, `collector`; defaults are those names).
+- Genius cards after a `test` card are added to that test's run. Genius cards before the first test (`MODEL`, `PMI`, …) go into every run before equilibrium. `{{name=value}}` factors work as in the process deck, and the DOE panel lists them.
+- Write biases in the device's own polarity: a PMOS file has negative voltages.

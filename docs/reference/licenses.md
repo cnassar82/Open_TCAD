@@ -4,7 +4,7 @@
 
 Open TCAD combines new GPL-3.0 code with two upstream open-source simulators whose original license terms are preserved untouched:
 
-- **Open TCAD Workbench, Viewer, Example Projects, Packaging, and Manual:** GNU General Public License v3.0 (`LICENSE`).
+- **Open TCAD Wafer Fab, Viewer, Example Projects, Packaging, and Manual:** GNU General Public License v3.0 (`LICENSE`).
 - **SUPREM-IV.GS (`suprem4/`):** Original Stanford University license and Cogenda patches (`suprem4/README`).
 - **Genius Open-Source Edition (`Genius-TCAD-Open/`):** GNU General Public License v3.0 and third-party notices (`Genius-TCAD-Open/COPYRIGHT`, `Genius-TCAD-Open/LICENSE.GPL3`).
 - **Bundled geometry-core libraries (`suprem4/core/third_party/`):** CDT (MPL-2.0) and Mmg (LGPL v3+).

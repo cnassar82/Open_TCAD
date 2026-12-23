@@ -12,6 +12,7 @@ import os
 import sys
 import threading
 from pathlib import Path
+from stat import S_ISREG
 
 _WORKBENCH = Path(__file__).resolve().parents[2] / "workbench"
 DECK_SUFFIXES = {".in"}
@@ -34,6 +35,19 @@ def _digest(text: str) -> str:
 
 def _read(deck: Path) -> str:
     return deck.read_text(encoding="utf-8", errors="replace")
+
+
+def _write(deck: Path, text: str) -> None:
+    """Replace the deck in one step. A deck that is not UTF-8 is read with placeholders for the bytes that are
+    not: writing that text back would lose them, so it is refused."""
+    try:
+        deck.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{deck.name} is not a UTF-8 file (byte {error.start + 1}). Convert it first, for example with "
+                         "iconv -f latin1 -t utf-8; saving it here would lose those characters.") from None
+    tmp = deck.with_name(f".{deck.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8", newline="")
+    os.replace(tmp, deck)
 
 
 def _fab_flow():
@@ -210,13 +224,11 @@ class FabAPI:
                                  "Reload it, or copy your edits first.")
             if runner.busy_deck(deck):
                 raise ValueError("The wafers of this deck are running. Stop them before saving the deck.")
-            tmp = deck.with_name(f".{deck.name}.{os.getpid()}.tmp")
-            tmp.write_text(text, encoding="utf-8", newline="")
-            os.replace(tmp, deck)
+            _write(deck, text)
         design = fab_doe.Design.from_json(b.get("design") or {})
         return {"base": _digest(text), "mtime": os.stat(deck).st_mtime, "tree": self._tree(deck, text, design)}
 
-    # ---- new projects and device layouts (new_project, device_specs: the same as the Tk workbench)
+    # ---- new projects and device layouts (new_project, device_specs)
 
     def h_fab_project_new(self, q, b):
         """Create a project folder (process.in, genius/, and with a GDS layout/) in the projects folder
@@ -234,8 +246,7 @@ class FabAPI:
         return {"deck": str(deck), "masks": bool(gds)}
 
     def h_fab_examples(self, q, b):
-        """The shipped example projects, and the copy of each in the projects folder (the copy the Tk
-        workbench's Examples menu opens too)."""
+        """The shipped example projects, and the copy of each in the projects folder."""
         _, tcad_paths = _modules()
         import new_project   # noqa: E402
         root = tcad_paths.projects_dir()
@@ -247,8 +258,7 @@ class FabAPI:
         return {"examples": out, "projects": str(root)}
 
     def h_fab_example_open(self, q, b):
-        """Copy a shipped example into the projects folder, unless it is there already (as the Tk
-        workbench does), or as a new copy beside it (fresh); gives the deck to open."""
+        """Copy a shipped example into the projects folder, unless it is there already, or as a new copy beside it (fresh); gives the deck to open."""
         _, tcad_paths = _modules()
         import new_project   # noqa: E402
         name = str(b.get("name") or "")
@@ -267,6 +277,7 @@ class FabAPI:
         import maskdeck       # noqa: E402
         text = _read(deck)
         problems = []
+        base = _digest(text)
         try:
             layers = maskdeck.parse_layers(text)
         except ValueError as error:
@@ -279,6 +290,7 @@ class FabAPI:
                            "edge_spac": "" if l.edge_spacing is None else f"{l.edge_spacing:g}"}
                           for n, l in layers.items()],
             "gds_layers": [],
+            "deck_base": base,
             "problems": problems, "data": None, "cells": [], "gds": None, "base": None,
         }
         if path is None:
@@ -407,21 +419,16 @@ class FabAPI:
             if runner.busy_deck(deck):
                 raise ValueError("The wafers of this deck are running. Stop them before changing its mask layers.")
             old_text = _read(deck)
-            if b.get("deck_base") and b.get("deck_base") != _digest(old_text):
+            if b.get("deck_base") != _digest(old_text):
                 raise ValueError("The process deck changed on disk since the page read it. Reload before editing mask layers.")
             new_text, layer_map = device_specs.rewrite_mask_layers(old_text, rows)
-            tmp = deck.with_suffix(deck.suffix + ".tmp")
-            tmp.write_text(new_text, encoding="utf-8")
-            tmp.replace(deck)
             dev_path = device_specs.find_devices_file(deck)
-            if dev_path is not None and dev_path.is_file():
-                try:
-                    data = json.loads(dev_path.read_text(encoding="utf-8"))
-                    if isinstance(data, dict) and "layers" in data:
-                        data["layers"] = layer_map
-                        device_specs.save(dev_path, data)
-                except (OSError, ValueError):
-                    pass
+            data = json.loads(dev_path.read_text(encoding="utf-8")) if dev_path is not None else None
+            if new_text != old_text:
+                _write(deck, new_text)
+            if isinstance(data, dict) and "layers" in data and data["layers"] != layer_map:
+                data["layers"] = layer_map
+                device_specs.save(dev_path, data)
         design = fab_doe.Design.from_json(b.get("design") or {})
         out = self._devices(deck)
         out["tree"] = self._tree(deck, new_text, design)
@@ -557,7 +564,7 @@ class FabAPI:
             return {"card": genius_specs.physics_card(values)}
         raise ValueError("Ask for what=test, contact or physics.")
 
-    # ---- process wizards (process_cards: the same fields and cards as the Tk workbench's wizards)
+    # ---- process wizards (process_cards: their fields and cards)
 
     def h_fab_wizard(self, q, b):
         """The fields of a wizard: op Deposit, Implant, Diffuse, Oxidize, Etch, Extract, Report
@@ -707,12 +714,15 @@ class FabAPI:
         root = _fab_run().fab_root(deck)
         size = nodes = 0
         if root.is_dir():
+            seen = set()                    # a node's structure is a hard link to its run's file: count it once
             for path in root.rglob("*"):
                 try:
-                    if path.is_file() and not path.is_symlink():
-                        size += path.stat().st_size
+                    stat = path.lstat()
                 except OSError:
-                    pass
+                    continue
+                if S_ISREG(stat.st_mode) and (stat.st_dev, stat.st_ino) not in seen:
+                    seen.add((stat.st_dev, stat.st_ino))
+                    size += stat.st_size
             nodes = sum(1 for _ in (root / "nodes").glob("*/node.json")) if (root / "nodes").is_dir() else 0
         return {"folder": str(root), "exists": root.is_dir(), "bytes": size, "nodes": nodes}
 
@@ -744,6 +754,28 @@ class FabAPI:
             },
         }
 
+    def h_fab_settings(self, q, b):
+        """The SUPREM-IV options and run limits every run uses (saved value, default), and the programs and
+        folders in use, for the page's Settings dialog."""
+        _, tcad_paths = _modules()
+        import run_guard   # noqa: E402
+        saved = tcad_paths.load_settings()
+        options, limits = saved.get("suprem_options") or {}, saved.get("run_limits") or {}
+        return {
+            "options": [{"name": name, "label": label, "default": default, "value": str(options.get(name, ""))}
+                        for name, (label, default) in tcad_paths.SUPREM_OPTIONS.items()],
+            "limits": [{"name": name, "label": label, "default": f"{run_guard.DEFAULTS[name]:g}",
+                        "value": str(limits.get(name, ""))} for name, label in run_guard.LABELS.items()],
+            "paths": [["SUPREM-IV", str(tcad_paths.suprem4())], ["Genius", str(tcad_paths.genius()[0])],
+                      ["Projects folder", str(tcad_paths.projects_dir())]],
+            "file": str(tcad_paths.SETTINGS_FILE)}
+
+    def h_fab_settings_save(self, q, b):
+        """Save the SUPREM-IV options and run limits; runs that are going keep the ones they started with."""
+        _, tcad_paths = _modules()
+        tcad_paths.save_run_settings(b.get("options") or {}, b.get("limits") or {})
+        return self.h_fab_settings({}, {})
+
     def h_fab_run_limit(self, q, b):
         """Set how many SUPREM-IV runs the Wafer Fab starts at once, for all decks together."""
         _, tcad_paths = _modules()
@@ -769,4 +801,11 @@ class FabAPI:
         key = b.get("key")
         if not isinstance(key, str) or len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
             raise ValueError("Name a node by its key.")
-        return _fab_run().node_info(deck, key, self._runner().get(deck))
+        info = _fab_run().node_info(deck, key, self._runner().get(deck))
+        if info.get("tests"):
+            import fab_results   # noqa: E402
+            fab_doe, _ = _modules()
+            shown = fab_results.node_tests(fab_doe.available_devices(deck)[0], _fab_run().fab_root(deck), key)
+            for test in info["tests"]:
+                test.update(shown.get(test["prefix"]) or {"values": [], "note": ""})
+        return info

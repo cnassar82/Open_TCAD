@@ -2070,22 +2070,21 @@ def _desktop_dpi(root) -> float:
 
 
 def _apply_viewer_theme(root):
-    """Use the workbench theme when it is available; otherwise only scale to the DPI.
+    """Use the shared desktop theme when it loads; otherwise only scale to the DPI.
 
     Returns px(), which scales 96 dpi pixel sizes, and fit_window()."""
     from tkinter import ttk
 
-    workbench = Path(__file__).resolve().parent.parent / "workbench"
-    if (workbench / "ui_theme.py").is_file():
-        if str(workbench) not in sys.path:
-            sys.path.append(str(workbench))
-        try:
-            import ui_theme
+    folder = str(Path(__file__).resolve().parent)
+    if folder not in sys.path:
+        sys.path.append(folder)
+    try:
+        import ui_theme
 
-            ui_theme.apply_theme(root)
-            return ui_theme.px, ui_theme.fit_window
-        except Exception:  # fall back to plain Tk widgets with DPI scaling
-            pass
+        ui_theme.apply_theme(root)
+        return ui_theme.px, ui_theme.fit_window
+    except Exception:  # fall back to plain Tk widgets with DPI scaling
+        pass
     scale = max(1.0, _desktop_dpi(root) / 96.0)
     root.tk.call("tk", "scaling", 96.0 * scale / 72.0)
     ttk.Style(root).configure("Primary.TButton")  # same look as TButton

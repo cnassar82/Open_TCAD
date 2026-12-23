@@ -4,23 +4,13 @@
 #   - builder: compiles SUPREM-IV (with geometry core, AMD, UMFPACK, OpenBLAS) and Genius
 #              (PETSc, OpenMPI, CGNS, native .vtu writer) into /opt/open-tcad
 #   - runtime: lean runtime image serving Open TCAD Wafer Fab (tcad-fab, browser GUI on :8765)
-#              by default, plus the legacy Tk Workbench via noVNC (:6080) or X11 forwarding.
 #
 # Build:
 #   docker build -t open-tcad:latest .
 #
-# Run Open TCAD Wafer Fab (default — native browser GUI, no VNC needed):
-#   docker run --rm -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
+# Run Open TCAD Wafer Fab (127.0.0.1: reachable from this computer only):
+#   docker run --rm -p 127.0.0.1:8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 #   # then open the http://localhost:8765/fab.html#t=... URL printed in the terminal
-#
-# Run legacy Tk Workbench in browser (noVNC):
-#   docker run --rm -p 6080:6080 -p 8765:8765 -v "$HOME/tcad_projects:/work" \
-#              ghcr.io/cnassar82/open_tcad:latest workbench
-#   # then open http://localhost:6080/vnc.html?autoconnect=1&resize=scale
-#
-# Run legacy Tk Workbench with native X11 on Linux:
-#   docker run --rm -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix \
-#              -p 8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cnassar82/open_tcad:latest
 
 FROM ubuntu:24.04 AS builder
 
@@ -29,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential gfortran cmake flex bison ca-certificates \
         libsuitesparse-dev libopenblas-dev libopenmpi-dev openmpi-bin \
         libpetsc-real-dev libcgns-dev libhdf5-openmpi-dev \
-        python3 python3-venv python3-tk python3-dev \
+        python3 python3-venv python3-dev \
         poppler-utils xdg-utils \
     && rm -rf /var/lib/apt/lists/*
 
@@ -49,12 +39,11 @@ FROM ubuntu:24.04 AS runtime
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3 python3-venv python3-tk git \
+        python3 python3-venv git \
         libgfortran5 libgomp1 libsuitesparse-dev libopenblas-dev \
         openmpi-bin libpetsc-real-dev \
         libcgns-dev libhdf5-openmpi-dev \
         poppler-utils xdg-utils fonts-dejavu-core \
-        xvfb x11vnc openbox novnc websockify \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/open-tcad /opt/open-tcad
@@ -75,5 +64,5 @@ ENV OPEN_TCAD_PREFIX=/opt/open-tcad \
 RUN /opt/open-tcad/bin/tcad-selftest
 
 WORKDIR /work
-EXPOSE 6080 8765
+EXPOSE 8765
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

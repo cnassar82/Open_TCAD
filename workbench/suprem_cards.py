@@ -3,13 +3,11 @@
 from dataclasses import dataclass, field
 from io import BytesIO
 import math
-import os
-from pathlib import Path
 import re
 import struct
 
 import tcad_paths
-from runner import ROOT, FACTOR, NUMBER
+from runner import FACTOR, NUMBER
 
 REAL, INTEGER, STRING, BOOLEAN, COMMAND, CHOICE = (0x40, 0x80, 0x100, 0x200, 0x400, 0x1000)
 PARAMETER_MASK = 0x083F

@@ -455,7 +455,7 @@ def current_crossing(volts, currents, criterion, *, low_drive_first=False):
         if previous is None or current is None:
             continue
         (v0, i0), (v1, i1) = previous, current
-        if i0 < criterion <= i1 and v0 != v1:
+        if i0 < criterion <= i1:                 # v0 == v1 on the vertical part of a breakdown curve
             # currents vary exponentially across VT / breakdown: interpolate log10|I|, linear only
             # when the lower point carries no current (2026-12-02, audit G5)
             if i0 > 0:
@@ -502,16 +502,37 @@ def terminal_voltages(columns, data, measurement):
                  for name in ("drain", "gate", "source"))
 
 
+def lost_breakdown(volts, currents):
+    """The voltage where a drain current that rose steeply suddenly fell although the voltage went on rising:
+    the solver left the breakdown branch for a solution without avalanche (Genius up to v0.5). None if not."""
+    points = [(abs(v), i) for v, i in zip(volts, currents) if isfinite(v) and isfinite(i)]
+    for (v0, i0), (v1, i1) in zip(points, points[1:]):
+        if v1 >= v0 > 0 and (abs(i1) < 0.5 * abs(i0) or i0 * i1 < 0):
+            below = [abs(i) for v, i in points if 0 < v <= 0.8 * v0]
+            if below and abs(i0) > 10 * max(below):
+                return v0
+    return None
+
+
 def breakdown(columns, data, measurement):
     drain, gate, source = terminal_voltages(columns, data, measurement)
     if any(not (isfinite(vg) and isfinite(vs)) or abs(vg - vs) > 1e-8 or abs(vs) > 1e-8
            for vg, vs in zip(gate, source)):
         return {"status": "gate_or_source_not_at_zero", "criterion_A": measurement["criterion_A"]}
-    result = current_crossing((vd - vs for vd, vs in zip(drain, source)),
-                              table_column(columns, data, measurement["y"]), measurement["criterion_A"],
-                              low_drive_first=True)
+    # the device's own voltage: the curve tracer puts a load resistor between the source Vapp and the contact
+    try:
+        drain, source = (table_column(columns, data, f"P({measurement[name]}) [V]") for name in ("drain", "source"))
+    except ValueError:                   # a curve without P columns: no load resistor was traced
+        pass
+    volts = [vd - vs for vd, vs in zip(drain, source)]
+    current = table_column(columns, data, measurement["y"])
+    result = current_crossing(volts, current, measurement["criterion_A"], low_drive_first=True)
     if "voltage_V" in result:
         result["BVDSS_V"] = result.pop("voltage_V")
+    elif result["status"] == "criterion_not_reached":
+        knee = lost_breakdown(volts, current)
+        if knee is not None:
+            result.update(status="current_lost_after_breakdown", breakdown_near_V=knee)
     if "last_voltage_V" in result:
         result["last_Vds_V"] = result.pop("last_voltage_V")
     if "target_V" in measurement:

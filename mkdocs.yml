@@ -29,7 +29,8 @@ nav:
   - Installation: installation.md
   - Getting Started: getting-started.md
   - Wafer Fab (tcad-fab): wafer-fab.md
-  - Workbench Guide (Legacy Tk): workbench.md
+  - Structure Viewer: viewer.md
+  - Project Reports: reports.md
   - Process Modeling: process-modeling.md
   - Diffusion and Oxidation Models: diffusion-oxidation-models.md
   - Calibration Parameters: calibration-parameters.md

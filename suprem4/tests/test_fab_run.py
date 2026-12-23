@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -311,11 +313,119 @@ def check_api(tmp: Path):
         app.shutdown_runs()
 
 
+def check_rerun_order_and_failures(tmp: Path):
+    """"Run from here" over finished wafers: a branch waits for the node above it to be simulated again, and a
+    launch that fails leaves the good results as they were."""
+    deck = project(tmp, "rerun", DECK)
+    runs = fab_run.FabRunner()
+    wait(runs.start(deck, DOSES, "all")[0])
+    order, launch = [], fab_run.FabRun._launch
+
+    def traced(self, segment):
+        above = self._above(segment)
+        order.append([s.rows for s in self.segments
+                      if s.status in {"waiting", "running"} and any(key in s.keys[s.saved:] for key in above)])
+        return launch(self, segment)
+
+    fab_run.FabRun._launch = traced
+    try:
+        wait(runs.start(deck, DOSES, "from", row=0)[0])
+    finally:
+        fab_run.FabRun._launch = launch
+    assert len(order) == 3 and not any(order), f"launched while a node above was still running: {order}"
+    assert all(status == "ok" for *_, status in statuses(deck, DOSES)[0])
+    prepare = runner.prepare_batch
+
+    def refused(*args, **kwargs):
+        raise OSError("no SUPREM4 (simulated)")
+
+    runner.prepare_batch = refused
+    try:
+        summary = wait(runs.start(deck, DOSES, "from", row=0)[0])
+    finally:
+        runner.prepare_batch = prepare
+    assert summary["errors"] and all(status == "ok" for *_, status in statuses(deck, DOSES)[0]), summary
+
+
+def check_one_run_per_deck(tmp: Path):
+    """Two starts at the same time: one run, the other is refused; none after shutdown."""
+    deck = project(tmp, "race", DECK)
+    runs, gate, got = fab_run.FabRunner(), threading.Barrier(4), []
+
+    def start():
+        gate.wait()
+        try:
+            got.append(runs.start(deck, DOSES, "all")[0])
+        except ValueError as error:
+            got.append(str(error))
+
+    threads = [threading.Thread(target=start) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    accepted = [r for r in got if not isinstance(r, str)]
+    assert len(accepted) == 1 and runs.all_runs() == accepted, got
+    assert all("Stop them first" in r for r in got if isinstance(r, str)), got
+    runs.shutdown()
+    assert not accepted[0].active and not runs.busy()
+    try:
+        runs.start(deck, DOSES, "all")
+        raise AssertionError("a run was accepted after shutdown")
+    except ValueError:
+        pass
+
+
+def check_sigterm_stops_the_simulators(tmp: Path):
+    """Ending the viewer's server with SIGTERM (a stopped service, a closed session) stops its SUPREM4 runs."""
+    deck = project(tmp, "sigterm", DECK.replace("diffuse time=10 temp=950", "\n".join(["diffuse time=30 temp=1000 weto2"] * 25)))
+    env = dict(os.environ, OPEN_TCAD_WEBGL_HOST="127.0.0.1", XDG_CACHE_HOME=str(tmp / "cache"), XDG_CONFIG_HOME=str(tmp / "config"))
+    code = ("import sys, json; sys.path[:0] = [r'%s', r'%s']; import server\n"
+            "app = server.App(); server.serve(app=app, ready=lambda url: print(url, app.token, flush=True))"
+            % (ROOT / "suprem_viewer" / "webapp", ROOT / "workbench"))
+    process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, env=env, start_new_session=True)
+    pids = []
+    try:
+        url, token = process.stdout.readline().split()
+
+        def call(route, body):
+            request = urllib.request.Request(url + "api/" + route, method="POST", data=json.dumps(body).encode(),
+                                             headers={"X-OTV": token, "Content-Type": "application/json"})
+            return json.loads(urllib.request.urlopen(request, timeout=30).read())
+
+        call("fab/run", {"path": str(deck), "design": DOSES.to_json(), "mode": "all"})
+        deadline = time.monotonic() + 60
+        while not pids:
+            assert time.monotonic() < deadline, "no SUPREM4 started"
+            pids = [int(p.name) for p in Path("/proc").iterdir() if p.name.isdigit() and in_folder(p, deck.parent)]
+            time.sleep(0.1)
+        process.send_signal(signal.SIGTERM)
+        process.wait(30)
+        deadline = time.monotonic() + 10
+        while (left := [p for p in Path("/proc").iterdir() if p.name.isdigit() and in_folder(p, deck.parent)]):
+            assert time.monotonic() < deadline, f"still running after the server ended: {left}"
+            time.sleep(0.1)
+    finally:
+        for pid in [process.pid] + [int(p.name) for p in Path("/proc").iterdir() if p.name.isdigit() and in_folder(p, deck.parent)]:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+
+def in_folder(process: Path, folder: Path) -> bool:
+    try:
+        return (process / "cwd").resolve().is_relative_to(folder.resolve()) and (process / "stat").read_text().split()[2] != "Z"
+    except OSError:
+        return False
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for check in (check_shared_and_exact, check_cache_and_edits, check_modes, check_failure, check_stop,
-                      check_changed_deck_is_refused, check_changed_inputs_are_refused, check_shared_slots, check_api):
+                      check_changed_deck_is_refused, check_changed_inputs_are_refused, check_shared_slots, check_api,
+                      check_rerun_order_and_failures, check_one_run_per_deck, check_sigterm_stops_the_simulators):
             started = time.monotonic()
             check(tmp)
             print(f"PASS {check.__name__} ({time.monotonic() - started:.1f} s)")

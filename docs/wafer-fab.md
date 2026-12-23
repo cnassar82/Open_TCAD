@@ -1,6 +1,6 @@
 # Wafer Fab (`tcad-fab`)
 
-**Open TCAD Wafer Fab** (`tcad-fab`) is the new primary browser GUI for Open TCAD, replacing the legacy Tk [Workbench](workbench.md). It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. It creates projects, edits decks (cell by cell, or the whole file) with the same process wizards as the Workbench, edits device layouts (1D points, 2D cuts, and **experimental 2.5D and 3D** devices) and the design, shows the split tree, runs wafers and electrical tests in **parallel across multiple CPU cores**, and compares them in a docked 2D/3D Viewer.
+**Open TCAD Wafer Fab** (`tcad-fab`) is the browser GUI of Open TCAD. It shows a process deck as a list of cells (the process recipe) beside the wafers of a design of experiments (the wafer flow). Each row of the wafer flow lines up with its cell. It creates projects, edits decks (cell by cell, or the whole file) with process wizards, edits device layouts (1D points, 2D cuts, and **experimental 2.5D and 3D** devices) and the design, shows the split tree, runs wafers and electrical tests in **parallel across multiple CPU cores**, and compares them in a docked 2D/3D Viewer.
 
 Start **Open TCAD Wafer Fab** from your application menu, or `tcad-fab` from a shell, optionally with a deck:
 
@@ -14,9 +14,9 @@ It uses the same local server, access token and theme as the Viewer. **↗** ope
 
 ## Projects and devices
 
-**Examples…** lists the shipped example projects. The first time you open one, it is copied into your projects folder and you work on that copy. The Workbench's Examples menu opens the same copy. Later, **Open my copy** reopens it, and **New copy** copies the shipped example again beside it (`rit_advcmos2014_2`, …), for example to get a newer release's version. Each example opens with its process cells and its device layouts, and no experiment: the layouts the example runs by default are on, and you turn the others on and off under **Devices** in the DOE panel. Both `ucbcmos161` and `ucbcmos161_3d` include examples of all four dimensions: 1D columns, 2D cuts, 2.5D extruded/joined devices *(experimental, off by default)*, and 3D windows *(experimental, off by default; see [3D wafers (experimental)](#3d-wafers-experimental) and [2.5D wafers (experimental)](#25d-wafers-experimental))*.
+**Examples…** lists the shipped example projects. The first time you open one, it is copied into your projects folder and you work on that copy. Later, **Open my copy** reopens it, and **New copy** copies the shipped example again beside it (`rit_advcmos2014_2`, …), for example to get a newer release's version. Each example opens with its process cells and its device layouts, and no experiment: the layouts the example runs by default are on, and you turn the others on and off under **Devices** in the DOE panel. Both `ucbcmos161` and `ucbcmos161_3d` include examples of all four dimensions: 1D columns, 2D cuts, 2.5D extruded/joined devices *(experimental, off by default)*, and 3D windows *(experimental, off by default; see [3D wafers (experimental)](#3d-wafers-experimental) and [2.5D wafers (experimental)](#25d-wafers-experimental))*.
 
-**New project…** creates a project folder in your projects folder (or the folder you give): `process.in`, a `genius/` folder for device simulation files and, with a GDS layout, `layout/` with a copy of the GDS (and its KLayout `.lyp`) and `layout/devices.json`. With a GDS, the deck starts with a `mask name=… gds=…` card for every layer drawn in it (named from the `.lyp` when there is one) and `maskgrid` for the X mesh. This is the same project the Workbench's New project makes.
+**New project…** creates a project folder in your projects folder (or the folder you give): `process.in`, a `genius/` folder for device simulation files and, with a GDS layout, `layout/` with a copy of the GDS (and its KLayout `.lyp`) and `layout/devices.json`. With a GDS, the deck starts with a `mask name=… gds=…` card for every layer drawn in it (named from the `.lyp` when there is one) and `maskgrid` for the X mesh.
 
 A mask deck runs one case per **device**: a GDS cell and either a **1D point** (a vertical column at `(x, y)` simulated by SUPREM-IV with every mask at that point all-on or all-off), a straight **2D cut** through the cell (simulated by SUPREM-IV on the cross-section under the line), **2.5D** *(experimental)* (a 2D cut extruded into 3D, optionally shaped by orthogonal width cuts; see [2.5D wafers (experimental)](#25d-wafers-experimental)), or a **3D window** *(experimental)*, a rectangle of the cell (simulated by process3d on the volume under it; see [3D wafers (experimental)](#3d-wafers-experimental)). **Devices…** (DOE panel) edits them, and opens by itself after a new project with a GDS:
 
@@ -42,7 +42,7 @@ diffuse time=20 temp=900 dryo2
 #%> diffuse time=15 temp=900 weto2
 ```
 
-The variant whose lines are not commented out with `#%> ` is the one a plain run uses. Every fab marker is a comment, so the file stays a deck that the Workbench, `maskdeck.py render` and SUPREM-IV run unchanged.
+The variant whose lines are not commented out with `#%> ` is the one a plain run uses. Every fab marker is a comment, so the file stays a deck that `maskdeck.py render` and SUPREM-IV run unchanged.
 
 ## Editing the deck
 
@@ -59,7 +59,7 @@ Point at a cell to see its tools: **✎** edits its cards, **+** adds a step bel
 
 ## Design of experiments
 
-The deck says what may vary: `{{name=default}}` factor values (type them in a cell, or use **Mark factor** in the Workbench) and cell variants. The **DOE** panel chooses what this experiment uses:
+The deck says what may vary: `{{name=default}}` factor values (type them in a cell) and cell variants. The **DOE** panel chooses what this experiment uses:
 
 - **Devices** of a mask deck (cells and cuts of `layout/devices.json`; **Devices…** edits them).
 - **Factors**: the levels of each factor, separated by commas or spaces. An empty field keeps the default. **⋯** fills in levels from a range, evenly spaced or (log) evenly spaced in decades: `1e13` to `1e15` with 3 levels gives `1e13, 1e14, 1e15`.
@@ -96,7 +96,7 @@ Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoo
 
 **■ Stop** stops the run. The nodes that finished are kept, and the stopped ones go back to pending.
 
-**Shared work.** A node runs once for all of its wafers. The wafers below a split restart from the structure their node saved: a chain of cells with no split between them runs as one straight SUPREM-IV run, and a run restarts only where wafers split. Each restart replays the `method`, `option` and model cards before it, as [Restart](workbench.md#restart-from-a-checkpoint) does. The test flows match straight runs of the same decks exactly, including a split right before an oxidation, though the Workbench guide notes a difference of about 3×10⁻⁴ for some restarts followed by oxidation. Wafers cannot split between a diffusion and its `diffuse … continue`.
+**Shared work.** A node runs once for all of its wafers. The wafers below a split restart from the structure their node saved: a chain of cells with no split between them runs as one straight SUPREM-IV run, and a run restarts only where wafers split. Each restart replays the `method`, `option` and model cards before it, because a structure file does not store them. The test flows match straight runs of the same decks exactly, including a split right before an oxidation, but a restart followed by oxidation can differ slightly (about 3×10⁻⁴ relative in the solution values on the starter deck), because some oxidation state held in memory is not written to the structure file. Wafers cannot split between a diffusion and its `diffuse … continue`.
 
 **Reuse.** Finished nodes are kept in the project's `runs/fab/` folder: `nodes/` holds each node's structure, and `segments/` holds the runs that produced them, with their logs and output files. A node is reused for as long as its key is unchanged: the steps of its cell and every cell above it, the SUPREM-IV build and data files, the SUPREM-IV options in **Settings**, and the input files the deck reads. Editing a cell therefore runs that cell and everything below it again, never what is above. Comments, including `#|` report notes, are not steps and change no key.
 
@@ -118,7 +118,7 @@ A failed run marks its unfinished nodes failed, and the node panel shows the end
 
 ## Electrical tests
 
-A mask deck whose devices have Genius files (`genius/<device>.inp`, or the file a device's entry in `layout/devices.json` names with `"genius"`) gets one more row after its last cell: **⚡ Electrical tests**, with one node per wafer. Running it does what Run deck does in the workbench after the process:
+A mask deck whose devices have Genius files (`genius/<device>.inp`, or the file a device's entry in `layout/devices.json` names with `"genius"`) gets one more row after its last cell: **⚡ Electrical tests**, with one node per wafer. Running it takes two steps:
 
 1. a short SUPREM-IV run from the wafer's final structure replays the setup cards and runs `regrid device`, the device mesh Genius solves on;
 2. the contacts are placed from the mask labels and the file's `CONTACT` cards, the device is exported, and each `test` card of the file runs as its own Genius run (transfer, output, BVDSS, C–V, …). The tests of all wafers run side by side within the shared limit of runs.
@@ -133,7 +133,7 @@ An electrical node is cached like a cell. Its key is the wafer's last process no
 
 - **The devices** of `layout/devices.json`, each with its type, its Genius file (or *none: process only*, or *missing* when `devices.json` names a file that is not there, which stops the deck from running), whether the file reads as Genius tests, and the GDS labels in its cut (what `CONTACT` cards name).
 - **Create test file…** gives a device a starter file for its type: physics (IALM mobility, Qf 1e10, van Dort), contacts on its cut's labels (`body` on the wafer backside unless the cut has a body label; gate work function 4.17 eV for NMOS, 5.29 eV for PMOS), and for a MOSFET a transfer test (VT, gm, SS, Idlin at VDS 0.1 V; DIBL, Idsat and Ioff at 3.3 V) and an output family; Gummel and IC–VCE for a bipolar device. Or it shares the file of another device. A file not named `<device>.inp` is recorded in the device's `devices.json` entry (`"genius"`).
-- **One tab per file** in the deck's editor, checked as you type. **+ Add test…** (transfer, output, BVDSS, C–V; Gummel and IC–VCE for bipolar devices) is a form with the fields and hints of the workbench's Electrical wizard, its biases in the device's own polarity (negative for a PMOS) and its electrodes from the file's contacts. **+ Contact…** adds a `CONTACT` card on a label of the cut (or the backside); **Physics…** sets the physics card. Each form shows the card it writes. A numeric field can hold `{{name=value}}`, which makes it a DOE factor. **Save** (Ctrl+S) writes the file; it is refused while the deck's wafers run, and when the file changed on disk since the page read it.
+- **One tab per file** in the deck's editor, checked as you type. **+ Add test…** (transfer, output, BVDSS, C–V; Gummel and IC–VCE for bipolar devices) is a form with a field and hint per setting, its biases in the device's own polarity (negative for a PMOS) and its electrodes from the file's contacts. **+ Contact…** adds a `CONTACT` card on a label of the cut (or the backside); **Physics…** sets the physics card. Each form shows the card it writes. A numeric field can hold `{{name=value}}`, which makes it a DOE factor. **Save** (Ctrl+S) writes the file; it is refused while the deck's wafers run, and when the file changed on disk since the page read it.
 
 The Devices dialog shows each device's Genius file as well. Saving a file changes the keys of the electrical nodes that use it, so only the electrical row runs again.
 
@@ -192,12 +192,16 @@ A wafer's files are found in the run folders of its nodes, the last cell first. 
 
 ## HTML reports
 
-Click **📄 Report** (or **📄 HTML Report** in the Results view) to generate a self-contained HTML engineering report directly from Wafer Fab, including partial runs. Use **+ Add step → Report item** to insert `#| @structure`, `#| @layout`, `#| @models`, and `#| @curve` directives without editing raw syntax.
+Click **📄 Report** (or **📄 HTML Report** in the Results view) to generate a self-contained HTML engineering report directly from Wafer Fab, including partial runs. Use **+ Add step → Report item** to insert `#| @structure`, `#| @layout`, `#| @models`, and `#| @curve` directives without editing raw syntax. All directives: [Project Reports](reports.md).
 
 ## Comparing wafers
 
 Ctrl+click nodes in the wafer flow to pick them (they get an orange ring), or use **Pick this node** in the node panel. **Compare** opens the first picked structure in the dock with a vertical cut through its middle, and the profile of that cut draws the same line through every other picked structure, one colour per wafer. **Compare all at this cell** does the same for every node of the selected node's row. Wafers that have not run are left out. Each wafer is named by its numbers and the choices that tell it from the others, for example `W4 dose=2e13 anneal skip`.
 
 In the profile, the cut moves through all the structures at once. The **depth from the silicon surface** axis lines up wafers whose films differ. **Save CSV** writes one block of rows per structure. The same comparison works in the Viewer on its own: in a profile's **Compare structures** section, **Add structure…** adds any 2D structure file.
+
+## Settings
+
+**Settings…** (DOE panel, Design section) sets the SUPREM-IV options and run limits that every run of this server uses, and shows which SUPREM-IV, Genius and projects folder are in use. See [Settings & Advanced Options](reference/settings.md).
 
 The server keeps running while wafers run, even with no Wafer Fab window open. Stopping the server stops its runs.

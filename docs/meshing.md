@@ -110,7 +110,7 @@ Automatic regrid runs before diffusion, which is usually enough. There are two c
 
 ## The Device Mesh Handoff (`regrid device`)
 
-Genius does **not** solve on the process mesh. After the last process step, Wafer Fab and Workbench automatically run `regrid device`, writing `study-device-mesh.str` while keeping `study-device.str` untouched:
+Genius does **not** solve on the process mesh. After the last process step, Wafer Fab automatically runs `regrid device`, writing `study-device-mesh.str` while keeping `study-device.str` untouched:
 
 - Every boundary and material interface vertex is preserved verbatim.
 - Dopant profiles are transferred with inventory conserved.

@@ -6,7 +6,7 @@ per wafer. Its key chains from the wafer's last process node with the Genius fil
 that wafer (factors substituted) and the Genius build, so it runs again when the process above it,
 the Genius file or Genius changes, and never otherwise.
 
-Running it does what a process-to-device run of the workbench does (implant_study.StudyJob):
+Running it takes these steps (as a process-to-device study does, implant_study.StudyJob):
 
 1. the handoff, one short SUPREM-IV run from the last process node's structure: the setup cards
    replayed, `structure outfile=study-device.str`, `regrid device` (the device mesh, kept geometry
@@ -48,7 +48,7 @@ def genius_identity() -> str:
     parts = [fab_flow._stat_id(Path(binary))]
     lib = Path(home) / "lib" if home else None
     if lib is not None and lib.is_dir():
-        parts += sorted(fab_flow._stat_id(path) for path in lib.glob("*.so"))[:50]
+        parts += sorted(fab_flow._stat_id(path) for path in lib.glob("*.so"))
     return "\n".join(parts)
 
 

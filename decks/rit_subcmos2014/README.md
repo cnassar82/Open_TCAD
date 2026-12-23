@@ -8,7 +8,7 @@ Single mask-driven process deck based on Lynn Fuller's RIT Sub-CMOS 2014 course 
 
 ## How to run
 
-1. Launch **Open TCAD Wafer Fab** (`tcad-fab`, or the legacy Tk Workbench `tcad-workbench`).
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab`).
 2. Choose **Examples → RIT Sub-CMOS 2014**: `process.in` opens with the layout's default devices selected.
 3. Click **Devices…** to inspect the GDS cells (`layout/rit_subcmos2014.gds`) and verify how `process.in` renders NMOS and PMOS from one deck.
 4. Click **▶ Run wafers** to run SUPREM-IV through first metal and run the Genius electrical tests (IALM mobility, $I_D$–$V_{GS}$ and $I_D$–$V_{DS}$).

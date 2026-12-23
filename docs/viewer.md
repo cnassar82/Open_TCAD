@@ -1,0 +1,9 @@
+# Structure Viewer
+
+Click a finished node in the Wafer Fab, or a file in the Viewer's own window (**↗**), to open a structure. The Viewer reads SUPREM-IV `.str`, Genius `.vtu` and `.dat`, and Medici/Genius TIF and TIF3D files.
+
+- **Field:** materials, net doping, individual dopants, potential, electric field, carrier densities and current. A SUPREM-IV structure has two net dopings: **Net doping** (`NetDoping`) counts all dopant, so an implant shows as soon as it is done, and **Net active doping** (`NetActive`) counts only the active part, which an anneal raises. Donor and Acceptor count all dopant too; files that store their own doping (Genius) show that as Net doping. Either net doping on a log scale is a signed-log map (acceptors blue, donors yellow to red, |N| < 1e12 cm⁻³ green at the junction; metals gray); **abs** shows the magnitude instead.
+- **Overlays:** the metallurgical **junction**, the **depletion edges** on Genius results that carry electron and hole densities, the mesh, and contours. **Y stretch** enlarges the depth axis.
+- **Cuts:** a line cut opens a profile, which saves as CSV or an image. **Compare structures → Add structure…** draws the same cut through other 2D structures, one colour each (the [Wafer Fab](wafer-fab.md#comparing-wafers) uses it to compare wafers).
+- **Overlays in a profile** add measured or literature data (for example an example's `reference/csv/*.csv`): the first column is depth and every other column is one series. **x shift** moves a series, so depths measured below the silicon surface line up.
+- **Electrical results:** a Genius `.dat` table, a CSV/TSV table, or a whole test (`*.measurement.json`, with all of its curves). Set the device width to scale 2D currents (per µm) to a real device, and add more results or measured data as overlays: Genius tables and tests are drawn with the same terminals, one colour per file; plain CSVs are drawn as markers.

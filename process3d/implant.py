@@ -714,7 +714,7 @@ def _chain(runs, yb, P, mat_names, lev, dose, ion, energy, tilt, comp, ratio):
         p = P[mat_names[m]]
         if not p.area > 0:
             continue                       # degenerate moments: no profile in m
-        top, bot = yb[i] - y0, yb[i + 1] - y0
+        top = yb[i] - y0
         if dosofar != 0.0:
             bias = top - p.zeqv(dosofar / col_dose)
         else:

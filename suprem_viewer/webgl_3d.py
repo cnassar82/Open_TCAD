@@ -228,9 +228,6 @@ def _build_mesh_payload(s3d) -> Dict[str, Any]:
         pos = np.column_stack([p_raw[:, 0], -p_raw[:, 1], p_raw[:, 2]]).astype(np.float32)
 
         # Flat per-triangle normals for crisp CAD shading
-        p0 = pos[0::3]
-        p1 = pos[1::3]
-        p2 = pos[2::3]
         p64 = pts[flat_idx] * np.array([1.0, -1.0, 1.0])   # normals in float64: thin
         nrm = np.cross(p64[1::3] - p64[0::3], p64[2::3] - p64[0::3])  # slivers stay exact
         nlen = np.linalg.norm(nrm, axis=1, keepdims=True)

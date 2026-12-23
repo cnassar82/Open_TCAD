@@ -7,7 +7,7 @@ that saves the structure at the end of each of its cells. A segment that starts 
 restarts from its parent node's saved structure (the method/option/model cards before it replayed,
 as deck_points.restart_deck does), so wafers branch from a split without repeating the shared steps,
 and restarts happen only at splits (restarting where oxidation follows differs from a straight run by
-about 3e-4, docs/workbench.md).
+about 3e-4, docs/wafer-fab.md).
 
 The cache is content addressed: <project>/runs/fab/nodes/<key>/ holds node.json and the structure at
 the end of the node's cell, named after the cell (<cell id>.str, so Viewer panes tell them apart).
@@ -15,7 +15,7 @@ A node's key changes with its cell, every cell above it, the SUPREM4 build and s
 staged input files (fab_flow), so a finished node is never run again and an edited cell runs again
 with everything below it, never what is above.
 
-Segments run through runner.prepare_batch and runner.Job, as Run deck does: one batch folder per
+Segments run through runner.prepare_batch and runner.Job: one batch folder per
 segment under <project>/runs/fab/segments/, with the same run limits and failure detection. A node
 is finished when the log shows the marker printed after its save (`printf fab_saved_row N`, so the
 save statement has completed) with no failure before it, and the saved structure is complete. When a segment fails,
@@ -442,7 +442,11 @@ class FabRun:
         return [k for k in [segment.parent, *(self._node(segment.keys[0]).get("input_keys") or {}).values()] if k]
 
     def _ready(self, segment: Segment) -> bool:
-        return all(cached_status(self.root, key) == "ok" for key in self._above(segment))
+        """The nodes above are done; one this run still has to produce (again) does not count with its earlier result."""
+        above = self._above(segment)
+        if any(key in s.keys[s.saved:] and s.status in {"waiting", "running"} for s in self.segments for key in above):
+            return False
+        return all(cached_status(self.root, key) == "ok" for key in above)
 
     def _release_slots(self):
         """Give back the slots of segments that are no longer running (finished, failed, refused)."""
@@ -1016,17 +1020,23 @@ class FabRun:
         with self.lock:
             segment.status, segment.error = "error", error
         key, row = segment.keys[0], segment.rows[0]
-        write_node(self.root, key, {
+        self._write_error(key, {
             "status": "error", "row": row, "cell": fab_electrical.ROW_ID, "kind": fab_electrical.ROW_ID,
             "choice": segment.choice, "deck": str(self.deck), "error": error,
             "tests": segment.step.tests if segment.step is not None else {},
             "segment": str(segment.folder) if segment.folder else None, "case": "case-001",
             "finished": datetime.now().isoformat(timespec="seconds")})
 
+    def _write_error(self, key: str, info: dict):
+        """Record a failure, but keep a good result the node has from before: it is still what these inputs give
+        (the run's own messages report the failure)."""
+        if cached_status(self.root, key) != "ok":
+            write_node(self.root, key, info)
+
     def _fail_rest(self, segment: Segment):
         for i in range(segment.saved, len(segment.keys)):
             key, row = segment.keys[i], segment.rows[i]
-            write_node(self.root, key, {
+            self._write_error(key, {
                 "status": "error", "row": row, "cell": self._cell_id(row), "choice": segment.choice,
                 "deck": str(self.deck), "segment": str(segment.folder) if segment.folder else None,
                 "case": "case-001", "error": segment.error,
@@ -1039,8 +1049,10 @@ class FabRunner:
     def __init__(self, slots: Slots | None = None):
         self.lock = threading.Lock()
         self.runs: dict[str, FabRun] = {}
+        self.starting: set[str] = set()       # decks whose run is being planned (start() does it outside the lock)
         self.slots = slots or Slots(tcad_paths.fab_slots)
         self.slots_3d = Slots(tcad_paths.fab_slots_3d)
+        self.closed = False                   # shutdown() was called: no new runs
 
     def all_runs(self) -> list[FabRun]:
         with self.lock:
@@ -1052,18 +1064,29 @@ class FabRunner:
 
     def busy_deck(self, deck: Path) -> bool:
         run = self.get(deck)
-        return run is not None and run.active
+        with self.lock:
+            return (run is not None and run.active) or str(Path(deck).resolve()) in self.starting
 
     def busy(self) -> bool:
         with self.lock:
-            return any(run.active for run in self.runs.values())
+            return bool(self.starting) or any(run.active for run in self.runs.values())
 
     def start(self, deck: Path, design: fab_doe.Design, mode: str, *, row=None, key=None) -> tuple[FabRun, dict]:
         deck = Path(deck).resolve()
         with self.lock:
             current = self.runs.get(str(deck))
-            if current is not None and current.active:
+            if str(deck) in self.starting or (current is not None and current.active):
                 raise ValueError("The wafers of this deck are running. Stop them first.")
+            if self.closed:
+                raise ValueError("The server is stopping.")
+            self.starting.add(str(deck))
+        try:
+            return self._start(deck, design, mode, row, key)
+        finally:
+            with self.lock:
+                self.starting.discard(str(deck))
+
+    def _start(self, deck: Path, design: fab_doe.Design, mode: str, row, key) -> tuple[FabRun, dict]:
         text = deck.read_text(encoding="utf-8", errors="replace")
         tree = fab_doe.build_tree(deck, text, design)
         if tree["problems"]:
@@ -1087,6 +1110,7 @@ class FabRunner:
         root = fab_root(Path(deck).resolve())
         with self.lock:
             busy = [run.deck.name for run in self.runs.values() if run.active and fab_root(run.deck) == root]
+            busy += [Path(deck).name for deck in self.starting if fab_root(Path(deck)) == root]
             if busy:
                 raise ValueError(f"Wafers of {', '.join(busy)} are running in this project. Stop them first.")
             clear_runs(root)
@@ -1100,6 +1124,11 @@ class FabRunner:
         return True
 
     def shutdown(self, timeout: float = 10.0):
+        with self.lock:
+            self.closed = True
+        deadline = time.monotonic() + timeout
+        while self.starting and time.monotonic() < deadline:     # a run being planned is stopped too
+            time.sleep(0.05)
         with self.lock:
             runs = list(self.runs.values())
         for run in runs:

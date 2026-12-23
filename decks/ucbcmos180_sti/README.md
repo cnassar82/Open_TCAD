@@ -10,7 +10,7 @@ Single mask-driven process deck for the Shallow Trench Isolation (STI) split of 
 
 ## How to run
 
-1. Launch **Open TCAD Wafer Fab** (`tcad-fab`, or the legacy Tk Workbench `tcad-workbench`) and choose **Examples → UCB CMOS 180 STI**.
+1. Launch **Open TCAD Wafer Fab** (`tcad-fab`) and choose **Examples → UCB CMOS 180 STI**.
 2. Click **▶ Run wafers** to run SUPREM-IV and the Genius electrical sweeps for `nmos_l03` and `pmos_l03`.
 3. Click **📄 Report** to regenerate the self-contained HTML report.
 

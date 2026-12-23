@@ -229,6 +229,11 @@ body.dock-drag iframe { pointer-events: none; }
 .pj-body { flex: 1; min-height: 0; overflow: auto; }
 .pj-intro { padding: 10px 14px 0; margin: 0; font-size: 12px; }
 .pj-form { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 12px 14px; }
+.st-form { grid-template-columns: minmax(0, 1fr) 130px 110px; padding: 6px 14px 10px; }
+.st-head { margin: 12px 14px 0; font-size: 13px; }
+.st-paths { grid-template-columns: 130px minmax(0, 1fr); }
+.st-path { font-size: 11px; overflow-wrap: anywhere; }
+.st-file { padding-bottom: 12px; }
 .pj-small .wz-notice { padding: 0 14px 10px; }
 .ex-list { display: flex; flex-direction: column; padding: 6px 14px 12px; gap: 2px; }
 .ex-row { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 6px; }
