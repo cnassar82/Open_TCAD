@@ -294,7 +294,8 @@ def _branch(segment, segments, children, need, nodes, tree):
 def segment_deck(flow: fab_flow.Flow, rendered: str, rows: list[int], restart: bool) -> str:
     """The deck of one segment, cut from a wafer's rendered, marked deck (runner.render_case):
     the statements of cells rows[0]..rows[-1], each cell followed by a save of its structure, and,
-    when `restart`, the setup cards before them replayed in front of `structure infile=`."""
+    when `restart`, the setup cards before them replayed in front of `structure infile=`. A split above
+    the initialize card has no wafer to load: every card above it runs again instead."""
     lines, origins = unmark(rendered)
     statements = cards(rendered)[1]
     owner = fab_flow.cell_of_line(flow)
@@ -303,12 +304,20 @@ def segment_deck(flow: fab_flow.Flow, rendered: str, rows: list[int], restart: b
     def cell_of(origin) -> int:
         return owner[origin[0] - 1] if origin[0] >= 1 else 0
 
+    # Whether the cells above made a wafer. Before that the saved structure holds no mesh, and SUPREM-IV
+    # stops when it is told to load one.
+    wafer = any(owner[c.first - 1] < first and (c.command == "initialize" or (
+        c.command == "structure" and deck_points.INFILE.search(c.text))) for c in statements)
     dropped, replay = set(), []
     for card in statements:
         cell = owner[card.first - 1]
         if card.command in DROP:
             dropped.update(range(card.start, card.end))
         if cell >= first:
+            continue
+        if restart and not wafer:
+            if card.command not in DROP and card.kind != "output" and card.output is None:
+                replay.extend(lines[card.start:card.end])
             continue
         if card.kind == "state" or card.command in {"set", "unset"}:
             replay.extend(lines[card.start:card.end])
@@ -324,7 +333,9 @@ def segment_deck(flow: fab_flow.Flow, rendered: str, rows: list[int], restart: b
                              "(diffuse ... continue): the wafers cannot split there.")
     title = flow.cells[first].title if first == last else f"{flow.cells[first].title} … {flow.cells[last].title}"
     out = [f"# Open TCAD wafer fab: cells {first + 1}–{last + 1} ({title})"]
-    if restart:
+    if restart and not wafer:
+        out += ["# The cells above only set up the run (no wafer yet): their cards again.", *replay]
+    elif restart:
         out += ["# Setup cards replayed before loading the structure of the cell above (a structure file "
                 "does not hold them):", *replay, f"structure infile={PARENT_FILE}"]
     current = first

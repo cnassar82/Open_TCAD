@@ -94,6 +94,48 @@ def check_shared_and_exact(tmp: Path):
             assert error < 1e-6, error
 
 
+SETUP_SPLIT = """#%% cell id=setup title="Setup"
+option quiet
+line x loc=0 spac=0.1 tag=left
+line x loc=1 spac=0.1 tag=right
+line y loc=0 spac=0.01 tag=top
+line y loc=2 spac=0.2 tag=bottom
+region silicon xlo=left xhi=right ylo=top yhi=bottom
+#%% cell id=models title="Models"
+boron silicon Dix.0={{dix=0.28}} Dix.E=3.46
+#%% cell id=wafer title="Wafer and anneal"
+initialize boron conc=1e15
+implant boron dose=1e13 energy=30
+diffuse time=30 temp=1000
+structure outfile=anneal.str
+quit
+"""
+
+
+def check_split_before_the_wafer(tmp: Path):
+    """A split above the initialize card (model sets compared, say): there is no wafer to load yet, so
+    the branches run the setup cards again. They used to load an empty structure, which stops SUPREM-IV."""
+    deck = project(tmp, "setup_split", SETUP_SPLIT)
+    run, tree = fab_run.FabRunner().start(deck, fab_doe.Design(factors={"dix": ["0.28", "2.8"]}, workers=2), "all")
+    summary = wait(run)
+    assert summary["message"] == "Finished.", summary
+    assert [s.rows for s in run.segments] == [[0], [1, 2], [1, 2]], [s.rows for s in run.segments]
+    ends = []
+    for wafer in tree["wafers"]:
+        last = next(n for n in tree["nodes"] if n["row"] == 2 and wafer["number"] in n["wafers"])
+        ends.append(Path(fab_run.node_info(deck, last["key"])["checkpoint"]))
+        reference = straight(tmp / "setup_split", SETUP_SPLIT, wafer["choice"], f"straight{wafer['number']}")
+        assert same_structure(reference / "anneal.str", ends[-1]) < 1e-6
+    try:
+        differ = same_structure(*ends) > 1e-3
+    except AssertionError:
+        differ = True
+    assert differ, "the model card of the split had no effect"
+    for segment in run.segments[1:]:
+        text = (segment.folder / "case-001" / "process.in").read_text()
+        assert "infile" not in text and text.count("region silicon") == 1 and text.count("option quiet") == 1
+
+
 def check_cache_and_edits(tmp: Path):
     deck = project(tmp, "cache", DECK)
     runs = fab_run.FabRunner()
@@ -423,7 +465,7 @@ def in_folder(process: Path, folder: Path) -> bool:
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for check in (check_shared_and_exact, check_cache_and_edits, check_modes, check_failure, check_stop,
+        for check in (check_shared_and_exact, check_split_before_the_wafer, check_cache_and_edits, check_modes, check_failure, check_stop,
                       check_changed_deck_is_refused, check_changed_inputs_are_refused, check_shared_slots, check_api,
                       check_rerun_order_and_failures, check_one_run_per_deck, check_sigterm_stops_the_simulators):
             started = time.monotonic()
