@@ -2,10 +2,11 @@
 # Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
-# contact_res=198 ohm*um (UCB Table 8 measured NMOS contact resistance); phi_b=0.357 V (Table 8 gamma convention);
+# contact_res=718 ohm*um: UCB Table 8 contact (198) plus the resistance UCB's linear region still lacks; phi_b=0.357 V (Table 8 gamma convention);
 # criterion=5e-8 A/um (= 0.1 uA / L for L = 2 um).
 
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=198
+# nint and contact_res as in decks/ucbcmos161 (same process; see genius/nmos_l04.inp there)
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=2e11 contact_res=718
 
 CONTACT Type=OhmicContact ID=source
 CONTACT Type=OhmicContact ID=drain

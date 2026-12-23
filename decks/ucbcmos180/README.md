@@ -3,7 +3,8 @@
 Single mask-driven process deck for UC Berkeley Microlab's fourth 6-inch 0.35 µm twin-well, dual-poly, Ti-silicided LOCOS CMOS baseline run (L. Petho, A. Pongracz, *Baseline Report VI*, UCB/EECS-2008-168, Dec. 2008; Appendix B & Table 6).
 
 - **Devices in `layout/devices.json`:** `nmos_l03` and `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, enabled by default to match Table 6 and Figs. 5–8), plus optional long-channel `nmos_l1` and `pmos_l1` ($L = 1.0\,\mu\text{m}$, off by default to keep run times short).
-- **Models:** Calibrated 2026 SUPREM-IV parameters (`oxide stress.dep=false` for viscous LOCOS stability) and Genius `IALM` mobility (`vandort=on`, `poly_depletion=on`, `qf=1e10`, Table 6 contact resistance `3 / 2.3 Ω·µm`).
+- **Known problem (2026-12-23):** the simulated linear current is about twice the measured one at equal gate drive (NMOS +91 to +98 %, PMOS +104 to +124 %, L = 0.30 µm). The real gate length and series resistance of this lot are not settled; see `suprem4/doc/ucb161_calibration_findings_20261223.md`, section 14.
+- **Models:** The SUPREM-IV model set of `ucbcmos161`, recalibrated 2026-12-23 with OED and TED on (`oxide stress.dep=false` for viscous LOCOS stability) and Genius `IALM` mobility (`vandort=on`, `poly_depletion=on`, `qf=1e10`, Table 6 contact resistance `3 / 2.3 Ω·µm`).
 - **Companion STI split:** `decks/ucbcmos180_sti/`
 
 ## How to run

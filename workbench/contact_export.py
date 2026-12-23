@@ -61,6 +61,10 @@ class DeviceModels:
     # acceptor-like above midgap, donor-like below, as 12 Genius trap levels 0.1 eV apart (2026-12-10).
     # Low-temperature films need it: the SiOG PFET (Nassar 2011, 50 nm LPCVD oxide, 600 C) fits 1e12.
     dit: float = 0.0
+    # Charge that scatters the channel carriers of IALM (its NINT, cm^-2, one value for both carriers). It
+    # belongs to the process: set the same value on the NMOS and the PMOS of one process. It changes only the
+    # mobility, not the electrostatics (that is qf and dit). None = Genius' default; 0 = no such scattering.
+    nint: float | None = None
     # off; on = density-gradient electrons, holes = holes, in silicon (Genius Type=QDDM; replaces the van
     # Dort correction). The carrier of the channel is the one that needs it. Thin
     # fins and films, where both surfaces confine the carriers (2026-12-22, 6-14 nm slabs against
@@ -96,6 +100,11 @@ class DeviceModels:
             raise ValueError("Enter a contact resistance between 0 and 1e6 ohm um.")
         if not isfinite(self.dit) or not 0 <= self.dit <= 1e14:
             raise ValueError("Enter an interface trap density between 0 and 1e14 cm^-2 eV^-1.")
+        if self.nint is not None:
+            if not isfinite(self.nint) or not 0 <= self.nint <= 1e14:
+                raise ValueError("Enter a scattering charge (nint) between 0 and 1e14 cm^-2.")
+            if self.mobility != "IALM":
+                raise ValueError("nint= is a parameter of the IALM mobility: it needs mobility=IALM.")
 
 
     def to_dict(self):
@@ -276,7 +285,8 @@ def write_model_deck(deck, tif, triangles, contacts, models, regions=None):
         lines.append(f"PMI Region={region} Type=Basic real<PERMITTI>={OXYNITRIDE_PERMITTIVITY:g}")
     for region in silicon:
         if models.mobility != "Genius default":
-            lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}")
+            charge = "" if models.nint is None else f" real<NINT>={models.nint:g}"
+            lines.append(f"PMI Region={region} Type=Mobility Model={models.mobility}{charge}")
         lines += trap_lines(region, interfaces, models.dit)
         trap = " Trap=true" if models.dit > 0 else ""
         extra = (f" {models.density_gradient}" if models.density_gradient else "") + (f" BBT={models.bbt}" if models.bbt != "off" else "")

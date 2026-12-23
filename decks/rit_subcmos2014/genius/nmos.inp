@@ -3,12 +3,13 @@
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
 
-# Source/drain series resistance 2000 Ω·µm per side (contact_res; the body contact carries it too, at
+# Source/drain series resistance 2800 Ω·µm per side (contact_res; the body contact carries it too, at
 # no current). Not measured: RIT reports no contact or Cross-Bridge Kelvin Resistor (CBKR) results for
-# this chip. Estimated from the John Galt NMOS curves (p.25-27, lot F080729: a special flow, see
+# this chip. Fitted together with the scattering charge
+# nint (8e11, NMOS and PMOS) to the John Galt NMOS linear curve (p.25-27, lot F080729: a special flow, see
 # process.in) once the cut carries the real 4 µm n+ path to the contact; the aluminum contacts sit on
 # bare n+ silicon (no silicide), and Puchades (RIT, 2000) measured a kΩ-level Rds on an earlier lot.
-physics mobility=IALM qf=1e10 vandort=on contact_res=2000
+physics mobility=IALM qf=1e10 vandort=on nint=8e11 contact_res=2800
 
 CONTACT Type=OhmicContact ID=body Label=backside
 CONTACT Type=OhmicContact ID=drain

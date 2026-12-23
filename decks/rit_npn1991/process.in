@@ -89,15 +89,17 @@ option quiet
 # uniform emitter has one vertical profile. Viscous oxidation with relaxed tolerance (oxide.rel=1e-2)
 # and 0.05 µm oxide spacing; the tensor grid needs ~20k points (max.points=26000).
 method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=26000 keep.grid
-# Calibrated 2026 baseline parameters, with NPN-specific diffusivity overrides below:
-interst silicon /oxide theta.0=0.35 theta.E=0.5481
+# Calibrated 2026 baseline parameters, with NPN-specific diffusivity overrides below. OED (theta, without effect under
+# `method fermi`) and boron segregation as recalibrated on UCB CMOS161 on 2026-12-23; the NPN fit was made before that
+# and has not been rerun, so the gain may have moved.
+interst silicon /oxide theta.0=5.711 theta.E=0.70
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 # The NPN fit: phosphorus's doubly-charged pair diffusivity (Dvmm.0=175) and 1.7x boron diffusivity
 # stand in for the emitter kink-and-tail, emitter push, and wet-oxidation OED that the Fermi model lacks.
 phosphorus silicon Dvmm.0=175
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
-boron silicon /oxide Seg.0=875 Seg.E=0.91
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron silicon Dix.0=0.5899 Dix.E=3.46 Dip.0=0.6970 Dip.E=3.46
 # Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
 mask name=NWELL gds=1/0 edge.spac=0.5

@@ -29,6 +29,9 @@ line y loc=0.06 spac=0.002
 line y loc=0.15 spac=0.006
 line y loc=0.5 spac=0.05 tag=bottom
 region silicon ylo=top yhi=bottom
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 initialize boron conc=1e16
 
 #%% cell id=fin title="Fin etch and STI"

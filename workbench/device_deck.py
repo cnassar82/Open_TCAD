@@ -7,6 +7,7 @@ makes, and `test` cards write the standard measurements:
 
     physics mobility=IALM qf=1e10 vandort=on        BOUNDARY / PMI / MODEL for every interface and region
             dit=1e12 adds interface traps (cm-2 eV-1, uniform over the gap) on every Si/insulator interface
+            nint=3e11 sets the interface charge that scatters the channel carriers in IALM (cm-2)
     CONTACT Type=GateContact ID=gate WorkFunction=5.29   placed on the conductor under GDS label "gate";
             Label=<label> names another label, Label=backside the wafer backside; Material= picks a conductor;
             Label=a+b wires the conductors under several labels to one electrode (Kelvin force and sense)

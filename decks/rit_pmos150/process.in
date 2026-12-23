@@ -45,6 +45,9 @@
 #| @models
 option quiet
 method fermi vertical
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 mask name=DIFF gds=1/0 edge.spac=0.25
 mask name=OXIDE gds=2/0 edge.spac=0.5
 mask name=CONTACT gds=3/0 edge.spac=1

@@ -9,7 +9,7 @@
 # anneals, 800-1000 C.  Known error: the transient ends too early.
 #
 # Not a default on purpose: it replaces the surface rates that were fitted to oxidation, and weakens
-# oxidation-enhanced diffusion.  UCB CMOS161 was calibrated without it; do not add it to that deck.
+# oxidation-enhanced diffusion.  Set it after the last oxidation of a flow, as decks/ucbcmos161 does from the LDD on.
 # Not checked during oxidation, for other dopants, or in a full CMOS flow.
 method two.dim
 interst silicon Cstar.0=5.45005e17 Cstar.E=1.11691

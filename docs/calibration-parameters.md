@@ -2,7 +2,7 @@
 
 This page explains each parameter of the UCB CMOS161 process calibration: what it does physically, the equation SUPREM-IV solves with it, and the range a real wafer allows. The cards are at the top of `decks/ucbcmos161/process.in`.
 
-Most of them are also SUPREM-IV's built-in defaults (`suprem4/data/modelrc`). Two sets differ since the recalibration of 2026-12-23: the interstitial injection `theta` (built in: `0.35` at `0.5481` eV) and the boron segregation `Seg` (built in: `875` at `0.91` eV). That recalibration also turned on transient enhanced diffusion (`plus.n` on the implants) in this deck. `decks/ucbcmos161_3d` still has the earlier values.
+Most of them are also SUPREM-IV's built-in defaults (`suprem4/data/modelrc`). Two sets differ since the recalibration of 2026-12-23: the interstitial injection `theta` (built in: `0.35` at `0.5481` eV) and the boron segregation `Seg` (built in: `875` at `0.91` eV). That recalibration also turned on transient enhanced diffusion (`plus.n` on the implants) in this deck. All example decks have the new `Seg`; those with point defects also the new `theta`. `decks/ucbcmos161_3d`, `ucbcmos180` and `ucbcmos180_sti` have the whole set. The decks other than `ucbcmos161` have not been rerun or validated with it.
 
 ## How to Read the Parameters
 

@@ -286,6 +286,8 @@ def physics_form(current: dict | None = None) -> list[dict]:
              "vandort": "van Dort quantum correction in the inversion layer (raises |VT| about 0.1 V at 10 nm oxide).",
              "contact_res": "Lumped resistance of each source/drain contact (Ω·µm).",
              "dit": "Interface traps (cm⁻² eV⁻¹, uniform over the gap).",
+             "nint": "Interface charge that scatters the channel carriers (cm⁻², IALM only). A property of the process: "
+                     "use one value for its NMOS and PMOS. Empty: Genius's default; 0: none.",
              "quantum": "Density gradient in silicon (thin fins and films): on for electrons (NMOS), holes for a PMOS; replaces van Dort.",
              "bbt": "Band-to-band tunneling (gate-induced drain leakage). local: the field alone; hurkx: with the carrier factor.",
              "fermi": "Fermi-Dirac statistics.", "poly_depletion": "Poly gate as a doped semiconductor.",
@@ -302,6 +304,8 @@ def physics_form(current: dict | None = None) -> list[dict]:
         elif isinstance(getattr(defaults, item.name), bool):
             out.append(_f(item.name, item.name.replace("_", " "), hints.get(item.name, ""),
                           "on" if value else "off", ["on", "off"]))
+        elif value is None:         # not set: Genius's default
+            out.append(_f(item.name, item.name, hints.get(item.name, ""), ""))
         else:
             out.append(_f(item.name, item.name.replace("_", " "), hints.get(item.name, ""), f"{value:g}".replace("e+", "e")))
     return out

@@ -881,7 +881,8 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
                       mobility="IALM", vandort=True, vds=0.05, vg_stop=3.3, vg_step=0.1,
                       gate="gate", drain="drain", out_prefix="idvg", esurface=True,
                       truncation=None, body="body", interfaces=None, comments=(),
-                      electrodes=(), work_function=4.6, quantum=False, bbt="off", channel=None):
+                      electrodes=(), work_function=4.6, quantum=False, bbt="off", channel=None,
+                      nint=None):
     """Linear-region transfer curve deck. contact_res: ohm per source/drain contact.
     esurface: Genius' interface-normal field split; True for surface-following meshes
     (as in 2D), False for staircase meshes (see below). truncation: Genius' Voronoi
@@ -891,6 +892,7 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
     (True) or holes ("holes") in silicon (Type=QDDM) instead of the van Dort correction. bbt: band-to-band tunneling,
     "local" (the field alone) or "hurkx" (with the carrier factor).
     channel: the crystal direction of x (110 or 100) on a (100) wafer, for a mesh with stress.
+    nint: the interface charge that scatters the channel carriers in IALM, cm^-2 (None: Genius' default).
     interfaces: the (semiconductor, insulator) pairs that share faces (write_tif3d's
     info["interfaces"]); default every pair of the regions."""
     semis = [r for r in regions if r in SEMI]
@@ -908,8 +910,11 @@ def write_genius_deck(path, tif_name, regions, contacts, *, contact_res=0.0, qf=
     pairs = interfaces if interfaces is not None else [(s, i) for s in semis for i in ins]
     for s, i in pairs:
         lines.append(f"BOUNDARY Type=InsulatorInterface ID={'_to_'.join(sorted((s, i)))} QF={qf:g}")
+    if nint is not None and mobility != "IALM":
+        raise ValueError("nint is a parameter of the IALM mobility")
     if "silicon" in semis and mobility:
-        lines.append(f"PMI Region=silicon Type=Mobility Model={mobility}")
+        charge = "" if nint is None else f" real<NINT>={nint:g}"
+        lines.append(f"PMI Region=silicon Type=Mobility Model={mobility}{charge}")
     # Staircase meshes need ESurface=false: Genius' surface-field treatment takes the
     # normal of the first insulator side of an interface element; on the column staircase
     # the step walls give sideways normals, the vertical field then counts as a driving
@@ -969,6 +974,8 @@ def main(argv=None):
     ap.add_argument("--contact-res", type=float, default=0.0, help="ohm per S/D contact")
     ap.add_argument("--qf", type=float, default=1e10, help="fixed charge on every Si/insulator interface, cm^-2")
     ap.add_argument("--mobility", default="IALM", help="Genius mobility model of the silicon (empty: Genius default)")
+    ap.add_argument("--nint", type=float, help="interface charge that scatters the channel carriers in IALM, cm^-2 "
+                    "(default: Genius' own value)")
     ap.add_argument("--no-vandort", action="store_true", help="leave out the van Dort quantum correction")
     ap.add_argument("--top-cap", type=float, default=None,
                     help="cut the stack this far above the active silicon surface (um); the "
@@ -1032,6 +1039,7 @@ def main(argv=None):
                       truncation=_truncation(a.truncation, a.elements), body=spec.body,
                       interfaces=info.get("interfaces"), electrodes=dev.electrodes,
                       work_function=a.work_function, quantum=a.quantum, bbt=a.bbt, channel=dev.channel,
+                      nint=a.nint,
                       comments=[n for n in dev.notes if n.startswith("half device")])
     print(f"device mesh: {len(dev.xe)-1} x {len(dev.ye)-1} x {len(dev.ze)-1} boxes, "
           f"{info['nodes']} nodes, {info['elements']} {info['element_kind']}, regions {info['regions']}, "

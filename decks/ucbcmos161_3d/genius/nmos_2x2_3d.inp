@@ -5,7 +5,8 @@
 # them by "width_um" of devices.json (2 um) to compare with the 2D cuts (per um).
 # A full 3D device run takes hours and a few GB per test: see docs/wafer-fab.md, 3D wafers.
 
-physics mobility=IALM qf=1e10 vandort=on contact_res=198
+# nint and contact_res as in decks/ucbcmos161 (same process; see genius/nmos_l04.inp there)
+physics mobility=IALM qf=1e10 vandort=on nint=2e11 contact_res=718
 
 CONTACT Type=OhmicContact ID=source
 CONTACT Type=OhmicContact ID=drain

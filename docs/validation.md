@@ -1,6 +1,6 @@
 # Model Validation
 
-Open TCAD's physical model defaults (`suprem4/data/modelrc`, `suprem4/data/models/calibrated_2026.mod`, and Genius IALM / van Dort QM) are shared by all decks. They come from published values and were matched to one measured process, UCB CMOS161 (section 7). The mobility model was also matched to one RIT Sub-CMOS transistor (section 8). Some example decks add a few values of their own.
+Open TCAD's physical model defaults (`suprem4/data/modelrc`, `suprem4/data/models/calibrated_2026.mod`, and Genius IALM / van Dort QM) are shared by all decks. They come from published values and were matched to one measured process, UCB CMOS161 (section 7). The mobility model has its published constants and one fitted interface charge per process (section 8). Some example decks add a few values of their own.
 
 ## 1. Thin-Oxide Growth Kinetics (Massoud Model)
 
@@ -22,7 +22,7 @@ Upstream SUPREM-IV's 1991 oxide phosphorus diffusivity (`Dix.0=7.6e-3, Dix.E=3.5
 
 The TED model is valid for boron in inert anneals **with its fitted settings, not with the defaults**. The settings were fitted to four published experiments (Packan, Stolk, Cowern and Lim). They then predicted the boron depths of a fifth, Michel (1987), within 22 nm rms over 14 anneals from 800 to 1000 °C. With the default point-defect values, boron moves several times too far.
 
-TED is off unless a deck sets `plus.n`. The UCB CMOS161 deck does since 2026-12-23; the other example decks do not. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
+TED is off unless a deck sets `plus.n`. The UCB CMOS161 and CMOS180 decks do since 2026-12-23; the other example decks do not. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
 
 ## 5. Continuous Furnace Temperature Ramps
 
@@ -50,7 +50,7 @@ Still open: the p-well holds about 40 % more boron than the SRP shows (dose from
 
 Genius solves on a device mesh with a structured silicon layer under the gate dielectric (first row 1 nm, see [Device Simulation](device-simulation.md#the-device-mesh)). On four process meshes of one UCB 0.4 µm NMOS the linear transconductance spread by 114 %; on their device meshes by 2 %. Halving the first row moves $K$ by 1.3 % and $V_t$ by 4 mV.
 
-IALM was refitted once on device meshes against two processes with different gate oxides, one parameter set for both:
+Until 23 December 2026 IALM's surface roughness and interface charge were fitted together to the two processes below, one parameter set for both:
 
 | Device | Gate oxide | Measured $K = \mu C_{ox}$ | Simulated |
 |---|---|---|---|
@@ -58,4 +58,19 @@ IALM was refitted once on device meshes against two processes with different gat
 | UCB CMOS161 PMOS, $L = 0.4\,\mu$m (Table 8) | 8 nm | 28 µA/V² | 28.5 µA/V² |
 | RIT Sub-CMOS NMOS, $L = 2\,\mu$m (John Galt test chip) | 15 nm | 43.4 µA/V² | 45.8 µA/V² |
 
-The UCB NMOS $I_D$–$V_G$ curves at $V_D = 0.05$ and $3.3$ V lie within ±10 % of the measured ones from $V_G = 1$ to $3.3$ V. Thresholds: the UCB NMOS reproduces both threshold-implant splits at $L = 0.4\,\mu$m (0.683 / 0.883 V against 0.670 / 0.892 V) and the body effect at every length; at long channel both UCB transistors have $|V_t|$ about 60 mV above the measurement, which remains open.
+The UCB NMOS $I_D$–$V_G$ curves at $V_D = 0.05$ and $3.3$ V lie within ±10 % of the measured ones from $V_G = 1$ to $3.3$ V. These numbers belong to that fit.
+
+**Since 23 December 2026** the roughness constants are the published ones and only the interface charge is fitted, per process (`nint=`). The old fit left the 1.3 µm UCB CMOS150 NMOS 45 % low, because its charge stood in for series resistance and lost channel width that the decks left out. These are fits, not predictions: the charge was fitted to these transistors, and for CMOS161 also the series resistance and the width. Linear current at 50 mV drain, simulated over measured at equal gate drive:
+
+| Device | Charge (cm⁻²) | Old fit | Now |
+|---|---|---|---|
+| UCB CMOS150 NMOS, $L = 1.2\,\mu$m | 2e10 | −47 to −45 % | −1 to +3 % |
+| UCB CMOS150 PMOS, $L = 1.2\,\mu$m | 2e10 | −3 to +6 % | +2 to +12 % |
+| UCB CMOS161 PMOS, $L = 0.4\,\mu$m | 2e11 | −10 to +4 % | −2 to 0 % |
+| UCB CMOS161 NMOS, $L = 0.4\,\mu$m | 2e11 | −12 to +8 % | +10 to +20 % |
+
+On UCB CMOS180 ($L = 0.30\,\mu$m drawn), with nothing fitted, the new constants fail: the linear current is about twice the measured one (NMOS +91 to +98 %, PMOS +104 to +124 %; +25 to +33 % and +64 to +69 % with the old fit). Its real gate length and series resistance are not settled. No process is fully calibrated yet.
+
+The CMOS161 NMOS got worse: its $K$ is now 94 µA/V² against 68 in Table 8 (84 on the transistor of UCB's Appendix E), and at a 1 V gate it carries about 50 % too much current. UCB's own SPICE model gives it a 0.50 µm channel under the 0.4 µm gate, where the simulation has 0.33 µm. The full account is in `suprem4/doc/ucb161_calibration_findings_20261223.md`, section 14.
+
+Thresholds (old fit): the UCB NMOS reproduces both threshold-implant splits at $L = 0.4\,\mu$m (0.683 / 0.883 V against 0.670 / 0.892 V) and the body effect at every length; at long channel both UCB transistors have $|V_t|$ about 60 mV above the measurement, which remains open.

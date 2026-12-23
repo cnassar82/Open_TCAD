@@ -11,7 +11,8 @@
 #| **Why this run.** For the same wafers the report has measurements (SRP profiles, gate C-V, I-V
 #| curves, VT against gate length, the Table 8 parameters) *and* UCB's own TSUPREM4 and MEDICI
 #| simulations. It is the one data set here with both measurement and an industry simulator on known
-#| inputs, so it is the calibration check of this release.
+#| inputs, so it is the calibration check of this release. The model set is that of `ucbcmos161`, recalibrated
+#| on 2026-12-23; this 3D version has not been rerun with it.
 #|
 #| - Flow: the Appendix B run sheet, split group wafers 1-3 (n-well 1e13, NMOS VT BF₂ 4e12, PMOS VT
 #|   P 2e12), the simulated target group of Table 4.
@@ -24,21 +25,21 @@
 #| ## Model choices
 #| **Process (SUPREM-IV)**, calibrated on literature and on independent CMOS161 measurements (SRP,
 #| sheet resistances, C-V), not on the transistor curves (`suprem4/doc/ucb_cmos161_benchmark.md`):
-#| point-defect diffusion (`method two.dim`) with calibrated oxidation-enhanced diffusion (θ = 0.35),
+#| point-defect diffusion (`method two.dim`) with oxidation-enhanced diffusion (`theta.0=5.711`, 0.70 eV;
+#| 1.54 % injection at 1100 °C) and implant damage with boron clusters (TED),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
-#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation m(1100 °C) ≈ 0.40 (Fair & Tsai)
-#| with transport velocity Trn.0 = 1e-8 cm/s (preventing unphysical RTA oxide back-segregation into the
-#| P-LDD), ~3× fluorine-retarded boron diffusion during the 900 °C TEOS anneal after the BF₂ implants,
+#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation C(Si)/C(ox) = 0.26 at 900 °C
+#| (0.54 at 1100 °C) with the default transport velocity,
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), and poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C-V and the 200 Ω/sq poly need it), and phosphorus trapping
 #| at the Si/SiO₂ interface (Oh & Ward 1998; capacity 1e14 cm⁻² from the long-channel PMOS VT of Fig. 18b).
 #|
-#| **Device (Genius).** Drift–diffusion with IALM mobility (calibrated on this run), the van Dort
+#| **Device (Genius).** Drift–diffusion with IALM mobility (scattering charge 2e11 cm⁻²), the van Dort
 #| quantum correction for the inversion layer, the poly gate kept a doped semiconductor (Genius PolySi
 #| with Fermi–Dirac statistics and no minority-carrier BGN shift) so gate depletion is modeled,
-#| QF = 1e10 cm⁻² on every Si/SiO₂ interface (as UCB's MEDICI), the measured contact resistance on
-#| source and drain (Table 8: 198 / 40 Ω·µm), and Boltzmann statistics in the silicon channel.
+#| QF = 1e10 cm⁻² on every Si/SiO₂ interface (as UCB's MEDICI), the series resistance of the 2D deck
+#| (718 Ω·µm a side), and Boltzmann statistics in the silicon channel.
 #| Source, drain and gate are contacted on their TiSi₂, as UCB's MEDICI contacted the silicon; the body
 #| is the backside. Genius solves 1 µm of width; plots scale this work to the drawn W = 2.5 µm.
 #| @models
@@ -47,9 +48,7 @@
 #| - **Wafer** (App. B 0–3): p-type ⟨100⟩, 36–63 Ω·cm: 3e14 cm⁻³ boron, as UCB's TSUPREM4 deck. The
 #|   250 Å initial oxide is stripped before the first pad oxide.
 #| - **Twin wells** (App. B 3–13): 250 Å pad oxide + 180 nm nitride; n-well phosphorus 150 keV 1e13,
-#|   p-well boron 60 keV 5e12; drive-in after a 60 min ramp from 750 to 1100 °C, run as four 15 min
-#|   steps at the segment mid temperatures (the calibration used this form; the release's
-#|   `diffuse … t.final=` card can replace it).
+#|   p-well boron 60 keV 5e12; drive-in after a 60 min ramp from 750 to 1100 °C, run as a ramp.
 #| - **LOCOS** (App. B 14–19): target 550 nm (UCB measured 520 nm, their TSUPREM4 600 nm).
 #| - **Gate oxide** (App. B 27): the run sheet's 850 °C 30 min grows ~65 Å here; 40 min grows the
 #|   measured 8 nm (UCB's TSUPREM4 grew 67 Å and added 14 Å).
@@ -58,15 +57,20 @@
 option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=6000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# calibrated model set (calibrated_2026.mod)
-interst silicon /oxide theta.0=0.35 theta.E=0.5481
-interst poly /oxide theta.0=0.35 theta.E=0.5481
+# Calibrated 2026 diffusion/segregation/activation parameters:
+# OED, recalibrated 2026-12-23: the 1100 C value from the n-well SRP; the 0.70 eV from the interstitial
+# supersaturation of Carroll & Sturm (MRS Proc. 610, 2000: about 24 at 750 C, 11.5 at 850 C)
+interst silicon /oxide theta.0=5.711 theta.E=0.70
+interst poly /oxide theta.0=5.711 theta.E=0.70
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-boron silicon /oxide Seg.0=875 Seg.E=0.91 Trn.0=1e-8 Trn.E=0.0
-boron poly /oxide Seg.0=875 Seg.E=0.91 Trn.0=1e-8 Trn.E=0.0
+# boron segregation: C(Si)/C(ox) = 0.26 at 900 C, fitted with the OED energy to the NMOS body effect,
+# the gate C-V and the threshold-implant split; it loses 10 % of the boron in a gate oxidation where
+# 11 % was measured. Transport at its default
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
@@ -123,7 +127,7 @@ deposit nitride thick=0.18 divisions=4
 etch nitride mask=NWELL
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NWELL
-implant phosphorus dose=1e+13 energy=150 dualpearson angle=7 rotation=30
+implant phosphorus dose=1e+13 energy=150 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 # App. B 7: nitride removal (hot phosphoric)
 etch nitride all
@@ -138,17 +142,14 @@ deposit nitride thick=0.18 divisions=4
 etch nitride mask=PWELL
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
-implant boron dose=5e+12 energy=60 dualpearson angle=7 rotation=30
+implant boron dose=5e+12 energy=60 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 # App. B 12: nitride removal
 etch nitride all
 # App. B 12.3: pad oxide, 5:1 BHF until dewet
 etch oxide isotropic thick=0.03
 # App. B 13.3: well drive-in 1100 C 150 min dry O2 + 15 min N2, after a 60 min ramp from 750 C
-diffuse time=15 temp=794 nitrogen
-diffuse time=15 temp=881 nitrogen continue
-diffuse time=15 temp=969 nitrogen continue
-diffuse time=15 temp=1056 nitrogen continue
+diffuse time=60 temp=750 t.final=1100 nitrogen
 diffuse time=150 temp=1100 dryo2
 diffuse time=15 temp=1100 nitrogen continue
 # App. B 13.4: drive-in oxide, 5:1 BHF until dewet
@@ -184,7 +185,7 @@ structure outfile=active.str
 # App. B 17-18: PFIELD photo (inverse of NWELL + ACT), p-well field implant (80 keV, 2e13)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PFIELD
-implant boron dose=2e+13 energy=80 dualpearson angle=7 rotation=30
+implant boron dose=2e+13 energy=80 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 structure outfile=field_implant.str
 #| ### Steps 17–18 · P-well field implant
@@ -226,15 +227,17 @@ structure outfile=screen_oxide.str
 #| 40 min dry O₂, 15 min N₂; 67 min in the deck to match the measured film) for the threshold implants.
 #| @step screen_oxide.str device=nmos_l04,pmos_l04 title="Screen oxide over the active area"
 #%% cell id=threshold title="Threshold implants through the screen oxide"
+# even implant dose: refine the coarsened channel mesh before the threshold implants
+method max.points=8000
 # App. B 23-24: NMOS Vt implant (BF2 50 keV, 4e12 for wafers 1-3)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
-implant bf2 dose=4e+12 energy=50 dualpearson angle=7 rotation=30
+implant bf2 dose=4e+12 energy=50 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 # App. B 25-26: PMOS Vt implant (P 30 keV, 2e12 for wafers 1-5)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NWELL
-implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
+implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 structure outfile=threshold.str
 #| ### Steps 23–26 · Threshold implants
@@ -246,6 +249,8 @@ structure outfile=threshold.str
 etch oxide isotropic thick=0.03
 # App. B 27.3: gate oxide, target 8 nm (run sheet 850 C 30 min dry; 40 min here to grow the measured 8 nm, Table 8), 900 C 30 min N2
 diffuse time=40 temp=850 dryo2
+method max.points=20000 keep.grid
+diffuse time=0.01 temp=850 t.final=900 nitrogen continue
 diffuse time=30 temp=900 nitrogen continue
 structure outfile=gate_oxide.str
 #| ### Step 27 · Gate oxide, target 8 nm
@@ -266,18 +271,22 @@ structure outfile=gate.str
 #%% cell id=ldd title="LDD implants on both sides of the gates"
 # App. B 30-31: P-LDD, BF2 10 keV 5e13 in two halves at 7 deg tilt, 0 and 180 deg
 # (bf2 10 keV is outside the dual-Pearson table: single Pearson)
+# TED: point defects of ted_boron.mod and boron clusters from here on; every later anneal is in nitrogen
+interst silicon Cstar.0=5.45005e17 Cstar.E=1.11691
+interst silicon /gas Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
+interst silicon /oxide Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
+boron silicon cl.ac=5e-9 cl.fac=1.9 cl.n=0
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PLDD
-implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0
-implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=180
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0 plus.n=1
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=180 plus.n=1
 etch photoresist all
 # App. B 32-33: N-LDD, As 30 keV 5e13 in two halves at 7 deg tilt, 0 and 180 deg
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NLDD
-implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=0
-implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=180
+implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=0 plus.n=1
+implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=180 plus.n=1
 etch photoresist all
-regrid decades=0.5 hmin=0.005
 structure outfile=ldd.str
 #| ### Steps 30–33 · LDD implants
 #| P-LDD: BF₂ 5e13 cm⁻² at 10 keV, in two halves at +7° (0°) and −7° (180°) (step 31); N-LDD: arsenic 5e13 cm⁻²
@@ -287,11 +296,7 @@ structure outfile=ldd.str
 # App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)
 deposit oxide thick=0.425 divisions=8
 # App. B 34.3: TEOS anneal 900 C 30 min.
-# Fluorine from the BF2 implants (10 keV P-LDD and 50 keV NMOS Vt) retards boron diffusion ~3x
-# during the 900 C TEOS anneal; restore intrinsic boron diffusivity before the B11 S/D implant and RTA.
-boron silicon Dix.0=0.116 Dix.E=3.46 Dip.0=0.137 Dip.E=3.46
 diffuse time=30 temp=900 nitrogen
-boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 # App. B 35: spacer etch to endpoint on gate oxide (leaves ~8 nm gate ox as S/D implant screen)
 etch oxide dry thick=0.425
 structure outfile=spacers.str
@@ -300,15 +305,18 @@ structure outfile=spacers.str
 #| Applied Centura (p.49–50): ≈3000 Å wide spacers; the etch clears the gate oxide over source and drain.
 #| @step spacers.str device=nmos_l04,pmos_l04 depth=1 title="TEOS spacers"
 #%% cell id=source_drain title="As implanted source/drain and gates"
+# S/D activation is act.tau: clusters off; plus.n fitted to the 1D SRP (P+ 0.05, N+ 0.065), phosphorus activation too
+phosphorus silicon act.thresh=3.5e18 act.tau.0=3e-14 act.tau.E=4.0
+boron silicon cl.ac=0
 # App. B 36-37: P+ gate and S/D (B 20 keV, 3e15; single Pearson matches the Fig. 6 SRP junction depth)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
-implant boron dose=3e+15 energy=20 pearson angle=7 rotation=30
+implant boron dose=3e+15 energy=20 pearson angle=7 rotation=30 plus.n=0.05
 etch photoresist all
 # App. B 38-39: N+ gate and S/D (P 40 keV, 3e15)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NSELECT
-implant phosphorus dose=3e+15 energy=40 dualpearson angle=7 rotation=30
+implant phosphorus dose=3e+15 energy=40 dualpearson angle=7 rotation=30 plus.n=0.065
 etch photoresist all
 structure outfile=source_drain.str
 #| ### Steps 36–39 · P⁺ and N⁺ gate and source/drain implants
@@ -318,6 +326,7 @@ structure outfile=source_drain.str
 #%% cell id=rta title="After the RTA"
 # App. B 41.3: RTA 900 C 10 s, 1050 C 5 s in N2
 diffuse time=0.1666666667 temp=900 nitrogen
+diffuse time=0.01 temp=900 t.final=1050 nitrogen continue
 diffuse time=0.08333333333 temp=1050 nitrogen continue
 structure outfile=rta.str
 #| ### Steps 40–41 · Back-side etch and RTA

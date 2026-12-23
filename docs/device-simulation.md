@@ -28,10 +28,11 @@ The `physics` card stands in for the Genius `BOUNDARY`, `PMI` and `MODEL` cards 
 
 | Option | Meaning |
 |---|---|
-| `mobility=` | `IALM` (inversion and accumulation layer mobility: Klaassen bulk, Lucent surface phonon and roughness, interface Coulomb scattering; one parameter set calibrated on UCB CMOS161 and RIT Sub-CMOS on device meshes), `Lucent`, `Philips`, `Lombardi`, `HP`, `Constant`, or the Genius default |
+| `mobility=` | `IALM` (inversion and accumulation layer mobility: Klaassen bulk, Lucent surface phonon and roughness, interface Coulomb scattering; published parameters, with one charge per process: `nint=`), `Lucent`, `Philips`, `Lombardi`, `HP`, `Constant`, or the Genius default |
 | `vandort=on` | van Dort quantum correction of the inversion layer (with the corrected $\Delta E_g/2$ band-gap split) |
 | `qf=` | fixed charge on every Si/insulator interface, cm⁻² |
 | `dit=` | interface traps, cm⁻² eV⁻¹, uniform over the gap (acceptor-like above midgap, donor-like below) on every Si/insulator interface |
+| `nint=` | interface charge that scatters the channel carriers in `IALM`, cm⁻² (Genius's `NINT`). It lowers the mobility and leaves the threshold alone. It belongs to the process, so use one value for its NMOS and PMOS. Not set: Genius's default; 0: no such scattering |
 | `fermi=on` | Fermi–Dirac instead of Boltzmann statistics |
 | `poly_depletion`, `poly_active_max` | semiconducting poly gate and its active-doping cap, cm⁻³ |
 | `contact_res` | series resistance on the ohmic contacts, Ω·µm |
@@ -39,7 +40,11 @@ The `physics` card stands in for the Genius `BOUNDARY`, `PMI` and `MODEL` cards 
 | `bbt=` | band-to-band tunneling (gate-induced drain leakage). `local`: from the field alone, $G = A F^{P} e^{-B/F}$. `hurkx`: the same times Hurkx's carrier factor, which can lower the leakage by 100×. Set `A.BTBT`, `B.BTBT` and `P.BTBT` with a `PMI … Type=Band` card (`decks/rit_finfet10nm/genius/finfet.inp`) |
 | `damping` | Newton damping scheme |
 
-IALM's surface terms were fitted on device meshes (a 1 nm first silicon row, see [The device mesh](#the-device-mesh)): the interface-charge Coulomb scattering uses `NINT` = 9.5e11 cm⁻² for both carriers, with `D1N.COUL` = 2.0e14 and `D1P.COUL` = 1.07e14 V⁻¹s⁻¹, and accumulation-layer weights `ACC.COUL` = 0.25 and `ACC.SR` = 0.0 (`Genius-TCAD-Open/src/material/Si/Si_mob_IALM.cc`). On a coarse mesh the inversion layer is not resolved and the same parameters give different currents. To try other values on one device, add a card such as `PMI Region=region_0 Type=Mobility Model=IALM real<NINT>=8e11` before the first `test` card, naming the silicon region of that device's export (the `PMI … Model=IALM` line of the generated `device.inp` in the test's folder shows it).
+IALM's surface phonon and roughness terms have their published values (Darwish et al. 1997: `DN.LUC` = 3.58e18, `DP.LUC` = 4.1e15). What differs between processes is the interface charge that scatters the carriers (`NINT`, with `D1N.COUL` = 2.0e14 and `D1P.COUL` = 1.07e14 V⁻¹s⁻¹): 2e10 cm⁻² fits UCB's 1.3 µm CMOS150, 2e11 CMOS161 and 8e11 RIT's Sub-CMOS. The default, 2e11, is for processes without data. The accumulation-layer weights are `ACC.COUL` = 0.25 and `ACC.SR` = 0.0 (`Genius-TCAD-Open/src/material/Si/Si_mob_IALM.cc`).
+
+Give a device its series resistance (`contact_res=`) and its electrical width before fitting the charge. Without them the charge comes out too high: the resistance and the lost width of a short, narrow transistor lower the current in the same way as a poor mobility. Fit on long or several channel lengths, and use one charge for the NMOS and the PMOS of a process.
+
+The model needs a device mesh (a 1 nm first silicon row, see [The device mesh](#the-device-mesh)). On a coarse mesh the inversion layer is not resolved and the same parameters give different currents. Set the charge of a process with `nint=` on the `physics` card. To try other IALM parameters on one device, add a card such as `PMI Region=region_0 Type=Mobility Model=IALM real<DN.LUC>=2e18` before the first `test` card, naming the silicon region of that device's export (the `PMI … Model=IALM` line of the generated `device.inp` in the test's folder shows it).
 
 Genius cards placed before the first `test` card (`MODEL`, `PMI`, …) go into every test's run; a `METHOD` card replaces the generated one. Bipolar devices set their lifetimes with Genius's own cards (`decks/rit_npn1991/genius/npn.inp`).
 
@@ -111,7 +116,7 @@ test custom   prefix=breakdown                      # a run of your own Genius c
 SOLVE Type=DCSWEEP VScan=drain VStart=0 VStep=-0.5 VStop=-10 out.prefix=breakdown
 ```
 
-- **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `dit` (interface traps, cm⁻² eV⁻¹, uniform over the gap), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts). See [Device Simulation](#physical-models).
+- **`physics`**: `mobility` (Genius default, IALM, Lucent, Philips, Lombardi, HP, Constant), `qf` (interface charge, cm⁻²), `dit` (interface traps, cm⁻² eV⁻¹, uniform over the gap), `nint` (interface charge that scatters the channel carriers, cm⁻², IALM only), `fermi`, `damping`, `poly_depletion`, `poly_active_max` (cm⁻³), `vandort` (on/off), `contact_res` (Ω·µm on ohmic contacts). See [Device Simulation](#physical-models).
 - **`CONTACT`**: the electrode `ID` sits on the conductor under the GDS label of the same name in the device's cut. `Label=` names another label, `Label=a+b` wires the conductors under several labels to one electrode (Kelvin force and sense fingers), and `Label=backside` puts it on the wafer backside. Use `Material=poly|aluminum|titanium|tisi2` only when separate conductors lie under the label. A `GateContact` needs `WorkFunction=` (eV).
 - **`test`** (one Genius run each, with extraction):
     - `transfer`: `vds`, `vgs.stop`, and optionally `vgs.start`, `vgs.step`, `ramp`, `criterion` (VT current, A), `vds.high` (DIBL), `body` and `vbs` (body biases), `phi_b` (the potential in γ's square roots, usually 2φF).

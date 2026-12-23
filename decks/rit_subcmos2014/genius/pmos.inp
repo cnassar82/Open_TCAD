@@ -3,9 +3,9 @@
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
 
-# Source/drain series resistance 2000 Ω·µm per side (same bare-Al contact resistance as nmos.inp:
+# Source/drain series resistance 2800 Ω·µm per side (same bare-Al contact resistance as nmos.inp:
 # no silicide on the RIT Sub-CMOS flow, 4 µm contact-to-gate spacing from the John Galt artwork).
-physics mobility=IALM qf=1e10 vandort=on contact_res=2000
+physics mobility=IALM qf=1e10 vandort=on nint=8e11 contact_res=2800
 
 CONTACT Type=OhmicContact ID=body Label=backside
 CONTACT Type=OhmicContact ID=drain

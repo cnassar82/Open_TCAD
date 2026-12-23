@@ -608,7 +608,12 @@ def test_genius_specs():
     else:
         raise AssertionError("a contact without an ID was written")
     physics = {f["name"]: f["default"] for f in genius_specs.physics_form({"mobility": "IALM", "qf": 1e10})}
-    assert genius_specs.physics_card(physics) == "physics mobility=IALM qf=1e10"
+    assert physics["nint"] == "" and genius_specs.physics_card(physics) == "physics mobility=IALM qf=1e10"
+    for value in ("3e11", "0"):          # an empty field is Genius's default; 0 is a value
+        card = genius_specs.physics_card({**physics, "nint": value})
+        assert card == f"physics mobility=IALM qf=1e10 nint={value}", card
+        form = {f["name"]: f["default"] for f in genius_specs.physics_form(genius_specs.file_physics(card))}
+        assert float(form["nint"]) == float(value)
     for kind in ("nmos", "pmos", "npn"):
         text = genius_specs.starter("d", kind, ["drain", "gate", "source", "emitter", "base", "collector"])
         assert genius_specs.check(text) == [], (kind, genius_specs.check(text))
@@ -834,6 +839,9 @@ def test_3d_electrical_parts():
         assert "--qf 5e+10" in joined and "--mobility Lucent" in joined and "--no-vandort" in joined
         assert "--contact-res 100" in joined                      # 200 ohm um over 2 um
         assert "--quantum" not in joined and "--bbt" not in joined and "--no-follow" not in joined
+        assert "--nint" not in joined
+        charge = device_deck.parse("physics mobility=IALM nint=3e11\n").models
+        assert "--nint 3e+11" in " ".join(fab_3d.mesh_argv(Path("s.p3d.npz"), deck, layout, "w", {}, charge))
         # a fin: flat levels, density gradient and tunneling; what the form does not show survives a save
         data = json.loads(layout.read_text())
         data["devices"]["w"]["mesh3d"].update(half_z=True, top_cap=0.005)

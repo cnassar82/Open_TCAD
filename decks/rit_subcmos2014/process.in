@@ -67,7 +67,7 @@
 #|
 #| **Device (Genius).** n+ poly gates (4.17 eV) on both devices, IALM mobility, van Dort quantum correction,
 #| fixed oxide charge ($Q_f = 10^{10}\,\text{cm}^{-2}$) on every Si/SiO₂ interface, Boltzmann statistics,
-#| and `contact_res=2000` Ω·µm per side for bare aluminum contacts on n⁺/p⁺ silicon (no silicide).
+#| and `contact_res=2800` Ω·µm per side for bare aluminum contacts on n⁺/p⁺ silicon (no silicide).
 #| @models
 option quiet
 # Compact 17 µm cut (exact 4 µm contact-to-gate spacing from the John Galt artwork, backside body
@@ -77,6 +77,9 @@ option quiet
 method fermi vertical grid.oxide=0.04 max.points=10000
 # TSUPREM-4 phosphorus diffusivity in SiO2 (prevents unphysical poly-P penetration through the 150 A gate oxide).
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 mask name=NWELL gds=1/0 edge.spac=0.1
 mask name=ACTIVE gds=3/0 edge.spac=0.08
 mask name=POLY gds=4/0 edge.spac=0.04 halo=0.5 halo.spac=0.06

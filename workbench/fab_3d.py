@@ -288,6 +288,8 @@ def mesh_argv(state: Path, deck: Path, layout: Path, device: str, options: dict,
     if models is not None:
         mobility = "" if models.mobility == "Genius default" else models.mobility
         argv += ["--qf", f"{models.qf:g}", "--mobility", mobility]
+        if models.nint is not None:
+            argv += ["--nint", f"{models.nint:g}"]
         if not models.vandort:
             argv.append("--no-vandort")
         if models.density_gradient:

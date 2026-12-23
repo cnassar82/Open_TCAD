@@ -87,6 +87,7 @@ def main():
             assert deck_environment(text) == {'GENIUS_VANDORT': '1'}
             assert 'Model=IALM' in text and 'ID=gate WorkFunction=5.29' in text, text
             assert 'QF=1e+10' in text
+            assert 'NINT' not in text
             # with a contact resistance, source and drain get it and the gate does not
             deck, _ = export_device(Path(tmp), final, *mesh, contacts,
                                     DeviceModels.from_dict(models.to_dict(), poly_depletion=False, contact_res=198))
@@ -135,6 +136,10 @@ def main():
     # insulator interface of the Si region only, total density Dit x 1.12 eV
     assert DeviceModels.from_dict({'dit': 1e12}).dit == 1e12
     expect_error(lambda: DeviceModels.from_dict({'dit': -1}), 'interface trap density')
+    # the scattering charge of IALM: unset by default (0 is a value: no scattering), refused elsewhere
+    assert DeviceModels().nint is None and DeviceModels.from_dict({'mobility': 'IALM', 'nint': 0}).nint == 0
+    expect_error(lambda: DeviceModels.from_dict({'mobility': 'IALM', 'nint': -1}), 'scattering charge')
+    expect_error(lambda: DeviceModels.from_dict({'mobility': 'Lucent', 'nint': 1e11}), 'needs mobility=IALM')
     assert trap_lines('region_0', ['region_0_to_region_1'], 0) == []
     lines = trap_lines('region_0', ['region_0_to_region_1', 'region_2_to_region_3', 'gate_to_region_0'], 1e12)
     assert len(lines) == 24 and not any('region_2_to_region_3' in line for line in lines)

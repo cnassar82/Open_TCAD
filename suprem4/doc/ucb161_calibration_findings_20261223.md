@@ -22,8 +22,9 @@ How sure each statement is:
 - **PMOS current is too high at low drain voltage in both UCB processes** (17 to 19 %), but only 4 to 6 % high in saturation.
   It looks like missing series resistance. The cause is not found yet; a boron trap at the oxide is ruled out (section 13).
 - **A second UCB process, 1.3 µm CMOS, was added as a cross-check** (section 12). It gives no reason to change the process set.
-- **The mobility model is not universal yet.** One parameter, `NINT`, must be near 1e10 for the 1.3 µm NMOS and 9.5e11 for CMOS161.
-  With the shipped 9.5e11 the 1.3 µm NMOS carries 30 to 42 % too little current (section 12).
+- **The mobility model is now one set for all processes** (section 14, evening of 2026-12-23): the published roughness constants,
+  and one scattering charge per process. The old charge, 9.5e11, stood in for series resistance and lost width that the decks
+  left out. Sections 12 and 13 were written before this; where they disagree, section 14 is right.
 
 "Calibrated" here means SRP, C-V, ID-VG and ID-VDS all match for NMOS and PMOS. VT roll-off is a bonus.
 
@@ -198,7 +199,8 @@ only means something with `suprem4/build/latest`.
 | Point | Simulated | Measured | What we know |
 |---|---|---|---|
 | PMOS current at low drain voltage | 19 % high (CMOS161), 17 % (CMOS180 at 0.40 µm) | | Behaves like 200 to 600 Ω of missing series resistance. Section 13 |
-| Interface scattering charge `NINT` | 9.5e11 for CMOS161 and Sub-CMOS | about 1e10 for CMOS150 NMOS | Effective fit value. What it stands in for is not known. Section 12 |
+| CMOS161 NMOS channel length | 0.33 µm under a 0.4 µm gate | 0.50 µm (UCB's SPICE card) | Leaves the linear current 10 to 20 % high. CMOS170, with the same LDD recipe, has 0.34 µm. Section 14 |
+| Series resistance beyond the contacts, CMOS161 | none in the process | about 470 Ω (NMOS), 530 Ω (PMOS) | In the deck as `contact_res`. The cause is not known; silicide to silicon is the guess. Section 14 |
 | CMOS150 PMOS in saturation, L = 1.2 µm | 25 % low | | Not mobility or saturation velocity alone. Section 13 |
 | CMOS180 real gate length | | not reported | Inferred 0.39 µm (NMOS). UCB's SEM photos show nominal 0.6 µm lines at 0.65 to 0.75 µm; the same offset gives about 0.39 µm. No photo of the 0.3 µm gate itself |
 | Sub-CMOS turn-on | VT 117 mV low | 0.719 V | Too sharp near threshold, even with uniform traps |
@@ -213,9 +215,18 @@ only means something with `suprem4/build/latest`.
 **Not done with the new set:** 1 and 2 µm CMOS161 devices, a full-width Wafer Fab run, the example report and website
 figures, `ucbcmos161_3d`, and the STI version of CMOS180.
 
-**Not converted:** SUPREM's built-in defaults, `ucbcmos161_3d`, both CMOS180 decks, RIT 100 nm and RIT NPN still use the
-old OED and segregation. `ucbcmos161_3d` and the two CMOS180 decks also change temperature between `continue` cards, so
-`b5d7765` changes their results by an amount we have not measured.
+**Converted in the evening of 2026-12-23, but not rerun or validated:** all example decks now carry the new constants. Whether
+each deck gets better or worse is not known.
+
+| Decks | What they got |
+|---|---|
+| `ucbcmos161_3d` | The whole CMOS161 set; its process and model cards are identical to `ucbcmos161` |
+| `ucbcmos180`, `ucbcmos180_sti` | The whole CMOS161 set (OED, segregation, phosphorus trap, `plus.n`, TED, activation), as in the blind test. The STI flow has never run with it |
+| `rit_advcmos100` | OED and segregation. No implant damage or clusters |
+| `rit_npn1991` | OED (without effect under `method fermi`) and segregation. Its own fit to the measured gain was made with the old segregation |
+| `rit_pmos150`, `rit_subcmos2014`, `rit_advcmos2014`, `rit_siog_tft`, and the three 3D decks | Segregation. They use the Fermi model or the 3D engine, which have no OED |
+
+SUPREM's built-in defaults and `calibrated_2026.mod`, which new decks start from, still hold the old values.
 
 ## 9. Ruled out
 
@@ -264,6 +275,13 @@ Some of these are in earlier messages, commits or notes:
 - *"A boron trap at the oxide is a possible cause of the PMOS excess."* (same commit) Ruled out, section 13.
 - *"P-LDD BF₂ 5e13 in two halves"* (comment in `process.in`). UCB implanted 5e13 twice, 1e14 in total. The cards are right,
   the comment is not.
+- *"`NINT` must be 9.5e11 for CMOS161"* and *"what it stands in for is not known"* (sections 8 and 12 of the first version). It stood in
+  for series resistance and lost width, section 14.
+- *"The PMOS excess fits a fixed resistance, the NMOS needs none"* (section 13). That was with the old mobility. With the published one
+  both need about the same, 470 and 530 Ω beyond the contacts.
+- *"The N-channel is 0.16 µm longer than simulated."* Said too firmly in messages: 0.05 to 0.07 µm at a charge of 2.1e11, 0.16 to 0.18 µm
+  from the length series alone.
+- *"Sub-CMOS needs 7.5e11 and 1440 Ω."* That was a variant with interface traps. As shipped it is 8e11 and 1390 Ω.
 - The 2 µm NMOS VT values from the "remeshing off" run in the TED handoff come from a device mesh with the row error of
   section 6. Do not use them as a reference.
 
@@ -408,7 +426,155 @@ over measured (Figs. 17 and 18), at equal gate drive, set unchanged:
   the same value for phosphorus-doped N+, and the NMOS drain curves show no such excess, which speaks against it.
 - **Hole mobility falling too slowly at high gate voltage.** This would look the same as missing resistance.
 
-## 14. Files
+## 14. Mobility: published constants, one charge per process
+
+Done in the evening of 2026-12-23, after sections 12 and 13.
+
+### Why
+
+`NINT` 9.5e11 fitted CMOS161 and Sub-CMOS but left the CMOS150 NMOS 45 % low. On 2026-12-21 (commit `daa37cb`) the surface
+roughness had also been made about three times stronger than published, to fit Fig. 17 of the CMOS161 report. Both changes were
+fitted to short, narrow transistors. Series resistance and lost width lower the current there in the same way as a poor mobility,
+so the mobility had taken over their part.
+
+### What the measurements say without a simulation
+
+The CMOS161 report has curves at six gate lengths and two widths (Appendix E), and UCB's own BSIM3 model (Appendix F). Neither had
+been used. UCB's model reproduces the measured linear resistance within 8 % (NMOS) and 4 % (PMOS).
+
+| CMOS161, 0.4 µm gate, W = 2.5 µm | NMOS | PMOS |
+|---|---|---|
+| Electrical channel, UCB's model (`LINT` −0.049 / +0.041 µm) | 0.50 µm | 0.32 µm |
+| Electrical channel, our fit to the length series | 0.49 ± 0.03 µm | 0.34 ± 0.02 µm |
+| Channel in our simulation (junction to junction) | 0.33 µm | 0.30 µm |
+| Series resistance, UCB's model | 704 Ω | about 950 Ω |
+| Series resistance, our fit to the length series | 600 ± 290 Ω | 850 ± 110 Ω |
+| Lost width, UCB's model / our fit to W = 5 and 2.5 µm | 0.12 / 0.21 µm | 0.59 / 0.43 µm |
+
+- **UCB's Table 8 lost a minus sign.** It prints the NMOS "Delta L" as 0.048 µm; the model card has −0.049 µm. The channel is
+  longer than the gate, not shorter. Table 8 quotes `LINT` and `WINT`, which count one side only.
+- **CMOS170 has the same LDD recipe and no long channel:** `LINT` +0.030 µm, a 0.34 µm channel, as in our simulation. So the long
+  CMOS161 NMOS channel belongs to that lot. We did not tune the arsenic to it.
+
+### Joint fit
+
+1D copy of the mobility model on the simulated channel profiles, linear region, CMOS150 (NMOS), CMOS161 and CMOS170, one charge
+per process shared by NMOS and PMOS, widths from the measured pairs. For CMOS161 and CMOS170 the data are slopes of resistance
+against length, which contain no series resistance.
+
+| Set | rms error |
+|---|---|
+| As shipped (strong roughness, charge 9.5e11) | 44 % |
+| Published roughness, charge 9.5e11 | 40 % |
+| Strong roughness, best charge per process | 14 % |
+| **Published roughness, best charge per process** | **7 %** |
+| Fitted roughness, best charge | 9 % |
+| Fitted roughness and phonon terms, best charge | 6.5 % |
+
+The charge was the main error. Fitting the roughness gains nothing over the published values, and on the universal mobility
+curve [9], which was not in the fit, the published set is as good as the fitted ones for electrons and better for holes. So the
+constants stay as published [10].
+
+| Process | Charge (`NINT`) | From |
+|---|---|---|
+| CMOS150, 1.3 µm | 2e10 cm⁻² | L = 1.2 µm transistor |
+| CMOS161 | 2e11 | length series, and the L = 0.4 µm curves |
+| CMOS170 | about 0 (up to 6e10) | length series; depends on one pair of widths |
+| Sub-CMOS | 8e11 (7.3 to 8.9e11) | L = 2 µm transistor, together with 1390 Ω of series resistance |
+
+### What was changed
+
+- **Genius defaults** (`Si_mob_IALM.cc`): `DN.LUC` 1.15e18 → 3.58e18, `DP.LUC` 1.5e15 → 4.1e15, `NINT` 9.5e11 → 2e11. The rebuilt
+  library gives exactly the currents of the same values set in the input file.
+- **`nint=` on the `physics` card:** the charge of a process, in the Genius files, the Wafer Fab form and for 3D wafers. Not set,
+  Genius's default applies.
+- **CMOS161 deck** (and `ucbcmos161_3d`): `nint=2e11`; `contact_res` 198 → 718 Ω·µm (NMOS) and 40 → 577 (PMOS), the measured
+  contact plus what the linear region still lacks at every gate voltage; plots at the electrical widths, 2.29 and 2.07 µm.
+- **Sub-CMOS deck:** `nint=8e11`, `contact_res` 2000 → 2800 Ω·µm.
+
+### Checked and rejected
+
+- **A weak N-LDD.** The simulated extension is 640 Ω/sq and everything outside the gate adds 206 Ω, the same at all gate voltages.
+  Several times that would be needed.
+- **LDD implanted from one side only.** UCB's run sheet writes the halves as "+7° at 0°" and "−7° at 180°", which taken literally is the
+  same direction twice. A shadowed edge moves the arsenic from 34 to 4 nm under the gate, but a one-sided device closes only a third
+  of the NMOS gap and makes the PMOS worse.
+- **Different charges for the NMOS and the PMOS of one process.** Not needed: 2.1e11 comes out of both length series.
+
+### Results in Genius
+
+Linear region at 50 mV, simulated over measured at equal gate drive:
+
+| Device | Before | After |
+|---|---|---|
+| CMOS150 NMOS | −47 to −45 % | −1 to +3 % |
+| CMOS150 PMOS | −3 to +6 % | +2 to +12 % |
+| CMOS161 PMOS | −10 to +4 % | −2 to 0 % |
+| CMOS161 NMOS | −12 to +8 % | +10 to +20 % |
+
+**What got worse: low gate voltages in CMOS161.** The table above is at equal gate drive. At equal gate voltage the simulated threshold
+counts too, and it is lower than in the devices of Appendix E (NMOS 0.610 against 0.687 V, PMOS 0.522 against 0.597 V):
+
+| Linear current at gate voltage | 1.0 V | 1.2 V | 1.5 V | 2.0 V |
+|---|---|---|---|---|
+| NMOS before / after | +7 / +49 % | +1 / +31 % | +3 / +22 % | +9 / +15 % |
+| PMOS before / after | +8 / +18 % | +3 / +10 % | +3 / +5 % | +6 / +2 % |
+
+The NMOS drain curve at 1 V gate goes from 5 to 9 % high to 43 to 55 % high. The old charge had hidden the threshold error and the
+channel length together. Both are now visible and still have to be explained.
+
+UCB's gain factor K (peak transconductance, drawn W and L, in µA/V²):
+
+| | Before | After | Table 8 | Appendix E device |
+|---|---|---|---|---|
+| NMOS | 69.3 | 94.0 | 68 | 84 |
+| PMOS | 28.9 | 31.9 | 28 | 34 |
+
+The two measured columns are different transistors, and their spread is a real error bar. The Appendix E values come from digitized curves.
+
+**UCB's own channel length and resistance explain more than the excess.** Put into the simulated curves by calculation (NMOS 0.498 µm
+and 704 Ω, PMOS 0.318 µm and 950 Ω), they turn the NMOS from 10 to 18 % high into 15 to 20 % low, and the PMOS from 0 to 1 % low
+into 11 to 14 % low. So if UCB's values are right, the CMOS161 charge is below 2e11, for both transistors.
+
+**John Galt NMOS (RIT lot F080729), L/W = 2/4 µm,** on the wafer with that lot's own p-well implant (section 4). VT is 0.58 V
+simulated and 0.72 V measured, before and after. The charge and the resistance were fitted to the linear curve, so only the drain
+curves test anything, and they got slightly worse. Simulated over measured at 0.5 V drain and above:
+
+| Gate voltage | 2 V | 3 V | 4 V | 5 V |
+|---|---|---|---|---|
+| Before (9.5e11, 2000 Ω·µm) | +25 to +28 % | +2 to +15 % | −1 to +8 % | −3 to +5 % |
+| After (8e11, 2800 Ω·µm) | +32 to +35 % | +4 to +20 % | +1 to +13 % | 0 to +10 % |
+
+Do not compare the 2014 deck (`decks/rit_subcmos2014`) itself with this lot: it has another p-well implant (BF2 8e12 instead of
+B 2e13) and a PMOS threshold implant that the lot did not get. That was done by mistake on 2026-12-23 and thrown away.
+
+**CMOS180, nothing fitted to it** (charge, lost width and extra resistance of CMOS161 carried over; the last two by calculation):
+
+| | NMOS | PMOS |
+|---|---|---|
+| 0.30 µm gate, old mobility | +25 to +33 % | +64 to +69 % |
+| **0.30 µm gate, new defaults: the deck as it is now** | **+91 to +98 %** | **+104 to +124 %** |
+| 0.40 µm gate, new mobility and charge only | +47 to +53 % | +53 to +58 % |
+| 0.40 µm gate, with CMOS161's width and resistance | −8 to +9 % | +8 to +22 % |
+
+Only the first two rows are blind: the 0.40 µm gate was chosen because it fits better. The new mobility must not be used without
+the resistance and the width; the CMOS180 deck has neither, so it carries about twice the measured current. The best gate lengths are 0.41 µm (NMOS) and 0.47 µm
+(PMOS); the curves fix only the electrical channel, about 0.35 µm for both.
+
+### Still open
+
+- Why the CMOS161 NMOS channel is long, and what the extra resistance is.
+- The lost width rests on measurements only: one pair of transistors (W = 5 and 2.5 µm) per type, and UCB's model card. A width
+  cross-section or a 2.5D run cannot test it yet. The simulated field oxide takes about 1.1 µm of the 2.5 µm, for both types, and there
+  is no picture of UCB's field oxide edge to correct its shape against. Not run for that reason (2026-12-23).
+- How much charge CMOS161 has: 2e11 goes with our channel length and resistance. The NMOS length series alone allows anything from
+  about 0 to 2.4e11, and UCB's own channel length and resistance ask for less than 2e11.
+- Why the simulated thresholds are 75 to 77 mV below the Appendix E transistors. Against Fig. 15 they were within 20 mV before; the new
+  mobility lowers the extracted threshold by another 19 mV (NMOS) and 9 mV (PMOS), and that has not been scored against Fig. 15 yet.
+- The saturation velocities were retuned in the same commit as the roughness and have not been looked at again.
+- The CMOS180 deck still has the 0.30 µm gate and gets worse with the new defaults until its gate length is decided.
+
+## 15. Files
 
 Runs and scripts are in `~/.cache/open-tcad-ucb161-recal/` (5.4 GB, on this machine only): `py/` scripts, `v/` runs,
 `c180/` and `pwell/` digitized profiles and curves. Run the scripts from `py/` with
@@ -429,6 +595,12 @@ Runs and scripts are in `~/.cache/open-tcad-ucb161-recal/` (5.4 GB, on this mach
 | `pd_ext.py`, `pd_ldd.py`, `pd_col.py`, `pd_trap.py` | Extension sheet resistance, its dose by step, and a 5 s 1D column of it without and with a boron trap |
 | `tr_ch.py 161\|150`, `tr_weak.py` | Boron trap in the channel columns; weaker traps |
 | `c150_2d.py n\|p`, `c150_csv.py`, `c150_dev.py`, `c150_part.py` | CMOS150 transistor at L = 1.2 µm, UCB's Figs. 17 and 18 as data, comparison |
+| `mob1d.py`, `rl_161_170/dig/fitmob.py`, `fitcheck.py` | 1D mobility model; joint fit over the processes and its checks (20 s) |
+| `rl_161_170/dig/spice_chk.py`, `r0dl.py`, `len_chk.py` | UCB's SPICE cards, series resistance and channel length from the length series |
+| `ldd_dop.py`, `ldd_v.py`, `tilt_run.py`, `tilt_gen.py`, `tilt_score.py` | N-LDD doping, where the voltage drops, LDD beam direction |
+| `pub_run.py`, `pub_score.py`, `sub_pub.py`, `c180_uni.py`, `c180_uni2.py` | Genius with the published constants: CMOS161, CMOS150, Sub-CMOS, CMOS180 |
+| `new161.py`, `decks_ba.py`, `decks_ba_score.py` | Updated CMOS161 files; the other decks before and after |
+| `vg1_n.py`, `k161.py`, `k161b.py`, `rep_data.py` | Error at equal gate voltage and equal drive; gain factor; UCB's channel length put into the curves; data of the HTML report |
 | `c150_nint.py`, `c150_sat.py`, `c161_nint.py`, `c150_t13.py` | Other mobility parameters, one curve per run (1.5 to 4 minutes); UCB's own definitions |
 
 Figures and data for the website, CMOS161 only, not live: `suprem4/experiments/ucb161_recal_20261223/website/` (ignored by Git).
@@ -443,3 +615,5 @@ Figures and data for the website, CMOS161 only, not live: `suprem4/experiments/u
 6. UC Berkeley Microlab baseline reports for the 1.3 µm process: Report II (UCB/ERL M00/61, lots 58 to 60) and Report III (CMOS150).
 7. UC Berkeley run cards and SEM photos: [nanolab.berkeley.edu/public/process/baseline](https://nanolab.berkeley.edu/public/process/baseline/baseline.shtml).
 8. P. Kohli, PhD thesis, University of Texas at Austin (2003): boron lost from shallow extensions at the oxide.
+9. Universal mobility curve: BSIM3v3.3 manual, Table 2-1, [ngspice.sourceforge.io](https://ngspice.sourceforge.io/external-documents/models/bsim330_manual.pdf).
+10. M. N. Darwish et al., *IEEE Trans. Electron Devices* 44, 1529 (1997): the surface mobility model. Values as in Genius's `Si_mob_Lucent.cc`.

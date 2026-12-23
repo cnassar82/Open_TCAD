@@ -36,6 +36,9 @@ line y loc=0 spac=0.001 tag=top
 line y loc=0.03 spac=0.003
 line y loc=0.12 spac=0.01 tag=bottom
 region silicon ylo=top yhi=bottom
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 initialize boron conc=1e15
 #%% cell id=wells title="Wells"
 # the printed deck implants the wells, then sets the substrate to a uniform 2e18: only that is left

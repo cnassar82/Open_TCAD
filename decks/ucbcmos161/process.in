@@ -24,11 +24,11 @@
 #| ## Model choices
 #| **Process (SUPREM-IV)**, calibrated on literature and on independent CMOS161 measurements (SRP,
 #| sheet resistances, C–V), not on the transistor curves:
-#| point-defect diffusion (`method two.dim`) with calibrated oxidation-enhanced diffusion (θ = 0.35),
+#| point-defect diffusion (`method two.dim`) with oxidation-enhanced diffusion (`theta.0=5.711`, 0.70 eV;
+#| 1.54 % injection at 1100 °C) and implant damage with boron clusters (TED),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
-#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation m(1100 °C) ≈ 0.40 (Fair & Tsai)
-#| with transport velocity Trn.0 = 1e-8 cm/s (preventing unphysical RTA oxide back-segregation into the
-#| P-LDD), ~3× fluorine-retarded boron diffusion during the 900 °C TEOS anneal after the BF₂ implants,
+#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation C(Si)/C(ox) = 0.26 at 900 °C
+#| (0.54 at 1100 °C) with the default transport velocity,
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C–V and the 200 Ω/sq poly need it), and phosphorus trapping
@@ -37,10 +37,12 @@
 #| **Device (Genius).** Drift–diffusion with IALM mobility, the van Dort quantum correction for the
 #| inversion layer, the poly gate kept as a doped semiconductor (Genius PolySi with Fermi–Dirac statistics
 #| and no minority-carrier BGN shift) so gate depletion is modeled, $Q_f = 10^{10}\,\text{cm}^{-2}$ on
-#| every Si/SiO₂ interface (as in UCB's MEDICI deck), measured contact resistance on source and drain
-#| (Table 8: 198 / 40 Ω·µm), and Boltzmann statistics in the silicon channel.
+#| every Si/SiO₂ interface (as in UCB's MEDICI deck), a scattering charge of $2\times10^{11}\,\text{cm}^{-2}$
+#| for both transistors, and Boltzmann statistics in the silicon channel. The series resistance is 718 / 577 Ω·µm
+#| a side (NMOS / PMOS): the measured contacts (Table 8: 198 / 40 Ω·µm) plus what UCB's linear region still lacks.
 #| Source, drain, and gate are contacted on their TiSi₂; the body is the backside. Genius solves 1 µm of
-#| width; plots scale the simulated currents to the drawn W = 2.5 µm.
+#| width; plots scale the simulated currents to the electrical width, 2.29 µm (NMOS) and 2.07 µm (PMOS) of the
+#| drawn 2.5 µm, from UCB's W = 5 / 2.5 µm pairs.
 #| @models
 #|
 #| ## Process notes
@@ -355,8 +357,8 @@ structure outfile=silicide.str
 #| @check "N-well sheet resistance" wells.str '{"kind":"Sheet resistance","settings":["4.25","Si","n","junction"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_rs_well_ohm_sq unit=Ω/sq
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_vt_V unit=V
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_vt_V unit=V
-#| @check "NMOS K = μCox" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=nmos_l04 factor=4e5 ref=reference/ucbcmos161.json#nmos_t8_k_uA_V2 unit=µA/V²
-#| @check "PMOS K = μCox" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=pmos_l04 factor=4e5 ref=reference/ucbcmos161.json#pmos_t8_k_uA_V2 unit=µA/V²
+#| @check "NMOS K = μCox" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=nmos_l04 factor=3.664e5 ref=reference/ucbcmos161.json#nmos_t8_k_uA_V2 unit=µA/V²
+#| @check "PMOS K = μCox" transfer.measurement.json '{"kind":"Transfer metric","settings":["beta_A_V2"]}' device=pmos_l04 factor=3.312e5 ref=reference/ucbcmos161.json#pmos_t8_k_uA_V2 unit=µA/V²
 #| @check "NMOS γ at 1 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs1_V05"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_gamma1 unit=V½
 #| @check "PMOS γ at 1 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs1_V05"]}' device=pmos_l04 ref=reference/ucbcmos161.json#pmos_t8_gamma1 unit=V½
 #| @check "NMOS γ at 3 V" transfer.measurement.json '{"kind":"Transfer metric","settings":["gamma_vbs3_V05"]}' device=nmos_l04 ref=reference/ucbcmos161.json#nmos_t8_gamma2 unit=V½
@@ -388,20 +390,26 @@ structure outfile=silicide.str
 #|
 #| ## Transistor characteristics
 #| @pdfpage process_flows/UCB/cmos161/baselinerptIV.pdf 24 crop=0.05,0.03,0.95,0.42 title="Report Fig. 12, measured and UCB MEDICI (p. 24)"
-#| @curve transfer device=nmos_l04 scale=log abs=y width=2.5 ref=reference/ucbcmos161.json#nmos_idvg_measured_vd0.05,nmos_idvg_measured_vd3.3,nmos_idvg_medici_vd0.05,nmos_idvg_medici_vd3.3 title="Fig. 12: NMOS ID–VG at VD = 0.05 and 3.3 V (VBS = 0 … −3 V)"
+#| @curve transfer device=nmos_l04 scale=log abs=y width=2.29 ref=reference/ucbcmos161.json#nmos_idvg_measured_vd0.05,nmos_idvg_measured_vd3.3,nmos_idvg_medici_vd0.05,nmos_idvg_medici_vd3.3 title="Fig. 12: NMOS ID–VG at VD = 0.05 and 3.3 V (VBS = 0 … −3 V)"
 #| @pdfpage process_flows/UCB/cmos161/baselinerptIV.pdf 23 crop=0.05,0.03,0.95,0.45 title="Report Fig. 11, measured and UCB MEDICI (p. 23)"
-#| @curve transfer device=pmos_l04 scale=log abs=xy width=2.5 ref=reference/ucbcmos161.json#pmos_idvg_measured_vd0.05,pmos_idvg_measured_vd3.3,pmos_idvg_medici_vd0.05,pmos_idvg_medici_vd3.3 title="Fig. 11: PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
-#| @curve transfer device=nmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#nmos_body_vbs0,nmos_body_vbs1,nmos_body_vbs2,nmos_body_vbs3 title="Fig. 15: NMOS linear ID–VG at VBS = 0, −1, −2, −3 V"
-#| @curve transfer device=pmos_l04 role=linear scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 15: PMOS linear ID–VG at VBS = 0, 1, 2, 3 V"
-#| @curve output device=nmos_l04 scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#nmos_idvd_vg1,nmos_idvd_vg2,nmos_idvd_vg3,nmos_idvd_vg4 title="Fig. 17: NMOS ID–VD at VG = 1 … 4 V"
-#| @curve output device=pmos_l04 scale=linear abs=none width=2.5 ref=reference/ucbcmos161.json#pmos_idvd_vg1,pmos_idvd_vg2,pmos_idvd_vg3,pmos_idvd_vg4 title="Fig. 17: PMOS ID–VD at VG = −1 … −4 V"
+#| @curve transfer device=pmos_l04 scale=log abs=xy width=2.07 ref=reference/ucbcmos161.json#pmos_idvg_measured_vd0.05,pmos_idvg_measured_vd3.3,pmos_idvg_medici_vd0.05,pmos_idvg_medici_vd3.3 title="Fig. 11: PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
+#| @curve transfer device=nmos_l04 role=linear scale=linear abs=none width=2.29 ref=reference/ucbcmos161.json#nmos_body_vbs0,nmos_body_vbs1,nmos_body_vbs2,nmos_body_vbs3 title="Fig. 15: NMOS linear ID–VG at VBS = 0, −1, −2, −3 V"
+#| @curve transfer device=pmos_l04 role=linear scale=linear abs=none width=2.07 ref=reference/ucbcmos161.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 15: PMOS linear ID–VG at VBS = 0, 1, 2, 3 V"
+#| @curve output device=nmos_l04 scale=linear abs=none width=2.29 ref=reference/ucbcmos161.json#nmos_idvd_vg1,nmos_idvd_vg2,nmos_idvd_vg3,nmos_idvd_vg4 title="Fig. 17: NMOS ID–VD at VG = 1 … 4 V"
+#| @curve output device=pmos_l04 scale=linear abs=none width=2.07 ref=reference/ucbcmos161.json#pmos_idvd_vg1,pmos_idvd_vg2,pmos_idvd_vg3,pmos_idvd_vg4 title="Fig. 17: PMOS ID–VD at VG = −1 … −4 V"
 #| @trend transfer.VT_lin_V device=nmos_l04,nmos_l1,nmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#nmos_vt_vs_l_vbs0,nmos_vt_vs_l_vbs1,nmos_vt_vs_l_vbs2,nmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18a: NMOS VT against gate length, |VBS| = 0 to 3 V"
 #| @trend transfer.VT_lin_V device=pmos_l04,pmos_l1,pmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#pmos_vt_vs_l_vbs0,pmos_vt_vs_l_vbs1,pmos_vt_vs_l_vbs2,pmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18b: PMOS VT against gate length, |VBS| = 0 to 3 V"
 #|
 #| ## Known differences
 #| - **NMOS reverse short-channel effect (RSCE).** Fig. 18a shows a +27 mV RSCE hump at L = 0.6 µm
 #|   (BSIM3 `nlx = 37 nm`) from gate-edge interfacial boron pile-up; continuum point-defect diffusion in
-#|   SUPREM-IV matches the long-channel VT (0.683 vs 0.671 V) and electrical ΔL (47 vs 48 nm) but rolls
+#|   SUPREM-IV matches the long-channel VT (0.683 vs 0.671 V) but rolls
 #|   off monotonically to 0.629 V at L = 0.4 µm (within 8 mV of the Fig. 15/17 die at 0.637 V).
+#| - **NMOS channel length.** UCB's BSIM3 card has `lint = −0.049 µm`: the NMOS channel is electrically 0.50 µm long
+#|   under a 0.4 µm gate (Table 8 prints this ΔL without its sign), against 0.33 µm here, so the NMOS linear current
+#|   comes out 10–20 % too high at equal gate drive and K about 94 µA/V² (Table 8: 68; the transistor of
+#|   Appendix E: 84). At a 1 V gate the current is about 50 % too high, because the simulated threshold is also
+#|   0.08 V below that transistor's. UCB's next lot with the same LDD (CMOS170, `lint = +0.030 µm`) has a 0.34 µm
+#|   channel, as simulated. The LDD is left as the run sheet has it.
 #| - **Not simulated:** PSG densification (900 °C 10 s, ~1 nm of dopant motion), contacts and metal.
 quit

@@ -4,7 +4,8 @@
 # sits on the poly (poly_depletion=on), which the joined mesh needs. The mesh is half the device
 # (Z = 0 is the middle of the channel): the Results table gives currents per um of width.
 
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=198
+# nint and contact_res as in decks/ucbcmos161 (same process; see genius/nmos_l04.inp there)
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=2e11 contact_res=718
 
 CONTACT Type=OhmicContact ID=source
 CONTACT Type=OhmicContact ID=drain

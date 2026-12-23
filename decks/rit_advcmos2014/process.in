@@ -63,6 +63,9 @@ option quiet
 method fermi vertical grid.oxide=0.02 max.points=10000
 # TSUPREM-4 phosphorus diffusivity in SiO2 (prevents poly-P penetration through the 100 A gate oxide).
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 # Mask layers: GDS layer/datatype and X mesh options.
 mask name=NWELL gds=1/0 edge.spac=0.1
 mask name=PWELL gds=2/0 edge.spac=0.1

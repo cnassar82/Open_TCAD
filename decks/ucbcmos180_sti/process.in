@@ -10,7 +10,7 @@
 #| @layout device=nmos_l03,pmos_l03
 #|
 #| ## Model choices
-#| **Process (SUPREM-IV).** Calibrated 2026 model set, 1.5 µm dry Si trench etch, viscous 250 Å thermal
+#| **Process (SUPREM-IV).** Model set of `ucbcmos161` (recalibrated 2026-12-23, OED and TED on), 1.5 µm dry Si trench etch, viscous 250 Å thermal
 #| liner oxidation on trench sidewalls (`oxide stress.dep=false` for viscous solver stability), 2.0 µm
 #| TEOS fill, and CMP planarization stopping on the nitride layer (`etch nitride cmp`).
 #| **Device (Genius).** `IALM` mobility, van Dort quantum correction, `poly_depletion=on`, `qf=1e10`,
@@ -22,20 +22,23 @@ method two.dim viscous oxide.rel=1e-2 grid.oxide=0.03 max.points=10000
 # Disable stress-dependent oxide viscosity for clean viscous convergence on trench corners.
 oxide stress.dep=false
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# Calibrated 2026 diffusion/segregation/activation parameters:
-interst silicon /oxide theta.0=0.35 theta.E=0.5481
-interst poly /oxide theta.0=0.35 theta.E=0.5481
+# Model set of decks/ucbcmos161, recalibrated 2026-12-23 with oxidation-enhanced (OED) and transient enhanced
+# diffusion on (same fab and implants). See Known differences there and suprem4/doc/ucb161_calibration_findings_20261223.md.
+interst silicon /oxide theta.0=5.711 theta.E=0.70
+interst poly /oxide theta.0=5.711 theta.E=0.70
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-boron silicon /oxide Seg.0=875 Seg.E=0.91
-boron poly /oxide Seg.0=875 Seg.E=0.91
+boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
 phosphorus poly act.poly=1.35e+19
 boron poly act.poly=4e+19
+# phosphorus trapping at the Si/SiO2 interface (Oh & Ward, IEDM 1998), as in decks/ucbcmos161
+phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
 mask name=ACTIVE gds=3/0 edge.spac=0.05
@@ -65,11 +68,11 @@ diffuse time=21 temp=1000 dryo2
 diffuse time=15 temp=1000 nitrogen continue
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NWELL
-implant phosphorus dose=1e+13 energy=50 dualpearson angle=7 rotation=30
+implant phosphorus dose=1e+13 energy=50 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
-implant boron dose=5e+12 energy=20 dualpearson angle=7 rotation=30
+implant boron dose=5e+12 energy=20 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 etch oxide isotropic thick=0.03
 diffuse time=60 temp=750 t.final=1100 nitrogen
@@ -119,51 +122,61 @@ diffuse time=15 temp=900 nitrogen continue
 # Table 1 STI Vt implants: NMOS BF2 3.1e12 50 keV, PMOS P 2e12 30 keV
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
-implant bf2 dose=3.1e+12 energy=50 dualpearson angle=7 rotation=30
+implant bf2 dose=3.1e+12 energy=50 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NWELL
-implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30
+implant phosphorus dose=2e+12 energy=30 dualpearson angle=7 rotation=30 plus.n=1
 etch photoresist all
 structure outfile=threshold.str
 #%% cell id=gate_oxide title="Gate oxide 7.7 nm"
 # Gate oxide 7.7 nm (37 min dry O2 at 850 C + 30 min N2 at 900 C, tuned to Table 6 tox)
 etch oxide isotropic thick=0.03
 diffuse time=37 temp=850 dryo2
+# Point limit off and the mesh kept from here on: a late rebuild moves channel boron
+method max.points=20000 keep.grid
 diffuse time=30 temp=900 nitrogen continue
 structure outfile=gate_oxide.str
 #%% cell id=gate title="0.30 µm poly gates on 7.7 nm gate oxide"
 deposit poly thick=0.25 divisions=10
 etch poly mask=POLY invert
 structure outfile=gate.str
+# TED: point defects of ted_boron.mod and boron clusters from here on
+interst silicon Cstar.0=5.45005e17 Cstar.E=1.11691
+interst silicon /gas Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
+interst silicon /oxide Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
+boron silicon cl.ac=5e-9 cl.fac=1.9 cl.n=0
 #| @step gate.str device=nmos_l03,pmos_l03 depth=1 title="0.30 µm poly gates on 7.7 nm gate oxide"
 #%% cell id=spacers title="Symmetric ±7 deg LDD + TEOS spacers"
 # Symmetric ±7 deg LDD (10 keV BF2 uses single pearson, below the dual-Pearson table)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PLDD
-implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0
-implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=180
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=0 plus.n=1
+implant bf2 dose=5e+13 energy=10 pearson angle=7 rotation=180 plus.n=1
 etch photoresist all
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NLDD
-implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=0
-implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=180
+implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=0 plus.n=1
+implant arsenic dose=5e+13 energy=30 dualpearson angle=7 rotation=180 plus.n=1
 etch photoresist all
-regrid decades=0.5 hmin=0.005
+# (no regrid here: from the gate oxide on the mesh is kept, keep.grid)
 # 4000 A TEOS spacers + 900 C 30 min anneal + dry etch
 deposit oxide thick=0.40 divisions=8
 diffuse time=30 temp=900 nitrogen
 etch oxide dry thick=0.40
 structure outfile=spacers.str
+# Source/drain activation, and no more boron clusters
+phosphorus silicon act.thresh=3.5e18 act.tau.0=3e-14 act.tau.E=4.0
+boron silicon cl.ac=0
 #%% cell id=rta title="P+/N+ gate & S/D implants + RTA"
 # P+ and N+ gate & S/D implants
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
-implant boron dose=3e+15 energy=20 dualpearson angle=7 rotation=30
+implant boron dose=3e+15 energy=20 pearson angle=7 rotation=30 plus.n=0.05
 etch photoresist all
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=NSELECT
-implant phosphorus dose=3e+15 energy=40 dualpearson angle=7 rotation=30
+implant phosphorus dose=3e+15 energy=40 dualpearson angle=7 rotation=30 plus.n=0.065
 etch photoresist all
 # RTA: 900 C 10 s + 1050 C 5 s N2
 diffuse time=0.1666666667 temp=900 nitrogen
@@ -178,6 +191,7 @@ etch titanium all
 structure outfile=silicide.str
 #| @step silicide.str device=nmos_l03,pmos_l03 depth=2.5 title="Finished STI CMOS180 transistors with TiSi₂"
 #| ## Results (W/L = 2.5/0.30 µm STI Split)
+#| The model set changed on 2026-12-23, and with it Genius's mobility. This deck has not been rerun since.
 #| @check "Gate oxide" gate_oxide.str '{"kind":"Film thickness","settings":["4.20","SiO2"]}' device=nmos_l03 ref=reference/ucbcmos180_sti.json#tox_um unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos_l03 ref=reference/ucbcmos180_sti.json#nmos_vt_V unit=V
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l03 ref=reference/ucbcmos180_sti.json#pmos_vt_V unit=V

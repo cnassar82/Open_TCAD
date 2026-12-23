@@ -287,6 +287,9 @@ def test_deck_interfaces_body_and_zero_vds(tmp_path):
                          contact_res=100.0, vds=0.0)
     text = (tmp_path / "d.inp").read_text()
     assert "nitride" not in text                              # no interface it does not have
+    assert "Model=IALM\n" in text                             # Genius' own scattering charge
+    dv.write_genius_deck(tmp_path / "n.inp", "d.tif3d", ["silicon", "oxide"], ["gate", "body"], nint=3e11)
+    assert "Model=IALM real<NINT>=3e+11\n" in (tmp_path / "n.inp").read_text()
     assert "ID=substrate Res=0" in text and "ID=drain Res=100" in text
     assert "prebias" not in text                              # vds = 0: no drain step
 

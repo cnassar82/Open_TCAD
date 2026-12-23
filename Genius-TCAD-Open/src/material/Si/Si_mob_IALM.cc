@@ -592,19 +592,23 @@ private:
     BP_LUC   = 1.510000E+07*cm/s;
     CN_LUC   = 1.700000E+04*cm*cm/V/s*std::pow(V/cm,PetscScalar(1.0/3.0))*std::pow(cm,3*EXN4_LUC);
     CP_LUC   = 4.180000E+03*cm*cm/V/s*std::pow(V/cm,PetscScalar(1.0/3.0))*std::pow(cm,3*EXP4_LUC);
-    DN_LUC   = 1.150000E+18*cm*cm/V/s;
-    DP_LUC   = 1.500000E+15*cm*cm/V/s;
+    // Surface roughness: the published values (Darwish et al. 1997, as in Si_mob_Lucent.cc). Do not fit them to
+    // one process: series resistance and lost width look like roughness there. A joint fit to UCB CMOS150, 161
+    // and 170 with one charge per process gains nothing over them (2026-12-23).
+    DN_LUC   = 3.580000E+18*cm*cm/V/s;
+    DP_LUC   = 4.100000E+15*cm*cm/V/s;
     FN_LUC   = 6.850000E-21*std::pow(cm,3*(1-EXN9_LUC));
     FP_LUC   = 7.820000E-21*std::pow(cm,3*(1-EXP9_LUC));
     KN_LUC   = 1.700000E+00;
     KP_LUC   = 9.000000E-01;
     LCRIT    = 100.0*nm;
 
-    // Interface-charge Coulomb defaults: one set for UCB CMOS161 (8 nm oxide; Table 8 K, NMOS 68 / PMOS 28 uA/V^2,
-    // L = 0.4 um) and RIT Sub-CMOS (15 nm oxide; measured NMOS K' 43.4 uA/V^2, L = 2 um), fitted on device meshes
-    // with a 1 nm first silicon row (regrid device), 2026-12-13. The 2026-12-03 values (NINT 4.8e11, D1P 1.65e14)
-    // were fitted on process meshes whose first row was thicker than LCOUL and gave K 32-38 % high on device meshes.
-    NINT       = 9.5e11*std::pow(cm,-2);
+    // Interface-charge Coulomb scattering. The charge belongs to the process, not to silicon: UCB CMOS150 2e10,
+    // CMOS161 2e11, RIT Sub-CMOS 8e11 cm^-2, each from the linear region with the measured series resistance and
+    // width (2026-12-23). Set it per process (NINT; nint= on the physics card of a Genius file). The default is for
+    // processes without data. The earlier 9.5e11 stood in for resistance and width the decks left out.
+    // Needs a 1 nm first silicon row (regrid device).
+    NINT       = 2.0e11*std::pow(cm,-2);
     NINT_N     = 0.0*std::pow(cm,-2);
     NINT_P     = 0.0*std::pow(cm,-2);
     D1N_COUL   = 2.0e14/(V*s);
