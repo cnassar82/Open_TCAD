@@ -1,3 +1,4 @@
+#include "round_merge.hpp"
 #include "suprem_core/remesh.hpp"
 
 #include <algorithm>
@@ -1051,7 +1052,6 @@ bool run_mmg(Work &w, const SizeField &h, const RemeshOptions &o, RemeshReport &
         if (k >= 0) { out.P.push_back(w.P[k]); out.pid.push_back(w.pid[k]); }
         else { out.P.push_back(snap({x, y})); out.pid.push_back(-1); }
     }
-    int snapped_bad = 0;
     for (MMG5_int t = 0; t < ont; ++t) {
         MMG5_int a, b, c, ref; int required;
         MMG2D_Get_triangle(mesh, &a, &b, &c, &ref, &required);
@@ -1060,12 +1060,14 @@ bool run_mmg(Work &w, const SizeField &h, const RemeshOptions &o, RemeshReport &
         out.req.push_back((char)required);
         // (2026-12-02, audit C4) orientation from Mmg's coordinates; a triangle that snapping to
         // the float cm grid flattened or inverted is not swapped (that folded it over its
-        // neighbour) but rejects this Mmg stage below
+        // neighbour): merge_rounded_points() below repairs it or rejects this Mmg stage
         auto &v = out.T.back();
         if (cross(raw[v[0]], raw[v[1]], raw[v[2]]) < 0) std::swap(v[1], v[2]);
-        if (!positive(out.P[v[0]], out.P[v[1]], out.P[v[2]])) ++snapped_bad;
     }
     MMG2D_Free_all(MMG5_ARG_start, MMG5_ARG_ppMesh, &mesh, MMG5_ARG_ppMet, &met, MMG5_ARG_end);
+    int merged = 0;
+    const int snapped_bad = merge_rounded_points(out.P, out.pid, out.T, out.R, out.req, positive, merged);
+    if (merged) rep.notes.push_back("Mmg2d: " + std::to_string(merged) + " points merged on the float cm grid");
     if (snapped_bad) {
         rep.notes.push_back("Mmg2d: " + std::to_string(snapped_bad) +
                             " triangles not positive on the float cm grid; mesh kept from the previous stage");
@@ -1487,7 +1489,7 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
     Work w = triangulate(g, layer, &film_reg, o, rep);
     if (o.mmg)
         for (int pass = 0; pass < o.mmg_passes; ++pass)
-            if (!run_mmg(w, h, o, rep)) break;
+            if (!run_mmg(w, h, o, rep)) { rep.refined = pass > 0; break; }
     {
         const Conform c = conform(w, g, o.conform_angle, o.min_split_length, std::max(1000, (int)w.P.size()));
         rep.encroach_splits += c.splits;

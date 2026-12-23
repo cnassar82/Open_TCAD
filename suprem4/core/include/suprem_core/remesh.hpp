@@ -94,6 +94,10 @@ struct RemeshReport {
     std::vector<std::string> notes;
     int coarsened = 0, chain_points = 0, film_pairs = 0, film_points = 0, film_triangles = 0;
     int encroach_splits = 0, flips = 0, mmg_failures = 0;
+    // false: the mesher failed and the mesh is the bare triangulation of the outlines, without
+    // interior points.  It carries no profile (a rebuild after an etch took 5998 points to 1831
+    // and spread a 180 nm junction to 1.3 um): a caller that transfers fields must not use it.
+    bool refined = true;
 };
 
 class SizeField;

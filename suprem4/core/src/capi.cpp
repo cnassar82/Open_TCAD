@@ -341,6 +341,9 @@ bool thin_barrier_layers(RemeshOptions &o)
     return true;
 }
 
+// why a rebuilt mesh whose interior refinement failed (RemeshReport::refined) is refused
+constexpr const char *kUnrefined = "the mesher could not refine the interior";
+
 bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport &tr, std::string &why)
 {
     const char *ma = std::getenv("SUPREM4_REGRID_MATERIAL_AWARE");
@@ -372,6 +375,7 @@ bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport
         o.scale *= std::sqrt(ratio) * 1.08;
         o.max_points = std::max(0.25 * budget, o.max_points / (ratio * 1.08));
     }
+    if (!rep.refined) { why = kUnrefined; return false; }
     if (out.point.size() >= src.point.size()) { why = "remesh not smaller"; return false; }
     outer_boundary_by_geometry(out);
     int flips = 0;
@@ -863,6 +867,11 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 budget_target = std::max(0.20 * budget, budget_target / (ratio * 1.10));
             }
         }
+        if (!rr.refined) {
+            if (!budget_backup.empty()) return keep_update(std::string("regeneration failed: ") + kUnrefined);
+            say(why + "rebuilt mesh refused: " + kUnrefined);
+            return -2;
+        }
         TransferReport tr;
         transfer_fields(m, fresh, tr);
         int flips = 0;
@@ -1041,6 +1050,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
             o.scale *= std::sqrt(ratio) * 1.08;
             o.max_points = std::max(0.25 * max_limit, o.max_points / (ratio * 1.08));
         }
+        if (!rep.refined) { say(std::string("regrid result rejected: ") + kUnrefined); return -1; }
         const Quality qi = measure_quality(in);
         if ((auto_diff_coarsen || coarsen > 1.0) && out.point.size() >= in.point.size() && qi.significant_negative == 0) {
             say("auto regrid kept existing mesh (" + std::to_string(in.point.size()) + " points <= " +
@@ -1114,6 +1124,7 @@ extern "C" int suprem_core_device_mesh(const char *in_path, const char *out_path
         o.float_cm_grid = true;
         RemeshReport rep;
         Mesh out = remesh(in, o, rep);
+        if (!rep.refined) { say(std::string("device mesh rejected: ") + kUnrefined); return -1; }
         outer_boundary_by_geometry(out);
         int flips = 0;
         if (int still = float_repair(out, flips)) {

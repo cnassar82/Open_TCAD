@@ -81,6 +81,9 @@ for t in run_macros run_deposit_dose run_deposition_spacing run_deposit_etch_ide
     esac
 done
 "$PY" "$ROOT/suprem4/tests/run_fe_triangle7.py"
+if command -v "${CXX:-g++}" >/dev/null 2>&1; then
+    sh "$ROOT/suprem4/tests/run_round_merge.sh"
+fi
 # 3D process simulation (no simulator needed; about two minutes)
 if "$PY" -c 'import pytest' 2>/dev/null; then
     PYTHONPATH="$ROOT" "$PY" -m pytest -q -p no:cacheprovider "$ROOT"/suprem4/tests/test_process3d_*.py
