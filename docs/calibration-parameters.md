@@ -189,6 +189,7 @@ With $m < 1$, a growing oxide draws boron out of the silicon and leaves the surf
 - Only a trace of water (about 20 ppm) moves a dry oxidation to the wet values [5], so the wet row suits most furnaces.
 - The set matches that row at 1100 °C, where the wells are driven. At lower temperatures it depletes the surface more than Fair and Tsai's data suggest.
 - An oxide that does not grow takes little boron, whatever $m$ is, because boron hardly moves in it: 0.2 nm in 30 min at 900 °C. SUPREM-IV follows that depth until the dopant has crossed the mesh cell at the interface, so the loss no longer depends on the height of the oxide's rows. For a BF₂ extension (1e14 cm⁻², 10 keV through 7.5 nm oxide, 30 min at 900 °C) it is 6 to 7 %, and 5 % when resolved exactly. With $m$ = 0.16 the exact loss is about 3 %, and with 0.51 there is none.
+- **`Seg.0` = 875 needs a new fit.** Until 2026-12-23 a growing oxide took only about half the boron that $m$ asks for, and this value was chosen with that error. The oxide now holds $C_{Si}/m$ throughout. In 1D oxidations at 900 to 1100 °C this lowers the boron at the silicon surface by 25 to 50 %, which lowers the NMOS $V_T$.
 
 ## Boron Transport Across the Oxide Interface: `Trn`
 

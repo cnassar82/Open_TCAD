@@ -26,6 +26,11 @@
  * - Next to a gas Cs is constant, and during an oxidation the mesh moves and new oxide is born with the
  *   concentration Cs. The exchange K (Cs - C) fills the rest of the cell as a constant Cs would:
  *       K dt = L ln((1 - f1) / (1 - f2)).
+ *
+ * Growing oxide (oxide_growth): the mesh point of the interface moves into the silicon, the oxide away
+ * from it. Half of each new layer of oxide enters the cell of the interface node and pushes as much
+ * older oxide out of it, into the next cells. That oxide carries its dopant along; without this flux the
+ * grown oxide held half of it.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -308,13 +313,13 @@ void dopant_interface(int imp, int sol, struct bound_str *bval, double m, double
 	if (ex0 > 0.0) ex0 *= bval->cpl;
 	if (ex1 > 0.0) ex1 *= bval->cpl;
 	if (swept0 > 0.0 && ex1 >= 0.0) {
-	    double born = 0.5 * alpha[SiO2][Si] * swept0;	/* new oxide */
+	    double born = alpha[SiO2][Si] * swept0;	/* new oxide */
 	    double sum = tr / m + born + ex1;
 	    al = (born + ex1) * (tr + swept0) / sum;
 	    be = ex1 * (tr / m) / sum;
 	}
 	else if (swept1 > 0.0 && ex0 >= 0.0) {
-	    double born = 0.5 * alpha[SiO2][Si] * swept1;
+	    double born = alpha[SiO2][Si] * swept1;
 	    double sum = tr + born + ex0;
 	    be = (born + ex0) * (tr / m + swept1) / sum;
 	    al = ex0 * tr / sum;
@@ -348,5 +353,53 @@ void dopant_interface(int imp, int sol, struct bound_str *bval, double m, double
     if (mat1 == GAS) {
 	clear_row(row1, sol);
 	left_side(row1, sol, 1.0);
+    }
+}
+
+/* The velocity of the mesh relative to the oxide at node i: zero but at a growing interface. */
+static void oxide_slip(int i, double **chem, double slip[2])
+{
+    int k, j, v[2];
+
+    v[0] = imptosol[XVEL];
+    v[1] = imptosol[YVEL];
+    slip[0] = slip[1] = 0.0;
+    if (nd[i]->mater != SiO2) return;
+    j = node_mat(i, Si);			/* the point moves with this node (point_vel) */
+    if (j == -1) j = node_mat(i, Poly);
+    if (j == -1) return;
+    if (chem[v[0]][i] * chem[v[0]][j] + chem[v[1]][i] * chem[v[1]][j] >= 0.0) return;	/* as moving_bound */
+    for (k = 0; k < 2; k++) slip[k] = chem[v[k]][j] - chem[v[k]][i];
+}
+
+/* The dopant that the growing oxide carries from the interface nodes to their neighbours: across the
+ * face between two cells the oxide moves against the mesh with the mean slip of the two nodes. */
+void oxide_growth(int imp, int sol, double **chem)
+{
+    int e, k;
+
+    if (imptosol[XVEL] == -1 || (imp != As && imp != P && imp != Sb && imp != B)) return;
+    for (e = 0; e < ned; e++) {
+	int n0 = edg[e]->nd[0], n1 = edg[e]->nd[1];
+	double s0[2], s1[2], q = 0.0, flux;		/* q: volume of oxide from n0 to n1 per second */
+
+	if (nd[n0]->mater != SiO2 || nd[n1]->mater != SiO2) continue;
+	oxide_slip(n0, chem, s0);
+	oxide_slip(n1, chem, s1);
+	for (k = 0; k < mode; k++)
+	    q -= 0.5 * (s0[k] + s1[k]) * ((double)pt[nd[n1]->pt]->cord[k] - pt[nd[n0]->pt]->cord[k]);
+	q *= edg[e]->cpl;
+	if (q == 0.0) continue;
+	flux = q * chem[sol][q > 0.0 ? n0 : n1];
+	newb[sol][n0] -= flux;
+	newb[sol][n1] += flux;
+	if (q > 0.0) {
+	    a[sol][sol][n0] += q;
+	    a[sol][sol][edg[e]->l] -= q;		/* row n1, column n0 */
+	}
+	else {
+	    a[sol][sol][n1] -= q;
+	    a[sol][sol][edg[e]->u] += q;		/* row n0, column n1 */
+	}
     }
 }

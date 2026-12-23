@@ -350,6 +350,7 @@ int bcnum;
 
 	impur[ imp ].boundary( &(bval[i]) );
     }
+    { extern void oxide_growth(int, int, double **); oxide_growth( imp, sol, chem ); }
 }
 
 

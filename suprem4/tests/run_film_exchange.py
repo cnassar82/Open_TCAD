@@ -5,6 +5,9 @@ A film cell used to come to equilibrium with the silicon through its whole thick
 Boron gets 0.2 nm into oxide in 30 min at 900 C, yet a BF2 extension under one 7.5 nm oxide row
 lost 42 % of its boron.  The exact loss, from a separate 1D solution on a resolved grid with the
 same coefficients, is 5.0 %.
+
+A growing oxide holds C_Si / m from the interface to its surface.  It used to take in half of that:
+only the cell of the interface node was filled, and the oxide it pushed outwards left its dopant behind.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -53,6 +56,40 @@ CASES = {
                "structure outfile=before.str\ndiffuse time=60 temp=1150 nitrogen\n"
                "structure outfile=after.str\nquit\n",
 }
+# Boron moves fast in the silicon and not at all in the oxide, and stays in both
+GROWN = """option quiet
+method fermi vertical grid.oxide={grid}
+{mesh}initialize boron conc=1e18 orient=100
+boron silicon Dix.0=1e-10 Dix.E=0 Dip.0=0 Dip.E=0
+boron oxide Dix.0=0
+boron silicon /oxide Seg.0={seg} Seg.E=0 Trn.0=1e-5 Trn.E=0
+boron silicon /gas Trn.0=0 Trn.E=0
+boron oxide /gas Trn.0=0 Trn.E=0
+structure outfile=before.str
+diffuse time=30 temp=1000 {gas}
+structure outfile=after.str
+quit
+"""
+MESH = {"1D": """mode one.dim
+line x loc=0 spac=0.005 tag=t
+line x loc=0.5 spac=0.02
+line x loc=5 spac=0.3 tag=b
+region silicon xlo=t xhi=b
+boundary exposed xlo=t xhi=t
+boundary backside xlo=b xhi=b
+""", "2D": """line x loc=0 spac=0.1 tag=l
+line x loc=1 spac=0.1 tag=r
+line y loc=0 spac=0.005 tag=t
+line y loc=0.5 spac=0.02
+line y loc=5 spac=0.3 tag=b
+region silicon xlo=l xhi=r ylo=t yhi=b
+boundary exposed xlo=l xhi=r ylo=t yhi=t
+boundary backside xlo=l xhi=r ylo=b yhi=b
+"""}
+for dim, seg, grid, gas in (("1D", 1, 0.02, "weto2"), ("1D", 0.4, 0.02, "weto2"), ("1D", 0.4, 0.08, "weto2"),
+                            ("1D", 0.4, 0.02, "dryo2"), ("2D", 0.4, 0.02, "weto2")):
+    CASES[f"{dim} {gas} m={seg} grid.oxide={grid}"] = GROWN.format(mesh=MESH[dim], seg=seg, grid=grid, gas=gas)
+GROWTH = {name: float(name.split("m=")[1].split()[0]) for name in CASES if "m=" in name}
 
 
 def load(path):
@@ -91,7 +128,8 @@ def boron(nodes, mat):
 def run(binary, work, name):
     folder = work / name.replace(" ", "_")
     folder.mkdir()
-    r = subprocess.run([str(binary)], input=WAFER + CASES[name], text=True, cwd=folder, env=suprem_env(binary),
+    deck = CASES[name] if name in GROWTH else WAFER + CASES[name]
+    r = subprocess.run([str(binary)], input=deck, text=True, cwd=folder, env=suprem_env(binary),
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
     (folder / "run.log").write_text(r.stdout)
     if r.returncode or "ERROR" in r.stdout:
@@ -126,6 +164,16 @@ def main():
     if max(abs(r / want - 1) for r in ratio) > 0.05:
         errors.append("a film the dopant has crossed is not at equilibrium with the silicon")
 
+    for name, m in GROWTH.items():
+        nodes = done[name][0]
+        silicon = [nodes[p, 3][0] for p, mat in nodes if mat == 1 and (p, 3) in nodes]
+        want = sum(silicon) / len(silicon) / m
+        oxide = [c / want for (p, mat), (c, v) in nodes.items() if mat == 1]
+        if name.startswith("2D"):   # the mesh updates of an oxidation scatter single points: check the mean
+            oxide = [boron(nodes, 1) / sum(v for (p, mat), (c, v) in nodes.items() if mat == 1) / want]
+        print(f"  {name}: oxide holds {min(oxide):.3f}..{max(oxide):.3f} of C_Si / m")
+        if min(oxide) < 0.92 or max(oxide) > 1.1:
+            errors.append(f"{name}: the oxide does not hold the silicon's boron / m")
     for e in errors:
         print("FAIL", e)
     if not errors:
