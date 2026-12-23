@@ -237,6 +237,111 @@ unresolved:
     return -1;
 }
 
+/* Snapshot of pre-deposit nodes so T-junction splits (polygon_deposit) and Delaunay flips
+ * (create_db -> bd_connect -> flip) on old triangles conserve every existing material's
+ * solver-measure dose before deposit_share_dose() shares the seam with the new film. */
+struct dep_old_node {
+    float x, y;
+    int mat;
+    double vol;
+    double c[MAXIMP];
+};
+
+static int dep_old_cmp(const void *a, const void *b)
+{
+    const struct dep_old_node *p = (const struct dep_old_node *)a;
+    const struct dep_old_node *q = (const struct dep_old_node *)b;
+    if (p->x != q->x) return (p->x < q->x) ? -1 : 1;
+    if (p->y != q->y) return (p->y < q->y) ? -1 : 1;
+    return (p->mat < q->mat) ? -1 : (p->mat > q->mat);
+}
+
+static struct dep_old_node *deposit_snapshot_old(int *out_n)
+{
+    int t, k, n, j, count = 0;
+    double *vol;
+    struct dep_old_node *snap;
+    *out_n = 0;
+    if (nn <= 0 || ne <= 0 || n_imp <= 0) return NULL;
+    vol = salloc(double, nn + 1);
+    for (n = 0; n < nn; n++) vol[n] = 0.0;
+    for (t = 0; t < ne; t++) {
+        if (tri[t] == NULL) continue;
+        for (k = 0; k < nvrt; k++) vol[tri[t]->nd[k]] += tri[t]->earea[k];
+    }
+    snap = salloc(struct dep_old_node, nn + 1);
+    for (n = 0; n < nn; n++) {
+        if (!(vol[n] > 0.0)) continue;
+        snap[count].x = cordinate(pt_nd(n), 0);
+        snap[count].y = cordinate(pt_nd(n), 1);
+        snap[count].mat = mat_nd(n);
+        snap[count].vol = vol[n];
+        for (j = 0; j < MAXIMP; j++) snap[count].c[j] = 0.0;
+        for (j = 0; j < n_imp; j++) snap[count].c[soltoimp[j]] = nd[n]->sol[j];
+        count++;
+    }
+    free(vol);
+    qsort(snap, (size_t)count, sizeof(*snap), dep_old_cmp);
+    *out_n = count;
+    return snap;
+}
+
+static void deposit_restore_old_dose(int region, const struct dep_old_node *snap, int nsnap)
+{
+    int t, k, n, j, i, m;
+    double *vold;
+    char *changed;
+    if (!snap || nsnap <= 0) return;
+    vold = salloc(double, nn + 1);
+    changed = salloc(char, nn + 1);
+    for (n = 0; n < nn; n++) { vold[n] = 0.0; changed[n] = 0; }
+    for (t = 0; t < ne; t++) {
+        if (tri[t] == NULL || tri[t]->regnum == region) continue;
+        for (k = 0; k < nvrt; k++) vold[tri[t]->nd[k]] += tri[t]->earea[k];
+    }
+    for (n = 0; n < nn; n++) {
+        struct dep_old_node key;
+        const struct dep_old_node *found;
+        if (!(vold[n] > 0.0)) continue;
+        key.x = cordinate(pt_nd(n), 0);
+        key.y = cordinate(pt_nd(n), 1);
+        key.mat = mat_nd(n);
+        found = (const struct dep_old_node *)bsearch(&key, snap, (size_t)nsnap, sizeof(*snap), dep_old_cmp);
+        if (!found || fabs(vold[n] - found->vol) > 1e-12 * fmax(vold[n], found->vol))
+            changed[n] = 1;
+    }
+    for (j = 0; j < n_imp; j++) {
+        int imp = soltoimp[j];
+        double inv_o[MAXMAT], inv_n[MAXMAT];
+        if (imp == V || imp == I) continue;
+        for (m = 0; m < MAXMAT; m++) inv_o[m] = inv_n[m] = 0.0;
+        for (k = 0; k < nsnap; k++) {
+            int mat = snap[k].mat;
+            if (conserved_density(imp, mat)) inv_o[mat] += snap[k].c[imp] * snap[k].vol;
+        }
+        for (n = 0; n < nn; n++) {
+            int mat = mat_nd(n);
+            if (!(vold[n] > 0.0) || !conserved_density(imp, mat)) continue;
+            if (changed[n]) inv_n[mat] += nd[n]->sol[j] * vold[n];
+            else            inv_o[mat] -= nd[n]->sol[j] * vold[n];
+        }
+        for (m = 0; m < MAXMAT; m++) {
+            double f;
+            if (!(inv_n[m] > 0.0)) continue;
+            f = (inv_o[m] > 0.0) ? inv_o[m] / inv_n[m] : 0.0;
+            if (fabs(f - 1.0) <= 1e-14) continue;
+            for (n = 0; n < nn; n++) {
+                if (!changed[n] || mat_nd(n) != m) continue;
+                nd[n]->sol[j] *= f;
+                for (i = 0; i < n_imp; i++)
+                    if (conserved_parent(soltoimp[i]) == imp) nd[n]->sol[i] *= f;
+            }
+        }
+    }
+    free(vold);
+    free(changed);
+}
+
 /* A film on the same material shares the old surface nodes (one node per point and
  * material), whose volume grows by the film's share.  Keeping their concentration there
  * created dopant: undoped oxide on a 5 nm oxide implanted with 1e15 boron tripled the
@@ -304,6 +409,8 @@ struct par_str *param;
     double conc, space;
     static float *old_pts = NULL;   /* pre-deposit points of the deposited material (core path) */
     static int old_pts_n = 0;
+    struct dep_old_node *old_snap = NULL;
+    int old_snap_n = 0;
     double temp, pressure;
     int oldnn = nn;
     double *construction=NULL;
@@ -462,12 +569,14 @@ struct par_str *param;
                     old_pts_n++;
                 }
         }
+        old_snap = deposit_snapshot_old(&old_snap_n);
         fr = geometry_core_polygon_deposit(mater, thick, space, ndiv);
         if (fr >= 0) {
             r = fr;
             process_surface_clear();
             goto film_built;
         }
+        if (old_snap) { free(old_snap); old_snap = NULL; old_snap_n = 0; }
         if (old_pts) { free(old_pts); old_pts = NULL; old_pts_n = 0; }
     }
 
@@ -562,6 +671,10 @@ film_built:
 	}
     }
     if (old_pts) { free(old_pts); old_pts = NULL; old_pts_n = 0; }
+    if (old_snap) {
+        deposit_restore_old_dose( r, old_snap, old_snap_n );
+        free(old_snap); old_snap = NULL; old_snap_n = 0;
+    }
     deposit_share_dose( r, imp, conc );
 
     /*make sure things are okey-dokey*/

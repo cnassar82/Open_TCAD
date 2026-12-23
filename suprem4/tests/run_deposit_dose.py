@@ -31,6 +31,9 @@ initialize boron conc=1e15 orient=100
 CASES = {
     "oxide on oxide": ("deposit oxide thick=0.005 divisions=8\nimplant phosphorus dose=1e14 energy=10\n",
                        "deposit oxide thick=0.3 divisions=10 space=0.04", 1, 3, 0.0, 0.3),
+    # wide surface edges on a thick oxide: column feet split the old oxide triangles (T-junctions)
+    "oxide T-junctions": ("deposit oxide thick=0.25 divisions=2\nimplant bf2 dose=1e14 energy=10\n",
+                          "deposit oxide thick=0.15 divisions=8", 1, 5, 0.0, 0.15),
     "silicon on silicon": ("implant arsenic dose=1e15 energy=40\n",
                            "deposit silicon thick=0.3 divisions=8 space=0.05", 3, 2, 0.0, 0.3),
     "doped poly on poly": ("deposit oxide thick=0.02 divisions=4\ndeposit poly thick=0.2 divisions=10\n"

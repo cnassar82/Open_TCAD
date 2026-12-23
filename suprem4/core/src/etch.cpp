@@ -1760,8 +1760,16 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
             res.crumbs += (int)(out.point.size() - kept.size());
             out.point = std::move(kept);
             for (Triangle &t : out.triangle) for (int &v : t.v) v = to[v];
+            std::map<int, std::tuple<int, int, double>> remapped;
+            for (auto &[p, ab] : tjunction) {
+                const int np = to[p], na = to[std::get<0>(ab)], nb = to[std::get<1>(ab)];
+                if (np >= 0 && na >= 0 && nb >= 0) remapped[np] = {na, nb, std::get<2>(ab)};
+            }
+            tjunction = std::move(remapped);
         }
     }
+    std::vector<char> is_film(out.triangle.size(), 0);
+    for (size_t t = 0; t < out.triangle.size(); ++t) is_film[t] = (out.triangle[t].region == film_region);
     res.split_regions += split_region_components(out);
     {
         std::set<std::pair<int, int>> pm;
@@ -1800,9 +1808,56 @@ EtchResult polygon_deposit(const Mesh &m, int material, double thick_um, double 
         std::vector<double> v;
         if (value_at(n.point, v, 0) && v.size() == n.value.size()) n.value = v;
     }
+    if (!tjunction.empty() && !m.species.empty()) {
+        // Splitting an old surface edge at a column foot shifts mixed-Voronoi control volume
+        // between the high-concentration surface and the interior of the split triangle.
+        // Restore each conserved species' solver-measure inventory on the split triangles' nodes
+        // (counting old triangles only, before deposit_share_dose shares the seam with the film).
+        Mesh old_only;
+        old_only.point = out.point;
+        old_only.region_material = out.region_material;
+        old_only.species = out.species;
+        old_only.node = out.node;
+        for (size_t t = 0; t < out.triangle.size(); ++t)
+            if (!is_film[t]) old_only.triangle.push_back(out.triangle[t]);
+        old_only.rebuild_index();
+        const bool p1 = solver_p1_lumping();
+        const std::vector<double> vo = node_volumes(m, p1);
+        const std::vector<double> vn = node_volumes(old_only, p1);
+        std::vector<char> changed(out.node.size(), 0);
+        for (size_t n = 0; n < out.node.size(); ++n) {
+            if (vn[n] <= 0.0) continue;
+            const int o = out.node[n].point < (int)m.point.size() ? m.node_at(out.node[n].point, out.node[n].material) : -1;
+            if (o < 0 || std::fabs(vn[n] - vo[o]) > 1e-12 * std::max(vn[n], vo[o])) changed[n] = 1;
+        }
+        for (size_t s = 0; s < m.species.size(); ++s) {
+            if (!conserved_species(m.species[s])) continue;
+            std::map<int, double> inv_o, inv_n;
+            for (size_t n = 0; n < out.node.size(); ++n) {
+                if (!changed[n]) continue;
+                const int mat = out.node[n].material;
+                inv_n[mat] += out.node[n].value[s] * vn[n];
+                const int o = out.node[n].point < (int)m.point.size() ? m.node_at(out.node[n].point, mat) : -1;
+                if (o >= 0) inv_o[mat] += m.node[o].value[s] * vo[o];
+            }
+            for (auto &[mat, inew] : inv_n) {
+                if (!(inew > 0.0)) continue;
+                const double f = inv_o[mat] / inew;
+                if (std::fabs(f - 1.0) <= 1e-14) continue;
+                for (size_t n = 0; n < out.node.size(); ++n) {
+                    if (!changed[n] || out.node[n].material != mat) continue;
+                    out.node[n].value[s] *= f;
+                    for (size_t sa = 0; sa < m.species.size(); ++sa)
+                        if (total_of_active(m.species[sa]) == m.species[s]) out.node[n].value[sa] *= f;
+                }
+            }
+        }
+    }
     // the film's region after the region split / renumbering: the region of the first
-    // film triangle (they follow the old ones)
-    res.new_region = (int)out.triangle.size() > (int)m.triangle.size() ? out.triangle[m.triangle.size()].region : film_region;
+    // film triangle
+    res.new_region = film_region;
+    for (size_t t = 0; t < out.triangle.size(); ++t)
+        if (is_film[t]) { res.new_region = out.triangle[t].region; break; }
     res.mesh = std::move(out);
     res.band_triangles_out = (int)local.triangle.size();
     for (const Triangle &t : local.triangle) {
