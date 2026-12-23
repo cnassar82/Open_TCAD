@@ -118,7 +118,7 @@ int main(int argc, char **argv)
             Mesh same = in;
             for (Node &n : same.node) std::fill(n.value.begin(), n.value.end(), -1.0);
             TransferReport ri;
-            transfer_fields(in, same, ri, restore, true, rmode);
+            transfer_fields(in, same, ri, restore, solver_p1_lumping(), rmode);
             for (size_t n = 0; n < in.node.size(); ++n)
                 if (same.node[n].value != in.node[n].value) {
                     std::string d;
@@ -132,7 +132,7 @@ int main(int argc, char **argv)
                 }
             auto t1 = std::chrono::steady_clock::now();
             TransferReport tr;
-            transfer_fields(in, out, tr, restore, true, rmode);
+            transfer_fields(in, out, tr, restore, solver_p1_lumping(), rmode);
             double tsec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
             std::printf("transfer %.2f s | nodes exact %d interpolated %d gas %d clipped %d | inventory error "
                         "interpolated %.3g final %.3g (box-volume inventory change %.3g)\n", tsec, tr.exact, tr.interpolated,

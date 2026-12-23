@@ -936,7 +936,7 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
     // restored either; an etch of every material (material < 0) restores nothing.
     std::vector<int> no_restore{GAS, material};
     if (relabel) no_restore.push_back(opt.relabel_to);
-    transfer_fields(m, out, tr, material >= 0, true, Restore::WEIGHTED, &no_restore);
+    transfer_fields(m, out, tr, material >= 0, solver_p1_lumping(), Restore::WEIGHTED, &no_restore);
     res.inventory_error = tr.max_rel_final;
     if (relabel) {
         // the converted material's dopant goes with it: a node of the new material inside

@@ -32,6 +32,10 @@ namespace suprem_core {
 // as in dbase/geometry.c (or P1 lumping, area/3).
 std::vector<double> node_volumes(const Mesh &m, bool p1_lumping = false);
 
+// The measure SUPREM's solver, implants and deposits count dopant in: true for area/3 (it runs with
+// SUPREM4_MASS_LUMPING=p1), false for the mixed Voronoi volumes (default).
+bool solver_p1_lumping();
+
 // Inventory of species slot s per material: sum of value x volume.
 std::vector<double> inventory(const Mesh &m, const std::vector<double> &vol, int slot, int nmat = 12);   // material slots (SUPREM MAXMAT)
 
@@ -56,14 +60,17 @@ enum class Restore {
     WEIGHTED,   // minimum change weighted by the node's value x its relative interpolation spread (default; 2026-12-02, audit C7)
     SCALE       // uniform factor per material
 };
+// The inventories are restored in the solver's measure. The triangle integral (p1_lumping = true) was
+// restored until 2026-12-23: it differs from the solver's sum by a few percent on obtuse meshes, so every
+// rebuild changed the dose the solver went on with (1.3 % of the boron of a UCB161 PMOS wafer).
 // no_restore: materials whose inventory is not restored even when restore is set (an etch's
 // etched material: its dopant leaves with it; 2026-12-02, audit C7)
-void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool restore = true, bool p1_lumping = true,
+void transfer_fields(const Mesh &old, Mesh &neu, TransferReport &rep, bool restore = true, bool p1_lumping = solver_p1_lumping(),
                      Restore mode = Restore::WEIGHTED, const std::vector<int> *no_restore = nullptr);
 
 // WP6b: fields after a Lagrangian update (update_mesh).  Nodes at kept points
 // copy their old values exactly; inserted nodes are interpolated as in
-// transfer_fields.  The conserved inventories (P1, per material) are then
+// transfer_fields.  The conserved inventories (per material) are then
 // restored only on the nodes at changed points (inserted points and vertices
 // of new triangles), so all other nodes keep their old values bit for bit:
 // per connected patch of changed nodes against the old nodes of that patch,

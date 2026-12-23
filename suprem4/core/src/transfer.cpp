@@ -56,6 +56,12 @@ bool log_interp_species(int imp)
     return imp == 0 || imp == 1 || imp == 6 || imp == 7 || imp == 27 || imp == 29 || imp == 30 || imp == 49;
 }
 
+bool solver_p1_lumping()
+{
+    const char *lump = std::getenv("SUPREM4_MASS_LUMPING");   // as dbase/geometry.c
+    return lump && std::strcmp(lump, "p1") == 0;
+}
+
 std::vector<double> node_volumes(const Mesh &m, bool p1)
 {
     std::vector<double> vol(m.node.size(), 0.0);

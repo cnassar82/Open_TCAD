@@ -384,7 +384,7 @@ bool try_budget_remesh(const Mesh &src, double budget, Mesh &out, TransferReport
         return false;
     }
     tr = TransferReport();
-    transfer_fields(src, out, tr, true, true, Restore::WEIGHTED);
+    transfer_fields(src, out, tr);
     if (tr.max_rel_final > 1e-3) {
         why = "remesh inventory error " + std::to_string(tr.max_rel_final);
         return false;
@@ -667,8 +667,7 @@ int core_call(const char *in_path, const char *out_path, double delta_um, double
                 // from the original mesh: conserve what SUPREM conserves, in SUPREM's own measure
                 // (2026-12-02, audit C7: box volumes unless SUPREM runs with SUPREM4_MASS_LUMPING=p1,
                 // dbase/geometry.c; the box measure was restored even then)
-                const char *lump = std::getenv("SUPREM4_MASS_LUMPING");
-                update_fields(m, fresh, ur.changed, tr, !(lump && std::strcmp(lump, "p1") == 0));
+                update_fields(m, fresh, ur.changed, tr, !solver_p1_lumping());
                 int flips = 0;
                 // point budget (2026-11-28): an update that multiplies the points (a deposit's
                 // sliver film once went 21.9k -> 175k) is set aside and the regeneration below,
@@ -1066,7 +1065,7 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
             return -1;
         }
         TransferReport tr;
-        transfer_fields(in, out, tr, true, true, Restore::WEIGHTED);
+        transfer_fields(in, out, tr);
         SupremCheck sc = check_suprem(out, 5);
         if (!sc.ok()) { say("regrid result rejected: " + (sc.messages.empty() ? std::string("?") : sc.messages.front())); return -1; }
         auto bad = check_invariants(out);
@@ -1132,7 +1131,7 @@ extern "C" int suprem_core_device_mesh(const char *in_path, const char *out_path
             return -1;
         }
         TransferReport tr;
-        transfer_fields(in, out, tr, true, true, Restore::WEIGHTED);
+        transfer_fields(in, out, tr);
         SupremCheck sc = check_suprem(out, 5);
         if (!sc.ok()) { say("device mesh rejected: " + (sc.messages.empty() ? std::string("?") : sc.messages.front())); return -1; }
         auto bad = check_invariants(out);
