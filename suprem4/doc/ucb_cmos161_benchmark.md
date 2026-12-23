@@ -1,5 +1,9 @@
 # UCB CMOS161 calibration benchmark (2026-11-30)
 
+> The deck was recalibrated on 2026-12-23 with OED and TED on: see `docs/validation.md`, section 7, for
+> the state and the open points, and `docs/calibration-parameters.md` for the values. The model set and
+> the results below are the earlier ones.
+
 The UC Berkeley 0.35 um baseline run CMOS161 (A. Horvath, S. Parsa, H.-Y. Wong, *0.35 um CMOS
 process on six-inch wafers, Baseline Report IV*, UCB/ERL M05/15, 2005;
 `process_flows/UCB/baselinerptIV.pdf`) is the only data set we have with both measurements and an

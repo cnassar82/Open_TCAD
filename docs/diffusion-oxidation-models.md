@@ -123,7 +123,7 @@ Below that dose they are free from the start. Two optional models refine this:
 
     These runs start from the measured as-implanted profile. If you simulate the implant, use `dualpearson`, which includes the channeling tail: it gives a 123 nm shift for the 800 °C anneal, against 119 nm measured. Plain `pearson` leaves the tail out and gives 213 nm.
 
-    These settings are for boron in inert anneals. They have not been checked during oxidation, for other dopants, or in a full CMOS flow: the UCB CMOS161 calibration was done without them. They also weaken oxidation-enhanced diffusion (at 1000 °C in dry O₂, from 22 to 14 nm of extra boron depth in 30 min), which is why they are not the default. Do not add them to the UCB CMOS161 deck.
+    These settings are for boron in inert anneals. They have not been checked during oxidation or for other dopants. The UCB CMOS161 deck uses the point-defect values from the LDD implant on, where every anneal is in nitrogen, and not before. They also weaken oxidation-enhanced diffusion (at 1000 °C in dry O₂, from 22 to 14 nm of extra boron depth in 30 min), which is why they are not the default. Do not use them in steps that oxidize.
 
 ### Point-Defect Parameters
 

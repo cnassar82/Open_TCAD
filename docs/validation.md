@@ -22,7 +22,7 @@ Upstream SUPREM-IV's 1991 oxide phosphorus diffusivity (`Dix.0=7.6e-3, Dix.E=3.5
 
 The TED model is valid for boron in inert anneals **with its fitted settings, not with the defaults**. The settings were fitted to four published experiments (Packan, Stolk, Cowern and Lim). They then predicted the boron depths of a fifth, Michel (1987), within 22 nm rms over 14 anneals from 800 to 1000 °C. With the default point-defect values, boron moves several times too far.
 
-TED is off unless a deck sets `plus.n`, and no example deck does, so the UCB CMOS161 match does not test it. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
+TED is off unless a deck sets `plus.n`. The UCB CMOS161 deck does since 2026-12-23; the other example decks do not. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
 
 ## 5. Continuous Furnace Temperature Ramps
 
@@ -35,6 +35,16 @@ Material-aware Mmg2d coarsening enforces strict dopant-inventory conservation ($
 ## 7. Measured Silicon End-to-End Benchmark (UCB CMOS 161)
 
 The [UCB CMOS 161 example report](examples/ucbcmos161.html) documents the end-to-end validation of `calibrated_2026.mod` + IALM + van Dort QM against measured SRP profiles, sheet resistances ($R_s$), quasi-static gate $C$–$V$, $I_D$–$V_G$, $I_D$–$V_D$, and $V_t(L)$. See also `suprem4/doc/ucb_cmos161_benchmark.md`.
+
+The deck was recalibrated on 2026-12-23 with oxidation-enhanced and transient enhanced diffusion turned on. The example report, the project's figures and the numbers in section 8 are from the calibration before it. The new state at $L = 0.4\,\mu$m (each device simulated as a mirrored half):
+
+| | NMOS | PMOS |
+|---|---|---|
+| $V_t$ error at 0 / 1 / 2 / 3 V body bias | −3 / +14 / +13 / +11 mV | −19 / −3 / −11 / +9 mV |
+| $I_D$–$V_D$, mean error at $\|V_G\|$ = 1 / 2 / 3 / 4 V | +7 / −2 / +3 / +1 % | +9 / +5 / +9 / +9 % |
+| $I_D$–$V_G$ at 3.3 V drain, mean error | +12 % | −13 % |
+
+Still open: the p-well holds about 40 % more boron than the SRP shows (dose from 0.25 to 2.45 µm; UCB's own TSUPREM4 profile holds 50 % more), the NMOS threshold-implant split moves $V_t$ by 182 mV where 222 mV was measured, the N+ sheet resistance is 62 Ω/sq against 40, and the gate $C$–$V$ turns on 0.13 V early unless it was measured at about 1 MHz, which UCB's report does not say. The 1 and 2 µm transistors have not been rerun.
 
 ## 8. Device Mesh and Mobility (v0.15)
 
