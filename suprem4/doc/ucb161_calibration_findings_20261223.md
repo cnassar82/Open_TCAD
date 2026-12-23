@@ -20,8 +20,10 @@ How sure each statement is:
 - **Neither blind test passes yet.** In both, VT came out too low. The evidence points to wrong device inputs (real gate
   length, interface charge) more than to the OED or segregation values.
 - **PMOS current is too high at low drain voltage in both UCB processes** (17 to 19 %), but only 4 to 6 % high in saturation.
-  It looks like missing series resistance. The cause is not found yet (section 13).
-- **A second UCB process, 1.3 µm CMOS, was added as a cross-check** (section 12). It gives no reason to change the set.
+  It looks like missing series resistance. The cause is not found yet; a boron trap at the oxide is ruled out (section 13).
+- **A second UCB process, 1.3 µm CMOS, was added as a cross-check** (section 12). It gives no reason to change the process set.
+- **The mobility model is not universal yet.** One parameter, `NINT`, must be near 1e10 for the 1.3 µm NMOS and 9.5e11 for CMOS161.
+  With the shipped 9.5e11 the 1.3 µm NMOS carries 30 to 42 % too little current (section 12).
 
 "Calibrated" here means SRP, C-V, ID-VG and ID-VDS all match for NMOS and PMOS. VT roll-off is a bonus.
 
@@ -196,6 +198,8 @@ only means something with `suprem4/build/latest`.
 | Point | Simulated | Measured | What we know |
 |---|---|---|---|
 | PMOS current at low drain voltage | 19 % high (CMOS161), 17 % (CMOS180 at 0.40 µm) | | Behaves like 200 to 600 Ω of missing series resistance. Section 13 |
+| Interface scattering charge `NINT` | 9.5e11 for CMOS161 and Sub-CMOS | about 1e10 for CMOS150 NMOS | Effective fit value. What it stands in for is not known. Section 12 |
+| CMOS150 PMOS in saturation, L = 1.2 µm | 25 % low | | Not mobility or saturation velocity alone. Section 13 |
 | CMOS180 real gate length | | not reported | Inferred 0.39 µm (NMOS). UCB's SEM photos show nominal 0.6 µm lines at 0.65 to 0.75 µm; the same offset gives about 0.39 µm. No photo of the 0.3 µm gate itself |
 | Sub-CMOS turn-on | VT 117 mV low | 0.719 V | Too sharp near threshold, even with uniform traps |
 | N+ sheet resistance | 62 / 63 Ω/sq | 40 / 52 Ω/sq | Too high in both UCB processes: phosphorus activation |
@@ -224,6 +228,7 @@ old OED and segregation. `ucbcmos161_3d` and the two CMOS180 decks also change t
 | Different VT extraction explains the NMOS gap | No. The same method on both curves still left 68 mV at that stage |
 | PMOS body effect as a shared model error (CMOS161 and CMOS150) | No. Two different causes, both within the data's uncertainty (section 12) |
 | Raising the CMOS161 charge to UCB's 9e10 | Helps the long-channel PMOS, but doubles the VT error at 0.4 µm (section 12) |
+| Boron trapped at the oxide as the cause of the PMOS excess | Moves VT by 0.3 V or more; weaker traps still cost 70 to 230 mV (section 13) |
 | One common doping error behind both blind tests | Not supported: the signs differ (slope in Sub-CMOS, channel length in CMOS180) |
 
 ## 10. Working method
@@ -254,6 +259,9 @@ Some of these are in earlier messages, commits or notes:
 - *"C-V is only 0.02 V early at 1 MHz."* True at 2.0 fF/µm², but 0.06 to 0.09 V higher up.
 - *"PMOS drive current is 5 to 9 % high in CMOS161."* That is an average over the drain sweep. At 2 to 4 V gate it is
   19 % high up to 0.5 V drain and 4 % high from 2 V up.
+- *"Channel mobility is not the cause: 64 cm²/Vs simulated at 2 µm, 66 in Table 8."* (commit `1b50a99`) That compared two
+  different gate lengths. The like-for-like comparison is in section 13.
+- *"A boron trap at the oxide is a possible cause of the PMOS excess."* (same commit) Ruled out, section 13.
 - *"P-LDD BF₂ 5e13 in two halves"* (comment in `process.in`). UCB implanted 5e13 twice, 1e14 in total. The cards are right,
   the comment is not.
 - The 2 µm NMOS VT values from the "remeshing off" run in the TED handoff come from a device mesh with the row error of
@@ -305,6 +313,24 @@ q·ΔQf/Cox (at 1e10 this reproduces section 3):
 This speaks against 0.30, though mostly through the CMOS150 PMOS with its large lot spread. The first two are too close to
 separate; the oxidation data of section 2 still favor 0.70 eV.
 
+**Mobility: one value of `NINT` does not fit all processes.** The mobility model (IALM) has an interface scattering charge,
+`NINT` = 9.5e11 cm⁻², fitted to CMOS161 and Sub-CMOS. With screening practically off (`CSCRN.COUL` = 1e20) it caps electron
+mobility at the surface near `D1N.COUL`/`NINT` = 210 cm²/Vs. Only this value changed:
+
+| `NINT` | CMOS150 NMOS, L = 1.2 µm, mobility at 50 mV (measured 412 to 423) | CMOS150 NMOS ID-VDS, gate 3 and 5 V | CMOS161, L = 0.4 µm, gain K, NMOS / PMOS (measured 69.9 / 29.2) |
+|---|---|---|---|
+| 9.5e11 (now) | 225 to 228 cm²/Vs | 30 to 42 % low | 68.8 / 28.8 µA/V² |
+| 4e11 | 303 to 308 | not run | not run |
+| 1e10 | 424 to 430 | **−6 to +8 %** | 133.2 / 42.3 |
+
+- **UCB's measured fixed charge does not explain the difference:** 9e10 (CMOS161) and 1.1e11 cm⁻² (CMOS150).
+- **The swing gives no sign of traps either:** 88 mV/decade simulated without traps in the CMOS161 NMOS, 85 measured; 99 against
+  97 in CMOS150. Traps close to the band edge would not show in the swing, so they are not excluded.
+- So `NINT` stands in for something we have not identified (inferred). Until then CMOS150 currents need their own value,
+  and a new process cannot be predicted from the model.
+- **Caveat:** Table 13 lists a mobility of 242 for this NMOS. That disagrees with UCB's Fig. 18 (390 to 440) and with the gain in
+  the same table (K′ = 30, at least 348 cm²/Vs), which Fig. 17 reproduces.
+
 ## 13. PMOS current: looks like missing series resistance
 
 Stored 0.4 µm curves, W = 2.5 µm, CMOS180 simulated at L = 0.40 µm. Mean error of ID-VDS:
@@ -332,7 +358,7 @@ Stored 0.4 µm curves, W = 2.5 µm, CMOS180 simulated at L = 0.40 µm. Mean erro
 
 | Suspect | Result |
 |---|---|
-| Channel mobility | Simulated 64 cm²/Vs at 2 µm, UCB's Table 8 gives 66 (NMOS 195 against 205) |
+| Channel mobility at moderate gate voltage | UCB's gain factor K, same device and method: 28.8 µA/V² simulated, 29.2 from Fig. 15, 28 in Table 8 (NMOS 68.8 / 69.9 / 68). This does not test how fast mobility falls at high gate voltage |
 | Metal contact resistance | The decks use UCB's measured values. CMOS180's contacts are far better, the excess is the same |
 | Extension implant dose | UCB's run cards confirm 5e13 twice |
 | BF₂ stopped in the gate oxide | 69 % reaches the silicon; a hand estimate gives 60 to 71 % |
@@ -340,24 +366,47 @@ Stored 0.4 µm curves, W = 2.5 µm, CMOS180 simulated at L = 0.40 µm. Mean erro
 | Narrower PMOS channel | The simulated widths of NMOS and PMOS differ by 0.05 µm; a width factor fits worse |
 | Boron moving faster in the spacer oxide | 300 times faster raises the extension only from 1,500 to 1,641 Ω/sq |
 
-**Still possible (inferred, not tested in a device):**
-- **Silicide to P+ silicon.** The silicide takes up boron, which raises the resistance of this interface for P+ only. The
-  decks do not model it, and a metal-to-diffusion contact test may not see it.
-- **Boron trapped at the silicon/oxide interface.** Kohli [8] writes that it is not uncommon for 50 % of a shallow implant to be
-  trapped there and inactive. The set has such a trap for phosphorus but none for boron. SUPREM supports it (`boron silicon
-  trap.max=`). In a 1D column of the extension, with the phosphorus values for the other trap parameters:
+**Boron trapped at the silicon/oxide interface: ruled out.** Kohli [8] writes that it is not uncommon for 50 % of a shallow
+implant to be trapped there and inactive, and SUPREM supports it (`boron silicon trap.max=`). In a 1D column of the extension
+it has the right size. But the same trap takes the channel boron too (1D columns, trap active from the first step, other trap
+parameters as for phosphorus):
 
-| Boron trap density | Boron lost from silicon | Extension sheet resistance | Extra resistance, source plus drain (estimate) |
+| Trap density, binding strength | Extension sheet resistance | CMOS161 NMOS VT error, 0 / 3 V body bias | CMOS150 NMOS / PMOS VT error, 0 V |
 |---|---|---|---|
-| none (now) | 4 % | 1,500 Ω/sq | 0 |
-| 3e13 cm⁻² | 50 % | 2,131 Ω/sq | about 130 Ω |
-| 1e14 cm⁻² | 73 % | 3,104 Ω/sq | about 320 Ω |
+| none (now) | 1,500 Ω/sq | 0 / −13 mV | −1 / −61 mV |
+| 1e13 cm⁻², as phosphorus | 1,661 Ω/sq | −310 / −580 mV | −358 / +593 mV |
+| 3e13 cm⁻², as phosphorus | 2,131 Ω/sq | −317 / −592 mV | −362 / +595 mV |
+| 1e14 cm⁻², as phosphorus | 3,104 Ω/sq | −318 / −593 mV | −363 / +595 mV |
+| 1e14 cm⁻², 0.1 of that | 2,330 Ω/sq | −232 / −433 mV | not run |
+| 1e14 cm⁻², 0.03 | 1,781 Ω/sq | −144 / −273 mV | not run |
+| 1e14 cm⁻², 0.01 | 1,586 Ω/sq | −70 / −141 mV | not run |
 
-The estimate assumes 0.25 µm of extension on each side. A boron trap would also act on the channel boron of both transistors,
-so it cannot be switched on without checking VT and segregation again.
+No setting raises the extension enough and spares the channel.
 
-CMOS150 can separate these two from everything else: it has neither silicide nor LDD. If its PMOS shows no excess at low
-drain voltage, one of the two is the likely cause.
+**CMOS150 transistor at L = 1.2 µm: does not settle it.** W = 10 µm, no silicide, no LDD. If silicide or the extension causes the
+excess, it should be absent here. Set-up: half device from the gate oxide on, channel and wells from the 1D columns (no 2D
+well growth), 20 nm oxide, 3e10 cm⁻², gate 1.23 µm. Source/drain damage was set to UCB's junction depths (`plus.n` 0.14 for
+P+ instead of 0.05; N+ came out 226 nm deep, UCB has 170), so this is not a blind test of the source/drain. Simulated
+over measured (Figs. 17 and 18), at equal gate drive, set unchanged:
+
+| | ID-VG at 50 mV, 0.5 to 1.5 V drive | ID-VDS, drain up to 0.5 V | Drain 2 V and up |
+|---|---|---|---|
+| PMOS | 1.06 to 0.96 | −6 % | −25 % |
+| NMOS (control) | 0.53 to 0.55 (to 1.0 V) | −41 % | −35 % |
+
+- **No excess at low drain voltage in the PMOS.** That fits silicide or LDD resistance as the cause in CMOS161.
+- **But the PMOS is 25 % low in saturation**, and its measured current rises about twice as fast with drain voltage. Until that is
+  understood the low-drain result is not a clean zero: a fit gives −139 Ω, or +329 Ω if the current level is also free.
+- **The device is a weak detector.** 200 to 600 Ω at W = 2.5 µm would change its low-drain current by only 4 to 10 %.
+- **Mobility parameters do not close the saturation gap.** At 5 V gate it goes from −25 % to −21 % with `NINT` 1e10 and to −17 %
+  with the older, higher hole saturation velocity (`VSATP0` 2.4e7). Low drain voltage stays between −6 and 0 %.
+- **The NMOS was off for another reason:** the mobility model, section 12.
+
+**Still possible (inferred):**
+- **Silicide to P+ silicon.** The silicide takes up boron, which raises the resistance of this interface. The decks do not model
+  it. A patent (US 5,166,770) gives about 1e-5 Ω·cm² for TiSi₂ on P+, which would add about 400 Ω at W = 2.5 µm. It gives
+  the same value for phosphorus-doped N+, and the NMOS drain curves show no such excess, which speaks against it.
+- **Hole mobility falling too slowly at high gate voltage.** This would look the same as missing resistance.
 
 ## 14. Files
 
@@ -378,6 +427,9 @@ Runs and scripts are in `~/.cache/open-tcad-ucb161-recal/` (5.4 GB, on this mach
 | `pb_joint.py`, `pb_inv.py`, `pb_shift04.py` | Both processes together; boron the measured VTs need; charge as a gate shift |
 | `pd_fit.py`, `pd_meas.py`, `pd_250.py` | Width or resistance fit; UCB's figures against each other; a given resistance on every curve |
 | `pd_ext.py`, `pd_ldd.py`, `pd_col.py`, `pd_trap.py` | Extension sheet resistance, its dose by step, and a 5 s 1D column of it without and with a boron trap |
+| `tr_ch.py 161\|150`, `tr_weak.py` | Boron trap in the channel columns; weaker traps |
+| `c150_2d.py n\|p`, `c150_csv.py`, `c150_dev.py`, `c150_part.py` | CMOS150 transistor at L = 1.2 µm, UCB's Figs. 17 and 18 as data, comparison |
+| `c150_nint.py`, `c150_sat.py`, `c161_nint.py`, `c150_t13.py` | Other mobility parameters, one curve per run (1.5 to 4 minutes); UCB's own definitions |
 
 Figures and data for the website, CMOS161 only, not live: `suprem4/experiments/ucb161_recal_20261223/website/` (ignored by Git).
 
