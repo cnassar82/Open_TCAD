@@ -129,7 +129,7 @@ Automatic regrid runs before diffusion, which is usually enough. There are three
 
 Genius does **not** solve on the process mesh. After the last process step, Wafer Fab automatically runs `regrid device`, writing `study-device-mesh.str` while keeping `study-device.str` untouched:
 
-- Every boundary and material interface vertex is preserved verbatim.
+- Boundaries and material interfaces keep their shape to 0.3 nm, with their points re-spaced to 8 nm (wider where the process mesh is wider), so the channel gets the same mesh whatever spacing the process steps left.
 - Dopant profiles are transferred with inventory conserved.
 - Thin gate dielectrics are layered.
 - Silicon under thin gate dielectrics gets a structured layer of right-angled cells: `surf.first = 1 nm` first row, growing by `1.3×` down to `surf.depth = 25 nm`.

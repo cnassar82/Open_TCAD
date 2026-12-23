@@ -348,7 +348,7 @@ int restore_invalid_chains(Geo &g, std::vector<std::vector<int>> original, Remes
 // longer than the target size.  Chain end points and vertices shared with
 // other chains stay.  Chains whose simplification creates an intersection
 // are restored.  Returns the number of removed vertices.
-int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep, double rel)
+int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep, double rel, bool any_length = false)
 {
     if (tol <= 0 && rel <= 0) return 0;
     std::unordered_map<int, int> uses;
@@ -367,7 +367,7 @@ int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep, do
             while (j + 1 < v.size() && uses[v[j]] == 1) {
                 const Point &a = g.P[v[i]], &b = g.P[v[j + 1]];
                 Point mid{0.5 * (a.x + b.x), 0.5 * (a.y + b.y)};
-                if (dist(a, b) > std::min({h(a), h(mid), h(b)})) break;
+                if (!any_length && dist(a, b) > std::min({h(a), h(mid), h(b)})) break;
                 bool ok = true;
                 const double tl = std::max(tol, rel * std::min({h(a), h(mid), h(b)}));
                 for (size_t k = i + 1; k <= j && ok; ++k) ok = seg_dist(g.P[v[k]], a, b) <= tl;
@@ -382,6 +382,37 @@ int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep, do
     }
     removed -= restore_invalid_chains(g, original, rep, "coarsening");
     return removed;
+}
+
+// Device mesh: points on the boundary segments at multiples of `space` in the segment's main
+// coordinate (every 2nd, 4th, ... where the size field is that much larger).  The two faces of a
+// gate oxide get the same positions, so film_pass pairs them without inserting points in between.
+int lattice_chains(Geo &g, const SizeField &h, double space)
+{
+    int added = 0;
+    for (Canon &c : g.C) {
+        std::vector<int> out{c.pt[0]};
+        for (size_t i = 0; i + 1 < c.pt.size(); ++i) {
+            const Point a = g.P[c.pt[i]], b = g.P[c.pt[i + 1]];
+            const bool along_x = std::fabs(b.x - a.x) >= std::fabs(b.y - a.y);
+            const double u0 = along_x ? a.x : a.y, u1 = along_x ? b.x : b.y, len = dist(a, b);
+            const double lo = std::min(u0, u1), hi = std::max(u0, u1);
+            std::vector<std::pair<double, Point>> in;
+            for (long k = (long)std::ceil(lo / space); k * space < hi; ++k) {
+                const double t = (k * space - u0) / (u1 - u0);
+                const Point p{a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)};
+                if (std::min(t, 1 - t) * len < 0.6 * space) continue;
+                long every = 1;
+                while (every < 1024 && 2 * every * space <= h(p)) every *= 2;
+                if (k % every == 0) in.push_back({t, snap(p)});
+            }
+            std::sort(in.begin(), in.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
+            for (const auto &q : in) { g.P.push_back(q.second); out.push_back((int)g.P.size() - 1); ++added; }
+            out.push_back(c.pt[i + 1]);
+        }
+        c.pt = out;
+    }
+    return added;
 }
 
 void refine_chains(Geo &g, const SizeField &h)
@@ -1450,6 +1481,7 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
             own->adapt_to_solution(o.solution_decades, o.solution_floor);
         }
         own->adapt_to_potential(o.device_dpsi);
+        if (o.keep_chains && o.boundary_space > 0) own->coarsen_boundaries(o.boundary_space);
         if (o.max_points > 0) {
             const double est0 = own->estimate_points();
             if (est0 > 0.92 * o.max_points) {
@@ -1466,6 +1498,10 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
     if (!o.keep_chains) {
         rep.coarsened = coarsen_chains(g, h, o.coarsen_tol, rep, o.coarsen_rel);
         refine_chains(g, h);
+    } else if (o.boundary_space > 0) {
+        rep.coarsened = coarsen_chains(g, h, o.boundary_tol, rep, 0, true);
+        const int added = lattice_chains(g, h, o.boundary_space);
+        rep.notes.push_back("device boundaries: " + std::to_string(rep.coarsened) + " points replaced by " + std::to_string(added));
     }
     std::vector<std::pair<int, int>> layer_reg;
     std::vector<Pair> pairs = film_pairs(g, m.region_material, o, layer_reg);

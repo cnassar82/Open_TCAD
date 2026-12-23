@@ -643,6 +643,20 @@ double SizeField::enforce_point_budget(double max_points)
     return hi;
 }
 
+void SizeField::coarsen_boundaries(double size)
+{
+    auto raise = [&](int v) { size_[v] = std::max(size_[v], size / scale_); };
+    for (int t = 0; t < (int)m_.triangle.size(); ++t) {
+        const Triangle &tr = m_.triangle[t];
+        const int mat = m_.material_of(t);
+        const bool all = mat == SIO2 || mat == SINI || mat == OXNI || mat == TISI2;
+        for (int k = 0; k < 3; ++k) {
+            const int n = tr.nb[k];
+            if (all || n < 0 || m_.triangle[n].region != tr.region) { raise(tr.v[(k + 1) % 3]); raise(tr.v[(k + 2) % 3]); }
+        }
+    }
+}
+
 double SizeField::operator()(const Point &p) const
 {
     double b[3];

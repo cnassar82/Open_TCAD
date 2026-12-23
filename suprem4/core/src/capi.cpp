@@ -1117,6 +1117,7 @@ extern "C" int suprem_core_device_mesh(const char *in_path, const char *out_path
         o.keep_chains = true;
         o.coarsen_tol = 0;
         o.device_dpsi = dpsi_v > 0 ? dpsi_v : 0;
+        o.boundary_space = env("SUPREM4_DEVICE_BOUNDARY_SPACE_UM", 0.008);
         thin_barrier_layers(o);
         o.surface_first = first_um > 0 ? std::max(first_um, 2 * kResolutionUm) : 0;
         if (depth_um > 0) o.surface_depth = depth_um;
@@ -1139,7 +1140,7 @@ extern "C" int suprem_core_device_mesh(const char *in_path, const char *out_path
         write_str(to_str(out), out_path);
         std::string layer;
         for (const std::string &n : rep.notes)
-            if (n.rfind("device surface layer", 0) == 0) layer = "; " + n;
+            if (n.rfind("device ", 0) == 0) layer += "; " + n;
         char buf[600];
         std::snprintf(buf, sizeof buf, "points %zu -> %zu, triangles %zu -> %zu; %s%s; inventory error %.2g",
                       in.point.size(), out.point.size(), in.triangle.size(), out.triangle.size(),

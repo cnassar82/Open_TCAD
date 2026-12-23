@@ -63,6 +63,9 @@ class SizeField {
     // hmax).  Points on boundaries, interfaces and other materials keep
     // their size: geometry resolution is unchanged.
     void coarsen_to_solution(double decades, double factor);
+    // Device mesh: at least `size` um at every material boundary and exposed surface, and
+    // everywhere in dielectrics and TiSi2; the interiors of silicon and poly keep their sizes
+    void coarsen_boundaries(double size);
     // Material-aware regrid size field (2026-12-02), replacing the sizes taken from the old mesh:
     //  - silicon: hmax, refined where a conserved dopant's gradient asks for it (`decades` per
     //    element, from the old triangles' variation per unit length), never below si_floor;

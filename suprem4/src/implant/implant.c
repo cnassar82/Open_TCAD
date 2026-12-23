@@ -295,7 +295,7 @@ int implant( char * par, struct par_str *param )
 		}
 		for ( k = 0; k < nn; k++ ) {
 		    double d = nd[k]->sol[sol] - snap[k];
-		    if ( d > 0.0 && (nd[k]->mater == Si || nd[k]->mater == Poly) )
+		    if ( d > 0.0 && nd[k]->mater == Si )
 			nd[k]->sol[ts] += plus_n * d;
 		}
 	    }

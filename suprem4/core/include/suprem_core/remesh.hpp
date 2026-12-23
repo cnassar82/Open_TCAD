@@ -48,6 +48,12 @@ struct RemeshOptions {
     double device_dpsi = 0;          // > 0: refine silicon junctions to this potential step (V)
     double solution_floor = 0;       // > 0: dopant refinement may go down to this size (um); 0: the local finest
     bool keep_chains = false;         // boundary / interface vertices unchanged (regrid: films keep their discretization)
+    // > 0 (um), with keep_chains (device mesh): the boundaries are thinned to this spacing instead of
+    // keeping every vertex the process steps left (a spacer etch or a silicide leaves one per 2 nm).
+    // surface_layer stops where its row spacing passes the surface's own, so a 1.6 nm surface got
+    // rows down to 1-2 nm only and the mobility model saw unstructured triangles in the inversion layer.
+    double boundary_space = 0;
+    double boundary_tol = 3e-4;       // um: ... staying this close to the removed vertices
     double coarsen_factor = 0;        // > 1: silicon interiors may coarsen by up to this per remesh (SizeField::coarsen_to_solution)
     double coarsen_tol = 1e-5;        // um; chain vertices may be dropped within this (0: keep all)
     double coarsen_rel = 0;           // > 0: ... or within this fraction of the local size (regrid, material-aware)
