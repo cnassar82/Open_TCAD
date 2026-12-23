@@ -364,7 +364,7 @@ static void oxide_slip(int i, double **chem, double slip[2])
     v[0] = imptosol[XVEL];
     v[1] = imptosol[YVEL];
     slip[0] = slip[1] = 0.0;
-    if (nd[i]->mater != SiO2) return;
+    if (v[0] == -1 || v[1] == -1 || nd[i]->mater != SiO2) return;
     j = node_mat(i, Si);			/* the point moves with this node (point_vel) */
     if (j == -1) j = node_mat(i, Poly);
     if (j == -1) return;

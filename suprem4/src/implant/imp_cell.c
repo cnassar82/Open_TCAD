@@ -89,7 +89,8 @@ static void cell_polygons(double p[3][2], float *area, double poly[3][5][2], int
 	    w[i] = dot[i] * ((p[j][0]-p[k][0])*(p[j][0]-p[k][0]) + (p[j][1]-p[k][1])*(p[j][1]-p[k][1]));
 	    t += w[i];
 	}
-	for (q = 0; q < 2; q++) ctr[q] = (w[0]*p[0][q] + w[1]*p[1][q] + w[2]*p[2][q]) / t;
+	if (t > 0.0)
+	    for (q = 0; q < 2; q++) ctr[q] = (w[0]*p[0][q] + w[1]*p[1][q] + w[2]*p[2][q]) / t;
     }
 
     if (obtuse < 0) {
@@ -177,7 +178,10 @@ static struct depth_profile *profile_of(struct imp_info *d)
      * (a Pearson shape beyond its valid range) */
     v0 = imp_vert(0.0, d);
     for (i = 0; ; i++) {
-	if (i >= all) p->neg = realloc(p->neg, sizeof(double) * (all = 2 * all + 64));
+	if (i >= all) {
+	    p->neg = realloc(p->neg, sizeof(double) * (all = 2 * all + 64));
+	    if (!p->neg) panic("implant: out of memory");
+	}
 	if (i == 0) { p->neg[0] = 0; p->nneg = 1; continue; }
 	v = imp_vert(-i * PRS_DX, d);
 	if (!(v < 1e-14 ? v > 0 : v <= v0 * (1 + 1e-9)) || i * PRS_DX > d->maxz) break;
@@ -400,6 +404,7 @@ void imp_cell_component(struct beam_col *col, int ncol, struct imp_info *Idat, d
 
     nprof = 0;
     st = malloc(sizeof(struct strip) * (ncol + 1));
+    if (!st) panic("implant: out of memory");
     for (mat = 0; mat < MAXMAT; mat++) {
 	for (i = 0; i < nreg; i++) if (mat_reg(i) == mat) break;
 	if (i == nreg) continue;
@@ -445,6 +450,7 @@ void imp_cell_start(void) { res_dose = res_h2 = res_h = res_sig = 0; }
 void imp_cell_store(double *gain, int sol)
 {
     double *v = calloc(nn + 1, sizeof(double));
+    if (!v) panic("implant: out of memory");
     int t, i;
     for (t = 0; t < ne; t++)
 	for (i = 0; i < num_vert(t); i++) v[tri[t]->nd[i]] += tri[t]->earea[i];

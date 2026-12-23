@@ -237,6 +237,7 @@ int vs;		/*storage location of V defects*/
     for( ncol = 0, cur = surf; cur != NULL; cur = cur->next ) ncol++;
     cols = malloc( sizeof(struct beam_col) * (ncol + 1) );
     gain = calloc( nn + 1, sizeof(double) );
+    if ( !cols || !gain ) panic( "implant: out of memory" );
 
     /* For each component and beam column, the equivalent-depth chain through the stack; then the
      * average of the component's profile over the control volume of every node (imp_cell.c). */

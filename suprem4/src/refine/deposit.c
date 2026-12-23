@@ -269,6 +269,9 @@ static void deposit_share_dose(int region,int doped,double conc)
             if(c>0)
                 for(i=0;i<n_imp;i++)
                     if(conserved_parent(soltoimp[i])==imp)nd[n]->sol[i]*=shared/c;
+            else if(shared>0)
+                for(i=0;i<n_imp;i++)
+                    if(conserved_parent(soltoimp[i])==imp)nd[n]->sol[i]=shared;
             nd[n]->sol[j]=shared;
         }
     }

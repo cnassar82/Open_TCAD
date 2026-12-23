@@ -7,19 +7,15 @@
 //    copy the old node exactly.
 //  - Gas nodes (ambient values) are copied from the nearest old gas node.
 //  - Conserved species (total dopant concentrations): the inventory per
-//    material, measured as the exact integral of the P1 field (lumped
-//    area/3 volumes), is restored to the old one by the minimum change
-//    weighted by each node's interpolation uncertainty (the spread of the
-//    old values it was interpolated from; exact copies do not change), so the
-//    correction lands where the old profile was under-resolved instead of
-//    rescaling the whole material; values stay non-negative.  The active
-//    concentration of a dopant changes in proportion to its total.
-//    Why P1 and not SUPREM's mixed-Voronoi box volumes: on the sliver /
-//    obtuse triangles of SUPREM meshes the box sum is a poor quadrature
-//    (e.g. 25 % below the field integral in a pad oxide), so restoring it
-//    would remove real dopant.  On the new Delaunay meshes both agree.  Everything else
-//    (point defects, oxidant, velocities, stresses, potential) is
-//    interpolated only.
+//    material, measured in SUPREM's solver measure (mixed-Voronoi box volumes,
+//    or lumped area/3 when SUPREM4_MASS_LUMPING=p1; see solver_p1_lumping()),
+//    is restored to the old one by the minimum change weighted by each node's
+//    interpolation uncertainty (the spread of the old values it was
+//    interpolated from; exact copies do not change), so the correction lands
+//    where the old profile was under-resolved instead of rescaling the whole
+//    material; values stay non-negative.  The active concentration of a dopant
+//    changes in proportion to its total.  Everything else (point defects,
+//    oxidant, velocities, stresses, potential) is interpolated only.
 #pragma once
 #include <string>
 #include <vector>

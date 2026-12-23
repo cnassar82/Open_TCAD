@@ -75,6 +75,9 @@ int mk_nodes;
 
     /*next build the connectivity pieces that are not fundamental*/
     bd_connect("Mesh Creation");
+
+    /* a new mesh invalidates the node pointers cached by diffuse/film_exchange.c */
+    { extern void film_exchange_reset(void); film_exchange_reset(); }
 }
 
 
