@@ -1129,6 +1129,10 @@ METHOD Type=DDML1 NS=Basic LS=MUMPS MaxIteration=80 Damping=Potential
     interfaces = [line for line in out.splitlines() if "InsulatorInterface" in line]
     assert len(interfaces) == 4 and all("QF=1e+10" in line for line in interfaces), interfaces
     assert "ID=region_0_to_sti_oxide" in out and out.index("InsulatorInterface") < out.index("PMI")
+    # a silicon surface carved in steps by the width cuts: no surface-field treatment; it stays on otherwise
+    assert "ESurface" not in out
+    models = [line for line in fab_25d.header_3d(head, info, 0.5, stepped=True).splitlines() if line.startswith("MODEL")]
+    assert models == ["MODEL Region=region_0 Fermi=false ESurface=false"], models
     touching = fab_25d.header_3d(head, info, 0.5, {(0, 1), (1, 2), (0, 2)})     # only the pairs that share faces
     assert [line.split()[2] for line in touching.splitlines() if "InsulatorInterface" in line] == [
         "ID=region_0_to_region_1", "ID=region_1_to_region_2"]

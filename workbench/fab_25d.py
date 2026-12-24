@@ -422,12 +422,15 @@ def touching(mesh: Path) -> set[tuple[int, int]]:
     return pairs
 
 
-def header_3d(head: str, info: dict, half_width: float, pairs: set | None = None) -> str:
+def header_3d(head: str, info: dict, half_width: float, pairs: set | None = None, stepped: bool = False) -> str:
     """The 2D export's Genius deck header (up to the equilibrium solve) made the joined mesh's:
     TIF3D import, contacts as boundary faces (2D contact resistance in ohm um becomes ohm per
     contact of half_width µm), an interface for each semiconductor/oxide pair of the 3D regions
     that touch (pairs of region indices, touching(); every pair when None: Genius refuses an
-    interface the mesh does not have)."""
+    interface the mesh does not have). stepped: the width cuts carve the silicon surface in steps,
+    and Genius' surface-field treatment would take the sideways normal of a step wall: the vertical
+    field then counts as a driving field and velocity saturation cuts the current (one 6 nm step:
+    10 times at VG = 1.1 V). So it is off there, as on process3d's staircase meshes (device.py)."""
     contacts = set(info.get("contacts") or [])
     qf = None
     out = []
@@ -441,6 +444,8 @@ def header_3d(head: str, info: dict, half_width: float, pairs: set | None = None
             line = re.sub(r"\s+Z\.Width=\S+", "", line, flags=re.I)
         elif card == "IMPORT":
             line = f'IMPORT TIF3DFile="{MESH}"'
+        elif card == "MODEL" and stepped and not re.search(r"\bESurface=", line, flags=re.I):
+            line = line.rstrip() + " ESurface=false"
         elif card in {"CONTACT", "BOUNDARY"}:
             params = dict(w.split("=", 1) for w in words[1:] if "=" in w)
             kind = params.get("Type", "")
@@ -596,7 +601,8 @@ def assemble(case_dir: Path, job: dict) -> dict:
     head, separator, _ = Path(header).read_text(encoding="utf-8").partition("SOLVE Type=EQUILIBRIUM")
     if not separator:
         raise ValueError("The exported base deck has no equilibrium stage.")
-    (out / "device.inp").write_text(header_3d(head, info, plan["half_width"], touching(out / MESH))
+    (out / "device.inp").write_text(header_3d(head, info, plan["half_width"], touching(out / MESH),
+                                              stepped=bool(specs) and bool(o["carve"]))
                                     + "SOLVE Type=EQUILIBRIUM\nEND\n", encoding="utf-8")
     (out / "assembly.json").write_text(json.dumps({**info, "plan": plan}, indent=2, default=str) + "\n", encoding="utf-8")
     print(f"fab_25d: wrote {MESH_DIR}/{MESH}: {info['n3d_nodes']:,} nodes, {info['n3d_prisms']:,} prisms, "
