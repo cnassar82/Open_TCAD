@@ -1,0 +1,40 @@
+# The manual as one PDF (docs/tools/build_manual_pdf.py): built when the manual changes, so that a broken
+# formula, picture or chapter shows at once, and attached to every published release.
+name: Manual PDF
+
+on:
+  push:
+    branches: [main, "release/*"]
+    paths: [docs/**, mkdocs.yml, .github/workflows/manual-pdf.yml]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    name: Build the PDF
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write        # to attach it to the release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq poppler-utils fonts-dejavu
+          pip install -q "mkdocs>=1.6,<2" "pymdown-extensions>=10,<11"
+      - run: python docs/tools/build_manual_pdf.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: open-tcad-manual
+          path: docs/open-tcad-manual.pdf
+      - name: Attach it to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" docs/open-tcad-manual.pdf --clobber

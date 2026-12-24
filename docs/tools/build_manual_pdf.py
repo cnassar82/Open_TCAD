@@ -4,7 +4,8 @@
 Reads the chapter order from mkdocs.yml, renders the Markdown pages with the manual's own converter
 and extensions (Python-Markdown, `pip install mkdocs pymdown-extensions`) into one print-styled HTML
 document, lets headless google-chrome/chromium typeset the formulas with MathJax (from the web, as the
-online manual does) and prints it to PDF. Formulas that stay raw TeX are an error.
+online manual does) and prints it to PDF. It fails when a formula stays raw TeX, a chapter or a picture
+is missing, or the text of the finished PDF (read with pdftotext) lacks a chapter or shows TeX.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from html import unescape
+from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 MKDOCS = ROOT / "mkdocs.yml"
@@ -83,6 +86,24 @@ def one_document(body: str, path: Path, chapters: set[Path]) -> str:
     return re.sub(r'(<img [^>]*src=")(?!\w+:)([^"]+)', lambda m: m[1] + (path.parent / m[2]).resolve().as_uri(), body)
 
 
+def missing_pictures(html: str) -> list[str]:
+    """Pictures of the document that are not files here."""
+    files = (unquote(urlparse(src).path) for src in re.findall(r'<img [^>]*src="(file:[^"]+)"', html))
+    return sorted({f for f in files if not Path(f).is_file()})
+
+
+def pdf_problems(pdf: Path, titles: list[str]) -> list[str]:
+    """What the finished PDF lacks: a chapter's heading, or typeset formulas (raw TeX in its text)."""
+    done = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True)
+    if done.returncode:
+        return [f"pdftotext cannot read it: {done.stderr.strip()}"]
+    text = " ".join(done.stdout.split())
+    letters = lambda t: re.sub(r"\W+", "", t)            # a title may wrap, also at a hyphen
+    problems = [f"no chapter '{t}'" for t in titles if letters(t) not in letters(text)]
+    raw = re.search(r"\\(?:frac|mathrm|text|sqrt|cdot|left|begin)\b", text)
+    return problems + ([f"raw TeX: …{text[max(0, raw.start() - 40):raw.end() + 40]}…"] if raw else [])
+
+
 def version() -> str:
     """The newest release named in What's New."""
     m = re.search(r"(?m)^## Open TCAD v(\S+)", (DOCS / "whats-new.md").read_text(encoding="utf-8"))
@@ -101,8 +122,11 @@ def main() -> int:
     if not chrome:
         print("ERROR: google-chrome or chromium is required to print the PDF manual.", file=sys.stderr)
         return 1
+    if not shutil.which("pdftotext"):
+        print("ERROR: pdftotext (poppler-utils) is required to check the finished PDF.", file=sys.stderr)
+        return 1
 
-    sections = []
+    sections, headings = [], []
     pages = nav_pages()
     chapters = {path for _, path in pages}
     for title, path in pages:
@@ -111,7 +135,17 @@ def main() -> int:
             return 1
         body = markdown.markdown(path.read_text(encoding="utf-8"), extensions=["admonition", "tables", "toc", "fenced_code",
                                  "pymdownx.arithmatex"], extension_configs={"pymdownx.arithmatex": {"generic": True}})
+        first = re.search(r"(?s)<h1[^>]*>(.*?)</h1>", body)
+        if first:
+            plain = re.sub(r'(?s)<span class="arithmatex">.*', "", first[1])      # up to a formula
+            headings.append(unescape(re.sub(r"<[^>]+>", "", plain)).strip())
+        else:
+            print(f"ERROR: {path} has no title.", file=sys.stderr)
+            return 1
         sections.append(f'<section id="{slug(path)}" data-chapter="{title}">\n{one_document(body, path, chapters)}\n</section>')
+    if lost := missing_pictures("".join(sections)):
+        print("ERROR: missing pictures: " + ", ".join(lost), file=sys.stderr)
+        return 1
     formulas = sum(len(re.findall(r'class="arithmatex"', section)) for section in sections)
 
     html = (
@@ -144,6 +178,9 @@ def main() -> int:
         if res.returncode != 0 or not OUT_PDF.is_file():
             print(res.stderr, file=sys.stderr)
             return 1
+    if problems := pdf_problems(OUT_PDF, headings):
+        print("ERROR: the PDF is not complete: " + "; ".join(problems), file=sys.stderr)
+        return 1
     print(f"Built {OUT_PDF.relative_to(ROOT)} ({OUT_PDF.stat().st_size // 1024} KB, {len(sections)} chapters).")
     return 0
 
