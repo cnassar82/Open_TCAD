@@ -404,11 +404,11 @@ structure outfile=device.str
 #| @value transfer.measurement.json result.DIBL_mV_V device=pmos title="PMOS DIBL" unit=mV/V
 #|
 #| ## Differences from the slides and limitations
-#| - **The NMOS threshold is 0.56 V too high:** 1.29 V against 0.73 V in RIT's Atlas curve (1.10 V before the recalibration of
+#| - **The NMOS threshold is 0.57 V too high:** 1.30 V against 0.73 V in RIT's Atlas curve (1.10 V before the recalibration of
 #|   December 2026). The silicon surface keeps 5.7e17 cm⁻³ of boron, where RIT's Athena has 4.0e17. By hand, this work's doping
 #|   gives about 1.15 V plus 0.1 V for the quantum correction, and Athena's doping about 0.9 V; the slides do not say
 #|   which charge and statistics gave RIT 0.73 V. The PMOS agrees (−0.72 against −0.74 V).
-#| - **The PMOS does not switch off at 0.40 and 0.35 µm** (`pmos_l040`, `pmos_l035`): 27 and 310 µA/µm flow at VG = 0
+#| - **The PMOS does not switch off at 0.40 and 0.35 µm** (`pmos_l040`, `pmos_l035`; run with v0.4): 27 and 310 µA/µm flow at VG = 0
 #|   with the full drain voltage. The boron source and drain are 0.78 µm deep after the anneal and meet below the gate.
 #| - **References are simulations.** RIT's curves are Athena/Atlas results; their models, mesh and
 #|   interface charge are not stated, so agreement within roughly 0.1 V in VT is the best that can be expected.
