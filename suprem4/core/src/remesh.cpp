@@ -459,6 +459,18 @@ void film_pass(Geo &g, const std::vector<int> &region_material, const RemeshOpti
         const int mat = region_material[r];
         return mat == SI || mat == POLY || mat == GAAS;
     };
+    // the two sides of a barrier: two semiconductor regions, or (film_metal_gates, 2026-12-24) silicon
+    // and a metal.  Aluminum and molybdenum gates had no pairs, so the device mesh had no rows under
+    // them: the first silicon point of RIT's PMOS150 lay 94 nm below its gate oxide.
+    auto is_metal = [&](int r) {
+        if (!o.film_metal_gates || r < 0 || r >= (int)region_material.size()) return false;
+        const int mat = region_material[r];
+        return mat == AL || mat == TI || mat == TISI2 || mat == MO;
+    };
+    auto is_si = [&](int r) { return r >= 0 && r < (int)region_material.size() && region_material[r] == SI; };
+    auto barrier = [&](int r1, int r2) {
+        return r1 != r2 && ((is_semi(r1) && is_semi(r2)) || (is_si(r1) && is_metal(r2)) || (is_metal(r1) && is_si(r2)));
+    };
     auto other_reg = [&](const Seg &s) {
         const Canon &c = g.C[s.canon];
         return c.left == s.region ? c.right : c.left;
@@ -483,7 +495,7 @@ void film_pass(Geo &g, const std::vector<int> &region_material, const RemeshOpti
             if (o.film_barriers_only) {
                 if (!is_diel(segs[k].region)) continue;
                 src_other = other_reg(segs[k]);
-                if (!is_semi(src_other)) continue;
+                if (!is_semi(src_other) && !is_metal(src_other)) continue;
             }
             const int v = segs[k].a, u = segs[(k + n - 1) % n].a, w = segs[k].b;
             const Point &pv = g.P[v];
@@ -507,8 +519,7 @@ void film_pass(Geo &g, const std::vector<int> &region_material, const RemeshOpti
             if (best < 0) continue;
             const Seg &s = all[best];
             if (o.film_barriers_only) {
-                const int dst_other = other_reg(s);
-                if (dst_other == src_other || !is_semi(dst_other)) continue;
+                if (!barrier(src_other, other_reg(s))) continue;
             }
             const Point &a = g.P[s.a], &b = g.P[s.b];
             Point ns = unit(-(b.y - a.y), b.x - a.x);

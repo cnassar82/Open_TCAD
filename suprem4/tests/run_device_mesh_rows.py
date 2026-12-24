@@ -5,11 +5,15 @@ The rows under the gate oxide stop where their spacing passes the surface's own.
 (a spacer etch, a silicide) can leave a surface vertex every 2 nm; the rows then ended 1-2 nm
 deep, Genius saw unstructured triangles in the inversion layer and the drain current of one
 device moved by up to 60 % between process meshes of the same doping.
+
+The rows go under every gate: poly or metal, on up to SUPREM4_DEVICE_GATE_OXIDE_MAX_UM (0.1 um) of
+oxide.  Metal over a thicker oxide (a line crossing the field) gets none.
 """
 import argparse
 import collections
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,8 +31,8 @@ region silicon xlo=l xhi=r ylo=t yhi=b
 boundary exposed xlo=l xhi=r ylo=t yhi=t
 boundary backside xlo=l xhi=r ylo=b yhi=b
 initialize boron conc=1e17 orient=100
-deposit oxide thick=0.008 divisions=2
-deposit poly thick=0.1 divisions=4
+deposit oxide thick={oxide} divisions=2
+deposit {gate} thick=0.1 divisions=4
 regrid device
 structure outfile=device.str
 quit
@@ -53,7 +57,18 @@ def channel(path):
     top = min(p[1] for p in surface)
     rows = collections.Counter(round((at[v][1] - top) * 1e3, 1) for v in silicon)
     full = [d for d, n in rows.items() if 0 <= d < 26 and n >= 0.8 * len(surface)]
-    return max(b - a for a, b in zip(x, x[1:])) * 1e3, max(full)
+    return max(b - a for a, b in zip(x, x[1:])) * 1e3, max(full), sorted(full)[1] if len(full) > 1 else None
+
+
+CASES = [   # gate, oxide (um), process surface spacing (um), options, rows expected
+    ("poly", 0.008, 0.002, {}, True),
+    ("poly", 0.008, 0.004, {}, True),
+    ("poly", 0.008, 0.01, {}, True),
+    ("aluminum", 0.067, 0.01, {}, True),
+    ("molybdenum", 0.05, 0.01, {}, True),
+    ("aluminum", 0.067, 0.01, {"SUPREM4_DEVICE_GATE_OXIDE_MAX_UM": "0.05"}, False),
+    ("aluminum", 0.3, 0.01, {}, False),
+]
 
 
 def main():
@@ -61,21 +76,28 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     binary = parser.parse_args().binary.resolve()
 
-    def run(dx):
+    # surface spacing: 8 nm, or twice that where the process mesh is wider (under a thick oxide, poly or metal)
+    def run(case):
+        gate, oxide, dx, options, _ = case
         with tempfile.TemporaryDirectory() as folder:
-            done = subprocess.run([str(binary)], input=DECK.format(dx=dx), text=True, cwd=folder,
-                                  capture_output=True, env=suprem_env(binary), timeout=300)
+            done = subprocess.run([str(binary)], input=DECK.format(dx=dx, oxide=oxide, gate=gate), text=True, cwd=folder,
+                                  capture_output=True, env={**suprem_env(binary), **options}, timeout=300)
             out = Path(folder) / "device.str"
-            if not out.is_file():
-                raise SystemExit(f"FAIL surface spacing {dx}: no device mesh\n{(done.stdout + done.stderr)[-800:]}")
-            return dx, *channel(out)
+            log = done.stdout + done.stderr
+            layer = re.search(r"device surface layer: (\d+) points", log)
+            if not out.is_file() or not layer:
+                raise SystemExit(f"FAIL {gate} on {oxide * 1e3:.0f} nm: no device mesh\n{log[-800:]}")
+            return case, int(layer[1]), *channel(out)
 
     failed = False
     with ThreadPoolExecutor(2) as pool:
-        for dx, spacing, depth in pool.map(run, (0.002, 0.004, 0.01)):
-            ok = depth > 15 and spacing < 13
+        for (gate, oxide, dx, options, rows), points, spacing, depth, first in pool.map(run, CASES):
+            ok = (points > 0 and first is not None and abs(first - 1) < 0.11 and depth > 15
+                  and spacing < (13 if oxide < 0.03 else 17)) if rows else points == 0
             failed |= not ok
-            print(f"{'PASS' if ok else 'FAIL'} process surface spacing {dx * 1e3:.0f} nm: device spacing {spacing:.1f} nm, rows to {depth:.1f} nm")
+            limit = f", limit {options['SUPREM4_DEVICE_GATE_OXIDE_MAX_UM']} um" if options else ""
+            print(f"{'PASS' if ok else 'FAIL'} {gate} on {oxide * 1e3:.0f} nm{limit}, process surface spacing {dx * 1e3:.0f} nm: "
+                  + (f"device spacing {spacing:.1f} nm, first row {first} nm, rows to {depth:.1f} nm" if rows else f"{points} layer points"))
     raise SystemExit(1 if failed else 0)
 
 
