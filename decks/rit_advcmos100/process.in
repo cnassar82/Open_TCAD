@@ -255,10 +255,10 @@ structure outfile=device.str
 #| ## Results
 #| **Currents are too low.** The thresholds are within 5 % of RIT's Atlas simulation, but at 1.2 V on gate and drain the NMOS
 #| carries 183 µA/µm where the slides give 324 (the thesis: 300), and the PMOS 39 where they give 55 (the thesis: 63). The thresholds
-#| do not explain it: at the same voltage above threshold the NMOS is still 30 to 40 % low. The source and drain spread too little in
-#| the anneal: they stop right at the gate edge and the NMOS junctions are 47 nm deep, where the thesis has a 90 nm channel under the
-#| 125 nm gate and 102 nm junctions. That adds series resistance (about 870 Ω·µm against 270 in the slides' curve). The mobility
-#| model is not settled: Atlas used the Lombardi (CVT) model; Genius's Lombardi model gives 144 and 34 µA/µm.
+#| do not explain it: at the same voltage above threshold the NMOS is still 30 to 40 % low. The extensions
+#| spread too little sideways: the NMOS channel is 123 nm long, where the thesis has 90 nm under the same 125 nm gate. The deck has no
+#| implant damage and so no transient enhanced diffusion. A trial with the damage values fitted on UCB CMOS161 gives an 88 nm channel
+#| and 316 µA/µm, but junctions of 182 nm (thesis: 102).
 #| On lateral grids 6 % coarser or finer the currents change by up to 3 %. There are no measured transistors to compare with.
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#vt_nmos unit=V
