@@ -79,7 +79,7 @@ MESH_OUT="$(mktemp -d)"   # output folders of the mesh checks
 trap 'rm -rf "$MESH_OUT"' EXIT
 if part suprem; then
 step "2a. SUPREM-IV fast physics regressions"
-for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors run_damage_pisces; do
+for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_isotropic_etch run_input_errors run_damage_pisces; do
     echo "  run  suprem4/tests/$t.py"
     "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
 done

@@ -385,6 +385,7 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
     const int kept_points = (int)out.point.size();
     const int kept_tris = (int)out.triangle.size();
     std::unordered_set<int> fresh_pts;   // points the triangulation created (not old vertices)
+    std::unordered_map<int, uint64_t> wall_of;   // of those, the cutter's crossings with an interface: point -> old edge
     // The band, triangulated exactly (2026-11-29).  Rebuilding it from Clipper outlines
     // (grid-rounded, simplified, separately cut per material) let it disagree with the
     // kept triangles by fractions of an angstrom: flat triangles, T-junctions, edges shared
@@ -500,6 +501,7 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             }
         }
         // old edges that separate regions or bound the band, split at the cutter crossings
+        std::unordered_map<int, uint64_t> wall_cdt;   // crossing (cdt vertex) -> its old edge
         for (int t = 0; t < nt; ++t) {
             if (!band[t]) continue;
             const Triangle &tr = m.triangle[t];
@@ -510,7 +512,10 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
                 if (u > v) std::swap(u, v);
                 std::vector<std::pair<double, int>> pts{{0.0, vold(u)}, {1.0, vold(v)}};
                 auto it = on_edge.find(ekey(u, v));
-                if (it != on_edge.end()) pts.insert(pts.end(), it->second.begin(), it->second.end());
+                if (it != on_edge.end()) {
+                    pts.insert(pts.end(), it->second.begin(), it->second.end());
+                    for (const auto &x : it->second) wall_cdt[x.second] = ekey(u, v);
+                }
                 std::sort(pts.begin(), pts.end());
                 for (size_t q = 0; q + 1 < pts.size(); ++q) add_edge(pts[q].second, pts[q + 1].second);
             }
@@ -567,6 +572,8 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
             } else {
                 outv[i] = (int)out.point.size();
                 fresh_pts.insert(outv[i]);
+                auto w = wall_cdt.find(i);
+                if (w != wall_cdt.end()) wall_of[outv[i]] = w->second;
                 out.point.push_back({cdt.vertices[i].x, cdt.vertices[i].y});
             }
             return outv[i];
@@ -601,16 +608,30 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
     }
     // new points closer than 1 A to an earlier point (an intersection the triangulation
     // inserted next to an existing vertex) merge into it; triangles that collapse go,
-    // unreferenced points go
+    // unreferenced points go.  A crossing on an interface stays on it (2026-12-24): it may
+    // only merge along its own old edge, and a cutter vertex beside it merges into it.  Taken
+    // in the order of creation the crossing went to the cutter vertex, the interface moved by
+    // up to 1 A and an unetched material changed its area (1.3e-6 um2 of nitride at a LOCOS
+    // mask edge: "polygon etch changed the area of an unetched material").
     {
         const double tol = 1e-4, cell = 1e-4;
         std::map<std::pair<int64_t, int64_t>, std::vector<int>> hash;
         auto ck = [&](const Point &p) { return std::make_pair((int64_t)std::floor(p.x / cell), (int64_t)std::floor(p.y / cell)); };
         std::vector<int> to(out.point.size());
-        for (int i = 0; i < (int)out.point.size(); ++i) {
+        std::vector<int> order;
+        for (int free = 0; free < 2; ++free)
+            for (int i = 0; i < (int)out.point.size(); ++i)
+                if ((i >= kept_points && fresh_pts.count(i) && !wall_of.count(i)) == (free == 1)) order.push_back(i);
+        auto same_wall = [&](int j, uint64_t edge) {   // j: a crossing on that old edge, or one of its ends
+            auto w = wall_of.find(j);
+            if (w != wall_of.end()) return w->second == edge;
+            return old_new[(int)(edge >> 32)] == j || old_new[(int)(edge & 0xffffffff)] == j;
+        };
+        for (int i : order) {
             to[i] = i;
             const Point &p = out.point[i];
             if (i >= kept_points && fresh_pts.count(i)) {   // only points the triangulation made
+                const auto wi = wall_of.find(i);
                 const auto c = ck(p);
                 int best = -1; double bd = tol;
                 for (int64_t dx = -1; dx <= 1; ++dx)
@@ -618,6 +639,7 @@ EtchResult polygon_etch_paths(const Mesh &m, const Paths64 &CC, int material, co
                         auto it = hash.find({c.first + dx, c.second + dy});
                         if (it == hash.end()) continue;
                         for (int j : it->second) {
+                            if (wi != wall_of.end() && !same_wall(j, wi->second)) continue;
                             const double d = std::hypot(out.point[j].x - p.x, out.point[j].y - p.y);
                             if (d < bd) { bd = d; best = j; }
                         }
