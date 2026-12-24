@@ -47,12 +47,14 @@ These fixes can also move the calibrated examples. The limit is their spread tod
 
 | Transistor | Threshold | Current at 50 mV drain | Current at full drain voltage |
 |---|---|---|---|
-| CMOS161 NMOS, 0.4 µm | −36 mV | +0.2 % | −2.1 % |
-| CMOS161 PMOS, 0.4 µm | 40 mV less negative | +0.7 % | +1.2 % |
-| CMOS180 NMOS, `nmos_l03` | −32 mV | +0.5 % | −2.4 % |
-| CMOS180 PMOS, `pmos_l03` | 39 mV less negative | +0.4 % | +0.7 % |
+| CMOS161 NMOS, 0.4 µm | +19 mV | −1.5 % | −5.1 % |
+| CMOS161 PMOS, 0.4 µm | 20 mV more negative | −3.2 % | −4.7 % |
+| CMOS180 NMOS, `nmos_l03` | +20 mV | −1.1 % | −5.4 % |
+| CMOS180 PMOS, `pmos_l03` | 15 mV more negative | −2.3 % | −3.6 % |
 
-The cause is the poly, not the channel: it had no fine rows next to the oxide, so its depletion layer was not resolved. The rows in the poly alone give the whole shift of the CMOS161 NMOS, and with half the spacing along the channel or into the depth the shift stays between −32 and −36 mV. The CMOS161 NMOS now misses its measured threshold by about 0.1 V instead of 0.06 V. That belongs to the next recalibration.
+**Corrected in the evening of 24 December.** This table first said −36, 40, −32 and 39 mV, the other way round. Those numbers came from a local test that ran Genius without the van Dort correction (`GENIUS_VANDORT=1`, which Wafer Fab sets for `vandort=on`) and compared it with runs that had it. The numbers above are complete Wafer Fab runs; the CMOS180 wafers of both runs are byte-identical, so there the shift is the device mesh alone.
+
+The cause is the poly: it had no fine rows next to the oxide, so its depletion layer was not resolved. The CMOS161 NMOS now misses its measured threshold by about 0.04 V instead of 0.06 V.
 
 **Still open for the 100 nm CMOS:** the currents now repeat between process meshes (within 3 %), but they are not converged into the depth. With a first row of 0.5 instead of 1 nm the NMOS current is 7 to 9 % lower and its threshold 15 mV higher.
 
