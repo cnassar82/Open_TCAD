@@ -3,6 +3,8 @@
 # The port is published on this computer only (127.0.0.1).
 set -euo pipefail
 
+# the published image is x86-64: Macs with Apple Silicon run it emulated
+[ -n "${OPEN_TCAD_IMAGE:-}" ] || export DOCKER_DEFAULT_PLATFORM="${DOCKER_DEFAULT_PLATFORM:-linux/amd64}"
 IMAGE="${OPEN_TCAD_IMAGE:-ghcr.io/cnassar82/open_tcad:latest}"
 PROJECTS="${TCAD_PROJECTS:-$HOME/tcad_projects}"
 PORT="${OPEN_TCAD_WEBGL_PORT:-8765}"

@@ -44,6 +44,15 @@ start_fab() {
         echo
         echo " No folder of your computer is mounted at $WORK: your projects are"
         echo " deleted with this container. Add -v \"\$HOME/tcad_projects:$WORK\"."
+    elif [ "$(id -u)" = 0 ] && [ "$owner" = 0:0 ]; then
+        case "$(stat -f -c %T "$WORK")" in
+            ext2/ext3|xfs|btrfs|zfs)    # Linux; Docker Desktop's shared folders are none of these
+                echo
+                echo " Your projects folder belongs to root (Docker creates a missing folder"
+                echo " that way). To own your files, stop this and run on your computer:"
+                echo "   sudo chown -R \"\$USER\" ~/tcad_projects"
+                ;;
+        esac
     fi
     echo "================================================================="
     exec "${RUN_AS[@]}" "$FAB" "$@"
