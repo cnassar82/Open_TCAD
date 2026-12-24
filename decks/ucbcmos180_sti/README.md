@@ -7,6 +7,7 @@ Single mask-driven process deck for the Shallow Trench Isolation (STI) split of 
 - **Devices in `layout/devices.json`:** `nmos_l03` and `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default), plus optional `nmos_l1` and `pmos_l1` ($L = 1.0\,\mu\text{m}$, off by default).
 - **Reference comparison:** Uses the Table 6 LOCOS baseline measurements as comparison targets (Baseline Report VI did not publish separate STI electrical measurements).
 - **Companion LOCOS baseline:** `decks/ucbcmos180/`
+- **Result (2026-12-24):** $V_T$ is 0.468 V (NMOS) and −0.411 V (PMOS) against 0.54 and −0.55 V in Table 6: too low. This deck still has the drawn 0.30 µm gate and no series resistance, unlike `ucbcmos180`. Swing is 83 / 82 mV/dec against 79 / 85.
 
 ## How to run
 
