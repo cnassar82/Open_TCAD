@@ -25,15 +25,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
-docker image inspect "%IMAGE%" >nul 2>&1
+echo Getting the latest %IMAGE% ^(the first time takes a few minutes^)...
+docker pull "%IMAGE%"
 if errorlevel 1 (
-    echo Pulling %IMAGE% ^(first run only, this may take a few minutes^)...
-    docker pull "%IMAGE%"
+    docker image inspect "%IMAGE%" >nul 2>&1
     if errorlevel 1 (
-        echo Failed to pull %IMAGE%.
+        echo Could not get %IMAGE%.
         pause
         exit /b 1
     )
+    echo Could not check for a newer image: using the one on this computer.
 )
 
 if defined OPEN_TCAD_VIEWER_TOKEN (

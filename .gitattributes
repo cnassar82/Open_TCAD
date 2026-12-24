@@ -1,3 +1,6 @@
+# Files stay as they are in the repository on every platform: a Windows checkout with autocrlf would
+# otherwise break the scripts that go into the container image.
+* -text
 # Keep shell scripts LF and Windows batch files CRLF across platforms.
 *.sh text eol=lf
 *.command text eol=lf

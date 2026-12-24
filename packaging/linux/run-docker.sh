@@ -26,9 +26,14 @@ if ! docker info >/dev/null 2>&1; then
     fi
 fi
 
-if ! "${DOCKER[@]}" image inspect "$IMAGE" >/dev/null 2>&1; then
-    echo "Pulling $IMAGE (first run only, this may take a few minutes)..."
-    "${DOCKER[@]}" pull "$IMAGE"
+echo "Getting the latest $IMAGE (the first time takes a few minutes)..."
+if ! "${DOCKER[@]}" pull "$IMAGE"; then
+    if "${DOCKER[@]}" image inspect "$IMAGE" >/dev/null 2>&1; then
+        echo "Could not check for a newer image (offline, or an image built here): using the one on this computer."
+    else
+        echo "Could not get $IMAGE."
+        exit 1
+    fi
 fi
 
 if [ -n "${OPEN_TCAD_VIEWER_TOKEN:-}" ]; then

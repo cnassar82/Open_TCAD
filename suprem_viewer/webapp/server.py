@@ -79,6 +79,9 @@ def user_token() -> str:
     if len(env_tok) >= 16:
         _TOKEN = env_tok
         return _TOKEN
+    if env_tok:
+        print("OPEN_TCAD_VIEWER_TOKEN needs at least 16 characters: ignored, use the address printed below.",
+              file=sys.stderr, flush=True)
     tok = _read_token()
     if tok is None:
         tok = secrets.token_urlsafe(24)
