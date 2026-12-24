@@ -16,7 +16,9 @@ Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal. For
 
 - **Your projects** are in `tcad_projects` in your home folder and outlive the container. The programs run as that folder's owner, so the files stay yours. On Linux, create the folder first (`mkdir -p ~/tcad_projects`): if Docker has to create it, it belongs to root.
 - **Updating:** the launchers get the newest image at every start. With the plain command, run `docker pull ghcr.io/cnassar82/open_tcad:latest` first.
+- **macOS blocks the launcher:** macOS stops scripts downloaded from the internet the first time. Double-click `run-docker.command` once, then open **System Settings → Privacy & Security** and click **Open Anyway**. A copy from `git clone` is not blocked.
 - **Macs with Apple Silicon:** the image is x86-64 and runs emulated, so it is slower. The launcher asks for it; with the plain command, add `--platform linux/amd64` after `docker run`.
+- **What is tested on a Mac:** the launcher and one example in the page, on an Intel Mac with macOS 15 and Docker Engine. Apple Silicon and Docker Desktop on a Mac have not been tested; please report what you find.
 - **Memory:** on Windows and macOS, Docker Desktop's memory limit applies. The nanosheet example needs up to 2.6 GB for each device running at the same time.
 
 ## Option 2: Windows 10/11 via WSL2

@@ -1,0 +1,49 @@
+# The macOS launcher on an Intel Mac: Docker Engine in a small Linux machine (colima; Docker Desktop is not
+# available on GitHub's Macs), the published image, and one example through the page.  Apple Silicon cannot be
+# tested here: GitHub's ARM Macs run no virtual machines.  By hand, and on pushes to test-macos/*.
+name: Wafer Fab page (macOS)
+
+on:
+  push:
+    branches: ["test-macos/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    name: Wafer Fab page (macOS, Intel)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # the projects' own binaries: Homebrew has none for Intel Macs any more and compiles them for 15 minutes
+      - name: Docker Engine
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/docker-engine"; mkdir -p "$t/bin"; cd "$t"
+          curl -fsSL --retry 3 -o lima.tgz https://github.com/lima-vm/lima/releases/download/v2.3.1/lima-2.3.1-Darwin-x86_64.tar.gz
+          curl -fsSL --retry 3 -o colima https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-x86_64
+          curl -fsSL --retry 3 -o docker.tgz https://download.docker.com/mac/static/stable/x86_64/docker-29.10.2.tgz
+          shasum -a 256 -c - <<'EOF'
+          56a2c9f6a78267d333ebd48da3e254898dc5dce81eb16757e8908404de909baf  lima.tgz
+          3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b  colima
+          9c6e016313cca6e838e902a8506e3da2aed0ebcbe0f1d40ca483e65e5523a14d  docker.tgz
+          EOF
+          tar xzf lima.tgz
+          tar xzf docker.tgz docker/docker
+          install -m 755 colima docker/docker bin/
+          export PATH="$t/bin:$PATH"
+          echo "$t/bin" >> "$GITHUB_PATH"
+          colima start --cpu 3 --memory 6 --disk 30
+          docker version
+      - name: Start it with run-docker.command and run an example in the page
+        run: ./tests/gui/macos-page.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: page-macos
+          path: |
+            out
+            *.log

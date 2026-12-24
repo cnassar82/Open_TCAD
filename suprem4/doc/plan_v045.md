@@ -58,7 +58,7 @@ The cause is the poly, not the channel: it had no fine rows next to the oxide, s
 
 ## 3. Packaging
 
-- **Mac launcher** (`packaging/macos/run-docker.command`): never run on a Mac. It needs one test each on Intel and Apple Silicon, where the image runs emulated: start, open the page, run one example. There is no Mac at hand, so the test has to run on GitHub's Mac machines. If those cannot run Docker, the launcher ships marked as untested.
+- **Mac launcher** (`packaging/macos/run-docker.command`): **done on 24 December for Intel.** GitHub's Intel Mac (macOS 15, Docker Engine in a small Linux machine) starts it, opens the page and runs one CMOS161 capacitor wafer to the finished report without a problem (`.github/workflows/macos.yml`, started by hand, about 27 minutes). GitHub's Apple Silicon Macs cannot run Docker, and Docker Desktop is not available there: the manual says neither is tested.
 - **Manual PDF:** built by hand today (`docs/tools/build_manual_pdf.py`) and not kept in git. GitHub should build it with every release and attach it, and the build should fail if a formula or a page is missing.
 
 ## 4. Bugs found in use

@@ -13,6 +13,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Clean up… (was Clear runs…):** lists your projects with the space they take. It deletes a project's stale runs (results that no longer match its decks, settings or programs), all its runs, or the whole project. Before a project is deleted, a warning shows its folder, files and size, and you type its name to confirm.
 - **Example reports:** the table of process checks fits the page; long names wrap, and on a narrow screen the table scrolls by itself. Before, the whole page scrolled sideways.
 - **Building from source:** the SUPREM-IV build could stop with `ratfor: not found`, depending on the order in which git wrote two files. `ratfor` is not needed.
+- **macOS launcher:** tested for the first time: `run-docker.command` starts the page on an Intel Mac, and an example runs in it (`.github/workflows/macos.yml`, started by hand). Apple Silicon and Docker Desktop on a Mac are not tested.
 - **PDF manual:** GitHub builds it and attaches it to every published release. The build fails if a chapter or a picture is missing or a formula stays raw TeX.
 
 ## [0.4.0] — 2026-12-24
