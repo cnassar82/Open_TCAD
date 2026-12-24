@@ -124,7 +124,7 @@ structure outfile=device.str
 #| ## Electrical results
 #| Currents are those of the whole fin; the mesh is half of it.
 #| @curve transfer device=nfin scale=log abs=y width=2 ymin=1e-12 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_n_si_vd1.0 title="n-FinFET: ID–VG at VD = 1 V vs the thesis (Fig. 3.1)"
-#| @curve transfer device=nfin abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_n_si_vd1.0 title="The same, linear scale"
+#| @curve transfer device=nfin scale=linear abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_n_si_vd1.0 title="The same, linear scale"
 #| @curve transfer device=pfin scale=log abs=y width=2 ymin=1e-12 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_p_si_vd-1.0 title="p-FinFET: ID–VG at VD = −1 V vs the thesis (Fig. 3.4)"
-#| @curve transfer device=pfin abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_p_si_vd-1.0 title="The same, linear scale"
+#| @curve transfer device=pfin scale=linear abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" role=high ref=reference/polito_finfet5nm.json#idvg_p_si_vd-1.0 title="The same, linear scale"
 quit

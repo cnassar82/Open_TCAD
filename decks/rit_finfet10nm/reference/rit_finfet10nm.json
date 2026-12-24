@@ -6,7 +6,7 @@
   }
  },
  "methods": "Simulated by the author with Silvaco Victory Process and Victory Device (Lombardi mobility, Bohm quantum potential, band-to-band tunneling). Page numbers are PDF pages. Figs. 3.4 and 5.7 disagree: at VD = 0.75 V the 1 nm overlap device of Fig. 5.7 turns on 55-75 mV before the device of Fig. 3.4.",
- "digitized": "raster read of the PDF figures (a few percent). Fig. 5.7: panel (a) below 0.36 V, panel (b) above. Fig. 3.4: centres of the simulation symbols. Fig. 5.10: the top tick label \"1m\" is 1.2 mS/um rounded (the ticks are 400 uS/um apart; the slope of Fig. 5.7(b) confirms it).",
+ "digitized": "raster read of the PDF figures (a few percent). Fig. 5.7: panel (a) below 0.36 V, panel (b) above. Fig. 3.4: centres of the simulation symbols. Fig. 5.10: the top tick label \"1m\" is 1.2 mS/um rounded (the ticks are 400 uS/um apart; the slope of Fig. 5.7(b) confirms it). Fig. 4.4: symbol centres; its captions say fin height, its axes and Section 4.2 say fin thickness.",
  "items": [
   {
    "id": "idvg_ol1_vd0.75",
@@ -459,6 +459,162 @@
     "pdf": "walke2017",
     "page": 60,
     "figure": "Fig. 5.10"
+   }
+  },
+  {
+   "id": "ss_tfin6",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Subthreshold swing, 6 nm fin (fin thickness study)",
+   "value": 75,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "dibl_tfin6",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "DIBL, 6 nm fin (fin thickness study)",
+   "value": 68,
+   "units": "mV/V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "vt_tfin6",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Threshold voltage, 6 nm fin (fin thickness study)",
+   "value": 0.442,
+   "units": "V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(b)"
+   }
+  },
+  {
+   "id": "ss_tfin8",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Subthreshold swing, 8 nm fin (fin thickness study)",
+   "value": 84,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "dibl_tfin8",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "DIBL, 8 nm fin (fin thickness study)",
+   "value": 97,
+   "units": "mV/V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "vt_tfin8",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Threshold voltage, 8 nm fin (fin thickness study)",
+   "value": 0.39,
+   "units": "V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(b)"
+   }
+  },
+  {
+   "id": "ss_tfin12",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Subthreshold swing, 12 nm fin (fin thickness study)",
+   "value": 113,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "dibl_tfin12",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "DIBL, 12 nm fin (fin thickness study)",
+   "value": 149,
+   "units": "mV/V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "vt_tfin12",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Threshold voltage, 12 nm fin (fin thickness study)",
+   "value": 0.345,
+   "units": "V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(b)"
+   }
+  },
+  {
+   "id": "ss_tfin14",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Subthreshold swing, 14 nm fin (fin thickness study)",
+   "value": 128,
+   "units": "mV/dec",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "dibl_tfin14",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "DIBL, 14 nm fin (fin thickness study)",
+   "value": 282,
+   "units": "mV/V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(a)"
+   }
+  },
+  {
+   "id": "vt_tfin14",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Threshold voltage, 14 nm fin (fin thickness study)",
+   "value": 0.331,
+   "units": "V",
+   "source": {
+    "pdf": "walke2017",
+    "page": 49,
+    "figure": "Fig. 4.4(b)"
    }
   }
  ]

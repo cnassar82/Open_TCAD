@@ -11,10 +11,10 @@ Bulk n- and p-FinFETs simulated in 3D from process to $I_D$–$V_G$, after M. Pe
 ## How to run
 
 1. Launch **Open TCAD Wafer Fab** (`tcad-fab`) and open `process.in`.
-2. Click **▶ Run wafers**. The 3D process takes one to two minutes per device. The $I_D$–$V_G$ curves took about 30 minutes per device on one core in 0.1 V steps, with 0.9 GB of memory. The shipped test uses 0.05 V steps and takes longer.
+2. Click **▶ Run wafers**. The 3D process takes one to two minutes per device. The whole run, with the $I_D$–$V_G$ curves of both devices in 0.05 V steps, took 41 minutes on a four-core GitHub runner. Genius uses about 0.9 GB per device.
 3. Click **📄 Report** for the HTML report with the thesis curves overlaid.
 
-The results below come from the same steps run one by one, not from a complete Wafer Fab run.
+The results below are from that run (2026-12-24).
 
 ## Results (silicon source/drain)
 
@@ -22,10 +22,10 @@ Currents are for the whole fin.
 
 | Quantity | n: thesis | n: this deck | p: thesis | p: this deck |
 |---|---|---|---|---|
-| Gate voltage at 10 nA, $V_D$ = ±1 V (**fitted**) | 0.455 V | 0.459 V | −0.344 V | −0.357 V |
+| Gate voltage at 10 nA, $V_D$ = ±1 V (**fitted**) | 0.455 V | 0.459 V | −0.344 V | −0.355 V |
 | Subthreshold swing | 63.7 mV/dec | 67 mV/dec | 62.9 mV/dec | 68 mV/dec |
 | $I_D$ at $V_G$ = $V_D$ = ±1 V | 11.2 µA | **3.8 µA** | 11.4 µA | **3.4 µA** |
-| DIBL (at 10 nA) | – | 16 mV/V | – | 21 mV/V |
+| DIBL (at 10 nA) | – | 14 mV/V | – | 20 mV/V |
 
 The swing of `pfin` was read at $V_D$ = −0.1 V.
 
