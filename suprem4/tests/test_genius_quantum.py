@@ -175,6 +175,8 @@ def test_doped_start(folder):
                  f"SOLVE Type=DCSWEEP VScan=gate VStart=0 VStep={bias / 6} VStop={bias}\nEXPORT VTKFile={name}.vtu\n")
         staged = quantum_start(cards)
         assert staged.index("Type=Poisson") < staged.index("Type=DDML1") < staged.index("Type=QDDM")
+        # every equilibrium solve has the loose current balance, the sweeps have the deck's own (2026-12-24)
+        assert staged.rindex("Type=EQUILIBRIUM") < staged.index("continuity.tol=1e-13") < staged.index("Type=DCSWEEP")
         solve(folder, name, staged)
         sheet = carriers(folder / f"{name}.vtu", "elec" if bias > 0 else "hole")
         print(f"  2e20 source/drain, {name[0]} channel at {bias} V: {sheet:.3g} cm^-2")

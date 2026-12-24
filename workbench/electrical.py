@@ -46,8 +46,9 @@ def quantum_start(deck: str) -> str:
     first = re.search(r"^SOLVE\s+Type=EQUILIBRIUM\b", deck, flags=re.M | re.I)
     if not card or not first or first.start() < card.start():
         return deck
-    # the stages are only starting points: at 2e21 cm^-3 a tight current balance is below the rounding noise, and
-    # the solver iterated on it until its linear solves broke down. The last solve and the curves keep the deck's.
+    # No equilibrium solve needs a tight current balance, there is no current: at 2e21 cm^-3 the deck's 1e-16 A is
+    # below the rounding noise, and the solver iterated on it until its linear solves broke down (in the stages
+    # 2026-12-22, in the deck's own equilibrium 2026-12-24). The deck's METHOD card applies from the first sweep on.
     loose = re.sub(r"\b((?:elec|hole)\.continuity\.tol)=\S+", r"\1=1e-12", card[0], flags=re.I)
     classical = re.sub(r"\bType=QDDM\b", "Type=DDML1", loose, flags=re.I)
     solver = " ".join(re.findall(r"\b(?:LS|PC)=\S+", card[0], flags=re.I))
@@ -56,8 +57,10 @@ def quantum_start(deck: str) -> str:
     models = [m[0] for m in re.finditer(r"^MODEL\b.*\bDG\.(?:Elec|Hole)=true\b.*$", deck[:first.start()], flags=re.M | re.I)]
     for share in QUANTUM_STAGES if models else ():
         stages += "".join(f"{m} QNFactor={share} QPFactor={share}\n" for m in models) + "SOLVE Type=EQUILIBRIUM\n"
-    stages += card[0] + "\n" + "".join(m + "\n" for m in models)
-    return deck[:card.start()] + stages + deck[card.end():].lstrip("\n")
+    stages += "".join(m + "\n" for m in models)
+    rest = re.sub(r"^SOLVE\s+Type=EQUILIBRIUM\b.*$", lambda m: f"{m[0]}\n{card[0]}", deck[card.end():].lstrip("\n"),
+                  count=1, flags=re.M | re.I)
+    return deck[:card.start()] + stages + rest
 
 
 def measurement_cards(kind, values):
