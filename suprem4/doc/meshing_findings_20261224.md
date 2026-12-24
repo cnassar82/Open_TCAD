@@ -50,11 +50,12 @@ Largest difference in linear threshold between runs that differ only in the late
 |---|---|---|---|
 | `rit_subcmos2014` NMOS 1 µm / 2 µm | 7 / 6 mV | 1 / 4 mV (two grids) | |
 | `rit_subcmos2014` PMOS 1 µm / 2 µm | 86 / 62 mV | 49 / 9 mV (two grids) | |
-| `rit_advcmos2014` NMOS / PMOS | 23 / 17 mV | running | 0 / 2 mV (two grids) |
+| `rit_advcmos2014` NMOS / PMOS | 23 / 17 mV | 9 / 11 mV | 11 / 6 mV |
 | `rit_advcmos100` NMOS / PMOS | 5 / 2 mV (two grids) | 0 mV / one grid failed in Genius | |
 
 - What is left in the Sub-CMOS PMOS comes from section 1: the dose is already different before the gate oxide.
 - The setting also moves the threshold itself: Sub-CMOS NMOS +35 mV. Compare with data again after such a change.
+- `rit_advcmos2014` gains a little; its spread is already about 20 mV. The PMOS threshold moves by −17 mV (after the gate oxide) or −20 mV (after the reoxidation) on average.
 - `rit_advcmos100` has no problem to fix, so it does not need the setting.
 
 ## 4. `max.points` and the layers in the gate oxide
