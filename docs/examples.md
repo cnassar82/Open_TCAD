@@ -57,7 +57,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/rit_siog_tft/process.in`; **Genius files:** `genius/nfet.inp`, `genius/pfet.inp`
 - **Source:** C. J. Nassar, *Compact modeling of thin-film silicon transistors fabricated on glass*, Ph.D. dissertation, RIT (2011); steps it leaves out from R. D. Rettmann, M.S. thesis, RIT (2011), Lot 28 traveler
 - **Devices:** inversion-mode NFETs and accumulation-mode PFETs (p+ source/drain in the p-type film), $W = 24\,\mu\text{m}$, $L = 4, 6, 12, 24\,\mu\text{m}$; Kelvin force/sense fingers tied with `Label=a+b`
-- **Highlights:** 200 nm silicon film on glass with no step above 600 °C: deposited 50 nm gate oxide, molybdenum gate, P and F + B source/drain implants activated by solid-phase epitaxial regrowth (implant damage from SRIM, Olson–Roth regrowth), and interface traps (`physics dit=1e12`). Compared against the dissertation's **measured** PFET $I_D$–$V_G$ at $V_D = -0.1$ and $-5$ V and $I_D$–$V_D$ at $V_G = -1 \ldots -5$ V (Figs. 4.13, 4.14).
+- **Highlights:** 200 nm silicon film on glass with no step above 600 °C: deposited 50 nm gate oxide, molybdenum gate, P and F + B source/drain implants activated by solid-phase epitaxial regrowth (implant damage from SRIM, Olson–Roth regrowth), and interface traps (`physics dit=1e12`). Compared against the dissertation's **measured** PFET $I_D$–$V_G$ at $V_D = -0.1$ and $-5$ V and $I_D$–$V_D$ at $V_G = -1 \ldots -5$ V (Figs. 4.13, 4.14): saturation current 22–27 % too high at $V_G = -3$ to $-5$ V, linear current 9–13 % too high.
 - **Shipped HTML Report:** [RIT SiOG Report](examples/rit_siog_tft.html)
 
 ## 6. RIT 1991 N-well Bipolar NPN

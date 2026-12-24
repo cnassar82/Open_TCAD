@@ -23,7 +23,8 @@
 #|
 #| ## Model choices
 #| **Process (SUPREM-IV)**, calibrated on literature and on independent CMOS161 measurements (SRP,
-#| sheet resistances, C–V), not on the transistor curves:
+#| sheet resistances, C–V) and on the long-channel thresholds; the curves of the 0.4 µm transistors were used only for the
+#| scattering charge, the series resistance and the width:
 #| point-defect diffusion (`method two.dim`) with oxidation-enhanced diffusion (`theta.0=5.711`, 0.70 eV;
 #| 1.54 % injection at 1100 °C) and implant damage with boron clusters (TED),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
@@ -401,15 +402,20 @@ structure outfile=silicide.str
 #| @trend transfer.VT_lin_V device=pmos_l04,pmos_l1,pmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#pmos_vt_vs_l_vbs0,pmos_vt_vs_l_vbs1,pmos_vt_vs_l_vbs2,pmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18b: PMOS VT against gate length, |VBS| = 0 to 3 V"
 #|
 #| ## Known differences
-#| - **NMOS reverse short-channel effect (RSCE).** Fig. 18a shows a +27 mV RSCE hump at L = 0.6 µm
-#|   (BSIM3 `nlx = 37 nm`) from gate-edge interfacial boron pile-up; continuum point-defect diffusion in
-#|   SUPREM-IV matches the long-channel VT (0.683 vs 0.671 V) but rolls
-#|   off monotonically to 0.629 V at L = 0.4 µm (within 8 mV of the Fig. 15/17 die at 0.637 V).
+#| - **Gate C–V.** The curve turns on 0.20 V early at 2.0 fF/µm² and 0.31 V early at 2.8 fF/µm², and is 12 % too high in inversion
+#|   (4.06 against 3.63 fF/µm² at 2.8 V). In accumulation it is 2 % high.
+#| - **NMOS threshold.** At L = 2 µm it is 25 mV low (0.646 against 0.671 V). At 0.4 µm it depends on the transistor: 0.608 V here
+#|   against 0.64 V (Fig. 15), 0.67 V (Table 8) and 0.70 V (Fig. 12). UCB's transistors stay flat down to 0.4 µm, with a hump at
+#|   0.6 µm (reverse short-channel effect); the simulated ones fall by 38 mV.
+#| - **PMOS threshold.** 17 mV low at L = 2 µm and 47 mV low at 0.4 µm (0.520 against 0.567 V, Fig. 18b).
+#| - **PMOS saturation current** in Fig. 11 is 13–17 % too low from 1.5 V on, while the output curves of Fig. 17 agree within 7 % from
+#|   2 V on: the two figures show different transistors.
+#| - **Profiles.** The p-well holds 36 % more boron than the SRP shows (0.25–2.45 µm deep). N+ source/drain: 62 Ω/sq against 40.
 #| - **NMOS channel length.** UCB's BSIM3 card has `lint = −0.049 µm`: the NMOS channel is electrically 0.50 µm long
 #|   under a 0.4 µm gate (Table 8 prints this ΔL without its sign), against 0.33 µm here, so the NMOS linear current
-#|   comes out 10–20 % too high at equal gate drive and K about 94 µA/V² (Table 8: 68; the transistor of
-#|   Appendix E: 84). At a 1 V gate the current is about 50 % too high, because the simulated threshold is also
-#|   0.08 V below that transistor's. UCB's next lot with the same LDD (CMOS170, `lint = +0.030 µm`) has a 0.34 µm
+#|   comes out up to 25 % too high at equal gate drive and K is 95 µA/V² (Table 8: 68; the transistor of
+#|   Appendix E: 84). At a 1 V gate the current is 50 % too high in Fig. 17 and 90 % in Fig. 12, because the simulated
+#|   threshold is also below those transistors'. UCB's next lot with the same LDD (CMOS170, `lint = +0.030 µm`) has a 0.34 µm
 #|   channel, as simulated. The LDD is left as the run sheet has it.
 #| - **Not simulated:** PSG densification (900 °C 10 s, ~1 nm of dopant motion), contacts and metal.
 quit

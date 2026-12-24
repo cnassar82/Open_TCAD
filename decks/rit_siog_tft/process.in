@@ -51,7 +51,7 @@
 #| @models
 option quiet
 method fermi max.points=12000
-# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). Rerun with it on 2026-12-24.
 boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 mask name=ACTIVE gds=1/0 edge.spac=0.25
@@ -157,6 +157,9 @@ structure outfile=device.str
 #| @profile anneal.str 30 -0.1 30 0.25 start=silicon field=BoronActive device=pfet_l12 title="PFET source: active boron after the 600 °C anneal"
 #|
 #| ## Electrical, W/L = 24/12 µm
+#| Only the PFET has measured curves. In the run of 24 December 2026 its saturation current is 22–27 % too high at VG = −3 to −5 V and
+#| its linear current 9–13 % too high from VG = −2 V on. In the subthreshold region (VG = −1 V) it carries half the measured
+#| current, which is a shift of 70 to 100 mV. No series resistance is set and the mobility's scattering charge is the default.
 #| @curve transfer device=pfet_l12 scale=log abs=y width=24 ref=reference/rit_siog_tft.json#pacc_idvg_measured_vd0.1,pacc_idvg_measured_vd5 title="PFET (PACC) ID–VG at VD = −0.1 and −5 V vs measured (Fig. 4.13)"
 #| @curve output device=pfet_l12 scale=linear abs=none width=24 ref=reference/rit_siog_tft.json#pacc_idvd_measured_vg1,pacc_idvd_measured_vg2,pacc_idvd_measured_vg3,pacc_idvd_measured_vg4,pacc_idvd_measured_vg5 title="PFET (PACC) ID–VD vs measured (Fig. 4.14)"
 #| @value transfer.measurement.json result.SS_mV_dec device=pfet_l12 title="PFET subthreshold swing" unit=mV/dec
