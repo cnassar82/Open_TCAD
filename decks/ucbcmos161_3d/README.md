@@ -11,7 +11,13 @@ One process deck (`process.in`, identical process flow to `ucbcmos161` with fine
 
 1. Open **Examples → UCB CMOS 161 3D**. By default, `nmos_2x2_1d`, `nmos_2x2_xy`, and `nmos_2x2_zy` are enabled so a first run completes quickly.
 2. **To run 2.5D:** Enable `nmos_2x2_25d` under **Devices** in the DOE panel and click **▶ Run wafers**. Wafer Fab runs the three 2D cuts in SUPREM-IV, fuses them in the **⊕ 2.5D assembly** row, and runs `genius/nmos_2x2_25d.inp` on the joined 3D prism mesh. Use **2.5D mesh…** in the **Electrical** view to adjust Z-plane spacing, crop, or cut X ranges.
-3. **To run full 3D:** Enable `nmos_2x2_3d` under **Devices** and click **▶ Run wafers**. It uses a hybrid prism/tetrahedral 3D mesh (`mesh3d: {"elements": "hybrid"}` in `layout/devices.json`) to keep the thin gate oxide conformal. Because of the fine `ACTIVE` edge halo (`halo=0.35 halo.spac=0.035`), a full 3D process run takes ~3.5 hours and the 3D $I_D$–$V_G$ sweep takes another 1–2 hours at a few GB of RAM (reference benchmark: simulated $V_{T,\text{lin}} = 0.744\,\text{V}$ vs $0.72\,\text{V}$ measured). Use **3D mesh…** in the **Electrical** view to crop the window or coarsen the mesh for faster tests.
+3. **To run full 3D:** Enable `nmos_2x2_3d` under **Devices** and click **▶ Run wafers**. It uses a hybrid prism/tetrahedral 3D mesh (`mesh3d: {"elements": "hybrid"}` in `layout/devices.json`) to keep the thin gate oxide conformal. Because of the fine `ACTIVE` edge halo (`halo=0.35 halo.spac=0.035`), a full 3D process run takes ~3.5 hours and the 3D $I_D$–$V_G$ sweep takes another 1–2 hours at a few GB of RAM (a run from before the recalibration of 2026-12-23 gave $V_{T,\text{lin}} = 0.744\,\text{V}$; UCB measured $0.671\,\text{V}$ on a transistor of the same length, 2.5 µm wide. The 3D window has not been rerun since). Use **3D mesh…** in the **Electrical** view to crop the window or coarsen the mesh for faster tests.
+
+## Results (2026-12-24)
+
+- **2D along the channel:** $V_{T,\text{lin}} = 0.666\,\text{V}$ against 0.671 V measured (Fig. 18a, 2.5 µm wide). Not an independent check: the long-channel threshold was part of the fit of `ucbcmos161`.
+- **1D C–V:** turns on 0.20 V early at 2 fF/µm² and is 12 % too high in inversion.
+- **Field oxide:** 0.65 µm, where UCB measured 0.52 µm and its own TSUPREM4 gave 0.60 µm.
 
 ## Notes on the Genius files
 
