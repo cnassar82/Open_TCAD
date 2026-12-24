@@ -45,12 +45,12 @@ These fixes can also move the calibrated examples. The limit is their spread tod
 
 ## 3. Packaging
 
-- **Mac launcher** (`packaging/macos/run-docker.command`): never run on a Mac. It needs one test each on Intel and Apple Silicon, where the image runs emulated: start, open the page, run one example. If GitHub's Mac runners cannot run Docker, this needs a real Mac.
+- **Mac launcher** (`packaging/macos/run-docker.command`): never run on a Mac. It needs one test each on Intel and Apple Silicon, where the image runs emulated: start, open the page, run one example. There is no Mac at hand, so the test has to run on GitHub's Mac machines. If those cannot run Docker, the launcher ships marked as untested.
 - **Manual PDF:** built by hand today (`docs/tools/build_manual_pdf.py`) and not kept in git. GitHub should build it with every release and attach it, and the build should fail if a formula or a page is missing.
 
 ## 4. Bugs found in use
 
-You use the software and tell me what goes wrong. For each bug I reproduce it first, fix it with a test and a changelog line, and push it to `release/v0.45` as its own commit. These bugs come before parts 1 to 3.
+You use the software and tell me what goes wrong. For each bug I reproduce it first, fix it with a test and a changelog line, and push it to `release/v0.45` as its own commit. This starts after parts 1 to 3.
 
 A bug that would change simulation results, or that turns into a larger rebuild, is not fixed on the side. We decide first whether it belongs in v0.45.
 
@@ -73,6 +73,7 @@ Known at the start:
 1. Part 1, because two shipped reports are out of date.
 2. Part 2: Sub-CMOS PMOS, then 100 nm CMOS, then 2.5D.
 3. Part 3, whenever part 2 is waiting for long runs.
+4. Part 4: you use the software, and we fix what you find.
 
 Long runs go to GitHub, not to your computer.
 
