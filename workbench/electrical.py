@@ -46,10 +46,12 @@ def quantum_start(deck: str) -> str:
     first = re.search(r"^SOLVE\s+Type=EQUILIBRIUM\b", deck, flags=re.M | re.I)
     if not card or not first or first.start() < card.start():
         return deck
-    # No equilibrium solve needs a tight current balance, there is no current: at 2e21 cm^-3 the deck's 1e-16 A is
-    # below the rounding noise, and the solver iterated on it until its linear solves broke down (in the stages
-    # 2026-12-22, in the deck's own equilibrium 2026-12-24). The deck's METHOD card applies from the first sweep on.
-    loose = re.sub(r"\b((?:elec|hole)\.continuity\.tol)=\S+", r"\1=1e-12", card[0], flags=re.I)
+    # The equilibrium solves only make the starting point and carry no current: they stop well above the rounding
+    # noise. At 2e21 cm^-3 the charge balance stays near 3e-26 C and the current balance near 1e-13 A, above Genius'
+    # poisson.tol (1e-26) and the deck's 1e-16 A: the solver went on until its linear solves broke down (2026-12-24).
+    # The deck's METHOD card applies from the first sweep on.
+    loose = re.sub(r"\s+(?:poisson|(?:elec|hole)\.continuity)\.tol=\S+", "", card[0], flags=re.I).rstrip()
+    loose += " poisson.tol=1e-24 elec.continuity.tol=1e-10 hole.continuity.tol=1e-10"
     classical = re.sub(r"\bType=QDDM\b", "Type=DDML1", loose, flags=re.I)
     solver = " ".join(re.findall(r"\b(?:LS|PC)=\S+", card[0], flags=re.I))
     stages = (f"METHOD Type=Poisson NS=Basic {solver} MaxIteration=100\nSOLVE Type=EQUILIBRIUM\n"
