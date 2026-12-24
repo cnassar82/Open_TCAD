@@ -42,4 +42,6 @@ The following internal defaults are compiled into `suprem4/src/include/suprem_op
 - `SUPREM4_FE_OXIDANT_P1=1`, `SUPREM4_FE_BBAR_P1=1`, `SUPREM4_FE_LINEAR_TRACE=1`, `SUPREM4_FE_EARLY_ACCEPT=1`, `SUPREM4_FE_WARM_ITER=12`
 - `SUPREM4_CHARGED_FLUX=sg`, `SUPREM4_OXIDE_REL_STEP=0.05`, `SUPREM4_AUTO_REGRID=1`, `SUPREM4_NATIVE_JOIN_CAP=1`
 
+The `suprem4` launcher also sets `OPENBLAS_CORETYPE=Haswell` on processors with AVX2 and FMA (nearly every PC since 2013). OpenBLAS would otherwise choose its code by processor; the last digit then differs, and an adaptive mesh turns that into a slightly different mesh and result. Set the variable yourself to use another variant. On older processors a deck still runs, but its numbers can differ slightly from the shipped reports.
+
 Setting any switch to `0`, `off`, `no`, `false`, or `legacy` reverts that specific subsystem to legacy behavior for regression debugging.
