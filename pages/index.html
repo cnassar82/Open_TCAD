@@ -371,16 +371,16 @@
     </div>
     <figure>
       <img src="img/ucb180_cmos_l03_idvg.png" alt="PMOS and NMOS transfer curves of CMOS180 on a log axis against measured data" loading="lazy">
-      <figcaption>Transfer curves at |V<sub>DS</sub>| = 0.05 and 3.3 V (Fig. 6). At a 1 V gate and 3.3 V drain the simulation carries 24 % (NMOS) and 30 % (PMOS) too much current; from 2 V on both are within 5 %. The measured NMOS current stops falling at about 25 nA near 0 V; the simulated one does not.</figcaption>
+      <figcaption>Transfer curves at |V<sub>DS</sub>| = 0.05 and 3.3 V (Fig. 6). At a 1 V gate and 3.3 V drain the simulation carries 17 % (NMOS) and 23 % (PMOS) too much current; from 2 V on both are within 6 %. The measured NMOS current stops falling at about 25 nA near 0 V; the simulated one does not.</figcaption>
     </figure>
     <div class="figs2">
       <figure>
         <img src="img/ucb180_nmos_l03_idvd.png" alt="CMOS180 NMOS ID-VD family at VG 1 to 4 V against measured" loading="lazy">
-        <figcaption>NMOS output curves (Fig. 7): on average 2, −3 and −6 % off at V<sub>G</sub> = 2, 3 and 4 V, and 21 % too high at 1 V.</figcaption>
+        <figcaption>NMOS output curves (Fig. 7): on average 2, 7 and 9 % too low at V<sub>G</sub> = 2, 3 and 4 V, and 12 % too high at 1 V.</figcaption>
       </figure>
       <figure>
         <img src="img/ucb180_pmos_l03_idvd.png" alt="CMOS180 PMOS ID-VD family at VG -1 to -4 V against measured" loading="lazy">
-        <figcaption>PMOS output curves (Fig. 7): on average 7, 3 and 2 % too high at V<sub>G</sub> = −2, −3 and −4 V, and 27 % at −1 V.</figcaption>
+        <figcaption>PMOS output curves (Fig. 7): on average 3, 0 and −2 % off at V<sub>G</sub> = −2, −3 and −4 V, and 19 % too high at −1 V.</figcaption>
       </figure>
     </div>
     <h3>Against Berkeley's Table 6 (W/L = 2.5/0.30 µm drawn)</h3>
@@ -388,21 +388,21 @@
     <table>
       <thead><tr><th>Quantity</th><th>Simulated</th><th>Measured</th><th>Difference</th></tr></thead>
       <tbody>
-        <tr><td>NMOS V<sub>T</sub></td><td class="num">0.471 V</td><td class="num">0.54 V</td><td class="num mid">−69 mV</td></tr>
-        <tr><td>PMOS V<sub>T</sub></td><td class="num">−0.500 V</td><td class="num">−0.55 V</td><td class="num mid">50 mV</td></tr>
-        <tr><td>Swing, NMOS / PMOS</td><td class="num">82 / 83 mV/dec</td><td class="num">79 / 85 mV/dec</td><td class="num ok">+4 / −2 %</td></tr>
+        <tr><td>NMOS V<sub>T</sub></td><td class="num">0.490 V</td><td class="num">0.54 V</td><td class="num mid">−50 mV</td></tr>
+        <tr><td>PMOS V<sub>T</sub></td><td class="num">−0.515 V</td><td class="num">−0.55 V</td><td class="num mid">35 mV</td></tr>
+        <tr><td>Swing, NMOS / PMOS</td><td class="num">83 / 84 mV/dec</td><td class="num">79 / 85 mV/dec</td><td class="num ok">+5 / −2 %</td></tr>
         <tr><td>Gate oxide</td><td class="num">7.55 nm</td><td class="num">7.7 nm</td><td class="num ok">−2 %</td></tr>
         <tr><td>Source/drain sheet resistance, N+ / P+</td><td class="num">54 / 75 Ω/sq</td><td class="num">52 / 64 Ω/sq</td><td class="num mid">+3 / +16 %</td></tr>
-        <tr><td>Drain current at 3.5 V drain, 4 V gate, NMOS / PMOS</td><td class="num">1248 / 544 µA</td><td class="num">1240 / 560 µA</td><td class="num ok">+1 / −3 %</td></tr>
-        <tr><td>Drain current at 50 mV drain, 2 V gate, NMOS / PMOS</td><td class="num">32.3 / 11.4 µA</td><td class="num">33.5 / 10.1 µA</td><td class="num mid">−3 / +13 %</td></tr>
+        <tr><td>Drain current at 3.5 V drain, 4 V gate, NMOS / PMOS</td><td class="num">1185 / 524 µA</td><td class="num">1240 / 560 µA</td><td class="num ok">−4 / −6 %</td></tr>
+        <tr><td>Drain current at 50 mV drain, 2 V gate, NMOS / PMOS</td><td class="num">31.5 / 11.1 µA</td><td class="num">33.5 / 10.1 µA</td><td class="num mid">−6 / +10 %</td></tr>
       </tbody>
     </table>
     </div>
     <p class="note">Source: L. Petho and A. Pongracz, Baseline Report VI (CMOS180), UCB/EECS-2008-168, 2008.</p>
     <h3>What doesn't match yet</h3>
     <ul>
-      <li><b>Thresholds.</b> Both transistors turn on 50 to 70 mV too early compared with Table 6 (30 to 40 mV compared with the curves of Fig. 5).</li>
-      <li><b>PMOS linear current</b> is 8 to 22 % too high at equal gate drive, with CMOS161's series resistance and width.</li>
+      <li><b>Thresholds.</b> Both transistors turn on 35 to 50 mV too early compared with Table 6 (16 to 21 mV compared with the curves of Fig. 5).</li>
+      <li><b>PMOS linear current</b> is 6 to 19 % too high at equal gate drive, with CMOS161's series resistance and width.</li>
       <li><b>The gate length</b> is our inference. A direct length measurement would settle it, and with it how much of this agreement is real.</li>
     </ul>
     <p>All curves are in the <a href="manual/examples/ucbcmos180.html">example report</a>.</p>

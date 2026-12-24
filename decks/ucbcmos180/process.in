@@ -179,9 +179,9 @@ etch titanium all
 structure outfile=silicide.str
 #| @step silicide.str device=nmos_l03,pmos_l03 depth=1 title="Finished LOCOS CMOS180 transistors with TiSi₂"
 #| ## Results (Table 6 Scorecard, W/L = 2.5/0.30 µm)
-#| Run of 24 December 2026 with a 0.40 µm gate: the linear current at equal gate drive is within −7 to +11 % (NMOS) and +8 to +22 %
-#| (PMOS) of the measured curves. The output curves (Fig. 7) are on average within 6 % (NMOS) and 7 % (PMOS) from a 2 V gate on,
-#| and 21 and 27 % too high at 1 V. Both transistors turn on 50 to 70 mV early compared with Table 6. This is not a blind test, because those curves helped
+#| Run of 24 December 2026 with a 0.40 µm gate: the linear current at equal gate drive is within −9 to +9 % (NMOS) and +6 to +19 %
+#| (PMOS) of the measured curves. The output curves (Fig. 7) are on average within 9 % (NMOS) and 3 % (PMOS) from a 2 V gate on,
+#| and 12 and 19 % too high at 1 V. Both transistors turn on 35 to 50 mV early compared with Table 6. This is not a blind test, because those curves helped
 #| to choose the gate length. With the drawn 0.30 µm gate and no series resistance it was about twice the measured current.
 #| @check "Gate oxide" gate_oxide.str '{"kind":"Film thickness","settings":["4.20","SiO2"]}' device=nmos_l03 ref=reference/ucbcmos180.json#tox_um unit=µm
 #| @check "NMOS S/D sheet resistance" rta.str '{"kind":"Sheet resistance","settings":["2.775","Si","n","junction"]}' device=nmos_l03 ref=reference/ucbcmos180.json#nmos_rs_sd_ohm_sq unit=Ω/sq

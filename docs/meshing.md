@@ -140,10 +140,25 @@ method keep.grid=false
 #### Best practice
 
 - **Most decks:** leave it off, and give the mesh enough points (see below).
-- **A MOSFET whose threshold or channel doping changes when you change the grid:** switch it on **after the gate oxide has grown** and leave it on, with a higher point limit.
+- **A MOSFET whose threshold or channel doping changes when you change the grid:** try one of these two, with a higher point limit, and compare two grids (see below):
+    - **from the first `method` card, with one `regrid` after the field oxide** (`decks/rit_subcmos2014`). Use this if a thick oxide grows before the channel implants;
+    - **after the gate oxide has grown** (`decks/ucbcmos161`), if the wells already agree on both grids.
 - **A wide uniform device that needs the same vertical grid in every column, such as a bipolar emitter:** switch it on **before `initialize`** (`decks/rit_npn1991`).
 
-For a MOSFET, put one card behind the gate oxidation, as `decks/ucbcmos161` does:
+From the first card on, as in `decks/rit_subcmos2014`:
+
+```text
+method fermi vertical grid.oxide=0.04 max.points=25000 keep.grid
+initialize boron conc=1e15 orient=100
+# ... wells, field oxide ...
+structure outfile=locos.str
+regrid
+# ... threshold implants, gate oxide ...
+```
+
+Why the `regrid`: an oxide consumes silicon, 0.44 µm for every 1 µm of oxide, and the fine rows at the surface go with it. With `keep.grid` nothing puts them back, so the threshold implants and the gate oxide would meet rows of 25 nm and more, and the oxide would take up too much boron. Without `keep.grid`, the rebuild after `initialize` replaces the 10 nm rows of the deck by rows of 30 to 40 nm, and a long oxidation then leaves too much phosphorus in the n-well.
+
+After the gate oxidation, as in `decks/ucbcmos161`:
 
 ```text
 diffuse time=40 temp=850 dryo2
@@ -154,8 +169,19 @@ method max.points=20000 keep.grid
 - **Raise the limit together with it.** A higher limit alone lets the mesh grow until it reaches the new limit. Check later `method` cards too: a lower `max.points` or `max.nodes` further down brings the rebuilds back.
 - **Refine before you switch it on.** The mesh must already be fine where junctions will form: use `edge.spac` and `halo` on the gate mask. After a later shallow implant, add your own `regrid` card.
 - **Do not switch it off just for a later oxidation.** An oxidation shorter than 30 minutes triggers no automatic rebuild, so the result is the same.
-- **Do not add `regrid` cards as a precaution.** Each one copies the doping once more.
-- **Compare two grids.** Run the wafer again with a slightly different `maskgrid spac=` (0.47 instead of 0.5) and compare the threshold voltages. That is the real test of either setting.
+- **Do not add `regrid` cards as a precaution.** Each one copies the doping once more. One after a thick oxide, before the channel implants, is worth it.
+- **Do not set the limit just below what the wafer needs.** Before an anneal without oxidation, SUPREM-IV splits thin oxides into at least four layers; on the Sub-CMOS wafers that took the mesh from 10,000 to 28,000 points. A rebuild right after it can leave very flat triangles, and one test wafer stopped there ("diffusion retry budget exhausted"). The log shows the number of points.
+- **Compare two grids.** Run the wafer again with a slightly different `maskgrid spac=` (0.47 instead of 0.5) and compare the threshold voltages. That is the real test of either setting. If the threshold moves by more than about 20 mV, the mesh decides the result.
+
+Sub-CMOS on three lateral grids (`maskgrid spac=0.47`, `0.5` and `0.53`), spread of the linear threshold:
+
+| Setting | NMOS, 1 / 2 µm | PMOS, 1 / 2 µm | Run time, four devices |
+| --- | --- | --- | --- |
+| Automatic rebuilds, `max.points=10000` | 7 / 6 mV | 86 / 62 mV | 74–114 min |
+| **`keep.grid` from the first card, `regrid` after the field oxide, `max.points=25000`** | 4 / 2 mV | 33 / 20 mV | 130–164 min |
+| `keep.grid` from the first card, 10 nm rows down to 0.5 µm, no `regrid` | 3 / 4 mV | 43 / 126 mV | 143–194 min |
+
+The PMOS is the sensitive one: its threshold implant is a thin boron layer in which 1e11 cm⁻² shifts the threshold by at least 70 mV. The last row was the best setting in a one-dimensional column and the worst on the wafer, so test on the whole wafer.
 
 Measured with v0.4 on the boron under the Sub-CMOS PMOS gate, through the anneal after the poly implant, from two different meshes:
 

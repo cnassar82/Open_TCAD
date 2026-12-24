@@ -40,7 +40,24 @@ Channel column of the same PMOS through the whole flow. Boron within 0.1 µm of 
 - **Best so far: fine rows as deep as the flow consumes silicon, plus `keep.grid` from the first card (D).** Boron agrees with the reference within
   0.3 % after every step, phosphorus within 3 % (0 to 0.1 µm) and 0.5 % (0 to 0.6 µm). In the deck: `line y loc=0 spac=0.01`, `line y loc=0.5 spac=0.01`,
   `line y loc=1 spac=0.2`. The whole flow in the column took 63 s, against 108 s for today's deck.
-- Open: whether D holds in 2D (field oxide edges, source/drain, run time). Six runs on GitHub, 51657119948.
+
+**In 2D the order turns round: B is the setting to use, D is not.** Whole wafers, three lateral grids (0.47, 0.50, 0.53 µm), GitHub run 51657119948.
+Linear threshold, lowest to highest, and its spread:
+
+| Device | Automatic rebuilds | B: `keep.grid`, one `regrid` after the field oxide | D: `keep.grid`, 10 nm rows to 0.5 µm |
+|---|---|---|---|
+| NMOS 1 µm | 0.465 to 0.472 V, 7 mV | 0.500 to 0.504 V, 4 mV | 0.502 to 0.505 V, 3 mV |
+| NMOS 2 µm | 0.496 to 0.502 V, 6 mV | 0.536 to 0.537 V, 2 mV | 0.532 to 0.536 V, 4 mV |
+| PMOS 1 µm | −0.731 to −0.817 V, 86 mV | −0.633 to −0.665 V, 33 mV | −0.408 to −0.451 V, 43 mV |
+| PMOS 2 µm | −0.759 to −0.822 V, 62 mV | −0.669 to −0.689 V, **20 mV** | −0.545 to −0.671 V, **126 mV** |
+| Run time, four devices | 74 to 114 min | 130 to 164 min | 143 to 194 min |
+
+- D agrees with the column up to the gate oxide. In the nitrogen anneal after the poly implant (0.47 µm grid) the boron of the whole wafer then grows by
+  2.7 %, and by 7 % under the gate; nothing supplies it, so it is a copying error. That anneal also takes the mesh from 8,300 to 25,900 points (section 4). B loses 0.6 % there.
+- B after the last anneal, 2 µm PMOS on two grids, dose to 0.6 µm: phosphorus 1 % above the fine column (automatic rebuilds: 13 to 15 %), boron 7 % above
+  (26 to 30 %). The 7 % appear in the last anneal; the cause is not known.
+- Lesson: a column shows which step loses dopant, but a setting has to be tested on the whole wafer.
+- `rit_subcmos2014` uses B since 24 December 2026.
 
 ## 3. `keep.grid` after the gate oxide: which decks gain
 
