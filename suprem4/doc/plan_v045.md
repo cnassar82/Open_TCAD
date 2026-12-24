@@ -17,7 +17,7 @@ Until 24 December the device mesh had no fine silicon rows under aluminum and mo
 
 | Example | What is known | To do |
 |---|---|---|
-| `rit_pmos150` | Transfer curve at −0.1 V drain: error against RIT's measurement 31 % → 5 % rms, nothing refitted. VT still 0.09 V too negative. | Rerun, compare the output curves, renew the report |
+| `rit_pmos150` | Full rerun: current 15–20 % too low (before about 40 %), nothing refitted; the earlier "5 % rms" was wrong. VT 0.12 V too negative. | Rerun, compare the output curves, renew the report |
 | `rit_siog_tft` | On the fixed mesh the PFET current is 45 % too high. The trap density fits again at 1e12 cm⁻² eV⁻¹. The current error came from the reduced interface scattering in accumulation layers, which had been set on the coarse mesh. | Full scattering and `nint=2e12` in this example only; rerun, renew the report |
 | `rit_advcmos2014` | Its gate edges may have moved slightly. | Compare the device meshes; rerun only if they differ |
 

@@ -354,7 +354,7 @@ structure outfile=silicide.str
 #| @step silicide.str device=nmos_2x2_zy depth=1 title="Across the width: TiSi₂ on the source, drain and gates"
 # App. B 43-49 (PSG, contacts, metal 1, sinter): not simulated
 #| # Results
-#| Run in the Wafer Fab on 2026-12-24 with the recalibrated model set. The cut along the channel has a threshold of 0.666 V where UCB
+#| Run in the Wafer Fab on 2026-12-24 with the recalibrated model set. The cut along the channel has a threshold of 0.688 V where UCB
 #| measured 0.671 V on a 2.5 µm wide transistor of the same length. That is **not an independent check**: the long-channel threshold
 #| was part of the fit of `ucbcmos161`.
 #| @check "Gate oxide" gate_oxide.str '{"kind":"Film thickness","settings":["5.05","SiO2"]}' device=nmos_2x2_xy ref=reference/ucbcmos161_3d.json#tox_um unit=µm

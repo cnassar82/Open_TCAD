@@ -23,7 +23,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/rit_pmos150/process.in`; **Genius files:** `genius/pmos.inp` (all three devices)
 - **Source:** `process_flows/RIT/metal-gate-pmos/PMOS150.pdf` and `SHORT_CAD_PMOS150.pdf` (Prof. Lynn Fuller, RIT)
 - **Devices:** `pmos_l20` (measured 200 × 20 µm transistor), `pmos_l10` (10 µm), `pmos_l40` (40 µm)
-- **Highlights:** Four-mask metal-gate PMOS flow using native continuous furnace ramps (recipes 406, 341, 270), aluminum gate work function, digitized **measured** $I_D$–$V_D$ / $I_D$–$V_G$ curves (p. 76), the recipes' oxide thicknesses, and RIT's Athena S/D profile (p. 56). Nothing is fitted to the transistor: the shipped report shows a current about 40 % too low, mostly from a coarse mesh under the aluminum gate that has been fixed since (on the new mesh $I_D$–$V_G$ at −0.1 V drain is within 5 % rms from −2 to −9.9 V; the report has not been rerun), $V_T$ is −1.20 V against −1.08 V, and the oxides are within 10 % of their targets.
+- **Highlights:** Four-mask metal-gate PMOS flow using native continuous furnace ramps (recipes 406, 341, 270), aluminum gate work function, digitized **measured** $I_D$–$V_D$ / $I_D$–$V_G$ curves (p. 76), the recipes' oxide thicknesses, and RIT's Athena S/D profile (p. 56). Nothing is fitted to the transistor: the current is 15–20 % too low from −4 V gate voltage on, $V_T$ is −1.20 V against −1.08 V, and the oxides are within 10 % of their targets.
 - **Shipped HTML Report:** [RIT PMOS150 Report](examples/rit_pmos150.html)
 
 ## 2. RIT Sub-CMOS 2014 (1.0 µm Twin-Well LOCOS CMOS)

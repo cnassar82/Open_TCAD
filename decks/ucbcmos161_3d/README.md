@@ -15,7 +15,7 @@ One process deck (`process.in`, identical process flow to `ucbcmos161` with fine
 
 ## Results (2026-12-24)
 
-- **2D along the channel:** $V_{T,\text{lin}} = 0.666\,\text{V}$ against 0.671 V measured (Fig. 18a, 2.5 µm wide). Not an independent check: the long-channel threshold was part of the fit of `ucbcmos161`.
+- **2D along the channel:** $V_{T,\text{lin}} = 0.688\,\text{V}$ against 0.671 V measured (Fig. 18a, 2.5 µm wide). Not an independent check: the long-channel threshold was part of the fit of `ucbcmos161`.
 - **1D C–V:** turns on 0.20 V early at 2 fF/µm² and is 12 % too high in inversion.
 - **Field oxide:** 0.65 µm, where UCB measured 0.52 µm and its own TSUPREM4 gave 0.60 µm.
 - **2.5D (one transfer curve, 3 h on 4 cores):** 3.90 µA/µm at a 3.3 V gate and 50 mV drain, where the 2D cut carries 5.3: the bird's beaks take part of the width. **Its threshold and leakage are not usable:** $V_{T,\text{lin}}$ is 0.51 V (2D: 0.67 V) and 73 pA/µm flow at 0 V gate (2D: 0.02). The joined mesh has one layer from Z = 0.498 to 0.574 µm; it keeps the 8 nm gate oxide over silicon that already has the lighter doping of the bird's beak, where the width cut's oxide grows from 9 to about 50 nm. That strip turns on early.
