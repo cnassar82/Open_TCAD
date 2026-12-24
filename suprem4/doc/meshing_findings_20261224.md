@@ -57,14 +57,21 @@ Largest difference in linear threshold between runs that differ only in the late
 - The setting also moves the threshold itself: Sub-CMOS NMOS +35 mV. Compare with data again after such a change.
 - `rit_advcmos100` has no problem to fix, so it does not need the setting.
 
-## 4. `max.points`
+## 4. `max.points` and the layers in the gate oxide
 
-- The Sub-CMOS wafers reached the old limit of 10,000 and were rebuilt 22 to 28 times after the gate oxide. A limit that the flow cannot meet means
-  a rebuild at almost every step.
-- More is not better: with 40,000 one or two of the four wafers stopped on each of the three grids, in the poly anneal or the source/drain anneal
-  ("diffusion retry budget exhausted" in the two logs that were read). With 25,000 the two grids finished so far ran through.
-  Cause of the stop: open.
+- Before an anneal without oxidation SUPREM-IV splits thin oxides (up to 30 nm, between poly and silicon) into at least 4 layers. The elements stay about
+  as wide as they are tall, so on the Sub-CMOS wafers (15 nm oxide) this makes **16,000 to 17,000 splits: from about 10,000 to 28,000 points**,
+  whatever `max.points` says. The limit is only checked afterwards.
+- With the old limit of 10,000 the wafers were therefore rebuilt 22 to 28 times after the gate oxide. With 25,000 (rebuild above 27,500) two of four wafers
+  were still rebuilt once.
+- More is not better. With 40,000 the next anneal added up to 11,800 more splits, and one or two of the four wafers stopped on each of the three grids
+  ("diffusion retry budget exhausted" in the two logs that were read). One stop was repeated here: the solver fails at one silicon point under the gate
+  oxide (vacancies, residual 1e8 to 4e16 in two iterations) at every time step from 60 s down to 0.5 s. The silicon there consists of slivers 2 to 4 nm
+  wide and 40 to 60 nm tall, because the splits along the oxide also split the silicon below. `keep.grid` leaves them as they are; a rebuild would remove them.
+- So with `keep.grid`, set the limit for the size of the wafer after the layering (here 25,000 to 30,000), and have fine silicon rows at the surface before it.
 - UCB CMOS161 with a higher limit from the start: threshold +1 mV (NMOS) and −4 mV (PMOS), twice the run time. Not worth changing.
+- Open, engine: layers that are only thin across the oxide, not along it, would need a few hundred points instead of 17,000 and make no slivers.
+  This changes the mesh of every MOS deck, so it needs the barrier test (`run_thin_film_barrier.py`) and a rerun of the examples.
 
 ## 5. Checks worth describing in the manual
 
