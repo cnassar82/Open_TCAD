@@ -103,11 +103,11 @@ jobs:
       - name: Run an example in the page
         run: |
           /tmp/pw/bin/python tests/gui/drive_fab.py "http://localhost:8765/fab.html#t=wafer-fab-page-test" \
-            rit_pmos150 out --devices pmos_l10 --hours 0.4
+            ucbcmos161 out --devices nmos_cap --hours 0.4
       - name: The files belong to the user, not to root
         run: |
           test -z "$(find projects ! -user "$(id -un)" -print -quit)"
-          test -f projects/rit_pmos150/runs/fab/report.html
+          test -f projects/ucbcmos161/runs/fab/report.html
       - uses: actions/upload-artifact@v7
         if: always()
         with:

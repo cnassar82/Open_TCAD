@@ -69,16 +69,16 @@ def main():
             want = [d for d in a.devices.split(",") if d]
             section = panel.locator("section, .section").filter(has_text="Devices (mask sets)").first
             chips = section.locator(".chips").first
-            for _ in range(2):       # switch the wanted ones on first: a design needs a device
-                for name, on in [(n, True) for n in want] + [(None, False)]:
-                    for box in chips.locator("label").all():
-                        label = box.inner_text().strip()
-                        plain = label.split(" (")[0]
-                        control = box.locator("input")
-                        if (name == plain and not control.is_checked()) or (name is None and plain not in want and control.is_checked()):
-                            box.click()
-                            page.wait_for_timeout(700)
-                            break
+            for _ in range(60):      # one click at a time: the page draws the panel again after each
+                boxes = [(b, b.inner_text().strip().split(" (")[0], b.locator("input").is_checked())
+                         for b in chips.locator("label").all()]
+                # switch the wanted ones on first: a design needs a device
+                wrong = [b for b, name, on in boxes if name in want and not on] + \
+                        [b for b, name, on in boxes if name not in want and on]
+                if not wrong:
+                    break
+                wrong[0].click()
+                page.wait_for_timeout(700)
             on = [b.inner_text().strip().split(" (")[0] for b in chips.locator("label").all() if b.locator("input").is_checked()]
             if sorted(on) != sorted(want):
                 problems.append(f"devices switched on: {on}, wanted {want}")

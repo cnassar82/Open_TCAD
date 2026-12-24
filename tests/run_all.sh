@@ -93,6 +93,10 @@ for t in run_macros run_deposit_dose run_device_mesh_rows run_deposition_spacing
     case $t in
         run_deposition_spacing|run_deposit_etch_identity|run_etch_buffer_regression|run_native_seed_loops)
             "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN" --output "$MESH_OUT/$t" ;;
+        run_rit_locos_strip)   # reads the data files beside the executable; an installed suprem4 is a launcher
+            real="$(dirname "$SUPREM_BIN")/../share/open-tcad/suprem4/bin/suprem4"
+            [ -x "$real" ] || real="$SUPREM_BIN"
+            "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$real" ;;
         *)  "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN" ;;
     esac
 done

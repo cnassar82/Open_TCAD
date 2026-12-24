@@ -1,6 +1,6 @@
 # CI only: start the container on Windows with packaging/windows/run-docker.bat, projects folder on the C: drive, and
 # run an example through the page in Edge.
-param([string]$Image = "open-tcad:ci", [string]$Example = "rit_pmos150", [string]$Devices = "pmos_l10")
+param([string]$Image = "open-tcad:ci", [string]$Example = "ucbcmos161", [string]$Devices = "nmos_cap")
 $ErrorActionPreference = "Stop"
 # Docker Desktop turns C:\Users\... into the engine's path; a plain engine wants that path itself
 New-Item -ItemType Directory -Force C:\tcad_projects | Out-Null
