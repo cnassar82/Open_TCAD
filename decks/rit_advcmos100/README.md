@@ -6,6 +6,10 @@ Single mask-driven process deck for the 100 nm effective-channel-length NMOS and
 - **Devices in `layout/devices.json`:** `nmos`, `pmos` (125 nm drawn poly) and the long-channel `nmos_l1`, `pmos_l1` (1 µm). The defaults are `nmos` and `pmos`.
 - **Reference data (`reference/rit_advcmos100.json`):** RIT's Athena net-doping cuts (well drive-in, retrograde well) and Atlas electrical metrics. All reference data are RIT TCAD simulations (fabricated wafers suffered excessive gate leakage through the 3 nm dielectric).
 
+## Results against RIT's Atlas simulation
+
+Threshold voltages agree within 5 % (NMOS 0.555 against 0.567 V, PMOS −0.638 against −0.67 V). **The drive currents do not:** at 1.2 V on gate and drain the NMOS carries 134 µA/µm where Atlas gives 324, and the PMOS 34 where it gives 55. The slides do not name Atlas's mobility model, and the cause has not been looked into. Subthreshold swing is 83 / 84 mV/dec against 103 / 96, DIBL 4 / 3 mV/V against 10 / 12.
+
 ## How to run in Open TCAD Wafer Fab
 
 1. Choose **Examples → RIT 100 nm Advanced CMOS**: `process.in` opens with `nmos` and `pmos` selected.

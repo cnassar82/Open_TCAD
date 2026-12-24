@@ -23,12 +23,12 @@ Currents are per µm of fin perimeter, $2H_{fin} + T_{fin}$ = 86 nm.
 | Subthreshold swing, $V_D$ = 0.05 V | 70.9 mV/dec | 67 mV/dec |
 | DIBL | 57.5 mV/V | 46 mV/V (constant current) |
 | $V_T$ | 0.313 V | 0.345 V (peak of the second derivative, $V_D$ = 0.05 V) |
-| $I_D$ at $V_G$ = $V_D$ = 0.75 V | about 475 µA/µm | 505 µA/µm |
+| $I_D$ at $V_G$ = $V_D$ = 0.75 V | about 475 µA/µm | 504 µA/µm |
 | Peak $g_m$, $V_D$ = 0.75 V | 1.18 mS/µm | 1.43 mS/µm |
-| $I_D$ at $V_G$ = 0, $V_D$ = 0.75 V | 2.4 nA/µm | 1.1 nA/µm |
-| $I_D$ at $V_G$ = −0.2 V, $V_D$ = 0.75 V (tunneling) | 1.5 nA/µm | 3.5 nA/µm |
+| $I_D$ at $V_G$ = 0, $V_D$ = 0.75 V | 2.4 nA/µm | 0.86 nA/µm |
+| $I_D$ at $V_G$ = −0.2 V, $V_D$ = 0.75 V (tunneling) | 1.5 nA/µm | 2.4 nA/µm |
 
-**The thesis's own curves differ.** Its Fig. 5.7 (OL1) and Fig. 3.4 (the 20 nm validation device) are 55–75 mV apart in gate voltage at $V_D$ = 0.75 V. This deck lies between them: 42–49 mV to the right of Fig. 5.7, and 12–22 mV to the left of Fig. 3.4 (5–11 mV at $V_D$ = 0.05 V). The threshold therefore cannot be judged more closely than that.
+**The thesis's own curves differ.** Its Fig. 5.7 (OL1) and Fig. 3.4 (the 20 nm validation device) are 55–75 mV apart in gate voltage at $V_D$ = 0.75 V. This deck lies between them: 47–51 mV to the right of Fig. 5.7, and 16–24 mV to the left of Fig. 3.4 (5–12 mV at $V_D$ = 0.05 V). The threshold therefore cannot be judged more closely than that.
 
 ## Key assumptions
 

@@ -253,13 +253,16 @@ structure outfile=device.str
 #| 3000 Å of aluminum, patterned over the contacts.
 #| @step device.str device=nmos,pmos depth=0.6 title="Finished transistors"
 #| ## Results
+#| **Currents are too low.** The thresholds are within 5 % of RIT's Atlas simulation, but at 1.2 V on gate and drain the NMOS
+#| carries 134 µA/µm where Atlas gives 324, and the PMOS 34 where it gives 55. The slides do not name Atlas's mobility model, and
+#| the cause has not been looked into. There are no measured transistors to decide between the two.
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
-#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos unit=V
-#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos unit=V
+#| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#vt_nmos unit=V
+#| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos100.json#vt_pmos unit=V
 #| @check "NMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=nmos ref=reference/rit_advcmos100.json#dibl_nmos unit=mV/V
 #| @check "PMOS DIBL" transfer.measurement.json '{"kind":"Transfer metric","settings":["DIBL_mV_V"]}' device=pmos ref=reference/rit_advcmos100.json#dibl_pmos unit=mV/V
-#| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos unit=mV/dec
-#| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos unit=mV/dec
+#| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos ref=reference/rit_advcmos100.json#ss_nmos unit=mV/dec
+#| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos ref=reference/rit_advcmos100.json#ss_pmos unit=mV/dec
 #|
 #| ### Doping
 #| @profile wells.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#nmos_well_drive_net title="NMOS p-well after the drive-in"
@@ -267,10 +270,10 @@ structure outfile=device.str
 #| @profile device.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos,pmos title="Channel: |net doping| at the gate centre"
 #|
 #| ### Electrical
-#| @curve transfer device=nmos role=linear scale=linear abs=none title="NMOS ID–VG at VD = 0.1 V (VDD = 1.2 V)"
-#| @curve transfer device=pmos role=linear scale=linear abs=none title="PMOS ID–VG at VD = −0.1 V (VDD = 1.2 V)"
-#| @curve transfer device=nmos scale=log abs=y title="NMOS ID–VG at VD = 0.1 and 1.2 V (DIBL)"
-#| @curve transfer device=pmos scale=log abs=y title="PMOS ID–VG at VD = −0.1 and −1.2 V (DIBL)"
-#| @curve output device=nmos scale=linear abs=none title="NMOS ID–VD (VGS = 0.3..1.2 V)"
-#| @curve output device=pmos scale=linear abs=none title="PMOS ID–VD (VGS = −0.3..−1.2 V)"
+#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/rit_advcmos100.json#nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V, per µm of width"
+#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/rit_advcmos100.json#pmos_idvg_vd0.1 title="PMOS ID–VG at VD = −0.1 V, per µm of width"
+#| @curve transfer device=nmos scale=log abs=y ref=reference/rit_advcmos100.json#nmos_idvg_log_vd0.1,nmos_idvg_log_vd1.5 title="NMOS ID–VG at VD = 0.1 and 1.2 V (RIT: 0.1 and 1.5 V)"
+#| @curve transfer device=pmos scale=log abs=y ref=reference/rit_advcmos100.json#pmos_idvg_log_vd0.1,pmos_idvg_log_vd1.5 title="PMOS ID–VG at VD = −0.1 and −1.2 V (RIT: −0.1 and −1.5 V)"
+#| @curve output device=nmos scale=linear abs=none ref=reference/rit_advcmos100.json#nmos_idvd_vg0.9,nmos_idvd_vg1.2 title="NMOS ID–VD (VGS = 0.3 … 1.2 V)"
+#| @curve output device=pmos scale=linear abs=none ref=reference/rit_advcmos100.json#pmos_idvd_vg0.9,pmos_idvd_vg1.2 title="PMOS ID–VD (VGS = −0.3 … −1.2 V)"
 quit
