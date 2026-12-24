@@ -189,8 +189,10 @@ structure outfile=silicide.str
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos_l03 ref=reference/ucbcmos180.json#pmos_vt_V unit=V
 #| @check "NMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=nmos_l03 ref=reference/ucbcmos180.json#nmos_ss_mV_dec unit=mV/dec
 #| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos_l03 ref=reference/ucbcmos180.json#pmos_ss_mV_dec unit=mV/dec
-#| @curve transfer device=nmos_l03 scale=log abs=y width=2.29 title="NMOS ID–VG at VD = 0.05 and 3.3 V"
-#| @curve transfer device=pmos_l03 scale=log abs=xy width=2.07 title="PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
-#| @curve output device=nmos_l03 scale=linear abs=none width=2.29 title="NMOS ID–VD (VGS = 1..4 V)"
-#| @curve output device=pmos_l03 scale=linear abs=none width=2.07 title="PMOS ID–VD (VGS = −1..−4 V)"
+#| @curve transfer device=nmos_l03 scale=log abs=y width=2.29 ref=reference/ucbcmos180.json#nmos_idvg_vd0.05,nmos_idvg_vd3.3 title="Fig. 6: NMOS ID–VG at VD = 0.05 and 3.3 V (VBS = 0 … −3 V)"
+#| @curve transfer device=pmos_l03 scale=log abs=xy width=2.07 ref=reference/ucbcmos180.json#pmos_idvg_vd0.05,pmos_idvg_vd3.3 title="Fig. 6: PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V (VBS = 0 … 3 V)"
+#| @curve transfer device=nmos_l03 role=linear scale=linear abs=none width=2.29 ref=reference/ucbcmos180.json#nmos_body_vbs0,nmos_body_vbs1,nmos_body_vbs2,nmos_body_vbs3 title="Fig. 5: NMOS linear ID–VG at |VBS| = 0, 1, 2, 3 V"
+#| @curve transfer device=pmos_l03 role=linear scale=linear abs=none width=2.07 ref=reference/ucbcmos180.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 5: PMOS linear ID–VG at |VBS| = 0, 1, 2, 3 V"
+#| @curve output device=nmos_l03 scale=linear abs=none width=2.29 ref=reference/ucbcmos180.json#nmos_idvd_vg1,nmos_idvd_vg2,nmos_idvd_vg3,nmos_idvd_vg4 title="Fig. 7: NMOS ID–VD at VG = 1 … 4 V"
+#| @curve output device=pmos_l03 scale=linear abs=none width=2.07 ref=reference/ucbcmos180.json#pmos_idvd_vg1,pmos_idvd_vg2,pmos_idvd_vg3,pmos_idvd_vg4 title="Fig. 7: PMOS ID–VD at VG = −1 … −4 V"
 quit
