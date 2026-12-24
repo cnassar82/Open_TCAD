@@ -56,7 +56,7 @@ Thirteen mask-driven process decks ship in `decks/examples.json` (`process.in` +
 
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
-| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | *L* = 10, 20, 40 µm | Measured Nanospec *t*<sub>ox</sub>, 4-pt *R*<sub>s</sub>, measured *I*<sub>D</sub>–*V*<sub>D</sub> / *I*<sub>D</sub>–*V*<sub>G</sub> (p. 76), RIT Athena profile |
+| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | *L* = 10, 20, 40 µm | Measured *I*<sub>D</sub>–*V*<sub>D</sub> / *I*<sub>D</sub>–*V*<sub>G</sub> (p. 76), oxide targets, RIT Athena profile |
 | **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm (λ = 0.5 µm) twin-well LOCOS CMOS | NMOS & PMOS (*L* = 2.0 µm default, 1.0 µm optional) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly *R*<sub>s</sub>, measured John Galt *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> (pp. 25–29) |
 | **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS (*L* = 0.50, 0.40, 0.35 µm) | Digitized RIT Athena doping profiles & Atlas *I*<sub>D</sub>–*V*<sub>G</sub> (pp. 47–49) |
 | **RIT Advanced CMOS 100** (`decks/rit_advcmos100`) | 100 nm dual-poly CMOS *(drive currents 40–60 % below the reference)* | NMOS & PMOS (125 nm drawn gate; 1 µm optional) | RIT Athena doping profiles and Atlas *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> |

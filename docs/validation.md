@@ -4,7 +4,7 @@ Open TCAD's physical model defaults (`suprem4/data/modelrc`, `suprem4/data/model
 
 ## 1. Thin-Oxide Growth Kinetics (Massoud Model)
 
-SUPREM-IV's Deal–Grove model with the Massoud thin-oxide term was compared with Massoud's measured dry $\text{O}_2$ growth curves at 800–1000 °C (15 to 600 Å). The default constants give oxides that are too thin, by 5 to 22 % rms, worst at 800 °C. The optional `suprem4/data/models/oxidation_massoud1985.mod` reduces this to 3 to 5 %. Calibrated recipes reproduce the 700 Å PMOS150 gate oxide, 150 Å Sub-CMOS 2014 gate oxide, 100 Å Adv-CMOS 2014 gate oxide, and 78 Å UCB CMOS 161 gate oxide within $\pm 2\%$.
+SUPREM-IV's Deal–Grove model with the Massoud thin-oxide term was compared with Massoud's measured dry $\text{O}_2$ growth curves at 800–1000 °C (15 to 600 Å). The default constants give oxides that are too thin, by 5 to 22 % rms, worst at 800 °C. The optional `suprem4/data/models/oxidation_massoud1985.mod` reduces this to 3 to 5 %. In the example runs of 24 December 2026 the gate oxides of Sub-CMOS 2014 (147 Å, target 150 Å), Advanced CMOS 2014 (102 Å, target 100 Å), UCB CMOS161 (78 Å, measured 80 Å) and UCB CMOS180 (76 Å, measured 77 Å) are within 3 %; that of PMOS150 is 5 % thin (664 Å, target 700 Å).
 
 ## 2. Conserved Intrinsic Boron Diffusivity & Extrinsic Diffusion
 

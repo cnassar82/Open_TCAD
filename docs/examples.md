@@ -12,7 +12,7 @@ All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`):
 
 Each report follows the same outline: the purpose and source of the flow, the process-flow table and the models used, then **one section per process step**: what the process document specifies for it (recipe, dose and energy, film thickness, with its page) next to the simulated cross-section of the devices after that step, and finally the electrical results and a scorecard against the reference data. The text lives in the deck as `#|` notes beside the cards, so editing the deck and rebuilding the report keeps the two in step.
 
-In Wafer Fab, devices run in parallel across your configured **Workers** and share common upstream segments. A full example takes from tens of minutes (PMOS150) to a few hours (UCB CMOS161, with nine default devices) depending on CPU cores; toggle off devices in **Devices** for a faster look.
+In Wafer Fab, devices run in parallel across your configured **Workers** and share common upstream segments. The runs behind the reports took between 17 minutes (RIT Advanced CMOS 100 nm) and a little over 2 hours (UCB CMOS180) on a 4-core GitHub runner; toggle off devices in **Devices** for a faster look.
 
 To change an electrical test, switch to the **Electrical** tab (or open `genius/<device>.inp`), edit it, and re-run: only the Genius tests run, reusing the cached process structure.
 
@@ -23,7 +23,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/rit_pmos150/process.in`; **Genius files:** `genius/pmos.inp` (all three devices)
 - **Source:** `process_flows/RIT/metal-gate-pmos/PMOS150.pdf` and `SHORT_CAD_PMOS150.pdf` (Prof. Lynn Fuller, RIT)
 - **Devices:** `pmos_l20` (measured 200 × 20 µm transistor), `pmos_l10` (10 µm), `pmos_l40` (40 µm)
-- **Highlights:** Four-mask metal-gate PMOS flow using native continuous furnace ramps (recipes 406, 341, 270), aluminum gate work function, and digitized **measured** $I_D$–$V_D$ / $I_D$–$V_G$ curves (p. 76), Nanospec oxide thicknesses, four-point-probe $R_s$, and RIT Athena S/D doping profile (p. 56).
+- **Highlights:** Four-mask metal-gate PMOS flow using native continuous furnace ramps (recipes 406, 341, 270), aluminum gate work function, digitized **measured** $I_D$–$V_D$ / $I_D$–$V_G$ curves (p. 76), the recipes' oxide thicknesses, and RIT's Athena S/D profile (p. 56). Nothing is fitted to the transistor: the current comes out about 40 % too low (cause unknown), $V_T$ is −1.20 V against −1.08 V, and the oxides are within 10 % of their targets.
 - **Shipped HTML Report:** [RIT PMOS150 Report](examples/rit_pmos150.html)
 
 ## 2. RIT Sub-CMOS 2014 (1.0 µm Twin-Well LOCOS CMOS)
@@ -117,4 +117,5 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Source:** the same thesis, Chapters 4 to 6 (it prints its process deck)
 - **Devices:** `ngaa`, `pgaa` (three sheets, 22 × 7 nm, $L_g = 14\text{ nm}$)
 - **Highlights:** Si/SiGe stack, inner spacers, source/drain epitaxy, sheets released and wrapped by the gate. On current 103 µA (n) and 73 µA (p), against 102–104 and 65 µA in the thesis's **simulated** devices with substrate isolation, and 157 and 95 µA in those without it. This deck has no isolation, so the substrate leakage the thesis finds there is missing; see `decks/polito_nanosheet14nm/README.md`. The gate work function is fitted.
-- **Run time:** about 1.7 hours per device on one core in 0.1 V steps, up to 2.6 GB; the shipped 0.05 V steps take longer.
+- **Run time:** about 1.5 hours on a 4-core GitHub runner with both devices solved at once (**Settings**, 3D concurrency limit 2), about twice that with the default limit of 1; up to 2.6 GB per device.
+- **Shipped HTML Report:** [PoliTo Nanosheet Report](examples/polito_nanosheet14nm.html)
