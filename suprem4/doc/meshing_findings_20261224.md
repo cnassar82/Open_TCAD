@@ -70,7 +70,8 @@ Largest difference in linear threshold between runs that differ only in the late
   oxide (vacancies, residual 1e8 to 4e16 in two iterations) at every time step from 60 s down to 0.5 s. The silicon there consists of slivers 2 to 4 nm
   wide and 40 to 60 nm tall, because the splits along the oxide also split the silicon below. `keep.grid` leaves them as they are; a rebuild would remove them.
 - So with `keep.grid`, set the limit for the size of the wafer after the layering (here 25,000 to 30,000), and have fine silicon rows at the surface before it.
-- UCB CMOS161 with a higher limit from the start: threshold +1 mV (NMOS) and −4 mV (PMOS), twice the run time. Not worth changing.
+- UCB CMOS161 and CMOS180 with a higher limit from the start (shortest devices): thresholds +1 mV (NMOS) and −4 and −7 mV (PMOS), twice the run time.
+  Not worth changing.
 - Open, engine: layers that are only thin across the oxide, not along it, would need a few hundred points instead of 17,000 and make no slivers.
   This changes the mesh of every MOS deck, so it needs the barrier test (`run_thin_film_barrier.py`) and a rerun of the examples.
 
