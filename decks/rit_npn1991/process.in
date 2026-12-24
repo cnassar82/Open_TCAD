@@ -26,7 +26,7 @@
 #| | N-well oxide | 1100 °C, 25 min wet O2, 3500 Å | the same |
 #| | N-well | window, P 8e12 cm⁻² 110 keV through the resist | the same |
 #| | Well drive | 8 h 1150 °C O2 (7500 Å), then 40 h 1150 °C N2 | 8 h dry O2 (the SUPREM-III deck; dry O2 grows the 7500 Å), 40 h N2 |
-#| | Base deposition | BN planar source, 800→950 °C at 5 °C/min, 10 min at 950 °C, ramp down | the same ramps; surface boron 7.5e19 cm⁻³ (calibrated) |
+#| | Base deposition | BN planar source, 800→950 °C at 5 °C/min, 10 min at 950 °C, ramp down | the same ramps; surface boron 2.2e20 cm⁻³ (fitted) |
 #| | BSG removal | HF, 25 min 750 °C wet O2 (LTO), 130 Å etch | the same |
 #| | Base drive | 30 min 1100 °C wet O2, 20 min 1150 °C dry O2 | the same |
 #| | Emitter deposition | phosphorus planar source, 800→975 °C, 20 min at 975 °C, ramp down | the same; phosphorus at its solid solubility (`solid.sol`, as the SUPREM-III deck) |
@@ -39,8 +39,8 @@
 #| (`method fermi`), the model class of the author's SUPREM-III deck. The planar sources hold the exposed
 #| silicon at a fixed surface concentration (the thesis's appendix on the sources: "rapid attainment of
 #| the impurity solid solubility limit"). Phosphorus is at its solid solubility (`solid.sol`, as in the
-#| SUPREM-III deck). Boron is held at 7.5e19 cm⁻³, fitted together with the boron diffusivity (see
-#| The NPN fit) to the measured 225 Ω/sq base after the full process. Every time and temperature is
+#| SUPREM-III deck). Boron is held at 2.2e20 cm⁻³, fitted to the measured gain (see
+#| The NPN fit). That is above SUPREM-IV's boron solubility at 950 °C (9.1e19 cm⁻³): an effective value. Every time and temperature is
 #| the factory process's, including the 15 min emitter drive.
 #|
 #| **The NPN fit.** With the standard models the emitter stops at 0.62 µm and leaves a base 0.75 µm
@@ -49,20 +49,23 @@
 #| tail of Fair and Tsai, and the emitter push) and the oxidation-enhanced diffusion of the base
 #| drives in wet O2. The deck stands in for them with two diffusivities: phosphorus's doubly-charged
 #| pair diffusivity (`Dvmm.0=175`, 4 times the calibrated set's) and boron's (`Dix.0`, `Dip.0`) 1.7
-#| times the calibrated set's. The base's surface concentration (7.5e19 cm⁻³) holds the base
-#| contact at the measured sheet resistance. The device's lifetime is set in Genius (TAUN0 = TAUP0 =
+#| times the calibrated set's. The base's surface concentration was refitted on
+#| 2026-12-24, after the boron segregation was recalibrated on UCB CMOS161: more boron now goes into the oxide, and the earlier
+#| 7.5e19 cm⁻³ gave a gain of 423 and an Early voltage of −8 V. With 1.6e20 cm⁻³ the gain is 98, with 2.2e20 cm⁻³ 76.
+#| The device's lifetime is set in Genius (TAUN0 = TAUP0 =
 #| 1.2 µs, furnace-processed silicon, against Genius's default 0.1 µs) to the measured base current
 #| of Table 6.2.
 #|
-#| In 2D: base contact 228 Ω/sq (measured 225), gain 100–101 at the thesis's base
-#| currents and 90 at the Gummel plot's peak (measured 83 ± 17 in the third run, 130 in the second),
-#| Early voltage −66 to −68 V (measured −73 ± 44), Gummel NF 1.01 and NE 1.33 (the thesis's SPICE
-#| fit: 1.064 and 1.591). Junctions under the emitter land at 1.91 and 2.50 µm (the author's SUPREM-III:
-#| 1.42 and 2.58). The fit gives up two earlier matches: the emitter reads 5.6 Ω/sq (measured 7) and
-#| the pinch resistor 8.6 kΩ/sq (measured 23.4 kΩ/sq; the author's SUPREM-III gives 1.0 kΩ/sq), so
-#| the simulated base under the emitter holds about 2.7 times the measured device's charge. The
-#| saturation current is 0.94 fA against the extracted 58.7 fA (SPICE IS, Table 6.2): the base
-#| charge of the measured pinch resistor would raise it only about 2.7 times, so the extracted IS is
+#| In 2D (run of 24 December 2026): gain 87 at the thesis's base currents and 76 at the Gummel plot's
+#| peak (measured 83 ± 17 in the third run, 130 in the second), Early voltage −56 V (measured −73 ± 44),
+#| Gummel NF 1.01 and NE 1.18 (the thesis's SPICE fit: 1.064 and 1.591). Junctions under the emitter land
+#| at 1.91 and 2.59 µm (the author's SUPREM-III: 1.42 and 2.58). The gain is fitted, so it is no test of
+#| the models. The fit does not reach the sheet resistances: the base contact reads 313 Ω/sq (measured
+#| 225), the emitter 5.7 Ω/sq (measured 7) and the pinch resistor 6.4 kΩ/sq (measured 23.4 kΩ/sq; the
+#| author's SUPREM-III gives 1.0 kΩ/sq), so
+#| the simulated base under the emitter holds about 3.6 times the measured device's charge. The
+#| saturation current is 0.81 fA against the extracted 58.7 fA (SPICE IS, Table 6.2): the base
+#| charge of the measured pinch resistor would raise it only about 3.6 times, so the extracted IS is
 #| some 20 times above what this emitter area (30 µm × 30 µm) gives with either base. The pinch
 #| resistor is the base's zero-bias charge: near punch-through it is sensitive to the junction
 #| positions, so the deck's grid has 20 nm rows to 2.5 µm (in a 1D column 40–60 nm rows read it twice
@@ -90,8 +93,8 @@ option quiet
 # and 0.05 µm oxide spacing; the tensor grid needs ~20k points (max.points=26000).
 method fermi viscous oxide.rel=1e-2 grid.oxide=0.05 max.points=26000 keep.grid
 # Calibrated 2026 baseline parameters, with NPN-specific diffusivity overrides below. OED (theta, without effect under
-# `method fermi`) and boron segregation as recalibrated on UCB CMOS161 on 2026-12-23; the NPN fit was made before that
-# and has not been rerun, so the gain may have moved.
+# `method fermi`) and boron segregation as recalibrated on UCB CMOS161 on 2026-12-23; the base source
+# concentration (gas.conc) was refitted with it on 2026-12-24.
 interst silicon /oxide theta.0=5.711 theta.E=0.70
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
@@ -156,15 +159,15 @@ etch photoresist mask=BASE
 etch oxide dry thick=0.85
 etch photoresist all
 # Step 22: BN planar source, push 800 C, ramp to 950 C at 5 C/min, 10 min soak, ramp down.
-diffuse time=30 temp=800 t.final=950 boron gas.conc=7.5e19
-diffuse time=10 temp=950 boron gas.conc=7.5e19
-diffuse time=30 temp=950 t.final=800 boron gas.conc=7.5e19
+diffuse time=30 temp=800 t.final=950 boron gas.conc=2.2e20
+diffuse time=10 temp=950 boron gas.conc=2.2e20
+diffuse time=30 temp=950 t.final=800 boron gas.conc=2.2e20
 structure outfile=base_dep.str
 #| ### Steps 17–23 · Base window and boron deposition
 #| Mask 2 (base) opens the base and guard-ring windows in the 7500 Å oxide (steps 18–20). Step 22: the
 #| boron-nitride planar source, pushed at 800 °C, ramped at 5 °C/min to 950 °C, 10 min soak, ramped down
 #| (the source procedure, Appendix 2.2). The source holds the open silicon at a fixed boron
-#| concentration (7.5e19 cm⁻³ in the deck, fitted to the measured base sheet resistance).
+#| concentration (2.2e20 cm⁻³ in the deck, fitted to the measured gain).
 #| @step base_dep.str device=npn depth=4 title="Boron deposited in the base window"
 #%% cell id=base title="Base after the drive-in"
 # Steps 24-26: low-temperature oxide (750 C 25 min wet O2) loosens the BSG; 130 A etch.
@@ -245,12 +248,12 @@ structure outfile=device.str
 #| @profile device.str 95.0 0 95.0 9 start=silicon field=NetActive abs=y device=npn title="Base contact region"
 #|
 #| ## Differences from the source and limitations
-#| - **Four fitted parameters.** Base predeposition surface concentration (`gas.conc=7.5e19`), phosphorus
+#| - **Four fitted parameters.** Base predeposition surface concentration (`gas.conc=2.2e20`), phosphorus
 #|   tail diffusivity (`Dvmm.0=175`), 1.7× boron diffusivity (`Dix.0`/`Dip.0`), and Genius SRH carrier
 #|   lifetime (`TAUN0=TAUP0=1.2 µs`); every furnace time and temperature matches the factory process.
 #| - **Fermi diffusion model.** Without a point-defect model, oxidation-enhanced diffusion and emitter
 #|   push are represented by the scaled boron and phosphorus diffusivities above (putting the junctions
-#|   under the emitter at 1.91 and 2.50 µm vs the thesis SUPREM-III 1.42 and 2.58 µm).
+#|   under the emitter at 1.91 and 2.59 µm vs the thesis SUPREM-III 1.42 and 2.58 µm).
 #| - **Well-drive ambient.** The thesis text says steam, while the factory process and SUPREM-III deck
 #|   use dry O₂; dry O₂ grows the factory's 7500 Å oxide.
 #| - **No surface states, no gettering.** The measured devices had surface leakage the simulation omits.

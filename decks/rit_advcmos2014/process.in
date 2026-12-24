@@ -6,7 +6,7 @@
 #| # RIT Advanced CMOS 2014 (0.25 µm, dual poly)
 #| One process deck builds both transistors. The deck names mask layers instead of coordinates
 #| (`etch photoresist mask=NWELL`), and each device is a cell and a cut line in the GDS layout
-#| `layout/rit_advcmos2014.gds`. The workbench renders the deck for every device, so the NMOS and the
+#| `layout/rit_advcmos2014.gds`. The Wafer Fab renders the deck for every device, so the NMOS and the
 #| PMOS see exactly the same furnace, deposition and etch steps and differ only in their masks.
 #| The process follows L. Fuller's RIT *Advanced CMOS Process* slides (2014, `AdvCmos2014_0p25um.pdf`):
 #| λ = 0.25 µm, drawn poly 0.5 µm, Vdd 3.3 V, |VT| target 0.75 V, 100 Å gate oxide.
@@ -42,7 +42,7 @@
 #| (`method fermi vertical`). Point defects are not solved, so oxidation-enhanced and
 #| transient-enhanced diffusion are off in this flow.
 #| Calibrated defaults apply to everything else, including boron diffusivity (`Dip.0 = 0.41`),
-#| Fair–Tsai boron segregation, activation kinetics, and dual-Pearson implant tables at 7° tilt and
+#| the boron segregation recalibrated on UCB CMOS161 (December 2026), activation kinetics, and dual-Pearson implant tables at 7° tilt and
 #| 30° rotation. Two choices matter most for this flow:
 #|
 #| - **Phosphorus in SiO₂** uses the TSUPREM-4 diffusivity (`Dix.0 = 7.23 cm²/s`, `Dix.E = 4.44 eV`) so
@@ -63,7 +63,7 @@ option quiet
 method fermi vertical grid.oxide=0.02 max.points=10000
 # TSUPREM-4 phosphorus diffusivity in SiO2 (prevents poly-P penetration through the 100 A gate oxide).
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). Rerun with it on 2026-12-24.
 boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 # Mask layers: GDS layer/datatype and X mesh options.
@@ -404,8 +404,14 @@ structure outfile=device.str
 #| @value transfer.measurement.json result.DIBL_mV_V device=pmos title="PMOS DIBL" unit=mV/V
 #|
 #| ## Differences from the slides and limitations
+#| - **The NMOS threshold is 0.55 V too high:** 1.28 V against 0.73 V in RIT's Atlas curve (1.10 V before the recalibration of
+#|   December 2026). The silicon surface keeps 5.7e17 cm⁻³ of boron, where RIT's Athena has 4.0e17. By hand, this work's doping
+#|   gives about 1.15 V plus 0.1 V for the quantum correction, and Athena's doping about 0.9 V; the slides do not say
+#|   which charge and statistics gave RIT 0.73 V. The PMOS agrees (−0.73 against −0.74 V).
+#| - **The PMOS does not switch off at 0.40 and 0.35 µm** (`pmos_l040`, `pmos_l035`): 28 and 363 µA/µm flow at VG = 0
+#|   with the full drain voltage. The boron source and drain are 0.78 µm deep after the anneal and meet below the gate.
 #| - **References are simulations.** RIT's curves are Athena/Atlas results; their models, mesh and
-#|   interface charge are not stated, so agreement within roughly 0.1 V in VT is what can be expected.
+#|   interface charge are not stated, so agreement within roughly 0.1 V in VT is the best that can be expected.
 #| - **PMOS VT implant.** The step list (p.20, step 22) says B 1.75e12 60 keV; the implant slide (p.53)
 #|   and RIT's Athena result (p.48) use P 3.5e12 60 keV, which this deck follows.
 #| - **N₂O gate oxidation.** SUPREM-IV has no N₂O ambient; nitrogen in the oxide is not modeled.
