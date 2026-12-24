@@ -2,8 +2,16 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
-## [Unreleased]
+## [0.4.0] — 2026-12-24
 
+The first release with a GitHub Release page. The section after this one lists what the `v0.4.0` preview of 20 December already had.
+
+- **Docker image, Linux:** the programs run as the owner of the mounted projects folder, so your files belong to you and not to root. Projects that an older image left to root are given back at the next start. Settings are kept in `tcad_projects/.open-tcad` and outlive the container. The image says so when no projects folder is mounted, or when the folder belongs to root because Docker had to create it.
+- **Docker launchers (`packaging/{linux,macos,windows}`):** they get the newest image at every start and fall back to the one on the computer when offline; before, an image once pulled was never updated. The macOS launcher asks for the x86-64 image, the only one there is.
+- **Tests on GitHub:** one image is built, all parts of `tests/run_all.sh` run on it, and an example is run through the Wafer Fab page on Linux and on Windows (`run-docker.bat`, Docker Engine in WSL2). Only an image that passes is published. `tests/gui/` drives the page in a real browser; the workflow *Examples in the Wafer Fab* runs the shipped examples the same way.
+- **NumPy 2.5:** the design-of-experiments fit stopped with `only 0-dimensional arrays can be converted to Python scalars`.
+- **Viewer token:** the server warns when `OPEN_TCAD_VIEWER_TOKEN` is shorter than 16 characters. It ignored such a token without a word.
+- **UCB CMOS180 report:** it now shows UCB's measured ID–VG, body-bias and ID–VD curves (Figs. 5–7), which are in the deck's reference data as JSON and CSV.
 - **UCB CMOS161 recalibrated with OED and TED on (`decks/ucbcmos161/process.in`); its results change:** interstitial injection `theta.0=5.711 theta.E=0.70` (1100 °C from the n-well SRP, the energy from published supersaturation data) and boron segregation `Seg.0=41.44 Seg.E=0.5127`, transport at its default, `plus.n` on the implants, the point defects of `ted_boron.mod` and boron clusters from the LDD on, and the well drive-in as a ramp. The threefold lower boron diffusivity in the TEOS anneal is gone. At L = 0.4 µm VT is within 14 mV (NMOS) and 19 mV (PMOS) at 0 to 3 V body bias, and ID–VD within 9 % on average at every gate voltage. Open: p-well dose 40 % above the SRP, NMOS threshold split 182 instead of 222 mV, N+ sheet resistance 62 instead of 40 Ω/sq. The 1 and 2 µm devices, the example report and `ucbcmos161_3d` have not been redone.
 - **`nint=` on the `physics` card of a Genius file:** the interface charge that scatters the channel carriers in the IALM mobility, per process, also in the Wafer Fab's form and for 3D wafers. Not set, Genius's default applies as before.
 - **Genius IALM mobility has its published roughness constants again; channel currents of every deck with `mobility=IALM` change:** `DN.LUC` = 3.58e18 and `DP.LUC` = 4.1e15 (they were 1.15e18 and 1.5e15, fitted to short UCB CMOS161 transistors), and the default interface charge `NINT` is 2e11 instead of 9.5e11 cm⁻². The old charge stood in for series resistance and lost width, and left the UCB CMOS150 NMOS 45 % low; with its own fitted charge that transistor is within 3 %. No process is fully calibrated yet. Without a series resistance and a charge of its own a deck now carries more current.
@@ -57,7 +65,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Dual-Pearson implant table (`sup4gs.dual`, `suprem4/tools/extend_dual_table.py`):** rows outside the measured energies, scaled with TRIM, at every tilt: BF2 from 5 keV, B from 10 keV, P 10–750 keV, As up to 300 keV. Such implants were skipped before with an error in the log. Implants inside the old range are unchanged. The channeled tail of the new rows is an estimate.
 - **Tests:** `suprem4/tests/test_genius_quantum.py` checks the slab charge against Schrödinger–Poisson, HfO2 against oxide of equal capacitance, and both tunneling forms.
 
-## [0.4.0] — 2026-12-20
+## [0.4.0 preview] — 2026-12-20
 
 - **UCB CMOS161 & Unified Genius Calibration (`PolySi_band.cc`, `Si_mob_IALM.cc`, `workbench/contact_export.py`, `decks/ucbcmos161{,_3d}/process.in`, `pages/`):**
   - Disabled Slotboom minority-carrier bandgap narrowing (`V0_BGN = 0`) on degenerate polysilicon gates in `PolySi_band.cc` and always enabled `Fermi=true` on `PolySi` regions in `workbench/contact_export.py`, eliminating the symmetric ~45–50 mV long-channel $|V_T|$ offset (`L = 2.0 µm`: NMOS `0.683` vs `0.671 V`, PMOS `-0.614` vs `-0.602 V`) and improving Gate C–V (Fig. 10).

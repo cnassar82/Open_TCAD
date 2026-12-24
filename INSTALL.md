@@ -16,12 +16,19 @@ docker run --rm -p 127.0.0.1:8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cn
 
 Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal.
 
-For one-click launch (pulls the image if needed, waits until Wafer Fab is ready, and opens your browser automatically):
+For one-click launch (gets the newest image, waits until Wafer Fab is ready, and opens your browser):
 
 - **Windows:** double-click `packaging/windows/run-docker.bat`
 - **macOS:** double-click `packaging/macos/run-docker.command`
 - **Linux:** run `./packaging/linux/run-docker.sh`
-- **Docker Compose (any OS, from a repo checkout):** run `docker compose up`
+- **Docker Compose (any OS, from a repo checkout):** run `docker compose up` (projects go to `tcad_projects` in the checkout unless `TCAD_PROJECTS` is set)
+
+Good to know:
+
+- **Your projects** are in `tcad_projects` in your home folder and outlive the container. The programs run as that folder's owner, so the files stay yours. On Linux, create the folder first (`mkdir -p ~/tcad_projects`): if Docker has to create it, it belongs to root.
+- **Updating:** the launchers get the newest image at every start. With the plain command, run `docker pull ghcr.io/cnassar82/open_tcad:latest` first.
+- **Macs with Apple Silicon:** the image is x86-64 and runs emulated, so it is slower. The launcher asks for it; with the plain command, add `--platform linux/amd64` after `docker run`.
+- **Memory:** on Windows and macOS, Docker Desktop's memory limit applies. The nanosheet example needs up to 2.6 GB for each device running at the same time.
 
 To build locally instead of pulling the pre-built image:
 
@@ -106,7 +113,7 @@ It installs the new browser pages (Viewer and Wafer Fab), examples, docs, launch
 sudo apt-get update
 sudo apt-get install -y \
     build-essential gfortran cmake flex bison libsuitesparse-dev libopenblas-dev \
-    python3 python3-venv python3-tk python3-dev \
+    python3 python3-venv python3-dev \
     libopenmpi-dev openmpi-bin libpetsc-real-dev libcgns-dev \
     libhdf5-openmpi-dev poppler-utils xdg-utils
 ```
@@ -116,7 +123,7 @@ sudo apt-get install -y \
 ```bash
 sudo dnf install -y \
     gcc gcc-c++ gcc-gfortran make cmake flex bison suitesparse-devel openblas-devel \
-    python3 python3-tkinter python3-devel \
+    python3 python3-devel \
     openmpi-devel petsc-openmpi-devel cgnslib-devel \
     hdf5-openmpi-devel poppler-utils xdg-utils
 ```

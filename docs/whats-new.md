@@ -2,6 +2,25 @@
 
 ## Open TCAD v0.4
 
+### Calibration (23 December 2026)
+
+- **UCB CMOS161 recalibrated** with oxidation-enhanced and transient enhanced diffusion on, and every example deck uses its constants.
+- **IALM mobility has its published surface roughness again.** One value is fitted per process: the interface charge that scatters the channel carriers, `nint=` on the `physics` card. A deck without a series resistance and a charge of its own carries more current than before.
+- **UCB CMOS180** is simulated with a 0.40 µm gate, and its report shows UCB's measured curves.
+- **No process is fully calibrated yet.** [Model Validation](validation.md) lists what is fitted, what was tested blind and what is still off.
+
+### Simulator fixes that change results
+
+- **SUPREM-IV:** implants, deposits and mesh rebuilds keep their dose on every mesh; oxide at rest no longer swallows dopant and growing oxide takes up its full share; anneals written as temperature steps no longer flood the wafer with interstitials; a failed step stops the run.
+- **Genius:** impact ionization was too weak, so breakdown voltages came out too high; the curve tracer follows the current through breakdown; every channel gets the same device mesh.
+- The [changelog](https://github.com/cnassar82/Open_TCAD/blob/main/CHANGELOG.md) has the details and numbers.
+
+### Docker
+
+- **Files stay yours:** on Linux the image runs its programs as the owner of the projects folder, and settings outlive the container.
+- **Always current:** the launchers for Windows, macOS and Linux get the newest image at every start.
+- **Tested before it is published:** each image has run an example through the Wafer Fab page on Linux and Windows.
+
 ### Wafer Fab (`tcad-fab`) — new primary browser GUI
 
 - **Browser-based virtual wafer fab (`tcad-fab`):** The Open TCAD GUI (it replaces the Tk **Workbench**, `tcad-workbench`, which is no longer included). Displays a process deck as editable cells (`#%% cell` / `#%% variant` comment markers, keeping decks valid SUPREM-IV files) beside a live **DOE wafer-flow split tree**.

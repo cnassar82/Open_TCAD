@@ -12,7 +12,12 @@ docker run --rm -p 127.0.0.1:8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cn
 
 *(In Windows Command Prompt, use `"%USERPROFILE%\tcad_projects:/work"` instead of `"$HOME/tcad_projects:/work"`.)*
 
-Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal. For one-click launch (pulls if needed, waits for the server, and opens your browser automatically), use `packaging/windows/run-docker.bat` (Windows), `packaging/macos/run-docker.command` (macOS), or `packaging/linux/run-docker.sh` (Linux) — or run `docker compose up` from a checkout. To build locally instead, run `docker build -t open-tcad:latest .`.
+Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal. For one-click launch (gets the newest image, waits for the server, and opens your browser), use `packaging/windows/run-docker.bat` (Windows), `packaging/macos/run-docker.command` (macOS), or `packaging/linux/run-docker.sh` (Linux) — or run `docker compose up` from a checkout. To build locally instead, run `docker build -t open-tcad:latest .`.
+
+- **Your projects** are in `tcad_projects` in your home folder and outlive the container. The programs run as that folder's owner, so the files stay yours. On Linux, create the folder first (`mkdir -p ~/tcad_projects`): if Docker has to create it, it belongs to root.
+- **Updating:** the launchers get the newest image at every start. With the plain command, run `docker pull ghcr.io/cnassar82/open_tcad:latest` first.
+- **Macs with Apple Silicon:** the image is x86-64 and runs emulated, so it is slower. The launcher asks for it; with the plain command, add `--platform linux/amd64` after `docker run`.
+- **Memory:** on Windows and macOS, Docker Desktop's memory limit applies. The nanosheet example needs up to 2.6 GB for each device running at the same time.
 
 ## Option 2: Windows 10/11 via WSL2
 

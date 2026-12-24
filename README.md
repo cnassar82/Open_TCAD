@@ -27,7 +27,7 @@ docker run --rm -p 127.0.0.1:8765:8765 -v "$HOME/tcad_projects:/work" ghcr.io/cn
 
 *(On Windows Command Prompt, replace `"$HOME/tcad_projects:/work"` with `"%USERPROFILE%\tcad_projects:/work"`.)*
 
-Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal to run **Open TCAD Wafer Fab** in your browser. For one-click startup (auto-pulls the image and opens your browser when ready), use the OS launchers (`packaging/windows/run-docker.bat`, `packaging/macos/run-docker.command`, `packaging/linux/run-docker.sh`) or run `docker compose up` from a checkout.
+Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal to run **Open TCAD Wafer Fab** in your browser. For one-click startup (gets the newest image and opens your browser when ready), use the OS launchers (`packaging/windows/run-docker.bat`, `packaging/macos/run-docker.command`, `packaging/linux/run-docker.sh`) or run `docker compose up` from a checkout. Your projects are kept in `tcad_projects` in your home folder; on Linux, create it first (`mkdir -p ~/tcad_projects`) so that it belongs to you.
 
 ### Option B — Native Linux install (Ubuntu 24.04/26.04, Debian 12+, Fedora 41+)
 
@@ -80,7 +80,7 @@ Thirteen mask-driven process decks ship in `decks/examples.json` (`process.in` +
   - **2.5D:** Extrude a 2D cut into a 3D device mesh (either uniform or shaped across the width by orthogonal width cuts for bird's beak and narrow-width effects) and solve it in 3D Genius.
   - **3D:** Run a rectangular GDS window directly through `process3d`, mesh it for Genius, and run 3D electrical tests.
 - **Modernized 64-bit SUPREM-IV:** New C++ geometry and meshing core (`CDT` + `Mmg2d`), node-budget coarsening (`method max.points=...`), thin-film mesh preservation, and an AMD + UMFPACK finite-element solver. Physics updates include continuous `diffuse` temperature ramps (`t.final`, `t.rate`, `max.dtemp`), dual-Pearson and tilted implants, reversible `{311}` TED, activation kinetics (`act.tau.0/E`, `act.poly`), P/B interface trapping, implant damage with amorphization and SPER, solid-source predeposition, furnace gas flows, titanium salicide, and calibrated 2026 defaults (`calibrated_2026.mod`).
-- **Modernized Genius:** Compiles cleanly on current Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15) with a built-in native `.vtu` writer (no VTK 5.8 needed), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift. Both GUIs drive MOSFET (*I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *BV*<sub>DSS</sub>), MOS capacitor (quasi-static *C*–*V*), and bipolar (Gummel, *I*<sub>C</sub>–*V*<sub>CE</sub>) sweeps with automatic parameter extraction.
+- **Modernized Genius:** Compiles cleanly on current Linux (PETSc 3.24+, OpenMPI, CGNS 4.5, GCC 15) with a built-in native `.vtu` writer (no VTK 5.8 needed), calibrated IALM inversion-layer mobility, and corrected van Dort quantum-mechanical threshold shift. The Wafer Fab drives MOSFET (*I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *BV*<sub>DSS</sub>), MOS capacitor (quasi-static *C*–*V*), and bipolar (Gummel, *I*<sub>C</sub>–*V*<sub>CE</sub>) sweeps with automatic parameter extraction.
 
 ---
 
