@@ -36,6 +36,22 @@ def number_list(text, label, limit):
 QUANTUM_STAGES = (0.03, 0.07, 0.12, 0.2, 0.35, 0.5, 0.7, 0.85)
 
 
+def classical_start(deck: str) -> str:
+    """A drift-diffusion deck that solves the potential alone (Poisson) before the coupled equations.
+
+    From Genius' charge-neutral guess the coupled solve can produce infinite densities or run out of iterations:
+    3 of 12 runs of the 100 nm PMOS stopped there, and all three converge from the Poisson solution (2026-12-24)."""
+    first = re.search(r"^SOLVE\b.*$", deck, flags=re.M | re.I)
+    if not first or not re.search(r"\bType=EQUILIBRIUM\b", first[0], flags=re.I):
+        return deck
+    methods = re.findall(r"^METHOD\b.*$", deck[:first.start()], flags=re.M | re.I)
+    if not methods or not re.search(r"\bType=DDML1\b", methods[-1], flags=re.I):
+        return deck
+    solver = " ".join(re.findall(r"\b(?:LS|PC)=\S+", methods[-1], flags=re.I))
+    return (deck[:first.start()] + f"METHOD Type=Poisson NS=Basic {solver}".rstrip() + " MaxIteration=100\n"
+            + f"SOLVE Type=EQUILIBRIUM\n{methods[-1]}\n" + deck[first.start():])
+
+
 def quantum_start(deck: str) -> str:
     """A density-gradient deck that starts from the classical solution: Poisson, drift-diffusion, then QDDM
     with the quantum term switched on in stages (for holes the oxide's term is four times that of electrons).

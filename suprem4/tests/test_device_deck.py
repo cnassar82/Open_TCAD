@@ -108,7 +108,22 @@ def examples():
     print(f'device files: parsing, lookup, and {count} example devices with electrical tests OK')
 
 
+def first_solve():
+    """The coupled equations start from a Poisson solution; the file's own METHOD card returns for everything after."""
+    from electrical import classical_start, quantum_start
+    method = 'METHOD Type=DDML1 NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30'
+    deck = f'{method}\nPMI Region=si Type=Mobility\nSOLVE Type=Equilibrium\nSOLVE Type=DCSWEEP VScan=d\nEND\n'
+    assert classical_start(deck).splitlines() == [
+        method, 'PMI Region=si Type=Mobility', 'METHOD Type=Poisson NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=100',
+        'SOLVE Type=EQUILIBRIUM', method, 'SOLVE Type=Equilibrium', 'SOLVE Type=DCSWEEP VScan=d', 'END']
+    quantum = quantum_start(deck.replace('DDML1', 'QDDM'))
+    assert quantum.count('Type=Poisson') == 1 and classical_start(quantum) == quantum   # it has its own start
+    loaded = deck.replace('SOLVE Type=Equilibrium\n', '')
+    assert classical_start(loaded) == loaded                                            # no equilibrium solve first
+
+
 if __name__ == '__main__':
     parsing()
     lookup()
     examples()
+    first_solve()
