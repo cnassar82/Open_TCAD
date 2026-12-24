@@ -1,0 +1,21 @@
+{
+ "_note": "What .github/workflows/examples.yml runs in the Wafer Fab: one job per entry. devices: empty = the example's own default devices.",
+ "runs": [
+  {"id": "rit_pmos150", "example": "rit_pmos150", "devices": ""},
+  {"id": "rit_subcmos2014", "example": "rit_subcmos2014", "devices": "nmos,pmos,nmos_l2,pmos_l2"},
+  {"id": "rit_advcmos2014", "example": "rit_advcmos2014", "devices": "nmos,pmos,nmos_l040,pmos_l040,nmos_l035,pmos_l035"},
+  {"id": "rit_advcmos100", "example": "rit_advcmos100", "devices": ""},
+  {"id": "rit_npn1991", "example": "rit_npn1991", "devices": ""},
+  {"id": "rit_siog_tft", "example": "rit_siog_tft", "devices": "nfet_l4,nfet_l12,pfet_l4,pfet_l12"},
+  {"id": "ucbcmos161", "example": "ucbcmos161", "devices": ""},
+  {"id": "ucbcmos161_3d", "example": "ucbcmos161_3d", "devices": ""},
+  {"id": "ucbcmos161_3d-25d", "example": "ucbcmos161_3d", "devices": "nmos_2x2_25d"},
+  {"id": "ucbcmos180", "example": "ucbcmos180", "devices": "nmos_l03,pmos_l03,nmos_l1,pmos_l1"},
+  {"id": "ucbcmos180_sti", "example": "ucbcmos180_sti", "devices": ""},
+  {"id": "rit_finfet10nm", "example": "rit_finfet10nm", "devices": ""},
+  {"id": "rit_finfet10nm-t8", "example": "rit_finfet10nm", "devices": "fin_t8"},
+  {"id": "rit_finfet10nm-t12", "example": "rit_finfet10nm", "devices": "fin_t12"},
+  {"id": "polito_finfet5nm", "example": "polito_finfet5nm", "devices": ""},
+  {"id": "polito_nanosheet14nm", "example": "polito_nanosheet14nm", "devices": ""}
+ ]
+}

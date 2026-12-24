@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Open TCAD release verification runner.
 #
-#   ./tests/run_all.sh --quick [--python PYTHON] [--prefix DIR]
+#   ./tests/run_all.sh --quick [--part NAME]... [--python PYTHON] [--prefix DIR]
 #
-# Runs the fast verification suite:
+# Runs the fast verification suite. --part runs only the named parts, which do not depend on each
+# other (CI runs them side by side): gui, suprem, mesh, process3d, fab, genius, decks.
 #   1. Wafer Fab unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, run status, transfer metrics)
 #   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
 #   3. Mask-deck rendering check for every device of the shipped example flows (decks/examples.json)
@@ -17,10 +18,17 @@ ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
 PY="${TCAD_PYTHON:-python3}"
 PREFIX="${TCAD_PREFIX:-}"
 QUICK=0
+PARTS=""
+ALL_PARTS="gui suprem mesh process3d fab genius decks"
 
 while [ $# -gt 0 ]; do
     case $1 in
         --quick) QUICK=1; shift ;;
+        --part)
+            case " $ALL_PARTS " in
+                *" $2 "*) PARTS="$PARTS $2"; shift 2 ;;
+                *) echo "Unknown part: $2 (use one of: $ALL_PARTS)" >&2; exit 2 ;;
+            esac ;;
         --python) PY=$2; shift 2 ;;
         --prefix) PREFIX=$2; shift 2 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -31,7 +39,9 @@ if [ -n "$PREFIX" ] && [ -x "$PREFIX/venv/bin/python" ] && [ "$PY" = "python3" ]
 fi
 
 step() { printf '\n==> %s\n' "$*"; }
+part() { [ -z "$PARTS" ] || case " $PARTS " in *" $1 "*) ;; *) return 1 ;; esac; }
 
+if part gui; then
 step "1. Wafer Fab and viewer unit tests"
 for t in \
     suprem4/tests/test_bipolar_tests.py \
@@ -56,8 +66,8 @@ do
     echo "  run  $t"
     "$PY" "$ROOT/$t"
 done
+fi
 
-step "2. SUPREM-IV fast physics & mesh regressions"
 # TCAD_SUPREM4 may be a launcher (bin/suprem4) or a raw build executable (build/<dir>/src/suprem4):
 # the tests give a raw executable its build's data files and leave them to a launcher.
 SUPREM_BIN="${TCAD_SUPREM4:-}"
@@ -67,11 +77,17 @@ fi
 SUPREM_BIN="${SUPREM_BIN:-$ROOT/suprem4/bin/suprem4}"
 MESH_OUT="$(mktemp -d)"   # output folders of the mesh checks
 trap 'rm -rf "$MESH_OUT"' EXIT
+if part suprem; then
+step "2a. SUPREM-IV fast physics regressions"
 for t in run_diffuse_ramp run_poly_oxidation run_compress_locos_poly run_max_points run_damage_only_implant run_predep_solid run_tensor_columns run_input_errors run_damage_pisces; do
     echo "  run  suprem4/tests/$t.py"
     "$PY" "$ROOT/suprem4/tests/$t.py" --binary "$SUPREM_BIN"
 done
+fi
+
 # mesh, etch, deposit and dose checks (each a few seconds; run_large_mesh about 15 s)
+if part mesh; then
+step "2b. SUPREM-IV mesh, etch, deposit and dose regressions"
 for t in run_macros run_deposit_dose run_device_mesh_rows run_deposition_spacing run_deposit_etch_identity run_etch_buffer_regression run_native_oxide_join run_native_oxide_end_face run_native_seed_loops run_rit_locos_strip run_structure_roundtrip run_diffusion_restart run_temperature_steps run_inert_after_oxidation run_implant_failure run_implant_dose run_film_exchange run_rebuild_dose run_large_mesh; do
     echo "--- $t"
     case $t in
@@ -87,12 +103,19 @@ fi
 if command -v "${CXX:-g++}" >/dev/null 2>&1; then
     sh "$ROOT/suprem4/tests/run_round_merge.sh"
 fi
-# 3D process simulation (no simulator needed; about two minutes)
+fi
+
+if part process3d; then
+step "2c. 3D process simulation (no simulator needed; about two minutes)"
 if "$PY" -c 'import pytest' 2>/dev/null; then
     PYTHONPATH="$ROOT" "$PY" -m pytest -q -p no:cacheprovider "$ROOT"/suprem4/tests/test_process3d_*.py
 else
     echo "  skip suprem4/tests/test_process3d_*.py (pytest is not installed)"
 fi
+fi
+
+if part fab; then
+step "2d. Wafer Fab runs with real simulators"
 # test_deck_points runs SUPREM as the Wafer Fab does, through a launcher that sets the data
 # files: for a raw executable it uses the default launcher instead
 echo "  run  suprem4/tests/test_deck_points.py (run to line, restart from checkpoint)"
@@ -107,6 +130,10 @@ if head -c 2 "$SUPREM_BIN" | grep -q '#!'; then
 else
     env -u TCAD_SUPREM4 "$PY" "$ROOT/suprem4/tests/test_fab_run.py"
 fi
+fi
+
+if part genius; then
+step "2e. Genius regressions"
 echo "  run  suprem4/tests/test_genius_3d_prism.py (3D PRISM6_FVM + TIF3D + STI extrusion)"
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_3d_prism.py"
 echo "  run  suprem4/tests/test_genius_quantum.py (density gradient, HfO2, band-to-band tunneling)"
@@ -116,6 +143,9 @@ OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_breakdown.py"
 echo "  run  suprem4/tests/test_genius_stress.py (mechanical stress)"
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_stress.py"
 
+fi
+
+if part decks; then
 step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'
 import json, sys
@@ -185,5 +215,10 @@ if [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/tcad-selftest" ]; then
     step "7. Installed toolchain self-test ($PREFIX/bin/tcad-selftest)"
     "$PREFIX/bin/tcad-selftest"
 fi
+fi
 
-printf '\nALL QUICK CHECKS PASSED.\n'
+if [ -n "$PARTS" ]; then
+    printf '\nCHECKS PASSED:%s\n' "$PARTS"
+else
+    printf '\nALL QUICK CHECKS PASSED.\n'
+fi
