@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -67,6 +68,28 @@ def validate_file(path: Path) -> list[str]:
     return errors
 
 
+def validate_report_notes(flow: str) -> list[str]:
+    """The report notes (#| @...) of a deck may only name its own devices and items of existing reference files."""
+    folder, errors, items = ROOT / "decks" / flow, [], {}
+    devices = set(json.loads((folder / "layout" / "devices.json").read_text(encoding="utf-8"))["devices"])
+    for number, text in enumerate((folder / "process.in").read_text(encoding="utf-8").splitlines(), 1):
+        if not (text.startswith("#|") and "@" in text):
+            continue
+        where = f"decks/{flow}/process.in:{number}"
+        for name in (m.group(1).split(",") if (m := re.search(r"\bdevice=(\S+)", text)) else []):
+            if name not in devices:
+                errors.append(f"{where}: device '{name}' is not in layout/devices.json")
+        if m := re.search(r"\bref=([^\s#]+)#(\S+)", text):
+            path = folder / m.group(1)
+            if path not in items:
+                items[path] = {i["id"] for i in json.loads(path.read_text(encoding="utf-8"))["items"]} if path.is_file() else None
+            if items[path] is None:
+                errors.append(f"{where}: no reference file {m.group(1)}")
+            else:
+                errors += [f"{where}: no reference item '{i}'" for i in m.group(2).split(",") if i not in items[path]]
+    return errors
+
+
 def main() -> int:
     total_items = 0
     all_errors: list[str] = []
@@ -76,7 +99,7 @@ def main() -> int:
             all_errors.append(f"Missing reference file: {path.relative_to(ROOT)}")
             continue
         errs = validate_file(path)
-        all_errors.extend(errs)
+        all_errors.extend(errs + validate_report_notes(flow))
         if not errs:
             n = len(json.loads(path.read_text(encoding="utf-8"))["items"])
             total_items += n
@@ -98,7 +121,7 @@ def main() -> int:
         for e in all_errors:
             print(f"  FAIL  {e}", file=sys.stderr)
         return 1
-    print(f"PASS reference schema validation: {len(FLOWS)} flows, {total_items} items, CSV copies current.")
+    print(f"PASS reference schema validation: {len(FLOWS)} flows, {total_items} items, CSV copies current, report notes name existing devices and items.")
     return 0
 
 
