@@ -51,8 +51,8 @@ class CutSpec:
         `"top"` (default): align the cut's highest silicon to the base's highest silicon (see
         align_si_top), and lift the plane's top surface by the cut's LOCOS rise. `"surface"`:
         place the cut so that its silicon surface at Z = 0 (where it crosses the base cut) sits
-        on the base's silicon surface at each X, and do not lift (the prisms stay straight). For
-        a Z-Y cut.
+        on the base's silicon surface at each X. Where the cut has a gate, its oxide there sets how far
+        each plane's gate stack is lifted (gate_oxide). For a Z-Y cut.
     recess_tol : float
         With align="surface": carve only where the cut's silicon surface lies more than this
         (um) below its surface at Z = 0, so that nm differences between the two 2D runs do not
@@ -97,6 +97,25 @@ def _silicon_surface(xs: np.ndarray, ys: np.ndarray, tris: np.ndarray, step: flo
     return surface
 
 
+def _envelope(xs: np.ndarray, ys: np.ndarray, tris: np.ndarray, step: float = 0.002):
+    """The smallest y of a part of a 2D mesh over its horizontal axis, f(x) -> y, along the triangles' own
+    edges (_silicon_surface takes each triangle's highest corner over all its width, which on a slope is
+    some nm off: too much for an oxide of 8 nm)."""
+    lo, hi = float(xs[tris].min()), float(xs[tris].max())
+    at = np.linspace(lo, hi, max(2, int(np.ceil((hi - lo) / step)) + 1))
+    top = np.full(len(at), np.inf)
+    edges = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [0, 2]]]), axis=1), axis=0)
+    for a, b in edges:
+        if xs[a] > xs[b]:
+            a, b = b, a
+        i, j = np.searchsorted(at, xs[a] - 1e-12), np.searchsorted(at, xs[b] + 1e-12)
+        if j > i:
+            f = (at[i:j] - xs[a]) / max(xs[b] - xs[a], 1e-12)
+            top[i:j] = np.minimum(top[i:j], ys[a] + np.clip(f, 0, 1) * (ys[b] - ys[a]))
+    known = np.isfinite(top)
+    return lambda x: np.interp(np.asarray(x, dtype=np.float64), at[known], top[known])
+
+
 SCALE_FLOOR = 1e10   # cm^-3: blend "scale" ratios below the background doping are not trusted
 
 
@@ -123,14 +142,18 @@ def surface_planes(spec: CutSpec, z_max: float, dy_step: float = 0.01, dz_max: f
                    sample: float = 0.002) -> List[float]:
     """Z planes (0 to z_max) that follow a Z-Y width cut: a new plane once the cut's silicon surface
     has dropped by dy_step, or by its whole drop so far if that is more, since the last plane (fine
-    at the LOCOS bird's beak tip or an STI edge, coarse under thick field oxide), and at most
-    dz_max apart. The spec must use align="surface"."""
+    at the LOCOS bird's beak tip or an STI edge, coarse under thick field oxide), or the oxide under its
+    gate has become half as thick again (2026-12-24: a strip of 76 nm across the width kept the gate
+    oxide of the channel where the cut has four times as much), and at most dz_max apart. The spec must
+    use align="surface"."""
     pc = _PreparedCut(spec, 0.0, lambda x: np.zeros(np.shape(x)))
     u = np.arange(0.0, z_max + sample / 2, sample)
     drop = pc.surface(u) - pc.s0
+    oxide = np.ones(len(u)) if pc._oxide is None else pc._oxide(u)
     planes, last = [0.0], 0
     for i in range(1, len(u)):
-        if abs(drop[i] - drop[last]) > max(dy_step, abs(drop[last])) or u[i] - u[last] >= dz_max - 1e-9:
+        if (abs(drop[i] - drop[last]) > max(dy_step, abs(drop[last])) or oxide[i] > 1.5 * oxide[last]
+                or u[i] - u[last] >= dz_max - 1e-9):
             planes.append(float(u[i]))
             last = i
     if z_max - planes[-1] > sample:
@@ -193,6 +216,19 @@ class _PreparedCut:
             elif mt == "Silicon":
                 is_si[i] = True
 
+        # the gate over this cut (poly, or exported as an electrode), over oxide where the cut crosses the base
+        gate = [(a, b, c) for rid, a, b, c in m2.tris if m2.regions[rid][0] in ("Poly", "PolySi", "Elec")]
+        self._oxide = None
+        if self.surface_mode and gate:
+            ids = sorted({n for t in gate for n in t})
+            at = {n: i for i, n in enumerate(ids)}
+            bottom = _envelope(np.array([sign * (m2.nodes[n][0] - spec.origin_shift) for n in ids], dtype=np.float64),
+                               np.array([-m2.nodes[n][1] for n in ids], dtype=np.float64),
+                               np.array([[at[n] for n in t] for t in gate]))
+            top = _envelope(u_arr, y_arr, si_idx)
+            if top(0.0) + bottom(0.0) > 5e-4:         # not a silicide on the silicon
+                self._oxide = lambda u: top(u) + bottom(u)
+
         self.u = u_arr
         self.y = y_arr
         self.tris = tris
@@ -212,6 +248,19 @@ class _PreparedCut:
                 if vals is not None:
                     self.donor[i] = max(0.0, vals[d_idx])
                     self.accept[i] = max(0.0, vals[a_idx])
+
+    def gate_oxide(self, u):
+        """How much thicker the oxide under this cut's gate is at u than at u = 0 (um); None without a gate."""
+        return None if self._oxide is None else self._oxide(u) - self._oxide(0.0)
+
+    def drop(self, u):
+        """How far the silicon is carved at u (um below its surface): down to this cut's own surface, but
+        under a gate no more than the oxide has grown (where the gate follows a sloping surface with the same
+        oxide, the silicon stays); 0 within recess_tol."""
+        d = self.surface(u) - self.s0
+        if self._oxide is not None:
+            d = np.minimum(d, np.maximum(self.gate_oxide(u), 0.0))
+        return np.where(d > self.spec.recess_tol, d, 0.0)
 
     def _window_mask(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
         mask = np.ones(len(x), dtype=bool)
@@ -278,6 +327,12 @@ class _PreparedCut:
         hit = tidx >= 0
         ox_hit = np.zeros(len(uq), dtype=bool)
         ox_hit[hit] = self.is_ox[tidx[hit]]
+        if self._oxide is not None:
+            # by depth, not by what the cut has at that point: at the tip of a bird's beak the gate dips below
+            # the old surface, and the silicon there, "in the poly", stayed as a skin of 1-4 nm right under the
+            # gate oxide.  It turned on 0.15 V early (2026-12-24)
+            out[mask] = yq - self.s0 < self.drop(uq)
+            return out
         if self.surface_mode:          # only where the cut's surface is really recessed (LOCOS)
             ox_hit &= (self.surface(uq) - self.s0) > self.spec.recess_tol
         out[mask] = ox_hit
@@ -452,6 +507,64 @@ def graded_z_planes(
         zs.append(zs[-1] + ds)
     zs[-1] = half_width_um + sti_width_um
     return zs
+
+
+def _gate_lift(cuts, z_planes, coords, tris, prisms, silicon, base_surface) -> np.ndarray:
+    """How far each node of each Z plane is lifted (um, [plane][node]), so that the oxide under the gate has
+    the thickness of the width cut.
+
+    LOCOS oxide grows up as much as down. The width cuts only carve silicon, so the joined mesh had half of
+    the field oxide (2026-12-24). Everything over the silicon goes up as one piece; carved silicon (now oxide) is
+    stretched between that and the silicon left below it; silicon never moves."""
+    lift = np.zeros((len(z_planes), len(coords)))
+    cuts = [pc for pc in cuts if pc.gate_oxide(0.0) is not None]
+    if not cuts:
+        return lift
+    n2d = len(coords)
+    xy, tri = np.asarray(coords, dtype=np.float64), np.array([t[1:] for t in tris])
+    kept = np.zeros(lift.shape, dtype=bool)                          # nodes of silicon prisms, per plane
+    for reg, *nodes in prisms:
+        if reg in silicon:
+            for n in nodes:
+                kept[n // n2d, n % n2d] = True
+    depth = xy[:, 1] - base_surface(xy[:, 0])
+    x0, bin_um = xy[:, 0].min(), 0.02
+    column = ((xy[:, 0] - x0) / bin_um).astype(int)
+    under = np.zeros(len(xy), dtype=bool)                            # nodes in the X ranges of the gate's cuts
+    for pc in cuts:
+        lo, hi = pc.spec.x_range or (-np.inf, np.inf)
+        under |= (xy[:, 0] >= lo) & (xy[:, 0] <= hi)
+    for k, z in enumerate(z_planes):
+        # the stretch ends at the shallowest silicon left near each node (the carving follows the triangles)
+        floor = np.full(int((xy[:, 0].max() - x0) / bin_um) + 1, np.inf)
+        np.minimum.at(floor, column[kept[k]], np.maximum(depth[kept[k]], 0.0))
+        near = floor.copy()
+        for o in (1, 2):
+            near[o:], near[:-o] = np.minimum(near[o:], floor[:-o]), np.minimum(near[:-o], floor[o:])
+        left = floor[np.unique(column[under])]                       # the typical depth carved under the gate
+        carved = float(np.median(left[np.isfinite(left)])) if np.isfinite(left).any() else 0.0
+        up = max(float(pc.gate_oxide(z)) for pc in cuts) - carved
+        if abs(up) < 1e-6:
+            continue
+        wide = np.where(np.isfinite(near), near, carved)[column]
+        share = np.where(depth <= 1e-6, 1.0, np.clip(1 - depth / np.maximum(wide, 1e-9), 0.0, 1.0))
+        share[kept[k]] = 0.0
+        for _ in range(20):                                          # a stretched triangle must not turn over
+            y = xy[:, 1] - up * share
+            a, b, c = tri.T
+            area = lambda v: (xy[b, 0] - xy[a, 0]) * (v[c] - v[a]) - (xy[c, 0] - xy[a, 0]) * (v[b] - v[a])
+            bad = area(y) * np.sign(area(xy[:, 1])) <= 0
+            if not bad.any():
+                break
+            inner = np.unique(tri[bad])
+            inner = inner[(share[inner] < 1) & (share[inner] > 0)]
+            if not len(inner):
+                raise ValueError(f"2.5D mesh: the gate cannot be lifted by {up * 1000:.0f} nm at Z = {z:.3f} um.")
+            share[inner] = 0.0
+        else:
+            raise ValueError(f"2.5D mesh: the oxide at Z = {z:.3f} um could not be stretched.")
+        lift[k] = up * share
+    return lift
 
 
 def extrude_tif2d_to_tif3d(
@@ -808,6 +921,8 @@ def extrude_tif2d_to_tif3d(
                     y_top_best = y_top
             plane_dy_bump[k] = y_top_best - y_si_top  # <= 0 (upward in +Y-down coords)
 
+    lifted = _gate_lift(mat_cuts, z_planes, coords_2d, tris_2d, prisms, si_reg_indices, base_surface)
+
     # Write TIF3D file
     tif3d_path = Path(tif3d_path)
     tif3d_path.parent.mkdir(parents=True, exist_ok=True)
@@ -827,7 +942,7 @@ def extrude_tif2d_to_tif3d(
                     else:
                         y_out = y
                 else:
-                    y_out = y
+                    y_out = y - lifted[k][i]
                 out.write(f"c {off + i} {x:.8g} {y_out:.8g} {z:.8g}\n")
 
         for r_idx, (mat3d, name, _) in enumerate(reg_list):

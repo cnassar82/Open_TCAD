@@ -926,6 +926,71 @@ def _project_25d(folder: Path, **cuts) -> Path:
     return folder / "process.in"
 
 
+def test_25d_birds_beak():
+    """The joined mesh has the width cut's oxide on every plane (2026-12-24).  At the tip of a bird's beak the
+    gate dips below the old silicon surface before it rises: 1-4 nm of silicon stayed under the gate oxide
+    there, and in the field only the half of the oxide that grew downward was there."""
+    import numpy as np
+    from extrude_3d import CutSpec, extrude_tif2d_to_tif3d, surface_planes
+
+    def tif(path, us, silicon, gate):
+        """A gate on oxide on silicon, in columns at us: silicon top and gate bottom from the two functions."""
+        rows = [[gate(u) - 0.1, gate(u) - 0.05, gate(u), (gate(u) + silicon(u)) / 2, silicon(u)]
+                + [silicon(u) + (1.0 - silicon(u)) * d for d in (0.001, 0.0023, 0.004, 0.0062, 0.009, 0.0127, 0.0175,
+                                                               0.024, 0.032, 0.05, 0.08, 0.12, 0.2, 0.3, 0.5, 1.0)]
+                for u in us]
+        n = len(rows[0])
+        out = ["h TIF V1.2.1"]
+        out += [f"c {i * n + j + 1} {u:.6f} {y:.6f} 0" for i, (u, r) in enumerate(zip(us, rows)) for j, y in enumerate(r)]
+        out += ["r 1 Si silicon", "r 2 Ox oxide", "r 3 Poly gate"]
+        k = 0
+        for i in range(len(us) - 1):
+            for j in range(n - 1):
+                region = 3 if j < 2 else 2 if j < 4 else 1
+                a, b, c, d = i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j + 2, i * n + j + 2
+                for tri in ((a, b, c), (a, c, d)):
+                    k += 1
+                    out.append(f"t {k} {region} {tri[0]} {tri[1]} {tri[2]}")
+        out.append("s 2 Accept Donor")
+        out += [f"n {i * n + j + 1} Si 1e17 1e10" for i in range(len(us)) for j in range(4, n)]
+        path.write_text("\n".join(out) + "\n")
+        return path
+
+    at, down = [0.0, 0.4, 0.5, 0.55, 0.65, 0.8, 1.2, 1.6], [0.0, 0.012, 0.022, 0.032, 0.08, 0.2, 0.26, 0.26]
+    oxide = [0.008, 0.008, 0.014, 0.035, 0.12, 0.37, 0.52, 0.52]
+    top = lambda u: float(np.interp(u, at, down))
+    thick = lambda u: float(np.interp(u, at, oxide))
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        base = tif(tmp_path / "base.tif", np.linspace(0, 1, 21), lambda x: 0.0, lambda x: -0.008)
+        cut = CutSpec(tif(tmp_path / "cut.tif", np.linspace(0, 1.6, 81), top, lambda u: top(u) - thick(u)),
+                      blend="scale", align="surface", recess_tol=0.005)
+        planes = surface_planes(cut, 1.6, 0.02, float("inf"))
+        extrude_tif2d_to_tif3d(base, tmp_path / "joined.tif3d", planes, extra_cuts=[cut])
+        joined = (tmp_path / "joined.tif3d").read_text()
+
+    points, prisms, regions = [], [], {}
+    for line in joined.splitlines():
+        w = line.split()
+        if w[0] == "c":
+            points.append([float(v) for v in w[2:5]])
+        elif w[0] == "r":
+            regions[int(w[1])] = w[2]
+        elif w[0] == "p":
+            prisms.append([int(v) for v in w[2:9]])
+    points, prisms = np.array(points), np.array(prisms)
+    material = np.array([regions[r] for r in prisms[:, 0]])
+    for face in (prisms[:, 1:4], prisms[:, 4:7]):              # no prism is folded over
+        (ax, ay), (bx, by), (cx, cy) = (points[face[:, i], :2].T for i in range(3))
+        area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        assert (area > 0).all() or (area < 0).all()
+    for z in planes[1:]:                                       # the layer that ends at this plane
+        ends = np.abs(points[prisms[:, 4], 2] - z) < 1e-6
+        y = lambda name: points[prisms[ends & (material == name)][:, 4:7].ravel(), 1]
+        found = y("Silicon").min() - y("PolySi").max()
+        assert abs(found - thick(z)) < 0.002 + 0.1 * thick(z), (z, found, thick(z))
+
+
 def test_25d_plan():
     """Where the width cuts of a 2.5D device apply follows from the layout: the gate cut on the poly
     span, the S/D cut on both sides of it up to the active edge, the field ends extruded as they are;
