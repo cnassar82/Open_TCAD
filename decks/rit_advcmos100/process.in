@@ -272,6 +272,7 @@ structure outfile=device.str
 #| - **Junctions: too deep,** 182 nm (NMOS) and 115 nm (PMOS) after the anneal, against 100 and 80 nm. The interstitials from the
 #|   extension implants drive the source and drain down.
 #| - **Subthreshold swing and DIBL** are better than in Atlas: 81 and 82 mV/dec against 103 and 96, 5 and 2 mV/V against 10 and 12.
+#| - **Mesh:** on lateral grids 6 % finer and coarser the thresholds stay within 2 mV and the currents within 1 % (NMOS) and 3 % (PMOS).
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#vt_nmos unit=V
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos100.json#vt_pmos unit=V

@@ -15,6 +15,7 @@ The extensions and the source/drain have transient enhanced diffusion with the v
 - **Thresholds are too small:** 0.520 against 0.567 V (NMOS), −0.569 against −0.67 V (PMOS); the thesis quotes 0.479 and −0.58 V.
 - **Junctions are too deep:** 182 and 115 nm after the anneal, against 100 and 80 nm.
 - Subthreshold swing is 81 / 82 mV/dec against 103 / 96, DIBL 5 / 2 mV/V against 10 / 12.
+- On lateral grids 6 % finer and coarser the thresholds stay within 2 mV and the currents within 1 % (NMOS) and 3 % (PMOS).
 
 ## How to run in Open TCAD Wafer Fab
 
