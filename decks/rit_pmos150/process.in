@@ -202,9 +202,14 @@ structure outfile=device.str
 #| ## What matches and what does not
 #| Nothing in this deck is fitted to the measured transistor.
 #|
+#| **The electrical results in the shipped report are out of date.** They were computed before `regrid device` put fine
+#| silicon rows under metal gates (24 December 2026). Rerun on the fixed mesh, ID–VG at VD = −0.1 V is within 5 % rms of
+#| the measured curve from VG = −2 to −9.9 V, and VT stays 0.09 V too negative. ID–VD has not been rerun yet. Run the
+#| example to get the new curves; the numbers for the current below are the old ones.
+#|
 #| - **Current: about 40 % too low.** ID–VG at VD = −0.1 V is 48 % low at VG = −2 V and 41 % at −10 V; the
-#|   ID–VD curves are 43 % low on average from VG = −4 V on, and 56 % at −2 V. The cause is not known. The mesh
-#|   is not it: a run without the finer implant mesh gives the same currents.
+#|   ID–VD curves are 43 % low on average from VG = −4 V on, and 56 % at −2 V. Most of it was the
+#|   coarse mesh under the aluminum gate: its first silicon point lay about 90 nm below the oxide.
 #| - **Threshold:** −1.20 V against −1.08 V measured, both extrapolated from the linear curve.
 #| - **Oxides:** within 10 % of the recipes' targets (gate 664 Å against 700 Å).
 #| - **Junction:** 2.18 µm at the checked position against ≈2.0 µm in RIT's own simulation; there is no measurement. The mesh

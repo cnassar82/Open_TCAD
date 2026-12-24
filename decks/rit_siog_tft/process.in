@@ -157,6 +157,10 @@ structure outfile=device.str
 #| @profile anneal.str 30 -0.1 30 0.25 start=silicon field=BoronActive device=pfet_l12 title="PFET source: active boron after the 600 °C anneal"
 #|
 #| ## Electrical, W/L = 24/12 µm
+#| **The electrical results in the shipped report are out of date.** They, and the fit of the trap density, were computed
+#| before `regrid device` put fine silicon rows under metal gates (24 December 2026), which this molybdenum gate needs.
+#| The example has not been rerun on the fixed mesh, so expect different currents.
+#|
 #| Only the PFET has measured curves. In the run of 24 December 2026 its saturation current is 22–27 % too high at VG = −3 to −5 V and
 #| its linear current 9–13 % too high from VG = −2 V on. In the subthreshold region (VG = −1 V) it carries half the measured
 #| current, which is a shift of 70 to 100 mV. No series resistance is set and the mobility's scattering charge is the default.

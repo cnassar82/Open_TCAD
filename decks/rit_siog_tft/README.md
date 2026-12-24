@@ -15,6 +15,7 @@ Single mask-driven process deck for the silicon-on-glass thin-film transistors o
 ## Key assumptions
 
 - **Interface traps:** $D_{it} = 10^{12}\,\text{cm}^{-2}\,\text{eV}^{-1}$ on every silicon/oxide interface — the single fitted parameter (matched to the PFET subthreshold slope at $V_D = -0.1\,\text{V}$).
+- **Not rerun yet:** the shipped report and the trap fit date from before the fine device mesh under metal gates (24 December 2026). Expect different currents.
 - **Mo work function:** 4.6 eV, a typical sputtered-Mo value, not fitted.
 - **Glass thickness:** Modeled as 10 µm of oxide with a zero-field bottom to keep the mesh small and fast. Fringing-field barrier lowering (dissertation Ch. 5, modeled there with 40 µm of glass) needs glass several times thicker than $L$, so DIBL/FFIBL is understated at $V_D = -5\,\text{V}$.
 

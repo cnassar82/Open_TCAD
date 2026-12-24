@@ -4,7 +4,7 @@
 
 ### Calibration (23 December 2026)
 
-- **UCB CMOS161 recalibrated** with oxidation-enhanced and transient enhanced diffusion on, and every example deck uses its constants. All 13 examples were run with them through the Wafer Fab page on 24 December 2026; their [reports](examples.md) are from those runs.
+- **UCB CMOS161 recalibrated** with oxidation-enhanced and transient enhanced diffusion on, and every example deck uses its constants. All 13 examples were run with them through the Wafer Fab page on 24 December 2026; their [reports](examples.md) are from those runs. The currents in the RIT PMOS150 and SiOG reports predate the fine device mesh under metal gates and will be rerun.
 - **IALM mobility has its published surface roughness again.** One value is fitted per process: the interface charge that scatters the channel carriers, `nint=` on the `physics` card. A deck without a series resistance and a charge of its own carries more current than before.
 - **UCB CMOS180** is simulated with a 0.40 µm gate, and its report shows UCB's measured curves.
 - **RIT 1991 NPN** has a refitted base source: the new boron segregation had raised its gain to 423.
