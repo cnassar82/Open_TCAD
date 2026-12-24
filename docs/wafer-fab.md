@@ -106,9 +106,14 @@ Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoo
 
 **Status & multiprocessor execution.** Node dots are grey (pending), amber (queued), blue (running), green (finished), red (failed) or an amber ring (changed since it ran). **Wafer Fab** runs independent process segments and electrical tests in **parallel across multiple CPU cores**:
 
-- **Workers** (DOE panel, default 2) sets how many runs from the current deck execute simultaneously. Keep it at or below your available CPU cores.
-- **Shared cross-deck limit** (bottom of the **⟳ N running** menu in the top bar; default: your CPU core count, saved in Settings) caps total concurrent SUPREM-IV/Genius runs across all active decks so parallel projects do not oversubscribe the machine. Segments waiting past the limit appear as *queued*.
-- **3D concurrency limit** (Settings `fab_slots_3d`, default `1`) limits experimental 3D and 2.5D Genius/process3d jobs separately because of their higher CPU and memory footprint.
+The **Runs in parallel** section of the DOE panel sets how many, and shows below the settings how many runs and CPU cores your choice adds up to:
+
+- **Workers** (default 2, saved with the design): how many programs of this deck run at once, SUPREM-IV runs and Genius tests alike. With 1, everything runs one after another.
+- **Genius cores** (default 1): the CPU cores of each Genius test.
+- **CPU cores, all decks** (default: all of your computer's): what the runs of all decks together may use. A SUPREM-IV run takes one core, a Genius test its Genius cores. Runs that have to wait show as *queued*. The **⟳ N running** menu in the top bar has the same setting.
+- **3D jobs, all decks** (default 1): `process3d` runs and the Genius tests of 2.5D and 3D wafers at once, because each can take several cores and a few GB of memory.
+
+A change of the two limits for all decks also applies to runs that are already going; Workers applies from the next run.
 
 A failed run marks its unfinished nodes failed, and the node panel shows the end of its log. Nodes that finished before the failure stay finished.
 
@@ -149,7 +154,7 @@ A device that is a **window** runs the same deck in 3D with process3d: the same 
 - **Electrical tests.** The device's Genius file works as in 2D (physics, `CONTACT` and `test` cards, the Electrical view's forms). The 3D step meshes the final structure for Genius (process3d.device). Contacts come from the window's GDS labels: a label on `CONTACT` names its contact opening, a label on another mask (the gate label on `POLY`) names that conductor, and `body` is the silicon bottom. Each test card then runs as a Genius run on that mesh. **3D mesh…** on the device's row of the Electrical view sets the mesh: elements (prism or hybrid), silicon depth, spacing above the surface and its growth, a crop of the window, and the drawn width. The settings are saved as `"mesh3d"` and `"width_um"` in `layout/devices.json`.
 - **Results.** A 3D device's currents are those of the whole device. With `width_um` set, the Results table divides them by it, so 3D and 2D devices compare per µm. The physics card's `contact_res` (Ω·µm) also becomes Ω per contact.
 
-**Cost.** One 3D process run takes minutes for a small window and hours for a whole transistor with a fine grid at the active edges. Each 3D Genius run takes up to a few GB of memory, and an Id–Vg on a full device takes from under an hour (cropped, coarser spacing) to several hours. So 3D runs go one at a time (Settings `fab_slots_3d`, default 1), and a 3D device's tests run one after another. Keep 3D windows small, and turn on only the 3D devices you need in the DOE panel. The shipped `ucbcmos161_3d` example has a full 3D window, `nmos_2x2_3d`, which is off by default: running it takes hours. `rit_finfet10nm` is small enough to run in 3D by default.
+**Cost.** One 3D process run takes minutes for a small window and hours for a whole transistor with a fine grid at the active edges. Each 3D Genius run takes up to a few GB of memory, and an Id–Vg on a full device takes from under an hour (cropped, coarser spacing) to several hours. So 3D runs and the tests of 3D devices go one at a time, unless you raise **3D jobs, all decks** in the DOE panel. Keep 3D windows small, and turn on only the 3D devices you need in the DOE panel. The shipped `ucbcmos161_3d` example has a full 3D window, `nmos_2x2_3d`, which is off by default: running it takes hours. `rit_finfet10nm` is small enough to run in 3D by default.
 
 **Fins and metal gates.** Thin fins need a mesh that keeps the vertical walls exact. In **3D mesh…**, set **Levels follow the surface** to *no*, name the fin mask in **Active silicon mask**, and use about 0.5 nm for **Spacing at the silicon surface**. `"half_z": true` in `devices.json` simulates half of a symmetric fin, and the Results table still gives the current of the whole device. A tungsten gate becomes a metal electrode with the `WorkFunction=` of its `CONTACT` card.
 

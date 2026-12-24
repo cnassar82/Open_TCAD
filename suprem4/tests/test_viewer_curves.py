@@ -124,6 +124,23 @@ def main():
     assert v.result_label(case / "gummel.dat") == "case · gummel"
     assert v.result_label(reference / "ic.csv") == "ic"
 
+    # a family's file names only count its curves: opened alone, each is still named by its bias, from the
+    # test's report or, while Genius runs, from its deck
+    electrical = v._workbench_module("electrical")
+    meta = {"kind": "ID–VDS family", "prefix": "output", "x": "Vapp(drain) [V]", "y": "I(drain) [A]", "curves": [
+        {"name": f"VGS = {bias} V", "file": f"output_vg0{i}.dat"} for i, bias in enumerate((-1, -2.5), start=1)]}
+    for name, text in (("output.measurement.json", json.dumps(meta)),
+                       ("output.inp", electrical.MARKER + json.dumps(meta) + "\nSOLVE Type=Equilibrium\n")):
+        family = tmp / "flow" / name.replace(".", "_") / "electrical" / "output"
+        family.mkdir(parents=True)
+        (family / name).write_text(text)
+        for file in ("output_vg01.dat", "output_vg02.dat", "output_vg02_gate.dat", "other.dat"):
+            (family / file).write_text(GNUPLOT)
+        assert v.load_curve_sources(family / "output_vg02.dat")[0][0].label == "output · VGS = -2.5 V", name
+        assert v.result_label(family / "output_vg01.dat").endswith(" · output · VGS = -1 V"), name
+        assert v.result_label(family / "output_vg02_gate.dat").endswith("VGS = -2.5 V (gate ramp)"), name
+        assert v.load_curve_sources(family / "other.dat")[0][0].label == "other", name
+
     assert v.reference_csv_dir(case / "gummel.dat") == reference.resolve()
     assert v.reference_csv_dir(Path("/")) is None
     assert np.allclose(v.overlay_profile_values(np.array([-1e18, 1e16]), True, False), [18, 16])

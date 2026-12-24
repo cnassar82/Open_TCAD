@@ -1367,7 +1367,7 @@ def load_curve_sources(path: str | Path) -> tuple[list[CurveSource], tuple[str, 
     columns, data = read_table(path)
     with path.open(encoding="utf-8-sig", errors="replace") as stream:
         traced = any(line.startswith("# Plotname: DC curve trace") for line in islice(stream, 10))
-    return [CurveSource(path.stem, columns, data, traced=traced)], None
+    return [CurveSource(curve_name(path) or path.stem, columns, data, traced=traced)], None
 
 
 def curve_column_names(sources: list[CurveSource]) -> list[str]:
@@ -1456,10 +1456,17 @@ def measurement_summary(measurement: dict | None) -> str:
     return summary
 
 
+def curve_name(path: str | Path) -> str | None:
+    """'output · VGS = -1 V' for a table of a workbench test, whose file name only counts the curves."""
+    path = Path(path)
+    return _workbench_module("electrical").curve_names(path.parent).get(path.name) if path.suffix == ".dat" else None
+
+
 def result_label(path: str | Path) -> str:
     """Short legend name of a result file: '<case> · <test>' inside a workbench case."""
     path = Path(path)
-    stem = path.name.removesuffix(".measurement.json") if path.name.endswith(".measurement.json") else path.stem
+    stem = (path.name.removesuffix(".measurement.json") if path.name.endswith(".measurement.json")
+            else curve_name(path) or path.stem)
     parts = path.resolve().parts
     if "electrical" in parts[:-1]:
         index = len(parts) - 1 - parts[::-1].index("electrical")

@@ -12,7 +12,8 @@ Running it takes these steps (as a process-to-device study does, implant_study.S
    replayed, `structure outfile=study-device.str`, `regrid device` (the device mesh, kept geometry
    and contacts) and `structure outfile=study-device-mesh.str`;
 2. contacts from the mask labels and the Genius file's CONTACT cards, the export, and one Genius run
-   per `test` card (implant_study.device_runs), side by side as far as the shared run limit allows.
+   per `test` card (implant_study.device_runs), as many at once as the design's workers and the
+   shared limit of CPU cores allow.
 
 The node's structure is the device mesh; its results are the tests' `<prefix>.measurement.json`
 files (VT, SS, gm, Idlin, Ion = Idsat, Ioff, DIBL, BVDSS, ...), which fab_results tabulates.
@@ -158,8 +159,7 @@ def handoff_deck(rendered: str, row: int, mark: str) -> str:
 class ElectricalStep:
     """The run of one electrical node: the handoff job, then the Genius test jobs.
 
-    tick() advances it; take_slot() / give_slot() share the run limit for the tests beyond the
-    first (which runs in the slot the segment already holds)."""
+    tick() advances it; take_slot(cores) asks for room for one test and give_slot(cores) returns it."""
 
     def __init__(self, deck: Path, text: str, layout: Path | None, values: dict, genius_path: Path,
                  genius_text: str, case_dir: Path, take_slot, give_slot):
@@ -168,7 +168,8 @@ class ElectricalStep:
         self.case_dir = case_dir
         self.take_slot, self.give_slot = take_slot, give_slot
         self.queue: list[tuple[str, str, runner.Job]] = []
-        self.running: list[tuple[str, str, runner.Job, bool]] = []   # (kind, prefix, job, extra slot)
+        self.running: list[tuple[str, str, runner.Job, int]] = []    # (kind, prefix, job, CPU cores)
+        self.cores = 1                     # of each test (MPI processes); set when the tests are prepared
         self.tests: dict[str, dict] = {}
         self.error = ""
         self.canceled = False
@@ -187,6 +188,7 @@ class ElectricalStep:
         runs = implant_study.device_runs(project, self.case_dir, self.values, flow=True)
         if not runs:
             raise ValueError(f"{self.genius_path.name} has no test cards.")
+        self.cores = tcad_paths.genius_cores()
         for kind, prefix, content, deck, tif in runs:
             destination = self.case_dir / "electrical" / prefix
             folder, batch = runner.prepare_batch(deck, content, "Genius", [{}], [tif], destination=destination)
@@ -208,20 +210,18 @@ class ElectricalStep:
 
     def tick(self):
         for entry in list(self.running):
-            kind, prefix, job, extra = entry
+            kind, prefix, job, cores = entry
             job.tick()
             if not job.done:
                 continue
             self.running.remove(entry)
-            if extra:
-                self.give_slot()
+            self.give_slot(cores)
             self.finish(kind, prefix, job)
         while self.queue and not self.canceled:
-            extra = bool(self.running)          # the first test runs in the segment's own slot
-            if extra and not self.take_slot():
+            if not self.take_slot(self.cores):
                 break
             kind, prefix, job = self.queue.pop(0)
-            self.running.append((kind, prefix, job, extra))
+            self.running.append((kind, prefix, job, self.cores))
             self.tests[prefix]["status"] = "running"
             job.tick()
 
@@ -251,11 +251,10 @@ class ElectricalStep:
                               + (f". Log: {log}" if log.is_file() else ""))
 
     def release_all(self):
-        for _, _, job, extra in self.running:
+        while self.running:
+            _, _, job, cores = self.running.pop()
             job.cancel()
-            if extra:
-                self.give_slot()
-        self.running = []
+            self.give_slot(cores)
 
 
 def device_mesh_ok(case_dir: Path) -> bool:

@@ -36,6 +36,8 @@ const state = {
   view: "cells",       // or "deck": the whole file in one editor
   marked: new Set(),   // ids of the nodes picked for comparison
   geniusCores: null,   // { cores, max, env } from fab/runs
+  slots: null,         // { limit, used }: CPU cores the runs of all decks may use, from fab/runs
+  slots3d: null,       // { limit, used }: 3D jobs at once
 };
 const deckDirty = () => state.path && state.text !== state.savedText;
 let cellEditor = null, editorHost = null, deckEditor = null, vocabulary = null;
@@ -386,7 +388,7 @@ function doePanel() {
         d.devices = t.devices.filter((x) => cur.has(x));
         changed();
       }))) : note("No devices yet: add them with Devices…"),
-      note("Each device is a GDS cell and a 1D point (vertical column, SUPREM-IV), a 2D cut (line, SUPREM-IV), 2.5D (a 2D cut extruded into 3D, optionally shaped by width cuts in the ⊕ row), or a 3D window (process3d). 1D and 2D devices share nodes for as long as their decks render the same; 3D runs take minutes to hours and run one at a time (Settings: fab_slots_3d)."),
+      note("Each device is a GDS cell and a 1D point (vertical column, SUPREM-IV), a 2D cut (line, SUPREM-IV), 2.5D (a 2D cut extruded into 3D, optionally shaped by width cuts in the ⊕ row), or a 3D window (process3d). 1D and 2D devices share nodes for as long as their decks render the same; 3D runs take minutes to hours and run one at a time unless you raise 3D jobs under Runs in parallel."),
       buttons(button("Devices…", editDevices, { title: "Edit the devices file: a GDS cell and a 1D point, 2D cut line, 2.5D extrusion or 3D window per device" })),
     ]));
   }
@@ -428,12 +430,13 @@ function doePanel() {
       h("button", { class: "icon", title: "Put these wafers back", onclick: () => { d.prune.splice(i, 1); changed(); } }, "✕")))
     : [note("Select a node in the wafer flow and click Prune to leave its wafers out.")]));
   const workers = h("input", { type: "number", min: 1, max: 64, step: 1, class: "num", style: { width: "70px" },
-    title: "How many SUPREM-IV runs go at once (at most your CPU cores)" });
+    title: "How many programs of this deck go at once: SUPREM-IV runs and Genius tests (1: one after another)" });
   workers.value = d.workers;
   workers.addEventListener("change", () => {
     const n = Math.round(Number(workers.value));
     d.workers = Number.isFinite(n) ? Math.min(64, Math.max(1, n)) : 2;
     workers.value = d.workers;
+    showLoad();
     changed();
   });
   const geniusCoresInput = h("input", {
@@ -453,16 +456,49 @@ function doePanel() {
     try {
       const r = await api.post("fab/genius-cores", { cores: val });
       state.geniusCores = r;
+      showLoad();
       toast(`Genius will use ${r.cores} CPU core${r.cores === 1 ? "" : "s"} (MPI) per run`);
       allRuns?.refresh();
     } catch (e) { toast(e.message, "error"); }
   });
+  // a limit of this computer, for all decks: saved in Open TCAD's settings, used from the next run on
+  const limitInput = (name, max, title) => {
+    const input = h("input", { type: "number", min: 1, max, step: 1, class: "num", style: { width: "70px" }, title,
+      value: state[name] ? String(state[name].limit) : "" });
+    input.addEventListener("change", async () => {
+      try {
+        const r = await api.post(name === "slots" ? "fab/run-limit" : "fab/run-limit-3d",
+          { limit: Math.min(max, Math.max(1, Math.round(Number(input.value)) || 1)) });
+        state[name] = { ...state[name], ...r };
+        allRuns?.refresh();
+      } catch (e) { toast(e.message, "error"); }
+      input.value = state[name] ? String(state[name].limit) : "";
+      showLoad();
+    });
+    return input;
+  };
+  const load = note("");
+  const showLoad = () => {
+    const each = state.geniusCores?.cores || 1, has = state.geniusCores?.max, limit = state.slots?.limit || 1;
+    const tests = Math.max(1, Math.min(d.workers, Math.floor(limit / each)));
+    const runs = Math.min(d.workers, limit), used = Math.max(runs, tests * each);
+    load.textContent = `This deck: up to ${runs} SUPREM-IV run${runs === 1 ? "" : "s"} or ${tests} Genius test${tests === 1 ? "" : "s"} at once`
+      + `${each > 1 ? ` (${each} cores each)` : ""}, ${used}${has ? ` of ${has}` : ""} CPU cores.`
+      + (runs < d.workers || tests < Math.min(d.workers, limit) ? " The limit for all decks holds back the rest." : "")
+      + (has && used > has ? " That is more than this computer has: every run gets slower." : "");
+  };
+  showLoad();
   const electrical = toggle(d.electrical === false ? "off: wafers end after the process" : "on: run after the process",
     d.electrical !== false, (on) => { d.electrical = on; changed(); },
     "Run each device's Genius tests on every wafer after the process (the ⚡ row)");
-  out.push(section("Design", [
+  out.push(section("Runs in parallel", [
     row("Workers", workers),
     row("Genius cores", geniusCoresInput),
+    row("CPU cores, all decks", limitInput("slots", 256, "CPU cores that the runs of all decks together may use. A SUPREM-IV run takes one, a Genius test its Genius cores")),
+    t.masked ? row("3D jobs, all decks", limitInput("slots3d", 64, "process3d runs and Genius tests of 2.5D and 3D wafers at once. Each can take a few GB of memory")) : null,
+    load,
+  ]));
+  out.push(section("Design", [
     t.masked ? row("Electrical tests", electrical) : null,
     note(`Saved beside the deck as ${basename(t.design_file || "")}. The deck file is not changed.`),
     buttons(button("Save design", saveDesign, { primary: true }),
@@ -1164,11 +1200,12 @@ function resultSection(n) {
     parts.push(h("div", { class: "note" }, "Files of the run that produced it:"),
       h("div", { class: "files" }, info.files.map((f) => {
         const isCurve = /\.(dat|csv|tsv|tab|txt)$/i.test(f.name);
-        const lbl = `${tag} · ${f.name}`;
+        const name = f.label || f.name;          // a curve by its bias, not by the number in its file name
+        const lbl = `${tag} · ${name}`;
         const item = { path: f.path, label: lbl, color: nodeColor(n) };
         return VIEWABLE.test(f.name)
           ? h("a", { href: viewerItemsLink([item], isCurve), target: "_blank", title: f.path + (isCurve ? "\n(Overlays on active I-V plot; Ctrl+click for Viewer tab)" : "\n(Ctrl+click: in a Viewer tab)"),
-            onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); dock.openItems([item], lbl, { replace: false, overlayCurves: isCurve }); } }, f.name)
+            onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); dock.openItems([item], lbl, { replace: false, overlayCurves: isCurve }); } }, name)
           : h("span", { class: "muted", title: f.path }, f.name);
       })));
   }
@@ -1213,8 +1250,8 @@ allRuns = watchAllRuns({
   select: $("deck-select"),
   currentPath: () => state.path,
   openDeck,
-  onSettings: ({ geniusCores }) => {
-    state.geniusCores = geniusCores;
+  onSettings: ({ geniusCores, slots, slots3d }) => {
+    Object.assign(state, { geniusCores, slots, slots3d });
     if (state.tab === "doe") renderInspector();
   },
 });

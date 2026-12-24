@@ -74,6 +74,9 @@ Known at the start:
 | 1 | Example reports: the table of process checks is wider than a narrow window | Fixed on 24 December |
 | 2 | `run_rit_locos_strip.py --case pmos_ild_boundary` fails: one region's area grows by 5.4 µm². Not part of the GitHub check | Open, not investigated |
 | 3 | `run_thin_film_barrier.py`: its control case fails. Not part of the GitHub check | Open, not investigated |
+| 4 | Curves opened from the file list are named by a counter, not by their gate or drain voltage | Fixed on 24 December |
+| 5 | All Genius tests of a wafer start at once, whatever Workers says | Fixed on 24 December |
+| 6 | Projects and stale runs cannot be deleted in the page | In work |
 
 ## Not in v0.45
 

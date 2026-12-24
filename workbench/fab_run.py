@@ -41,6 +41,7 @@ import time
 
 import deck_points
 from deck_points import cards, unmark
+from electrical import curve_names
 import fab_25d
 import fab_3d
 import fab_doe
@@ -360,24 +361,26 @@ def save_cards(row: int) -> list[str]:
 # ---- running
 
 class Slots:
-    """SUPREM-IV runs that may go at once across every deck's run (a shared pool; the capacity is
-    read on each request, so a new limit applies to the next segment)."""
+    """CPU cores the runs of every deck may use at once (a shared pool; the capacity is read on each
+    request, so a new limit applies to the next run). A SUPREM-IV run takes one, a Genius test its
+    MPI processes."""
 
     def __init__(self, capacity=lambda: 1 << 30):
         self.capacity = capacity
         self.lock = threading.Lock()
         self.used = 0
 
-    def acquire(self) -> bool:
+    def acquire(self, count: int = 1) -> bool:
+        """Take `count` at once. A run that needs more than the whole pool goes when nothing else does."""
         with self.lock:
-            if self.used >= self.capacity():
+            if self.used and self.used + count > self.capacity():
                 return False
-            self.used += 1
+            self.used += count
             return True
 
-    def release(self):
+    def release(self, count: int = 1):
         with self.lock:
-            self.used = max(0, self.used - 1)
+            self.used = max(0, self.used - count)
 
 
 class FabRun:
@@ -471,6 +474,36 @@ class FabRun:
             self.holding_3d.discard(sid)
             self.slots_3d.release()
 
+    def _active(self) -> int:
+        """Programs of this run going now, which `workers` limits: a segment's SUPREM-IV or process3d run, or
+        after an electrical segment's handoff each of its Genius tests."""
+        return sum(len(s.step.running) if s.step is not None and s.job.done else 1
+                   for s in self.segments if s.status == "running")
+
+    def _take_test(self, cores: int) -> bool:
+        """Room for one more Genius test: among this run's workers, and its cores in the shared pool."""
+        return self._active() < self.workers and self.slots.acquire(cores)
+
+    def _slots_of_3d(self, segment: Segment):
+        """take_slot and give_slot for a 3D wafer's tests: each needs a place in the 3D pool too, and the first
+        has the one its segment holds."""
+        def take(cores):
+            extra = bool(segment.step.running)
+            if extra and not self.slots_3d.acquire():
+                return False
+            if self._take_test(cores):
+                return True
+            if extra:
+                self.slots_3d.release()
+            return False
+
+        def give(cores):                   # the test is no longer in step.running
+            self.slots.release(cores)
+            if segment.step.running:
+                self.slots_3d.release()
+
+        return take, give
+
     def _is_3d(self, segment: Segment) -> bool:
         if segment.kind == fab_3d.KIND:
             return True
@@ -519,8 +552,7 @@ class FabRun:
                         if self._blocked(s):
                             with self.lock:
                                 s.status = "canceled"
-                        elif (self._ready(s) and sum(x.status == "running" for x in self.segments) < self.workers
-                              and self._acquire(s)):
+                        elif self._ready(s) and self._active() < self.workers and self._acquire(s):
                             self.holding.add(id(s))
                             self._launch(s)
                     self._release_slots()
@@ -787,7 +819,7 @@ class FabRun:
             segment.folder = batch_folder
             segment.job = runner.Job(batch_folder, batch)
             segment.step = fab_electrical.ElectricalStep(self.deck, self.text, self.layout, full, genius, genius_text,
-                                                         case_dir, self.slots.acquire, self.slots.release)
+                                                         case_dir, self._take_test, self.slots.release)
             segment.status = "running"
         self._tick(segment)
 
@@ -823,7 +855,7 @@ class FabRun:
             job = fab_3d.Process3DJob(case_dir, self.layout, device, argv=argv)
             # one 3D Genius run at a time (a few GB each): the tests take no extra slots
             step = fab_3d.electrical_step_class()(self.deck, self.text, self.layout, full, genius, rendered,
-                                                  case_dir, lambda: False, lambda: None)
+                                                  case_dir, *self._slots_of_3d(segment))
         except (OSError, ValueError, KeyError) as error:
             with self.lock:
                 segment.status, segment.error = "error", str(error)
@@ -957,7 +989,7 @@ class FabRun:
             shutil.copy2(header, case_dir / fab_25d.MESH_DIR / "device.inp")
             job = fab_25d.ReadyJob(case_dir)
             step = fab_3d.electrical_step_class()(self.deck, self.text, self.layout, full, genius, rendered,
-                                                  case_dir, lambda: False, lambda: None)
+                                                  case_dir, *self._slots_of_3d(segment))
         except (OSError, ValueError, KeyError) as error:
             with self.lock:
                 segment.status, segment.error = "error", str(error)
@@ -995,6 +1027,9 @@ class FabRun:
                 with self.lock:
                     segment.status = "canceled"
                 return
+            if id(segment) in self.holding:       # the handoff is over: each test takes its own cores
+                self.holding.discard(id(segment))
+                self.slots.release()
             try:
                 step.start_tests()
             except (OSError, ValueError, KeyError, IndexError, RuntimeError) as error:
@@ -1198,10 +1233,14 @@ def node_info(deck: Path, key: str, run: FabRun | None = None, tail: int = 200) 
             for path in sorted(case_dir.iterdir()):
                 if path.is_file() and path.suffix.lower() in runner.ARTIFACTS and not path.name.startswith("fab-"):
                     files.append({"name": path.name, "path": str(path), "size": path.stat().st_size})
+            names = {}
             for path in sorted((case_dir / "electrical").glob("*/case-*/*")):   # the Genius tests' files
                 if path.is_file() and path.suffix.lower() in runner.ARTIFACTS:
+                    if path.parent not in names:
+                        names[path.parent] = curve_names(path.parent)
+                    label = names[path.parent].get(path.name)       # a curve's bias; its file name only counts
                     files.append({"name": f"{path.parent.parent.name}/{path.name}", "path": str(path),
-                                  "size": path.stat().st_size})
+                                  "size": path.stat().st_size, **({"label": label} if label else {})})
             info["files"] = files
     if data.get("kind") == fab_electrical.ROW_ID:
         info["tests"] = []

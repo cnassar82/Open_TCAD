@@ -118,8 +118,8 @@ def genius() -> tuple[Path, Path]:
 
 
 def fab_slots() -> int:
-    """SUPREM-IV runs the Wafer Fab starts at once, for all decks together: Settings "fab_slots",
-    default the CPU count (a SUPREM-IV run uses one core). Each design's workers limits its own deck."""
+    """CPU cores the Wafer Fab's runs use at once, for all decks together: Settings "fab_slots", default the
+    CPU count. A SUPREM-IV run takes one, a Genius test genius_cores(). Each design's workers limits its own deck."""
     try:
         value = int(load_settings().get("fab_slots") or os.cpu_count() or 2)
     except (TypeError, ValueError):
@@ -128,8 +128,8 @@ def fab_slots() -> int:
 
 
 def fab_slots_3d() -> int:
-    """3D (process3d) runs the Wafer Fab starts at once: Settings "fab_slots_3d", default 1 (one run
-    uses several cores and up to a few GB)."""
+    """3D jobs (process3d runs, and Genius tests of 2.5D and 3D wafers) at once, for all decks together:
+    Settings "fab_slots_3d", default 1 (one job can need several cores and a few GB)."""
     try:
         value = int(load_settings().get("fab_slots_3d") or 1)
     except (TypeError, ValueError):
@@ -137,9 +137,16 @@ def fab_slots_3d() -> int:
     return max(1, min(value, 64))
 
 
+def set_fab_slots_3d(value: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 64:
+        raise ValueError("The number of 3D jobs at once must be a whole number from 1 to 64.")
+    save_settings({**load_settings(), "fab_slots_3d": value})
+    return value
+
+
 def set_fab_slots(value: int) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 256:
-        raise ValueError("The number of SUPREM-IV runs at once must be a whole number from 1 to 256.")
+        raise ValueError("The number of CPU cores for all decks must be a whole number from 1 to 256.")
     save_settings({**load_settings(), "fab_slots": value})
     return value
 

@@ -10,7 +10,7 @@ A 3D device runs the **same process deck** as the 2D ones. What makes it 3D is i
 ## Your first 3D device
 
 1. Open **Examples…** and pick **RIT 10 nm FinFET**, a working 3D flow.
-2. Press **Run wafers**. 3D jobs run one at a time by default (Settings, `fab_slots_3d`).
+2. Press **Run wafers**. 3D jobs run one at a time by default (**3D jobs, all decks** in the DOE panel).
 3. Click a 3D node and choose **Show the structure** to see the wafer after that cell. Cut planes work as in any 3D view.
 4. The electrical tests start by themselves once the last cell is done.
 
@@ -173,7 +173,7 @@ Measured on one core of a desktop computer:
 | Nanosheet process, whole flow | 40 × 44 columns | 1–1.7 min | 0.5 GB |
 | FinFET, two Id–Vg curves with quantum correction | 46,000 nodes (half the device) | 40 min | 0.9 GB |
 
-Genius memory grows with the node count. Before raising `fab_slots_3d` above 1, check that two such jobs fit in your memory together.
+Genius memory grows with the node count. Before raising **3D jobs, all decks** above 1, check that two such jobs fit in your memory together.
 
 ## Checklist when a result looks wrong
 

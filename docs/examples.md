@@ -117,5 +117,5 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Source:** the same thesis, Chapters 4 to 6 (it prints its process deck)
 - **Devices:** `ngaa`, `pgaa` (three sheets, 22 × 7 nm, $L_g = 14\text{ nm}$)
 - **Highlights:** Si/SiGe stack, inner spacers, source/drain epitaxy, sheets released and wrapped by the gate. On current 103 µA (n) and 73 µA (p), against 102–104 and 65 µA in the thesis's **simulated** devices with substrate isolation, and 157 and 95 µA in those without it. This deck has no isolation, so the substrate leakage the thesis finds there is missing; see `decks/polito_nanosheet14nm/README.md`. The gate work function is fitted.
-- **Run time:** about 1 hour 40 minutes on a 4-core GitHub runner with both devices solved at once (**Settings**, 3D concurrency limit 2), about twice that with the default limit of 1; up to 2.6 GB per device.
+- **Run time:** about 1 hour 40 minutes on a 4-core GitHub runner with both devices solved at once (**3D jobs, all decks** set to 2), about twice that with the default limit of 1; up to 2.6 GB per device.
 - **Shipped HTML Report:** [PoliTo Nanosheet Report](examples/polito_nanosheet14nm.html)

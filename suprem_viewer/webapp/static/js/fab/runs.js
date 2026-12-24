@@ -1,5 +1,5 @@
 // Wafer runs of every deck (fab/runs), whatever deck the page shows: the header badge and its menu
-// (open or stop a deck's run, the shared limit of SUPREM-IV runs at once), "●" on running decks in
+// (open or stop a deck's run, the shared limit of CPU cores), "●" on running decks in
 // the deck list, and a notice when a run of another deck finishes.
 
 import { h, toast } from "../util.js";
@@ -10,6 +10,7 @@ const POLL_MS = 3000;
 export function watchAllRuns({ badge, select, currentPath, openDeck, onSettings }) {
   let runs = [];
   let slots = null;
+  let slots3d = null;
   let geniusCores = null;
   let active = null;                 // paths running at the last poll (null: not polled yet)
   let menu = null;
@@ -30,7 +31,7 @@ export function watchAllRuns({ badge, select, currentPath, openDeck, onSettings 
     badge.hidden = now.length === 0;
     badge.textContent = `⟳ ${now.length} running`;
     badge.title = now.map((r) => `${r.name}: ${counts(r)}`).join("\n")
-      + (slots ? `\nSUPREM-IV runs: ${slots.used} of ${slots.limit} at once (all decks)` : "");
+      + (slots ? `\nCPU cores: ${slots.used} of ${slots.limit} in use (all decks)` : "");
     if (menu) renderMenu();
   }
 
@@ -40,7 +41,7 @@ export function watchAllRuns({ badge, select, currentPath, openDeck, onSettings 
     limit.addEventListener("change", async () => {
       try {
         const r = await api.post("fab/run-limit", { limit: Number(limit.value) });
-        toast(`At most ${r.limit} SUPREM-IV runs at once, all decks together`);
+        toast(`SUPREM-IV and Genius use at most ${r.limit} CPU core${r.limit === 1 ? "" : "s"}, all decks together`);
         poll();
       } catch (e) { toast(e.message, "error"); }
     });
@@ -67,7 +68,7 @@ export function watchAllRuns({ badge, select, currentPath, openDeck, onSettings 
           try { await api.post("fab/stop", { path: r.path }); toast("Stopping " + r.name + "…"); } catch (e) { toast(e.message, "error"); }
         } }, "■ Stop")))
         : [h("div", { class: "muted pad" }, "No wafers are running.")]),
-      h("div", { class: "runs-foot" }, h("label", {}, "SUPREM-IV runs at once, all decks: "), limit,
+      h("div", { class: "runs-foot" }, h("label", { title: "A SUPREM-IV run takes one core, a Genius test as many as set below" }, "CPU cores for all decks: "), limit,
         h("span", { class: "muted small" }, slots ? ` ${slots.used} in use` : "")),
       h("div", { class: "runs-foot" }, h("label", {}, "Genius CPU cores (MPI per run): "), cores,
         h("span", { class: "muted small" }, geniusCores?.env ? " (env)" : geniusCores ? ` max ${geniusCores.max}` : "")));
@@ -97,12 +98,12 @@ export function watchAllRuns({ badge, select, currentPath, openDeck, onSettings 
     let r;
     try { r = await api.get("fab/runs"); } catch { return; }
     runs = r.runs;
+    const limits = () => JSON.stringify([geniusCores, slots?.limit, slots3d?.limit]);
+    const prev = limits();
     slots = r.slots;
-    if (r.genius_cores) {
-      const prev = JSON.stringify(geniusCores);
-      geniusCores = r.genius_cores;
-      if (JSON.stringify(geniusCores) !== prev) onSettings?.({ geniusCores });
-    }
+    slots3d = r.slots_3d;
+    geniusCores = r.genius_cores || geniusCores;
+    if (limits() !== prev) onSettings?.({ geniusCores, slots, slots3d });
     const now = new Set(runs.filter((x) => x.active).map((x) => x.path));
     if (active) {
       for (const path of active) {

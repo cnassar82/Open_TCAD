@@ -1538,6 +1538,77 @@ def test_1d_and_all_dimensions():
     assert any("uniform extrusion" in line for line in fab_25d.plan_lines(plan, "nmos_uniform_25d"))
 
 
+def test_genius_tests_obey_workers_and_cores():
+    """The Genius tests of a run go at most `workers` at once, and each takes its MPI processes from the
+    pool of CPU cores all decks share. Every test runs, and every core is given back."""
+    from types import SimpleNamespace
+    import fab_electrical
+    import fab_run
+
+    class Job:
+        folder = Path("/nonexistent")
+
+        def __init__(self, going):
+            self.going, self.left, self.done = going, 3, False
+            self.batch = {"cases": [{"name": "case-001", "status": "Completed"}]}
+
+        def tick(self):
+            self.going.add(self)
+            self.left -= 1
+            if self.left < 0:
+                self.done = True
+                self.going.discard(self)
+
+    def most(workers, cores, limit, decks=1, wafers=2, limit_3d=None):
+        """(tests at once, cores at once) of `decks` decks, each with `wafers` wafers of four tests (3D ones
+        with limit_3d)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            pool, going, runs = fab_run.Slots(lambda: limit), set(), []
+            pool_3d = fab_run.Slots(lambda: limit_3d)
+            for d in range(decks):
+                deck = Path(tmp) / f"d{d}.in"
+                deck.write_text(DECK)
+                run = fab_run.FabRun(deck, DECK, {"nodes": [], "layout": None}, [], workers, pool, pool_3d)
+                for w in range(wafers):
+                    segment = SimpleNamespace(status="running", job=SimpleNamespace(done=True), step=None)
+                    take, give = (run._take_test, pool.release) if limit_3d is None else run._slots_of_3d(segment)
+                    assert limit_3d is None or pool_3d.acquire()          # as the segment did at its start
+                    step = segment.step = fab_electrical.ElectricalStep(deck, DECK, None, {}, deck, "", Path(tmp),
+                                                                        take, give)
+                    step.cores = cores
+                    for t in range(4):
+                        step.queue.append(("transfer", f"t{t}", Job(going)))
+                        step.tests[f"t{t}"] = {"status": "queued"}
+                    run.segments.append(segment)
+                runs.append(run)
+            tests = used = 0
+            for _ in range(400):
+                for run in runs:
+                    for s in run.segments:
+                        if s.status == "running":
+                            s.step.tick()
+                            tests, used = max(tests, len(going)), max(used, pool.used)
+                            assert len(going) * cores == pool.used
+                            if s.step.done:
+                                s.status = "ok"
+                                if limit_3d:
+                                    pool_3d.release()
+            assert all(s.status == "ok" and {t["status"] for t in s.step.tests.values()} == {"Completed"}
+                       for run in runs for s in run.segments), "a test never ran"
+            assert pool.used == 0 and pool_3d.used == 0
+            return tests, used
+
+    assert most(workers=1, cores=1, limit=8) == (1, 1)              # one after another
+    assert most(workers=3, cores=1, limit=8) == (3, 3)
+    assert most(workers=8, cores=4, limit=8) == (2, 8)              # four cores each: two fill eight
+    assert most(workers=2, cores=1, limit=8, decks=3) == (6, 6)     # workers is per deck,
+    assert most(workers=2, cores=1, limit=3, decks=3) == (3, 3)     # the cores are for all
+    assert most(workers=4, cores=8, limit=4, decks=2) == (1, 8)     # more than the pool: alone, not never
+    assert most(workers=8, cores=1, limit=8, wafers=1, limit_3d=1) == (1, 1)     # a 3D wafer: one test at a
+    assert most(workers=8, cores=1, limit=8, wafers=2, limit_3d=3) == (3, 3)     # time, or as many as you set
+    assert most(workers=2, cores=1, limit=8, wafers=1, limit_3d=4) == (2, 2)
+
+
 def test_electrical_tests_export_vtu_by_default():
     import electrical as el
 

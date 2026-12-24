@@ -368,7 +368,7 @@ def test_decks(case_dir: Path, genius_text: str, genius_name: str) -> list[tuple
 
 def electrical_step_class():
     """ElectricalStep for a 3D wafer: the tests run on the process3d device mesh (fab_electrical's
-    queue, slots and results, test_decks for the decks)."""
+    queue, slots and results, test_decks for the decks), as many at once as the 3D limit allows."""
     import fab_electrical
 
     class Electrical3DStep(fab_electrical.ElectricalStep):
@@ -376,6 +376,7 @@ def electrical_step_class():
             runs = test_decks(self.case_dir, self.genius_text, self.genius_path.name)
             if not runs:
                 raise ValueError(f"{self.genius_path.name} has no test cards.")
+            self.cores = tcad_paths.genius_cores()
             for kind, prefix, content, header, mesh in runs:
                 destination = self.case_dir / "electrical" / prefix
                 folder, batch = runner.prepare_batch(header, content, "Genius", [{}], [mesh], destination=destination)

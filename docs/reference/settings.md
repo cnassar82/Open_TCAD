@@ -32,7 +32,7 @@ The slow-step rule is off by default: wall time per diffusion step depends on ho
 ## Simulators, Folders and Cores
 
 - **SUPREM-IV, Genius and projects folder:** auto-detected from the installed prefix (`PREFIX/bin/suprem4`, `PREFIX/lib/genius/bin/genius.LINUX`, the `--projects` folder of `install.sh`) or the source checkout; the Settings dialog shows which are in use. To test a custom build, set `TCAD_SUPREM4`, `TCAD_GENIUS` and `TCAD_GENIUS_DIR` before starting `tcad-fab`, or the keys `suprem4`, `genius`, `genius_dir` and `projects` in `settings.json`.
-- **Genius CPU cores (MPI processes per run, in the ⟳ runs menu):** splits each Genius run over this many processes with `mpirun` (Open MPI); empty means 1. Results are the same as on one core. It pays off on large 3D devices only, because the sparse solves are limited by memory bandwidth: on a 4-core laptop, 2 cores give about 1.2–1.4× on a 500k-unknown 3D device. Device tests that run side by side share the cores, so fewer of them run at once.
+- **Genius CPU cores (MPI processes per run, under **Runs in parallel** in the DOE panel):** splits each Genius run over this many processes with `mpirun` (Open MPI); empty means 1. Results are the same as on one core. It pays off on large 3D devices only, because the sparse solves are limited by memory bandwidth: on a 4-core laptop, 2 cores give about 1.2–1.4× on a 500k-unknown 3D device. Device tests that run side by side share the cores, so fewer of them run at once.
 
 ## Additional Built-In SUPREM-IV Defaults (Developer Reference)
 

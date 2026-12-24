@@ -734,7 +734,7 @@ class FabAPI:
 
     def h_fab_runs(self, q, b):
         """Every deck's wafer run of this server (running or finished), and the shared limit of
-        SUPREM-IV runs at once: for the page's running indicator, whatever deck it shows."""
+        CPU cores: for the page's running indicator, whatever deck it shows."""
         _, tcad_paths = _modules()
         runner = self._runner()
         runs = []
@@ -747,6 +747,7 @@ class FabAPI:
         return {
             "runs": runs,
             "slots": {"limit": tcad_paths.fab_slots(), "used": runner.slots.used},
+            "slots_3d": {"limit": tcad_paths.fab_slots_3d(), "used": runner.slots_3d.used},
             "genius_cores": {
                 "cores": tcad_paths.genius_cores(),
                 "max": os.cpu_count() or 1,
@@ -777,9 +778,14 @@ class FabAPI:
         return self.h_fab_settings({}, {})
 
     def h_fab_run_limit(self, q, b):
-        """Set how many SUPREM-IV runs the Wafer Fab starts at once, for all decks together."""
+        """Set how many CPU cores the Wafer Fab's runs use at once, for all decks together."""
         _, tcad_paths = _modules()
         return {"limit": tcad_paths.set_fab_slots(b.get("limit"))}
+
+    def h_fab_run_limit_3d(self, q, b):
+        """Set how many 3D jobs (process3d runs, Genius tests of 2.5D and 3D wafers) go at once, for all decks."""
+        _, tcad_paths = _modules()
+        return {"limit": tcad_paths.set_fab_slots_3d(b.get("limit"))}
 
     def h_fab_genius_cores(self, q, b):
         """Set how many CPU cores (MPI processes) each Genius run uses."""

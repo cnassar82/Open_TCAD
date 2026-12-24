@@ -684,6 +684,37 @@ def transfer_result(directory, curves, measurement):
     return result
 
 
+def curve_names(directory):
+    """{file name: "output · VGS = -1 V"} of the Genius tables in a test's folder.
+
+    The files of a family only count its curves (output_vg01.dat); the bias is in the test's report or,
+    until the test has finished, in its deck. The ramp to a curve's bias (output_vg01_gate.dat) says so."""
+    directory = Path(directory)
+    tests = {}
+    try:
+        for path in sorted(directory.glob("*.inp")):
+            with path.open(encoding="utf-8", errors="replace") as stream:
+                tests.update((meta["prefix"], meta) for meta in
+                             (json.loads(line[len(MARKER):]) for line in stream if line.startswith(MARKER)))
+        for path in sorted(directory.glob("*.measurement.json")):
+            meta = json.loads(path.read_text(encoding="utf-8"))
+            tests[meta["prefix"]] = {**meta, "curves": [*tests.get(meta["prefix"], {}).get("curves", []),
+                                                        *meta["curves"]]}
+        names = {}
+        for prefix, meta in tests.items():
+            for curve in meta["curves"]:
+                names.setdefault(curve["file"], {})[curve["name"]] = prefix
+        labels = {file: f"{prefix} · {name}" for file, curves in names.items() if len(curves) == 1
+                  for name, prefix in curves.items()}       # a Gummel table holds two curves: its file name stays
+        for path in directory.glob("*.dat"):
+            ramp = re.fullmatch(r"(.+_(?:vg|vbs|ib)\d+)_(gate|body|base)", path.stem)
+            if ramp and (label := labels.get(ramp[1] + ".dat")):
+                labels[path.name] = f"{label} ({ramp[2]} ramp)"
+        return labels
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 def collect_measurements(directory, deck, simulation_status):
     warnings = []
     with deck.open(encoding="utf-8", errors="replace") as stream:
