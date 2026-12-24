@@ -8,7 +8,7 @@ Single mask-driven process deck for the 100 nm effective-channel-length NMOS and
 
 ## Results against RIT's Atlas simulation
 
-Threshold voltages agree within 5 % (NMOS 0.555 against 0.567 V, PMOS −0.638 against −0.67 V). **The drive currents do not:** at 1.2 V on gate and drain the NMOS carries 134 µA/µm where Atlas gives 324, and the PMOS 34 where it gives 55. The slides do not name Atlas's mobility model, and the cause has not been looked into. Subthreshold swing is 83 / 84 mV/dec against 103 / 96, DIBL 4 / 3 mV/V against 10 / 12.
+Threshold voltages agree within 5 % (NMOS 0.552 against 0.567 V, PMOS −0.640 against −0.67 V). **The drive currents do not:** at 1.2 V on gate and drain the NMOS carries 127 µA/µm where Atlas gives 324, and the PMOS 28 where it gives 55. The slides do not name Atlas's mobility model, and the cause is not known. The currents also depend on the mesh under the 3 nm gate dielectric: two runs that differed only in the silicide step's mesh gave 134 and 127 µA/µm (NMOS) and 34 and 28 µA/µm (PMOS). Subthreshold swing is 83 / 84 mV/dec against 103 / 96, DIBL 4 / 3 mV/V against 10 / 12.
 
 ## How to run in Open TCAD Wafer Fab
 

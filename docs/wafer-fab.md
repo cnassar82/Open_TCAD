@@ -178,7 +178,7 @@ A **2.5D device** extrudes a 2D cut of a cell into a 3D device mesh (uniformly, 
 - **Caching:** Moving a width cut re-runs its assembly and tests; its own 2D process re-runs only if it now crosses different masks.
 - **Electrical tests & normalization:** Tests run on the joined 3D mesh one at a time. The Genius file works just like 2D, except the gate contact must sit on poly (`physics poly_depletion=on`). Because the mesh models half the device, the Results table divides currents by `width_um / 2` to report per-µm values.
 
-The shipped `ucbcmos161_3d` example has a 2.5D device, `nmos_2x2_25d`: its channel cut joined with the gate and S/D width cuts. It is off by default; turn it on under **Devices** in the DOE panel.
+The shipped `ucbcmos161_3d` example has a 2.5D device, `nmos_2x2_25d`: its channel cut joined with the gate and S/D width cuts. It is off by default; turn it on under **Devices** in the DOE panel. Its current at high gate voltage is plausible (about three quarters of the 2D transistor's per drawn width), but its threshold is 0.16 V too low, because the mesh is too coarse across the bird's beak: see [Known limitations](troubleshooting.md).
 
 ## Results table
 

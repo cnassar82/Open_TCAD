@@ -191,7 +191,7 @@ etch titanium all
 structure outfile=silicide.str
 #| @step silicide.str device=nmos_l03,pmos_l03 depth=2.5 title="Finished STI CMOS180 transistors with TiSi₂"
 #| ## Results (W/L = 2.5/0.30 µm STI Split)
-#| Rerun on 2026-12-24 with the new process cards and mobility. **The thresholds are too low:** 0.471 V (NMOS) and −0.407 V (PMOS)
+#| Rerun on 2026-12-24 with the new process cards and mobility. **The thresholds are too low:** 0.469 V (NMOS) and −0.407 V (PMOS)
 #| against 0.54 and −0.55 V in Table 6, and the currents are too high. Two reasons are known. This deck still simulates the drawn
 #| 0.30 µm gate without series resistance, while `ucbcmos180`, from the same lot, has a 0.40 µm gate and the series resistance of
 #| `ucbcmos161`. And Table 6 was measured on the LOCOS wafers: UCB published no curves of the STI wafers.

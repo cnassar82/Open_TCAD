@@ -254,8 +254,9 @@ structure outfile=device.str
 #| @step device.str device=nmos,pmos depth=0.6 title="Finished transistors"
 #| ## Results
 #| **Currents are too low.** The thresholds are within 5 % of RIT's Atlas simulation, but at 1.2 V on gate and drain the NMOS
-#| carries 134 µA/µm where Atlas gives 324, and the PMOS 34 where it gives 55. The slides do not name Atlas's mobility model, and
-#| the cause has not been looked into. There are no measured transistors to decide between the two.
+#| carries 127 µA/µm where Atlas gives 324, and the PMOS 28 where it gives 55. The slides do not name Atlas's mobility model, and
+#| the cause is not known. The mesh under the 3 nm gate dielectric adds an uncertainty: two runs that differed only in the
+#| silicide step's mesh gave 134 and 127 µA/µm (NMOS), 34 and 28 µA/µm (PMOS). There are no measured transistors to compare with.
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#vt_nmos unit=V
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos100.json#vt_pmos unit=V

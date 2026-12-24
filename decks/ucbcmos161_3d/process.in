@@ -376,6 +376,7 @@ structure outfile=silicide.str
 #| @trend transfer.VT_lin_V device=nmos_2x2_xy x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161_3d.json#nmos_vt_vs_l_vbs0,nmos_vt_vs_l_vbs1,nmos_vt_vs_l_vbs2,nmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="VT at |VBS| = 0 to 3 V against UCB's transistors (Fig. 18a)"
 #|
 #| ## Known limits
-#| - **2.5D and 3D are experimental** and off by default. The full 3D window takes hours.
+#| - **2.5D and 3D are experimental** and off by default. The full 3D window takes hours. The 2.5D device turns on
+#|   0.16 V early and leaks: its mesh is too coarse across the bird's beak (see `README.md`).
 #| - **Not simulated:** PSG densification (900 °C 10 s, ~1 nm of dopant motion), contacts and metal.
 quit

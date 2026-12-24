@@ -57,7 +57,7 @@
 #| 110 keV (p.54). The old dose leaves twice the boron in the p-well: 1.3e17 cm⁻³, close to the channel
 #| doping of RIT's 2007 SPICE models (NCH = 1.45e17, p.93 of the test-chip slides), against 6.6e16 cm⁻³ with
 #| the new one. The measured John Galt NMOS (0.75 V) is from that older process: with the old implant this
-#| deck's 2 µm NMOS gives 0.79 V (Genius, linear extrapolation), 39 mV above the measurement.
+#| deck's 2 µm NMOS gives 0.80 V (Genius, linear extrapolation), 50 mV above the measurement.
 #|
 #| Boron segregation into the oxides removes about 0.5e12 cm⁻² from the top of the NMOS channel over the
 #| process. Even with segregation switched off the 2014 recipe reached only 0.67 V (tested before the recalibration
@@ -445,9 +445,9 @@ structure outfile=device.str
 #|
 #| | L/W = 2/4 µm | NMOS, this work | NMOS, measured | PMOS, this work | PMOS, measured |
 #| |---|---|---|---|---|
-#| | VT, linear extrapolation | 0.79 V | 0.75 V | −1.58 V | −2.0 V |
+#| | VT, linear extrapolation | 0.80 V | 0.75 V | −1.58 V | −2.0 V |
 #| | gm,max per width at 0.1 V drain | 2.21 mS/mm | 2.17 mS/mm | 1.08 mS/mm | 0.90 mS/mm |
-#| | Drive current, 5 V gate, 4 V drain | 107 µA/µm | 111 µA/µm | 39 µA/µm | 33 µA/µm |
+#| | Drive current, 5 V gate, 4 V drain | 106 µA/µm | 111 µA/µm | 38 µA/µm | 33 µA/µm |
 #| | Subthreshold swing | 97 mV/dec | 120 mV/dec | 85 mV/dec | 99 mV/dec |
 #|
 #| The scattering charge and the series resistance were fitted to this NMOS's linear curve, so its gm and current are
