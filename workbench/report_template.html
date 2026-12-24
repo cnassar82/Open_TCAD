@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:light;--paper:#fff;--bg:#eef2f7;--ink:#172841;--muted:#51637a;--border:#d6e0eb;--blue:#2356a8;--nav:#142338}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 system-ui,sans-serif;overflow-wrap:break-word}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(20px,calc((100vw - 1060px)/2));background:var(--nav);color:white}
 header strong{font-size:1rem;letter-spacing:.02em}
 nav{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
@@ -41,7 +41,11 @@ blockquote{margin-left:0;padding-left:1rem;border-left:3px solid var(--border);c
 .note,.metric{padding:.7rem 1rem;margin:.85rem 0;border-left:3px solid #9eb2c9;background:#eef4fa;break-inside:avoid}
 .note,.inline-error{font-size:.9rem;color:var(--muted)}.metric strong{display:block;font-size:1.25rem;color:var(--blue)}
 table.checks td:nth-child(n+3):nth-child(-n+5){font-variant-numeric:tabular-nums}
-table.checks td:not(:last-child),table.checks th:not(:last-child){white-space:nowrap}
+table.checks td:nth-child(n+2):nth-child(-n+6){white-space:nowrap}
+table.checks td:first-child{min-width:9rem}table.checks td:last-child{min-width:13rem;font-size:.84em;line-height:1.45}
+table.checks td{vertical-align:top}
+table.checks td:first-child,table.checks th{overflow-wrap:normal}
+@media screen and (max-width:860px){table.checks{display:block;overflow-x:auto}}
 tr.agrees td:nth-child(6){color:#1b6e3a;font-weight:600}tr.close td:nth-child(6){color:#946200;font-weight:600}
 tr.differs td:nth-child(6){color:#b3261e;font-weight:600}
 .sources{margin:-.4rem 0 1rem;padding-left:1.2rem;font-size:.85rem;color:var(--muted)}
