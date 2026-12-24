@@ -2,6 +2,8 @@
 
 This tutorial walks through building the **UCB CMOS161** 0.35 µm twin-well LOCOS CMOS process flow for the **$L = 0.4\,\mu\text{m}$ NMOS** device (`NMOS_L04`) completely from scratch inside the **Open TCAD Wafer Fab (`tcad-fab`)** GUI — using the built-in dialogs and wizards throughout, without leaving the GUI to edit files.
 
+The values in the text are those of the shipped deck, `decks/ucbcmos161/process.in`, as recalibrated on 23 December 2026. The pictures are older and may show other numbers in the same dialogs.
+
 ---
 
 ## Step 1: Create a New Mask-Driven Project
@@ -51,7 +53,7 @@ In the **Cells** view, click **+ Add step** and choose **Model or coefficient ca
 
 For the full calibrated UCB CMOS161 setup, the initial cell also uses:
 - **Mask / Grid** wizard (`+ Add step → Mask / Grid`): set `edge.spac=0.05` on `ACTIVE` and `edge.spac=0.02` on `POLY` for fine X-mesh resolution at the LOCOS bird's beak and polysilicon gate edges, `maskgrid spac=0.1`, and the 5-segment Y-grid (`0.0` at `0.01 µm` spacing down to `10.0 µm` at `1.5 µm` spacing).
-- **Model or coefficient cards** wizard: use the optional **Interface** selector (`/oxide`, `/gas`) for segregation/transport cards (such as `boron silicon /oxide seg.0=875 seg.e=0.91`), `act.poly`, and `trap.max` parameters.
+- **Model or coefficient cards** wizard: use the optional **Interface** selector (`/oxide`, `/gas`) for segregation/transport cards (such as `boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0`), the injection of interstitials by oxidation (`interst silicon /oxide theta.0=5.711 theta.E=0.70`), `act.poly`, and `trap.max`. Copy the whole block from the first cell of the shipped deck: its values belong together.
 - Click **Append to cell 1** in any wizard footer to keep setup cards grouped inside Cell 1.
 
 ---
@@ -86,12 +88,14 @@ The **Etch** wizard supports all four etch modes needed by UCB161:
 
 Used for twin wells (P `1e13 @ 150 keV`, B `5e12 @ 60 keV`), field channel-stop (B `2e13 @ 80 keV`), $V_T$ adjust (BF$_2$ `4e12 @ 50 keV`, P `2e12 @ 30 keV`), LDD (dual-rotation `0°`/`180°` As `5e13 @ 30 keV`), and **N+ source/drain** (`phosphorus`, `3e15 cm⁻²`, `40 keV`, `dualpearson`, `7°` tilt, `30°` rotation).
 
+The shipped deck adds the interstitials an implant leaves behind, which drive transient enhanced diffusion: `plus.n=1` on the well, field, threshold and LDD implants, `0.065` on the N+ and `0.05` on the P+ source/drain. The wizard has no field for it: type it at the end of the card in the cell. The LDD cell also starts with the point-defect and boron-cluster cards that go with them.
+
 ![Implant wizard configured for N+ source/drain phosphorus implant](images/ucb161-gui/07-wizard-implant.png)
 
 ### 4.5 Grouping Cards, Adaptive Regrid, and Checkpoints
 
 - **Multi-card cells:** Click **Append to cell N** in any wizard's footer to append cards (e.g. photoresist deposit + mask etch + implant + photoresist strip) directly into an existing logical cell instead of creating a separate cell for each card.
-- **Adaptive regrid (`+ Add step → Adaptive regrid`):** Insert `regrid decades=0.5 hmin=0.005` after the LDD implant to refine the mesh along the shallow junctions.
+- **Adaptive regrid (`+ Add step → Adaptive regrid`):** Insert `regrid decades=0.5 hmin=0.005` after an implant to refine the mesh along a shallow junction. The shipped deck does without it.
 - **Named checkpoints (`+ Add step → Save checkpoint`):** Insert `structure outfile=<name>.str` (e.g. `locos.str`, `gate_oxide.str`, `gate.str`, `silicide.str`) at key stages so `#| @structure` and `#| @check` directives can reference them by name.
 
 ### 4.6 Process Extractions & Report Items (`Extract` and `Report` wizards)
@@ -106,7 +110,7 @@ Add automated measurements and HTML report figures using **+ Add step → Extrac
 
 ![Report item wizard for final active doping figure](images/ucb161-gui/09-wizard-report.png)
 
-Click **Save deck** (`Ctrl+S`). The **Cells** view now displays all 12 process cells alongside the wafer-flow graph on the right:
+Click **Save deck** (`Ctrl+S`). The **Cells** view now displays the process cells (12 in the picture; the shipped deck has 16) alongside the wafer-flow graph on the right:
 
 ![Assembled UCB161 process recipe and wafer flow](images/ucb161-gui/10-recipe-and-flow.png)
 
@@ -122,7 +126,8 @@ Switch to the **Electrical** tab in the Process recipe header:
    - **Fixed oxide charge ($Q_f$):** `1e10`
    - **van Dort quantum correction:** `On`
    - **Poly depletion:** `On`
-   - **Contact resistance:** `198` Ω·µm
+   - **Scattering charge (`nint`):** `2e11` cm⁻²
+   - **Contact resistance:** `718` Ω·µm (Table 8's 198 Ω·µm plus the rest of the series resistance, fitted to the measured curves)
    Click **Set**.
 
 ![Electrical Physics models dialog](images/ucb161-gui/11-electrical-physics.png)
