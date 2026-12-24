@@ -66,7 +66,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Source:** `process_flows/RIT/1991-NPN/RIT_1991_NPN_Process'.pdf` (A. R. La Pietra, M.S. thesis, RIT 1991)
 - **Devices:** `npn`, the 30 µm × 30 µm-emitter transistor as a symmetric half-cell (mirrored through the emitter centre, currents × 60)
 - **Highlights:** Triple-diffused NPN with no buried layer or epitaxy: a 48 h N-well drive, boron-nitride and phosphorus planar solid sources (`diffuse … solid.sol`, `gas.conc=`), and a wet-O2 emitter drive. Compared against the thesis's **measured** sheet resistances, gain, Early voltage and BVCEO, the measured $I_C$–$V_{CE}$ family (Fig. 5.3) and $I_C$, $I_B$–$V_{BE}$, and the author's SUPREM-III profile.
-- **Status:** 2D fit (`Dvmm.0=175`, boron diffusivity 1.7×, `gas.conc=2.2e20`, `TAUN0=TAUP0=1.2e-6` s), refitted on 24 December 2026 after the boron segregation changed: gain 77–88 against the measured 83 ± 17 (fitted), Early voltage −59 V against −73 ± 44 V. **Not matched:** base sheet resistance 313 against 225 Ω/sq, pinch resistor 6.4 against 23.4 kΩ/sq, emitter 5.7 against 7 Ω/sq (see `decks/rit_npn1991/README.md`).
+- **Status:** 2D fit (`Dvmm.0=175`, boron diffusivity 1.7×, `gas.conc=2.2e20`, `TAUN0=TAUP0=1.2e-6` s), refitted on 24 December 2026 after the boron segregation changed: gain 81–92 against the measured 83 ± 17 (fitted), Early voltage −53 V against −73 ± 44 V. **Not matched:** base sheet resistance 313 against 225 Ω/sq, pinch resistor 6.4 against 23.4 kΩ/sq, emitter 5.7 against 7 Ω/sq (see `decks/rit_npn1991/README.md`).
 - **Shipped HTML Report:** [RIT 1991 NPN Report](examples/rit_npn1991.html)
 
 ## 7. RIT 100 nm Advanced CMOS (Retrograde-Well Oxynitride CMOS)
@@ -82,7 +82,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/ucbcmos180/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (`IALM`, `vandort=on`, `poly_depletion=on`)
 - **Source:** L. Petho, A. Pongracz, *0.35 µm CMOS Process on Six-Inch Wafers, Baseline Report VI (CMOS180)*, UCB/EECS-2008-168 (Dec. 2008)
 - **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default — matching Table 6 & Figs. 5–8), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
-- **Highlights:** Twin-well, dual-poly, Ti-silicided LOCOS CMOS flow. Since 23 December 2026 the gate drawn 0.30 µm is simulated 0.40 µm long (inferred from UCB's SEM photos and curves, not reported), with the series resistance and electrical width of CMOS161. Linear current against the measured curves at equal gate drive: NMOS −9 to +10 %, PMOS +9 to +22 %; output curves on average within 10 % from a 2 V gate on. $|V_t|$ is 50 to 60 mV below Table 6. Not a blind test: the curves helped to choose the gate length.
+- **Highlights:** Twin-well, dual-poly, Ti-silicided LOCOS CMOS flow. Since 23 December 2026 the gate drawn 0.30 µm is simulated 0.40 µm long (inferred from UCB's SEM photos and curves, not reported), with the series resistance and electrical width of CMOS161. Linear current against the measured curves at equal gate drive: NMOS −7 to +11 %, PMOS +8 to +22 %; output curves on average within 7 % from a 2 V gate on. $|V_t|$ is 50 to 70 mV below Table 6. Not a blind test: the curves helped to choose the gate length.
 - **Shipped HTML Report:** [UCB CMOS180 LOCOS Report](examples/ucbcmos180.html)
 
 ## 9. UCB CMOS180 STI (Shallow Trench Isolation Split)

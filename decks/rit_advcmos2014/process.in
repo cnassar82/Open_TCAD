@@ -408,7 +408,7 @@ structure outfile=device.str
 #|   December 2026). The silicon surface keeps 5.7e17 cm⁻³ of boron, where RIT's Athena has 4.0e17. By hand, this work's doping
 #|   gives about 1.15 V plus 0.1 V for the quantum correction, and Athena's doping about 0.9 V; the slides do not say
 #|   which charge and statistics gave RIT 0.73 V. The PMOS agrees (−0.72 against −0.74 V).
-#| - **The PMOS does not switch off at 0.40 and 0.35 µm** (`pmos_l040`, `pmos_l035`): 30 and 365 µA/µm flow at VG = 0
+#| - **The PMOS does not switch off at 0.40 and 0.35 µm** (`pmos_l040`, `pmos_l035`): 27 and 310 µA/µm flow at VG = 0
 #|   with the full drain voltage. The boron source and drain are 0.78 µm deep after the anneal and meet below the gate.
 #| - **References are simulations.** RIT's curves are Athena/Atlas results; their models, mesh and
 #|   interface charge are not stated, so agreement within roughly 0.1 V in VT is the best that can be expected.

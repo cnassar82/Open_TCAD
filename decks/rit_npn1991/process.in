@@ -51,14 +51,15 @@
 #| pair diffusivity (`Dvmm.0=175`, 4 times the calibrated set's) and boron's (`Dix.0`, `Dip.0`) 1.7
 #| times the calibrated set's. The base's surface concentration was refitted on
 #| 2026-12-24, after the boron segregation was recalibrated on UCB CMOS161: more boron now goes into the oxide, and the earlier
-#| 7.5e19 cm⁻³ gave a gain of 423 and an Early voltage of −8 V. With 1.6e20 cm⁻³ the gain is 98, with 2.2e20 cm⁻³ 77.
+#| 7.5e19 cm⁻³ gave a gain of 423 and an Early voltage of −8 V. With 1.6e20 cm⁻³ the gain is 98, with 2.2e20 cm⁻³ 76 to 81.
 #| The device's lifetime is set in Genius (TAUN0 = TAUP0 =
 #| 1.2 µs, furnace-processed silicon, against Genius's default 0.1 µs) to the measured base current
 #| of Table 6.2.
 #|
-#| In 2D (run of 24 December 2026): gain 88 at the thesis's base currents and 77 at the Gummel plot's
-#| peak (measured 83 ± 17 in the third run, 130 in the second), Early voltage −59 V (measured −73 ± 44),
-#| Gummel NF 1.01 and NE 1.20 (the thesis's SPICE fit: 1.064 and 1.591). Junctions under the emitter land
+#| In 2D (run of 24 December 2026): gain 92 at the thesis's base currents and 81 at the Gummel plot's
+#| peak (measured 83 ± 17 in the third run, 130 in the second), Early voltage −53 V (measured −73 ± 44;
+#| three runs with slightly different meshes gave a peak gain of 76 to 81 and −53 to −59 V),
+#| Gummel NF 1.01 and NE 1.17 (the thesis's SPICE fit: 1.064 and 1.591). Junctions under the emitter land
 #| at 1.91 and 2.59 µm (the author's SUPREM-III: 1.42 and 2.58). The gain is fitted, so it is no test of
 #| the models. The fit does not reach the sheet resistances: the base contact reads 313 Ω/sq (measured
 #| 225), the emitter 5.7 Ω/sq (measured 7) and the pinch resistor 6.4 kΩ/sq (measured 23.4 kΩ/sq; the
