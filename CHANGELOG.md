@@ -8,6 +8,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
   - `rit_advcmos100`: two process meshes now give the same currents within 3 % (they differed by up to 16 %). The currents rise by 12 to 65 %. They are not converged into the depth: a 0.5 nm first row lowers the NMOS current by another 7 to 9 %.
   - Decks that solve the poly (`poly_depletion=on`): the depletion layer of the poly was not resolved, and the thresholds were 30 to 43 mV too large. UCB CMOS161 and CMOS180 are not refitted; the CMOS161 NMOS now lies about 0.1 V below its measured threshold (0.06 V before). Their currents change by less than 3 %.
 - **2.5D devices (experimental):** the joined mesh has the oxide of the width cut. A skin of 1 to 4 nm of silicon was left right under the gate oxide at the bird's beak, and the field oxide was half as thick as in the cut, because the gate was never lifted. The layers across the width now follow the oxide too. Test: `test_25d_birds_beak`.
+- **Building from source:** the SUPREM-IV build could stop with `ratfor: not found`, depending on the order in which git wrote two files. `ratfor` is not needed.
 - **PDF manual:** GitHub builds it and attaches it to every published release. The build fails if a chapter or a picture is missing or a formula stays raw TeX.
 
 ## [0.4.0] — 2026-12-24

@@ -315,6 +315,10 @@ OBJS	= $(MAINOBJS) $(CHECKOBJS) $(DBASEOBJS) $(DEVICEOBJS) \
 local: $(SUPREM)
 	install -m 755 $(SUPREM) $(BINDIR)
 
+# interface.f is in git and is what gets compiled.  Without this rule make regenerated it whenever
+# git had written interface.r a moment later, and stopped where ratfor is not installed.
+finel/interface.f: ;
+
 $(SUPREM): $(MAINOBJS) $(SLIBS)
 	date
 	$(CC) $(LDFLAGS) $(MAINOBJS) $(SLIBS) $(LIBS) -o $@
