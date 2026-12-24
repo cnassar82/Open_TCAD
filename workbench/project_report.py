@@ -283,7 +283,7 @@ class ProjectReportRenderer(ReportRenderer):
             self.select_device(device)
             path, meta = self.measurement(args[0])
             color = SIM_COLORS[index % len(SIM_COLORS)]
-            styles = ("-", "--", "-.", ":")
+            styles = ("-", "--", "-.", ":", (0, (8, 2, 1, 2, 1, 2)), (0, (12, 3)))
             chosen = [curve for curve in meta.get("curves", [])
                       if ("role" not in opts or curve.get("role", "linear") == opts["role"])
                       and (biases is None or any(abs(abs(float(curve.get("vbs", 0.0))) - bias) < 1e-6

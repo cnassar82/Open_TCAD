@@ -61,7 +61,7 @@ option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=9000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # Calibrated 2026 diffusion/segregation/activation parameters (explicitly stated for reproducibility); OED (theta)
-# and boron segregation as recalibrated on UCB CMOS161 on 2026-12-23. This flow has not been rerun with them.
+# and boron segregation as recalibrated on UCB CMOS161 on 2026-12-23. Rerun with them on 2026-12-24.
 interst silicon /oxide theta.0=5.711 theta.E=0.70
 interst poly /oxide theta.0=5.711 theta.E=0.70
 phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
