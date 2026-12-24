@@ -43,11 +43,14 @@
 #| 3e20 cm⁻³ B). Below 700 °C the dopants do not diffuse; crystalline silicon activates up to `act.thresh`.
 #|
 #| **Device (Genius).** Molybdenum gate (work function 4.6 eV), IALM mobility, van Dort quantum
-#| correction, Boltzmann statistics, and interface traps Dit = 1e12 cm⁻² eV⁻¹ (uniform over the gap) on
-#| every silicon/oxide interface: the one fitted value, from the PFET's subthreshold slope at
-#| VD = −0.1 V (`genius/*.inp`, `physics dit=`). The body pad is off the cut (a 2 µm neck under the gate's
-#| end cap): in the 2D section the body floats over the glass. Genius solves 1 µm of width; the plots
-#| scale this to the 24 µm device.
+#| correction and Boltzmann statistics. Two values are fitted, both on the measured PFET at VD = −0.1 V: interface
+#| traps Dit = 1e12 cm⁻² eV⁻¹ (uniform over the gap) on every silicon/oxide interface, from the subthreshold
+#| slope, and an interface charge that scatters the carriers, `nint` = 2e12 cm⁻², from the current. For a
+#| deposited oxide that saw no more than 600 °C it is higher than in the thermal oxides of the CMOS examples
+#| (2e11 to 8e11). Interface and roughness scattering act in full on the PFET's accumulation layer (`ACC.COUL` and
+#| `ACC.SR` in `genius/*.inp`). The NFET uses the same values without data to check them. The body pad is off
+#| the cut (a 2 µm neck under the gate's end cap): in the 2D section the body floats over the glass. Genius
+#| solves 1 µm of width; the plots scale this to the 24 µm device.
 #| @models
 option quiet
 method fermi max.points=12000
@@ -157,13 +160,12 @@ structure outfile=device.str
 #| @profile anneal.str 30 -0.1 30 0.25 start=silicon field=BoronActive device=pfet_l12 title="PFET source: active boron after the 600 °C anneal"
 #|
 #| ## Electrical, W/L = 24/12 µm
-#| **The electrical results in the shipped report are out of date.** They, and the fit of the trap density, were computed
-#| before `regrid device` put fine silicon rows under metal gates (24 December 2026), which this molybdenum gate needs.
-#| The example has not been rerun on the fixed mesh, so expect different currents.
-#|
-#| Only the PFET has measured curves. In the run of 24 December 2026 its saturation current is 22–27 % too high at VG = −3 to −5 V and
-#| its linear current 9–13 % too high from VG = −2 V on. In the subthreshold region (VG = −1 V) it carries half the measured
-#| current, which is a shift of 70 to 100 mV. No series resistance is set and the mobility's scattering charge is the default.
+#| Only the PFET has measured curves, and only its transfer curve at VD = −0.1 V was used for the fit.
+#| **What does not fit:** the device turns on 75 to 100 mV too late, so at VG = −1 V it carries about half the measured current.
+#| The fitted curve is 9 % too high to 2 % too low from VG = −2 V on. The curves that were not fitted are too high:
+#| the transfer curve at VD = −5 V by 6 to 15 % from VG = −2 V on, the output curves by 18, 19, 12 and 7 % on average at VG = −2, −3, −4 and −5 V.
+#| At VG = −1 V the two measurements disagree with each other: at VD = −5 V the output curve has 0.6 nA, the transfer curve
+#| 20 nA. No series resistance is set.
 #| @curve transfer device=pfet_l12 scale=log abs=y width=24 ref=reference/rit_siog_tft.json#pacc_idvg_measured_vd0.1,pacc_idvg_measured_vd5 title="PFET (PACC) ID–VG at VD = −0.1 and −5 V vs measured (Fig. 4.13)"
 #| @curve output device=pfet_l12 scale=linear width=24 ref=reference/rit_siog_tft.json#pacc_idvd_measured_vg1,pacc_idvd_measured_vg2,pacc_idvd_measured_vg3,pacc_idvd_measured_vg4,pacc_idvd_measured_vg5 title="PFET (PACC) ID–VD vs measured (Fig. 4.14)"
 #| @value transfer.measurement.json result.SS_mV_dec device=pfet_l12 title="PFET subthreshold swing" unit=mV/dec
@@ -180,8 +182,8 @@ structure outfile=device.str
 #|   amorphization doses (`tools/srim_tables.py`), not fitted to amorphous-layer depths of this process.
 #|   The regrowth velocity is the intrinsic one: dopants (faster) and fluorine (slower) are not modeled,
 #|   nor are end-of-range defects or dopant segregation at the moving interface.
-#| - **Interfaces.** One trap density for the gate oxide and the glass interface, fitted at one device
-#|   and one drain bias; no fixed charge, though the dissertation notes non-negligible fixed charge at the
+#| - **Interfaces.** One trap density and one scattering charge for the gate oxide and the glass interface, fitted at
+#|   one device and one drain bias; no fixed charge, though the dissertation notes non-negligible fixed charge at the
 #|   silicon–glass interface (Ch. 4).
 #| - **Gate.** The Mo work function (4.6 eV) is a typical sputtered-Mo value, not fitted.
 #| - **Glass.** Modeled as 10 µm of oxide with a zero-field bottom; its alkali and the bonding interface

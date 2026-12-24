@@ -9,7 +9,7 @@ v0.45 makes v0.4's results more dependable and fixes the bugs that show up in da
 3. Finish the packaging: the Mac launcher and the manual PDF.
 4. Fix small bugs found while using the software, until it is ready to release.
 
-**The calibration does not change.** No fitted or calibrated value is touched: model files in `suprem4/data/models`, segregation, `nint=`, `contact_res`, electrical widths, the silicon-on-glass trap density, the NPN's base concentration. The CMOS161 and CMOS180 mismatches of v0.4 stay as documented.
+**The calibration does not change.** No fitted or calibrated value is touched: model files in `suprem4/data/models`, segregation, `nint=`, `contact_res`, electrical widths, the NPN's base concentration. Exception: the silicon-on-glass example (part 1). The CMOS161 and CMOS180 mismatches of v0.4 stay as documented.
 
 ## 1. Metal-gate examples
 
@@ -18,12 +18,12 @@ Until 24 December the device mesh had no fine silicon rows under aluminum and mo
 | Example | What is known | To do |
 |---|---|---|
 | `rit_pmos150` | Transfer curve at −0.1 V drain: error against RIT's measurement 31 % → 5 % rms, nothing refitted. VT still 0.09 V too negative. | Rerun, compare the output curves, renew the report |
-| `rit_siog_tft` | Not rerun. Its trap density (1e12 cm⁻² eV⁻¹) was fitted on the coarse mesh. | Rerun, compare with the measured PFET, renew the report |
+| `rit_siog_tft` | On the fixed mesh the PFET current is 45 % too high. The trap density fits again at 1e12 cm⁻² eV⁻¹. The current error came from the reduced interface scattering in accumulation layers, which had been set on the coarse mesh. | Full scattering and `nint=2e12` in this example only; rerun, renew the report |
 | `rit_advcmos2014` | Its gate edges may have moved slightly. | Compare the device meshes; rerun only if they differ |
 
 **Done when** both reports come from the fixed mesh and the "out of date" notes are gone.
 
-The trap density stays at 1e12 even if the silicon-on-glass curves then fit worse. The report will say how far off they are and that the fit belongs to the old mesh.
+**Exception to "no refits" (24 December):** the silicon-on-glass traps and interface charge are fitted again, on the VD = −0.1 V curve only. The defaults of the mobility model and the other decks stay.
 
 ## 2. Results that depend on the mesh
 
@@ -81,7 +81,7 @@ Known at the start:
 
 ## Not in v0.45
 
-- Any new fit: the CMOS161 NMOS current at low gate voltage, the CMOS180 thresholds, the NPN base resistances, the silicon-on-glass traps.
+- Any new fit: the CMOS161 NMOS current at low gate voltage, the CMOS180 thresholds, the NPN base resistances.
 - The low currents of the 100 nm CMOS and of the 5 nm FinFET example.
 - New examples and new physics models.
 
