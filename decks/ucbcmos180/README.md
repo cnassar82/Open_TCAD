@@ -4,7 +4,7 @@ Single mask-driven process deck for UC Berkeley Microlab's fourth 6-inch 0.35 µ
 
 - **Devices in `layout/devices.json`:** `nmos_l03` and `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, enabled by default to match Table 6 and Figs. 5–8), plus optional long-channel `nmos_l1` and `pmos_l1` ($L = 1.0\,\mu\text{m}$, off by default to keep run times short).
 - **Gate length:** drawn 0.30 µm, simulated 0.40 µm (`grow=0.05` on the POLY mask). UCB does not report the real length; SEM photos of the run, the drain shift and the body effect point to it. The 1 µm devices become 1.1 µm.
-- **Against the measured curves (2026-12-23):** linear current at equal gate drive NMOS −7 to +11 %, PMOS +9 to +22 %; ID–VD on average +2, −4 and −7 % (NMOS) and +7, +4 and +2 % (PMOS) at 2, 3 and 4 V gate, +19 and +28 % at 1 V. Not a blind test: these curves helped to choose the gate length. See `suprem4/doc/ucb161_calibration_findings_20261223.md`, sections 5 and 14.
+- **Against the measured curves (2026-12-24):** linear current at equal gate drive NMOS −9 to +10 %, PMOS +9 to +22 %; ID–VD on average 0, −6 and −10 % (NMOS) and +7, +4 and +2 % (PMOS) at 2, 3 and 4 V gate, +16 and +28 % at 1 V. Not a blind test: these curves helped to choose the gate length. See `suprem4/doc/ucb161_calibration_findings_20261223.md`, sections 5 and 14.
 - **Models:** The SUPREM-IV model set of `ucbcmos161`, recalibrated 2026-12-23 with OED and TED on (`oxide stress.dep=false` for viscous LOCOS stability) and Genius `IALM` mobility (`vandort=on`, `poly_depletion=on`, `qf=1e10`, series resistance and electrical width of `ucbcmos161` with Table 6's contacts: `contact_res` 540 / 546 Ω·µm, 2.29 / 2.07 µm).
 - **Companion STI split:** `decks/ucbcmos180_sti/`
 
