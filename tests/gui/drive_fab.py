@@ -83,7 +83,7 @@ def main():
             on = [b.inner_text().strip().split(" (")[0] for b in chips.locator("label").all() if b.locator("input").is_checked()]
             if sorted(on) != sorted(want):
                 problems.append(f"devices switched on: {on}, wanted {want}")
-        workers = panel.locator("input[title^='How many SUPREM-IV runs']")
+        workers = panel.locator(".row").filter(has=page.get_by_text("Workers", exact=True)).locator("input")
         workers.fill(str(a.workers))
         workers.press("Tab")
         page.wait_for_timeout(1000)
