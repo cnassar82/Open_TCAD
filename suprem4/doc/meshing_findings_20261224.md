@@ -75,6 +75,12 @@ Largest difference in linear threshold between runs that differ only in the late
 - Open, engine: layers that are only thin across the oxide, not along it, would need a few hundred points instead of 17,000 and make no slivers.
   This changes the mesh of every MOS deck, so it needs the barrier test (`run_thin_film_barrier.py`) and a rerun of the examples.
 
+- The simple change (`keep.grid` after the gate oxide, `max.points=25000`) is not robust either: with 0.5 µm lateral grid spacing the
+  1 µm PMOS stopped at the first long diffusion after the gate oxide ("diffusion retry budget exhausted"). The layering had taken it to
+  27,579 points, just above the 27,500 limit, and the rebuild left silicon triangles with angles down to 3 degrees (12,000 of 46,000 below
+  20 degrees). The other eleven wafers of that test ran. A limit close to the size after the layering is a trap: either stay well below it
+  (many rebuilds, as today) or well above it.
+
 ## 5. Checks worth describing in the manual
 
 - Run the deck a second time with `maskgrid spac` changed by 6 %. If the threshold moves by more than about 20 mV, the mesh decides the result.
