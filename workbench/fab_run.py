@@ -1151,16 +1151,26 @@ class FabRunner:
             run.message = "Every wafer asked for has already been run (cached)."
         return run, tree
 
-    def clear(self, deck: Path) -> Path:
-        """Delete the wafer-fab results of the deck's project; refused while any of its decks runs."""
-        root = fab_root(Path(deck).resolve())
+    def when_idle(self, root: Path, action):
+        """action(), while no deck that keeps its results in `root` runs or can start."""
         with self.lock:
             busy = [run.deck.name for run in self.runs.values() if run.active and fab_root(run.deck) == root]
             busy += [Path(deck).name for deck in self.starting if fab_root(Path(deck)) == root]
             if busy:
                 raise ValueError(f"Wafers of {', '.join(busy)} are running in this project. Stop them first.")
-            clear_runs(root)
+            return action()
+
+    def clear(self, deck: Path) -> Path:
+        """Delete the wafer-fab results of the deck's project; refused while any of its decks runs."""
+        root = fab_root(Path(deck).resolve())
+        self.when_idle(root, lambda: clear_runs(root))
         return root
+
+    def forget(self, project: Path) -> None:
+        """Drop the finished runs of a project that was deleted (the running-decks list shows them)."""
+        with self.lock:
+            for deck in [d for d, run in self.runs.items() if not run.active and Path(d).parent == project]:
+                del self.runs[deck]
 
     def stop(self, deck: Path) -> bool:
         run = self.get(deck)

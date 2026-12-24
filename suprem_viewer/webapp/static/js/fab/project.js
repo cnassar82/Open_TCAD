@@ -92,6 +92,83 @@ export async function openExamples({ onOpen }) {
   m.foot.append(h("button", { onclick: () => m.close() }, "Close"));
 }
 
+// ---- Clean up: delete stale results, all results, or a whole project
+
+const size = (bytes) => (bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : bytes < 1073741824 ? `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`
+  : `${(bytes / 1073741824).toFixed(1)} GB`);
+const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+/** The projects of the projects folder with what they take on disk. onCleaned(folder) and onDeleted(folder)
+ *  tell the page that a project's results, or the project, are gone. `path`: the deck the page shows. */
+export async function openCleanup({ path, onCleaned, onDeleted }) {
+  const m = modal("Clean up", "pj-clean");
+  const list = h("div", { class: "ex-list" }, h("p", { class: "muted pad" }, "Reading your projects…"));
+  m.body.append(h("p", { class: "muted pj-intro" }, "Stale runs are results that no longer match the deck, its settings or the programs. What you delete here is gone for good."), list);
+  m.foot.append(h("button", { onclick: () => m.close() }, "Close"));
+  let decks;
+  try { decks = (await api.get("fab/decks")).decks; } catch (e) { list.replaceChildren(h("p", { class: "pad" }, `Your projects cannot be listed: ${e.message}`)); return; }
+  const folder = (p) => p.replace(/[\\/][^\\/]*$/, "");
+  const projects = new Map(decks.map((d) => [folder(d.path), { name: basename(folder(d.path)), deck: d.path }]));
+  const shown = path ? folder(path) : null;
+  if (shown && !projects.has(shown)) projects.set(shown, { name: basename(shown), deck: path, elsewhere: true });
+  const order = [...projects.keys()].sort((a, b) => (b === shown) - (a === shown));      // the open one first
+
+  const act = async (row, work, done) => {
+    row.querySelectorAll("button, input").forEach((b) => { b.disabled = true; });
+    try { done(await work()); } catch (e) { toast(e.message, "error", 9000); }
+    if (row.isConnected) await fill(row);
+  };
+
+  async function fill(row) {
+    const dir = row.dataset.folder, p = projects.get(dir);
+    const head = (...text) => h("div", { class: "ex-text" }, h("b", {}, p.name, dir === shown ? h("span", { class: "muted" }, " (open)") : null),
+      ...text.map((t) => h("span", { class: "muted small" }, t)));
+    const all = (nodes, bytes) => h("button", { disabled: !nodes, title: "Delete every result: all wafers run from the start next time. Decks, designs and layouts are kept.",
+      onclick: () => confirm(`Delete all ${count(nodes, "result")} of ${p.name} (${size(bytes)})?\n\nEvery wafer will run from the start next time. Decks, designs and layouts are kept.`)
+        && act(row, () => api.post("fab/runs-clear", { path: p.deck }), () => { toast(`Deleted all results of ${p.name}`); onCleaned(dir); }) }, "Delete all runs");
+    let u;
+    try {
+      u = p.elsewhere ? await api.post("fab/runs-size", { path: p.deck }) : await api.post("fab/project-usage", { project: p.name });
+    } catch (e) { row.replaceChildren(head(e.message)); return; }
+    if (p.elsewhere) {
+      row.replaceChildren(head(`${size(u.bytes)}, ${count(u.nodes, "result")} · outside your projects folder: delete the project with your file manager`),
+        h("div", { class: "ex-btns" }, all(u.nodes, u.bytes)));
+      return;
+    }
+    const left = u.stale_paths || 0;       // stale nodes, and run folders no node needs any more
+    const what = u.stale ? count(u.stale, "stale result") : "leftovers of stopped or repeated runs";
+    const remove = h("button", { class: "danger", title: "Delete the project with its decks, layouts and results", onclick: () => ask() }, "Delete project…");
+    const ask = () => {
+      const input = h("input", { type: "text", placeholder: p.name, spellcheck: "false", "aria-label": "Name of the project" });
+      const go = h("button", { class: "danger", disabled: true, onclick: () => act(row,
+        () => api.post("fab/project-delete", { project: p.name, confirm: input.value.trim() }),
+        (r) => { toast(`Deleted ${r.project} (${size(r.bytes)})`); row.remove(); onDeleted(dir); }) }, "Delete for good");
+      input.addEventListener("input", () => { go.disabled = input.value.trim() !== p.name; });
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !go.disabled) go.click(); });
+      row.replaceChildren(h("div", { class: "pj-warn", role: "alert" },
+        h("b", {}, `⚠ Delete the project ${p.name} for good?`),
+        h("span", {}, `This deletes the folder ${dir} with everything in it: ${count(u.files, "file")} (decks, layouts, notes, anything else you put there) `
+          + `and ${u.nodes ? `all ${count(u.nodes, "result")}` : "its results"}, ${size(u.bytes)} in total.`),
+        h("span", {}, h("b", {}, "This cannot be undone."), dir === shown ? " It is the project you have open; unsaved changes are lost too." : ""),
+        h("div", { class: "ex-btns" }, h("label", {}, `Type ${p.name} to confirm:`), input, go, h("button", { onclick: () => fill(row) }, "Cancel"))));
+      input.focus();
+    };
+    row.replaceChildren(
+      head(`${size(u.bytes)}, of which run results ${size(u.runs_bytes)} · ${count(u.nodes, "result")}`
+        + (u.stale === null ? "" : left ? ` · ${what}: ${size(u.stale_bytes)}` : u.nodes ? ", none stale" : ""), u.stale === null ? u.why : null),
+      h("div", { class: "ex-btns" },
+        h("button", { disabled: !left, title: "Delete results that no longer match the deck, its settings or the programs. Results of wafers that are only switched off stay.",
+          onclick: () => confirm(`Delete ${what} of ${p.name} (${size(u.stale_bytes)})?\n\n`
+            + (u.stale === u.nodes && u.nodes ? "These are all its results: the deck, its settings or the programs changed since they ran." : "They no longer match the deck, its settings or the programs. The other results stay."))
+            && act(row, () => api.post("fab/runs-clean", { project: p.name }), (r) => { toast(`Deleted ${size(r.bytes)} of stale runs of ${p.name}`); onCleaned(dir); }) }, "Delete stale runs"),
+        all(u.nodes, u.runs_bytes), remove));
+  }
+
+  const rows = order.map((dir) => h("div", { class: "ex-row", "data-folder": dir }, h("div", { class: "ex-text" }, h("b", {}, projects.get(dir).name), h("span", { class: "muted small" }, "Reading…"))));
+  list.replaceChildren(...(rows.length ? rows : [h("p", { class: "muted pad" }, "There are no projects yet.")]));
+  for (const row of rows) if (row.isConnected) await fill(row);     // one after another: a big project takes a moment
+}
+
 // ---- Devices: a GDS cell and a straight cut per device (layout/devices.json)
 
 const MASK_COLOURS = ["#38bdf8", "#f59e0b", "#a78bfa", "#4ade80", "#f87171", "#2dd4bf", "#f472b6", "#a3e635", "#fb923c", "#94a3b8"];

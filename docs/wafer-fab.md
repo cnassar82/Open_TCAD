@@ -102,7 +102,13 @@ Drag or Shift+wheel to pan the wafer flow. Ctrl+wheel or the − / + buttons zoo
 
 **Changed since it ran.** A node that finished before an edit of its cell or a cell above it (or a change of its input files, the SUPREM-IV options or the build) is drawn with an amber ring and a dashed outline, and the status line counts it ("2 changed since they ran"). Its node panel says so, and **Show the result from before the change** opens the structure it had. Run wafers, or Run to this node, runs it with the deck as it is now; the earlier result stays in the cache, so undoing the edit brings it back without a run. Wafers of a new split (another factor level) are new, not changed. Unsaved edits of the deck flag the nodes they would run again.
 
-**Clear runs…** deletes the project's `runs/fab/` folder (every node, segment and log) after asking, with its size. Decks, designs and layouts are kept, and every wafer runs from the start next time. It is refused while wafers of the project run.
+**Clean up…** (in the bar at the top) lists the projects of your projects folder with the space they take, and deletes what you no longer need:
+
+- **Delete stale runs** deletes the results that no longer match: the deck, its layout or Genius files, the SUPREM-IV options or the programs changed since they ran, or their deck is gone. It also removes what stopped or repeated runs left behind. Results of devices and factor levels that are only switched off stay. After an update of Open TCAD all earlier results can be stale; the question before deleting says so. The decks count as they are saved, and undoing an edit no longer brings a deleted result back without a run.
+- **Delete all runs** deletes every result of the project (its `runs/fab/` folder). Decks, designs and layouts are kept, and every wafer runs from the start next time.
+- **Delete project…** deletes the project's folder with everything in it. A warning shows the folder, how many files it holds and its size, and you have to type the project's name. This cannot be undone. An example you deleted can be copied again from **Examples…**, without your changes.
+
+None of them works while wafers of the project run; stop them first. If a deck has an error, stale results cannot be told from good ones, and **Delete stale runs** is switched off.
 
 **Status & multiprocessor execution.** Node dots are grey (pending), amber (queued), blue (running), green (finished), red (failed) or an amber ring (changed since it ran). **Wafer Fab** runs independent process segments and electrical tests in **parallel across multiple CPU cores**:
 

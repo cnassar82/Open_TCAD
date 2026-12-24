@@ -1966,6 +1966,132 @@ def test_inputs_in_the_key():
         assert len(keys) == 5
 
 
+def test_cleaning_up_runs_and_projects():
+    """Stale results are the ones no deck of the project would use any more: a wafer that is only switched
+    off keeps its results, and nothing is deleted when the deck cannot be read. A project is deleted by its
+    name only, whole, and nothing outside it."""
+    import fab_cleanup
+    import fab_run
+    import fabapi
+    import tcad_paths
+
+    def refused(route, body, *words):
+        try:
+            route({}, body)
+        except (ValueError, OSError) as error:
+            assert all(w in str(error) for w in words), error
+            return
+        raise AssertionError(f"not refused: {body}")
+
+    saved = {name: os.environ.get(name) for name in ("TCAD_PROJECTS", "TCAD_SUPREM4", "TCAD_RUNS")}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        projects, engine, outside = tmp / "projects", tmp / "suprem4", tmp / "outside"
+        engine.write_text("engine")
+        (outside / "keep").mkdir(parents=True)
+        (outside / "keep" / "data.csv").write_text("1,2")
+        os.environ.update(TCAD_PROJECTS=str(projects), TCAD_SUPREM4=str(engine))
+        os.environ.pop("TCAD_RUNS", None)
+        try:
+            api = fabapi.FabAPI()
+            project = projects / "one"
+            project.mkdir(parents=True)
+            deck = project / "process.in"
+            deck.write_text(DECK)
+            root = fab_run.fab_root(deck)
+
+            def simulate(design, text=DECK):
+                """Records of finished nodes, as a run leaves them: one run folder per wafer."""
+                deck.write_text(text)
+                made = fab_doe.build_tree(deck, text, design)
+                assert not made["problems"], made["problems"]
+                for wafer in made["wafers"]:
+                    folder = root / "segments" / ("run-" + wafer["keys"][-1])
+                    (folder / "case-001").mkdir(parents=True, exist_ok=True)
+                    (folder / "case-001" / "run.log").write_text("log " * 100)
+                    for node in made["nodes"]:
+                        if wafer["number"] in node["wafers"] and not fab_run.node_dir(root, node["key"]).exists():
+                            structure = folder / "case-001" / f"row{node['row']}.str"
+                            structure.write_text("structure " * 200)
+                            fab_run.write_node(root, node["key"], {
+                                "status": "ok", "row": node["row"], "cell": node["cell"], "choice": wafer["choice"],
+                                "deck": str(deck), "segment": str(folder), "case": "case-001"}, structure)
+                return {n["key"] for n in made["nodes"]}
+
+            def kept():
+                return {json.loads(p.read_text())["key"] for p in (root / "nodes").glob("*/node.json")}
+
+            use = lambda: api.h_fab_project_usage({}, {"project": "one"})     # noqa: E731
+            clean = lambda: api.h_fab_runs_clean({}, {"project": "one"})      # noqa: E731
+            assert use()["stale"] == 0 and clean() == {"stale": 0, "bytes": 0}         # never run
+
+            # two doses run, then the design keeps one: the other wafer's results still fit the deck
+            first = simulate(fab_doe.Design(factors={"dose": ["1e13", "2e13"]}))
+            fab_doe.save_design(deck, fab_doe.Design(factors={"dose": ["1e13"]}))
+            assert use()["stale"] == 0 and use()["nodes"] == len(first)
+            assert clean()["stale"] == 0 and kept() == first
+
+            # an edited step: it and the steps below are stale, the ones above are not, nor their run folders
+            edited = DECK.replace("temp=950", "temp=975")
+            now = simulate(fab_doe.Design(factors={"dose": ["1e13", "2e13"]}), edited)
+            assert kept() == first | now and 0 < len(first - now) < len(first)
+            before = use()
+            assert before["stale"] == len(first - now) and before["bytes"] > before["stale_bytes"] > 0
+            deck.write_text(edited.replace("{{dose=1e13}}", "{{dose=1e13}} {{dose=3e13}}"))     # unreadable: hands off
+            assert use()["stale"] is None and "cannot be told" in use()["why"]
+            refused(api.h_fab_runs_clean, {"project": "one"}, "cannot be told")
+            engine.rename(tmp / "gone")
+            deck.write_text(edited)
+            refused(api.h_fab_runs_clean, {"project": "one"}, "SUPREM-IV was not found")
+            (tmp / "gone").rename(engine)
+            assert kept() == first | now
+
+            orphan = root / "segments" / "run-stopped"           # a run that finished no node
+            orphan.mkdir()
+            (orphan / "run.log").write_text("x" * 5000)
+            size = fab_cleanup.disk_use([root])
+            api._runner().starting.add(str(deck))                # wafers run: nothing is touched
+            refused(api.h_fab_runs_clean, {"project": "one"}, "Stop them first")
+            api._runner().starting.clear()
+            assert kept() == first | now and orphan.is_dir() and fab_cleanup.disk_use([root]) == size
+            done = clean()
+            assert done["stale"] == len(first - now) and kept() == now and not orphan.exists()
+            assert size - fab_cleanup.disk_use([root]) == done["bytes"]       # what it said it would free
+            assert all(Path(json.loads(p.read_text())["segment"]).is_dir() for p in (root / "nodes").glob("*/node.json"))
+            assert use()["stale"] == 0 and not list(root.glob(fab_cleanup.HIDDEN + "*"))
+
+            deck.rename(project / "renamed.in")                  # the results' deck is gone
+            assert use()["stale"] == len(now)
+            (project / "renamed.in").rename(deck)
+
+            # deleting projects
+            other = projects / "two"
+            shutil.copytree(project, other)
+            (project / "link").symlink_to(outside / "keep")      # its target is not the project's
+            (projects / "linked").symlink_to(outside)
+            (outside / "process.in").write_text(DECK)
+            (projects / "notes").mkdir()                         # no deck: not a project
+            for name in ("", ".", "..", "../outside", str(project), "missing", "notes", "linked", None):
+                refused(api.h_fab_project_delete, {"project": name, "confirm": name})
+            refused(api.h_fab_project_delete, {"project": "one"}, "Type the name")
+            refused(api.h_fab_project_delete, {"project": "one", "confirm": "two"}, "Type the name")
+            runner = api._runner()
+            runner.starting.add(str(deck))
+            refused(api.h_fab_project_delete, {"project": "one", "confirm": "one"}, "Stop them first")
+            runner.starting.clear()
+            assert deck.is_file()
+            assert api.h_fab_project_delete({}, {"project": "one", "confirm": "one"})["bytes"] > 0
+            assert not project.exists() and (outside / "keep" / "data.csv").is_file()
+            assert sorted(p.name for p in projects.iterdir()) == ["linked", "notes", "two"]
+            assert (other / "process.in").is_file() and tcad_paths.projects_dir() == projects
+
+            os.environ["TCAD_RUNS"] = str(tmp / "shared")        # one run folder for all projects
+            refused(api.h_fab_runs_clean, {"project": "two"}, "share one folder")
+        finally:
+            for name, value in saved.items():
+                os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
+
+
 def main():
     tests = [(name, fn) for name, fn in globals().items() if name.startswith("test_") and callable(fn)]
     for name, fn in tests:

@@ -10,7 +10,7 @@ import { TreeView } from "./tree.js";
 import { SERIES_COLOURS as SERIES } from "../chart.js";
 import { openWizard } from "./wizard.js";
 import { openVariant } from "./variant.js";
-import { openNewProject, openDevices, openExamples } from "./project.js";
+import { openNewProject, openDevices, openExamples, openCleanup } from "./project.js";
 import { watchAllRuns } from "./runs.js";
 import { openSettings } from "./settings.js";
 import { showElectrical, electricalDirty } from "./electrical.js";
@@ -1018,20 +1018,22 @@ async function openReport() {
   }
 }
 $("build-report").addEventListener("click", openReport);
-$("clear-runs").addEventListener("click", async () => {
-  if (!state.path) return;
-  try {
-    const s = await api.post("fab/runs-size", { path: state.path });
-    if (!s.exists) { toast("This project has no wafer-fab results to clear."); return; }
-    const mb = (s.bytes / 1048576).toFixed(s.bytes < 10485760 ? 1 : 0);
-    if (!confirm(`Delete every wafer-fab result of this project: ${s.nodes} node${s.nodes === 1 ? "" : "s"} and their run folders, ${mb} MB?\n\n${s.folder}\n\n`
-      + "Every wafer will run from the start next time. Decks, designs and layouts are kept.")) return;
-    await api.post("fab/runs-clear", { path: state.path });
-    state.nodeInfo = null;
-    toast(`Cleared ${mb} MB of wafer-fab results`);
-    preview();
-  } catch (e) { toast(e.message, "error", 8000); }
-});
+let leaving = false;                // the open project was deleted: nothing left to save
+$("clean-up").addEventListener("click", () => openCleanup({
+  path: state.path,
+  onCleaned: (folder) => {
+    if (state.path && state.path.startsWith(folder)) { state.nodeInfo = null; preview(); }
+  },
+  onDeleted: (folder) => {
+    if (!state.path || !state.path.startsWith(folder + state.path[folder.length])) { loadDecks(); return; }
+    leaving = true;
+    localStorage.removeItem("fab.deck");
+    const u = new URL(location.href);
+    u.searchParams.delete("deck");
+    history.replaceState(null, "", u.pathname + u.search + u.hash);
+    location.reload();
+  },
+}));
 $("stop-run").addEventListener("click", async () => {
   try { await api.post("fab/stop", { path: state.path }); toast("Stopping…"); } catch (e) { toast(e.message, "error"); }
 });
@@ -1238,7 +1240,7 @@ function renderInspector() {
   if (log) log.scrollTop = logTop ?? log.scrollHeight;
 }
 
-window.addEventListener("beforeunload", (e) => { if (unsavedWork().length) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if (!leaving && unsavedWork().length) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---- start
 renderInspector();

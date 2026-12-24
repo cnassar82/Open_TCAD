@@ -709,7 +709,7 @@ class FabAPI:
         return {"run": run.summary(), "statuses": run.statuses() if run.active else {}}
 
     def h_fab_runs_size(self, q, b):
-        """What Clear runs would delete: the project's wafer-fab run folder, its nodes and size."""
+        """What "Delete all runs" would delete: the project's wafer-fab run folder, its nodes and size."""
         deck = _deck(b.get("path") or q.get("path"))
         root = _fab_run().fab_root(deck)
         size = nodes = 0
@@ -731,6 +731,46 @@ class FabAPI:
         deck = _deck(b.get("path"))
         root = self._runner().clear(deck)
         return {"ok": True, "folder": str(root)}
+
+    # ---- cleaning up: stale results, whole projects (fab_cleanup)
+
+    def _cleanup(self, b):
+        """(fab_cleanup, the named project's folder, where its results are)"""
+        _modules()
+        import fab_cleanup   # noqa: E402
+        folder = fab_cleanup.project_folder(b.get("project"))
+        return fab_cleanup, folder, _fab_run().fab_root(folder.resolve() / "process.in")
+
+    def h_fab_project_usage(self, q, b):
+        """What a project of the projects folder holds, and how much of it is stale."""
+        cleanup, folder, _ = self._cleanup(b)
+        out = {"project": folder.name, "folder": str(folder), **cleanup.usage(folder)}
+        try:
+            found = cleanup.stale(folder)
+            out.update(stale=found["stale"], stale_bytes=found["bytes"], stale_paths=len(found["paths"]))
+        except (OSError, ValueError, KeyError) as error:
+            out.update(stale=None, why=str(error))
+        return out
+
+    def h_fab_runs_clean(self, q, b):
+        """Delete a project's stale results; refused while one of its decks runs."""
+        cleanup, folder, root = self._cleanup(b)
+        found = cleanup.stale(folder)
+        if found["paths"]:
+            cleanup.remove(self._runner().when_idle(root, lambda: cleanup.set_aside(found["paths"], found["root"])))
+        return {"stale": found["stale"], "bytes": found["bytes"]}
+
+    def h_fab_project_delete(self, q, b):
+        """Delete a project of the projects folder with its decks, layouts and results. "confirm" must
+        repeat its name; refused while one of its decks runs."""
+        cleanup, folder, root = self._cleanup(b)
+        if b.get("confirm") != folder.name:
+            raise ValueError("Type the name of the project to delete it.")
+        size = cleanup.disk_use([folder])
+        aside = self._runner().when_idle(root, lambda: cleanup.set_aside([folder], folder.parent))
+        self._runner().forget(folder.resolve())
+        cleanup.remove(aside)
+        return {"project": folder.name, "bytes": size}
 
     def h_fab_runs(self, q, b):
         """Every deck's wafer run of this server (running or finished), and the shared limit of

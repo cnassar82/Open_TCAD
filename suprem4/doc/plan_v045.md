@@ -76,7 +76,7 @@ Known at the start:
 | 3 | `run_thin_film_barrier.py`: its control case fails. Not part of the GitHub check | Open, not investigated |
 | 4 | Curves opened from the file list are named by a counter, not by their gate or drain voltage | Fixed on 24 December |
 | 5 | All Genius tests of a wafer start at once, whatever Workers says | Fixed on 24 December |
-| 6 | Projects and stale runs cannot be deleted in the page | In work |
+| 6 | Projects and stale runs cannot be deleted in the page | Fixed on 24 December |
 
 ## Not in v0.45
 
