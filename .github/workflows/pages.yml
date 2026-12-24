@@ -22,20 +22,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Build the manual
         run: |
           pip install "mkdocs>=1.6,<2" "pymdown-extensions>=10,<11"
-          # Not strict: docs/examples.md links two example reports that are rebuilt for the
-          # release (tracker D4); a missing report is a warning in the log, not a failed site.
-          mkdocs build --no-strict --site-dir _site/manual
+          mkdocs build --strict --site-dir _site/manual
       - name: Add the landing page
         run: cp -r pages/. _site/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -47,4 +45,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
