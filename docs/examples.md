@@ -90,7 +90,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/ucbcmos180_sti/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
 - **Source:** UCB/EECS-2008-168, Section 2.2, Table 1, and Appendix B STI split
 - **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
-- **Highlights:** Replaces LOCOS with `1.5 µm` deep dry Si trenches, `250 Å` thermal liner oxidation, `2.0 µm` TEOS fill, and native nitride-stop CMP (`etch nitride cmp`), with Table 1's shallower STI wells and adjusted NMOS $V_T$ implant. **The thresholds are too low:** $0.469$ and $-0.407$ V, against $0.54$ and $-0.55$ V measured on the LOCOS wafers (UCB published no curves of the STI wafers). Unlike `ucbcmos180`, this deck still simulates the drawn 0.30 µm gate, without series resistance.
+- **Highlights:** Replaces LOCOS with `1.5 µm` deep dry Si trenches, `250 Å` thermal liner oxidation, `2.0 µm` TEOS fill, and native nitride-stop CMP (`etch nitride cmp`), with Table 1's shallower STI wells and adjusted NMOS $V_T$ implant. **The thresholds are too low:** $0.488$ and $-0.418$ V, against $0.54$ and $-0.55$ V measured on the LOCOS wafers (UCB published no curves of the STI wafers). Unlike `ucbcmos180`, this deck still simulates the drawn 0.30 µm gate, without series resistance.
 - **Shipped HTML Report:** [UCB CMOS180 STI Report](examples/ucbcmos180_sti.html)
 
 ## 10. RIT 10 nm FinFET (3D, experimental)
