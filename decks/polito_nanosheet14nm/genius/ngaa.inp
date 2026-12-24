@@ -10,7 +10,8 @@ CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=4.69
 CONTACT Type=OhmicContact ID=body Label=backside
 
-# tighter current balance than the default 1e-14 A
-METHOD Type=QDDM NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential elec.continuity.tol=1e-16 hole.continuity.tol=1e-16
+# charge balance above the rounding noise at 2e21 cm-3 (the default 1e-26 C is below it); at this current
+# balance the n-channel curves agree with 1e-15 A within 0.005 %, while 1e-13 A is up to 5 % off below 1 nA
+METHOD Type=QDDM NS=Basic LS=GMRES PC=ASMILU2 MaxIteration=30 Damping=Potential elec.continuity.tol=1e-14 hole.continuity.tol=1e-14 poisson.tol=1e-25
 
 test transfer vds=0.1 vds.high=1.0 vgs.start=0 vgs.stop=1.0 vgs.step=0.05 criterion=4e-7

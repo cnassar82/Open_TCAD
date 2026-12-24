@@ -11,10 +11,10 @@ Bulk n- and p-channel nanosheet FETs simulated in 3D from process to $I_D$–$V_
 ## How to run
 
 1. Launch **Open TCAD Wafer Fab** (`tcad-fab`) and open `process.in`.
-2. Click **▶ Run wafers**. The $I_D$–$V_G$ curves took about 1.7 hours per device on one core in 0.1 V steps, within a 2.6 GB memory limit. The shipped test uses 0.05 V steps and takes longer.
+2. Click **▶ Run wafers**. The whole run takes about 1 hour 40 minutes on a 4-core GitHub runner with both devices solved at once (Settings, 3D concurrency limit 2), and about twice that with the default limit of 1. Each device needs up to 2.6 GB.
 3. Click **📄 Report** for the HTML report.
 
-The results below come from the same steps run one by one, not from a complete Wafer Fab run.
+The results below are from a complete run in the Wafer Fab page (24 December 2026).
 
 ## Results (silicon source/drain)
 
@@ -24,15 +24,15 @@ Currents are for the whole device. "Isolated" is the thesis's device with a tren
 |---|---|---|---|
 | $I_D$ at $V_G$ = $V_D$ = 1 V | 157 µA | 102–104 µA | **103 µA** |
 | Subthreshold swing | 92 mV/dec | 74–82 mV/dec | 76 mV/dec |
-| DIBL | 111 mV/V | 68–94 mV/V | 58–73 mV/V |
-| $V_T$ (**fitted**) | 0.479 V | 0.441–0.471 V | 0.439 V |
+| DIBL | 111 mV/V | 68–94 mV/V | 60–73 mV/V |
+| $V_T$ (**fitted**) | 0.479 V | 0.441–0.471 V | 0.450 V |
 
 | p-channel | Thesis, not isolated | Thesis, isolated | This deck |
 |---|---|---|---|
 | $I_D$ at $V_G$ = $V_D$ = −1 V | 95 µA | 65 µA | **73 µA** |
 | Subthreshold swing | 68 mV/dec | 76 mV/dec | 77 mV/dec |
-| DIBL | 108 mV/V | 101 mV/V | 61–71 mV/V |
-| $V_T$ (**fitted**) | −0.431 V | −0.438 V | −0.425 V |
+| DIBL | 108 mV/V | 101 mV/V | 60–72 mV/V |
+| $V_T$ (**fitted**) | −0.431 V | −0.438 V | −0.432 V |
 
 - $V_T$ is extrapolated from the steepest part of the curve at $|V_D|$ = 1 V, and the swing is the steepest step at $|V_D|$ = 1 V.
 - DIBL here is the shift at 10 nA to 1 µA between $|V_D|$ = 0.1 V and 1 V. The thesis takes it from extrapolated thresholds at 0.05 V and 1 V, so the two compare only roughly.

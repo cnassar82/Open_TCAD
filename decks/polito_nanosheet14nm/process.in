@@ -36,7 +36,7 @@ line y loc=0 spac=0.001 tag=top
 line y loc=0.03 spac=0.003
 line y loc=0.12 spac=0.01 tag=bottom
 region silicon ylo=top yhi=bottom
-# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C).
 boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 initialize boron conc=1e15
@@ -141,4 +141,25 @@ deposit hfo2 thick=0.001
 deposit tungsten thick=0.05
 etch cmp y=-0.084
 structure outfile=device.str
+#| ## Electrical results
+#| Currents are for the whole device; the mesh is half of it. The gate work functions (4.69 and 4.82 eV) are
+#| **fitted** to the thesis's thresholds, so the threshold is not a check. Everything else follows from the process.
+#|
+#| | | n: thesis, not isolated | n: thesis, isolated | n: this deck | p: thesis, not isolated | p: thesis, isolated | p: this deck |
+#| |---|---|---|---|---|---|---|
+#| | On current at 1 V | 157 µA | 102–104 µA | **103 µA** | 95 µA | 65 µA | **73 µA** |
+#| | Swing at 1 V drain (mV/dec) | 92 | 74–82 | 76 | 68 | 76 | 77 |
+#| | DIBL (mV/V) | 111 | 68–94 | 60–73 | 108 | 101 | 60–72 |
+#| | Threshold, **fitted** (V) | 0.479 | 0.441–0.471 | 0.450 | −0.431 | −0.438 | −0.432 |
+#|
+#| - **What does not match:** the deck has no substrate isolation, so the thesis's devices *without* isolation are
+#|   the ones to compare with. They carry about 50 % (n) and 30 % (p) more current, part of it through the top of
+#|   the substrate. That leakage is missing here, and the cause is not settled (see the README).
+#| - DIBL is taken at a constant current of 10 nA to 1 µA between 0.1 and 1 V, in the thesis from extrapolated
+#|   thresholds at 0.05 and 1 V: the two compare only roughly.
+#|
+#| @curve transfer device=ngaa scale=log abs=y width=2 ymin=1e-12 xlabel="Gate voltage (V)" ylabel="Drain current (A)" title="n-channel: ID–VG at VD = 0.1 and 1 V"
+#| @curve transfer device=ngaa scale=linear abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" title="The same, linear scale"
+#| @curve transfer device=pgaa scale=log abs=y width=2 ymin=1e-12 xlabel="Gate voltage (V)" ylabel="Drain current (A)" title="p-channel: ID–VG at VD = −0.1 and −1 V"
+#| @curve transfer device=pgaa scale=linear abs=y width=2 xlabel="Gate voltage (V)" ylabel="Drain current (A)" title="The same, linear scale"
 quit
