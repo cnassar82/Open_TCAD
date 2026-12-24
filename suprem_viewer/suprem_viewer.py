@@ -22,6 +22,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zlib
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -1343,6 +1344,7 @@ class CurveSource:
     columns: list[str]
     data: list
     y: str | None = None          # the test's own Y column for this curve (a Gummel plot: IC, IB)
+    traced: bool = False          # from Genius's curve tracer, which drives the contact through a load resistor
 
 
 def load_curve_sources(path: str | Path) -> tuple[list[CurveSource], tuple[str, str] | None]:
@@ -1363,7 +1365,9 @@ def load_curve_sources(path: str | Path) -> tuple[list[CurveSource], tuple[str, 
             raise ValueError(f"{path.name}: none of its curve files exist yet (has the test run?).")
         return sources, (meta.get("x"), meta.get("y"))
     columns, data = read_table(path)
-    return [CurveSource(path.stem, columns, data)], None
+    with path.open(encoding="utf-8-sig", errors="replace") as stream:
+        traced = any(line.startswith("# Plotname: DC curve trace") for line in islice(stream, 10))
+    return [CurveSource(path.stem, columns, data, traced=traced)], None
 
 
 def curve_column_names(sources: list[CurveSource]) -> list[str]:
@@ -1375,6 +1379,21 @@ def curve_column_names(sources: list[CurveSource]) -> list[str]:
             if name not in names:
                 names.append(name)
     return names
+
+
+def swept_voltage(source: CurveSource, names: list[str]) -> str | None:
+    """The voltage to plot a curve against when no test names one: the swept terminal's applied voltage Vapp.
+
+    For a traced curve it is the contact's own voltage P: Vapp there includes the drop across the tracer's load
+    resistor, thousands of volts near breakdown. A contact resistance of the device's own is no reason to leave Vapp:
+    it is part of what a measurement sees."""
+    for name in names:
+        values = curve_values(source, name) if name.startswith("Vapp(") else None
+        if values is None or len(np.unique(values[np.isfinite(values)])) < 2:
+            continue
+        own = "P(" + name.removeprefix("Vapp(")
+        return own if source.traced and own in names else name
+    return None
 
 
 def curve_values(source: CurveSource, name: str) -> np.ndarray | None:
@@ -2206,9 +2225,7 @@ def build_curve_window(window, path: str | Path, px, fit_window, background=None
         x, y = (preferred or (None, None))
         if x not in names:
             # the swept terminal voltage, then its current
-            x = next((n for n in names if n.startswith("Vapp(")
-                      and len(set(curve_values(sources[0], n) if curve_values(sources[0], n) is not None
-                                  else [])) > 1), names[0])
+            x = swept_voltage(sources[0], names) or names[0]
         if per_curve:
             y = TEST_Y
         elif y not in names:

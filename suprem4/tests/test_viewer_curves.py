@@ -21,6 +21,24 @@ GNUPLOT = """# Title: Gnuplot File Created by Genius TCAD Simulation
 0.5 1e-9 1e-7 2e-7
 """
 
+# A breakdown curve of the curve tracer: Vapp is the voltage in front of its load resistor, P the device's own
+TRACE = """# Title: Gnuplot File Created by Genius TCAD Simulation
+#
+# Plotname: DC curve trace
+# Variables:
+#\t1\tVapp(source[r0_to_source]) [V]
+#\t2\tP(source[r0_to_source]) [V]
+#\t3\tI(source[r0_to_source]) [A]
+#\t4\tVapp(drain[drain_to_r0]) [V]
+#\t5\tP(drain[drain_to_r0]) [V]
+#\t6\tI(drain[drain_to_r0]) [A]
+0 0 0 0 0 0
+0 0 -1e-13 26 26 1e-13
+0 0 -4e-10 52390 27.09 4e-10
+0 0 -7e-8 1486 27.1 7e-8
+0 0 -2e-5 33.4 27.8 2e-5
+"""
+
 
 def main():
     tmp = Path(tempfile.mkdtemp())
@@ -51,6 +69,15 @@ def main():
 
     plain, preferred = v.load_curve_sources(case / "gummel.dat")
     assert preferred is None and len(plain) == 1 and plain[0].y is None
+    assert v.swept_voltage(plain[0], v.curve_column_names(plain)) == "Vapp(base) [V]"
+
+    # without a test's own axes: the device's voltage for a traced curve, the applied one for a sweep
+    # (whose P differs from Vapp by the drop in the device's own contact resistance)
+    (case / "bvdss.dat").write_text(TRACE)
+    (case / "sweep.dat").write_text(TRACE.replace("DC curve trace", "DC transfer characteristic"))
+    for name, x_default in (("bvdss.dat", "P(drain) [V]"), ("sweep.dat", "Vapp(drain) [V]")):
+        [curve], preferred = v.load_curve_sources(case / name)
+        assert preferred is None and v.swept_voltage(curve, v.curve_column_names([curve])) == x_default, name
 
     [(label, x_name, y_name, x, y)] = v.read_overlay_csv(reference / "ic.csv")
     assert (label, x_name, y_name) == ("ic", "x (V)", "y (A)") and np.allclose(y, [1e-9, 1e-8])

@@ -1046,8 +1046,7 @@ def curve_payload(path: Path) -> dict:
         measurement = json.loads(path.read_text(encoding="utf-8"))
     x, y = preferred or (None, None)
     if x not in names:
-        x = next((n for n in names if n.startswith("Vapp(") and len(set(out[0]["columns"].get(n, []))) > 1),
-                 names[0] if names else None)
+        x = sv.swept_voltage(sources[0], names) or (names[0] if names else None)
     if y not in names and not any(s.y for s in sources):
         cur = [n for n in names if n.startswith("I(") and not n.startswith("I(region_")]
         size = lambda n: max((abs(v) for v in out[0]["columns"].get(n, []) if v is not None), default=0.0)
