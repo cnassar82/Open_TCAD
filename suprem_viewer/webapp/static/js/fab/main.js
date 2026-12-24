@@ -27,6 +27,7 @@ const state = {
   selectedCell: null,
   selectedNode: null,
   nodeInfo: null,      // fab/node answer for the selected node
+  nodeSeen: null,      // that answer as text, to tell when a poll brings nothing new
   tab: "doe",
   text: "",            // the deck as the page has it (saved: savedText, whose sha256 is base)
   savedText: "",
@@ -1042,8 +1043,12 @@ async function loadNodeInfo() {
   try {
     const info = await api.post("fab/node", { path: state.path, key: node.key });
     if (state.selectedNode !== node.id) return;
+    // polled every second during a run: an answer that says nothing new leaves the panel alone
+    const seen = JSON.stringify([info, node.status, node.changed]);
+    const same = seen === state.nodeSeen && state.nodeInfo?.key === info.key;
     state.nodeInfo = info;
-    if (state.tab === "node") renderInspector();
+    state.nodeSeen = seen;
+    if (state.tab === "node" && !(same && $("inspector-body").querySelector(".log, .files"))) renderInspector();
   } catch (e) { /* the panel keeps what it has */ }
 }
 
@@ -1171,6 +1176,7 @@ function resultSection(n) {
   return section("Result", parts);
 }
 
+let inspectorShown = null;     // the panel on screen: deck, tab and node
 function renderInspector() {
   const body = $("inspector-body");
   if (!state.tree) {
@@ -1182,7 +1188,17 @@ function renderInspector() {
   const tabs = h("div", { class: "insp-tabs" },
     h("button", { class: state.tab === "doe" ? "on" : "", onclick: () => { state.tab = "doe"; renderInspector(); } }, "DOE"),
     h("button", { class: state.tab === "node" ? "on" : "", onclick: () => { state.tab = "node"; renderInspector(); } }, "Node"));
+  // the same panel drawn again (a run refreshes it) stays where it was scrolled to; a log opens at
+  // its end and follows it until it is scrolled up
+  const shown = `${state.path}|${state.tab}|${state.tab === "node" ? state.selectedNode : ""}`;
+  const again = shown === inspectorShown;
+  inspectorShown = shown;
+  const pane = $("inspector"), top = pane.scrollTop, old = again ? body.querySelector(".log") : null;
+  const logTop = old && old.scrollTop + old.clientHeight < old.scrollHeight - 8 ? old.scrollTop : null;
   body.replaceChildren(tabs, ...(state.tab === "doe" ? doePanel() : nodePanel()).filter(Boolean));
+  pane.scrollTop = again ? top : 0;
+  const log = body.querySelector(".log");
+  if (log) log.scrollTop = logTop ?? log.scrollHeight;
 }
 
 window.addEventListener("beforeunload", (e) => { if (unsavedWork().length) { e.preventDefault(); e.returnValue = ""; } });
