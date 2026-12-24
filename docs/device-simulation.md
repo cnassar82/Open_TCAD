@@ -85,7 +85,7 @@ Each finished test writes `<prefix>.measurement.json` with its curves and result
 | | `VT_lin_V` | linear extrapolation from the peak transconductance (UCB Table 8 method) |
 | | `VT_high_V`, `DIBL_mV_V` | threshold at `vds.high` and the drain-induced barrier lowering |
 | | `SS_mV_dec` | subthreshold swing |
-| | `gm_max_S`, `beta_A_V2` | peak transconductance and $\beta = g_{m,\max}/|V_{DS}|$ |
+| | `gm_max_S`, `beta_A_V2` | peak transconductance and $\beta = g_{m,\max}/\lvert V_{DS}\rvert$ |
 | | `Ion_A`, `Ioff_A` | on and off current (per µm) at the sweep's end and at VGS = 0 |
 | | `gamma_V05` | body-effect coefficient from the thresholds at the body biases: ΔVT / (√(`phi_b` + \|VBS\|) − √`phi_b`). `phi_b` is the potential under the root, usually 2φF; use the convention of the data you compare with (UCB's Table 8 uses φB = kT/q ln(N/ni)) |
 | bvdss | `BVDSS_V` | voltage between drain and source where the current reaches `criterion` (the load resistor of the curve tracer is not counted) |

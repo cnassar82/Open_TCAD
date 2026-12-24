@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build a single offline PDF (docs/open-tcad-manual.pdf) from the MkDocs chapters via headless Chrome.
 
-Reads the chapter order from mkdocs.yml, renders the Markdown pages (using mistune) into one
-clean print-styled HTML document, and invokes headless google-chrome/chromium to print it to PDF.
+Reads the chapter order from mkdocs.yml, renders the Markdown pages with the manual's own converter
+and extensions (Python-Markdown, `pip install mkdocs pymdown-extensions`) into one print-styled HTML
+document, lets headless google-chrome/chromium typeset the formulas with MathJax (from the web, as the
+online manual does) and prints it to PDF. Formulas that stay raw TeX are an error.
 """
 
 from __future__ import annotations
@@ -18,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 MKDOCS = ROOT / "mkdocs.yml"
 DOCS = ROOT / "docs"
 OUT_PDF = DOCS / "open-tcad-manual.pdf"
+SITE = "https://cnassar82.github.io/Open_TCAD/manual/"
+MATHJAX = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"      # the online manual's, drawn as outlines
 
 PRINT_CSS = """
 @page { size: letter; margin: 18mm 16mm; }
@@ -28,7 +32,9 @@ h2 { font-size: 14pt; color: #2b6cb0; margin-top: 16pt; page-break-after: avoid;
 h3 { font-size: 11.5pt; color: #2d3748; page-break-after: avoid; }
 code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #edf2f7; padding: 1px 3px; border-radius: 3px; }
 img { max-width: 100%; max-height: 210mm; }
-blockquote { border-left: 3px solid #dd6b20; background: #fffaf0; margin: 8pt 0; padding: 4pt 10pt; }
+.admonition { border-left: 3px solid #dd6b20; background: #fffaf0; margin: 8pt 0; padding: 4pt 10pt; }
+.admonition-title { font-weight: 700; margin: 2pt 0; }
+mjx-container svg { max-width: 100%; }
 pre { background: #f7fafc; border: 1px solid #cbd5e0; padding: 8pt 10pt; border-radius: 4px; white-space: pre-wrap; font-size: 8.2pt; page-break-inside: avoid; }
 pre code { background: none; padding: 0; }
 table { border-collapse: collapse; width: 100%; margin: 10pt 0; font-size: 8.8pt; }
@@ -57,13 +63,24 @@ def nav_pages() -> list[tuple[str, Path]]:
     return pages
 
 
-def admonitions(text: str) -> str:
-    """`!!! warning "Title"` with its indented body (a MkDocs extension) as a quote with a bold title."""
-    def quote(m):
-        title = m.group(2) or m.group(1).capitalize()
-        body = re.sub(r"(?m)^(?: {4}|\t)", "", m.group(3)).strip().splitlines()
-        return "\n".join([f"> **{title}**", ">", *(f"> {line}" for line in body)]) + "\n\n"
-    return re.sub(r'(?m)^!!! (\w+)(?: "([^"]*)")?[ \t]*\n((?:(?: {4}|\t).*\n?|[ \t]*\n)+)', quote, text)
+def slug(path: Path) -> str:
+    return "ch-" + re.sub(r"[^a-z0-9]+", "-", path.relative_to(DOCS).with_suffix("").as_posix().lower())
+
+
+def one_document(body: str, path: Path, chapters: set[Path]) -> str:
+    """A chapter's HTML as part of one document: unique heading ids, links to other chapters as jumps,
+    images by their full address (it is printed from a temporary folder), other files on the website."""
+    def link(m):
+        target, _, anchor = m[1].partition("#")
+        if re.match(r"\w+:", target):
+            return m[0]
+        page = (path.parent / target).resolve() if target else path
+        if page in chapters:
+            return f'href="#{slug(page)}{"--" + anchor if anchor else ""}"'
+        return f'href="{SITE}{page.relative_to(DOCS).as_posix()}{"#" + anchor if anchor else ""}"'
+    body = re.sub(r'(<h[1-6] id=")', rf"\1{slug(path)}--", body)
+    body = re.sub(r'href="([^"]*)"', link, body)
+    return re.sub(r'(<img [^>]*src=")(?!\w+:)([^"]+)', lambda m: m[1] + (path.parent / m[2]).resolve().as_uri(), body)
 
 
 def version() -> str:
@@ -74,9 +91,10 @@ def version() -> str:
 
 def main() -> int:
     try:
-        import mistune
+        import markdown
+        import pymdownx.arithmatex  # noqa: F401
     except ImportError:
-        print("ERROR: mistune is required to build the PDF manual.", file=sys.stderr)
+        print("ERROR: the PDF manual needs `pip install mkdocs pymdown-extensions`.", file=sys.stderr)
         return 1
 
     chrome = next((c for c in ("google-chrome", "chromium", "chromium-browser") if shutil.which(c)), None)
@@ -84,21 +102,24 @@ def main() -> int:
         print("ERROR: google-chrome or chromium is required to print the PDF manual.", file=sys.stderr)
         return 1
 
-    md = mistune.create_markdown(plugins=["table"])
     sections = []
-    for title, path in nav_pages():
+    pages = nav_pages()
+    chapters = {path for _, path in pages}
+    for title, path in pages:
         if not path.is_file():
             print(f"ERROR: missing manual chapter {path}", file=sys.stderr)
             return 1
-        body = md(admonitions(path.read_text(encoding="utf-8")))
-        # the HTML is printed from a temporary folder: images by their full address
-        body = re.sub(r'(<img src=")(?!\w+:)([^"]+)', lambda m: m.group(1) + (path.parent / m.group(2)).resolve().as_uri(), body)
-        sections.append(f'<section data-chapter="{title}">\n{body}\n</section>')
+        body = markdown.markdown(path.read_text(encoding="utf-8"), extensions=["admonition", "tables", "toc", "fenced_code",
+                                 "pymdownx.arithmatex"], extension_configs={"pymdownx.arithmatex": {"generic": True}})
+        sections.append(f'<section id="{slug(path)}" data-chapter="{title}">\n{one_document(body, path, chapters)}\n</section>')
+    formulas = sum(len(re.findall(r'class="arithmatex"', section)) for section in sections)
 
     html = (
         "<!doctype html><html><head><meta charset='utf-8'>"
         f"<title>Open TCAD Manual (v{version()})</title>"
-        f"<style>{PRINT_CSS}</style></head><body>"
+        f"<style>{PRINT_CSS}</style>"
+        f"<script>{(DOCS / 'javascripts/mathjax.js').read_text(encoding='utf-8')}</script><script src='{MATHJAX}'></script>"
+        "</head><body>"
         "<div class='cover'><h1>Open TCAD User Manual</h1>"
         f"<p>Version {version()} — Semiconductor Process &amp; Device Simulation Suite "
         "(Wafer Fab, SUPREM-IV, Genius)</p></div>"
@@ -109,16 +130,17 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="open-tcad-manual-") as tmp:
         html_path = Path(tmp) / "manual.html"
         html_path.write_text(html, encoding="utf-8")
-        cmd = [
-            chrome,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            f"--print-to-pdf={OUT_PDF}",
-            "--no-pdf-header-footer",
-            html_path.as_uri(),
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True)
+        run = [chrome, "--headless=new", "--disable-gpu", "--no-sandbox"]
+        dom = subprocess.run([*run, "--virtual-time-budget=120000", "--dump-dom", html_path.as_uri()],
+                             capture_output=True, text=True).stdout
+        typeset = len(re.findall(r"<mjx-container", dom))
+        if typeset != formulas or "data-mjx-error" in dom:
+            print(f"ERROR: MathJax typeset {typeset} of {formulas} formulas (it is loaded from the web)"
+                  + ("; one has a TeX error." if "data-mjx-error" in dom else "."), file=sys.stderr)
+            return 1
+        html_path.write_text(re.sub(r"(?s)<script\b.*?</script>", "", dom), encoding="utf-8")
+        res = subprocess.run([*run, f"--print-to-pdf={OUT_PDF}", "--no-pdf-header-footer", html_path.as_uri()],
+                             capture_output=True, text=True)
         if res.returncode != 0 or not OUT_PDF.is_file():
             print(res.stderr, file=sys.stderr)
             return 1
