@@ -51,12 +51,14 @@
 #| spreadsheet (p.74) asks the PMOS implant to move an n⁺-poly gate on the n-well from −1.92 V to −1 V, and
 #| the blanket 7e11 implant takes it to about −0.75 V. The NMOS gets only the blanket implant. By the
 #| slides' own estimate (p-well doping = dose ÷ junction depth, 8e12 ÷ 3 µm ≈ 2.7e16 cm⁻³; homework, p.146)
-#| that gives about +0.55 V. This deck gives −0.80 V for the 2 µm PMOS and 0.50 V for the 2 µm NMOS.
+#| that gives about +0.55 V. This deck gives −0.68 V for the 2 µm PMOS and 0.54 V for the 2 µm NMOS.
 #|
 #| **The PMOS threshold depends on the mesh.** Its boron adjust makes a buried channel, and every 1e11 cm⁻² of
-#| boron in it moves the threshold by at least 70 mV. How much boron the oxides take up varies by a few percent
-#| from mesh to mesh: three runs of 24 December with slightly different meshes gave −0.77 to −0.80 V at 2 µm, and
-#| −0.69 to −0.82 V at 1 µm. The NMOS repeated within 7 mV.
+#| boron in it moves the threshold by at least 70 mV. On three lateral grids (0.47, 0.50 and 0.53 µm) this deck gives
+#| −0.67 to −0.69 V at 2 µm and −0.63 to −0.67 V at 1 µm; the NMOS stays within 4 mV. Up to v0.4 SUPREM-IV rebuilt the mesh
+#| by itself during the flow, and the same three grids gave −0.76 to −0.82 V and −0.73 to −0.82 V: the n-well under the gate kept
+#| 13 to 15 % too much phosphorus. Now the deck keeps its grid and rebuilds it once, after the field oxide. The boron under the gate is still
+#| 7 % above a much finer reference column.
 #|
 #| The ±0.75 V NMOS target belongs to the old p-well implant, B 2e13 35 keV, which RIT replaced with BF₂ 8e12
 #| 110 keV (p.54). The old dose leaves twice the boron in the p-well: 1.3e17 cm⁻³, close to the channel
@@ -78,9 +80,10 @@
 option quiet
 # Compact 17 µm cut (exact 4 µm contact-to-gate spacing from the John Galt artwork, backside body
 # contact): base lateral spacing 0.5 µm (maskgrid), fine spacing at gate/spacer/active edges,
-# 0.04 µm oxide mesh spacing (grid.oxide), and a 10k point budget (device mesh is refined separately
-# by regrid device before Genius).
-method fermi vertical grid.oxide=0.04 max.points=10000
+# 0.04 µm oxide mesh spacing (grid.oxide). keep.grid: no automatic rebuilds, which made the PMOS threshold depend on the
+# grid; one regrid after the field oxide brings the fine surface rows back. The device mesh is refined separately by
+# regrid device before Genius.
+method fermi vertical grid.oxide=0.04 max.points=25000 keep.grid
 # TSUPREM-4 phosphorus diffusivity in SiO2 (prevents unphysical poly-P penetration through the 150 A gate oxide).
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
 # Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). Rerun with it on 2026-12-24.
@@ -255,6 +258,8 @@ diffuse time=15 temp=800 nitrogen continue
 etch nitride all
 etch oxide dry thick=0.05
 structure outfile=locos.str
+# The field oxide has consumed the fine silicon rows: one rebuild before the threshold implants and the gate oxide.
+regrid
 #| ### Steps 23–26 · Field oxide 6500 Å (recipe 406) and nitride strip
 #| Recipe 406 (p.67–68): steam at 1100 °C grows ≈6500 Å of field oxide where the nitride is open; the
 #| oxide lifts the nitride edge into the bird's beak. Hot phosphoric acid removes the nitride and a short
@@ -381,7 +386,7 @@ structure outfile=source_drain.str
 #| @step source_drain.str device=nmos_l2,pmos_l2 title="As implanted source/drain"
 #%% cell id=annealed title="After the source/drain anneal"
 # PDF p.116: recipe 280 source/drain activation with continuous temperature ramps (t.final=).
-method fermi vertical grid.oxide=0.04 max.nodes=10000
+method fermi vertical grid.oxide=0.04 max.points=25000
 diffuse time=12 temp=800 nitrogen
 diffuse time=15 temp=800 nitrogen continue
 diffuse time=20 temp=800 t.final=1000 dryo2 continue
