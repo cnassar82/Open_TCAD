@@ -39,7 +39,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/rit_advcmos2014/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp` (p+ poly gate, all lengths)
 - **Source:** `process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf` (Prof. Lynn Fuller, RIT; $\lambda = 0.25\,\mu\text{m}$, $L_{\text{poly}} = 0.50\,\mu\text{m}$)
 - **Devices:** `nmos`, `pmos` ($L = 0.50\,\mu\text{m}$), `nmos_l040`, `pmos_l040` ($0.40\,\mu\text{m}$), `nmos_l035`, `pmos_l035` ($0.35\,\mu\text{m}$)
-- **Highlights:** Dual-poly (n+ poly NMOS `4.17 eV`, p+ poly PMOS `5.29 eV`) twin-well CMOS with recessed field oxide, 100 Å gate oxide, LDD, nitride spacers, planarized resist patterning (`resist_top.dat`), and digitized RIT Athena/Atlas reference profiles and $I_D$–$V_G$ curves (pp. 47–49). The PMOS threshold agrees with RIT's simulation (−0.73 against −0.74 V); **the NMOS threshold is 0.55 V too high** (1.28 against 0.73 V), and the PMOS does not switch off at 0.40 and 0.35 µm.
+- **Highlights:** Dual-poly (n+ poly NMOS `4.17 eV`, p+ poly PMOS `5.29 eV`) twin-well CMOS with recessed field oxide, 100 Å gate oxide, LDD, nitride spacers, planarized resist patterning (`resist_top.dat`), and digitized RIT Athena/Atlas reference profiles and $I_D$–$V_G$ curves (pp. 47–49). The PMOS threshold agrees with RIT's simulation (−0.72 against −0.74 V); **the NMOS threshold is 0.56 V too high** (1.29 against 0.73 V), and the PMOS does not switch off at 0.40 and 0.35 µm.
 - **Shipped HTML Report:** [RIT Advanced CMOS 2014 Report](examples/rit_advcmos2014.html)
 
 ## 4. UCB CMOS 161 (0.35 µm Measured CMOS Benchmark)
@@ -66,7 +66,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Source:** `process_flows/RIT/1991-NPN/RIT_1991_NPN_Process'.pdf` (A. R. La Pietra, M.S. thesis, RIT 1991)
 - **Devices:** `npn`, the 30 µm × 30 µm-emitter transistor as a symmetric half-cell (mirrored through the emitter centre, currents × 60)
 - **Highlights:** Triple-diffused NPN with no buried layer or epitaxy: a 48 h N-well drive, boron-nitride and phosphorus planar solid sources (`diffuse … solid.sol`, `gas.conc=`), and a wet-O2 emitter drive. Compared against the thesis's **measured** sheet resistances, gain, Early voltage and BVCEO, the measured $I_C$–$V_{CE}$ family (Fig. 5.3) and $I_C$, $I_B$–$V_{BE}$, and the author's SUPREM-III profile.
-- **Status:** 2D fit (`Dvmm.0=175`, boron diffusivity 1.7×, `gas.conc=2.2e20`, `TAUN0=TAUP0=1.2e-6` s), refitted on 24 December 2026 after the boron segregation changed: gain 76–87 against the measured 83 ± 17 (fitted), Early voltage −56 V against −73 ± 44 V. **Not matched:** base sheet resistance 313 against 225 Ω/sq, pinch resistor 6.4 against 23.4 kΩ/sq, emitter 5.7 against 7 Ω/sq (see `decks/rit_npn1991/README.md`).
+- **Status:** 2D fit (`Dvmm.0=175`, boron diffusivity 1.7×, `gas.conc=2.2e20`, `TAUN0=TAUP0=1.2e-6` s), refitted on 24 December 2026 after the boron segregation changed: gain 77–88 against the measured 83 ± 17 (fitted), Early voltage −59 V against −73 ± 44 V. **Not matched:** base sheet resistance 313 against 225 Ω/sq, pinch resistor 6.4 against 23.4 kΩ/sq, emitter 5.7 against 7 Ω/sq (see `decks/rit_npn1991/README.md`).
 - **Shipped HTML Report:** [RIT 1991 NPN Report](examples/rit_npn1991.html)
 
 ## 7. RIT 100 nm Advanced CMOS (Retrograde-Well Oxynitride CMOS)
@@ -90,7 +90,7 @@ To change an electrical test, switch to the **Electrical** tab (or open `genius/
 - **Deck:** `decks/ucbcmos180_sti/process.in`; **Genius files:** `genius/nmos.inp`, `genius/pmos.inp`
 - **Source:** UCB/EECS-2008-168, Section 2.2, Table 1, and Appendix B STI split
 - **Devices:** `nmos_l03`, `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default), plus `nmos_l1`, `pmos_l1` ($L = 1.0\,\mu\text{m}$)
-- **Highlights:** Replaces LOCOS with `1.5 µm` deep dry Si trenches, `250 Å` thermal liner oxidation, `2.0 µm` TEOS fill, and native nitride-stop CMP (`etch nitride cmp`), with Table 1's shallower STI wells and adjusted NMOS $V_T$ implant. **The thresholds are too low:** $0.468$ and $-0.411$ V, against $0.54$ and $-0.55$ V measured on the LOCOS wafers (UCB published no curves of the STI wafers). Unlike `ucbcmos180`, this deck still simulates the drawn 0.30 µm gate, without series resistance.
+- **Highlights:** Replaces LOCOS with `1.5 µm` deep dry Si trenches, `250 Å` thermal liner oxidation, `2.0 µm` TEOS fill, and native nitride-stop CMP (`etch nitride cmp`), with Table 1's shallower STI wells and adjusted NMOS $V_T$ implant. **The thresholds are too low:** $0.471$ and $-0.407$ V, against $0.54$ and $-0.55$ V measured on the LOCOS wafers (UCB published no curves of the STI wafers). Unlike `ucbcmos180`, this deck still simulates the drawn 0.30 µm gate, without series resistance.
 - **Shipped HTML Report:** [UCB CMOS180 STI Report](examples/ucbcmos180_sti.html)
 
 ## 10. RIT 10 nm FinFET (3D, experimental)

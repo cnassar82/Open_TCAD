@@ -24,8 +24,10 @@ Open the `http://localhost:8765/fab.html#t=...` URL printed in the terminal. For
 On Windows 10/11, run the PowerShell installer to set up Open TCAD inside WSL2 and add **Open TCAD Wafer Fab** shortcuts (it opens in your Windows browser) to your Desktop and Start Menu:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1
+irm https://raw.githubusercontent.com/cnassar82/Open_TCAD/main/packaging/windows/install-wsl2.ps1 | iex
 ```
+
+From a source checkout, run `powershell -ExecutionPolicy Bypass -File packaging\windows\install-wsl2.ps1` instead. If WSL2 has no Ubuntu yet, the script installs it and stops: restart Windows if it asks for that, choose the Linux user name, and run the command again. The build takes about 15 minutes on four cores.
 
 ## Option 3: Automated Linux Source Install (`install.sh`)
 

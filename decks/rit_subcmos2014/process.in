@@ -51,13 +51,13 @@
 #| spreadsheet (p.74) asks the PMOS implant to move an n⁺-poly gate on the n-well from −1.92 V to −1 V, and
 #| the blanket 7e11 implant takes it to about −0.75 V. The NMOS gets only the blanket implant. By the
 #| slides' own estimate (p-well doping = dose ÷ junction depth, 8e12 ÷ 3 µm ≈ 2.7e16 cm⁻³; homework, p.146)
-#| that gives about +0.55 V. This deck gives −0.77 V for the 2 µm PMOS and 0.50 V for the 2 µm NMOS.
+#| that gives about +0.55 V. This deck gives −0.78 V for the 2 µm PMOS and 0.50 V for the 2 µm NMOS.
 #|
 #| The ±0.75 V NMOS target belongs to the old p-well implant, B 2e13 35 keV, which RIT replaced with BF₂ 8e12
 #| 110 keV (p.54). The old dose leaves twice the boron in the p-well: 1.3e17 cm⁻³, close to the channel
 #| doping of RIT's 2007 SPICE models (NCH = 1.45e17, p.93 of the test-chip slides), against 6.6e16 cm⁻³ with
 #| the new one. The measured John Galt NMOS (0.75 V) is from that older process: with the old implant this
-#| deck's 2 µm NMOS gives 0.79 V (Genius, linear extrapolation), 43 mV above the measurement.
+#| deck's 2 µm NMOS gives 0.79 V (Genius, linear extrapolation), 39 mV above the measurement.
 #|
 #| Boron segregation into the oxides removes about 0.5e12 cm⁻² from the top of the NMOS channel over the
 #| process. Even with segregation switched off the 2014 recipe reached only 0.67 V (tested before the recalibration
@@ -447,8 +447,8 @@ structure outfile=device.str
 #| |---|---|---|---|---|
 #| | VT, linear extrapolation | 0.79 V | 0.75 V | −1.58 V | −2.0 V |
 #| | gm,max per width at 0.1 V drain | 2.21 mS/mm | 2.17 mS/mm | 1.08 mS/mm | 0.90 mS/mm |
-#| | Drive current, 5 V gate, 4 V drain | 106 µA/µm | 111 µA/µm | 38 µA/µm | 33 µA/µm |
-#| | Subthreshold swing | 97 mV/dec | 120 mV/dec | 86 mV/dec | 99 mV/dec |
+#| | Drive current, 5 V gate, 4 V drain | 107 µA/µm | 111 µA/µm | 39 µA/µm | 33 µA/µm |
+#| | Subthreshold swing | 97 mV/dec | 120 mV/dec | 85 mV/dec | 99 mV/dec |
 #|
 #| The scattering charge and the series resistance were fitted to this NMOS's linear curve, so its gm and current are
 #| not independent checks. The PMOS uses the same two values and was not fitted. Its threshold is 0.4 V off; how much oxide or
