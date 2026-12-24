@@ -78,6 +78,8 @@ struct RemeshOptions {
     double surface_first = 0;
     double surface_growth = 1.3;
     double surface_depth = 0.025;
+    double surface_edge = 0.025;      // ... and under the dielectric beside the gate, this far past its edges (um)
+    bool surface_poly = true;        // the rows also go into a poly gate, on the other side of the film
     double conform_angle = 90.5;      // deg: M1.4 conforming pass (no negative box coupling)
     double min_split_length = kResolutionUm;   // um: the conforming pass creates no edge below the resolution
     int mmg_passes = 2;

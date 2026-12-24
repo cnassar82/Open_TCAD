@@ -492,16 +492,44 @@ void film_pass(Geo &g, const std::vector<int> &region_material, const RemeshOpti
         const int n = (int)segs.size();
         for (int k = 0; k < n; ++k) {
             int src_other = -1;
-            if (o.film_barriers_only) {
-                if (!is_diel(segs[k].region)) continue;
-                src_other = other_reg(segs[k]);
-                if (!is_semi(src_other) && !is_metal(src_other)) continue;
-            }
             const int v = segs[k].a, u = segs[(k + n - 1) % n].a, w = segs[k].b;
             const Point &pv = g.P[v];
             Point d1 = unit(pv.x - g.P[u].x, pv.y - g.P[u].y), d2 = unit(g.P[w].x - pv.x, g.P[w].y - pv.y);
-            if (d1.x * d2.x + d1.y * d2.y < cos_corner) continue;
+            const bool corner = d1.x * d2.x + d1.y * d2.y < cos_corner;
             Point nr = unit(-d1.y - d2.y, d1.x + d2.x);
+            if (o.film_barriers_only) {
+                if (!is_diel(segs[k].region)) continue;
+                src_other = other_reg(segs[k]);
+                // Device mesh: a gate's lower corner over an oxide that goes on past the gate looks along the
+                // normal of the gate's bottom.  Without a partner below it the conforming pass split the
+                // silicon there, and the gate edge was the one channel point without rows.
+                if (corner && o.surface_first > 0) {
+                    const int before = other_reg(segs[(k + n - 1) % n]);
+                    if (is_si(src_other) || is_si(before)) continue;
+                    if (!is_semi(src_other) && !is_metal(src_other)) src_other = before;
+                    if (!is_semi(src_other) && !is_metal(src_other)) continue;
+                    const Point n1{-d1.y, d1.x}, n2{-d2.y, d2.x};
+                    auto to_silicon = [&](const Point &d) {
+                        const Point e{pv.x + thr * d.x, pv.y + thr * d.y};
+                        double first = 2; bool si = false;
+                        grid.query(pv.x, pv.y, e.x, e.y, [&](int i) {
+                            const Seg &t = all[i];
+                            if (t.region != segs[k].region || t.a == v || t.b == v) return;
+                            const Point &a = g.P[t.a], &b = g.P[t.b];
+                            const double rx = e.x - pv.x, ry = e.y - pv.y, dx = b.x - a.x, dy = b.y - a.y, den = rx * dy - ry * dx;
+                            if (den == 0) return;
+                            const double sp = ((a.x - pv.x) * dy - (a.y - pv.y) * dx) / den, tp = ((a.x - pv.x) * ry - (a.y - pv.y) * rx) / den;
+                            if (sp > 1e-9 && sp <= 1 && tp >= 0 && tp <= 1 && sp < first) { first = sp; si = is_si(other_reg(t)); }
+                        });
+                        return si ? first : 2.0;
+                    };
+                    // not along the corner's own other edge: that is the film's end (film_caps)
+                    const double s1 = n1.x * d2.x + n1.y * d2.y > 0.9 ? 2 : to_silicon(n1);
+                    const double s2 = -n2.x * d1.x - n2.y * d1.y > 0.9 ? 2 : to_silicon(n2);
+                    if (s1 > 1 && s2 > 1) continue;
+                    nr = s1 <= s2 ? n1 : n2;
+                } else if (corner || (!is_semi(src_other) && !is_metal(src_other))) continue;
+            } else if (corner) continue;
             Point end{pv.x + thr * nr.x, pv.y + thr * nr.y};
             int best = -1; double bs = 2, bt = 0;
             grid.query(pv.x, pv.y, end.x, end.y, [&](int i) {
@@ -559,6 +587,38 @@ void film_pass(Geo &g, const std::vector<int> &region_material, const RemeshOpti
     }
 }
 
+// Device mesh: the ends of a barrier film.  At a gate edge the film can stop between silicon and gate
+// (a gate dielectric etched with the gate); its corners have no facing vertex, so the last cell was not a
+// film cell: Mmg put a point into it and the conforming pass split the channel's last edge.  The vertices
+// along the end join the film, as pairs without points of their own between them.
+void film_caps(const Geo &g, const std::vector<int> &region_material, const RemeshOptions &o, std::vector<Pair> &pairs)
+{
+    auto mat = [&](int r) { return r >= 0 && r < (int)region_material.size() ? region_material[r] : -1; };
+    auto gate = [&](int m) { return m == POLY || (o.film_metal_gates && (m == AL || m == TI || m == TISI2 || m == MO)); };
+    for (const LoopRef &l : g.L) {
+        if (mat(l.region) != SIO2 && mat(l.region) != OXNI) continue;
+        const std::vector<Seg> segs = g.loop_segments(l);
+        const int n = (int)segs.size();
+        auto facing = [&](const Seg &s) { const Canon &c = g.C[s.canon]; return mat(c.left == s.region ? c.right : c.left); };
+        for (int k = 0; k < n; ++k) {
+            const int from = facing(segs[k]);
+            if (from != SI && !gate(from)) continue;
+            double len = 0;
+            int j = 1;
+            for (; j < n; ++j) {
+                const int f = facing(segs[(k + j) % n]);
+                if (f == SI || gate(f)) break;
+                len += dist(g.P[segs[(k + j) % n].a], g.P[segs[(k + j) % n].b]);
+                if (len > o.film_threshold) break;
+            }
+            if (j == 1 || j >= n || len > o.film_threshold) continue;
+            const int to = facing(segs[(k + j) % n]);
+            if (!(from == SI && gate(to)) && !(gate(from) && to == SI)) continue;
+            for (int i = 1; i < j; ++i) pairs.push_back({segs[(k + i) % n].a, segs[(k + i) % n].b, l.region});
+        }
+    }
+}
+
 // Film pairs (deduplicated, mutually non-crossing, not crossing the boundary)
 // and their interior layer points (paired with the film region they belong to).
 std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, const RemeshOptions &o,
@@ -603,6 +663,7 @@ std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, co
             layer_points.push_back({(int)g.P.size() - 1, p.region});
         }
     }
+    if (o.surface_first > 0) film_caps(g, region_material, o, pairs);
     return pairs;
 }
 
@@ -616,6 +677,12 @@ std::vector<Pair> film_pairs(Geo &g, const std::vector<int> &region_material, co
 // surface_growth, down to surface_depth or until a spacing reaches the surface's own vertex
 // spacing.  Neighbouring columns form right-angled cells; the points join the film set, so the
 // cells are required triangles through Mmg (no obtuse couplings in the inversion layer).
+//
+// The gate side gets the same rows (2026-12-24, v0.45).  A poly gate had none: Mmg left free points
+// 2-4 nm above the film, the conforming pass split the poly's interface edge below each of them, the
+// split went through the film's layers and came out as a channel vertex without rows: 4 or 5 of the 20
+// channel points of a 100 nm gate, others on every process mesh.  The rows also resolve the depletion
+// layer of the poly.
 int surface_layer(Geo &g, const std::vector<int> &region_material, const std::vector<Pair> &pairs, const RemeshOptions &o,
                   std::vector<int> &layer, std::unordered_set<uint64_t> &film_reg)
 {
@@ -633,18 +700,39 @@ int surface_layer(Geo &g, const std::vector<int> &region_material, const std::ve
     int added = 0;
     std::unordered_set<int> done;
     for (const LoopRef &l : g.L) {
-        if (mat(l.region) != SI) continue;
+        if (mat(l.region) != SI && !(o.surface_poly && mat(l.region) == POLY)) continue;
         const std::vector<Seg> segs = g.loop_segments(l);
         const int n = (int)segs.size();
         auto other = [&](const Seg &s) { const Canon &c = g.C[s.canon]; return c.left == s.region ? c.right : c.left; };
         auto diel = [&](const Seg &s) { const int m = mat(other(s)); return m == SIO2 || m == OXNI; };
+        // the silicon next to a gate edge, where the current leaves the channel: rows up to surface_edge past it
+        std::unordered_set<int> beside;
+        if (mat(l.region) == SI && o.surface_edge > 0)
+            for (int k = 0; k < n; ++k) {
+                if (!ends.count(segs[k].a)) continue;
+                double len = 0;
+                for (int j = 0; j < n && diel(segs[(k + j) % n]); ++j) {
+                    len += dist(g.P[segs[(k + j) % n].a], g.P[segs[(k + j) % n].b]);
+                    if (len > o.surface_edge) break;
+                    beside.insert(segs[(k + j) % n].b);
+                }
+                len = 0;
+                for (int j = 1; j < n && diel(segs[(k + n - j) % n]); ++j) {
+                    len += dist(g.P[segs[(k + n - j) % n].a], g.P[segs[(k + n - j) % n].b]);
+                    if (len > o.surface_edge) break;
+                    beside.insert(segs[(k + n - j) % n].a);
+                }
+            }
         for (int k = 0; k < n; ++k) {
             const Seg &in = segs[(k + n - 1) % n], &out = segs[k];
             const int v = out.a;
-            if (!ends.count(v) || !diel(in) || !diel(out) || !done.insert(v).second) continue;
+            if ((!ends.count(v) && !beside.count(v)) || !diel(in) || !diel(out) || !done.insert(v).second) continue;
             const Point &pv = g.P[v];
             const Point d1 = unit(pv.x - g.P[in.a].x, pv.y - g.P[in.a].y), d2 = unit(g.P[out.b].x - pv.x, g.P[out.b].y - pv.y);
-            if (d1.x * d2.x + d1.y * d2.y < cos_corner) continue;
+            if (d1.x * d2.x + d1.y * d2.y < cos_corner) {
+                film_reg.insert(dkey(v, l.region));   // a gate's corner: no rows, but its cell with the next row is locked
+                continue;
+            }
             const Point nr = unit(-d1.y - d2.y, d1.x + d2.x);   // loops have their region on the left
             const double lateral = std::min(dist(g.P[in.a], pv), dist(pv, g.P[out.b]));
             std::vector<double> depth;
