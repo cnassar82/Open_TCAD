@@ -1,30 +1,172 @@
+# Build the container image once, check it (every part of tests/run_all.sh side by side, an example
+# run through the Wafer Fab page on Linux and on Windows), and publish exactly the image that passed
+# to the GitHub Container Registry: ghcr.io/<owner>/open_tcad, tagged with the branch or release tag,
+# and "latest" from main.
 name: CI
 
 on:
   push:
-    branches: [main, release/*]
+    branches: [main, "release/*"]
+    tags: ["v*"]
   pull_request:
-    branches: [main, release/*]
+    branches: [main, "release/*"]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  docker-and-quick-tests:
+  image:
+    name: Build the image
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+      - name: Build (the build runs tcad-selftest)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: open-tcad:ci
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: JOBS=4
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: docker save open-tcad:ci | zstd -T0 -3 -o image.tar.zst
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: image.tar.zst
+          compression-level: 0
+          retention-days: 2
+
+  checks:
+    name: Checks (${{ matrix.part }})
+    needs: image
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [gui, suprem, mesh, process3d, fab, genius, decks]
+    steps:
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Build Open TCAD Docker image (includes tcad-selftest)
-        run: docker build --build-arg JOBS=4 -t open-tcad:ci .
-
-      - name: Run quick verification suite inside container
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - run: zstd -dc image.tar.zst | docker load
+      - name: tests/run_all.sh --part ${{ matrix.part }}
         run: |
-          docker run --rm --entrypoint bash -v "${{ github.workspace }}:/src" open-tcad:ci -lc '
+          docker run --rm --entrypoint bash -v "$PWD:/src" -e PART="${{ matrix.part }}" open-tcad:ci -lc '
             git config --global --add safe.directory /src
-            /src/tests/run_all.sh --quick --prefix /opt/open-tcad
+            case $PART in
+              process3d) /opt/open-tcad/venv/bin/pip install -q pytest ;;
+              decks) /opt/open-tcad/venv/bin/pip install -q "mkdocs>=1.6,<2" "pymdown-extensions>=10,<11" ;;
+            esac
+            /src/tests/run_all.sh --quick --part "$PART" --prefix /opt/open-tcad
           '
+      - name: Checks that need a compiler (none in the image)
+        if: matrix.part == 'mesh'
+        run: |
+          sh suprem4/tests/run_implant_cell.sh
+          sh suprem4/tests/run_round_merge.sh
+
+  gui-linux:
+    name: Wafer Fab page (Linux)
+    needs: image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - run: zstd -dc image.tar.zst | docker load
+      - name: Start it with the Linux launcher
+        env:
+          OPEN_TCAD_IMAGE: open-tcad:ci
+          OPEN_TCAD_VIEWER_TOKEN: wafer-fab-page-test
+          TCAD_PROJECTS: ${{ github.workspace }}/projects
+        run: |
+          python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
+          nohup ./packaging/linux/run-docker.sh > launcher.log 2>&1 &
+          for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
+          cat launcher.log
+      - name: Run an example in the page
+        run: |
+          /tmp/pw/bin/python tests/gui/drive_fab.py "http://localhost:8765/fab.html#t=wafer-fab-page-test" \
+            rit_pmos150 out --devices pmos_l10 --hours 0.4
+      - name: The files belong to the user, not to root
+        run: |
+          test -z "$(find projects ! -user "$(id -un)" -print -quit)"
+          test -f projects/rit_pmos150/runs/fab/report.html
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: page-linux
+          path: |
+            out
+            launcher.log
+
+  gui-windows:
+    name: Wafer Fab page (Windows)
+    needs: image
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - name: Docker Engine in WSL2 (what Docker Desktop runs)
+        shell: pwsh
+        run: ./tests/gui/windows-docker.ps1 -Image image.tar.zst
+      - name: Start it with run-docker.bat and run an example in the page
+        shell: pwsh
+        run: ./tests/gui/windows-page.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: page-windows
+          path: |
+            out
+            *.log
+
+  publish:
+    name: Publish to ghcr.io
+    needs: [checks, gui-linux, gui-windows]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Push the tested image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          zstd -dc image.tar.zst | docker load
+          for tag in $TAGS; do docker tag open-tcad:ci "$tag" && docker push "$tag"; done

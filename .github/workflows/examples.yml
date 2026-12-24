@@ -64,12 +64,12 @@ jobs:
           mkdir -p work out
           docker pull -q "$IMAGE"
           docker image inspect "$IMAGE" --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | tee out/image.txt
-          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=examples-in-ci -v "$PWD/work:/work" "$IMAGE"
+          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -v "$PWD/work:/work" "$IMAGE"
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
       - name: Run it in the page
         run: |
-          /tmp/pw/bin/python tests/gui/drive_fab.py "http://localhost:8765/fab.html#t=examples-in-ci" \
+          /tmp/pw/bin/python tests/gui/drive_fab.py "http://localhost:8765/fab.html#t=wafer-fab-examples-test" \
             "$EXAMPLE" out --devices "$DEVICES" --workers 4 --hours 5.4
       - name: Pack the results
         if: always()
