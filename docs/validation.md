@@ -79,10 +79,19 @@ Thresholds (old fit): the UCB NMOS reproduces both threshold-implant splits at $
 
 ## 9. How Repeatable the Numbers Are
 
-One deck on one build gives the same numbers on every processor. A change to the engine that alters coordinates only in the last digits still leads to slightly different meshes, and the results move with them. The examples were run up to three times on 23 and 24 December 2026, before and after such changes. The table gives the largest difference between those runs; read a difference between two splits that is smaller than this as noise.
+One deck on one build gives the same numbers on every processor with AVX2 and FMA (nearly every PC since 2013; see [Settings](reference/settings.md)). A change to the engine that alters coordinates only in the last digits still leads to slightly different meshes, and the results move with them. In the night of 23 to 24 December 2026 the examples were run up to three times, before and after such changes. The table gives the largest difference between those runs. A difference between two splits that is smaller than this is noise.
 
 | Example | $V_{T,\text{lin}}$ | Current at 50 mV drain | Current at full drain voltage |
 |---|---|---|---|
-@@ROWS@@
+| RIT Sub-CMOS, NMOS | 7 mV | 0.3 % | 0.6 % |
+| RIT Sub-CMOS, PMOS (boron-doped buried channel) | **27 mV** (2 µm), **125 mV** (1 µm) | 2 % | 3 % |
+| RIT Advanced CMOS | 16 mV | 3 % | 8 % |
+| RIT Advanced CMOS 100 nm | 3 mV | **14 %** | **20 %** |
+@@161@@
+| UCB CMOS161, 2 µm cut of the 3D companion | 1 mV | 2 % | 2 % |
+| UCB CMOS180 | 10 mV | 4 % | 6 % |
+| UCB CMOS180 STI | 4 mV | 7 % | 2 % |
 
 `pmos_l035` of RIT Advanced CMOS is left out: it does not turn off, so it has no usable threshold. RIT Advanced CMOS 100 nm is the least repeatable: under its 3 nm gate dielectric the device mesh keeps some extra interface points of the process mesh, without the 1 nm silicon row beneath them.
+
+The Sub-CMOS PMOS moves because of its threshold implant. Its boron forms a buried channel in which 1e11 cm⁻² shifts the threshold by at least 70 mV, and how much of it the oxides take up varies by a few percent with the mesh. In the RIT 1991 NPN the peak gain varied between 76 and 81 and the Early voltage between −53 and −59 V.
