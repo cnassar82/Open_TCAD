@@ -85,7 +85,7 @@ The first two columns use 10¹³ cm⁻² at 50 keV, and the last uses 10¹⁴ cm
 
 ### Turning On TED
 
-TED is off unless you ask for it: `plus.n` is 0 by default, and none of the example decks set it.
+TED is off unless you ask for it: `plus.n` is 0 by default. The UCB CMOS161 and CMOS180 and the RIT 100 nm examples set it.
 
 ```text
 implant boron dose=1e14 energy=30 dualpearson plus.n=1

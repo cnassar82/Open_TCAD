@@ -22,7 +22,7 @@ Upstream SUPREM-IV's 1991 oxide phosphorus diffusivity (`Dix.0=7.6e-3, Dix.E=3.5
 
 The TED model is valid for boron in inert anneals **with its fitted settings, not with the defaults**. The settings were fitted to four published experiments (Packan, Stolk, Cowern and Lim). They then predicted the boron depths of a fifth, Michel (1987), within 22 nm rms over 14 anneals from 800 to 1000 °C. With the default point-defect values, boron moves several times too far.
 
-TED is off unless a deck sets `plus.n`. The UCB CMOS161 and CMOS180 decks do since 2026-12-23; the other example decks do not. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
+TED is off unless a deck sets `plus.n`. The UCB CMOS161 and CMOS180 decks do since 2026-12-23 and RIT 100 nm Advanced CMOS since 2026-12-24; the other example decks do not. The optional reversible `{311}` model (`s311.*`) fitted the same data less well (27 nm rms against 17.5 nm when the two were compared). The settings ship as `suprem4/data/models/ted_boron.mod`, which a deck has to load. See [Diffusion and Oxidation Models](diffusion-oxidation-models.md#turning-on-ted).
 
 ## 5. Continuous Furnace Temperature Ramps
 

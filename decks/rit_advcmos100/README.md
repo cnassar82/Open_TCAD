@@ -8,7 +8,13 @@ Single mask-driven process deck for the 100 nm effective-channel-length NMOS and
 
 ## Results against RIT's Atlas simulation
 
-Threshold voltages agree within 5 % (NMOS 0.576 against 0.567 V, PMOS −0.648 against −0.67 V; the thesis quotes 0.479 and −0.58 V). **The drive currents do not:** at 1.2 V on gate and drain the NMOS carries 183 µA/µm where the slides give 324 (the thesis: 300), and the PMOS 39 where they give 55 (the thesis: 63). The thresholds do not explain it. The extensions spread too little sideways: the NMOS channel is 123 nm long, where the thesis has 90 nm under the same 125 nm gate. The deck has no implant damage and so no transient enhanced diffusion. A trial with the damage values fitted on UCB CMOS161 gives an 88 nm channel and 316 µA/µm, but junctions of 182 nm (thesis: 102). On lateral grids 6 % coarser or finer the currents change by up to 3 %. Subthreshold swing is 83 / 84 mV/dec against 103 / 96, DIBL 3 / 3 mV/V against 10 / 12.
+The extensions and the source/drain have transient enhanced diffusion with the values fitted on UCB CMOS161; nothing was adjusted for this process.
+
+- **NMOS current matches:** 316 µA/µm at 1.2 V on gate and drain, where the slides give 324 (the thesis: 300). The channel is 88 nm long under the 125 nm gate (thesis: 90 nm).
+- **PMOS current is too low:** 45 µA/µm, where the slides give 55 and the thesis 63. The slides use a 2.5 times higher n-well dose than the thesis deck followed here.
+- **Thresholds are too small:** 0.520 against 0.567 V (NMOS), −0.569 against −0.67 V (PMOS); the thesis quotes 0.479 and −0.58 V.
+- **Junctions are too deep:** 182 and 115 nm after the anneal, against 100 and 80 nm.
+- Subthreshold swing is 81 / 82 mV/dec against 103 / 96, DIBL 5 / 2 mV/V against 10 / 12.
 
 ## How to run in Open TCAD Wafer Fab
 

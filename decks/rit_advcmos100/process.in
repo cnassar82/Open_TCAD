@@ -41,8 +41,9 @@
 #|
 #| ## Model choices
 #| **Process (SUPREM-IV).** Full 2D point-defect diffusion (`method two.dim`) with the calibrated 2026
-#| parameter set (`{311}` transient-enhanced diffusion, interface segregation, activation kinetics, and
-#| polysilicon activation limits). Implants are dual Pearson at 7° tilt and 30° rotation; self-aligned
+#| parameter set (interface segregation, activation kinetics, and polysilicon activation limits) and, from the
+#| extensions on, transient enhanced diffusion with the values fitted on UCB CMOS161. RIT's Athena deck has no
+#| implant damage, but its Monte Carlo implants spread further sideways than the profile tables used here. Implants are dual Pearson at 7° tilt and 30° rotation; self-aligned
 #| extension and S/D implants use 4-quadrant symmetric rotation (`mult.rot=4`) to avoid one-sided poly
 #| gate shadowing, matching Athena's mirrored half-structure. The 3 nm gate dielectric is SUPREM-IV
 #| `oxynitride` (`OxNi`), exported to Genius with relative permittivity $\epsilon_r = 6.5$ (while SiO₂
@@ -176,14 +177,21 @@ structure outfile=reox.str
 #| activates and shapes the retrograde channel profile while keeping the 30 Å gate dielectric intact.
 #| @step reox.str device=nmos,pmos depth=0.6 title="After the re-oxidation"
 #%% cell id=extensions title="Shallow extensions beside the gates"
+# Transient enhanced diffusion from here on, with the values fitted on UCB CMOS161 (decks/ucbcmos161), nothing refitted:
+# plus.n on the implants, the interstitial equilibrium and surface loss in N2, and boron clusters. CMOS161 switches the clusters
+# off for its source/drain anneal; here one anneal serves the extensions and the source/drain, and they stay on (off: PMOS 71 uA/um).
+interst silicon Cstar.0=5.45005e17 Cstar.E=1.11691
+interst silicon /gas Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
+interst silicon /oxide Ksurf.0=7.5836e-3 Ksurf.E=0 Krat.0=0 Krat.E=0
+boron silicon cl.ac=5e-9 cl.fac=1.9 cl.n=0
 # Source/drain extensions (4-quadrant symmetric mult.rot=4 to prevent poly gate shadowing).
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSELECT
-implant arsenic dose=5e+15 energy=20 dualpearson angle=7 rotation=30 mult.rot=4
+implant arsenic dose=5e+15 energy=20 dualpearson angle=7 rotation=30 mult.rot=4 plus.n=1
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=PSELECT
-implant bf2 dose=9e+14 energy=20 dualpearson angle=7 rotation=30 mult.rot=4
+implant bf2 dose=9e+14 energy=20 dualpearson angle=7 rotation=30 mult.rot=4 plus.n=1
 etch photoresist all
 structure outfile=extensions.str
 #| ### Source/drain extensions
@@ -202,11 +210,11 @@ structure outfile=spacers.str
 # Source/drain implants (4-quadrant symmetric).
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSELECT
-implant phosphorus dose=1e+15 energy=25 dualpearson angle=7 rotation=30 mult.rot=4
+implant phosphorus dose=1e+15 energy=25 dualpearson angle=7 rotation=30 mult.rot=4 plus.n=0.065
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=PSELECT
-implant bf2 dose=5e+15 energy=28 dualpearson angle=7 rotation=30 mult.rot=4
+implant bf2 dose=5e+15 energy=28 dualpearson angle=7 rotation=30 mult.rot=4 plus.n=0.05
 etch photoresist all
 structure outfile=source_drain.str
 #| ### Source/drain implants
@@ -253,13 +261,17 @@ structure outfile=device.str
 #| 3000 Å of aluminum, patterned over the contacts.
 #| @step device.str device=nmos,pmos depth=0.6 title="Finished transistors"
 #| ## Results
-#| **Currents are too low.** The thresholds are within 5 % of RIT's Atlas simulation, but at 1.2 V on gate and drain the NMOS
-#| carries 183 µA/µm where the slides give 324 (the thesis: 300), and the PMOS 39 where they give 55 (the thesis: 63). The thresholds
-#| do not explain it: at the same voltage above threshold the NMOS is still 30 to 40 % low. The extensions
-#| spread too little sideways: the NMOS channel is 123 nm long, where the thesis has 90 nm under the same 125 nm gate. The deck has no
-#| implant damage and so no transient enhanced diffusion. A trial with the damage values fitted on UCB CMOS161 gives an 88 nm channel
-#| and 316 µA/µm, but junctions of 182 nm (thesis: 102).
-#| On lateral grids 6 % coarser or finer the currents change by up to 3 %. There are no measured transistors to compare with.
+#| Compared with RIT's Atlas simulation; there are no measured transistors. The transient enhanced diffusion was fitted on
+#| UCB CMOS161 and nothing was adjusted for this process.
+#|
+#| - **NMOS current: matches.** 316 µA/µm at 1.2 V on gate and drain, where the slides give 324 (the thesis: 300), and 109 µA/µm
+#|   at 0.1 V on the drain (slides: 111). The channel is 88 nm long under the 125 nm gate (thesis: 90 nm).
+#| - **PMOS current: too low.** 45 µA/µm, where the slides give 55 and the thesis 63. The slides use a 2.5 times higher n-well dose
+#|   than the thesis deck followed here.
+#| - **Thresholds: too small,** 0.520 V against 0.567 V (NMOS) and −0.569 V against −0.67 V (PMOS).
+#| - **Junctions: too deep,** 182 nm (NMOS) and 115 nm (PMOS) after the anneal, against 100 and 80 nm. The interstitials from the
+#|   extension implants drive the source and drain down.
+#| - **Subthreshold swing and DIBL** are better than in Atlas: 81 and 82 mV/dec against 103 and 96, 5 and 2 mV/V against 10 and 12.
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#vt_nmos unit=V
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos100.json#vt_pmos unit=V
