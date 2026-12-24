@@ -13,7 +13,7 @@ Directives (files are relative to the case folder; `device=NAME` picks a device 
 | `@compare A.str B.str` | two checkpoints side by side with shared axes and material colours |
 | `@profile FILE X0 Y0 X1 Y1 [field=] [start=silicon\|top] [device=a,b] [ref=REF#id] [csv=] [abs=1]` | a 1D cut, from the silicon surface or the top of the stack, with reference series |
 | `@point FILE X Y`, `@value FILE path`, `@measure …`, `@factor NAME` | a single value: a field at a point, a result of a measurement file, a saved measurement recipe, a DOE factor |
-| `@curve PREFIX [device=a,b] [ref=…] [scale=log] [abs=y] [width=µm] [role=linear\|high]` | the curves of an electrical test, scaled to a drawn width, with reference curves |
+| `@curve PREFIX [device=a,b] [ref=…] [scale=log] [abs=y] [width=µm] [role=linear\|high]` | the curves of an electrical test, scaled to a drawn width, with reference curves. Drain currents are drawn as \|ID\| on linear and log scales, so NMOS, PMOS and measured curves can be compared; `abs=none` keeps the signs |
 | `@trend PREFIX.KEY [device=a,b,c] [x=META] [vbs=…] [ref=…]` | one result per device against a `devices.json` value (VT against gate length) |
 | `@check LABEL FILE RECIPE [device=] [nominal=|ref=] [unit=] [tol=]` | a scorecard row (consecutive rows form one table), graded against a nominal or reference value |
 | `@pdfpage PDF PAGE [crop=x0,y0,x1,y1]` | a page (or part of it) of a source document in `process_flows/`, with its citation |

@@ -202,6 +202,6 @@ structure outfile=silicide.str
 #| @check "PMOS subthreshold slope" transfer.measurement.json '{"kind":"Transfer metric","settings":["SS_mV_dec"]}' device=pmos_l03 ref=reference/ucbcmos180_sti.json#pmos_ss_mV_dec unit=mV/dec
 #| @curve transfer device=nmos_l03 scale=log abs=y width=2.5 title="STI NMOS ID–VG at VD = 0.05 and 3.3 V"
 #| @curve transfer device=pmos_l03 scale=log abs=xy width=2.5 title="STI PMOS |ID|–|VG| at |VD| = 0.05 and 3.3 V"
-#| @curve output device=nmos_l03 scale=linear abs=none width=2.5 title="STI NMOS ID–VD (VGS = 1..4 V)"
-#| @curve output device=pmos_l03 scale=linear abs=none width=2.5 title="STI PMOS ID–VD (VGS = −1..−4 V)"
+#| @curve output device=nmos_l03 scale=linear width=2.5 title="STI NMOS ID–VD (VGS = 1..4 V)"
+#| @curve output device=pmos_l03 scale=linear width=2.5 title="STI PMOS ID–VD (VGS = −1..−4 V)"
 quit

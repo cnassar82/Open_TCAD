@@ -77,6 +77,7 @@ Known at the start:
 | 4 | Curves opened from the file list are named by a counter, not by their gate or drain voltage | Fixed on 24 December |
 | 5 | All Genius tests of a wafer start at once, whatever Workers says | Fixed on 24 December |
 | 6 | Projects and stale runs cannot be deleted in the page | Fixed on 24 December |
+| 7 | Reports: some PMOS currents are drawn as magnitudes, others with their sign | Fixed on 24 December |
 
 ## Not in v0.45
 

@@ -392,12 +392,12 @@ structure outfile=device.str
 #| Genius solves each device per µm of width. RIT's Atlas curves do not state their drain bias; they
 #| are drawn for their shape and threshold, and this work's curves are at VDS = ±0.05 V.
 #| @pdfpage process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf 47 crop=0,0.1,1,0.95 title="RIT NMOS simulations (p. 47)"
-#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/rit_advcmos2014.json#nmos_idvg title="NMOS ID–VGS, linear"
+#| @curve transfer device=nmos role=linear scale=linear ref=reference/rit_advcmos2014.json#nmos_idvg title="NMOS ID–VGS, linear"
 #| @pdfpage process_flows/RIT/advanced-cmos/AdvCmos2014_0p25um.pdf 48 crop=0,0.1,1,0.95 title="RIT PMOS simulations (p. 48)"
-#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/rit_advcmos2014.json#pmos_idvg title="PMOS ID–VGS, linear"
+#| @curve transfer device=pmos role=linear scale=linear ref=reference/rit_advcmos2014.json#pmos_idvg title="PMOS ID–VGS, linear"
 #| @curve transfer device=nmos,pmos scale=log abs=xy title="Subthreshold: |ID| against |VGS| at |VDS| = 0.05 and 3.3 V"
-#| @curve output device=nmos scale=linear abs=none title="NMOS ID–VDS"
-#| @curve output device=pmos scale=linear abs=none title="PMOS ID–VDS"
+#| @curve output device=nmos scale=linear title="NMOS ID–VDS"
+#| @curve output device=pmos scale=linear title="PMOS ID–VDS"
 #| @value transfer.measurement.json result.SS_mV_dec device=nmos title="NMOS subthreshold swing" unit=mV/dec
 #| @value transfer.measurement.json result.DIBL_mV_V device=nmos title="NMOS DIBL" unit=mV/V
 #| @value transfer.measurement.json result.SS_mV_dec device=pmos title="PMOS subthreshold swing" unit=mV/dec

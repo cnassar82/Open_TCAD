@@ -14,7 +14,8 @@ a finished case and notes the others under the figure; it fails only when none h
       simulated current per µm (Genius Z.Width = 1 µm) to compare with a measured device;
       role=linear or role=high keeps only the low- or high-VDS transfer curves; vbs=0 (or vbs=0,1)
       only the curves at those |VBS| (a curve without a body bias counts as 0). ymin= / ymax= limit
-      the value axis.
+      the value axis. A drain current is drawn as |ID| on both scales, simulated and reference curves
+      alike (their signs differ between sources); abs=none keeps every sign.
   @trend PREFIX.KEY [device=a,b,c] [x=META] [vbs=0,1,…] [ref=REF#id,…] [scale=…]
       One result value per device against a devices.json metadata value (for example VT against
       "gate_length_um"). vbs= draws one series per |VBS| from a transfer result's linear curves.
@@ -264,6 +265,12 @@ class ProjectReportRenderer(ReportRenderer):
         title = opts.get("title", f"{field} at x = {coords[0]:g} µm")
         return self.figure(figure, title) + self.sources_note(references)
 
+    @staticmethod
+    def magnitude(label):
+        """|I(drain)| [A] for I(drain) [A]"""
+        name, space, unit = label.partition(" [")
+        return f"|{name}|{space}{unit}"
+
     def curve(self, args, opts):
         if len(args) != 1:
             raise ValueError("Use @curve PREFIX (the output prefix of an electrical test).")
@@ -271,17 +278,18 @@ class ProjectReportRenderer(ReportRenderer):
         from electrical import table_column
 
         scale = opts.get("scale", "log")
-        absolute = opts.get("abs", "y" if scale == "log" else "none")
         width = float(opts.get("width", "1"))
         try:   # vbs=0,1: the curves at those |VBS| (a curve without a body bias is at 0)
             biases = [abs(float(v)) for v in opts["vbs"].split(",")] if "vbs" in opts else None
         except ValueError:
             raise ValueError("vbs= takes |VBS| values, e.g. vbs=0 or vbs=0,1,2.") from None
         figure, ax = self.new_axes(8, 4.2)
-        xlabel = ylabel = ""
+        xlabel = ylabel = absolute = ""
         for index, device in enumerate(self.devices(opts)):
             self.select_device(device)
             path, meta = self.measurement(args[0])
+            transistor = bool(meta.get("drain")) and meta["y"].startswith(f"I({meta['drain']})")
+            absolute = opts.get("abs", "y" if scale == "log" or transistor else "none")
             color = SIM_COLORS[index % len(SIM_COLORS)]
             styles = ("-", "--", "-.", ":", (0, (8, 2, 1, 2, 1, 2)), (0, (12, 3)))
             chosen = [curve for curve in meta.get("curves", [])
@@ -308,9 +316,9 @@ class ProjectReportRenderer(ReportRenderer):
         references = self.reference_items(opts["ref"]) if "ref" in opts else []
         for index, (item, _) in enumerate(references):
             self.plot_reference(ax, item, REF_COLORS[index % len(REF_COLORS)], absolute=absolute)
-        ax.set_xlabel(opts.get("xlabel", ("|" + xlabel + "|") if "x" in absolute else xlabel))
+        ax.set_xlabel(opts.get("xlabel", self.magnitude(xlabel) if "x" in absolute else xlabel))
         suffix = f" × W = {width:g} µm" if width != 1 and ylabel.startswith("I(") else ""
-        ax.set_ylabel(opts.get("ylabel", (("|" + ylabel + "|") if "y" in absolute else ylabel) + suffix))
+        ax.set_ylabel(opts.get("ylabel", (self.magnitude(ylabel) if "y" in absolute else ylabel) + suffix))
         self.finish(ax, scale, opts)
         return self.figure(figure, opts.get("title", f"{args[0]}")) + self.sources_note(references)
 

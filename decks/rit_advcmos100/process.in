@@ -271,10 +271,10 @@ structure outfile=device.str
 #| @profile device.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos,pmos title="Channel: |net doping| at the gate centre"
 #|
 #| ### Electrical
-#| @curve transfer device=nmos role=linear scale=linear abs=none ref=reference/rit_advcmos100.json#nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V, per µm of width"
-#| @curve transfer device=pmos role=linear scale=linear abs=none ref=reference/rit_advcmos100.json#pmos_idvg_vd0.1 title="PMOS ID–VG at VD = −0.1 V, per µm of width"
+#| @curve transfer device=nmos role=linear scale=linear ref=reference/rit_advcmos100.json#nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V, per µm of width"
+#| @curve transfer device=pmos role=linear scale=linear ref=reference/rit_advcmos100.json#pmos_idvg_vd0.1 title="PMOS ID–VG at VD = −0.1 V, per µm of width"
 #| @curve transfer device=nmos scale=log abs=y ref=reference/rit_advcmos100.json#nmos_idvg_log_vd0.1,nmos_idvg_log_vd1.5 title="NMOS ID–VG at VD = 0.1 and 1.2 V (RIT: 0.1 and 1.5 V)"
 #| @curve transfer device=pmos scale=log abs=y ref=reference/rit_advcmos100.json#pmos_idvg_log_vd0.1,pmos_idvg_log_vd1.5 title="PMOS ID–VG at VD = −0.1 and −1.2 V (RIT: −0.1 and −1.5 V)"
-#| @curve output device=nmos scale=linear abs=none ref=reference/rit_advcmos100.json#nmos_idvd_vg0.9,nmos_idvd_vg1.2 title="NMOS ID–VD (VGS = 0.3 … 1.2 V)"
-#| @curve output device=pmos scale=linear abs=none ref=reference/rit_advcmos100.json#pmos_idvd_vg0.9,pmos_idvd_vg1.2 title="PMOS ID–VD (VGS = −0.3 … −1.2 V)"
+#| @curve output device=nmos scale=linear ref=reference/rit_advcmos100.json#nmos_idvd_vg0.9,nmos_idvd_vg1.2 title="NMOS ID–VD (VGS = 0.3 … 1.2 V)"
+#| @curve output device=pmos scale=linear ref=reference/rit_advcmos100.json#pmos_idvd_vg0.9,pmos_idvd_vg1.2 title="PMOS ID–VD (VGS = −0.3 … −1.2 V)"
 quit

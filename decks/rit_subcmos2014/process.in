@@ -481,8 +481,8 @@ structure outfile=device.str
 #| @pdfpage process_flows/RIT/subu-cmos/SubCmos2014_0p5um.pdf 74 crop=0,0.1,1,0.95 title="RIT threshold-voltage spreadsheet (p. 74)"
 #| @curve transfer device=nmos_l2,pmos_l2 scale=log abs=xy title="|ID| against |VGS| at |VDS| = 0.1 and 4 V"
 #| @curve transfer device=nmos_l2,pmos_l2 role=linear scale=linear abs=xy title="Linear region, |VDS| = 0.1 V"
-#| @curve output device=nmos_l2 scale=linear abs=none title="NMOS ID–VDS"
-#| @curve output device=pmos_l2 scale=linear abs=none title="PMOS ID–VDS"
+#| @curve output device=nmos_l2 scale=linear title="NMOS ID–VDS"
+#| @curve output device=pmos_l2 scale=linear title="PMOS ID–VDS"
 #| @value transfer.measurement.json result.SS_mV_dec device=nmos_l2 title="NMOS subthreshold swing" unit=mV/dec
 #| @value transfer.measurement.json result.DIBL_mV_V device=nmos_l2 title="NMOS DIBL" unit=mV/V
 #| @value transfer.measurement.json result.SS_mV_dec device=pmos_l2 title="PMOS subthreshold swing" unit=mV/dec

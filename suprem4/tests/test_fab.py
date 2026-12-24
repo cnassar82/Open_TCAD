@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -2090,6 +2091,61 @@ def test_cleaning_up_runs_and_projects():
         finally:
             for name, value in saved.items():
                 os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
+
+
+def test_report_draws_drain_currents_as_magnitudes():
+    """A PMOS curve and its measured points are on the same side of zero, whatever sign either source uses,
+    on linear and log scales; abs=none keeps the signs."""
+    try:
+        import matplotlib  # noqa: F401
+    except ImportError:
+        return "SKIP: matplotlib is not installed"
+    from electrical import MEASUREMENTS, collect_measurements, measurement_cards
+    from project_report import ProjectReportRenderer
+    from test_transfer_metrics import write_curve
+
+    class Drawn(ProjectReportRenderer):
+        def figure(self, figure, title):
+            self.axes = figure.axes[0]
+            return title
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        points = [[-2.0, 1.1e-5], [-1.0, 3e-6], [0.0, 1e-13]]            # |ID| against a negative VG, as UCB plots it
+        item = {"kind": "curve", "provenance": "measured", "source": {}}
+        (tmp / "ref.json").write_text(json.dumps({"items": [
+            {**item, "id": "positive", "label": "positive", "series": points},
+            {**item, "id": "negative", "label": "negative", "series": [[x, -y] for x, y in points]}]}))
+        cases = {}
+        for name, sign in (("nmos", 1), ("pmos", -1)):
+            folder = tmp / name
+            folder.mkdir()
+            values = {"drain": "drain", "gate": "gate", "source": "source", "prefix": "tr", "drain_bias": f"{sign * 0.05}",
+                      "start": "0", "stop": f"{sign * 2}", "criterion": "1e-7", "sweep_step": "0.01", "ramp_step": "0.1"}
+            write_curve(folder / "tr.dat", sign, 0.05, 0, 0.6)
+            (folder / "device.inp").write_text(measurement_cards(MEASUREMENTS[1], values) + "\n")
+            collect_measurements(folder, folder / "device.inp", "Completed")
+            cases[name] = (folder, {})
+        report = Drawn(cases, tmp)
+
+        def drawn(**opts):
+            report.curve(["tr"], {"ref": "ref.json#positive,negative", **opts})
+            return ([[min(line.get_ydata()), max(line.get_ydata())] for line in report.axes.get_lines()],
+                    report.axes.get_xlabel(), report.axes.get_ylabel())
+
+        for device, sign in (("nmos", 1), ("pmos", -1)):
+            for scale in ("linear", "log"):
+                ranges, x_label, y_label = drawn(device=device, scale=scale)
+                assert len(ranges) == 3 and all(low >= 0 and high > 1e-6 for low, high in ranges), (device, scale, ranges)
+                assert y_label == "|I(drain)| [A]" and x_label == "Vapp(gate) [V]", (x_label, y_label)
+        ranges, _, y_label = drawn(device="pmos", scale="linear", abs="none")
+        assert ranges[0][0] < -1e-6 and ranges[1][1] > 1e-6 and y_label == "I(drain) [A]"
+        assert drawn(device="pmos", scale="linear", abs="xy")[1:] == ("|Vapp(gate)| [V]", "|I(drain)| [A]")
+
+        # the shipped decks leave it to this rule: no transistor plot keeps the signs
+        for deck in sorted((ROOT / "decks").glob("*/process.in")):
+            for line in deck.read_text(encoding="utf-8").splitlines():
+                assert not re.match(r"#\|\s*@curve (transfer|output)\b.*\babs=(none|x)\b", line), f"{deck.parent.name}: {line}"
 
 
 def main():
