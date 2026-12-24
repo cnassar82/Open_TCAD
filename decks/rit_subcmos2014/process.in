@@ -51,7 +51,12 @@
 #| spreadsheet (p.74) asks the PMOS implant to move an n⁺-poly gate on the n-well from −1.92 V to −1 V, and
 #| the blanket 7e11 implant takes it to about −0.75 V. The NMOS gets only the blanket implant. By the
 #| slides' own estimate (p-well doping = dose ÷ junction depth, 8e12 ÷ 3 µm ≈ 2.7e16 cm⁻³; homework, p.146)
-#| that gives about +0.55 V. This deck gives −0.78 V for the 2 µm PMOS and 0.50 V for the 2 µm NMOS.
+#| that gives about +0.55 V. This deck gives −0.80 V for the 2 µm PMOS and 0.50 V for the 2 µm NMOS.
+#|
+#| **The PMOS threshold depends on the mesh.** Its boron adjust makes a buried channel, and every 1e11 cm⁻² of
+#| boron in it moves the threshold by at least 70 mV. How much boron the oxides take up varies by a few percent
+#| from mesh to mesh: three runs of 24 December with slightly different meshes gave −0.77 to −0.80 V at 2 µm, and
+#| −0.69 to −0.82 V at 1 µm. The NMOS repeated within 7 mV.
 #|
 #| The ±0.75 V NMOS target belongs to the old p-well implant, B 2e13 35 keV, which RIT replaced with BF₂ 8e12
 #| 110 keV (p.54). The old dose leaves twice the boron in the p-well: 1.3e17 cm⁻³, close to the channel

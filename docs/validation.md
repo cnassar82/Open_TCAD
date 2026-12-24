@@ -76,3 +76,13 @@ On UCB CMOS180 ($L = 0.30\,\mu$m drawn), with nothing fitted, the new constants 
 The CMOS161 NMOS got worse: its $K$ is now 95 µA/V² against 68 in Table 8 (84 on the transistor of UCB's Appendix E), and at a 1 V gate it carries about 50 % too much current. UCB's own SPICE model gives it a 0.50 µm channel under the 0.4 µm gate, where the simulation has 0.33 µm. The full account is in `suprem4/doc/ucb161_calibration_findings_20261223.md`, section 14.
 
 Thresholds (old fit): the UCB NMOS reproduces both threshold-implant splits at $L = 0.4\,\mu$m (0.683 / 0.883 V against 0.670 / 0.892 V) and the body effect at every length; at long channel both UCB transistors have $|V_t|$ about 60 mV above the measurement, which remains open.
+
+## 9. How Repeatable the Numbers Are
+
+One deck on one build gives the same numbers on every processor. A change to the engine that alters coordinates only in the last digits still leads to slightly different meshes, and the results move with them. The examples were run up to three times on 23 and 24 December 2026, before and after such changes. The table gives the largest difference between those runs; read a difference between two splits that is smaller than this as noise.
+
+| Example | $V_{T,\text{lin}}$ | Current at 50 mV drain | Current at full drain voltage |
+|---|---|---|---|
+@@ROWS@@
+
+`pmos_l035` of RIT Advanced CMOS is left out: it does not turn off, so it has no usable threshold. RIT Advanced CMOS 100 nm is the least repeatable: under its 3 nm gate dielectric the device mesh keeps some extra interface points of the process mesh, without the 1 nm silicon row beneath them.
