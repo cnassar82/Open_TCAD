@@ -6,7 +6,6 @@ $env:WSL_UTF8 = "1"
 wsl --update --web-download
 wsl --set-default-version 2
 wsl --install -d Ubuntu-24.04 --no-launch --web-download
-ubuntu2404.exe install --root
 wsl -l -v
 wsl -d Ubuntu-24.04 -u root -- bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io zstd >/dev/null && docker --version && uname -r"
 if ($LASTEXITCODE) { throw "Docker could not be installed in WSL2" }
