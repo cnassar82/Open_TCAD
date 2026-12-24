@@ -92,6 +92,8 @@ One deck on one build gives the same numbers on every processor with AVX2 and FM
 | UCB CMOS180 | 10 mV | 4 % | 6 % |
 | UCB CMOS180 STI | 4 mV | 7 % | 2 % |
 
-`pmos_l035` of RIT Advanced CMOS is left out: it does not turn off, so it has no usable threshold. RIT Advanced CMOS 100 nm is the least repeatable: under its 3 nm gate dielectric the device mesh keeps some extra interface points of the process mesh, without the 1 nm silicon row beneath them.
+`pmos_l035` of RIT Advanced CMOS is left out: it does not turn off, so it has no usable threshold. RIT Advanced CMOS 100 nm was the least repeatable: under its 3 nm gate dielectric some points of the gate interface had no 1 nm silicon row beneath them.
+
+**Since v0.45** every channel point has its row, and so has the poly gate. The table is from before that change. On two process meshes of the 100 nm transistors the currents now differ by at most 3 %. They are not converged into the depth: with a 0.5 nm first row the NMOS current is 7 to 9 % lower. In the examples that solve the poly gate (`poly_depletion=on`) the thresholds are 30 to 43 mV smaller than before, at nearly the same current, because the depletion layer of the poly is now resolved. UCB CMOS161 and CMOS180 were not refitted for this.
 
 The Sub-CMOS PMOS moves because of its threshold implant. Its boron forms a buried channel in which 1e11 cm⁻² shifts the threshold by at least 70 mV, and how much of it the oxides take up varies by a few percent with the mesh. In the RIT 1991 NPN the peak gain varied between 76 and 81 and the Early voltage between −53 and −59 V.

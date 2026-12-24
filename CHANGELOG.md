@@ -2,6 +2,14 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
+## [0.45.0] — not released
+
+- **Device mesh (`regrid device`); results of every transistor with a poly gate can change:** each channel point now has its 1 nm row. Loose mesh points in the poly used to split the gate interface, and 4 or 5 of the 20 channel points of a 100 nm transistor had no fine rows. The rows also go on 25 nm past the gate edge and into the poly gate. Test: `run_device_mesh_rows.py`.
+  - `rit_advcmos100`: two process meshes now give the same currents within 3 % (they differed by up to 16 %). The currents rise by 12 to 65 %. They are not converged into the depth: a 0.5 nm first row lowers the NMOS current by another 7 to 9 %.
+  - Decks that solve the poly (`poly_depletion=on`): the depletion layer of the poly was not resolved, and the thresholds were 30 to 43 mV too large. UCB CMOS161 and CMOS180 are not refitted; the CMOS161 NMOS now lies about 0.1 V below its measured threshold (0.06 V before). Their currents change by less than 3 %.
+- **2.5D devices (experimental):** the joined mesh has the oxide of the width cut. A skin of 1 to 4 nm of silicon was left right under the gate oxide at the bird's beak, and the field oxide was half as thick as in the cut, because the gate was never lifted. The layers across the width now follow the oxide too. Test: `test_25d_birds_beak`.
+- **PDF manual:** GitHub builds it and attaches it to every published release. The build fails if a chapter or a picture is missing or a formula stays raw TeX.
+
 ## [0.4.0] — 2026-12-24
 
 The first release with a GitHub Release page. The section after this one lists what the `v0.4.0` preview of 20 December already had.

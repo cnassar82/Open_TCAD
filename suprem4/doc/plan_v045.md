@@ -39,9 +39,22 @@ Up to three runs of the same decks on slightly different meshes (24 December) sh
 
 **100 nm CMOS.** The device mesh keeps some extra points of the process mesh on the gate interface, without the 1 nm silicon row beneath them (`suprem4/core/src/remesh.cpp`). Under a 3 nm dielectric that changes the current. This does not explain why the currents are far below RIT's Atlas curves; that gap stays open.
 
-**2.5D.** One mesh layer reaches from 0.498 to 0.574 µm across the width. It keeps 8 nm of gate oxide over silicon that already has the light doping of the bird's beak, and that strip turns on early. The layers are placed in `z_planes` (`workbench/fab_25d.py`), which follows the silicon surface; it should also follow the oxide thickness. One curve takes about 3 hours on a GitHub runner.
+**2.5D.** Between 0.498 and 0.574 µm across the width the joined mesh had 8 nm of gate oxide where the width cut has about 30. The layers were not the main reason, as this plan first said. At the tip of the bird's beak the gate dips below the old silicon surface, and the carving left the silicon there, a skin of 1 to 4 nm right under the gate oxide. The gate was also never lifted, so the field had half of its oxide. Both are corrected (`workbench/extrude_3d.py`); what the threshold does is being tested. One curve takes about 3 hours on a GitHub runner.
 
 These fixes can also move the calibrated examples. The limit is their spread today: 20 mV and 3 % for CMOS161, 10 mV and 6 % for CMOS180. If a fix moves them further, it waits until we have decided together what to do.
+
+**Decided on 24 December: the device-mesh fix goes in for every example.** It moves the thresholds of the examples that solve the poly gate (`poly_depletion=on`) past that limit, without a refit:
+
+| Transistor | Threshold | Current at 50 mV drain | Current at full drain voltage |
+|---|---|---|---|
+| CMOS161 NMOS, 0.4 µm | −36 mV | +0.2 % | −2.1 % |
+| CMOS161 PMOS, 0.4 µm | 40 mV less negative | +0.7 % | +1.2 % |
+| CMOS180 NMOS, `nmos_l03` | −32 mV | +0.5 % | −2.4 % |
+| CMOS180 PMOS, `pmos_l03` | 39 mV less negative | +0.4 % | +0.7 % |
+
+The cause is the poly, not the channel: it had no fine rows next to the oxide, so its depletion layer was not resolved. The rows in the poly alone give the whole shift of the CMOS161 NMOS, and with half the spacing along the channel or into the depth the shift stays between −32 and −36 mV. The CMOS161 NMOS now misses its measured threshold by about 0.1 V instead of 0.06 V. That belongs to the next recalibration.
+
+**Still open for the 100 nm CMOS:** the currents now repeat between process meshes (within 3 %), but they are not converged into the depth. With a first row of 0.5 instead of 1 nm the NMOS current is 7 to 9 % lower and its threshold 15 mV higher.
 
 ## 3. Packaging
 

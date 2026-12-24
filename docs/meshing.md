@@ -132,7 +132,7 @@ Genius does **not** solve on the process mesh. After the last process step, Wafe
 - Boundaries and material interfaces keep their shape to 0.3 nm, with their points re-spaced to 8 nm (wider where the process mesh is wider), so the channel gets the same mesh whatever spacing the process steps left.
 - Dopant profiles are transferred with inventory conserved.
 - Thin gate dielectrics are layered.
-- Silicon under thin gate dielectrics gets a structured layer of right-angled cells: `surf.first = 1 nm` first row, growing by `1.3×` down to `surf.depth = 25 nm`.
+- Silicon under thin gate dielectrics gets a structured layer of right-angled cells: `surf.first = 1 nm` first row, growing by `1.3×` down to `surf.depth = 25 nm`. It goes on for 25 nm past the gate's edges, and a poly gate has the same rows on its side.
 - A gate is silicon, poly or metal (aluminum, molybdenum, titanium, titanium silicide) facing silicon across at most `0.1 µm` of oxide or oxynitride. For a gate on a thicker oxide, raise **Device mesh: thickest gate oxide** in **Settings** (`SUPREM4_DEVICE_GATE_OXIDE_MAX_UM`). If a run log says `device surface layer: 0 points`, no gate was found.
 
 This matters hugely for mobility accuracy: on raw process meshes (2–6 nm first rows and obtuse triangles in the channel), linear transconductance can vary by >2× across meshes. On the structured device mesh, spread drops to ~2%, and the calibrated `IALM` surface-scattering parameters assume this 1 nm first row.
