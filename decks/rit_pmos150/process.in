@@ -44,8 +44,9 @@
 #| scale the simulated current to the 200 µm measured device.
 #| @models
 option quiet
-method fermi vertical
-# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). This flow has not been rerun with it.
+# max.points: the mesh point limit; the 140 to 170 um wide cuts come close to it
+method fermi vertical max.points=25000
+# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C).
 boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
 mask name=DIFF gds=1/0 edge.spac=0.25
@@ -102,6 +103,8 @@ structure outfile=diffusion_window.str
 #| @step diffusion_window.str device=pmos_l20 title="Source/drain windows opened in the masking oxide"
 #%% cell id=implant title="As implanted: boron in the windows only"
 # PDF p.35: B11 2e15 cm-2 75 keV.
+# elements half as tall for the implant: without it the junction depth varied from 2.2 to 2.6 um along the source
+regrid
 implant boron dose=2e15 energy=75 dualpearson angle=7 rotation=30
 structure outfile=implant.str
 #| ### Step 10 · Boron implant (IM01)
@@ -195,6 +198,18 @@ structure outfile=device.str
 #| @curve output device=pmos_l20 scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvd_vg2,idvd_vg3,idvd_vg4,idvd_vg5,idvd_vg6,idvd_vg7,idvd_vg8,idvd_vg9,idvd_vg10 title="ID–VD, VG = −2 … −10 V"
 #| @trend transfer.VT_lin_V device=pmos_l10,pmos_l20,pmos_l40 x=gate_length_um ref=reference/rit_pmos150.json#vt_lin xlabel="Gate length (µm)" ylabel="VT, linear extrapolation (V)" title="VT against gate length"
 #| @value transfer.measurement.json result.SS_mV_dec device=pmos_l20 title="Subthreshold swing" unit=mV/dec
+#|
+#| ## What matches and what does not
+#| Nothing in this deck is fitted to the measured transistor.
+#|
+#| - **Current: about 40 % too low.** ID–VG at VD = −0.1 V is 48 % low at VG = −2 V and 40 % at −10 V; the
+#|   ID–VD curves are 42 % low on average from VG = −4 V on, and 56 % at −2 V. The cause is not known. The mesh
+#|   is not it: a run without the finer implant mesh gives the same currents.
+#| - **Threshold:** −1.20 V against −1.08 V measured, both extrapolated from the linear curve.
+#| - **Oxides:** within 10 % of the recipes' targets (gate 664 Å against 700 Å).
+#| - **Junction:** 2.33 µm against ≈2.0 µm in RIT's own simulation; there is no measurement. The mesh
+#|   still makes it too deep: it varies between 2.24 and 2.33 µm along the source and drain, and a
+#|   one-dimensional column with a much finer mesh gives 1.73 µm.
 #|
 #| ## Differences from the slides and limitations
 #| - **Substrate.** The traveler allows 5–15 Ω·cm; the deck uses RIT's Athena background (4.4e14 cm⁻³).

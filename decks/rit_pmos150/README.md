@@ -4,7 +4,8 @@ Single mask-driven process deck based on Lynn Fuller's RIT PMOS 150 course slide
 
 - **Technology:** 150 mm p-channel metal-gate (aluminum) MOSFET on n-type (100) silicon.
 - **Devices in `layout/devices.json`:** `pmos_l20` (measured 200 × 20 µm device), `pmos_l10` (10 µm), and `pmos_l40` (40 µm).
-- **Reference data (`reference/rit_pmos150.json`):** Measured Nanospec oxide thicknesses, four-point-probe sheet resistance (pp. 47–48, 60), junction depth (~2.0 µm), Athena S/D profile (p. 56, RIT simulation), and measured 200 × 20 µm PMOS $I_D$–$V_D$ and $I_D$–$V_G$ curves (p. 76, $V_t \approx -1.13$ V).
+- **Reference data (`reference/rit_pmos150.json`):** measured 200 × 20 µm PMOS $I_D$–$V_D$ and $I_D$–$V_G$ curves (p. 76, $V_t \approx -1.13$ V), the recipes' oxide thicknesses (targets), and RIT's Athena S/D profile (p. 56, a simulation, junction ≈ 2.0 µm).
+- **Result (24 December 2026, nothing fitted):** the current is about 40 % below the measured one, cause unknown; $V_T$ −1.20 V against −1.08 V (linear extrapolation); oxides within 10 % of the targets.
 
 ## How to run
 
