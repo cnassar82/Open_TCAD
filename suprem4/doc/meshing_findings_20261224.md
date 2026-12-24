@@ -1,0 +1,73 @@
+# Meshing and `keep.grid`: findings for the manual
+
+Working notes from 24 December 2026, kept so that `docs/meshing.md` can be updated from them. Every number is measured;
+"open" marks what is not settled. Engine: v0.4 (`a9d81ec`) or `release/v0.45`.
+
+## 1. An oxidation needs fine silicon rows as deep as the silicon it consumes
+
+Wafer: PMOS of `rit_subcmos2014`, phosphorus 9.5e12 cm⁻², 125 keV, then 50 min wet oxidation at 1000 °C (consumes about 0.15 µm of silicon).
+Phosphorus left in the silicon under the gate, after this step (1e12 cm⁻²):
+
+| Mesh | `maskgrid spac` 0.47 | 0.50 | 0.53 |
+|---|---|---|---|
+| Automatic rebuilds (the deck today) | 9.33 | 9.11 | 8.92 |
+| `keep.grid` from the first card | 8.30 | 8.29 | 8.29 |
+| Reference: channel column, rows 4 to 5 times finer | | 8.29 | |
+
+- The dose is right after the implant on every mesh (9.42 to 9.46) and until the wet oxidation starts. The error comes from the oxidation.
+- Cause: the deck asks for rows of 10 nm at the surface. The rebuild after `initialize` replaces them by rows of 30 to 40 nm, whatever the
+  `line y` cards say. The oxide takes up too little phosphorus from such elements, and how much depends on the mesh.
+- `keep.grid` was also faster here: 41 s instead of 67 s.
+
+## 2. `keep.grid` from the first card is not enough for a whole CMOS flow
+
+Channel column of the same PMOS through the whole flow. Boron within 0.1 µm of the surface (1e12 cm⁻²):
+
+| Setting | After the VT implants | After the gate oxide | After the last anneal |
+|---|---|---|---|
+| Automatic rebuilds | 2.02 | 1.50 | 1.06 |
+| `keep.grid` after the gate oxide | 2.02 | 1.50 | 1.05 |
+| A: `keep.grid` from the first card to the end | 1.90 | **1.16** | **0.89** |
+| B: as A, plus one `regrid` after the field oxide | 2.01 | 1.53 | 1.08 |
+| C: `keep.grid` from the first card, switched off after the field oxide | 1.90 | **1.21** | **0.90** |
+| **D: as A, with 10 nm rows down to 0.5 µm** | **2.08** | **1.65** | 1.11 |
+| Reference: 2.5 nm rows down to 0.6 µm | 2.08 | 1.65 | 1.11 |
+
+- The thick oxides consume the fine surface rows. With `keep.grid` nothing replaces them, so the threshold implants and the gate oxidation meet rows of
+  25 nm and more, and the gate oxide takes too much boron.
+- Switching `keep.grid` off (C) does not help: it does not rebuild anything by itself, and the next automatic rebuild comes only after the thin oxides.
+  An explicit `regrid` (B) does, because it works at once and also with `keep.grid` on. It is still 7 % below the reference after the gate oxide.
+- **Best so far: fine rows as deep as the flow consumes silicon, plus `keep.grid` from the first card (D).** Boron agrees with the reference within
+  0.3 % after every step, phosphorus within 3 % (0 to 0.1 µm) and 0.5 % (0 to 0.6 µm). In the deck: `line y loc=0 spac=0.01`, `line y loc=0.5 spac=0.01`,
+  `line y loc=1 spac=0.2`. The whole flow in the column took 63 s, against 108 s for today's deck.
+- Open: whether D holds in 2D (field oxide edges, source/drain, run time). Six runs on GitHub, 51657119948.
+
+## 3. `keep.grid` after the gate oxide: which decks gain
+
+Largest difference in linear threshold between runs that differ only in the lateral grid (−6 %, 0, +6 %):
+
+| Deck, device | Automatic rebuilds | `keep.grid` after the gate oxide | after the reoxidation |
+|---|---|---|---|
+| `rit_subcmos2014` NMOS 1 µm / 2 µm | 7 / 6 mV | 1 / 4 mV (two grids) | |
+| `rit_subcmos2014` PMOS 1 µm / 2 µm | 86 / 62 mV | 49 / 9 mV (two grids) | |
+| `rit_advcmos2014` NMOS / PMOS | 23 / 17 mV | running | 0 / 2 mV (two grids) |
+| `rit_advcmos100` NMOS / PMOS | 5 / 2 mV (two grids) | 0 mV / one grid failed in Genius | |
+
+- What is left in the Sub-CMOS PMOS comes from section 1: the dose is already different before the gate oxide.
+- The setting also moves the threshold itself: Sub-CMOS NMOS +35 mV. Compare with data again after such a change.
+- `rit_advcmos100` has no problem to fix, so it does not need the setting.
+
+## 4. `max.points`
+
+- The Sub-CMOS wafers reached the old limit of 10,000 and were rebuilt 22 to 28 times after the gate oxide. A limit that the flow cannot meet means
+  a rebuild at almost every step.
+- More is not better: with 40,000 one or two of the four wafers stopped on each of the three grids, in the poly anneal or the source/drain anneal
+  ("diffusion retry budget exhausted" in the two logs that were read). With 25,000 the two grids finished so far ran through.
+  Cause of the stop: open.
+- UCB CMOS161 with a higher limit from the start: threshold +1 mV (NMOS) and −4 mV (PMOS), twice the run time. Not worth changing.
+
+## 5. Checks worth describing in the manual
+
+- Run the deck a second time with `maskgrid spac` changed by 6 %. If the threshold moves by more than about 20 mV, the mesh decides the result.
+- For the channel, a 1D-like column (`"point": [x, y]` in `layout/devices.json`) runs the whole flow in about a minute and shows which step goes wrong.
+  Compare the dose in the silicon after every step with a column that has much finer rows.
