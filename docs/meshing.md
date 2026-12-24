@@ -69,6 +69,7 @@ method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=6000
 - **Typical values:** `6000–10000` for 2D CMOS flows (`9000–10000` for 100 nm CMOS or deep STI trenches).
 - **Safety checks:** When the budget triggers, Open TCAD coarsens flat regions with material-aware sizing while checking that dopant inventory stays conserved within `1e-3` and silicon area within `0.1%`.
 - **Photoresist protection:** While photoresist is on the wafer, the budget is temporarily relaxed so masked implants do not trigger an unwanted remesh of the silicon.
+- **Too low a limit costs accuracy:** if the log shows `[point-budget]` at nearly every `diffuse` card, raise the limit (see [Keep the grid](#keep-the-grid-method-keepgrid)).
 - Set `max.points=0` to disable the cap.
 
 ### Oxide spacing and viscous LOCOS convergence
@@ -109,11 +110,62 @@ Automatic regrid runs before diffusion, which is usually enough. There are three
 
    The other warning, `implant retained … of the requested dose`, means that ions left the structure: through the bottom of a thin one, or the open side of a tall gate or mask.
 
-### When to use `method keep.grid`
+### Keep the grid: `method keep.grid`
 
-`method keep.grid` turns off automatic doping regrid so silicon keeps its original vertical `line` columns. Use it **only** when a wide uniform device requires every column to share the exact same 1D vertical profile—for example, a wide bipolar emitter (`decks/rit_npn1991`, which uses `2 µm` X columns of `20 nm` Y rows down to `2.5 µm` and `max.points=26000`).
+SUPREM-IV rebuilds the whole mesh on its own at three points of a 2D flow. `method keep.grid` switches all three off:
 
-> **Tradeoff:** With `keep.grid`, a growing thermal oxide over wide fixed columns can remain one element thick, which makes dopant segregation into the oxide sensitive to column width. For MOSFETs, leave `keep.grid` off.
+1. after `initialize`: the `line` grid becomes a graded mesh;
+2. before a diffusion without oxidation, when thin films such as the gate oxide have just been given extra layers;
+3. after every diffusion of 30 minutes or more: the mesh is refined where the doping changes steeply.
+
+Every rebuild copies the doping to new points, and the copy is not exact. `keep.grid` avoids that error; the price is that nothing refines the mesh for you any more. It changes no physics.
+
+These still change the mesh with `keep.grid` on:
+
+- **`max.points`:** a mesh more than 10 % above the limit is rebuilt at the next diffusion, so set the limit high enough.
+- **An explicit `regrid` card.**
+- **Oxidation, `deposit`, `etch` and the layers in thin films:** they add, move and remove points locally.
+
+**On and off during a flow.** The setting holds until you change it; other `method` cards leave it as it is.
+
+```text
+# on
+method keep.grid
+# off again
+method keep.grid=false
+```
+
+(`^keep.grid`, the old way to switch an option off, is rejected.) Switching it off changes nothing by itself: the next automatic rebuild comes at one of the three points above. For a new mesh right away, use `regrid`, which works in both states.
+
+#### Best practice
+
+- **Most decks:** leave it off, and give the mesh enough points (see below).
+- **A MOSFET whose threshold or channel doping changes when you change the grid:** switch it on **after the gate oxide has grown** and leave it on, with a higher point limit.
+- **A wide uniform device that needs the same vertical grid in every column, such as a bipolar emitter:** switch it on **before `initialize`** (`decks/rit_npn1991`).
+
+For a MOSFET, put one card behind the gate oxidation, as `decks/ucbcmos161` does:
+
+```text
+diffuse time=40 temp=850 dryo2
+method max.points=20000 keep.grid
+```
+
+- **Look for repeated rebuilds first.** Open the log of the process node and look for `[point-budget]` and `auto regrid (thin film)`. If they come back at nearly every `diffuse` card, the limit is below what the wafer needs, and the channel doping changes a little each time.
+- **Raise the limit together with it.** A higher limit alone lets the mesh grow until it reaches the new limit. Check later `method` cards too: a lower `max.points` or `max.nodes` further down brings the rebuilds back.
+- **Refine before you switch it on.** The mesh must already be fine where junctions will form: use `edge.spac` and `halo` on the gate mask. After a later shallow implant, add your own `regrid` card.
+- **Do not switch it off just for a later oxidation.** An oxidation shorter than 30 minutes triggers no automatic rebuild, so the result is the same.
+- **Do not add `regrid` cards as a precaution.** Each one copies the doping once more.
+- **Compare two grids.** Run the wafer again with a slightly different `maskgrid spac=` (0.47 instead of 0.5) and compare the threshold voltages. That is the real test of either setting.
+
+Measured with v0.4 on the boron under the Sub-CMOS PMOS gate, through the anneal after the poly implant, from two different meshes:
+
+| Setting | Rebuilds | Difference between the two meshes |
+| --- | --- | --- |
+| `max.points=10000` | 17 | 2.7 % |
+| `max.points=25000` | 12 | 0.9 % |
+| `max.points=60000 keep.grid` | 0 | 0.8 %, of which 0.7 % was there before the anneal |
+
+> **Oxide grown later stays coarse.** With `keep.grid`, an oxide can stay one element thick, and the dopant it takes up then depends on the mesh. On a flat test wafer (boron 2.6e12 cm⁻², then 20 min of dry oxidation and 20 min of nitrogen at 1000 °C) the silicon kept 0.4 % more boron than without `keep.grid` and 0.3 % less than with four times finer rows. A `regrid` after it put more layers in the oxide but changed the boron in the silicon by 0.4 % through the copy alone. Over wide columns, or in a longer oxidation, the error can be larger.
 
 ---
 
