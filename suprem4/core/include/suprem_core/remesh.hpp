@@ -65,12 +65,13 @@ struct RemeshOptions {
     double si_floor = 0.002;          // material-aware: smallest silicon size when no solution_floor is given (um)
     double film_threshold = 0.04;     // um
     bool film_barriers_only = false;  // true: project only thin dielectric barriers (SiO2/OxNi) between two semiconductor regions
+    bool film_metal_gates = false;    // ... and those between silicon and a metal (Al, Ti, TiSi2, Mo): the device mesh's metal gates
     int film_layers = 2;              // layers across a film ...
     double film_min_layer = 0.002;    // ... each at least this thick (um)
     double film_max_angle = 100;      // deg: film triangles above this are left to Mmg
     double max_points = 0;            // > 0: analytic global point budget enforced on the size field before meshing
     // > 0 (um): device mesh.  Under every thin dielectric barrier between silicon and a gate
-    // (the film pairs of film_barriers_only), rows of points along the silicon's inward normal at
+    // (the film pairs of film_barriers_only and film_metal_gates), rows of points along the silicon's inward normal at
     // depths surface_first, then each spacing x surface_growth, down to surface_depth (or until a
     // spacing reaches the surface's own vertex spacing): a structured, right-angled layer that
     // resolves the inversion layer, locked through Mmg like the film layers.

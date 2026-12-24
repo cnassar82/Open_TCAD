@@ -258,6 +258,7 @@ SUPREM_OPTIONS = {
     "SUPREM4_POINT_BUDGET": ("Point budget factor", "1.5"),
     "SUPREM4_THIN_FILM_LAYERS": ("Minimum element layers across thin dielectric films", "4"),
     "SUPREM4_MIN_DIFFUSION_TEMP": ("Skip inert anneals below (°C)", "700"),
+    "SUPREM4_DEVICE_GATE_OXIDE_MAX_UM": ("Device mesh: thickest gate oxide (µm)", "0.1"),
 }
 
 

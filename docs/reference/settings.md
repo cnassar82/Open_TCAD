@@ -12,6 +12,7 @@ These options map directly to the validated defaults in `suprem4/src/include/sup
 | **Point budget factor** | `SUPREM4_POINT_BUDGET` | `1.5` | Multiplicative node-growth budget before adaptive coarsening triggers. |
 | **Thin-film layers** | `SUPREM4_THIN_FILM_LAYERS` | `4` | Minimum number of triangle layers enforced across thin dielectric films before non-oxidizing diffusions. |
 | **Skip inert anneals below (°C)** | `SUPREM4_MIN_DIFFUSION_TEMP` | `700` | Diffusion is not solved in inert anneals (or the part of an inert ramp) below this temperature: the dopants would not move, and the diffusion models, calibrated for 700–1200 °C, underflow there (a 400 °C sinter). Solid-phase regrowth and low-temperature activation still run, so a 600 °C SPER activation works. Oxidations and predepositions are always solved. |
+| **Device mesh: thickest gate oxide (µm)** | `SUPREM4_DEVICE_GATE_OXIDE_MAX_UM` | `0.1` | `regrid device`, which makes the mesh Genius solves on, puts its 1 nm silicon rows under every gate (poly or metal) on an oxide up to this thick. Raise it for a gate on a thicker oxide. The process mesh does not use it. |
 
 ## Run Limits
 

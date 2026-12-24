@@ -1751,7 +1751,7 @@ def test_settings_dialog():
             tcad_paths.save_settings({"fab_slots": 3, "suprem_options": {"SUPREM4_MAX_POINTS": "9000"}})
             api = FabAPI()
             shown = api.h_fab_settings({}, {})
-            assert [o["value"] for o in shown["options"]] == ["9000", "", "", ""] and len(shown["limits"]) == len(run_guard.DEFAULTS)
+            assert [o["value"] for o in shown["options"]] == ["9000"] + [""] * (len(tcad_paths.SUPREM_OPTIONS) - 1) and len(shown["limits"]) == len(run_guard.DEFAULTS)
             api.h_fab_settings_save({}, {"options": {"SUPREM4_MAX_POINTS": "", "SUPREM4_POINT_BUDGET": "2.5"},
                                          "limits": {"stall_s": "600", "window": ""}})
             assert tcad_paths.load_settings() == {"fab_slots": 3, "suprem_options": {"SUPREM4_POINT_BUDGET": "2.5"},

@@ -87,7 +87,7 @@ One deck on one build gives the same numbers on every processor with AVX2 and FM
 | RIT Sub-CMOS, PMOS (boron-doped buried channel) | **27 mV** (2 µm), **125 mV** (1 µm) | 2 % | 3 % |
 | RIT Advanced CMOS | 16 mV | 3 % | 8 % |
 | RIT Advanced CMOS 100 nm | 3 mV | **14 %** | **20 %** |
-@@161@@
+| UCB CMOS161 | 20 mV | 1 % | 3 % |
 | UCB CMOS161, 2 µm cut of the 3D companion | 1 mV | 2 % | 2 % |
 | UCB CMOS180 | 10 mV | 4 % | 6 % |
 | UCB CMOS180 STI | 4 mV | 7 % | 2 % |

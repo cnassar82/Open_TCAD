@@ -9,7 +9,7 @@ Genius does not solve on the process mesh. After the last process step the Wafer
 - every boundary and interface vertex is kept, so the geometry and contacts stay exactly as the process left them;
 - the doping is transferred with its inventory conserved;
 - thin gate dielectrics are layered;
-- the silicon under them gets a structured layer of right-angled cells, with a first row 1 nm deep, spacings growing by 1.3 and a total depth of 25 nm.
+- the silicon under them gets a structured layer of right-angled cells, with a first row 1 nm deep, spacings growing by 1.3 and a total depth of 25 nm. This goes under poly and metal gates on up to 0.1 µm of oxide (**Device mesh: thickest gate oxide** in **Settings**).
 
 The process mesh is sized for dopants: its first row under the gate is 2–6 nm deep, with obtuse cells in the current path. On it, one 0.4 µm NMOS of fixed doping gave a linear transconductance that spread by a factor of 2.6 across meshes. On the device mesh the spread is 2 %, and halving the first row moves it by about 1 %. If the device mesh cannot be built, SUPREM says so in the run log and Genius uses the process mesh.
 
