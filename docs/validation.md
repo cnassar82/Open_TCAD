@@ -36,17 +36,17 @@ Material-aware Mmg2d coarsening enforces strict dopant-inventory conservation ($
 
 The [UCB CMOS 161 example report](examples/ucbcmos161.html) compares the recalibrated deck (24 December 2026, complete run in the Wafer Fab) with measured SRP profiles, sheet resistances ($R_s$), quasi-static gate $C$–$V$, $I_D$–$V_G$, $I_D$–$V_D$, and $V_t(L)$. See also `suprem4/doc/ucb_cmos161_benchmark.md`.
 
-The deck was recalibrated on 2026-12-23 with oxidation-enhanced and transient enhanced diffusion turned on, and later that day got the published mobility roughness back (section 8). The scattering charge, the series resistance and the width were fitted to the linear curves below; the long-channel thresholds were part of the process fit. The state at $L = 0.4\,\mu$m:
+The deck was recalibrated on 2026-12-23 with oxidation-enhanced and transient enhanced diffusion turned on, and later that day got the published mobility roughness back (section 8). The scattering charge, the series resistance and the width were fitted to the linear curves below; the long-channel thresholds were part of the process fit. The state at $L = 0.4\,\mu$m, on the device mesh of v0.45 (nothing was refitted for it):
 
 | | NMOS | PMOS |
 |---|---|---|
-| $\lvert V_t\rvert$ error at 0 / 1 / 2 / 3 V body bias (Fig. 15) | −32 / −10 / −14 / −12 mV | −32 / −21 / −28 / −9 mV |
-| $I_D$–$V_D$, mean error at $\lvert V_G\rvert$ = 1 / 2 / 3 / 4 V (Fig. 17) | +51 / +11 / +5 / −1 % | +23 / +7 / +6 / +1 % |
-| $I_D$ at 3.3 V drain and $\lvert V_G\rvert$ = 1 / 2 / 3.3 V (Figs. 11, 12) | +95 / +15 / +10 % | +2 / −16 / −17 % |
-| Swing (Table 8) | 87 (85) mV/dec | 84 (90) mV/dec |
-| $\lvert V_t\rvert$ error at $L$ = 1 / 2 µm (Fig. 18) | −41 / −25 mV | −10 / −17 mV |
+| $\lvert V_t\rvert$ error at 0 / 1 / 2 / 3 V body bias (Fig. 15) | −13 / +17 / +17 / +21 mV | −12 / +4 / −3 / +19 mV |
+| $I_D$–$V_D$, mean error at $\lvert V_G\rvert$ = 1 / 2 / 3 / 4 V (Fig. 17) | +34 / +6 / +1 / −4 % | +11 / +2 / +1 / −3 % |
+| $I_D$ at 3.3 V drain and $\lvert V_G\rvert$ = 1 / 2 / 3.3 V (Figs. 11, 12) | +74 / +8 / +4 % | −8 / −21 / −21 % |
+| Swing (Table 8) | 87 (85) mV/dec | 85 (90) mV/dec |
+| $\lvert V_t\rvert$ error at $L$ = 1 / 2 µm (Fig. 18) | −17 / +18 mV | +8 / −1 mV |
 
-Still open: the p-well holds 36 % more boron than the SRP shows (dose from 0.25 to 2.45 µm; UCB's own TSUPREM4 profile holds 50 % more), the n-well 5 % more, the NMOS threshold-implant split moves $V_t$ by 182 mV where 222 mV was measured, the N+ sheet resistance is 62 Ω/sq against 40, and the gate $C$–$V$ does not match: it turns on 0.20 V early at the start of the rise (2.0 fF/µm²) and 0.31 V near its top (2.8 fF/µm²), and the inversion capacitance is 12 % too high (4.06 against 3.63 fF/µm² at 2.8 V). A 1D solver gave smaller gaps, 0.13 and 0.23 V, and 0.02 to 0.09 V if the curve was measured at about 1 MHz, which UCB's report does not say. The threshold-implant split was not rerun. The NMOS transistors of UCB's Figs. 12, 15 and Table 8 differ by 70 mV in threshold among themselves.
+Still open: the p-well holds 36 % more boron than the SRP shows (dose from 0.25 to 2.45 µm; UCB's own TSUPREM4 profile holds 50 % more), the n-well 5 % more, the NMOS threshold-implant split moves $V_t$ by 182 mV where 222 mV was measured, the N+ sheet resistance is 56 Ω/sq against 40, and the gate $C$–$V$ turns on 0.17 V early at the start of the rise (2.0 fF/µm²) and 0.27 V near its top (2.8 fF/µm²). The inversion capacitance now agrees within 1.5 % (3.68 against 3.63 fF/µm² at 2.8 V); it was 12 % too high until v0.45 resolved the depletion layer of the poly. A 1D solver gave smaller gaps, 0.13 and 0.23 V, and 0.02 to 0.09 V if the curve was measured at about 1 MHz, which UCB's report does not say. The threshold-implant split was not rerun. The NMOS transistors of UCB's Figs. 12, 15 and Table 8 differ by 70 mV in threshold among themselves.
 
 ## 8. Device Mesh and Mobility (v0.15)
 
@@ -68,12 +68,12 @@ The UCB NMOS $I_D$–$V_G$ curves at $V_D = 0.05$ and $3.3$ V lie within ±10 % 
 |---|---|---|---|
 | UCB CMOS150 NMOS, $L = 1.2\,\mu$m | 2e10 | −47 to −45 % | −1 to +3 % |
 | UCB CMOS150 PMOS, $L = 1.2\,\mu$m | 2e10 | −3 to +6 % | +2 to +12 % |
-| UCB CMOS161 PMOS, $L = 0.4\,\mu$m | 2e11 | −10 to +4 % | −4 to +6 % |
-| UCB CMOS161 NMOS, $L = 0.4\,\mu$m | 2e11 | −12 to +8 % | −1 to +25 % |
+| UCB CMOS161 PMOS, $L = 0.4\,\mu$m | 2e11 | −10 to +4 % | −7 to +3 % |
+| UCB CMOS161 NMOS, $L = 0.4\,\mu$m | 2e11 | −12 to +8 % | −2 to +21 % |
 
 On UCB CMOS180 ($L = 0.30\,\mu$m drawn), with nothing fitted, the new constants fail: the linear current is about twice the measured one (NMOS +91 to +98 %, PMOS +104 to +124 %; +25 to +33 % and +64 to +69 % with the old fit). The deck now has a 0.40 µm gate, inferred from UCB's SEM photos of the run, the drain shift and the body effect, and the series resistance and electrical width of CMOS161. On the device mesh of v0.45 that gives NMOS −9 to +9 %, PMOS +6 to +19 %; the output curves are on average within 9 % (NMOS) and 3 % (PMOS) from a 2 V gate on, and 12 and 19 % too high at 1 V. $|V_t|$ is 35 to 50 mV below Table 6. It is not a blind test, because the measured curves helped to choose the gate length. No process is fully calibrated yet.
 
-The CMOS161 NMOS got worse: its $K$ is now 95 µA/V² against 68 in Table 8 (84 on the transistor of UCB's Appendix E), and at a 1 V gate it carries about 50 % too much current. UCB's own SPICE model gives it a 0.50 µm channel under the 0.4 µm gate, where the simulation has 0.33 µm. The full account is in `suprem4/doc/ucb161_calibration_findings_20261223.md`, section 14.
+The CMOS161 NMOS got worse: its $K$ is now 93 µA/V² against 68 in Table 8 (84 on the transistor of UCB's Appendix E), and at a 1 V gate its output curve is 34 % too high. UCB's own SPICE model gives it a 0.50 µm channel under the 0.4 µm gate, where the simulation has 0.33 µm. The full account is in `suprem4/doc/ucb161_calibration_findings_20261223.md`, section 14.
 
 Thresholds (old fit): the UCB NMOS reproduces both threshold-implant splits at $L = 0.4\,\mu$m (0.683 / 0.883 V against 0.670 / 0.892 V) and the body effect at every length; at long channel both UCB transistors have $|V_t|$ about 60 mV above the measurement, which remains open.
 
