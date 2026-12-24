@@ -289,7 +289,7 @@ NativeOxide(thick)
     int in;			/* Silicon node to deposit on */
     int addedOx=0;		/* whether anything happened */
     int ir, sr, r;
-    float Normal[MAXDIM];		/* offset for new point */
+    float Normal[MAXDIM]={0};	/* offset for new point; 1D sets x only (y was stack garbage, 2026-12-24) */
     int v[MAXVRT];
     struct LLedge *bnd, *beg, *ende, *bp;
     int g;

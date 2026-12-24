@@ -36,5 +36,10 @@ OMP_WAIT_POLICY=${OMP_WAIT_POLICY:-passive}
 OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-1}
 export SUPREM4_HOME SUP4KEYFILE KEYFILE SUP4MODELRC SUP4IMPDATA IMPFILE DAMFILE SUP4MANDIR
 export OMP_WAIT_POLICY OPENBLAS_NUM_THREADS
+# The same math kernels on every processor with AVX2 and FMA: OpenBLAS would choose them by processor, and a
+# moving mesh turns a different last digit into a different mesh. So a deck gives the same result on each.
+if [ -z "${OPENBLAS_CORETYPE:-}" ] && grep -qw avx2 /proc/cpuinfo 2>/dev/null && grep -qw fma /proc/cpuinfo; then
+    OPENBLAS_CORETYPE=Haswell; export OPENBLAS_CORETYPE
+fi
 
 exec "$candidate/src/suprem4" "$@"

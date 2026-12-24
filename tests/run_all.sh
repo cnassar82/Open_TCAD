@@ -103,6 +103,7 @@ done
 "$PY" "$ROOT/suprem4/tests/run_fe_triangle7.py"
 if command -v "${CC:-gcc}" >/dev/null 2>&1; then
     sh "$ROOT/suprem4/tests/run_implant_cell.sh"
+    sh "$ROOT/suprem4/tests/run_half_clearance.sh"
 fi
 if command -v "${CXX:-g++}" >/dev/null 2>&1; then
     sh "$ROOT/suprem4/tests/run_round_merge.sh"

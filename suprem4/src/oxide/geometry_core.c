@@ -36,6 +36,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
+#include "half_clearance.h"
 #include "suprem_options.h"
 #include "global.h"
 #include "constant.h"
@@ -367,9 +368,15 @@ double geometry_core_collision_dt(double dt)
 		    vqx = (1 - u) * pt[a]->vel[0] + u * pt[b]->vel[0];
 		    vqy = (1 - u) * pt[a]->vel[1] + u * pt[b]->vel[1];
 		    closing = -((pt[p]->vel[0] - vqx) * nx + (pt[p]->vel[1] - vqy) * ny);
-		    if (closing <= 0) continue;
-		    tp = 0.5 * d0 / closing;
-		    if (tp < lim) lim = tp;
+		    if (closing > 0) {
+			tp = 0.5 * d0 / closing;
+			if (tp < lim) lim = tp;
+		    }
+		    {
+			struct moving_point mp = {xcord(p), ycord(p), pt[p]->vel[0], pt[p]->vel[1]};
+			struct moving_point ma = {ax, ay, pt[a]->vel[0], pt[a]->vel[1]}, mb = {bx, by, pt[b]->vel[0], pt[b]->vel[1]};
+			lim = half_clearance_time(&mp, &ma, &mb, d0, lim);
+		    }
 		}
     }
     free(edge); free(sorted); free(pts); free(mark); free(head); free(next);

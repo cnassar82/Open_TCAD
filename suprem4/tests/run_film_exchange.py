@@ -12,6 +12,7 @@ only the cell of the interface node was filled, and the oxide it pushed outwards
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -174,6 +175,15 @@ def main():
         print(f"  {name}: oxide holds {min(oxide):.3f}..{max(oxide):.3f} of C_Si / m")
         if min(oxide) < 0.92 or max(oxide) > 1.1:
             errors.append(f"{name}: the oxide does not hold the silicon's boron / m")
+    # the same column with the C library's code for a processor without AVX2: the 1D native oxide node had an
+    # unset y, and the step control depended on what was in memory
+    os.environ["GLIBC_TUNABLES"] = "glibc.cpu.hwcaps=-AVX2"
+    name = "1D dryo2 m=0.4 grid.oxide=0.02"
+    (work / "no avx2").mkdir()
+    other = run(binary, work / "no avx2", name)[1]
+    print(f"  {name}: silicon loses {done[name][1]:.3%}, without AVX2 {other:.3%}")
+    if abs(other - done[name][1]) > 1e-4:
+        errors.append(f"{name}: the result depends on the processor")
     for e in errors:
         print("FAIL", e)
     if not errors:

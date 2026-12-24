@@ -64,6 +64,7 @@ jobs:
           mkdir -p work out
           docker pull -q "$IMAGE"
           docker image inspect "$IMAGE" --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | tee out/image.txt
+          (grep -m1 "model name" /proc/cpuinfo; grep -m1 -ow avx2 /proc/cpuinfo || echo "no avx2") | tee out/cpu.txt
           docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -v "$PWD/work:/work" "$IMAGE"
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done

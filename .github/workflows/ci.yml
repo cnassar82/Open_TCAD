@@ -63,7 +63,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: image
-      - run: zstd -dc image.tar.zst | docker load
+      - run: zstd -dc image.tar.zst | docker load && lscpu | grep -E "Model name|Flags" | sed -E "s/Flags.*(avx2).*/has avx2/"
       - name: tests/run_all.sh --part ${{ matrix.part }}
         run: |
           docker run --rm --entrypoint bash -v "$PWD:/src" -e PART="${{ matrix.part }}" open-tcad:ci -lc '
@@ -78,6 +78,7 @@ jobs:
         if: matrix.part == 'mesh'
         run: |
           sh suprem4/tests/run_implant_cell.sh
+          sh suprem4/tests/run_half_clearance.sh
           sh suprem4/tests/run_round_merge.sh
 
   gui-linux:

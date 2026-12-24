@@ -31,6 +31,7 @@ def main():
     p.add_argument("--hours", type=float, default=5.5, help="stop the wafers after this many hours and report what finished")
     p.add_argument("--channel", default="chrome", help="installed browser: chrome or msedge")
     a = p.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")     # the page's symbols on a Windows console
     a.out.mkdir(parents=True, exist_ok=True)
     problems, console = [], []
     started = time.monotonic()
