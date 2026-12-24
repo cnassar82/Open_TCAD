@@ -137,7 +137,7 @@ class Model:
 
     def predict(self, raw: dict):
         coded = np.array([[f.code(raw[f.name]) for f in self.factors]])
-        return float(self.design(coded) @ self.coef)
+        return float((self.design(coded) @ self.coef)[0])   # one row in, one value out
 
     def term_label(self, term):
         names = [self.factors[i].label for i in term]

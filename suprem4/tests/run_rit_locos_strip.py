@@ -5,6 +5,7 @@ from pathlib import Path
 from mesh_audit import audit
 from partition_audit import audit_partition
 from inventory_audit import audit_transfer
+from suprem_env import is_launcher,suprem_env
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--binary',type=Path,required=True);p.add_argument('--output',type=Path)
 p.add_argument('--timeout',type=float,default=60,help='simulator timeout in seconds (allow extra time for sanitizer builds)')
@@ -18,14 +19,13 @@ raw=gzip.decompress((f/'before.str.gz').read_bytes());info=json.loads((f/'fixtur
 assert hashlib.sha256(raw).hexdigest()==info['sha256']
 (work/'input.str').write_bytes(raw)
 text='option quiet\n'+'\n'.join(info.get('settings',[]))+'\nstructure infile=input.str\n'+info['command']+'\nstructure outfile=after.str\nquit\n'
-(work/'strip.in').write_text(text);env=os.environ.copy()
+(work/'strip.in').write_text(text);env=suprem_env(binary)   # a launcher sets its own data files
 if a.case=='vertical_constraints':
  env['SUPREM4_CONSTRAINT_TRACE']='1'
  env['SUPREM4_DIAG_LIVE_TRIANGLES']='1'
-for k,n in [('KEYFILE','suprem.uk'),('SUP4KEYFILE','suprem.uk'),('SUP4MODELRC','modelrc'),('IMPFILE','sup4gs.imp'),('SUP4IMPDATA','sup4gs.imp')]:env[k]=str(data/n)
 digest=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
 r={'binary':str(binary),'binary_sha256':digest(binary),'fixture_sha256':info['sha256'],
-   'deck_sha256':digest(work/'strip.in'),'data_sha256':{n:digest(data/n) for n in ('modelrc','suprem.uk','sup4gs.imp')},'errors':[], 'runtime_options':{k:env.get(k) for k in ('SUPREM4_MATERIAL_DOMAINS','SUPREM4_MESH_PATCH_REMOVAL','SUPREM4_MASS_LUMPING','SUPREM4_TIME_INTEGRATOR','SUPREM4_POSITIVITY_STEP','SUPREM4_DEPOSITION_GEOMETRY','SUPREM4_VERTICAL_CONSTRAINTS','SUPREM4_PROCESS_SURFACE')}}
+   'deck_sha256':digest(work/'strip.in'),'data_sha256':None if is_launcher(binary) else {n:digest(data/n) for n in ('modelrc','suprem.uk','sup4gs.imp')},'errors':[], 'runtime_options':{k:env.get(k) for k in ('SUPREM4_MATERIAL_DOMAINS','SUPREM4_MESH_PATCH_REMOVAL','SUPREM4_MASS_LUMPING','SUPREM4_TIME_INTEGRATOR','SUPREM4_POSITIVITY_STEP','SUPREM4_DEPOSITION_GEOMETRY','SUPREM4_VERTICAL_CONSTRAINTS','SUPREM4_PROCESS_SURFACE')}}
 m=binary.parent.parent/'build.json'
 if m.exists():r['build_manifest_sha256']=digest(m)
 with (work/'strip.in').open('rb') as stdin,(work/'strip.log').open('wb') as log:
