@@ -168,6 +168,7 @@ int implant( char * par, struct par_str *param )
 	imp_model = PEARS;		/* two Pearson-IV components */
 	imp_dual = TRUE;
     }
+    imp_dechannel = !is_specified( param, "dechannel" ) || get_bool( param, "dechannel" );
     imp_dose_now = dose;
 
     /*check for override of the model values*/

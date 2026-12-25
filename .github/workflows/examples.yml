@@ -65,8 +65,15 @@ jobs:
           docker pull -q "$IMAGE"
           docker image inspect "$IMAGE" --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | tee out/image.txt
           (grep -m1 "model name" /proc/cpuinfo; grep -m1 -ow avx2 /proc/cpuinfo || echo "no avx2") | tee out/cpu.txt
+          # this branch's SUPREM-IV and page files on top of the release image
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gfortran flex bison libsuitesparse-dev libopenblas-dev > /dev/null
+          python3 suprem4/tools/build_native64.py --jobs 4 | tail -n 4
+          mkdir -p ctx/bin ctx/data && cp "$(readlink -f suprem4/build/latest)/src/suprem4" ctx/bin/ && cp -r "$(readlink -f suprem4/build/latest)/data/." ctx/data/
+          cp -r workbench process3d ctx/ && mkdir -p ctx/tools && cp suprem4/tools/maskdeck.py ctx/tools/
+          printf 'FROM %s\nCOPY bin/ /opt/open-tcad/share/open-tcad/suprem4/bin/\nCOPY data/ /opt/open-tcad/share/open-tcad/suprem4/data/\nCOPY tools/ /opt/open-tcad/share/open-tcad/suprem4/tools/\nCOPY workbench/ /opt/open-tcad/share/open-tcad/workbench/\nCOPY process3d/ /opt/open-tcad/share/open-tcad/process3d/\nRUN ! ldd /opt/open-tcad/share/open-tcad/suprem4/bin/suprem4 | grep "not found"; grep -q dechannel /opt/open-tcad/share/open-tcad/suprem4/data/suprem.uk\n' "$IMAGE" > ctx/Dockerfile
+          docker build -q -t open-tcad:trial ctx
           mkdir -p cfg/open-tcad; echo '{"fab_slots_3d": 2}' > cfg/open-tcad/settings.json   # two 3D jobs at a time fit the runner's 16 GB
-          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100:ro" -e SUPREM4_DECHANNEL=0 -v "$PWD/workbench/fab_doe.py:/opt/open-tcad/share/open-tcad/workbench/fab_doe.py:ro" "$IMAGE"
+          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100:ro" open-tcad:trial
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
       - name: Run it in the page

@@ -168,7 +168,7 @@ int vs;		/*storage location of V defects*/
 	    return -1;
 	}
 	dual_ratio = ratio;
-	dechannel_on = !override2 && !override && !(de_env && de_env[0] == '0');
+	dechannel_on = imp_dechannel && !override2 && !override && !(de_env && de_env[0] == '0');
 	ncomp = dechannel_on ? 3 : 2;
 	cdose[0] = ratio * dose;
 	cdose[1] = (1.0 - ratio) * dose;

@@ -105,7 +105,12 @@ def test_round_trip_shipped_decks():
         assert len(flow.cells) > 1, name
         assert not flow.problems and not any(c.problems for c in flow.cells), name
         # shipped examples carry their cell markers, and no factors or variants: a plain deck
-        assert flow.explicit and not flow.factors and not any(c.variants for c in flow.cells), name
+        assert flow.explicit and not flow.factors, name
+        deck = ROOT / "decks" / name / "process.in"
+        if any(c.variants for c in flow.cells):      # splits need the saved design that says who runs which
+            assert fab_doe.design_path(deck).is_file(), name
+        if fab_doe.design_path(deck).is_file():
+            assert not fab_doe.build_tree(deck, text, fab_doe.load_design(deck))["problems"], name
         explicit = fab_flow.to_text(flow, explicit=True)
         again = fab_flow.parse(explicit)
         assert again.explicit
@@ -425,6 +430,12 @@ def test_variants_skip_and_prune():
     # skipping a cell without variants: "on" keeps it as written
     plain = tree(DECK, fab_doe.Design(cells={"anneal": ["on", "skip"]}))
     assert labels(plain, 3) == ["1", "2"] and not plain["problems"]
+    # an entry for a variant that is switched off stays without a problem and matches nothing
+    off = tree(VARIANT_DECK, fab_doe.Design(factors={"dose": ["1e13", "2e13"]}, cells={"ox": ["dry", "skip"]},
+                                            prune=[{"cell:ox": "wet", "dose": "2e13"}]))
+    assert not off["problems"] and len(off["wafers"]) == 4
+    unknown = tree(VARIANT_DECK, fab_doe.Design(cells={"ox": ["dry"]}, prune=[{"cell:ox": "steam"}]))
+    assert any("Prune entry" in p for p in unknown["problems"])
 
 
 def test_numbering_follows_the_tree():

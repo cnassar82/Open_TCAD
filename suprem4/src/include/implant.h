@@ -113,6 +113,7 @@ struct tilt_factors { double rp, sig, dgam, dbeta, lat_tp, lat_n, tilt_used; };
 extern const char *tilt_table_name(void);
 extern int imp_tilt_factors(int ion, int mat, double energy, double tilt_deg, struct tilt_factors *f);
 EXTERN int imp_dual;            /* dualpearson requested */
+EXTERN int imp_dechannel;       /* layers above the silicon reduce channeling (dechannel=) */
 EXTERN int imp_comp;            /* component being set up: 0 or 1 */
 EXTERN double imp_tilt_deg;     /* implant angle (tilt), degrees */
 EXTERN double imp_rot_deg;      /* wafer rotation (twist), degrees */

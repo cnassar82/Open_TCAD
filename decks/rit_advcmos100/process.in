@@ -131,11 +131,11 @@ structure outfile=pad.str
 # Well implants through the pad oxide (thesis Appendix: P-well B 7e13 100 keV, N-well P 2e13 170 keV).
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=PWELL
-implant boron dose=7e+13 energy=100 dualpearson angle=7 rotation=45 plus.n=0.05
+implant boron dose=7e+13 energy=100 dualpearson dechannel=false angle=7 rotation=45 plus.n=0.05
 etch photoresist all
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=NWELL
-implant phosphorus dose=2e+13 energy=170 dualpearson angle=7 rotation=45
+implant phosphorus dose=2e+13 energy=170 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 # Well drive: 20 min 800->1000 C, 4 h @ 1000 C, 20 min 1000->800 C in N2.
 diffuse time=20 temp=800 t.final=1000 nitrogen
@@ -150,11 +150,11 @@ structure outfile=wells.str
 # Retrograde well implants through the pad oxide (thesis Appendix: B 1e14 45 keV, P 7e13 68 keV).
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=PWELL
-implant boron dose=1e+14 energy=45 dualpearson angle=7 rotation=45
+implant boron dose=1e+14 energy=45 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 deposit photoresist thick=1.5 divisions=6
 etch photoresist mask=NWELL
-implant phosphorus dose=7e+13 energy=68 dualpearson angle=7 rotation=45
+implant phosphorus dose=7e+13 energy=68 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 structure outfile=retrograde.str
 #| ### Retrograde well implants
@@ -204,19 +204,19 @@ structure outfile=reox.str
 # Source/drain extensions: the drain and the source half each with the beam pointing at the gate, as in RIT's mirrored half.
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSEL_D
-implant arsenic dose=5e+15 energy=20 dualpearson angle=7 rotation=45
+implant arsenic dose=5e+15 energy=20 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSEL_S
-implant arsenic dose=5e+15 energy=20 dualpearson angle=7 rotation=225
+implant arsenic dose=5e+15 energy=20 dualpearson dechannel=false angle=7 rotation=225
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=PSEL_D
-implant bf2 dose=9e+14 energy=20 dualpearson angle=7 rotation=45
+implant bf2 dose=9e+14 energy=20 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=PSEL_S
-implant bf2 dose=9e+14 energy=20 dualpearson angle=7 rotation=225
+implant bf2 dose=9e+14 energy=20 dualpearson dechannel=false angle=7 rotation=225
 etch photoresist all
 structure outfile=extensions.str
 #| ### Source/drain extensions
@@ -235,19 +235,19 @@ structure outfile=spacers.str
 # Source/drain implants, again the drain and the source half each from its own side.
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSEL_D
-implant phosphorus dose=1e+15 energy=25 dualpearson angle=7 rotation=45
+implant phosphorus dose=1e+15 energy=25 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=NSEL_S
-implant phosphorus dose=1e+15 energy=25 dualpearson angle=7 rotation=225
+implant phosphorus dose=1e+15 energy=25 dualpearson dechannel=false angle=7 rotation=225
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=PSEL_D
-implant bf2 dose=5e+15 energy=28 dualpearson angle=7 rotation=45
+implant bf2 dose=5e+15 energy=28 dualpearson dechannel=false angle=7 rotation=45
 etch photoresist all
 deposit photoresist thick=1.0 divisions=4
 etch photoresist mask=PSEL_S
-implant bf2 dose=5e+15 energy=28 dualpearson angle=7 rotation=225
+implant bf2 dose=5e+15 energy=28 dualpearson dechannel=false angle=7 rotation=225
 etch photoresist all
 structure outfile=source_drain.str
 #| ### Source/drain implants

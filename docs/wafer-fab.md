@@ -64,7 +64,7 @@ The deck says what may vary: `{{name=default}}` factor values (type them in a ce
 - **Devices** of a mask deck (cells and cuts of `layout/devices.json`; **Devices…** edits them).
 - **Factors**: the levels of each factor, separated by commas or spaces. An empty field keeps the default. **⋯** fills in levels from a range, evenly spaced or (log) evenly spaced in decades: `1e13` to `1e15` with 3 levels gives `1e13, 1e14, 1e15`.
 - **Cell variants**: the variants a cell's wafers get. **Bypass a cell in some wafers** adds a choice between the cell *as written* and *skip*.
-- **Pruned wafers**: select a node and click **Prune these wafers** to leave its combinations out.
+- **Pruned wafers**: select a node and click **Prune these wafers** to leave its combinations out. This also gives each device its own split of a step: `rit_advcmos100` runs a different re-oxidation anneal on the NMOS and the PMOS this way.
 
 Clicking a split badge on a recipe card (such as `dose ×3`) shows its setting in the DOE panel.
 
