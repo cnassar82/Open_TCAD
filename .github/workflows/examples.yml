@@ -38,7 +38,7 @@ jobs:
           import json, os
           runs = json.load(open("tests/gui/examples.json"))["runs"]
           only = {x.strip() for x in os.environ["ONLY"].split(",") if x.strip()}
-          runs = [{"id": f"ted-{k}", "example": "rit_advcmos100", "devices": f"{k[0]}mos"} for k in ("n-AM", "p-AM", "n-AMG")]
+          runs = [{"id": f"ted-{k}", "example": "rit_advcmos100", "devices": f"{k[0]}mos"} for k in ("n-AMX", "p-AMX")]
           tag = "release-v0.45"
           print("runs=" + json.dumps(runs))
           print("image=ghcr.io/" + os.environ["REPOSITORY"].lower() + ":" + tag)

@@ -43,7 +43,7 @@ s,k=re.subn(r' plus\.n=\S+','',s); assert k==4,k
 one('dose=7e+13 energy=100 dualpearson angle=7 rotation=30','dose=7e+13 energy=100 dualpearson angle=7 rotation=45 plus.n=0.05')
 s=s.replace('dualpearson angle=7 rotation=30','dualpearson angle=7 rotation=45')
 if v.endswith('45'): s=s.replace(' mult.rot=4','')
-if v[0]=='n':
+if (v[0]=='n')!=('X' in v):   # X: the other device's re-oxidation
     k=s.index('deposit oxide thick=0.025'); h,t=s[:k],s[k:]
     i=t.index('diffuse time=20 temp=800'); j=t.index('diffuse time=15'); t=t[:i]+t[j:].replace('diffuse time=15 temp=1000 nitrogen continue','diffuse time=15 temp=1000 nitrogen',1).replace('diffuse time=20 temp=1000 t.final=800 nitrogen continue\n','',1); s=h+t
 if 'M' in v:   # RIT mirrors half a transistor: on both sides the beam (tilt 7, rotation 45) points at the gate
