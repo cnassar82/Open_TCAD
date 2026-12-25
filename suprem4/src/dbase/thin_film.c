@@ -441,3 +441,171 @@ int thin_film_conform(int layers)
                 "again and interpolates the film's current profile\n",TF_SWEEPS,total);
     return total;
 }
+
+/* Anisotropic vertical layering of exposed dielectric films (SiO2/OxNi) on
+ * semiconductor (Si/Poly/GaAs) to target thickness target_dz_cm.
+ *
+ * When the geometry core runs on a wide anisotropic grid (e.g. method keep.grid
+ * or a wide planar device), grown oxides can remain 1 element thick because
+ * grid_add() is skipped and grid.oxide acts only as a lower bound.  An implant
+ * stopping in the top of a 1-element-thick masking oxide then shares an edge
+ * directly with the silicon interface and leaks dopant into the channel during
+ * the drive-in (and dopant segregation into a 1-element grown oxide is mesh
+ * dependent).
+ *
+ * Unlike thin_film_conform(), this pass:
+ *   1. pairs semiconductor interfaces (class 0) with exposed gas surfaces (class 1),
+ *      ignoring reflecting sides and backsides (so buried glass substrates are untouched);
+ *   2. sets local layer count L = clamp(ceil(thick / target_dz_cm), 2, 10) wherever
+ *      thick > 1.25 * target_dz_cm;
+ *   3. bisects only edges crossing the film thickness (|ds|*L > 1) via sp_gredg(),
+ *      never calling thin_film_encroached(), so silicon gets zero new vertices and
+ *      horizontal column counts never explode. */
+static int dielectric_layer_round(double target_dz_cm)
+{
+    int i, j, k, e, f, nseg = 0, segcap = 0, has_semi = 0, has_exp = 0;
+    int *index = NULL, *lnode = NULL, count = 0, nn_orig = nn, limit = ned;
+    int splits = 0, refused = 0;
+    struct tf_segment *seg = NULL;
+    double *s = NULL, *tnode = NULL;
+    double levels[16];
+    if(mode != TWOD || target_dz_cm <= 0.0) return 0;
+
+    for(i = 0; i < ne; i++) {
+        if(dead_tri(i) || !leaf(tri[i]) || !thin_film_dielectric(mat_reg(reg_tri(i)))) continue;
+        for(f = 0; f < num_face(i); f++) {
+            int nb = neigh_fc(i, f), cls = -1, pa, pb;
+            if(nb == EXPOSED) {
+                cls = 1;
+                has_exp = 1;
+            } else if(nb >= 0 && !dead_tri(nb)) {
+                int r = reg_tri(nb);
+                if(r >= 0 && r < TF_CLASSES && !INSULATE(mat_reg(r))) {
+                    cls = 0;
+                    has_semi = 1;
+                }
+            }
+            if(cls < 0) continue;
+            if(nseg == segcap) {
+                segcap = segcap ? 2 * segcap : 256;
+                seg = realloc(seg, (size_t)segcap * sizeof(*seg));
+                if(!seg) panic("dielectric layering: out of memory");
+            }
+            pa = pt_nd(nd_face_ele(i, 0, f));
+            pb = pt_nd(nd_face_ele(i, 1, f));
+            seg[nseg].x0 = xcord(pa); seg[nseg].y0 = ycord(pa);
+            seg[nseg].x1 = xcord(pb); seg[nseg].y1 = ycord(pb);
+            seg[nseg].cls = cls;
+            nseg++;
+        }
+    }
+    if(!has_semi || !has_exp) { free(seg); return 0; }
+
+    index = malloc((size_t)nn * sizeof(int));
+    if(!index) panic("dielectric layering: out of memory");
+    for(i = 0; i < nn; i++) {
+        index[i] = -1;
+        if(dead_nd(i) || !thin_film_dielectric(mat_nd(i)) || num_tri_nd(i) == 0) continue;
+        index[i] = count++;
+    }
+    if(count == 0) { free(index); free(seg); return 0; }
+
+    s = malloc((size_t)count * sizeof(double));
+    tnode = malloc((size_t)count * sizeof(double));
+    lnode = malloc((size_t)count * sizeof(int));
+    if(!s || !tnode || !lnode) panic("dielectric layering: out of memory");
+
+    for(i = 0; i < nn; i++) if(index[i] >= 0) {
+        double d0 = INFINITY, d1 = INFINITY, thick;
+        double px = xcord(pt_nd(i)), py = ycord(pt_nd(i));
+        int idx = index[i], L;
+        for(k = 0; k < nseg; k++) {
+            double dist = tf_segment_distance(px, py, &seg[k]);
+            if(seg[k].cls == 0) { if(dist < d0) d0 = dist; }
+            else { if(dist < d1) d1 = dist; }
+        }
+        thick = d0 + d1;
+        if(!isfinite(thick) || thick <= 1.25 * target_dz_cm) {
+            s[idx] = -1.0;
+            tnode[idx] = 0.0;
+            lnode[idx] = 1;
+            continue;
+        }
+        s[idx] = (d0 == 0.0) ? 0.0 : (d1 == 0.0 ? 1.0 : d0 / thick);
+        tnode[idx] = thick;
+        L = (int)ceil(thick / target_dz_cm);
+        if(L < 2) L = 2;
+        if(L > 10) L = 10;
+        lnode[idx] = L;
+    }
+    free(seg);
+
+    for(e = 0; e < limit; e++) {
+        int a, b, ia, ib, L, nlev = 0, lev, q;
+        double sa, sb, ax, ay, bx, by, last_t, elen, ethick;
+        if(!thin_film_interior(e)) continue;
+        a = nd_edg(e, 0); b = nd_edg(e, 1);
+        if(a < 0 || b < 0 || a >= nn_orig || b >= nn_orig) continue;
+        ia = index[a]; ib = index[b];
+        if(ia < 0 || ib < 0) continue;
+        sa = s[ia]; sb = s[ib];
+        if(sa < 0.0 || sb < 0.0) continue;
+        L = lnode[ia] > lnode[ib] ? lnode[ia] : lnode[ib];
+        /* Only refine under-resolved films (1-2 vertical layers across the full thickness);
+         * already multi-layered films (e.g. deposited with divisions >= 3) are left alone. */
+        if(L < 2 || fabs(sb - sa) <= 0.45 || fabs(sb - sa) * L <= 1.0 + 1e-9) continue;
+        ax = xcord(pt_nd(a)); ay = ycord(pt_nd(a));
+        bx = xcord(pt_nd(b)); by = ycord(pt_nd(b));
+        /* Only bisect near-vertical column edges (not shallow diagonals spanning wide
+         * tensor-grid columns or sloped bird's-beak shoulders): splitting off-vertical
+         * edges places off-column vertices that encroach the silicon interface. */
+        elen = hypot(bx - ax, by - ay);
+        ethick = 0.5 * (tnode[ia] + tnode[ib]);
+        if(elen > 1.15 * fabs(sb - sa) * ethick || fabs(bx - ax) > 0.25 * fabs(by - ay)) continue;
+        for(lev = 1; lev < L && nlev < 16; lev++) {
+            double l = (double)lev / (double)L;
+            double t = (l - sa) / (sb - sa);
+            if(t > TF_TMIN && t < 1.0 - TF_TMIN) levels[nlev++] = t;
+        }
+        if(!nlev) continue;
+        for(i = 1; i < nlev; i++)
+            for(j = i; j > 0 && levels[j] > levels[j - 1]; j--) {
+                double tmp = levels[j]; levels[j] = levels[j - 1]; levels[j - 1] = tmp;
+            }
+        last_t = 1.0;
+        for(q = 0; q < nlev; q++) {
+            float point_c[MAXDIM] = {0};
+            int point, node, end = nd_edg(e, 1);
+            if(last_t - levels[q] < TF_TMIN) continue;
+            point_c[0] = ax + levels[q] * (bx - ax);
+            point_c[1] = ay + levels[q] * (by - ay);
+            if((point_c[0] == xcord(pt_nd(a)) && point_c[1] == ycord(pt_nd(a))) ||
+               (point_c[0] == xcord(pt_nd(end)) && point_c[1] == ycord(pt_nd(end))) ||
+               !thin_film_children_valid(e, point_c)) { refused++; continue; }
+            sp_gredg(e, point_c, &point);
+            node = node_mat(nd_pt(point, 0), mat_nd(a));
+            if(node < 0) panic("dielectric layering: split lost its dielectric node");
+            splits++;
+            last_t = levels[q];
+        }
+    }
+    free(s); free(tnode); free(lnode); free(index);
+    if(splits) {
+        bd_connect("dielectric layering");
+        if(getenv("SUPREM4_MESH_DIAG") || getenv("SUPREM4_THIN_FILM_DIAG"))
+            fprintf(stderr, "[dielectric-layer] target_dz=%.3g um splits=%d refused=%d\n",
+                    target_dz_cm * 1e4, splits, refused);
+    }
+    return splits;
+}
+
+int dielectric_layer_conform(double target_dz_cm)
+{
+    int pass, splits, total = 0;
+    for(pass = 0; pass < 3; pass++) {
+        splits = dielectric_layer_round(target_dz_cm);
+        total += splits;
+        if(!splits) break;
+    }
+    return total;
+}

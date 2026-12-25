@@ -7,9 +7,7 @@
     "METAL": "4/0"
   },
   "default_devices": [
-    "pmos_l20",
-    "pmos_l10",
-    "pmos_l40"
+    "pmos_l20"
   ],
   "devices": {
     "pmos_l20": {
@@ -27,44 +25,8 @@
       "type": "pmos",
       "gate_length_um": 20.0,
       "width_um": 200.0,
-      "description": "Metal-gate PMOS, W/L = 200/20 \u00b5m (the measured test device)",
-      "genius": "pmos.inp"
-    },
-    "pmos_l10": {
-      "cell": "PMOS_L10",
-      "cut": [
-        [
-          0,
-          0
-        ],
-        [
-          140.0,
-          0
-        ]
-      ],
-      "type": "pmos",
-      "gate_length_um": 10.0,
-      "width_um": 200.0,
-      "description": "Metal-gate PMOS, W/L = 200/10 \u00b5m",
-      "genius": "pmos.inp"
-    },
-    "pmos_l40": {
-      "cell": "PMOS_L40",
-      "cut": [
-        [
-          0,
-          0
-        ],
-        [
-          170.0,
-          0
-        ]
-      ],
-      "type": "pmos",
-      "gate_length_um": 40.0,
-      "width_um": 200.0,
-      "description": "Metal-gate PMOS, W/L = 200/40 \u00b5m",
-      "genius": "pmos.inp"
+      "genius": "pmos.inp",
+      "description": "Metal-gate PMOS, W/L = 200/20 \u00b5m (the measured test device)"
     }
   }
 }

@@ -2,10 +2,10 @@
 
 Single mask-driven process deck based on Lynn Fuller's RIT PMOS 150 course slides (*PMOS150.pdf* and *SHORT_CAD_PMOS150.pdf*, Rochester Institute of Technology).
 
-- **Technology:** 150 mm p-channel metal-gate (aluminum) MOSFET on n-type (100) silicon.
-- **Devices in `layout/devices.json`:** `pmos_l20` (measured 200 × 20 µm device), `pmos_l10` (10 µm), and `pmos_l40` (40 µm).
-- **Reference data (`reference/rit_pmos150.json`):** measured 200 × 20 µm PMOS $I_D$–$V_D$ and $I_D$–$V_G$ curves (p. 76, $V_t \approx -1.13$ V), the recipes' oxide thicknesses (targets), and RIT's Athena S/D profile (p. 56, a simulation, junction ≈ 2.0 µm).
-- **Result (24 December 2026, nothing fitted):** the current is 15 to 20 % below the measured one from VG = −4 V on (33 % at −2 V in the output curves); $V_T$ −1.20 V against −1.08 V (linear extrapolation); oxides within 10 % of the targets.
+- **Technology:** 150 mm p-channel metal-gate (aluminum) MOSFET on n-type (100) silicon (5–15 Ω·cm).
+- **Device in `layout/devices.json`:** `pmos_l20` (the measured 200 × 20 µm transistor).
+- **Reference data (`reference/rit_pmos150.json`):** Measured 200 × 20 µm PMOS $I_D$–$V_D$ and $I_D$–$V_G$ curves (p. 76, $V_T = -1.0785$ V linear extrapolation), RIT Athena S/D profile and junction depth (~2.0 µm, p. 56, RIT simulation), furnace oxide thickness targets (6500 / 4000 / 8000 / 700 Å, pp. 15, 38–39, 54), and nominal P⁺ sheet resistance target (~100 Ω/sq, `SHORT_CAD_PMOS150.pdf` p. 14). *(Note: the CDE ResMap wafer map on pp. 7, 48 and groove-and-stain image on p. 46 of `PMOS150.pdf` are generic demonstration/textbook figures, not PMOS150 measurements.)*
+- **Result (v0.46):** gate oxide `699.7 Å` vs `700 Å` target; $V_T = -1.067\text{ V}$ vs `-1.079 V` measured (`+11.9 mV`), peak $g_m = 17.6\text{ µS}$ vs `17.0 µS` (`+3.5%`), linear and saturation $|I_D|$ within `2–12%` of measured curves across $V_{GS} = -2\ldots-10\text{ V}$; S/D $R_s = 110.8\text{ }\Omega/\text{sq}$.
 
 ## How to run
 

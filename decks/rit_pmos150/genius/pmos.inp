@@ -3,12 +3,13 @@
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
 
-# IALM inversion-layer mobility, default fixed oxide charge (1e10 cm-2), van Dort quantum correction.
-physics mobility=IALM qf=1e10 vandort=on
+# IALM inversion-layer mobility (nint=2e10 cm-2 for clean 1000 C dry thermal oxide + forming-gas sinter),
+# default fixed oxide charge (1e10 cm-2), van Dort quantum correction.
+physics mobility=IALM qf=1e10 nint=2e10 vandort=on
 
 CONTACT Type=OhmicContact ID=source
-# Aluminum gate work function (4.10 eV)
-CONTACT Type=GateContact  ID=gate WorkFunction=4.1
+# Aluminum gate work function (4.25 eV, consistent with Genius Si affinity 4.17 eV)
+CONTACT Type=GateContact  ID=gate WorkFunction=4.25
 CONTACT Type=OhmicContact ID=drain
 CONTACT Type=OhmicContact ID=body Label=backside
 

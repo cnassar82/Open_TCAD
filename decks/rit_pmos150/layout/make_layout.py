@@ -3,8 +3,8 @@
 
 Mask layers follow the RIT CAD short course (SHORT_CAD_PMOS150.pdf p.54): 1 Diffusion, 2 Oxide (the
 thin gate-oxide region), 3 Contact (dark field: drawn shapes are openings) and 4 Metal (clear field:
-drawn shapes stay metal). The test chip's measured device is 200 µm wide and 20 µm long (PMOS150.pdf
-p.76); the 10 µm and 40 µm devices share every other dimension. The cross-section follows the
+drawn shapes stay metal). The test chip's measured device is 200 µm wide and 20 µm long (PMOS150.pdf p.76); this layout
+contains only that measured transistor (`pmos_l20`). The cross-section follows the
 original hand-drawn deck: 50 µm diffusions, 10 µm gate-oxide overlap of each diffusion, 10 µm
 contacts, 10 µm metal gaps either side of the gate. Text labels on the metal name the contacts.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LAYERS = {"DIFF": 1, "OXIDE": 2, "CONTACT": 3, "METAL": 4}
 WIDTH = 200.0                 # drawn transistor width (µm)
-LENGTHS = {"pmos_l20": 20.0, "pmos_l10": 10.0, "pmos_l40": 40.0}
+LENGTHS = {"pmos_l20": 20.0}
 
 
 def device(name, length):

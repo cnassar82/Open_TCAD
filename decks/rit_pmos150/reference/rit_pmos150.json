@@ -3,6 +3,10 @@
   "pmos150": {
    "citation": "L. Fuller, RIT Metal Gate PMOS Process (PMOS 150), 2016 — PMOS150.pdf",
    "file": "process_flows/RIT/metal-gate-pmos/PMOS150.pdf"
+  },
+  "short_cad": {
+   "citation": "L. Fuller, RIT CAD Short Course — PMOS 150 Design Rules (SHORT_CAD_PMOS150.pdf)",
+   "file": "process_flows/RIT/metal-gate-pmos/SHORT_CAD_PMOS150.pdf"
   }
  },
  "items": [
@@ -2368,6 +2372,19 @@
     "pdf": "pmos150",
     "page": 39,
     "figure": "After anneal and oxide growth"
+   }
+  },
+  {
+   "id": "sd_rs",
+   "kind": "scalar",
+   "label": "P+ source/drain nominal sheet resistance",
+   "value": 100.0,
+   "units": "ohm/sq",
+   "provenance": "target",
+   "source": {
+    "pdf": "short_cad",
+    "page": 14,
+    "figure": "PMOS150 nominal P+ sheet resistance (~100 ohm/sq)"
    }
   }
  ]

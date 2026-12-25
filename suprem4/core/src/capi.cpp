@@ -299,14 +299,27 @@ double default_hmax(const Mesh &m)
 }
 
 // 90th-percentile aspect ratio (longest edge / smallest altitude) of silicon triangles.
-double silicon_p90_aspect_ratio(const Mesh &m)
+// When surface_depth_um > 0, restricts to silicon triangles within that depth of the
+// topmost silicon vertex so deep coarse bulk rows do not dilute the active/implant layer.
+double silicon_p90_aspect_ratio(const Mesh &m, double surface_depth_um = 0.0)
 {
+    double y_top = 1e300;
+    if (surface_depth_um > 0.0) {
+        for (int t = 0; t < (int)m.triangle.size(); ++t) {
+            if (m.material_of(t) != SI) continue;
+            for (int v : m.triangle[t].v) y_top = std::min(y_top, m.point[v].y);
+        }
+    }
     std::vector<double> ars;
     ars.reserve(m.triangle.size());
     for (int t = 0; t < (int)m.triangle.size(); ++t) {
         if (m.material_of(t) != SI) continue;
         const Triangle &tr = m.triangle[t];
         const Point &a = m.point[tr.v[0]], &b = m.point[tr.v[1]], &c = m.point[tr.v[2]];
+        if (surface_depth_um > 0.0) {
+            const double cy = (a.y + b.y + c.y) / 3.0;
+            if (cy > y_top + surface_depth_um) continue;
+        }
         const double lmax = std::max({std::hypot(b.x - a.x, b.y - a.y),
                                       std::hypot(c.x - b.x, c.y - b.y),
                                       std::hypot(a.x - c.x, a.y - c.y)});
@@ -975,13 +988,13 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
     auto say = [&](const std::string &s) { if (msg && msglen > 0) std::snprintf(msg, (size_t)msglen, "%s", s.c_str()); };
     try {
         Mesh in = from_str(read_str(in_path));
-        // Anisotropic silicon grid guard: on large thin-film devices (span > 20 um), an isotropic
+        // Anisotropic silicon grid guard: on large planar devices (span > 20 um), an isotropic
         // auto-regrid (SizeField::AREA_SI) turns a wide, thin-layer tensor grid (e.g. SiOG
-        // 2 um x 5 nm, p90 AR ~ 190) into equilateral triangles with h_area ~ sqrt(AR) * dy,
-        // destroying the vertical resolution. Keep the anisotropic grid automatically when
-        // span > 20 um and silicon p90 AR > threshold (100 by default, so bulk wide devices
-        // like PMOS150 at p90 AR ~ 58 still regrid cleanly; NPN uses explicit method keep.grid).
-        const double max_ar = env("SUPREM4_AUTO_REGRID_MAX_AR", 100.0);
+        // 2 um x 5 nm, PMOS150 2.5 um x 15 nm, NPN 2 um x 20 nm) into equilateral triangles with
+        // h_area ~ sqrt(AR) * dy, destroying near-surface vertical resolution and smearing
+        // implants/junctions. Check both full-substrate and top-1 um active-layer p90 aspect
+        // ratios so coarse deep bulk rows do not hide a fine surface grid.
+        const double max_ar = env("SUPREM4_AUTO_REGRID_MAX_AR", 20.0);
         if (!g_regrid_material_aware && max_ar > 0) {
             double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
             for (const Point &p : in.point) {
@@ -990,11 +1003,13 @@ extern "C" int suprem_core_regrid(const char *in_path, const char *out_path, dou
             }
             const double span = std::max(x1 - x0, y1 - y0);
             if (span > 20.0) {
-                const double p90_ar = silicon_p90_aspect_ratio(in);
+                const double p90_all = silicon_p90_aspect_ratio(in);
+                const double p90_surf = silicon_p90_aspect_ratio(in, 1.0);
+                const double p90_ar = std::max(p90_all, p90_surf);
                 if (p90_ar > max_ar) {
                     char buf[200];
-                    std::snprintf(buf, sizeof buf, "kept anisotropic silicon grid (span %.1f um, p90 AR %.1f > %.0f)",
-                                  span, p90_ar, max_ar);
+                    std::snprintf(buf, sizeof buf, "kept anisotropic silicon grid (span %.1f um, p90 AR %.1f / surf %.1f > %.0f)",
+                                  span, p90_all, p90_surf, max_ar);
                     say(buf);
                     return 0;
                 }

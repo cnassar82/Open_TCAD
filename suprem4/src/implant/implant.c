@@ -29,6 +29,7 @@
 #include "matrix.h"
 #include "defect.h"
 #include "expr.h"
+#include "thin_film.h"
 
 /************************************************************************
  *									*
@@ -238,6 +239,23 @@ int implant( char * par, struct par_str *param )
     }
 
     times(&before);
+    /* Layer any thick exposed dielectric (e.g. a grown masking oxide left 1 element
+     * thick under keep.grid) before the implant lands in it so dopant stopping in
+     * the upper oxide cannot bridge directly to the silicon interface. */
+    if ( mode == TWOD ) {
+	const char *ol = getenv("SUPREM4_OXIDE_LAYERING");
+	if ( !ol || (strcmp(ol, "0") != 0 && strcmp(ol, "off") != 0) ) {
+	    double ox_dz = (oxide_grid > 0.0) ? (double)oxide_grid : 0.08e-4;
+	    if ( ox_dz > 0.08e-4 ) ox_dz = 0.08e-4;
+	    if ( ox_dz < 0.02e-4 ) ox_dz = 0.02e-4;
+	    if ( dielectric_layer_conform( ox_dz ) > 0 ) {
+		extern void geometry_core_reset(void);
+		geom("after implant dielectric layering");
+		geometry_core_reset();
+		UpdateSymbolic++;
+	    }
+	}
+    }
     {   /* dose check (2026-11-28): the gain of the implanted species must be close to
 	 * dose x domain width; a mesh whose surface was coded as a reflecting wall took
 	 * none of a 2e16 implant without any message */

@@ -387,10 +387,17 @@ int coarsen_chains(Geo &g, const SizeField &h, double tol, RemeshReport &rep, do
 // Device mesh: points on the boundary segments at multiples of `space` in the segment's main
 // coordinate (every 2nd, 4th, ... where the size field is that much larger).  The two faces of a
 // gate oxide get the same positions, so film_pass pairs them without inserting points in between.
-int lattice_chains(Geo &g, const SizeField &h, double space)
+int lattice_chains(Geo &g, const SizeField &h, double space,
+                   const std::vector<int> *region_material = nullptr, double oxide_max = 0.0)
 {
+    auto is_oxide = [&](int r) {
+        if (!region_material || r < 0 || r >= (int)region_material->size()) return false;
+        const int m = (*region_material)[r];
+        return m == SIO2 || m == OXNI;
+    };
     int added = 0;
     for (Canon &c : g.C) {
+        const double cap = (oxide_max > 0.0 && (is_oxide(c.left) || is_oxide(c.right))) ? oxide_max : 1e300;
         std::vector<int> out{c.pt[0]};
         for (size_t i = 0; i + 1 < c.pt.size(); ++i) {
             const Point a = g.P[c.pt[i]], b = g.P[c.pt[i + 1]];
@@ -402,8 +409,9 @@ int lattice_chains(Geo &g, const SizeField &h, double space)
                 const double t = (k * space - u0) / (u1 - u0);
                 const Point p{a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)};
                 if (std::min(t, 1 - t) * len < 0.6 * space) continue;
+                const double target = std::min(h(p), cap);
                 long every = 1;
-                while (every < 1024 && 2 * every * space <= h(p)) every *= 2;
+                while (every < 1024 && 2 * every * space <= target) every *= 2;
                 if (k % every == 0) in.push_back({t, snap(p)});
             }
             std::sort(in.begin(), in.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
@@ -688,8 +696,14 @@ int surface_layer(Geo &g, const std::vector<int> &region_material, const std::ve
 {
     if (o.surface_first <= 0 || pairs.empty()) return 0;
     auto mat = [&](int r) { return r >= 0 && r < (int)region_material.size() ? region_material[r] : -1; };
-    std::unordered_set<int> ends;
-    for (const Pair &p : pairs) { ends.insert(p.v); ends.insert(p.w); }
+    std::unordered_map<int, double> end_tox;
+    for (const Pair &p : pairs) {
+        const double t = dist(g.P[p.v], g.P[p.w]);
+        for (int u : {p.v, p.w}) {
+            auto it = end_tox.find(u);
+            end_tox[u] = (it == end_tox.end()) ? t : std::min(it->second, t);
+        }
+    }
     std::vector<std::pair<Point, Point>> geom;
     std::vector<std::array<int, 2>> ids;
     for (const LoopRef &l : g.L)
@@ -709,7 +723,7 @@ int surface_layer(Geo &g, const std::vector<int> &region_material, const std::ve
         std::unordered_set<int> beside;
         if (mat(l.region) == SI && o.surface_edge > 0)
             for (int k = 0; k < n; ++k) {
-                if (!ends.count(segs[k].a)) continue;
+                if (!end_tox.count(segs[k].a)) continue;
                 double len = 0;
                 for (int j = 0; j < n && diel(segs[(k + j) % n]); ++j) {
                     len += dist(g.P[segs[(k + j) % n].a], g.P[segs[(k + j) % n].b]);
@@ -726,7 +740,7 @@ int surface_layer(Geo &g, const std::vector<int> &region_material, const std::ve
         for (int k = 0; k < n; ++k) {
             const Seg &in = segs[(k + n - 1) % n], &out = segs[k];
             const int v = out.a;
-            if ((!ends.count(v) && !beside.count(v)) || !diel(in) || !diel(out) || !done.insert(v).second) continue;
+            if ((!end_tox.count(v) && !beside.count(v)) || !diel(in) || !diel(out) || !done.insert(v).second) continue;
             const Point &pv = g.P[v];
             const Point d1 = unit(pv.x - g.P[in.a].x, pv.y - g.P[in.a].y), d2 = unit(g.P[out.b].x - pv.x, g.P[out.b].y - pv.y);
             if (d1.x * d2.x + d1.y * d2.y < cos_corner) {
@@ -735,8 +749,14 @@ int surface_layer(Geo &g, const std::vector<int> &region_material, const std::ve
             }
             const Point nr = unit(-d1.y - d2.y, d1.x + d2.x);   // loops have their region on the left
             const double lateral = std::min(dist(g.P[in.a], pv), dist(pv, g.P[out.b]));
+            // Scale surface-layer reach to at least 2x the local gate oxide thickness (capped at
+            // 250 nm) so thick-oxide / lightly-doped channels (e.g. 70 nm oxide, 4e14 substrate)
+            // resolve the full inversion-to-depletion tail without changing thin-oxide CMOS.
+            const auto tox_it = end_tox.find(v);
+            const double local_tox = (tox_it == end_tox.end()) ? 0.0 : tox_it->second;
+            const double max_d = std::min(0.25, std::max(o.surface_depth, 2.0 * local_tox));
             std::vector<double> depth;
-            for (double d = o.surface_first, step = o.surface_first; d <= o.surface_depth + 1e-12 && step <= lateral;
+            for (double d = o.surface_first, step = o.surface_first; d <= max_d + 1e-12 && step <= lateral;
                  step *= o.surface_growth, d += step)
                 depth.push_back(d);
             if (depth.empty()) continue;
@@ -1599,7 +1619,8 @@ Mesh remesh(const Mesh &m, const RemeshOptions &o, RemeshReport &rep, const Size
         refine_chains(g, h);
     } else if (o.boundary_space > 0) {
         rep.coarsened = coarsen_chains(g, h, o.boundary_tol, rep, 0, true);
-        const int added = lattice_chains(g, h, o.boundary_space);
+        const int added = lattice_chains(g, h, o.boundary_space, &m.region_material,
+                                         o.surface_first > 0 ? 0.30 : 0.0);
         rep.notes.push_back("device boundaries: " + std::to_string(rep.coarsened) + " points replaced by " + std::to_string(added));
     }
     std::vector<std::pair<int, int>> layer_reg;
