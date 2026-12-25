@@ -163,10 +163,13 @@ static int locate_tri_2d(const struct mc_mesh *m, double x, double y)
 /* Extract a 1D vertical material stack along x = x_probe by intersecting all mesh triangles */
 static void extract_vertical_pad(const struct mc_mesh *m, double x_probe, struct mc_pad *pad)
 {
-    struct { int mat; double y0, y1; } spans[256];
+    struct pad_span { int mat; double y0, y1; } *spans;
     int ns = 0, t, i, j;
 
     pad->n = 0;
+    /* one span per triangle at most: a fine mesh has far more than a fixed buffer holds */
+    spans = (struct pad_span *) malloc((size_t) (m->n_tris > 0 ? m->n_tris : 1) * sizeof(*spans));
+    if (!spans) return;
     for (t = 0; t < m->n_tris; t++) {
         const struct mc_tri *tr = &m->tris[t];
         double ys[3];
@@ -184,7 +187,7 @@ static void extract_vertical_pad(const struct mc_mesh *m, double x_probe, struct
                 ys[ny++] = ya + frac * (yb - ya);
             }
         }
-        if (ny == 2 && fabs(ys[1] - ys[0]) > 1.0e-4 && ns < 256) {
+        if (ny == 2 && fabs(ys[1] - ys[0]) > 1.0e-4) {
             spans[ns].mat = tr->mat;
             spans[ns].y0 = fmin(ys[0], ys[1]);
             spans[ns].y1 = fmax(ys[0], ys[1]);
@@ -216,6 +219,7 @@ static void extract_vertical_pad(const struct mc_mesh *m, double x_probe, struct
         pad->layers[pad->n].y_bot = spans[i].y1;
         pad->n++;
     }
+    free(spans);
 }
 
 /* Build read-only mesh snapshot from SUPREM-IV globals */

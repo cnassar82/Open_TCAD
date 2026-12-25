@@ -335,6 +335,43 @@ quit
     assert 0.94 <= tot_mr <= 1.03, tot_mr
     print(f"  PASS 2D mult.rot=4 crystalline B on poly gate: total={tot_mr:.3f}")
 
+    # A fine, narrow column must give the 1D depth: most ions cross the side extensions, and every
+    # mesh layer has to be in them (a 256-layer limit dropped the oxide and implanted too deep)
+    imp = "bf2 dose=4e12 energy=50 montecarlo n.ions=4000 angle=7 rotation=30"
+    fine = f"""line x loc=0 spac=0.01 tag=l
+line x loc=0.02 spac=0.01 tag=r
+line y loc=0 spac=0.001 tag=t
+line y loc=0.35 spac=0.001
+line y loc=0.8 spac=0.05 tag=b
+region silicon xlo=l xhi=r ylo=t yhi=b
+boundary exposed xlo=l xhi=r ylo=t yhi=t
+boundary backside xlo=l xhi=r ylo=b yhi=b
+method keep.grid
+initialize antimony conc=1e10 orient=100
+deposit oxide thick=0.025 divis=8
+implant {imp}
+structure outfile=o.str
+quit
+"""
+    d_fine = run_deck("twod_fine", fine)
+    _, _, rp_1d, _, _ = parse_1d(
+        run_deck("oned_ref", deck_1d(f"deposit oxide thick=0.025 divis=8\nimplant {imp}")) / "o.str", SPECIES["bf2"])
+    xy, val, stream = {}, {}, []
+    for line in (d_fine / "o.str").read_text().splitlines():
+        w = line.split()
+        if line.startswith("c "): xy[int(w[1])] = float(w[3])
+        elif line.startswith("s "): stream = list(map(int, w[2:]))
+        elif line.startswith("n ") and int(w[2]) == SI:
+            val.setdefault(xy[int(w[1]) + 1], []).append(float(w[3 + stream.index(SPECIES["bf2"])]))
+    prof = sorted((y, sum(v) / len(v)) for y, v in val.items())
+    num = den = 0.0
+    for (y1, v1), (y2, v2) in zip(prof, prof[1:]):
+        num += 0.25 * (v1 + v2) * (y1 + y2) * (y2 - y1)
+        den += 0.5 * (v1 + v2) * (y2 - y1)
+    rp_2d = num / den - prof[0][0]
+    assert abs(rp_2d - rp_1d) < 0.005, ("fine 2D column", rp_2d, rp_1d)
+    print(f"  PASS 2D fine narrow column: mean depth {1e3*rp_2d:.1f} nm vs {1e3*rp_1d:.1f} nm in 1D")
+
     # ------------------------------------------------------------------
     # 7. OpenMP determinism (OMP_NUM_THREADS=1 vs 4 with fixed mc.seed)
     # ------------------------------------------------------------------
