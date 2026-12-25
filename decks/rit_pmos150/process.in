@@ -109,8 +109,6 @@ structure outfile=diffusion_window.str
 #| @step diffusion_window.str device=pmos_l20 title="Source/drain windows opened in the masking oxide"
 #%% cell id=implant title="As implanted: boron in the windows only"
 # PDF p.35: B11 2e15 cm-2 75 keV.
-# elements half as tall for the implant: without it the junction depth varied from 2.2 to 2.6 um along the source
-regrid
 implant boron dose=2e15 energy=75 dualpearson angle=7 rotation=30
 # Switch to two.dim with calibrated OED for the 1100 C wet drive-in and 1000 C gate oxidation.
 method two.dim vertical
