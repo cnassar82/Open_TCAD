@@ -38,7 +38,7 @@ jobs:
           import json, os
           runs = json.load(open("tests/gui/examples.json"))["runs"]
           only = {x.strip() for x in os.environ["ONLY"].split(",") if x.strip()}
-          runs = [{"id": f"ted-{k}", "example": "rit_advcmos100", "devices": f"{k[0]}mos"} for k in ("n-A", "p-A", "n-Ag")]
+          runs = [{"id": f"ted-{k}", "example": "rit_advcmos100", "devices": f"{k[0]}mos"} for k in ("n-AM", "p-AM", "n-AMG")]
           tag = "release-v0.45"
           print("runs=" + json.dumps(runs))
           print("image=ghcr.io/" + os.environ["REPOSITORY"].lower() + ":" + tag)
@@ -67,7 +67,8 @@ jobs:
           (grep -m1 "model name" /proc/cpuinfo; grep -m1 -ow avx2 /proc/cpuinfo || echo "no avx2") | tee out/cpu.txt
           mkdir -p cfg/open-tcad; echo '{"fab_slots_3d": 2}' > cfg/open-tcad/settings.json   # two 3D jobs at a time fit the runner's 16 GB
           ID="${{ matrix.run.id }}"; python3 .github/ted.py "${ID#ted-}"; git diff -U0 decks | tee out/deck.diff
-          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100/process.in:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/process.in:ro" -v "$PWD/decks/rit_advcmos100/genius/nmos.inp:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/genius/nmos.inp:ro" -v "$PWD/decks/rit_advcmos100/genius/pmos.inp:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/genius/pmos.inp:ro" "$IMAGE"
+          R=1; case "$ID" in *G) R=0;; esac
+          docker run -d --name fab -e SUPREM4_AUTO_REGRID=$R -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100/process.in:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/process.in:ro" -v "$PWD/decks/rit_advcmos100/genius/nmos.inp:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/genius/nmos.inp:ro" -v "$PWD/decks/rit_advcmos100/genius/pmos.inp:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/genius/pmos.inp:ro" "$IMAGE"
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
       - name: Run it in the page

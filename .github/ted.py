@@ -46,8 +46,15 @@ if v.endswith('45'): s=s.replace(' mult.rot=4','')
 if v[0]=='n':
     k=s.index('deposit oxide thick=0.025'); h,t=s[:k],s[k:]
     i=t.index('diffuse time=20 temp=800'); j=t.index('diffuse time=15'); t=t[:i]+t[j:].replace('diffuse time=15 temp=1000 nitrogen continue','diffuse time=15 temp=1000 nitrogen',1).replace('diffuse time=20 temp=1000 t.final=800 nitrogen continue\n','',1); s=h+t
-if v.endswith('g'):   # the vertical grid of the thesis' NMOS deck, 10 nm to 0.1 um
-    one('line y loc=0 spac=0.002 tag=top\nline y loc=0.03 spac=0.004\nline y loc=0.15 spac=0.01\n','line y loc=0 spac=0.01 tag=top\nline y loc=0.1 spac=0.01\nline y loc=0.2 spac=0.02\n')
+if 'M' in v:   # RIT mirrors half a transistor: on both sides the beam (tilt 7, rotation 45) points at the gate
+    sel=dict(n='NSELECT',p='PSELECT')[v[0]]; k=0
+    def two(m):
+        half=lambda side,rot:'deposit photoresist thick=1.0 divisions=4\netch photoresist %s p1.x=1.2625\n%s\netch photoresist all\n'%(side,m.group(1).replace(' mult.rot=4','').replace('rotation=45','rotation=%d'%rot))
+        return half('right',45)+half('left',225)
+    s,k=re.subn(r'deposit photoresist thick=1\.0 divisions=4\netch photoresist mask='+sel+r'\n(implant [^\n]*mult\.rot=4[^\n]*)\netch photoresist all\n',two,s); assert k==2,k
+if 'G' in v:   # the thesis' NMOS grid: 10 nm to 0.1 um, 0.1 um below 0.2 um, the wafer ends at 0.5 um; 10 nm sideways
+    a=s.index('line y loc=0 spac=0.002 tag=top'); b=s.index('line y loc=4 spac=0.5 tag=bottom'); s=s[:a]+'line y loc=0 spac=0.01 tag=top\nline y loc=0.1 spac=0.01\nline y loc=0.2 spac=0.1\nline y loc=0.5 spac=0.1 tag=bottom\n'+s[b+len('line y loc=4 spac=0.5 tag=bottom\n'):]
+    one('gds=4/0 edge.spac=0.005 ','gds=4/0 edge.spac=0.01 ')
 if v.endswith('d'):   # the damage factor in the thesis' example statement (section 3.4.5), not in its appendix
     s,k=re.subn(r'^(implant (?:arsenic|bf2|phosphorus) dose=\S+ energy=(?:20|25|28) .*)$',r'\1 plus.n=0.05',s,flags=re.M); assert k==4,k
 p.write_text(s)

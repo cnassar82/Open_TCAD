@@ -26,19 +26,27 @@ def xj(y,n):
     if not len(k): return float('nan')
     i=k[0]; return 1e3*(y[i-1]+(y[i]-y[i-1])*n[i-1]/(n[i-1]-n[i]))
 def row(l,v): print(f'{l:42s}',' '.join(f'{x:8.1e}' for x in v))
-root=Path(sys.argv[1]); get=lambda n:F(sorted(root.rglob(n+'.str') if any(root.rglob(n+'.str')) else root.rglob('anneal.str'),key=lambda p:p.stat().st_mtime)[-1])
-re=get('reox'); y,n=re.cut(C,net('')); t='n' if n[2]<0 else 'p'; W={'n':'Arsenic','p':'Boron'}[t]
-print(t.upper()+'MOS'); print(f"{'depth um':42s}",' '.join(f'{d:8g}' for d in D)); g=lambda k:np.interp(D,*S(f'thesis_{t}mos_{k}_net').T)
-row('channel after reox: thesis',g('channel')); row('   ours',np.interp(D,y,abs(n)))
-an,fi=get('anneal'),get('silicide')
-for k,d in(('ext',.13),('sd',.70)):
-    row(f'{k}: thesis net active',g(k)); y,n=fi.cut(C-d,net('Active')); row('   ours net active, after 700 C',np.interp(D,y,abs(n))); y,c=fi.cut(C-d,net('')); row('   ours net chemical',np.interp(D,y,abs(c))); y,a=an.cut(C-d,net('Active')); print(f'   junction nm: chemical {xj(*fi.cut(C-d,net("")))!s:.5}, active {xj(*fi.cut(C-d,net("Active")))!s:.5}, active at the anneal snapshot {xj(y,a)!s:.5}')
-X=np.r_[-100:-29:5]/1e3; print(f"{'along the surface, nm from the gate centre':42s}",' '.join(f'{1e3*x:8.0f}' for x in X))
-def edge(x,n,lv=5e18):
-    m=x<=0; x,n=x[m],n[m]; i=np.where(n>lv)[0][-1]; return 1e3*(x[i]+(x[i+1]-x[i])*np.log(n[i]/lv)/np.log(n[i]/max(n[i+1],1e10)))
-r=S('thesis_nmos_surface_arsenic' if t=='n' else 'thesis_pmos_surface_boron'); r[:,0]-=1; q=np.c_[-r[::-1,0],r[::-1,1]]
-for l,a in(('left',r),('right',q)): row(f'{W}: thesis {l}',np.interp(X,*a.T)); print(f'   edge at 5e18: {edge(*a.T):.1f} nm')
-A='Active' if t=='n' else ''
-for dy in(.003,.010,.020):
-    x,n=fi.cut(fi.y0+dy,{W+A:1},1)
-    for l,x1,n1 in(('left',x-C,n),('right',(C-x)[::-1],n[::-1])): row(f'   ours {dy*1e3:.0f} nm deep, {l}',np.interp(X,x1,n1)); print(f'   edge at 5e18: {edge(x1,n1):.1f} nm')
+root=Path(sys.argv[1]); ALL={}
+for f in sorted(root.rglob('*.str')):
+    if f.stem in('reox','anneal','silicide'):
+        o=F(f); yy,nn=o.cut(C,net('')); ALL.setdefault(('n' if nn[2]<0 else 'p',f.stem),o)
+def report(t):
+    get=lambda n:ALL[t,n]; re=get('reox'); y,n=re.cut(C,net('')); W={'n':'Arsenic','p':'Boron'}[t]
+    print(t.upper()+'MOS'); print(f"{'depth um':42s}",' '.join(f'{d:8g}' for d in D)); g=lambda k:np.interp(D,*S(f'thesis_{t}mos_{k}_net').T)
+    row('channel after reox: thesis',g('channel')); row('   ours',np.interp(D,y,abs(n)))
+    an,fi=get('anneal'),get('silicide')
+    for k,d in(('ext',.13),('sd',.70)):
+        row(f'{k}: thesis net active',g(k)); y,n=fi.cut(C-d,net('Active')); row('   ours net active, after 700 C',np.interp(D,y,abs(n))); y,c=fi.cut(C-d,net('')); row('   ours net chemical',np.interp(D,y,abs(c))); y,a=an.cut(C-d,net('Active')); print(f'   junction nm: chemical {xj(*fi.cut(C-d,net("")))!s:.5}, active {xj(*fi.cut(C-d,net("Active")))!s:.5}, active at the anneal snapshot {xj(y,a)!s:.5}')
+    X=np.r_[-100:-29:5]/1e3; print(f"{'along the surface, nm from the gate centre':42s}",' '.join(f'{1e3*x:8.0f}' for x in X))
+    def edge(x,n,lv=5e18):
+        m=x<=0; x,n=x[m],n[m]; i=np.where(n>lv)[0][-1]; return 1e3*(x[i]+(x[i+1]-x[i])*np.log(n[i]/lv)/np.log(n[i]/max(n[i+1],1e10)))
+    r=S('thesis_nmos_surface_arsenic' if t=='n' else 'thesis_pmos_surface_boron'); r[:,0]-=1; q=np.c_[-r[::-1,0],r[::-1,1]]
+    for l,a in(('left',r),('right',q)): row(f'{W}: thesis {l}',np.interp(X,*a.T)); print(f'   edge at 5e18: {edge(*a.T):.1f} nm')
+    A='Active' if t=='n' else ''
+    for dy in(.003,.010,.020):
+        x,n=fi.cut(fi.y0+dy,{W+A:1},1)
+        for l,x1,n1 in(('left',x-C,n),('right',(C-x)[::-1],n[::-1])): row(f'   ours {dy*1e3:.0f} nm deep, {l}',np.interp(X,x1,n1)); print(f'   edge at 5e18: {edge(x1,n1):.1f} nm')
+
+for t in 'np':
+    ALL.setdefault((t,'silicide'),ALL.get((t,'anneal')))
+    if ALL[t,'silicide']: report(t)
