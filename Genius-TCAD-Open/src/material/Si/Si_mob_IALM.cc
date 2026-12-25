@@ -625,14 +625,15 @@ private:
     ACC_COUL   = 0.25;
     ACC_SR     = 0.0;
 
-    // High-field velocity saturation (calibrated on UCB CMOS161 Fig. 17 ID-VD and RIT Sub-CMOS):
-    // at 300 K (1 + 0.8*exp(0.5) = 2.319), VSATN0=1.80e7 -> vsat_n = 7.76e6 cm/s and
-    // VSATP0=1.75e7 -> vsat_p = 7.55e6 cm/s (previous 2.40e7 gave unphysical vsat_p > vsat_n).
-    BETAN   = 2.000000E+00;
-    BETAP   = 1.000000E+00;
-    VSATN0  = 1.800000E7*cm/s;
+    // High-field velocity saturation: published silicon values of Canali et al. (IEEE TED 22, 1045, 1975,
+    // Table II; standard in Sentaurus): at 300 K (1 + 0.8*exp(0.5) = 2.319),
+    // VSATN0=2.48e7 -> vsat_n = 1.07e7 cm/s (BETAN = 1.109),
+    // VSATP0=1.94e7 -> vsat_p = 8.37e6 cm/s (BETAP = 1.213).
+    BETAN   = 1.109000E+00;
+    BETAP   = 1.213000E+00;
+    VSATN0  = 2.480000E7*cm/s;
     VSATN_A = 0.8;
-    VSATP0  = 1.750000E7*cm/s;
+    VSATP0  = 1.940000E7*cm/s;
     VSATP_A = 0.8;
 
 #ifdef __CALIBRATE__
