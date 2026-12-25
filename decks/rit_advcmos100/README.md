@@ -14,21 +14,21 @@ Everything here is a comparison of two simulations: SUPREM-IV and Genius against
 
 | At 1.2 V | NMOS, thesis | NMOS, here | PMOS, thesis | PMOS, here |
 |---|---|---|---|---|
-| Threshold (V) | 0.492 (text: 0.479) | 0.472 | −0.586 (text: −0.58) | −0.597 |
-| Current at 0.1 V on the drain (µA/µm) | 77 | 64 | 17.5 | 21.3 |
-| Drive current (µA/µm) | 299 | 248 | 62 | 70 |
-| Subthreshold swing (mV/dec) | 80 | 78 | 80 | 80 |
+| Threshold (V) | 0.492 (text: 0.479) | 0.479 | −0.586 (text: −0.58) | −0.601 |
+| Current at 0.1 V on the drain (µA/µm) | 77 | 78 | 17.5 | 23.9 |
+| Drive current (µA/µm) | 299 | 282 | 62 | 75 |
+| Subthreshold swing (mV/dec) | 80 | 79 | 80 | 80 |
 | DIBL (mV/V) | 2.9 | 3.6 | 4.1 | 3.8 |
 | Extension junction (nm) | 40 | 40 | 50 | 55 |
 | Source/drain junction (nm) | 102 | 78 | 85 | 89 |
 
 The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
 
-- **NMOS: the threshold agrees, the drive current is 17 % low.** Two differences in the doping explain it: the channel boron lies too shallow, and the extensions end 4 nm further from the middle of the gate. With the thesis' doping in this transistor the drive current is 310 µA/µm, 4 % above the thesis, but the threshold is then 0.432 V, 60 mV too low; the cause of that is not known.
-- **PMOS: the threshold agrees, the drive current is 13 % high.** The cause is not known.
+- **PMOS: the threshold agrees, the drive current is 22 % high.** Our boron extensions reach about 8 nm further under the gate on each side than the thesis' do. With their edges where the thesis has them, this transistor gives 61 µA/µm. Why boron spreads further in our spike anneal is not known.
+- **NMOS: the threshold agrees and the drive current is 5 % low,** but partly because two errors cancel. Our doping lowers the current (the channel boron lies too shallow, and the extensions end about 5 nm further from the middle of the gate). With the thesis' doping in this transistor the drive current is 337 µA/µm, 13 % too high, and the threshold 0.455 V, 37 mV too low; the cause of that is not known.
 - **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current.
-- **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. With the default the NMOS has 0.513 V and 216 µA/µm, and the PMOS −0.613 V and 63 µA/µm. So the switch brings the NMOS closer to the thesis and the PMOS current further away. It was chosen after looking at the thesis' profiles, so the better NMOS is not a blind prediction.
-- **Mobility:** Atlas takes the electric field at each point, Genius an average field at the gate oxide. With Atlas' choice (`ESurface=false` on the `MODEL` card) the NMOS gives 282 µA/µm and the PMOS 76. The deck keeps the default of Genius.
+- **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. The switch was chosen after looking at the thesis' profiles, so the better NMOS is not a blind prediction.
+- **Mobility:** the deck uses Atlas' version of the Lombardi (CVT) model: the electric field at each point (`ESurface=false`; Genius' default is an average field at the gate dielectric) and Atlas' hole formula. It raises the drive current from 248 to 282 µA/µm (NMOS) and from 70 to 75 (PMOS). It follows the Atlas manual and was also chosen after a first comparison; it moves the PMOS away from the thesis.
 
 The report shows all 17 line profiles of the thesis next to ours, and a section *What we learned* with the tests behind these statements.
 
@@ -45,7 +45,7 @@ The report shows all 17 line profiles of the thesis next to ours, and a section 
 - **One number is read from the thesis results:** the boron solubility at 700 °C (1.4e19 cm⁻³), from the flat tops of its p⁺ profiles. The manual's table starts at 800 °C.
 - **Implant beam:** the thesis simulates half a transistor with one tilted beam and mirrors it, so on both sides the beam points at the gate. The layout has the select windows cut at the gate centre (`NSEL_S`, `NSEL_D`, `PSEL_S`, `PSEL_D`), and the deck implants each half from its own side. These are a simulation aid, not masks of the process.
 - **Re-oxidation anneal:** the thesis' PMOS deck ramps from and to 800 °C, its NMOS deck does not. The re-oxidation step has two splits, `no_ramps` and `ramps`, and the saved design (`process.fab.json`) prunes the other one, so each device runs its own thesis version. To try the other combination, put the pruned wafers back in the **DOE** panel.
-- **Device, Atlas' models** (`models cvt srh`): Lombardi CVT mobility, Boltzmann statistics, SRH only, no band-gap narrowing, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$, gates at 4.17 and 5.25 eV, and Atlas' silicon (1.08 eV, permittivity 11.8) and oxynitride (permittivity 7.5). The `PMI` cards in `genius/*.inp` set these; they replace the exporter's 6.5 for oxynitride.
+- **Device, Atlas' models** (`models cvt srh`): Lombardi CVT mobility with Atlas' field and hole formula, Boltzmann statistics, SRH only, no band-gap narrowing, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$, gates at 4.17 and 5.25 eV, and Atlas' silicon (1.08 eV, permittivity 11.8) and oxynitride (permittivity 7.5). The `MODEL` and `PMI` cards in `genius/*.inp` set these; they replace the exporter's 6.5 for oxynitride.
 
 ## Files
 

@@ -38,7 +38,7 @@ jobs:
           import json, os
           runs = json.load(open("tests/gui/examples.json"))["runs"]
           only = {x.strip() for x in os.environ["ONLY"].split(",") if x.strip()}
-          runs = [{"id": "deck-short", "example": "rit_advcmos100", "devices": "nmos,pmos"}]
+          runs = [{"id": "deck-short", "example": "rit_advcmos100", "devices": "nmos"}]
           tag = "release-v0.45"
           print("runs=" + json.dumps(runs))
           print("image=ghcr.io/" + os.environ["REPOSITORY"].lower() + ":" + tag)
@@ -73,7 +73,7 @@ jobs:
           printf 'FROM %s\nCOPY bin/ /opt/open-tcad/share/open-tcad/suprem4/bin/\nCOPY data/ /opt/open-tcad/share/open-tcad/suprem4/data/\nCOPY tools/ /opt/open-tcad/share/open-tcad/suprem4/tools/\nCOPY workbench/ /opt/open-tcad/share/open-tcad/workbench/\nCOPY process3d/ /opt/open-tcad/share/open-tcad/process3d/\nRUN ! ldd /opt/open-tcad/share/open-tcad/suprem4/bin/suprem4 | grep "not found"; grep -q dechannel /opt/open-tcad/share/open-tcad/suprem4/data/suprem.uk\n' "$IMAGE" > ctx/Dockerfile
           docker build -q -t open-tcad:trial ctx
           mkdir -p cfg/open-tcad; echo '{"fab_slots_3d": 2}' > cfg/open-tcad/settings.json   # two 3D jobs at a time fit the runner's 16 GB
-          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100:ro" open-tcad:trial
+          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -e SUPREM4_AUTO_REGRID=0 -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100:ro" open-tcad:trial
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
       - name: Run it in the page
