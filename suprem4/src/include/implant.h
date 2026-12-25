@@ -132,6 +132,24 @@ EXTERN double Rp2, delRp2, Rgam2, Rkurt2, Rratio;
 EXTERN int imp_model;
 #define PEARS 1
 #define GAUSS 2
+#define MONTE 3
+
+/* Monte Carlo BCA implant options (implant/mc_implant.c) */
+struct mc_opts {
+    int n_ions;
+    int amorphous;
+    int seed;
+    int dyn_damage;
+    int split;
+    int mult_rot;
+    int calc_iv;
+    double temp_K;
+    double tilt_deg;
+    double rot_deg;
+    double dam_factor;
+};
+extern int do_mc_implant(int ion, double dose, double energy, const struct mc_opts *opts,
+                         int sol, int isol, int vsol);
 
 /*damage parameters for silicon*/
 #define DAM_A1  0

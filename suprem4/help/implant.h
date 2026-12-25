@@ -65,6 +65,20 @@ PARAMETERS
         Boolean option under `model`.
     dualpearson        boolean  [model] [NEW]
         Boolean option under `model`.
+    montecarlo         boolean  [model] [NEW]
+        Boolean option under `model`.
+    n.ions             integer  (default=20000) [NEW]
+        Monte Carlo number of simulated ions
+    amorphous          boolean  (default=false) [NEW]
+        montecarlo: treat silicon as amorphous (no channeling)
+    mc.seed            integer  (default=1) [NEW]
+        montecarlo: PRNG seed (deterministic across threads)
+    mc.damage          boolean  (default=true) [NEW]
+        montecarlo: dynamic damage accumulation and dechanneling
+    mc.split           boolean  (default=true) [NEW]
+        montecarlo: trajectory splitting in deep tails
+    mc.temp            float    (default=300.0) [NEW]
+        montecarlo: silicon temperature in Kelvin (thermal vibrations)
     ch.range           float    [NEW]
         Projected range of component 2 in microns
     ch.std.dev         float    [NEW]

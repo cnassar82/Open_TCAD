@@ -149,6 +149,25 @@ int implant( char * par, struct par_str *param )
 	double ang_f = is_specified( param, "angle" ) ? get_float( param, "angle" ) : 0.0;
 	imp_tilt_deg = fabs(ang_f);
 	imp_rot_deg = is_specified( param, "rotation" ) ? get_float( param, "rotation" ) : 0.0;
+	if ( get_bool( param, "montecarlo" ) ) {
+	    struct mc_opts mco;
+	    mco.n_ions     = is_specified( param, "n.ions" ) ? get_int( param, "n.ions" ) : 20000;
+	    mco.amorphous  = is_specified( param, "amorphous" ) && get_bool( param, "amorphous" );
+	    mco.seed       = is_specified( param, "mc.seed" ) ? get_int( param, "mc.seed" ) : 1;
+	    mco.dyn_damage = !is_specified( param, "mc.damage" ) || get_bool( param, "mc.damage" );
+	    mco.split      = !is_specified( param, "mc.split" ) || get_bool( param, "mc.split" );
+	    mco.mult_rot   = is_specified( param, "mult.rot" ) ? get_int( param, "mult.rot" ) : 1;
+	    mco.calc_iv    = 0;
+	    mco.temp_K     = is_specified( param, "mc.temp" ) ? get_float( param, "mc.temp" ) : 300.0;
+	    mco.tilt_deg   = ang_f;
+	    mco.rot_deg    = imp_rot_deg;
+	    mco.dam_factor = is_specified( param, "dam.factor" ) ? get_float( param, "dam.factor" ) : 1.0;
+	    if ( do_mc_implant( ion, get_float( param, "dose" ), get_float( param, "energy" ),
+				&mco, -1, -1, -1 ) < 0 )
+		return -1;
+	    amorphous_inactive();
+	    return 0;
+	}
 	return implant_damage( param, ion, get_float( param, "dose" ), get_float( param, "energy" ),
 			       ang_f * PI / 180.0, imp_rot_deg,
 			       is_specified( param, "mult.rot" ) ? get_int( param, "mult.rot" ) : 1, 1 );
@@ -168,6 +187,9 @@ int implant( char * par, struct par_str *param )
     else if ( get_bool( param, "dualpearson" ) ) {
 	imp_model = PEARS;		/* two Pearson-IV components */
 	imp_dual = TRUE;
+    }
+    else if ( get_bool( param, "montecarlo" ) ) {
+	imp_model = MONTE;
     }
     imp_dechannel = !is_specified( param, "dechannel" ) || get_bool( param, "dechannel" );
     imp_dose_now = dose;
@@ -275,20 +297,42 @@ int implant( char * par, struct par_str *param )
 	    for ( k = 0; k < nn; k++ ) snap[k] = nd[k]->sol[sol];
 	}
 	{
-	    int r;
+	    int r, ii, jj;
 	    double sub_dose = dose / (double)mult_rot;
 	    imp_cell_start();
-	    for ( r = 0; r < mult_rot; r++ ) {
-		double rot_r = base_rot + r * (360.0 / (double)mult_rot);
-		double ang_r = (rot_r != 0.0) ? atan( tan(ang_in) * cos(rot_r * PI / 180.0) ) : ang_in;
-		int ii, jj;
-		ang = ang_r;
-		imp_rot_deg = base_rot;
-		if (do_implant( ion, ang_r, sub_dose, energy, damage, sol, isol, vsol ) < 0)
-		    return -1;
+	    if ( imp_model == MONTE ) {
+		struct mc_opts mco;
+		/* keep cordo synchronized with cord for downstream dose checks & untranslate */
 		for ( ii = 0; ii < np; ii++ )
 		    for ( jj = 0; jj < mode; jj++ )
-			pt[ii]->cord[jj] = pt[ii]->cordo[jj];
+			pt[ii]->cordo[jj] = pt[ii]->cord[jj];
+		mco.n_ions     = is_specified( param, "n.ions" ) ? get_int( param, "n.ions" ) : 20000;
+		mco.amorphous  = is_specified( param, "amorphous" ) && get_bool( param, "amorphous" );
+		mco.seed       = is_specified( param, "mc.seed" ) ? get_int( param, "mc.seed" ) : 1;
+		mco.dyn_damage = !is_specified( param, "mc.damage" ) || get_bool( param, "mc.damage" );
+		mco.split      = !is_specified( param, "mc.split" ) || get_bool( param, "mc.split" );
+		mco.mult_rot   = mult_rot;
+		mco.calc_iv    = damage;
+		mco.temp_K     = is_specified( param, "mc.temp" ) ? get_float( param, "mc.temp" ) : 300.0;
+		mco.tilt_deg   = ang_in * 180.0 / PI;
+		mco.rot_deg    = base_rot;
+		mco.dam_factor = is_specified( param, "dam.factor" ) ? get_float( param, "dam.factor" ) : 1.0;
+		if ( do_mc_implant( ion, dose, energy, &mco, sol, damage ? isol : -1, damage ? vsol : -1 ) < 0 ) {
+		    if ( snap ) free( snap );
+		    return -1;
+		}
+	    } else {
+		for ( r = 0; r < mult_rot; r++ ) {
+		    double rot_r = base_rot + r * (360.0 / (double)mult_rot);
+		    double ang_r = (rot_r != 0.0) ? atan( tan(ang_in) * cos(rot_r * PI / 180.0) ) : ang_in;
+		    ang = ang_r;
+		    imp_rot_deg = base_rot;
+		    if (do_implant( ion, ang_r, sub_dose, energy, damage, sol, isol, vsol ) < 0)
+			return -1;
+		    for ( ii = 0; ii < np; ii++ )
+			for ( jj = 0; jj < mode; jj++ )
+			    pt[ii]->cord[jj] = pt[ii]->cordo[jj];
+		}
 	    }
 	}
 	{   /* the averages keep the dose on any mesh, but elements much taller than the straggle spread the
@@ -382,8 +426,10 @@ int implant( char * par, struct par_str *param )
 	SET_FLAGS(impa, ACTIVE|IMPLANTED_IMP);
     }
 
-    /* implant damage: amorphization (2026-12-09) */
-    if ( implant_damage( param, ion, dose, energy, ang_in, base_rot, mult_rot, 0 ) < 0 ) return -1;
+    /* implant damage: amorphization (2026-12-09).  Monte Carlo deposits DAM directly. */
+    if ( imp_model != MONTE ) {
+	if ( implant_damage( param, ion, dose, energy, ang_in, base_rot, mult_rot, 0 ) < 0 ) return -1;
+    }
     amorphous_inactive();
 
     /*clean up the malloc space*/
