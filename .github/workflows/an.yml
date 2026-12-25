@@ -1,0 +1,15 @@
+name: Trial (100 nm doping analysis)
+on: {push: {branches: ["test-examples/v046-an"]}}
+permissions: {contents: read, actions: read}
+jobs:
+  an:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          python3 -m venv /tmp/pw; /tmp/pw/bin/pip install -q numpy; mkdir -p out
+          one() { gh run download $1 -n example-ted-$2 -D a/$2 || return; mkdir -p w/$2; tar -C w/$2 --zstd -xf a/$2/project.tar.zst; /tmp/pw/bin/python .github/an.py w/$2 > out/$2.txt 2>&1; tail -1 a/$2/results.csv > out/$2.csv; }
+          while read r i; do one $r $i & done < .github/list.txt; wait
+      - uses: actions/upload-artifact@v7
+        with: {name: an, path: out, retention-days: 14}
