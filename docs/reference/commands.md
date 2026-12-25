@@ -1,7 +1,7 @@
 # SUPREM-IV Command Reference
 
 Auto-generated from `suprem4/src/data/suprem.key` by `docs/tools/gen_command_ref.py`.
-Covers **47 commands** (2 new commands and 228 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
+Covers **47 commands** (2 new commands and 235 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
 
 > **Tip:** In Open TCAD Wafer Fab, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
 
@@ -738,6 +738,13 @@ Perform analytical (Gaussian, Pearson, dual-Pearson, tilted) ion implantation.
 | `gauss` _(in `model`)_ | `boolean` | — | Boolean option under `model`. |
 | `pearson` _(in `model`)_ | `boolean` | — | Boolean option under `model`. |
 | `dualpearson` _(in `model`)_ `NEW` | `boolean` | — | Boolean option under `model`. |
+| `montecarlo` _(in `model`)_ `NEW` | `boolean` | — | Boolean option under `model`. |
+| `n.ions` `NEW` | `integer` | `20000` | Monte Carlo number of simulated ions |
+| `amorphous` `NEW` | `boolean` | `false` | montecarlo: treat silicon as amorphous (no channeling) |
+| `mc.seed` `NEW` | `integer` | `1` | montecarlo: PRNG seed (deterministic across threads) |
+| `mc.damage` `NEW` | `boolean` | `true` | montecarlo: dynamic damage accumulation and dechanneling |
+| `mc.split` `NEW` | `boolean` | `true` | montecarlo: trajectory splitting in deep tails |
+| `mc.temp` `NEW` | `float` | `300.0` | montecarlo: silicon temperature in Kelvin (thermal vibrations) |
 | `ch.range` `NEW` | `float` | — | Projected range of component 2 in microns |
 | `ch.std.dev` `NEW` | `float` | — | Standard deviation of component 2 |
 | `ch.gamma` `NEW` | `float` | — | Float parameter `ch.gamma`. |
