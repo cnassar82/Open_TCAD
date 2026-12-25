@@ -1,4 +1,4 @@
-# Open TCAD (v0.4) container image
+# Open TCAD (v0.45) container image
 #
 # Multi-stage Ubuntu 24.04 build:
 #   - builder: compiles SUPREM-IV (with geometry core, AMD, UMFPACK, OpenBLAS) and Genius

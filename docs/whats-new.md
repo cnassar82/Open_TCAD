@@ -1,10 +1,37 @@
 # What's New
 
+## Open TCAD v0.45
+
+### Results that change
+
+- **Finer device mesh under every gate.** Each channel point now has a 1 nm first row, and the poly gate has fine rows too. Results of every transistor with a poly gate can change: the thresholds of UCB CMOS161 and CMOS180 are 14 to 21 mV larger, and the gate C–V of CMOS161 in inversion is 1.5 % too high instead of 12 %.
+- **RIT 100 nm CMOS** includes transient enhanced diffusion. The NMOS current at 1.2 V is 316 µA/µm, against 324 in RIT's own simulation (183 before).
+- **RIT Sub-CMOS** keeps its mesh through the flow, so its PMOS threshold depends much less on the starting mesh. With the flow of the measured lot, both thresholds are now further from the measurement: 0.84 against 0.75 V and −1.48 against −2.0 V.
+- **Silicon-on-glass PFET** refitted on the finer mesh. **RIT PMOS150**, with nothing refitted, is 15 to 20 % below the measured current.
+- **Still no process is fully calibrated.** The CMOS161 NMOS threshold falls by 62 mV from 2 to 0.4 µm, where the wafers stay flat (38 mV before). [Model Validation](validation.md) has all the numbers.
+- **Example reports:** all 13 were checked for this release, and those whose results changed were made again from new runs. A project you copied earlier keeps its old deck; **Examples… → New copy** gives you the new one.
+
+### Wafer Fab
+
+- **Workers is now the limit:** Genius tests count too, with all their cores. Before, every test of a wafer started at once. All settings are under **Runs in parallel** in the DOE panel.
+- **Clean up…** deletes a project's stale runs, all its runs, or the whole project, with a warning first.
+- **Curves are named by their bias**, such as `output · VGS = -1 V`, not by a run number. This also works for results you already have.
+- **PMOS currents** are drawn as magnitudes in every report.
+- **Electrical tests start more safely:** some 100 nm PMOS runs used to stop at the first solve.
+
+### Packaging and manual
+
+- **PDF manual:** attached to every [release](https://github.com/cnassar82/Open_TCAD/releases) on GitHub.
+- **macOS launcher:** tested for the first time, on an Intel Mac. Apple Silicon and Docker Desktop on a Mac are not tested.
+- **Meshing:** the manual explains when to [keep the grid](meshing.md#keep-the-grid-method-keepgrid), with measured examples.
+
+---
+
 ## Open TCAD v0.4
 
 ### Calibration (23 December 2026)
 
-- **UCB CMOS161 recalibrated** with oxidation-enhanced and transient enhanced diffusion on, and every example deck uses its constants. All 13 examples were run with them through the Wafer Fab page on 24 December 2026; their [reports](examples.md) are from those runs. The reports of the examples whose device mesh changed in v0.45 (metal gates, and gate oxides up to 0.1 µm) come from new runs.
+- **UCB CMOS161 recalibrated** with oxidation-enhanced and transient enhanced diffusion on, and every example deck uses its constants.
 - **IALM mobility has its published surface roughness again.** One value is fitted per process: the interface charge that scatters the channel carriers, `nint=` on the `physics` card. A deck without a series resistance and a charge of its own carries more current than before.
 - **UCB CMOS180** is simulated with a 0.40 µm gate, and its report shows UCB's measured curves.
 - **RIT 1991 NPN** has a refitted base source: the new boron segregation had raised its gain to 423.

@@ -6,7 +6,7 @@
 # The port is published on this computer only (127.0.0.1).
 #
 # Override image tag or projects folder with environment variables:
-#   OPEN_TCAD_IMAGE=ghcr.io/cnassar82/open_tcad:release-v0.4 TCAD_PROJECTS="$HOME/tcad_projects" docker compose up
+#   OPEN_TCAD_IMAGE=ghcr.io/cnassar82/open_tcad:release-v0.45 TCAD_PROJECTS="$HOME/tcad_projects" docker compose up
 
 services:
   open-tcad:

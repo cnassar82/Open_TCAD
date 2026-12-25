@@ -2,7 +2,9 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
-## [0.45.0] — not released
+## [0.45.0] — 2026-12-24
+
+The first release with a GitHub Release page.
 
 - **Device mesh (`regrid device`); results of every transistor with a poly gate can change:** each channel point now has its 1 nm row. Loose mesh points in the poly used to split the gate interface, and 4 or 5 of the 20 channel points of a 100 nm transistor had no fine rows. The rows also go on 25 nm past the gate edge and into the poly gate. Test: `run_device_mesh_rows.py`.
   - `rit_advcmos100`: two process meshes now give the same currents within 3 % (they differed by up to 16 %). The currents rise by 12 to 65 %. They are not converged into the depth: a 0.5 nm first row lowers the NMOS current by another 7 to 9 %.
@@ -16,7 +18,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 - **Runs in parallel:** Genius started every test of a wafer at once, whatever **Workers** said, on up to all CPU cores, and counted a test on 4 cores as one. Now Workers limits SUPREM-IV runs and Genius tests alike (1: one after another), and a test counts with all its cores. All settings are in one section of the DOE panel, **Runs in parallel**, which also shows the load they add up to; the limits for 3D jobs and for all decks no longer need a settings file or a running deck. Tests of a 3D wafer follow the 3D limit.
 - **Curve names:** a curve opened from a node's file list is named by its bias (`output · VGS = -1 V`, `transfer · VDS = 0.1 V, VBS = -2 V`), no longer by the number in its file name (`output_vg01.dat`). This also works for results you already have.
 - **Clean up… (was Clear runs…):** lists your projects with the space they take. It deletes a project's stale runs (results that no longer match its decks, settings or programs), all its runs, or the whole project. Before a project is deleted, a warning shows its folder, files and size, and you type its name to confirm.
-- **PMOS plots in reports:** drain currents are drawn as |ID| on linear and log scales, in every report. Before, the linear plots kept the sign: in the UCB CMOS161 and CMOS180 reports the simulated PMOS curves were below zero and the measured points above it. The nine shipped reports with transistor curves show the corrected plots of the same runs. A project you copied from an example earlier keeps its notes: delete ` abs=none` from the `@curve transfer` and `@curve output` lines of its deck, or copy the example again.
+- **PMOS plots in reports:** drain currents are drawn as |ID| on linear and log scales, in every report. Before, the linear plots kept the sign: in the UCB CMOS161 and CMOS180 reports the simulated PMOS curves were below zero and the measured points above it. The shipped reports show the corrected plots. A project you copied from an example earlier keeps its notes: delete ` abs=none` from the `@curve transfer` and `@curve output` lines of its deck, or copy the example again.
 - **Example reports:** the table of process checks fits the page; long names wrap, and on a narrow screen the table scrolls by itself. Before, the whole page scrolled sideways.
 - **Manual, meshing:** when to use `method keep.grid`, how to switch it on and off during a flow, and how to see that a point limit is too low, with measured examples.
 - **Building from source:** the SUPREM-IV build could stop with `ratfor: not found`, depending on the order in which git wrote two files. `ratfor` is not needed.
@@ -25,7 +27,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 
 ## [0.4.0] — 2026-12-24
 
-The first release with a GitHub Release page. The section after this one lists what the `v0.4.0` preview of 20 December already had.
+The section after this one lists what the `v0.4.0` preview of 20 December already had.
 
 - **Docker image, Linux:** the programs run as the owner of the mounted projects folder, so your files belong to you and not to root. Projects that an older image left to root are given back at the next start. Settings are kept in `tcad_projects/.open-tcad` and outlive the container. The image says so when no projects folder is mounted, or when the folder belongs to root because Docker had to create it.
 - **Docker launchers (`packaging/{linux,macos,windows}`):** they get the newest image at every start and fall back to the one on the computer when offline; before, an image once pulled was never updated. The macOS launcher asks for the x86-64 image, the only one there is.

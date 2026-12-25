@@ -1,6 +1,6 @@
 # Example Flows
 
-Open TCAD ships with **thirteen mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). All include a pre-built HTML report in `docs/examples/`, made from a complete run in the Wafer Fab page with the v0.4 Docker image (24 December 2026). `ucbcmos161_3d` is an experimental 2.5D/3D companion to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](device-simulation.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **thirteen mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). All include a pre-built HTML report in `docs/examples/`, made from a complete run in the Wafer Fab page (24 December 2026). The three 3D examples (`rit_finfet10nm`, `polito_finfet5nm`, `polito_nanosheet14nm`) were run with v0.4, whose 3D simulation v0.45 leaves unchanged; the others with v0.45. `ucbcmos161_3d` is an experimental 2.5D/3D companion to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](device-simulation.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`):
 
@@ -12,7 +12,7 @@ All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`):
 
 Each report follows the same outline: the purpose and source of the flow, the process-flow table and the models used, then **one section per process step**: what the process document specifies for it (recipe, dose and energy, film thickness, with its page) next to the simulated cross-section of the devices after that step, and finally the electrical results and a scorecard against the reference data. The text lives in the deck as `#|` notes beside the cards, so editing the deck and rebuilding the report keeps the two in step.
 
-In Wafer Fab, devices run in parallel across your configured **Workers** and share common upstream segments. The runs behind the reports took between 17 minutes (RIT Advanced CMOS 100 nm) and a little over 2 hours (UCB CMOS180) on a 4-core GitHub runner; toggle off devices in **Devices** for a faster look.
+In Wafer Fab, devices run in parallel across your configured **Workers** and share common upstream segments. The runs behind the reports took between 11 minutes (RIT Advanced CMOS 100 nm) and 3¼ hours (UCB CMOS161, nine devices) on a 4-core GitHub runner; toggle off devices in **Devices** for a faster look.
 
 To change an electrical test, switch to the **Electrical** tab (or open `genius/<device>.inp`), edit it, and re-run: only the Genius tests run, reusing the cached process structure.
 
