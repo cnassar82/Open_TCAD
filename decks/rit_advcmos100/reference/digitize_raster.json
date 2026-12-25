@@ -1399,7 +1399,7 @@
    "curves": [
     {
      "id": "thesis_nmos_surface_arsenic",
-     "label": "NMOS arsenic along the surface (Athena, thesis)",
+     "label": "NMOS active arsenic along the surface (Athena, thesis)",
      "kind": "profile",
      "provenance": "rit_simulation",
      "figure": "Fig. 49, Arsenic and Phos",
@@ -1413,13 +1413,80 @@
     },
     {
      "id": "thesis_nmos_surface_phosphorus",
-     "label": "NMOS phosphorus along the surface (Athena, thesis)",
+     "label": "NMOS active phosphorus along the surface (Athena, thesis)",
      "kind": "profile",
      "provenance": "rit_simulation",
      "figure": "Fig. 49, Arsenic and Phos",
      "color": [
       50,
       255,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 90,
+   "image": 1,
+   "x_cal": [
+    [
+     476.5,
+     0
+    ],
+    [
+     798.5,
+     2
+    ]
+   ],
+   "y_cal": [
+    [
+     85.5,
+     20
+    ],
+    [
+     523.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     478,
+     582
+    ],
+    [
+     798,
+     0,
+     1243,
+     582
+    ],
+    [
+     683,
+     8,
+     790,
+     56
+    ]
+   ],
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_surface_net",
+     "label": "NMOS |net doping| along the surface (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 49, Net Doping",
+     "color": [
+      255,
+      0,
       0
      ],
      "tol": 70,

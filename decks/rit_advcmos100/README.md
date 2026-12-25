@@ -24,11 +24,13 @@ Everything here is a comparison of two simulations: SUPREM-IV and Genius against
 
 The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
 
-- **NMOS: the threshold agrees, the drive current is 17 % low.** The main cause is the channel boron, which lies shallower than in the thesis: 4.2e18 against 3.8e18 cm⁻³ at the surface. With the thesis' channel doping put in its place, this transistor gives 294 µA/µm, but then the threshold is 0.434 V. Why both do not agree at once is not known.
+- **NMOS: the threshold agrees, the drive current is 17 % low.** Two differences in the doping explain it: the channel boron lies too shallow, and the extensions end 4 nm further from the middle of the gate. With the thesis' doping in this transistor the drive current is 310 µA/µm, 4 % above the thesis, but the threshold is then 0.432 V, 60 mV too low; the cause of that is not known.
 - **PMOS: the threshold agrees, the drive current is 13 % high.** The cause is not known.
-- **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current: the thesis' source/drain profile changes it by about 1 %.
-- **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. With the default the NMOS has 0.513 V and 216 µA/µm, and the PMOS −0.613 V and 63 µA/µm. So the switch brings the NMOS closer to the thesis and the PMOS current further away.
+- **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current.
+- **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. With the default the NMOS has 0.513 V and 216 µA/µm, and the PMOS −0.613 V and 63 µA/µm. So the switch brings the NMOS closer to the thesis and the PMOS current further away. It was chosen after looking at the thesis' profiles, so the better NMOS is not a blind prediction.
 - **Mobility:** Atlas takes the electric field at each point, Genius an average field at the gate oxide. With Atlas' choice (`ESurface=false` on the `MODEL` card) the NMOS gives 282 µA/µm and the PMOS 76. The deck keeps the default of Genius.
+
+The report shows all 17 line profiles of the thesis next to ours, and a section *What we learned* with the tests behind these statements.
 
 ## How to run in Open TCAD Wafer Fab
 
@@ -51,4 +53,5 @@ The thesis values are read from its curves. Its Table 2 gives swings of 108 and 
 - `process.fab.json` — the saved design: devices and the re-oxidation split of each.
 - `genius/nmos.inp`, `genius/pmos.inp` — Genius input.
 - `layout/rit_advcmos100.gds`, `layout/devices.json`, `layout/make_layout.py` — layout and device cuts.
+- `reference/boron_implant_study.png`, `.csv` — the boron implant calculated five ways, against the thesis (figure and numbers of the report).
 - `reference/rit_advcmos100.json`, `reference/digitize_raster.json` — reference data and the digitizer spec that extracts it.

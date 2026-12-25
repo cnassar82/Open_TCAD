@@ -312,11 +312,10 @@ structure outfile=device.str
 #|
 #| The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
 #|
-#| - **NMOS: the threshold agrees, the drive current is 17 % low.** The main cause is the channel boron, which lies shallower than in the thesis: 4.2e18 against 3.8e18 cm⁻³ at the surface. With the thesis' channel doping put in its place, this transistor gives 294 µA/µm, but then the threshold is 0.434 V. Why both do not agree at once is not known.
+#| - **NMOS: the threshold agrees, the drive current is 17 % low.** Two differences in the doping explain it: the channel boron lies too shallow, and the extensions end 4 nm further from the middle of the gate. With the thesis' doping in this transistor the drive current is 310 µA/µm, 4 % above the thesis, but the threshold is then 0.432 V, 60 mV too low. See *What we learned*.
 #| - **PMOS: the threshold agrees, the drive current is 13 % high.** The cause is not known.
-#| - **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current: the thesis' source/drain profile changes it by about 1 %.
-#| - **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. With the default the NMOS has 0.513 V and 216 µA/µm, and the PMOS −0.613 V and 63 µA/µm. So the switch brings the NMOS closer to the thesis and the PMOS current further away.
-#| - **Mobility:** Atlas takes the electric field at each point, Genius an average field at the gate oxide. With Atlas' choice (`ESurface=false` on the `MODEL` card) the NMOS gives 282 µA/µm and the PMOS 76. The deck keeps the default of Genius.
+#| - **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current.
+#| - **One setting was chosen after looking at the thesis' profiles:** `dechannel=false` on the implants. The better NMOS it gives is therefore not a blind prediction.
 #|
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_vt_nmos unit=V
@@ -328,13 +327,33 @@ structure outfile=device.str
 #| @check "PMOS extension junction depth" anneal.str '{"kind":"Junction depth","settings":["1.1325","0","0.5"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_xj_psde unit=µm
 #| @check "PMOS source/drain junction depth" anneal.str '{"kind":"Junction depth","settings":["0.5625","0","0.5"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_xj_psd unit=µm
 #|
-#| ### Doping
+#| ### Doping profiles
+#| Every line profile the thesis prints, in the order of the process. Depths start at the silicon surface. The thesis plots |net doping|, so a sharp dip is a junction. Athena's Monte Carlo profiles are noisy near the surface right after an implant; that noise is in the thesis' figures.
+#|
+#| **Wells.** The doses in the thesis' figures fit its appendix deck, which this deck follows, and not the higher ones in its text.
+#| @profile well_implants.str 1.26 0 1.26 1.6 start=silicon field=NetDoping abs=y device=nmos ymin=1e14 ymax=1e19 ref=reference/rit_advcmos100.json#thesis_pwell_implant_net title="P-well, as implanted"
+#| @profile well_implants.str 1.26 0 1.26 1.6 start=silicon field=NetDoping abs=y device=pmos ymin=1e14 ymax=1e19 ref=reference/rit_advcmos100.json#thesis_nwell_implant_net title="N-well, as implanted"
+#| @profile wells.str 1.26 0 1.26 1.6 start=silicon field=NetDoping abs=y device=nmos ymin=1e14 ymax=1e19 ref=reference/rit_advcmos100.json#thesis_pwell_drive_net title="P-well after the 4 h drive-in"
+#| @profile wells.str 1.26 0 1.26 1.6 start=silicon field=NetDoping abs=y device=pmos ymin=1e14 ymax=1e19 ref=reference/rit_advcmos100.json#thesis_nwell_drive_net title="N-well after the 4 h drive-in"
+#|
+#| **Retrograde implants and the channel under the gate.** After the re-oxidation our NMOS channel has 10 % more boron at the surface than the thesis. Below 0.3 µm the thesis levels off, because its transistor decks simulate only 0.5 µm of silicon, so the wells cannot spread deeper. This deck is 4 µm deep.
+#| @profile retrograde.str 1.26 0 1.26 1.6 start=silicon field=NetDoping abs=y device=nmos ymin=1e14 ymax=2e19 ref=reference/rit_advcmos100.json#thesis_pretro_implant_net title="Retrograde boron, as implanted (with the p-well)"
+#| @profile retrograde.str 1.26 0 1.26 1.6 start=silicon field=NetDoping abs=y device=pmos ymin=1e14 ymax=2e19 ref=reference/rit_advcmos100.json#thesis_nretro_implant_net title="Retrograde phosphorus, as implanted (with the n-well)"
 #| @profile reox.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos ymin=5e17 ymax=1e19 ref=reference/rit_advcmos100.json#thesis_nmos_channel_net title="NMOS channel after the poly re-oxidation"
 #| @profile reox.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=pmos ymin=1e17 ymax=1e19 ref=reference/rit_advcmos100.json#thesis_pmos_channel_net title="PMOS channel after the poly re-oxidation"
+#|
+#| **Extensions and source/drain after the spike anneal.** The NMOS source/drain differs most: the thesis' phosphorus goes deeper, and ours has twice the active doping at the surface.
 #| @profile anneal.str 1.1325 0 1.1325 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_ext_net title="NMOS extension, 0.13 µm from the gate centre"
 #| @profile anneal.str 1.1325 0 1.1325 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_ext_net title="PMOS extension, 0.13 µm from the gate centre"
 #| @profile anneal.str 0.5625 0 0.5625 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_sd_net title="NMOS source/drain, 0.70 µm from the gate centre"
 #| @profile anneal.str 0.5625 0 0.5625 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_sd_net title="PMOS source/drain, 0.70 µm from the gate centre"
+#|
+#| **Along the surface, from source to drain.** The thesis does not say how deep its cuts are; ours are 3 nm below the surface. In our layout the source ends at the well tap, so our curves drop at 0.2 µm on the left.
+#| @profile anneal.str 0.2625 0.003 2.2625 0.003 field=NetActive abs=y device=nmos ymin=1e17 ymax=1e21 ref=reference/rit_advcmos100.json#thesis_nmos_surface_net xlabel="Position along the surface (µm), gate centre at 1.0" title="NMOS along the surface, |net doping|"
+#| @profile anneal.str 0.2625 0.003 2.2625 0.003 field=ArsenicActive abs=y device=nmos ymin=1e15 ymax=1e22 ref=reference/rit_advcmos100.json#thesis_nmos_surface_arsenic xlabel="Position along the surface (µm), gate centre at 1.0" title="NMOS along the surface, active arsenic"
+#| @profile anneal.str 0.2625 0.003 2.2625 0.003 field=PhosphorusActive abs=y device=nmos ymin=1e15 ymax=1e22 ref=reference/rit_advcmos100.json#thesis_nmos_surface_phosphorus xlabel="Position along the surface (µm), gate centre at 1.0" title="NMOS along the surface, active phosphorus"
+#| @profile anneal.str 0.2625 0.003 2.2625 0.003 field=NetActive abs=y device=pmos ymin=1e17 ymax=1e21 ref=reference/rit_advcmos100.json#thesis_pmos_surface_net xlabel="Position along the surface (µm), gate centre at 1.0" title="PMOS along the surface, |net doping|"
+#| @profile anneal.str 0.2625 0.003 2.2625 0.003 field=Boron abs=y device=pmos ymin=1e15 ymax=1e22 ref=reference/rit_advcmos100.json#thesis_pmos_surface_boron xlabel="Position along the surface (µm), gate centre at 1.0" title="PMOS along the surface, all boron"
 #|
 #| ### Electrical
 #| @curve transfer device=nmos role=linear scale=linear ref=reference/rit_advcmos100.json#thesis_nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V, per µm of width"
@@ -344,3 +363,65 @@ structure outfile=device.str
 #| @curve output device=nmos scale=linear ref=reference/rit_advcmos100.json#thesis_nmos_idvd_vg0.6,thesis_nmos_idvd_vg0.9,thesis_nmos_idvd_vg1.2 title="NMOS ID–VD (VGS = 0.3 … 1.2 V)"
 #| @curve output device=pmos scale=linear ref=reference/rit_advcmos100.json#thesis_pmos_idvd_vg0.9,thesis_pmos_idvd_vg1.2 title="PMOS ID–VD (VGS = −0.3 … −1.2 V)"
 quit
+#| ## What we learned
+#| ### Why the NMOS current is low
+#| We put the thesis' doping into our finished NMOS, one region at a time, and ran the same electrical test:
+#|
+#| | Doping taken from the thesis | Threshold (V) | Current at 0.1 V (µA/µm) | Drive current (µA/µm) |
+#| |---|---|---|---|
+#| | none (our transistor) | 0.471 | 64 | 248 |
+#| | channel | 0.435 | 68 | 279 |
+#| | extensions | 0.469 | 69 | 272 |
+#| | source/drain | 0.471 | 64 | 248 |
+#| | all three | 0.432 | 75 | 310 |
+#| | *the thesis itself* | 0.492 | 77 | 299 |
+#|
+#| - The channel boron and the position of the extensions matter about equally. Together they explain the missing current.
+#| - The deeper source/drain of the thesis changes nothing.
+#| - Our threshold looks right partly because our channel has too much boron at the surface. With the thesis' own doping it is 60 mV too low, and we do not know why.
+#|
+#| ### How deep boron goes through an oxide
+#| The 45 keV boron implant passes 43 nm of pad oxide before it reaches the silicon. Athena simulates each ion in a silicon crystal, where some ions run down the open channels and go deeper. This deck uses implant tables. SUPREM-IV normally assumes that an oxide scatters most ions out of those channels.
+#|
+#| @image reference/boron_implant_study.png title="Boron 1e14 cm⁻² at 45 keV through 43 nm of oxide, calculated five ways, against the thesis"
+#|
+#| | Boron, 45 keV through 43 nm oxide | Mean depth in silicon (nm) | At the surface after all anneals (cm⁻³) |
+#| |---|---|---|
+#| | SUPREM-IV, default | 117 | 4.9e18 |
+#| | TRIM (silicon without channels) | 123 | – |
+#| | SUPREM-IV, `dechannel=false` (this deck) | 133 | 4.3e18 |
+#| | MDRANGE (crystal Monte Carlo) | 156 | 3.6e18 |
+#| | *Thesis (Athena), p-well subtracted* | about 136 | 3.8e18 |
+#|
+#| - **The default is too shallow here.** It puts the boron above even TRIM, which has no channels at all. With `dechannel=false` the oxide takes no ions out of the channels, and the mean depth agrees with the thesis.
+#| - **The tail is still too short.** An oxide also scatters some ions into the channels, and neither setting has that.
+#| - **MDRANGE goes too deep:** on bare silicon it is 7 % deeper than the measured tables. We used it only as a check; no number of this deck comes from it.
+#| - The table's last column is a one-dimensional simulation of the channel. The full transistor has 4.2e18 cm⁻³.
+#| - **Side effect on the arsenic extension:** the switch also narrows its sideways spread, from 7.8 to 6.3 nm for the scattered ions. Its edge under the gate moves from 58.5 to 61.4 nm from the gate centre; the thesis has 57 to 59 nm. TRIM gives a spread of 5.6 ± 0.3 nm, so the narrower one is the more realistic, and the default met the thesis' edge by luck.
+#|
+#| ### What each setting does
+#| | At 1.2 V | NMOS threshold (V) | NMOS drive current (µA/µm) | PMOS threshold (V) | PMOS drive current (µA/µm) |
+#| |---|---|---|---|---|
+#| | Default oxide estimate | 0.513 | 216 | −0.613 | 63 |
+#| | `dechannel=false` (this deck) | 0.472 | 248 | −0.597 | 70 |
+#| | Also Atlas' field in the mobility | 0.479 | 282 | −0.601 | 76 |
+#| | *Thesis* | 0.492 | 299 | −0.586 | 62 |
+#|
+#| - `dechannel=false` brings the NMOS closer to the thesis and moves the PMOS current away from it.
+#| - **Mobility:** Atlas takes the electric field at each point, Genius an average field at the gate oxide. `ESurface=false` on the `MODEL` card gives Atlas' choice. The deck keeps the default of Genius.
+#|
+#| ### Checked, and not the cause
+#| - **Pad oxide thickness:** 43 nm in the thesis deck and in ours; its figure shows 41 ± 4 nm.
+#| - **Enhanced diffusion from implant damage (TED):** the thesis deck has no damage on the implants after the well drive-in, so there is none here either. An earlier version of this example had damage on the extension implant. Its NMOS current was close to the thesis by accident.
+#| - **Silicon depth:** the thesis' transistor decks have 0.5 µm of silicon, this deck has 4 µm. In a one-dimensional test with 0.5 µm our boron at 0.4 µm rises from 1.2e18 to 1.7e18 cm⁻³ (thesis: 1.6e18), but at the surface it changes by less than 1 %.
+#| - **The mesh** cannot be compared. The thesis' figures come from meshes with 1 to 10 nm between the points, and it does not say which one gave its currents.
+#|
+#| ### Where the thesis disagrees with itself
+#| - Its text and its appendix give different doses and energies for some implants, for example 40 and 45 keV for the retrograde boron. This deck follows the appendix.
+#| - Its Table 2 gives subthreshold swings of 108 and 96 mV/dec. Its own curves show 80.
+#|
+#| ### Still open
+#| - Why the threshold is 60 mV too low with the thesis' own doping.
+#| - Why the thesis' NMOS extensions reach 4 nm further under the gate.
+#| - Why the PMOS current is 13 % high.
+#| - Why the thesis' NMOS source/drain is 24 nm deeper.
