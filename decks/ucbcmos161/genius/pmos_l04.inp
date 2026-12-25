@@ -6,7 +6,7 @@
 # nint: the charge that scatters the channel carriers, one value for this process (NMOS and PMOS).
 # contact_res: series resistance per side at the electrical width, 2.07 um: the measured contact (40 ohm um, Table 8)
 # and what the linear region still lacks at every gate voltage (about 530 ohm for both sides; UCB's own BSIM3 card has about 950 ohm).
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=2e11 contact_res=577
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=3e11 contact_res=577
 
 CONTACT Type=OhmicContact ID=source
 CONTACT Type=OhmicContact ID=drain

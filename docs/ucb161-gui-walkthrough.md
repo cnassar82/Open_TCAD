@@ -126,7 +126,7 @@ Switch to the **Electrical** tab in the Process recipe header:
    - **Fixed oxide charge ($Q_f$):** `1e10`
    - **van Dort quantum correction:** `On`
    - **Poly depletion:** `On`
-   - **Scattering charge (`nint`):** `2e11` cm⁻²
+   - **Scattering charge (`nint`):** `3e11` cm⁻²
    - **Contact resistance:** `718` Ω·µm (Table 8's 198 Ω·µm plus the rest of the series resistance, fitted to the measured curves)
    Click **Set**.
 

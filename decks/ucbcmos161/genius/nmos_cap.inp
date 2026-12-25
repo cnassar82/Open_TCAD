@@ -2,7 +2,7 @@
 # Workbench cards: physics (interface/region models for this mesh) and test (standard sweeps with
 # extraction). CONTACT ID=<name> sits on the conductor under the GDS label of that name in the device's
 # cut (Label=backside: the wafer backside). Biases are in this device's own polarity.
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=2e11
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=3e11
 
 CONTACT Type=GateContact  ID=gate WorkFunction=4.17
 CONTACT Type=OhmicContact ID=body Label=backside
