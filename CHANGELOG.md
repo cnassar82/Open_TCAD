@@ -4,6 +4,7 @@ All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** an
 
 ## [Unreleased]
 
+- **Boron segregation at the oxide has a new default, `Seg.0=89.7 Seg.E=0.64`** (Fair and Tsai 1978, wet and near-dry O₂): the ratio C(Si)/C(SiO₂) is 0.16 at 900 °C (0.11 before) and 0.40 at 1100 °C (unchanged). Decks that set no `Seg` keep more boron at the silicon surface after oxidations below 1100 °C. `ucbcmos161` and `ucbcmos180` now use the default instead of the value fitted on 23 December (0.26 at 900 °C); their transistors have not been rerun yet, and the CMOS161 calibration continues. The other examples and `calibrated_2026.mod` still set their own values and do not change.
 - **RIT 100 nm Advanced CMOS reproduces RIT's own simulation:** SUPREM-IV and Genius run with the models and default parameters of Athena and Atlas (manuals and thesis appendix), and the report compares with the thesis (1.2 V) instead of the slides (1.5 V, other well doses). One number is read from the thesis results, the boron solubility at 700 °C.
   - PMOS: threshold −0.613 V (thesis −0.586), 63 µA/µm at 1.2 V (62), junctions 52 and 86 nm (50 and 85). NMOS: 0.513 V (0.492), 216 µA/µm (299), junctions 36 and 73 nm (40 and 102).
   - The thesis' NMOS deck has 10 nm mesh steps at the silicon surface. On that mesh the same transistor gives 268 µA/µm here, so more than half of the NMOS difference is the thesis' mesh.

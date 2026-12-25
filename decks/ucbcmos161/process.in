@@ -28,8 +28,8 @@
 #| point-defect diffusion (`method two.dim`) with oxidation-enhanced diffusion (`theta.0=5.711`, 0.70 eV;
 #| 1.54 % injection at 1100 °C) and implant damage with boron clusters (TED),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
-#| Lindhard–Meyer screen-oxide angular dechanneling, boron segregation C(Si)/C(ox) = 0.26 at 900 °C
-#| (0.54 at 1100 °C) with the default transport velocity,
+#| Lindhard–Meyer screen-oxide angular dechanneling, SUPREM-IV's default boron segregation
+#| C(Si)/C(ox) = 0.16 at 900 °C and 0.40 at 1100 °C (Fair and Tsai 1978, not fitted),
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C–V and the 200 Ω/sq poly need it), and phosphorus trapping
@@ -59,7 +59,7 @@
 option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=6000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# Calibrated 2026 diffusion/segregation/activation parameters:
+# Calibrated 2026 diffusion/activation parameters:
 # OED, recalibrated 2026-12-23: the 1100 C value from the n-well SRP; the 0.70 eV from the interstitial
 # supersaturation of Carroll & Sturm (MRS Proc. 610, 2000: about 24 at 750 C, 11.5 at 850 C)
 interst silicon /oxide theta.0=5.711 theta.E=0.70
@@ -68,11 +68,7 @@ phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-# boron segregation: C(Si)/C(ox) = 0.26 at 900 C, fitted with the OED energy to the NMOS body effect,
-# the gate C-V and the threshold-implant split; it loses 10 % of the boron in a gate oxidation where
-# 11 % was measured. Transport at its default
-boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
-boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+# boron segregation and transport at the oxide: SUPREM-IV's defaults (Fair and Tsai 1978)
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
