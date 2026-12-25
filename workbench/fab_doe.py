@@ -221,9 +221,18 @@ def dimensions(flow: fab_flow.Flow, design: Design, *, masked: bool, devices: li
     order = {"device": 0, "cell": 1, "factor": 2}
     dims.sort(key=lambda d: (d.row, order[d.kind], d.key))
     keys = {d.key: d for d in dims}
+
+    def switched_off(key, value):
+        """A device or variant that exists but that this design does not run: the entry matches no wafer
+        and applies again when it is switched back on."""
+        if key == "device":
+            return masked and value in devices
+        cell = next((c for c in flow.cells if key == f"cell:{c.id}"), None)
+        return cell is not None and value in {v.name for v in cell.variants} | {fab_flow.SKIP, fab_flow.AS_WRITTEN}
+
     for entry in design.prune:
         for key, value in entry.items():
-            if key not in keys or value not in keys[key].levels:
+            if (key not in keys or value not in keys[key].levels) and not switched_off(key, value):
                 problems.append(f"Prune entry {json.dumps(entry)} names `{key}={value}`, which the design "
                                 "does not use.")
                 break

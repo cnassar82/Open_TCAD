@@ -40,11 +40,6 @@ Directives (all other lines pass through unchanged):
       `etch left`/`etch right`, an interior one a polygon from y=top (default
       -5) to y=bottom (default 1), and a full-width opening `etch all`.
 
-  diffuse ... mask=NAME
-      Run this anneal only on the devices whose cut crosses the layer NAME (mask=NWELL: the
-      PMOS). A furnace heats the whole wafer, so this is not a process step: it is for
-      reproducing published simulations that used a different anneal for each device.
-
 A resist block is elided when its mask has no effect on this cut:
 
   deposit photoresist ...
@@ -280,11 +275,7 @@ def tokens(line):
 
 
 def is_mask_card(command, params):
-    return command in ("mask", "maskgrid") or (is_diffuse(command) or command == "etch") and "mask" in params
-
-
-def is_diffuse(command):
-    return command.startswith("diff")
+    return command == "mask" or command == "maskgrid" or (command == "etch" and "mask" in params)
 
 
 def fmt(value):
@@ -416,16 +407,6 @@ def etch_cards(layout, line):
                       f"etch continue x={fmt(o + hi)} y={fmt(bottom)}",
                       f"etch done x={fmt(o + hi)} y={fmt(top)}"]
     return name, opened, cards
-
-
-def diffuse_card(layout, line, following=""):
-    """`diffuse ... mask=NAME`: the card without mask= where the cut crosses NAME, else a comment."""
-    if line.rstrip().endswith("\\") or following.lstrip().startswith("+"):
-        raise ValueError(f"write diffuse with mask= on one line: {line.strip()}")
-    name = str(tokens(line)[1]["mask"]).upper()
-    if not layout.drawn(name):
-        return f"# mask {name}: not in this cut; anneal omitted"
-    return re.sub(r"\s+mask\s*=\s*\S+", "", line, count=1, flags=re.I)
 
 
 def grid_cards(layout, layers, used, line):
@@ -562,7 +543,7 @@ def render(deck, layout, *, elide=True):
     for name in layers:  # drawn edges too, so implant windows land on lines
         used.setdefault(name, []).extend(layout.layers[name])
     out, grids = [], 0
-    for index, line in enumerate(lines):
+    for line in lines:
         command, params = tokens(line)
         if command == "mask":
             continue
@@ -571,8 +552,6 @@ def render(deck, layout, *, elide=True):
             out.extend(grid_cards(layout, layers, used, line))
         elif command == "etch" and "mask" in params:
             out.extend(etch_cards(layout, line)[2])
-        elif is_diffuse(command) and "mask" in params:
-            out.append(diffuse_card(layout, line, lines[index + 1] if index + 1 < len(lines) else ""))
         else:
             out.append(line)
     if grids > 1:

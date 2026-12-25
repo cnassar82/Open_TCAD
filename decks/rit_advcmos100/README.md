@@ -20,7 +20,7 @@ Everything here is a comparison of two simulations: SUPREM-IV and Genius against
 | Subthreshold swing (mV/dec) | 80 | 79 | 80 | 81 |
 | DIBL (mV/V) | 2.9 | 3.1 | 4.1 | 3.7 |
 | Extension junction (nm) | 40 | 36 | 50 | 52 |
-| Source/drain junction (nm) | 102 | 73 | 85 | 85 |
+| Source/drain junction (nm) | 102 | 73 | 85 | 86 |
 
 The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
 
@@ -40,12 +40,13 @@ The thesis values are read from its curves. Its Table 2 gives swings of 108 and 
 - **Process, Athena's models:** `method full.cpl` with Athena's default coefficients (Athena User's Manual, Appendix B). SUPREM-IV's activation kinetics, polysilicon activation limits and interstitial traps are switched off, because Athena does not use them by default. There is no implant damage on the wells' retrograde implants, the extensions and the source/drain, as in the thesis appendix, so there is no transient enhanced diffusion.
 - **One number is read from the thesis results:** the boron solubility at 700 °C (1.4e19 cm⁻³), from the flat tops of its p⁺ profiles. The manual's table starts at 800 °C.
 - **Implant beam:** the thesis simulates half a transistor with one tilted beam and mirrors it, so on both sides the beam points at the gate. The layout has the select windows cut at the gate centre (`NSEL_S`, `NSEL_D`, `PSEL_S`, `PSEL_D`), and the deck implants each half from its own side. These are a simulation aid, not masks of the process.
-- **Re-oxidation anneal:** the thesis' PMOS deck ramps from and to 800 °C, its NMOS deck does not. `diffuse … mask=PWELL` and `mask=NWELL` give each device its own version.
+- **Re-oxidation anneal:** the thesis' PMOS deck ramps from and to 800 °C, its NMOS deck does not. The re-oxidation step has two splits, `no_ramps` and `ramps`, and the saved design (`process.fab.json`) prunes the other one, so each device runs its own thesis version. To try the other combination, put the pruned wafers back in the **DOE** panel.
 - **Device, Atlas' models** (`models cvt srh`): Lombardi CVT mobility, Boltzmann statistics, SRH only, no band-gap narrowing, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$, gates at 4.17 and 5.25 eV, and Atlas' silicon (1.08 eV, permittivity 11.8) and oxynitride (permittivity 7.5). The `PMI` cards in `genius/*.inp` set these; they replace the exporter's 6.5 for oxynitride.
 
 ## Files
 
 - `process.in` — the mask deck with `#|` report annotations.
+- `process.fab.json` — the saved design: devices and the re-oxidation split of each.
 - `genius/nmos.inp`, `genius/pmos.inp` — Genius input.
 - `layout/rit_advcmos100.gds`, `layout/devices.json`, `layout/make_layout.py` — layout and device cuts.
 - `reference/rit_advcmos100.json`, `reference/digitize_raster.json` — reference data and the digitizer spec that extracts it.
