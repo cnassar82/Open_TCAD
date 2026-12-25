@@ -291,25 +291,42 @@ structure outfile=device.str
 #| 3000 Å of aluminum, patterned over the contacts.
 #| @step device.str device=nmos,pmos depth=0.6 title="Finished transistors"
 #| ## Results
-#| RESULTS_PLACEHOLDER
+#| Everything here is a comparison of two simulations: SUPREM-IV and Genius against Athena and Atlas, with the same process and the same model parameters. Nothing was adjusted to the thresholds or currents.
+#|
+#| | At 1.2 V | NMOS, thesis | NMOS, here | PMOS, thesis | PMOS, here |
+#| |---|---|---|---|---|
+#| | Threshold (V) | 0.492 (text: 0.479) | 0.513 | −0.586 (text: −0.58) | −0.613 |
+#| | Current at 0.1 V on the drain (µA/µm) | 77 | 59 | 17.5 | 19.9 |
+#| | Drive current (µA/µm) | 299 | 216 | 62 | 63 |
+#| | Subthreshold swing (mV/dec) | 80 | 79 | 80 | 81 |
+#| | DIBL (mV/V) | 2.9 | 3.1 | 4.1 | 3.7 |
+#| | Extension junction (nm) | 40 | 36 | 50 | 52 |
+#| | Source/drain junction (nm) | 102 | 73 | 85 | 85 |
+#|
+#| The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
+#|
+#| - **PMOS: matches.** Doping and junctions agree and the drive current is within 2 %. The threshold is 27 mV larger, and the current at 0.1 V on the drain 14 % higher.
+#| - **NMOS: 28 % less drive current.** More than half of this is the mesh of the thesis. Its NMOS deck has 10 nm steps at the silicon surface (its PMOS deck 1 nm), and the depletion layer is only about 16 nm deep. The same transistor solved on that mesh gives 268 µA/µm and a 55 mV smaller threshold. The finer mesh used here is the better answer, so the thesis' 299 µA/µm is not a target.
+#| - **NMOS source/drain: too shallow,** 73 nm against 102 nm. The cause is not known.
+#| - **NMOS channel doping: 4.9e18 at the surface, thesis 3.8e18 cm⁻³.** The thesis used a Monte Carlo implant with channelling, this deck implant tables. That may be the reason; it was not tested.
 #|
 #| @check "Gate oxynitride thickness" gate_oxide.str '{"kind":"Film thickness","settings":["1.26","OxNi"]}' device=nmos unit=µm
 #| @check "NMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_vt_nmos unit=V
 #| @check "PMOS VT (linear extrapolation)" transfer.measurement.json '{"kind":"Transfer metric","settings":["VT_lin_V"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_vt_pmos unit=V
 #| @check "NMOS drive current at 1.2 V, per µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ion_A"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_idsat_nmos unit=A
-#| @check "PMOS drive current at −1.2 V, per µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ion_A"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_idsat_pmos unit=A
-#| @check "NMOS extension junction depth" silicide.str '{"kind":"Junction depth","settings":["1.1325","0","0.5"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_xj_nsde unit=µm
-#| @check "NMOS source/drain junction depth" silicide.str '{"kind":"Junction depth","settings":["0.5625","0","0.5"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_xj_nsd unit=µm
-#| @check "PMOS extension junction depth" silicide.str '{"kind":"Junction depth","settings":["1.1325","0","0.5"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_xj_psde unit=µm
-#| @check "PMOS source/drain junction depth" silicide.str '{"kind":"Junction depth","settings":["0.5625","0","0.5"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_xj_psd unit=µm
+#| @check "PMOS drive current at −1.2 V, per µm" transfer.measurement.json '{"kind":"Transfer metric","settings":["Ion_A"]}' device=pmos factor=-1 ref=reference/rit_advcmos100.json#thesis_idsat_pmos unit=A
+#| @check "NMOS extension junction depth" anneal.str '{"kind":"Junction depth","settings":["1.1325","0","0.5"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_xj_nsde unit=µm
+#| @check "NMOS source/drain junction depth" anneal.str '{"kind":"Junction depth","settings":["0.5625","0","0.5"]}' device=nmos ref=reference/rit_advcmos100.json#thesis_xj_nsd unit=µm
+#| @check "PMOS extension junction depth" anneal.str '{"kind":"Junction depth","settings":["1.1325","0","0.5"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_xj_psde unit=µm
+#| @check "PMOS source/drain junction depth" anneal.str '{"kind":"Junction depth","settings":["0.5625","0","0.5"]}' device=pmos ref=reference/rit_advcmos100.json#thesis_xj_psd unit=µm
 #|
 #| ### Doping
 #| @profile reox.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_channel_net title="NMOS channel after the poly re-oxidation"
 #| @profile reox.str 1.26 0 1.26 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_channel_net title="PMOS channel after the poly re-oxidation"
-#| @profile silicide.str 1.1325 0 1.1325 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_ext_net title="NMOS extension, 0.13 µm from the gate centre"
-#| @profile silicide.str 1.1325 0 1.1325 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_ext_net title="PMOS extension, 0.13 µm from the gate centre"
-#| @profile silicide.str 0.5625 0 0.5625 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_sd_net title="NMOS source/drain, 0.70 µm from the gate centre"
-#| @profile silicide.str 0.5625 0 0.5625 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_sd_net title="PMOS source/drain, 0.70 µm from the gate centre"
+#| @profile anneal.str 1.1325 0 1.1325 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_ext_net title="NMOS extension, 0.13 µm from the gate centre"
+#| @profile anneal.str 1.1325 0 1.1325 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_ext_net title="PMOS extension, 0.13 µm from the gate centre"
+#| @profile anneal.str 0.5625 0 0.5625 0.45 start=silicon field=NetActive abs=y device=nmos ref=reference/rit_advcmos100.json#thesis_nmos_sd_net title="NMOS source/drain, 0.70 µm from the gate centre"
+#| @profile anneal.str 0.5625 0 0.5625 0.45 start=silicon field=NetActive abs=y device=pmos ref=reference/rit_advcmos100.json#thesis_pmos_sd_net title="PMOS source/drain, 0.70 µm from the gate centre"
 #|
 #| ### Electrical
 #| @curve transfer device=nmos role=linear scale=linear ref=reference/rit_advcmos100.json#thesis_nmos_idvg_vd0.1 title="NMOS ID–VG at VD = 0.1 V, per µm of width"
