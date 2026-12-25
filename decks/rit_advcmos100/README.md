@@ -14,20 +14,21 @@ Everything here is a comparison of two simulations: SUPREM-IV and Genius against
 
 | At 1.2 V | NMOS, thesis | NMOS, here | PMOS, thesis | PMOS, here |
 |---|---|---|---|---|
-| Threshold (V) | 0.492 (text: 0.479) | 0.513 | −0.586 (text: −0.58) | −0.613 |
-| Current at 0.1 V on the drain (µA/µm) | 77 | 59 | 17.5 | 19.9 |
-| Drive current (µA/µm) | 299 | 216 | 62 | 63 |
-| Subthreshold swing (mV/dec) | 80 | 79 | 80 | 81 |
-| DIBL (mV/V) | 2.9 | 3.1 | 4.1 | 3.7 |
-| Extension junction (nm) | 40 | 36 | 50 | 52 |
-| Source/drain junction (nm) | 102 | 73 | 85 | 86 |
+| Threshold (V) | 0.492 (text: 0.479) | 0.472 | −0.586 (text: −0.58) | −0.597 |
+| Current at 0.1 V on the drain (µA/µm) | 77 | 64 | 17.5 | 21.3 |
+| Drive current (µA/µm) | 299 | 248 | 62 | 70 |
+| Subthreshold swing (mV/dec) | 80 | 78 | 80 | 80 |
+| DIBL (mV/V) | 2.9 | 3.6 | 4.1 | 3.8 |
+| Extension junction (nm) | 40 | 40 | 50 | 55 |
+| Source/drain junction (nm) | 102 | 78 | 85 | 89 |
 
 The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
 
-- **PMOS: matches.** Doping and junctions agree and the drive current is within 2 %. The threshold is 27 mV larger, and the current at 0.1 V on the drain 14 % higher.
-- **NMOS: 28 % less drive current.** More than half of this is the mesh of the thesis. Its NMOS deck has 10 nm steps at the silicon surface (its PMOS deck 1 nm), and the depletion layer is only about 16 nm deep. The same transistor solved on that mesh gives 268 µA/µm and a 55 mV smaller threshold. The finer mesh used here is the better answer, so the thesis' 299 µA/µm is not a target.
-- **NMOS source/drain: too shallow,** 73 nm against 102 nm. The cause is not known.
-- **NMOS channel doping: 4.9e18 at the surface, thesis 3.8e18 cm⁻³.** The thesis used a Monte Carlo implant with channelling, this deck implant tables. That may be the reason; it was not tested.
+- **NMOS: the threshold agrees, the drive current is 17 % low.** The main cause is the channel boron, which lies shallower than in the thesis: 4.2e18 against 3.8e18 cm⁻³ at the surface. With the thesis' channel doping put in its place, this transistor gives 294 µA/µm, but then the threshold is 0.434 V. Why both do not agree at once is not known.
+- **PMOS: the threshold agrees, the drive current is 13 % high.** The cause is not known.
+- **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current: the thesis' source/drain profile changes it by about 1 %.
+- **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. With the default the NMOS has 0.513 V and 216 µA/µm, and the PMOS −0.613 V and 63 µA/µm. So the switch brings the NMOS closer to the thesis and the PMOS current further away.
+- **Mobility:** Atlas takes the electric field at each point, Genius an average field at the gate oxide. With Atlas' choice (`ESurface=false` on the `MODEL` card) the NMOS gives 282 µA/µm and the PMOS 76. The deck keeps the default of Genius.
 
 ## How to run in Open TCAD Wafer Fab
 
@@ -38,6 +39,7 @@ The thesis values are read from its curves. Its Table 2 gives swings of 108 and 
 ## Model notes
 
 - **Process, Athena's models:** `method full.cpl` with Athena's default coefficients (Athena User's Manual, Appendix B). SUPREM-IV's activation kinetics, polysilicon activation limits and interstitial traps are switched off, because Athena does not use them by default. There is no implant damage on the wells' retrograde implants, the extensions and the source/drain, as in the thesis appendix, so there is no transient enhanced diffusion.
+- **Implants:** dual-Pearson tables with `dechannel=false` on every implant (see *Channelling* above and `suprem4/doc/dual_pearson.md`). Athena treats silicon as crystalline in every implant unless told otherwise.
 - **One number is read from the thesis results:** the boron solubility at 700 °C (1.4e19 cm⁻³), from the flat tops of its p⁺ profiles. The manual's table starts at 800 °C.
 - **Implant beam:** the thesis simulates half a transistor with one tilted beam and mirrors it, so on both sides the beam points at the gate. The layout has the select windows cut at the gate centre (`NSEL_S`, `NSEL_D`, `PSEL_S`, `PSEL_D`), and the deck implants each half from its own side. These are a simulation aid, not masks of the process.
 - **Re-oxidation anneal:** the thesis' PMOS deck ramps from and to 800 °C, its NMOS deck does not. The re-oxidation step has two splits, `no_ramps` and `ramps`, and the saved design (`process.fab.json`) prunes the other one, so each device runs its own thesis version. To try the other combination, put the pruned wafers back in the **DOE** panel.
