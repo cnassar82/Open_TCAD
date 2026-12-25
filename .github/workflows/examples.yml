@@ -38,11 +38,26 @@ jobs:
           import json, os
           runs = json.load(open("tests/gui/examples.json"))["runs"]
           only = {x.strip() for x in os.environ["ONLY"].split(",") if x.strip()}
-          runs = [r for r in runs if not only or r["id"] in only]
-          tag = os.environ["TAG"] or os.environ["GITHUB_REF_NAME"].split("/", 1)[1].replace("/", "-")
+          runs = [{"id": f"ted-{d}-{k}", "example": "rit_advcmos100", "devices": f"{d}mos"} for d in "np" for k in ("t", "d", "td")]
+          tag = "release-v0.45"
           print("runs=" + json.dumps(runs))
           print("image=ghcr.io/" + os.environ["REPOSITORY"].lower() + ":" + tag)
           EOF
+
+  earlier:
+    name: doping of ${{ matrix.r.id }}
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, actions: read}
+    strategy:
+      fail-fast: false
+      matrix:
+        r: [{run: 51708004199, id: n-ath}, {run: 51708004199, id: p-ath}]
+    steps:
+      - uses: actions/checkout@v7
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh run download ${{ matrix.r.run }} -n example-ted-${{ matrix.r.id }} -D art; mkdir work; tar -C work --zstd -xf art/project.tar.zst
+          python3 -m venv /tmp/pw; /tmp/pw/bin/pip install -q numpy; /tmp/pw/bin/python .github/an.py work
 
   example:
     needs: plan
@@ -66,7 +81,8 @@ jobs:
           docker image inspect "$IMAGE" --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | tee out/image.txt
           (grep -m1 "model name" /proc/cpuinfo; grep -m1 -ow avx2 /proc/cpuinfo || echo "no avx2") | tee out/cpu.txt
           mkdir -p cfg/open-tcad; echo '{"fab_slots_3d": 2}' > cfg/open-tcad/settings.json   # two 3D jobs at a time fit the runner's 16 GB
-          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" "$IMAGE"
+          ID="${{ matrix.run.id }}"; python3 .github/ted.py "${ID#ted-}"; git diff -U0 decks | tee out/deck.diff
+          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100/process.in:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/process.in:ro" -v "$PWD/decks/rit_advcmos100/genius/nmos.inp:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/genius/nmos.inp:ro" -v "$PWD/decks/rit_advcmos100/genius/pmos.inp:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100/genius/pmos.inp:ro" "$IMAGE"
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
       - name: Run it in the page
@@ -78,6 +94,7 @@ jobs:
         run: |
           docker logs fab > out/server.log 2>&1 || true
           docker stop -t 20 fab || true
+          /tmp/pw/bin/pip install -q numpy; sudo chown -R "$(id -u)" work; /tmp/pw/bin/python .github/an.py work > out/doping.txt 2>&1 || true; cat out/doping.txt
           sudo tar -C work --zstd -cf out/project.tar.zst .
           sudo chown "$(id -u)" out/project.tar.zst
           ls -la out
