@@ -1,12 +1,18 @@
 # Genius input for the NMOS devices of rit_advcmos100: runs on the device's final process structure.
-# Matches the thesis Atlas setup (VDD = 1.2 V, Qf = 3e11 cm^-2, n+ poly gate, classical DDML1).
-# The 3 nm OxNi gate dielectric automatically receives relative permittivity 6.5 from contact_export.
+# Atlas' models and default parameters, as in the thesis' Atlas deck (models cvt srh, qf=3e11, VDD = 1.2 V):
+# Lombardi CVT mobility, Boltzmann statistics, SRH only, n+ poly 4.17 eV.
+# The well tap is butted against the source and tied by the silicide; there is no separate body contact.
 
-physics mobility=IALM qf=3e11
+physics mobility=Lombardi qf=3e11
 
 CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=4.17
 CONTACT Type=OhmicContact ID=source
+
+# Atlas User's Manual, Appendix B. region_1 is the oxynitride gate dielectric (Athena Table B-19: 7.5), region_0 the silicon.
+PMI Region=region_1 Type=Basic real<PERMITTI>=7.5
+PMI Region=region_0 Type=Basic real<PERMITTI>=11.8
+PMI Region=region_0 Type=Band real<EG300>=1.08 real<NC300>=2.8e19 real<NV300>=1.04e19 real<V0.BGN>=0 real<AUGN>=0 real<AUGP>=0
 
 test transfer vds=0.1 vds.high=1.2 vgs.stop=1.2 criterion=1e-7 vgs.step=0.025 ramp=0.1
 test output vgs=0.3,0.6,0.9,1.2 vds.stop=1.2 vds.step=0.05 ramp=0.1

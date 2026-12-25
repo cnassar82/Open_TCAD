@@ -3,9 +3,572 @@
   "rit100": {
    "citation": "L. Fuller, C. Amareshbabu, S. Parikh, Modeling and simulation of 100 nm PMOS and NMOS devices on ATHENA and ATLAS, RIT Microelectronic Engineering, March 2014",
    "file": "process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf"
+  },
+  "thesis": {
+   "citation": "C. K. Amareshbabu, Modeling, Simulation and Fabrication of 100 nm (Leff) High Performance CMOS Transistors, MS thesis, Rochester Institute of Technology, August 2014",
+   "file": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf"
   }
  },
  "items": [
+  {
+   "id": "vt_nmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS VT (Atlas)",
+   "value": 0.567,
+   "units": {
+    "value": "V"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 28,
+    "figure": "Slide 28"
+   }
+  },
+  {
+   "id": "vt_pmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS VT (Atlas)",
+   "value": -0.67,
+   "units": {
+    "value": "V"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 28,
+    "figure": "Slide 28"
+   }
+  },
+  {
+   "id": "dibl_nmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS DIBL (Atlas)",
+   "value": 10.3,
+   "units": {
+    "value": "mV/V"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 29,
+    "figure": "Slide 29"
+   }
+  },
+  {
+   "id": "dibl_pmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS DIBL (Atlas)",
+   "value": 11.7,
+   "units": {
+    "value": "mV/V"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 29,
+    "figure": "Slide 29"
+   }
+  },
+  {
+   "id": "ss_nmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS subthreshold slope (Atlas)",
+   "value": 103,
+   "units": {
+    "value": "mV/dec"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 29,
+    "figure": "Slide 29"
+   }
+  },
+  {
+   "id": "ss_pmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS subthreshold slope (Atlas)",
+   "value": 96,
+   "units": {
+    "value": "mV/dec"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 29,
+    "figure": "Slide 29"
+   }
+  },
+  {
+   "id": "ion_nmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS ID at VG = VD = 1.5 V (Atlas; slide text, the plotted curve ends near 630 uA/um)",
+   "value": 0.00052,
+   "units": {
+    "value": "A/um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 30,
+    "figure": "Slide 30"
+   }
+  },
+  {
+   "id": "ion_pmos",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS ID at VG = VD = -1.5 V (Atlas)",
+   "value": -0.000116,
+   "units": {
+    "value": "A/um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 30,
+    "figure": "Slide 30"
+   }
+  },
+  {
+   "id": "xj_pwell",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS p-well junction depth after the drive-in (Athena)",
+   "value": 1.6,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 6,
+    "figure": "Slide 6"
+   }
+  },
+  {
+   "id": "xj_nwell",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS n-well junction depth after the drive-in (Athena)",
+   "value": 1.12,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 6,
+    "figure": "Slide 6"
+   }
+  },
+  {
+   "id": "xj_nsde",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS extension (As 5e15, 20 keV) depth as implanted (Athena)",
+   "value": 0.025,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 13,
+    "figure": "Slide 13"
+   }
+  },
+  {
+   "id": "xj_psde",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS extension (BF2 9e14, 20 keV) junction depth as implanted (Athena)",
+   "value": 0.026,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 13,
+    "figure": "Slide 13"
+   }
+  },
+  {
+   "id": "xj_nsd",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "NMOS source/drain junction depth after the spike anneal (Athena)",
+   "value": 0.1,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 17,
+    "figure": "Slide 17"
+   }
+  },
+  {
+   "id": "xj_psd",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "PMOS source/drain junction depth after the spike anneal (Athena)",
+   "value": 0.08,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 17,
+    "figure": "Slide 17"
+   }
+  },
+  {
+   "id": "tox",
+   "kind": "scalar",
+   "provenance": "target",
+   "label": "Gate dielectric (deposited oxynitride in Athena)",
+   "value": 0.003,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 9,
+    "figure": "Slide 9"
+   }
+  },
+  {
+   "id": "pad_oxide",
+   "kind": "scalar",
+   "provenance": "target",
+   "label": "Pad oxide (recipe 250)",
+   "value": 0.05,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 4,
+    "figure": "Slide 4"
+   }
+  },
+  {
+   "id": "poly",
+   "kind": "scalar",
+   "provenance": "target",
+   "label": "Poly thickness",
+   "value": 0.2,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 10,
+    "figure": "Slide 10"
+   }
+  },
+  {
+   "id": "lpoly_drawn",
+   "kind": "scalar",
+   "provenance": "target",
+   "label": "Poly mask length",
+   "value": 0.125,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 11,
+    "figure": "Slide 11"
+   }
+  },
+  {
+   "id": "lpoly_reox",
+   "kind": "scalar",
+   "provenance": "rit_simulation",
+   "label": "Poly length after the re-oxidation",
+   "value": 0.1,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 12,
+    "figure": "Slide 12"
+   }
+  },
+  {
+   "id": "reox",
+   "kind": "scalar",
+   "provenance": "target",
+   "label": "Poly re-oxidation oxide",
+   "value": 0.025,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "rit100",
+    "page": 12,
+    "figure": "Slide 12"
+   }
+  },
+  {
+   "id": "thesis_vt_nmos",
+   "kind": "scalar",
+   "label": "NMOS threshold voltage, VD = 0.1 V (max. slope, minus VD/2)",
+   "value": 0.4794,
+   "units": {
+    "value": "V"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 28,
+    "figure": "Table 2"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_vt_pmos",
+   "kind": "scalar",
+   "label": "PMOS threshold voltage, VD = -0.1 V",
+   "value": -0.58,
+   "units": {
+    "value": "V"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 28,
+    "figure": "Table 2"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_idsat_nmos",
+   "kind": "scalar",
+   "label": "NMOS drive current at 1.2 V on gate and drain",
+   "value": 0.0003,
+   "units": {
+    "value": "A/um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 6,
+    "figure": "Abstract"
+   },
+   "provenance": "rit_simulation",
+   "note": "Table 2 states 330; Fig. 64 reads 299"
+  },
+  {
+   "id": "thesis_idsat_pmos",
+   "kind": "scalar",
+   "label": "PMOS drive current at -1.2 V on gate and drain",
+   "value": -6.3e-05,
+   "units": {
+    "value": "A/um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 6,
+    "figure": "Abstract"
+   },
+   "provenance": "rit_simulation",
+   "note": "Table 2 states 70; Fig. 65 reads 62"
+  },
+  {
+   "id": "thesis_ss_nmos",
+   "kind": "scalar",
+   "label": "NMOS subthreshold swing as stated in Table 2",
+   "value": 108,
+   "units": {
+    "value": "mV/dec"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 28,
+    "figure": "Table 2"
+   },
+   "provenance": "rit_simulation",
+   "note": "disagrees with the thesis' own Fig. 62, which reads 80 mV/dec"
+  },
+  {
+   "id": "thesis_ss_pmos",
+   "kind": "scalar",
+   "label": "PMOS subthreshold swing as stated in Table 2",
+   "value": 96,
+   "units": {
+    "value": "mV/dec"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 28,
+    "figure": "Table 2"
+   },
+   "provenance": "rit_simulation",
+   "note": "disagrees with the thesis' own Fig. 63, which reads 80 mV/dec"
+  },
+  {
+   "id": "thesis_xj_nsde",
+   "kind": "scalar",
+   "label": "NMOS extension junction depth after the anneal",
+   "value": 0.04,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 48"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_xj_nsd",
+   "kind": "scalar",
+   "label": "NMOS source/drain junction depth after the anneal",
+   "value": 0.102,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 48"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_xj_psde",
+   "kind": "scalar",
+   "label": "PMOS extension junction depth after the anneal",
+   "value": 0.05,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 91,
+    "figure": "Fig. 51"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_xj_psd",
+   "kind": "scalar",
+   "label": "PMOS source/drain junction depth after the anneal",
+   "value": 0.085,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 91,
+    "figure": "Fig. 51"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_leff_nmos",
+   "kind": "scalar",
+   "label": "NMOS effective channel length",
+   "value": 0.09,
+   "units": {
+    "value": "um"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 49"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_rs_pwell",
+   "kind": "scalar",
+   "label": "p-well sheet resistance",
+   "value": 453,
+   "units": {
+    "value": "ohm/sq"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 110,
+    "figure": "Table 6"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_rs_nsde",
+   "kind": "scalar",
+   "label": "n+ extension sheet resistance",
+   "value": 296,
+   "units": {
+    "value": "ohm/sq"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 110,
+    "figure": "Table 6"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_rs_nsd",
+   "kind": "scalar",
+   "label": "n+ source/drain sheet resistance",
+   "value": 93.7,
+   "units": {
+    "value": "ohm/sq"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 110,
+    "figure": "Table 6"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_rs_nwell",
+   "kind": "scalar",
+   "label": "n-well sheet resistance",
+   "value": 452.29,
+   "units": {
+    "value": "ohm/sq"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 110,
+    "figure": "Table 6"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_rs_psde",
+   "kind": "scalar",
+   "label": "p+ extension sheet resistance",
+   "value": 2074.97,
+   "units": {
+    "value": "ohm/sq"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 110,
+    "figure": "Table 6"
+   },
+   "provenance": "rit_simulation"
+  },
+  {
+   "id": "thesis_rs_psd",
+   "kind": "scalar",
+   "label": "p+ source/drain sheet resistance",
+   "value": 722.45,
+   "units": {
+    "value": "ohm/sq"
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 110,
+    "figure": "Table 6"
+   },
+   "provenance": "rit_simulation"
+  },
   {
    "id": "nmos_well_drive_net",
    "kind": "profile",
@@ -3157,304 +3720,7167 @@
    ]
   },
   {
-   "id": "vt_nmos",
-   "kind": "scalar",
+   "id": "thesis_nmos_channel_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "NMOS VT (Atlas)",
-   "value": 0.567,
-   "units": {
-    "value": "V"
-   },
+   "label": "NMOS retrograde p-well after the poly re-oxidation, |net doping| (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 28,
-    "figure": "Slide 28"
-   }
+    "pdf": "thesis",
+    "page": 80,
+    "figure": "Fig. 39"
+   },
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.01,
+     3.8356e+18
+    ],
+    [
+     0.02,
+     3.9267e+18
+    ],
+    [
+     0.03,
+     4.0573e+18
+    ],
+    [
+     0.04,
+     4.1983e+18
+    ],
+    [
+     0.05,
+     4.3503e+18
+    ],
+    [
+     0.06,
+     4.5335e+18
+    ],
+    [
+     0.07,
+     4.7044e+18
+    ],
+    [
+     0.08,
+     4.8956e+18
+    ],
+    [
+     0.09,
+     5.0765e+18
+    ],
+    [
+     0.1,
+     5.1971e+18
+    ],
+    [
+     0.11,
+     5.3092e+18
+    ],
+    [
+     0.12,
+     5.3852e+18
+    ],
+    [
+     0.13,
+     5.3923e+18
+    ],
+    [
+     0.14,
+     5.4237e+18
+    ],
+    [
+     0.15,
+     5.3852e+18
+    ],
+    [
+     0.16,
+     5.3243e+18
+    ],
+    [
+     0.17,
+     5.1639e+18
+    ],
+    [
+     0.18,
+     5.0154e+18
+    ],
+    [
+     0.19,
+     4.854e+18
+    ],
+    [
+     0.2,
+     4.671e+18
+    ],
+    [
+     0.21,
+     4.3782e+18
+    ],
+    [
+     0.22,
+     4.094e+18
+    ],
+    [
+     0.23,
+     3.7706e+18
+    ],
+    [
+     0.24,
+     3.5042e+18
+    ],
+    [
+     0.25,
+     3.2613e+18
+    ],
+    [
+     0.26,
+     3.0395e+18
+    ],
+    [
+     0.27,
+     2.8207e+18
+    ],
+    [
+     0.28,
+     2.6326e+18
+    ],
+    [
+     0.29,
+     2.4746e+18
+    ],
+    [
+     0.3,
+     2.3261e+18
+    ],
+    [
+     0.31,
+     2.1865e+18
+    ],
+    [
+     0.32,
+     2.0553e+18
+    ],
+    [
+     0.33,
+     1.9207e+18
+    ],
+    [
+     0.34,
+     1.8222e+18
+    ],
+    [
+     0.35,
+     1.7751e+18
+    ],
+    [
+     0.36,
+     1.7352e+18
+    ],
+    [
+     0.37,
+     1.7014e+18
+    ],
+    [
+     0.38,
+     1.6646e+18
+    ],
+    [
+     0.39,
+     1.6299e+18
+    ],
+    [
+     0.4,
+     1.5866e+18
+    ],
+    [
+     0.41,
+     1.5523e+18
+    ],
+    [
+     0.42,
+     1.5288e+18
+    ],
+    [
+     0.43,
+     1.5109e+18
+    ],
+    [
+     0.44,
+     1.5076e+18
+    ],
+    [
+     0.45,
+     1.5179e+18
+    ],
+    [
+     0.46,
+     1.5179e+18
+    ],
+    [
+     0.47,
+     1.5179e+18
+    ],
+    [
+     0.48,
+     1.5179e+18
+    ]
+   ]
   },
   {
-   "id": "vt_pmos",
-   "kind": "scalar",
+   "id": "thesis_pmos_channel_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "PMOS VT (Atlas)",
-   "value": -0.67,
-   "units": {
-    "value": "V"
-   },
+   "label": "PMOS retrograde n-well after the poly re-oxidation, |net doping| (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 28,
-    "figure": "Slide 28"
-   }
+    "pdf": "thesis",
+    "page": 80,
+    "figure": "Fig. 40"
+   },
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.01,
+     5.1622e+18
+    ],
+    [
+     0.02,
+     5.114e+18
+    ],
+    [
+     0.03,
+     5.052e+18
+    ],
+    [
+     0.04,
+     4.9861e+18
+    ],
+    [
+     0.05,
+     4.9141e+18
+    ],
+    [
+     0.06,
+     4.7221e+18
+    ],
+    [
+     0.07,
+     4.51e+18
+    ],
+    [
+     0.08,
+     4.2625e+18
+    ],
+    [
+     0.09,
+     4.0438e+18
+    ],
+    [
+     0.1,
+     3.7762e+18
+    ],
+    [
+     0.11,
+     3.4327e+18
+    ],
+    [
+     0.12,
+     3.0776e+18
+    ],
+    [
+     0.13,
+     2.7203e+18
+    ],
+    [
+     0.14,
+     2.3841e+18
+    ],
+    [
+     0.15,
+     2.0622e+18
+    ],
+    [
+     0.16,
+     1.7837e+18
+    ],
+    [
+     0.17,
+     1.5347e+18
+    ],
+    [
+     0.18,
+     1.3221e+18
+    ],
+    [
+     0.19,
+     1.1393e+18
+    ],
+    [
+     0.2,
+     9.8142e+17
+    ],
+    [
+     0.21,
+     8.8882e+17
+    ],
+    [
+     0.22,
+     8.0571e+17
+    ],
+    [
+     0.23,
+     7.4568e+17
+    ],
+    [
+     0.24,
+     6.8109e+17
+    ],
+    [
+     0.25,
+     6.2273e+17
+    ],
+    [
+     0.26,
+     5.7375e+17
+    ],
+    [
+     0.27,
+     5.3478e+17
+    ],
+    [
+     0.28,
+     5.1428e+17
+    ],
+    [
+     0.29,
+     4.9287e+17
+    ],
+    [
+     0.3,
+     4.7074e+17
+    ],
+    [
+     0.31,
+     4.4973e+17
+    ],
+    [
+     0.32,
+     4.2966e+17
+    ],
+    [
+     0.33,
+     4.1122e+17
+    ],
+    [
+     0.34,
+     3.9643e+17
+    ],
+    [
+     0.35,
+     3.8557e+17
+    ],
+    [
+     0.36,
+     3.7636e+17
+    ],
+    [
+     0.37,
+     3.6508e+17
+    ],
+    [
+     0.38,
+     3.5629e+17
+    ],
+    [
+     0.39,
+     3.4785e+17
+    ],
+    [
+     0.4,
+     3.3848e+17
+    ],
+    [
+     0.41,
+     3.3039e+17
+    ],
+    [
+     0.42,
+     3.245e+17
+    ],
+    [
+     0.43,
+     3.2073e+17
+    ],
+    [
+     0.44,
+     3.1293e+17
+    ],
+    [
+     0.45,
+     3.1467e+17
+    ],
+    [
+     0.46,
+     3.1284e+17
+    ],
+    [
+     0.47,
+     3.0859e+17
+    ],
+    [
+     0.48,
+     3.053e+17
+    ],
+    [
+     0.49,
+     3.0264e+17
+    ]
+   ]
   },
   {
-   "id": "dibl_nmos",
-   "kind": "scalar",
+   "id": "thesis_nmos_ext_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "NMOS DIBL (Atlas)",
-   "value": 10.3,
-   "units": {
-    "value": "mV/V"
-   },
+   "label": "NMOS extension after the spike anneal, |net doping| (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 29,
-    "figure": "Slide 29"
-   }
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 48, S/D EXT"
+   },
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.005,
+     9.0906e+19
+    ],
+    [
+     0.01,
+     9.066e+19
+    ],
+    [
+     0.015,
+     8.6453e+19
+    ],
+    [
+     0.02,
+     8.3088e+19
+    ],
+    [
+     0.025,
+     7.3662e+19
+    ],
+    [
+     0.03,
+     6.4429e+19
+    ],
+    [
+     0.035,
+     2.3269e+19
+    ],
+    [
+     0.05,
+     3.6585e+18
+    ],
+    [
+     0.055,
+     3.7085e+18
+    ],
+    [
+     0.06,
+     3.9319e+18
+    ],
+    [
+     0.065,
+     4.2122e+18
+    ],
+    [
+     0.07,
+     4.3594e+18
+    ],
+    [
+     0.075,
+     4.5851e+18
+    ],
+    [
+     0.08,
+     4.5976e+18
+    ],
+    [
+     0.085,
+     4.7968e+18
+    ],
+    [
+     0.09,
+     4.8296e+18
+    ],
+    [
+     0.095,
+     4.9453e+18
+    ],
+    [
+     0.1,
+     4.9591e+18
+    ],
+    [
+     0.105,
+     4.9993e+18
+    ],
+    [
+     0.11,
+     5.0921e+18
+    ],
+    [
+     0.115,
+     5.0921e+18
+    ],
+    [
+     0.12,
+     5.0921e+18
+    ],
+    [
+     0.125,
+     5.0921e+18
+    ],
+    [
+     0.13,
+     5.0921e+18
+    ],
+    [
+     0.135,
+     5.0921e+18
+    ],
+    [
+     0.14,
+     5.0921e+18
+    ],
+    [
+     0.145,
+     5.0921e+18
+    ],
+    [
+     0.15,
+     5.0921e+18
+    ],
+    [
+     0.155,
+     5.0921e+18
+    ],
+    [
+     0.16,
+     5.0921e+18
+    ],
+    [
+     0.165,
+     4.99e+18
+    ],
+    [
+     0.17,
+     4.9591e+18
+    ],
+    [
+     0.175,
+     4.9591e+18
+    ],
+    [
+     0.18,
+     4.8296e+18
+    ],
+    [
+     0.185,
+     4.8296e+18
+    ],
+    [
+     0.19,
+     4.7296e+18
+    ],
+    [
+     0.195,
+     4.7034e+18
+    ],
+    [
+     0.2,
+     4.5806e+18
+    ],
+    [
+     0.205,
+     4.4371e+18
+    ],
+    [
+     0.21,
+     4.2748e+18
+    ],
+    [
+     0.215,
+     4.1407e+18
+    ],
+    [
+     0.22,
+     4.0128e+18
+    ],
+    [
+     0.225,
+     3.908e+18
+    ],
+    [
+     0.23,
+     3.7629e+18
+    ],
+    [
+     0.235,
+     3.6447e+18
+    ],
+    [
+     0.24,
+     3.5303e+18
+    ],
+    [
+     0.245,
+     3.4236e+18
+    ],
+    [
+     0.25,
+     3.3232e+18
+    ],
+    [
+     0.255,
+     3.2082e+18
+    ],
+    [
+     0.26,
+     3.1075e+18
+    ],
+    [
+     0.265,
+     2.9314e+18
+    ],
+    [
+     0.27,
+     2.8446e+18
+    ],
+    [
+     0.275,
+     2.7703e+18
+    ],
+    [
+     0.28,
+     2.698e+18
+    ],
+    [
+     0.285,
+     2.6038e+18
+    ],
+    [
+     0.29,
+     2.4993e+18
+    ],
+    [
+     0.295,
+     2.4269e+18
+    ],
+    [
+     0.3,
+     2.3635e+18
+    ],
+    [
+     0.305,
+     2.3018e+18
+    ],
+    [
+     0.31,
+     2.2207e+18
+    ],
+    [
+     0.315,
+     2.1309e+18
+    ],
+    [
+     0.32,
+     2.0706e+18
+    ],
+    [
+     0.325,
+     2.0165e+18
+    ],
+    [
+     0.33,
+     1.9638e+18
+    ],
+    [
+     0.335,
+     1.9125e+18
+    ],
+    [
+     0.34,
+     1.8626e+18
+    ],
+    [
+     0.345,
+     1.8139e+18
+    ],
+    [
+     0.35,
+     1.8139e+18
+    ],
+    [
+     0.355,
+     1.7666e+18
+    ],
+    [
+     0.36,
+     1.7666e+18
+    ],
+    [
+     0.365,
+     1.7204e+18
+    ],
+    [
+     0.37,
+     1.7204e+18
+    ],
+    [
+     0.375,
+     1.6755e+18
+    ],
+    [
+     0.38,
+     1.6755e+18
+    ],
+    [
+     0.385,
+     1.6317e+18
+    ],
+    [
+     0.39,
+     1.6317e+18
+    ],
+    [
+     0.395,
+     1.5891e+18
+    ],
+    [
+     0.4,
+     1.5891e+18
+    ],
+    [
+     0.405,
+     1.5476e+18
+    ],
+    [
+     0.41,
+     1.5476e+18
+    ],
+    [
+     0.415,
+     1.5072e+18
+    ],
+    [
+     0.42,
+     1.5072e+18
+    ],
+    [
+     0.425,
+     1.5072e+18
+    ],
+    [
+     0.43,
+     1.5072e+18
+    ],
+    [
+     0.435,
+     1.5072e+18
+    ],
+    [
+     0.44,
+     1.5072e+18
+    ],
+    [
+     0.445,
+     1.5072e+18
+    ],
+    [
+     0.45,
+     1.5072e+18
+    ],
+    [
+     0.455,
+     1.5072e+18
+    ],
+    [
+     0.46,
+     1.5072e+18
+    ],
+    [
+     0.465,
+     1.5072e+18
+    ],
+    [
+     0.47,
+     1.5072e+18
+    ],
+    [
+     0.475,
+     1.5072e+18
+    ],
+    [
+     0.48,
+     1.5072e+18
+    ],
+    [
+     0.485,
+     1.5072e+18
+    ],
+    [
+     0.49,
+     1.5072e+18
+    ],
+    [
+     0.495,
+     1.5072e+18
+    ]
+   ]
   },
   {
-   "id": "dibl_pmos",
-   "kind": "scalar",
+   "id": "thesis_nmos_sd_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "PMOS DIBL (Atlas)",
-   "value": 11.7,
-   "units": {
-    "value": "mV/V"
-   },
+   "label": "NMOS source/drain after the spike anneal, |net doping| (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 29,
-    "figure": "Slide 29"
-   }
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 48, S/D"
+   },
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.005,
+     1.5151e+20
+    ],
+    [
+     0.01,
+     1.4648e+20
+    ],
+    [
+     0.015,
+     1.4162e+20
+    ],
+    [
+     0.02,
+     1.3865e+20
+    ],
+    [
+     0.025,
+     1.3441e+20
+    ],
+    [
+     0.03,
+     1.2949e+20
+    ],
+    [
+     0.035,
+     1.1384e+20
+    ],
+    [
+     0.04,
+     1.0008e+20
+    ],
+    [
+     0.045,
+     8.7569e+19
+    ],
+    [
+     0.05,
+     7.1649e+19
+    ],
+    [
+     0.055,
+     6.0851e+19
+    ],
+    [
+     0.06,
+     5.016e+19
+    ],
+    [
+     0.065,
+     4.2198e+19
+    ],
+    [
+     0.07,
+     3.4471e+19
+    ],
+    [
+     0.075,
+     2.803e+19
+    ],
+    [
+     0.08,
+     2.1503e+19
+    ],
+    [
+     0.085,
+     1.565e+19
+    ],
+    [
+     0.09,
+     1.1818e+19
+    ],
+    [
+     0.095,
+     7.7302e+18
+    ],
+    [
+     0.1,
+     4.9062e+18
+    ],
+    [
+     0.115,
+     1.6458e+18
+    ],
+    [
+     0.12,
+     1.9086e+18
+    ],
+    [
+     0.125,
+     2.6347e+18
+    ],
+    [
+     0.13,
+     4.0917e+18
+    ],
+    [
+     0.135,
+     4.4228e+18
+    ],
+    [
+     0.14,
+     4.4863e+18
+    ],
+    [
+     0.145,
+     4.6258e+18
+    ],
+    [
+     0.15,
+     4.7697e+18
+    ],
+    [
+     0.155,
+     4.8219e+18
+    ],
+    [
+     0.16,
+     4.9181e+18
+    ],
+    [
+     0.165,
+     4.9181e+18
+    ],
+    [
+     0.17,
+     4.7741e+18
+    ],
+    [
+     0.175,
+     4.7697e+18
+    ],
+    [
+     0.18,
+     4.7697e+18
+    ],
+    [
+     0.185,
+     4.7697e+18
+    ],
+    [
+     0.19,
+     4.6557e+18
+    ],
+    [
+     0.195,
+     4.6258e+18
+    ],
+    [
+     0.2,
+     4.6258e+18
+    ],
+    [
+     0.205,
+     4.4863e+18
+    ],
+    [
+     0.21,
+     4.3509e+18
+    ],
+    [
+     0.215,
+     4.2197e+18
+    ],
+    [
+     0.22,
+     4.0924e+18
+    ],
+    [
+     0.225,
+     3.9689e+18
+    ],
+    [
+     0.23,
+     3.8492e+18
+    ],
+    [
+     0.235,
+     3.733e+18
+    ],
+    [
+     0.24,
+     3.6204e+18
+    ],
+    [
+     0.245,
+     3.5064e+18
+    ],
+    [
+     0.25,
+     3.3793e+18
+    ],
+    [
+     0.255,
+     3.2568e+18
+    ],
+    [
+     0.26,
+     3.1388e+18
+    ],
+    [
+     0.265,
+     3.025e+18
+    ],
+    [
+     0.27,
+     2.9217e+18
+    ],
+    [
+     0.275,
+     2.8335e+18
+    ],
+    [
+     0.28,
+     2.748e+18
+    ],
+    [
+     0.285,
+     2.6651e+18
+    ],
+    [
+     0.29,
+     2.5847e+18
+    ],
+    [
+     0.295,
+     2.4995e+18
+    ],
+    [
+     0.3,
+     2.4089e+18
+    ],
+    [
+     0.305,
+     2.3216e+18
+    ],
+    [
+     0.31,
+     2.2375e+18
+    ],
+    [
+     0.315,
+     2.1564e+18
+    ],
+    [
+     0.32,
+     2.0859e+18
+    ],
+    [
+     0.325,
+     2.023e+18
+    ],
+    [
+     0.33,
+     1.9619e+18
+    ],
+    [
+     0.335,
+     1.9027e+18
+    ],
+    [
+     0.34,
+     1.8453e+18
+    ],
+    [
+     0.345,
+     1.8372e+18
+    ],
+    [
+     0.35,
+     1.7897e+18
+    ],
+    [
+     0.355,
+     1.7897e+18
+    ],
+    [
+     0.36,
+     1.7357e+18
+    ],
+    [
+     0.365,
+     1.7357e+18
+    ],
+    [
+     0.37,
+     1.7267e+18
+    ],
+    [
+     0.375,
+     1.6833e+18
+    ],
+    [
+     0.38,
+     1.6833e+18
+    ],
+    [
+     0.385,
+     1.6433e+18
+    ],
+    [
+     0.39,
+     1.6325e+18
+    ],
+    [
+     0.395,
+     1.6325e+18
+    ],
+    [
+     0.4,
+     1.5833e+18
+    ],
+    [
+     0.405,
+     1.5833e+18
+    ],
+    [
+     0.41,
+     1.5445e+18
+    ],
+    [
+     0.415,
+     1.5355e+18
+    ],
+    [
+     0.42,
+     1.5355e+18
+    ],
+    [
+     0.425,
+     1.5355e+18
+    ],
+    [
+     0.43,
+     1.5355e+18
+    ],
+    [
+     0.435,
+     1.5355e+18
+    ],
+    [
+     0.44,
+     1.4892e+18
+    ],
+    [
+     0.445,
+     1.4892e+18
+    ],
+    [
+     0.45,
+     1.4892e+18
+    ],
+    [
+     0.455,
+     1.4892e+18
+    ],
+    [
+     0.46,
+     1.4892e+18
+    ],
+    [
+     0.465,
+     1.4892e+18
+    ],
+    [
+     0.47,
+     1.4892e+18
+    ],
+    [
+     0.475,
+     1.4892e+18
+    ],
+    [
+     0.48,
+     1.4892e+18
+    ],
+    [
+     0.485,
+     1.4892e+18
+    ],
+    [
+     0.49,
+     1.4892e+18
+    ],
+    [
+     0.495,
+     1.4892e+18
+    ]
+   ]
   },
   {
-   "id": "ss_nmos",
-   "kind": "scalar",
+   "id": "thesis_nmos_surface_arsenic",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "NMOS subthreshold slope (Atlas)",
-   "value": 103,
-   "units": {
-    "value": "mV/dec"
-   },
+   "label": "NMOS arsenic along the surface (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 29,
-    "figure": "Slide 29"
-   }
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 49, Arsenic and Phos"
+   },
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.01,
+     6.3195e+19
+    ],
+    [
+     0.02,
+     6.3195e+19
+    ],
+    [
+     0.03,
+     6.3195e+19
+    ],
+    [
+     0.04,
+     6.3195e+19
+    ],
+    [
+     0.05,
+     6.3195e+19
+    ],
+    [
+     0.06,
+     6.3195e+19
+    ],
+    [
+     0.07,
+     6.3195e+19
+    ],
+    [
+     0.08,
+     6.3195e+19
+    ],
+    [
+     0.09,
+     6.3195e+19
+    ],
+    [
+     0.1,
+     6.3195e+19
+    ],
+    [
+     0.11,
+     6.3195e+19
+    ],
+    [
+     0.12,
+     6.2135e+19
+    ],
+    [
+     0.13,
+     6.1559e+19
+    ],
+    [
+     0.14,
+     6.1559e+19
+    ],
+    [
+     0.15,
+     6.1559e+19
+    ],
+    [
+     0.16,
+     6.1559e+19
+    ],
+    [
+     0.17,
+     6.1559e+19
+    ],
+    [
+     0.18,
+     6.1559e+19
+    ],
+    [
+     0.19,
+     6.1559e+19
+    ],
+    [
+     0.2,
+     6.1559e+19
+    ],
+    [
+     0.21,
+     6.1559e+19
+    ],
+    [
+     0.22,
+     6.1559e+19
+    ],
+    [
+     0.23,
+     6.1559e+19
+    ],
+    [
+     0.24,
+     6.1559e+19
+    ],
+    [
+     0.25,
+     6.3195e+19
+    ],
+    [
+     0.26,
+     6.3195e+19
+    ],
+    [
+     0.27,
+     6.3195e+19
+    ],
+    [
+     0.28,
+     6.3179e+19
+    ],
+    [
+     0.29,
+     6.1559e+19
+    ],
+    [
+     0.3,
+     6.1559e+19
+    ],
+    [
+     0.31,
+     6.1559e+19
+    ],
+    [
+     0.32,
+     6.1559e+19
+    ],
+    [
+     0.33,
+     6.1559e+19
+    ],
+    [
+     0.34,
+     6.1559e+19
+    ],
+    [
+     0.35,
+     6.1559e+19
+    ],
+    [
+     0.36,
+     6.1559e+19
+    ],
+    [
+     0.37,
+     6.1559e+19
+    ],
+    [
+     0.38,
+     6.1559e+19
+    ],
+    [
+     0.39,
+     6.1559e+19
+    ],
+    [
+     0.4,
+     6.1559e+19
+    ],
+    [
+     0.41,
+     6.1559e+19
+    ],
+    [
+     0.42,
+     6.1559e+19
+    ],
+    [
+     0.43,
+     6.1559e+19
+    ],
+    [
+     0.44,
+     6.0392e+19
+    ],
+    [
+     0.45,
+     5.9966e+19
+    ],
+    [
+     0.46,
+     5.9966e+19
+    ],
+    [
+     0.47,
+     5.9966e+19
+    ],
+    [
+     0.48,
+     5.9966e+19
+    ],
+    [
+     0.49,
+     5.9966e+19
+    ],
+    [
+     0.5,
+     6.0261e+19
+    ],
+    [
+     0.51,
+     6.0757e+19
+    ],
+    [
+     0.52,
+     6.1559e+19
+    ],
+    [
+     0.53,
+     6.1559e+19
+    ],
+    [
+     0.54,
+     6.1559e+19
+    ],
+    [
+     0.55,
+     6.1559e+19
+    ],
+    [
+     0.56,
+     6.1575e+19
+    ],
+    [
+     0.57,
+     6.2372e+19
+    ],
+    [
+     0.58,
+     6.3195e+19
+    ],
+    [
+     0.59,
+     6.3195e+19
+    ],
+    [
+     0.6,
+     6.3195e+19
+    ],
+    [
+     0.61,
+     6.3195e+19
+    ],
+    [
+     0.62,
+     6.4307e+19
+    ],
+    [
+     0.63,
+     6.6598e+19
+    ],
+    [
+     0.64,
+     7.2201e+19
+    ],
+    [
+     0.65,
+     7.4965e+19
+    ],
+    [
+     0.66,
+     7.8141e+19
+    ],
+    [
+     0.67,
+     8.226e+19
+    ],
+    [
+     0.68,
+     8.4671e+19
+    ],
+    [
+     0.69,
+     8.544e+19
+    ],
+    [
+     0.7,
+     8.7166e+19
+    ],
+    [
+     0.71,
+     8.7711e+19
+    ],
+    [
+     0.72,
+     8.9429e+19
+    ],
+    [
+     0.73,
+     9.0453e+19
+    ],
+    [
+     0.74,
+     9.2379e+19
+    ],
+    [
+     0.75,
+     9.2966e+19
+    ],
+    [
+     0.76,
+     9.3654e+19
+    ],
+    [
+     0.77,
+     9.3654e+19
+    ],
+    [
+     0.78,
+     9.4128e+19
+    ],
+    [
+     0.79,
+     9.489e+19
+    ],
+    [
+     0.8,
+     9.489e+19
+    ],
+    [
+     0.81,
+     9.6143e+19
+    ],
+    [
+     0.82,
+     9.6143e+19
+    ],
+    [
+     0.83,
+     9.6143e+19
+    ],
+    [
+     0.84,
+     9.6143e+19
+    ],
+    [
+     0.85,
+     9.6143e+19
+    ],
+    [
+     0.86,
+     9.6143e+19
+    ],
+    [
+     0.87,
+     9.6143e+19
+    ],
+    [
+     0.88,
+     9.6143e+19
+    ],
+    [
+     0.89,
+     9.6058e+19
+    ],
+    [
+     0.9,
+     9.489e+19
+    ],
+    [
+     0.91,
+     9.2619e+19
+    ],
+    [
+     0.92,
+     8.5935e+19
+    ],
+    [
+     0.93,
+     6.6655e+19
+    ],
+    [
+     0.94,
+     1.1809e+19
+    ],
+    [
+     0.95,
+     1.4847e+16
+    ],
+    [
+     0.96,
+     2.0142e+16
+    ],
+    [
+     0.97,
+     2167700000000000.0
+    ],
+    [
+     0.98,
+     2167700000000000.0
+    ],
+    [
+     0.99,
+     2167700000000000.0
+    ],
+    [
+     1.0,
+     2167700000000000.0
+    ],
+    [
+     1.01,
+     2167700000000000.0
+    ],
+    [
+     1.02,
+     2167700000000000.0
+    ],
+    [
+     1.03,
+     2167700000000000.0
+    ],
+    [
+     1.04,
+     3.595e+16
+    ],
+    [
+     1.05,
+     1.3177e+17
+    ],
+    [
+     1.06,
+     2.8164e+19
+    ],
+    [
+     1.07,
+     7.8991e+19
+    ],
+    [
+     1.08,
+     8.8218e+19
+    ],
+    [
+     1.09,
+     9.3921e+19
+    ],
+    [
+     1.1,
+     9.489e+19
+    ],
+    [
+     1.11,
+     9.6143e+19
+    ],
+    [
+     1.12,
+     9.6143e+19
+    ],
+    [
+     1.13,
+     9.6143e+19
+    ],
+    [
+     1.14,
+     9.6143e+19
+    ],
+    [
+     1.15,
+     9.6143e+19
+    ],
+    [
+     1.16,
+     9.6143e+19
+    ],
+    [
+     1.17,
+     9.6143e+19
+    ],
+    [
+     1.18,
+     9.6143e+19
+    ],
+    [
+     1.19,
+     9.5775e+19
+    ],
+    [
+     1.2,
+     9.489e+19
+    ],
+    [
+     1.21,
+     9.489e+19
+    ],
+    [
+     1.22,
+     9.3654e+19
+    ],
+    [
+     1.23,
+     9.3654e+19
+    ],
+    [
+     1.24,
+     9.325e+19
+    ],
+    [
+     1.25,
+     9.3577e+19
+    ],
+    [
+     1.26,
+     9.1776e+19
+    ],
+    [
+     1.27,
+     9.0041e+19
+    ],
+    [
+     1.28,
+     8.8264e+19
+    ],
+    [
+     1.29,
+     8.7711e+19
+    ],
+    [
+     1.3,
+     8.6596e+19
+    ],
+    [
+     1.31,
+     8.544e+19
+    ],
+    [
+     1.32,
+     8.4117e+19
+    ],
+    [
+     1.33,
+     8.0658e+19
+    ],
+    [
+     1.34,
+     7.6309e+19
+    ],
+    [
+     1.35,
+     7.5892e+19
+    ],
+    [
+     1.36,
+     6.8962e+19
+    ],
+    [
+     1.37,
+     6.6202e+19
+    ],
+    [
+     1.38,
+     6.3469e+19
+    ],
+    [
+     1.39,
+     6.3195e+19
+    ],
+    [
+     1.4,
+     6.3195e+19
+    ],
+    [
+     1.41,
+     6.3195e+19
+    ],
+    [
+     1.42,
+     6.2976e+19
+    ],
+    [
+     1.43,
+     6.2372e+19
+    ],
+    [
+     1.44,
+     6.1559e+19
+    ],
+    [
+     1.45,
+     6.1559e+19
+    ],
+    [
+     1.46,
+     6.1559e+19
+    ],
+    [
+     1.47,
+     6.1559e+19
+    ],
+    [
+     1.48,
+     6.1559e+19
+    ],
+    [
+     1.49,
+     6.0757e+19
+    ],
+    [
+     1.5,
+     5.9966e+19
+    ],
+    [
+     1.51,
+     5.9966e+19
+    ],
+    [
+     1.52,
+     5.9966e+19
+    ],
+    [
+     1.53,
+     5.9966e+19
+    ],
+    [
+     1.54,
+     5.9966e+19
+    ],
+    [
+     1.55,
+     5.9966e+19
+    ],
+    [
+     1.56,
+     6.1189e+19
+    ],
+    [
+     1.57,
+     6.1559e+19
+    ],
+    [
+     1.58,
+     6.1559e+19
+    ],
+    [
+     1.59,
+     6.1559e+19
+    ],
+    [
+     1.6,
+     6.1559e+19
+    ],
+    [
+     1.61,
+     6.1559e+19
+    ],
+    [
+     1.62,
+     6.1559e+19
+    ],
+    [
+     1.63,
+     6.1559e+19
+    ],
+    [
+     1.64,
+     6.1559e+19
+    ],
+    [
+     1.65,
+     6.1559e+19
+    ],
+    [
+     1.66,
+     6.1559e+19
+    ],
+    [
+     1.67,
+     6.1559e+19
+    ],
+    [
+     1.68,
+     6.1559e+19
+    ],
+    [
+     1.69,
+     6.1559e+19
+    ],
+    [
+     1.7,
+     6.1559e+19
+    ],
+    [
+     1.71,
+     6.1559e+19
+    ],
+    [
+     1.72,
+     6.3195e+19
+    ],
+    [
+     1.73,
+     6.3195e+19
+    ],
+    [
+     1.74,
+     6.3195e+19
+    ],
+    [
+     1.75,
+     6.2679e+19
+    ],
+    [
+     1.76,
+     6.1559e+19
+    ],
+    [
+     1.77,
+     6.1559e+19
+    ],
+    [
+     1.78,
+     6.1559e+19
+    ],
+    [
+     1.79,
+     6.1559e+19
+    ],
+    [
+     1.8,
+     6.1559e+19
+    ],
+    [
+     1.81,
+     6.1559e+19
+    ],
+    [
+     1.82,
+     6.1559e+19
+    ],
+    [
+     1.83,
+     6.1559e+19
+    ],
+    [
+     1.84,
+     6.1559e+19
+    ],
+    [
+     1.85,
+     6.1559e+19
+    ],
+    [
+     1.86,
+     6.1559e+19
+    ],
+    [
+     1.87,
+     6.1559e+19
+    ],
+    [
+     1.88,
+     6.2544e+19
+    ],
+    [
+     1.89,
+     6.3195e+19
+    ],
+    [
+     1.9,
+     6.3195e+19
+    ],
+    [
+     1.91,
+     6.3195e+19
+    ],
+    [
+     1.92,
+     6.3195e+19
+    ],
+    [
+     1.93,
+     6.3195e+19
+    ],
+    [
+     1.94,
+     6.3195e+19
+    ],
+    [
+     1.95,
+     6.3195e+19
+    ],
+    [
+     1.96,
+     6.3195e+19
+    ],
+    [
+     1.97,
+     6.3195e+19
+    ],
+    [
+     1.98,
+     6.3195e+19
+    ],
+    [
+     1.99,
+     6.3195e+19
+    ]
+   ]
   },
   {
-   "id": "ss_pmos",
-   "kind": "scalar",
+   "id": "thesis_nmos_surface_phosphorus",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "PMOS subthreshold slope (Atlas)",
-   "value": 96,
-   "units": {
-    "value": "mV/dec"
-   },
+   "label": "NMOS phosphorus along the surface (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 29,
-    "figure": "Slide 29"
-   }
+    "pdf": "thesis",
+    "page": 90,
+    "figure": "Fig. 49, Arsenic and Phos"
+   },
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.01,
+     8.5002e+19
+    ],
+    [
+     0.02,
+     8.6568e+19
+    ],
+    [
+     0.03,
+     8.7507e+19
+    ],
+    [
+     0.04,
+     8.8868e+19
+    ],
+    [
+     0.05,
+     8.8868e+19
+    ],
+    [
+     0.06,
+     9.0384e+19
+    ],
+    [
+     0.07,
+     9.123e+19
+    ],
+    [
+     0.08,
+     9.123e+19
+    ],
+    [
+     0.09,
+     9.3654e+19
+    ],
+    [
+     0.1,
+     9.3654e+19
+    ],
+    [
+     0.11,
+     9.3654e+19
+    ],
+    [
+     0.12,
+     9.3654e+19
+    ],
+    [
+     0.13,
+     9.3654e+19
+    ],
+    [
+     0.14,
+     9.3654e+19
+    ],
+    [
+     0.15,
+     9.3654e+19
+    ],
+    [
+     0.16,
+     9.3654e+19
+    ],
+    [
+     0.17,
+     9.3654e+19
+    ],
+    [
+     0.18,
+     9.3654e+19
+    ],
+    [
+     0.19,
+     9.3654e+19
+    ],
+    [
+     0.2,
+     9.3654e+19
+    ],
+    [
+     0.21,
+     9.3654e+19
+    ],
+    [
+     0.22,
+     9.3654e+19
+    ],
+    [
+     0.23,
+     9.3654e+19
+    ],
+    [
+     0.24,
+     9.3654e+19
+    ],
+    [
+     0.25,
+     9.3654e+19
+    ],
+    [
+     0.26,
+     9.3654e+19
+    ],
+    [
+     0.27,
+     9.3654e+19
+    ],
+    [
+     0.28,
+     9.3654e+19
+    ],
+    [
+     0.29,
+     9.3654e+19
+    ],
+    [
+     0.3,
+     9.3654e+19
+    ],
+    [
+     0.31,
+     9.3654e+19
+    ],
+    [
+     0.32,
+     9.5439e+19
+    ],
+    [
+     0.33,
+     9.6143e+19
+    ],
+    [
+     0.34,
+     9.6143e+19
+    ],
+    [
+     0.35,
+     9.6143e+19
+    ],
+    [
+     0.36,
+     9.6143e+19
+    ],
+    [
+     0.37,
+     9.6143e+19
+    ],
+    [
+     0.38,
+     9.752e+19
+    ],
+    [
+     0.39,
+     9.8697e+19
+    ],
+    [
+     0.4,
+     9.8697e+19
+    ],
+    [
+     0.41,
+     9.9879e+19
+    ],
+    [
+     0.42,
+     1.0132e+20
+    ],
+    [
+     0.43,
+     1.0132e+20
+    ],
+    [
+     0.44,
+     1.0328e+20
+    ],
+    [
+     0.45,
+     1.0401e+20
+    ],
+    [
+     0.46,
+     1.0401e+20
+    ],
+    [
+     0.47,
+     1.0401e+20
+    ],
+    [
+     0.48,
+     1.0401e+20
+    ],
+    [
+     0.49,
+     1.0401e+20
+    ],
+    [
+     0.5,
+     1.0401e+20
+    ],
+    [
+     0.51,
+     1.0137e+20
+    ],
+    [
+     0.52,
+     1.0132e+20
+    ],
+    [
+     0.53,
+     9.9741e+19
+    ],
+    [
+     0.54,
+     9.8697e+19
+    ],
+    [
+     0.55,
+     9.8697e+19
+    ],
+    [
+     0.56,
+     9.8697e+19
+    ],
+    [
+     0.57,
+     1.0033e+20
+    ],
+    [
+     0.58,
+     1.0132e+20
+    ],
+    [
+     0.59,
+     9.9106e+19
+    ],
+    [
+     0.6,
+     9.8697e+19
+    ],
+    [
+     0.61,
+     9.5925e+19
+    ],
+    [
+     0.62,
+     8.849e+19
+    ],
+    [
+     0.63,
+     7.8321e+19
+    ],
+    [
+     0.64,
+     6.5147e+19
+    ],
+    [
+     0.65,
+     5.1996e+19
+    ],
+    [
+     0.66,
+     3.7194e+19
+    ],
+    [
+     0.67,
+     2.839e+19
+    ],
+    [
+     0.68,
+     2.3583e+19
+    ],
+    [
+     0.69,
+     1.8931e+19
+    ],
+    [
+     0.7,
+     1.5389e+19
+    ],
+    [
+     0.71,
+     1.1473e+19
+    ],
+    [
+     0.72,
+     8.8496e+18
+    ],
+    [
+     0.73,
+     6.5765e+18
+    ],
+    [
+     0.74,
+     4.9349e+18
+    ],
+    [
+     0.75,
+     3.7267e+18
+    ],
+    [
+     0.76,
+     2.8173e+18
+    ],
+    [
+     0.77,
+     2.0988e+18
+    ],
+    [
+     0.78,
+     1.5069e+18
+    ],
+    [
+     0.79,
+     1.0583e+18
+    ],
+    [
+     0.8,
+     7.6129e+17
+    ],
+    [
+     0.81,
+     5.477e+17
+    ],
+    [
+     0.82,
+     3.9499e+17
+    ],
+    [
+     0.83,
+     2.7517e+17
+    ],
+    [
+     0.84,
+     1.8836e+17
+    ],
+    [
+     0.85,
+     1.3274e+17
+    ],
+    [
+     0.86,
+     9.4437e+16
+    ],
+    [
+     0.87,
+     6.5263e+16
+    ],
+    [
+     0.88,
+     4.4657e+16
+    ],
+    [
+     0.89,
+     3.053e+16
+    ],
+    [
+     0.9,
+     2.082e+16
+    ],
+    [
+     0.91,
+     1.4202e+16
+    ],
+    [
+     0.92,
+     9536400000000000.0
+    ],
+    [
+     0.93,
+     7197600000000000.0
+    ],
+    [
+     0.94,
+     5646700000000000.0
+    ],
+    [
+     0.95,
+     1518100000000000.0
+    ],
+    [
+     0.96,
+     3212400000000000.0
+    ],
+    [
+     0.97,
+     3212400000000000.0
+    ],
+    [
+     0.98,
+     3212400000000000.0
+    ],
+    [
+     0.99,
+     3212400000000000.0
+    ],
+    [
+     1.0,
+     3212400000000000.0
+    ],
+    [
+     1.01,
+     3212400000000000.0
+    ],
+    [
+     1.02,
+     3212400000000000.0
+    ],
+    [
+     1.03,
+     3212400000000000.0
+    ],
+    [
+     1.04,
+     2678600000000000.0
+    ],
+    [
+     1.05,
+     2386600000000000.0
+    ],
+    [
+     1.06,
+     6366100000000000.0
+    ],
+    [
+     1.07,
+     7636600000000000.0
+    ],
+    [
+     1.08,
+     1.0731e+16
+    ],
+    [
+     1.09,
+     1.6099e+16
+    ],
+    [
+     1.1,
+     2.3275e+16
+    ],
+    [
+     1.11,
+     3.4384e+16
+    ],
+    [
+     1.12,
+     5.025e+16
+    ],
+    [
+     1.13,
+     7.3437e+16
+    ],
+    [
+     1.14,
+     1.0522e+17
+    ],
+    [
+     1.15,
+     1.4742e+17
+    ],
+    [
+     1.16,
+     2.1188e+17
+    ],
+    [
+     1.17,
+     3.0933e+17
+    ],
+    [
+     1.18,
+     4.3867e+17
+    ],
+    [
+     1.19,
+     6.0662e+17
+    ],
+    [
+     1.2,
+     8.3996e+17
+    ],
+    [
+     1.21,
+     1.1753e+18
+    ],
+    [
+     1.22,
+     1.688e+18
+    ],
+    [
+     1.23,
+     2.3157e+18
+    ],
+    [
+     1.24,
+     3.0679e+18
+    ],
+    [
+     1.25,
+     4.085e+18
+    ],
+    [
+     1.26,
+     5.3389e+18
+    ],
+    [
+     1.27,
+     7.2893e+18
+    ],
+    [
+     1.28,
+     9.3262e+18
+    ],
+    [
+     1.29,
+     1.2742e+19
+    ],
+    [
+     1.3,
+     1.6325e+19
+    ],
+    [
+     1.31,
+     2.0616e+19
+    ],
+    [
+     1.32,
+     2.4814e+19
+    ],
+    [
+     1.33,
+     3.0313e+19
+    ],
+    [
+     1.34,
+     4.1919e+19
+    ],
+    [
+     1.35,
+     5.5529e+19
+    ],
+    [
+     1.36,
+     7.0019e+19
+    ],
+    [
+     1.37,
+     8.1463e+19
+    ],
+    [
+     1.38,
+     9.1439e+19
+    ],
+    [
+     1.39,
+     9.7265e+19
+    ],
+    [
+     1.4,
+     9.8697e+19
+    ],
+    [
+     1.41,
+     1.0041e+20
+    ],
+    [
+     1.42,
+     1.0132e+20
+    ],
+    [
+     1.43,
+     9.9028e+19
+    ],
+    [
+     1.44,
+     9.8697e+19
+    ],
+    [
+     1.45,
+     9.8697e+19
+    ],
+    [
+     1.46,
+     9.8697e+19
+    ],
+    [
+     1.47,
+     1.004e+20
+    ],
+    [
+     1.48,
+     1.0132e+20
+    ],
+    [
+     1.49,
+     1.027e+20
+    ],
+    [
+     1.5,
+     1.0401e+20
+    ],
+    [
+     1.51,
+     1.0401e+20
+    ],
+    [
+     1.52,
+     1.0401e+20
+    ],
+    [
+     1.53,
+     1.0401e+20
+    ],
+    [
+     1.54,
+     1.0401e+20
+    ],
+    [
+     1.55,
+     1.0401e+20
+    ],
+    [
+     1.56,
+     1.0193e+20
+    ],
+    [
+     1.57,
+     1.0132e+20
+    ],
+    [
+     1.58,
+     1.0132e+20
+    ],
+    [
+     1.59,
+     9.9226e+19
+    ],
+    [
+     1.6,
+     9.8697e+19
+    ],
+    [
+     1.61,
+     9.8697e+19
+    ],
+    [
+     1.62,
+     9.6883e+19
+    ],
+    [
+     1.63,
+     9.6143e+19
+    ],
+    [
+     1.64,
+     9.6143e+19
+    ],
+    [
+     1.65,
+     9.6143e+19
+    ],
+    [
+     1.66,
+     9.6143e+19
+    ],
+    [
+     1.67,
+     9.6143e+19
+    ],
+    [
+     1.68,
+     9.4815e+19
+    ],
+    [
+     1.69,
+     9.3654e+19
+    ],
+    [
+     1.7,
+     9.3654e+19
+    ],
+    [
+     1.71,
+     9.3654e+19
+    ],
+    [
+     1.72,
+     9.3654e+19
+    ],
+    [
+     1.73,
+     9.3654e+19
+    ],
+    [
+     1.74,
+     9.3654e+19
+    ],
+    [
+     1.75,
+     9.3654e+19
+    ],
+    [
+     1.76,
+     9.3654e+19
+    ],
+    [
+     1.77,
+     9.3654e+19
+    ],
+    [
+     1.78,
+     9.3654e+19
+    ],
+    [
+     1.79,
+     9.3654e+19
+    ],
+    [
+     1.8,
+     9.3654e+19
+    ],
+    [
+     1.81,
+     9.3654e+19
+    ],
+    [
+     1.82,
+     9.3654e+19
+    ],
+    [
+     1.83,
+     9.3654e+19
+    ],
+    [
+     1.84,
+     9.3654e+19
+    ],
+    [
+     1.85,
+     9.3654e+19
+    ],
+    [
+     1.86,
+     9.3654e+19
+    ],
+    [
+     1.87,
+     9.3654e+19
+    ],
+    [
+     1.88,
+     9.3654e+19
+    ],
+    [
+     1.89,
+     9.3654e+19
+    ],
+    [
+     1.9,
+     9.3654e+19
+    ],
+    [
+     1.91,
+     9.3574e+19
+    ],
+    [
+     1.92,
+     9.123e+19
+    ],
+    [
+     1.93,
+     9.123e+19
+    ],
+    [
+     1.94,
+     8.9207e+19
+    ],
+    [
+     1.95,
+     8.8868e+19
+    ],
+    [
+     1.96,
+     8.8787e+19
+    ],
+    [
+     1.97,
+     8.6935e+19
+    ],
+    [
+     1.98,
+     8.6568e+19
+    ],
+    [
+     1.99,
+     8.5561e+19
+    ]
+   ]
   },
   {
-   "id": "ion_nmos",
-   "kind": "scalar",
+   "id": "thesis_pmos_ext_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "NMOS ID at VG = VD = 1.5 V (Atlas; slide text, the plotted curve ends near 630 uA/um)",
-   "value": 0.00052,
-   "units": {
-    "value": "A/um"
-   },
+   "label": "PMOS extension after the spike anneal, |net doping| (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 30,
-    "figure": "Slide 30"
-   }
+    "pdf": "thesis",
+    "page": 91,
+    "figure": "Fig. 51, S/D EXT"
+   },
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.005,
+     1.436e+19
+    ],
+    [
+     0.01,
+     1.436e+19
+    ],
+    [
+     0.015,
+     1.4203e+19
+    ],
+    [
+     0.02,
+     1.4048e+19
+    ],
+    [
+     0.025,
+     1.4048e+19
+    ],
+    [
+     0.03,
+     1.3921e+19
+    ],
+    [
+     0.035,
+     1.3683e+19
+    ],
+    [
+     0.04,
+     1.2349e+19
+    ],
+    [
+     0.05,
+     5.0446e+18
+    ],
+    [
+     0.055,
+     4.0278e+18
+    ],
+    [
+     0.06,
+     4.1898e+18
+    ],
+    [
+     0.065,
+     4.297e+18
+    ],
+    [
+     0.07,
+     4.368e+18
+    ],
+    [
+     0.075,
+     4.3187e+18
+    ],
+    [
+     0.08,
+     4.2054e+18
+    ],
+    [
+     0.085,
+     4.0892e+18
+    ],
+    [
+     0.09,
+     3.8522e+18
+    ],
+    [
+     0.095,
+     3.607e+18
+    ],
+    [
+     0.1,
+     3.521e+18
+    ],
+    [
+     0.105,
+     3.4522e+18
+    ],
+    [
+     0.11,
+     3.253e+18
+    ],
+    [
+     0.115,
+     3.1623e+18
+    ],
+    [
+     0.12,
+     2.9831e+18
+    ],
+    [
+     0.125,
+     2.8145e+18
+    ],
+    [
+     0.13,
+     2.6534e+18
+    ],
+    [
+     0.135,
+     2.5693e+18
+    ],
+    [
+     0.14,
+     2.3243e+18
+    ],
+    [
+     0.145,
+     2.1382e+18
+    ],
+    [
+     0.15,
+     1.9638e+18
+    ],
+    [
+     0.155,
+     1.8096e+18
+    ],
+    [
+     0.16,
+     1.7493e+18
+    ],
+    [
+     0.165,
+     1.5826e+18
+    ],
+    [
+     0.17,
+     1.4559e+18
+    ],
+    [
+     0.175,
+     1.3394e+18
+    ],
+    [
+     0.18,
+     1.2322e+18
+    ],
+    [
+     0.185,
+     1.1335e+18
+    ],
+    [
+     0.19,
+     1.0294e+18
+    ],
+    [
+     0.195,
+     9.6151e+17
+    ],
+    [
+     0.2,
+     9.2207e+17
+    ],
+    [
+     0.205,
+     8.7662e+17
+    ],
+    [
+     0.21,
+     8.3341e+17
+    ],
+    [
+     0.215,
+     8.0207e+17
+    ],
+    [
+     0.22,
+     7.6509e+17
+    ],
+    [
+     0.225,
+     7.3202e+17
+    ],
+    [
+     0.23,
+     6.9617e+17
+    ],
+    [
+     0.235,
+     6.6407e+17
+    ],
+    [
+     0.24,
+     6.3791e+17
+    ],
+    [
+     0.245,
+     6.1091e+17
+    ],
+    [
+     0.25,
+     5.8115e+17
+    ],
+    [
+     0.255,
+     5.5927e+17
+    ],
+    [
+     0.26,
+     5.2527e+17
+    ],
+    [
+     0.265,
+     5.123e+17
+    ],
+    [
+     0.27,
+     5.0705e+17
+    ],
+    [
+     0.275,
+     5.0119e+17
+    ],
+    [
+     0.28,
+     4.9032e+17
+    ],
+    [
+     0.285,
+     4.7968e+17
+    ],
+    [
+     0.29,
+     4.6928e+17
+    ],
+    [
+     0.295,
+     4.5912e+17
+    ],
+    [
+     0.3,
+     4.4914e+17
+    ],
+    [
+     0.305,
+     4.4322e+17
+    ],
+    [
+     0.31,
+     4.394e+17
+    ],
+    [
+     0.315,
+     4.2987e+17
+    ],
+    [
+     0.32,
+     4.2054e+17
+    ],
+    [
+     0.325,
+     4.1142e+17
+    ],
+    [
+     0.33,
+     4.025e+17
+    ],
+    [
+     0.335,
+     3.9377e+17
+    ],
+    [
+     0.34,
+     3.8522e+17
+    ],
+    [
+     0.345,
+     3.8522e+17
+    ],
+    [
+     0.35,
+     3.7687e+17
+    ],
+    [
+     0.355,
+     3.7687e+17
+    ],
+    [
+     0.36,
+     3.6869e+17
+    ],
+    [
+     0.365,
+     3.607e+17
+    ],
+    [
+     0.37,
+     3.607e+17
+    ],
+    [
+     0.375,
+     3.5287e+17
+    ],
+    [
+     0.38,
+     3.5148e+17
+    ],
+    [
+     0.385,
+     3.4522e+17
+    ],
+    [
+     0.39,
+     3.3929e+17
+    ],
+    [
+     0.395,
+     3.3773e+17
+    ],
+    [
+     0.4,
+     3.3041e+17
+    ],
+    [
+     0.405,
+     3.3041e+17
+    ],
+    [
+     0.41,
+     3.2324e+17
+    ],
+    [
+     0.415,
+     3.2324e+17
+    ],
+    [
+     0.42,
+     3.2324e+17
+    ],
+    [
+     0.425,
+     3.1675e+17
+    ],
+    [
+     0.43,
+     3.1623e+17
+    ],
+    [
+     0.435,
+     3.1623e+17
+    ],
+    [
+     0.44,
+     3.1623e+17
+    ],
+    [
+     0.445,
+     3.1623e+17
+    ],
+    [
+     0.45,
+     3.1124e+17
+    ],
+    [
+     0.455,
+     3.0937e+17
+    ],
+    [
+     0.46,
+     3.0937e+17
+    ],
+    [
+     0.465,
+     3.0937e+17
+    ],
+    [
+     0.47,
+     3.0937e+17
+    ],
+    [
+     0.475,
+     3.0282e+17
+    ],
+    [
+     0.48,
+     3.0266e+17
+    ]
+   ]
   },
   {
-   "id": "ion_pmos",
-   "kind": "scalar",
+   "id": "thesis_pmos_sd_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "PMOS ID at VG = VD = -1.5 V (Atlas)",
-   "value": -0.000116,
-   "units": {
-    "value": "A/um"
-   },
+   "label": "PMOS source/drain after the spike anneal, |net doping| (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 30,
-    "figure": "Slide 30"
-   }
+    "pdf": "thesis",
+    "page": 91,
+    "figure": "Fig. 51, S/D"
+   },
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.005,
+     1.8751e+19
+    ],
+    [
+     0.01,
+     1.8457e+19
+    ],
+    [
+     0.015,
+     1.7834e+19
+    ],
+    [
+     0.02,
+     1.7512e+19
+    ],
+    [
+     0.025,
+     1.6616e+19
+    ],
+    [
+     0.03,
+     1.6301e+19
+    ],
+    [
+     0.035,
+     1.5883e+19
+    ],
+    [
+     0.04,
+     1.5692e+19
+    ],
+    [
+     0.045,
+     1.556e+19
+    ],
+    [
+     0.05,
+     1.556e+19
+    ],
+    [
+     0.055,
+     1.5409e+19
+    ],
+    [
+     0.06,
+     1.5265e+19
+    ],
+    [
+     0.065,
+     1.5157e+19
+    ],
+    [
+     0.07,
+     1.4959e+19
+    ],
+    [
+     0.075,
+     1.3309e+19
+    ],
+    [
+     0.08,
+     1.0471e+19
+    ],
+    [
+     0.085,
+     6.5217e+18
+    ],
+    [
+     0.09,
+     3.5456e+18
+    ],
+    [
+     0.095,
+     3.5697e+18
+    ],
+    [
+     0.1,
+     3.5699e+18
+    ],
+    [
+     0.105,
+     3.4681e+18
+    ],
+    [
+     0.11,
+     3.3242e+18
+    ],
+    [
+     0.115,
+     3.1054e+18
+    ],
+    [
+     0.12,
+     3.0535e+18
+    ],
+    [
+     0.125,
+     2.8877e+18
+    ],
+    [
+     0.13,
+     2.7489e+18
+    ],
+    [
+     0.135,
+     2.5406e+18
+    ],
+    [
+     0.14,
+     2.3642e+18
+    ],
+    [
+     0.145,
+     2.2021e+18
+    ],
+    [
+     0.15,
+     2.0058e+18
+    ],
+    [
+     0.155,
+     1.8943e+18
+    ],
+    [
+     0.16,
+     1.7534e+18
+    ],
+    [
+     0.165,
+     1.6458e+18
+    ],
+    [
+     0.17,
+     1.4846e+18
+    ],
+    [
+     0.175,
+     1.3642e+18
+    ],
+    [
+     0.18,
+     1.2377e+18
+    ],
+    [
+     0.185,
+     1.1255e+18
+    ],
+    [
+     0.19,
+     1.0459e+18
+    ],
+    [
+     0.195,
+     9.6149e+17
+    ],
+    [
+     0.2,
+     8.8852e+17
+    ],
+    [
+     0.205,
+     8.4305e+17
+    ],
+    [
+     0.21,
+     8.0815e+17
+    ],
+    [
+     0.215,
+     7.7088e+17
+    ],
+    [
+     0.22,
+     7.3891e+17
+    ],
+    [
+     0.225,
+     6.994e+17
+    ],
+    [
+     0.23,
+     6.7057e+17
+    ],
+    [
+     0.235,
+     6.3759e+17
+    ],
+    [
+     0.24,
+     6.0172e+17
+    ],
+    [
+     0.245,
+     5.8297e+17
+    ],
+    [
+     0.25,
+     5.5379e+17
+    ],
+    [
+     0.255,
+     5.3303e+17
+    ],
+    [
+     0.26,
+     5.1183e+17
+    ],
+    [
+     0.265,
+     4.8564e+17
+    ],
+    [
+     0.27,
+     4.7305e+17
+    ],
+    [
+     0.275,
+     4.6964e+17
+    ],
+    [
+     0.28,
+     4.6078e+17
+    ],
+    [
+     0.285,
+     4.4884e+17
+    ],
+    [
+     0.29,
+     4.372e+17
+    ],
+    [
+     0.295,
+     4.2587e+17
+    ],
+    [
+     0.3,
+     4.2253e+17
+    ],
+    [
+     0.305,
+     4.1483e+17
+    ],
+    [
+     0.31,
+     4.0408e+17
+    ],
+    [
+     0.315,
+     3.9448e+17
+    ],
+    [
+     0.32,
+     3.9236e+17
+    ],
+    [
+     0.325,
+     3.834e+17
+    ],
+    [
+     0.33,
+     3.7346e+17
+    ],
+    [
+     0.335,
+     3.6378e+17
+    ],
+    [
+     0.34,
+     3.6378e+17
+    ],
+    [
+     0.345,
+     3.5435e+17
+    ],
+    [
+     0.35,
+     3.5435e+17
+    ],
+    [
+     0.355,
+     3.5177e+17
+    ],
+    [
+     0.36,
+     3.4516e+17
+    ],
+    [
+     0.365,
+     3.4516e+17
+    ],
+    [
+     0.37,
+     3.3621e+17
+    ],
+    [
+     0.375,
+     3.3621e+17
+    ],
+    [
+     0.38,
+     3.3366e+17
+    ],
+    [
+     0.385,
+     3.275e+17
+    ],
+    [
+     0.39,
+     3.275e+17
+    ],
+    [
+     0.395,
+     3.1901e+17
+    ],
+    [
+     0.4,
+     3.1901e+17
+    ],
+    [
+     0.405,
+     3.1074e+17
+    ],
+    [
+     0.41,
+     3.1074e+17
+    ],
+    [
+     0.415,
+     3.0268e+17
+    ],
+    [
+     0.42,
+     3.0268e+17
+    ],
+    [
+     0.425,
+     3.0268e+17
+    ],
+    [
+     0.43,
+     2.9772e+17
+    ],
+    [
+     0.435,
+     2.9484e+17
+    ],
+    [
+     0.44,
+     2.9484e+17
+    ],
+    [
+     0.445,
+     2.9484e+17
+    ],
+    [
+     0.45,
+     2.9484e+17
+    ],
+    [
+     0.455,
+     2.9484e+17
+    ],
+    [
+     0.46,
+     2.8719e+17
+    ],
+    [
+     0.465,
+     2.8719e+17
+    ],
+    [
+     0.47,
+     2.8719e+17
+    ],
+    [
+     0.475,
+     2.8719e+17
+    ],
+    [
+     0.48,
+     2.8719e+17
+    ],
+    [
+     0.485,
+     2.8719e+17
+    ],
+    [
+     0.49,
+     2.7975e+17
+    ],
+    [
+     0.495,
+     2.7975e+17
+    ]
+   ]
   },
   {
-   "id": "xj_pwell",
-   "kind": "scalar",
+   "id": "thesis_pmos_surface_boron",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "NMOS p-well junction depth after the drive-in (Athena)",
-   "value": 1.6,
-   "units": {
-    "value": "um"
-   },
+   "label": "PMOS chemical boron along the surface (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 6,
-    "figure": "Slide 6"
-   }
+    "pdf": "thesis",
+    "page": 92,
+    "figure": "Fig. 52, Boron"
+   },
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.01,
+     1.0787e+21
+    ],
+    [
+     0.02,
+     1.0787e+21
+    ],
+    [
+     0.03,
+     1.0787e+21
+    ],
+    [
+     0.04,
+     1.0787e+21
+    ],
+    [
+     0.05,
+     1.0787e+21
+    ],
+    [
+     0.06,
+     1.0787e+21
+    ],
+    [
+     0.07,
+     1.1119e+21
+    ],
+    [
+     0.08,
+     1.1119e+21
+    ],
+    [
+     0.09,
+     1.1119e+21
+    ],
+    [
+     0.1,
+     1.1119e+21
+    ],
+    [
+     0.11,
+     1.1119e+21
+    ],
+    [
+     0.12,
+     1.1119e+21
+    ],
+    [
+     0.13,
+     1.1119e+21
+    ],
+    [
+     0.14,
+     1.1119e+21
+    ],
+    [
+     0.15,
+     1.11e+21
+    ],
+    [
+     0.16,
+     1.0833e+21
+    ],
+    [
+     0.17,
+     1.0787e+21
+    ],
+    [
+     0.18,
+     1.0787e+21
+    ],
+    [
+     0.19,
+     1.0787e+21
+    ],
+    [
+     0.2,
+     1.0787e+21
+    ],
+    [
+     0.21,
+     1.0787e+21
+    ],
+    [
+     0.22,
+     1.0787e+21
+    ],
+    [
+     0.23,
+     1.0787e+21
+    ],
+    [
+     0.24,
+     1.0787e+21
+    ],
+    [
+     0.25,
+     1.0787e+21
+    ],
+    [
+     0.26,
+     1.0787e+21
+    ],
+    [
+     0.27,
+     1.0853e+21
+    ],
+    [
+     0.28,
+     1.0953e+21
+    ],
+    [
+     0.29,
+     1.1119e+21
+    ],
+    [
+     0.3,
+     1.1119e+21
+    ],
+    [
+     0.31,
+     1.1119e+21
+    ],
+    [
+     0.32,
+     1.1119e+21
+    ],
+    [
+     0.33,
+     1.1119e+21
+    ],
+    [
+     0.34,
+     1.1119e+21
+    ],
+    [
+     0.35,
+     1.1119e+21
+    ],
+    [
+     0.36,
+     1.1119e+21
+    ],
+    [
+     0.37,
+     1.1119e+21
+    ],
+    [
+     0.38,
+     1.1119e+21
+    ],
+    [
+     0.39,
+     1.1119e+21
+    ],
+    [
+     0.4,
+     1.1119e+21
+    ],
+    [
+     0.41,
+     1.1119e+21
+    ],
+    [
+     0.42,
+     1.1119e+21
+    ],
+    [
+     0.43,
+     1.1119e+21
+    ],
+    [
+     0.44,
+     1.1119e+21
+    ],
+    [
+     0.45,
+     1.1119e+21
+    ],
+    [
+     0.46,
+     1.1119e+21
+    ],
+    [
+     0.47,
+     1.1119e+21
+    ],
+    [
+     0.48,
+     1.1119e+21
+    ],
+    [
+     0.49,
+     1.1119e+21
+    ],
+    [
+     0.5,
+     1.1119e+21
+    ],
+    [
+     0.51,
+     1.1119e+21
+    ],
+    [
+     0.52,
+     1.1119e+21
+    ],
+    [
+     0.53,
+     1.1119e+21
+    ],
+    [
+     0.54,
+     1.1119e+21
+    ],
+    [
+     0.55,
+     1.1119e+21
+    ],
+    [
+     0.56,
+     1.1119e+21
+    ],
+    [
+     0.57,
+     1.1119e+21
+    ],
+    [
+     0.58,
+     1.1119e+21
+    ],
+    [
+     0.59,
+     1.1119e+21
+    ],
+    [
+     0.6,
+     1.1119e+21
+    ],
+    [
+     0.61,
+     1.0923e+21
+    ],
+    [
+     0.62,
+     1.0895e+21
+    ],
+    [
+     0.63,
+     1.0523e+21
+    ],
+    [
+     0.64,
+     8.9721e+20
+    ],
+    [
+     0.65,
+     7.5103e+20
+    ],
+    [
+     0.66,
+     5.1131e+20
+    ],
+    [
+     0.67,
+     3.0059e+20
+    ],
+    [
+     0.68,
+     2.1464e+20
+    ],
+    [
+     0.69,
+     1.2917e+20
+    ],
+    [
+     0.7,
+     9.7568e+19
+    ],
+    [
+     0.71,
+     8.0979e+19
+    ],
+    [
+     0.72,
+     6.9836e+19
+    ],
+    [
+     0.73,
+     6.183e+19
+    ],
+    [
+     0.74,
+     5.6349e+19
+    ],
+    [
+     0.75,
+     5.4815e+19
+    ],
+    [
+     0.76,
+     5.346e+19
+    ],
+    [
+     0.77,
+     5.2132e+19
+    ],
+    [
+     0.78,
+     5.2132e+19
+    ],
+    [
+     0.79,
+     5.2132e+19
+    ],
+    [
+     0.8,
+     5.2132e+19
+    ],
+    [
+     0.81,
+     5.2132e+19
+    ],
+    [
+     0.82,
+     5.2132e+19
+    ],
+    [
+     0.83,
+     5.2132e+19
+    ],
+    [
+     0.84,
+     5.2132e+19
+    ],
+    [
+     0.85,
+     5.2132e+19
+    ],
+    [
+     0.86,
+     5.1348e+19
+    ],
+    [
+     0.87,
+     5.0689e+19
+    ],
+    [
+     0.88,
+     4.8726e+19
+    ],
+    [
+     0.89,
+     4.6041e+19
+    ],
+    [
+     0.9,
+     4.2362e+19
+    ],
+    [
+     0.91,
+     3.6254e+19
+    ],
+    [
+     0.92,
+     3.0163e+19
+    ],
+    [
+     0.93,
+     2.1667e+19
+    ],
+    [
+     0.94,
+     6.3909e+18
+    ],
+    [
+     0.95,
+     6.8202e+17
+    ],
+    [
+     0.96,
+     6.1847e+16
+    ],
+    [
+     0.97,
+     5116000000000000.0
+    ],
+    [
+     0.98,
+     2591700000000000.0
+    ],
+    [
+     0.99,
+     3411100000000000.0
+    ],
+    [
+     1.0,
+     3411100000000000.0
+    ],
+    [
+     1.01,
+     3411100000000000.0
+    ],
+    [
+     1.02,
+     1928800000000000.0
+    ],
+    [
+     1.03,
+     1.1505e+16
+    ],
+    [
+     1.04,
+     1.2973e+17
+    ],
+    [
+     1.05,
+     1.3795e+18
+    ],
+    [
+     1.06,
+     1.0768e+19
+    ],
+    [
+     1.07,
+     2.4455e+19
+    ],
+    [
+     1.08,
+     3.2047e+19
+    ],
+    [
+     1.09,
+     3.8228e+19
+    ],
+    [
+     1.1,
+     4.3665e+19
+    ],
+    [
+     1.11,
+     4.7099e+19
+    ],
+    [
+     1.12,
+     4.9126e+19
+    ],
+    [
+     1.13,
+     5.1075e+19
+    ],
+    [
+     1.14,
+     5.1547e+19
+    ],
+    [
+     1.15,
+     5.2132e+19
+    ],
+    [
+     1.16,
+     5.2132e+19
+    ],
+    [
+     1.17,
+     5.2132e+19
+    ],
+    [
+     1.18,
+     5.2132e+19
+    ],
+    [
+     1.19,
+     5.2132e+19
+    ],
+    [
+     1.2,
+     5.2132e+19
+    ],
+    [
+     1.21,
+     5.2132e+19
+    ],
+    [
+     1.22,
+     5.2132e+19
+    ],
+    [
+     1.23,
+     5.2132e+19
+    ],
+    [
+     1.24,
+     5.3736e+19
+    ],
+    [
+     1.25,
+     5.6075e+19
+    ],
+    [
+     1.26,
+     5.7644e+19
+    ],
+    [
+     1.27,
+     6.4217e+19
+    ],
+    [
+     1.28,
+     7.2531e+19
+    ],
+    [
+     1.29,
+     8.6344e+19
+    ],
+    [
+     1.3,
+     1.0133e+20
+    ],
+    [
+     1.31,
+     1.5375e+20
+    ],
+    [
+     1.32,
+     2.4109e+20
+    ],
+    [
+     1.33,
+     3.4712e+20
+    ],
+    [
+     1.34,
+     5.9472e+20
+    ],
+    [
+     1.35,
+     7.978e+20
+    ],
+    [
+     1.36,
+     9.4607e+20
+    ],
+    [
+     1.37,
+     1.0861e+21
+    ],
+    [
+     1.38,
+     1.057e+21
+    ],
+    [
+     1.39,
+     1.1025e+21
+    ],
+    [
+     1.4,
+     1.1119e+21
+    ],
+    [
+     1.41,
+     1.1119e+21
+    ],
+    [
+     1.42,
+     1.1119e+21
+    ],
+    [
+     1.43,
+     1.1119e+21
+    ],
+    [
+     1.44,
+     1.1119e+21
+    ],
+    [
+     1.45,
+     1.1119e+21
+    ],
+    [
+     1.46,
+     1.1119e+21
+    ],
+    [
+     1.47,
+     1.1119e+21
+    ],
+    [
+     1.48,
+     1.1119e+21
+    ],
+    [
+     1.49,
+     1.1119e+21
+    ],
+    [
+     1.5,
+     1.1119e+21
+    ],
+    [
+     1.51,
+     1.1119e+21
+    ],
+    [
+     1.52,
+     1.1119e+21
+    ],
+    [
+     1.53,
+     1.1119e+21
+    ],
+    [
+     1.54,
+     1.1119e+21
+    ],
+    [
+     1.55,
+     1.1119e+21
+    ],
+    [
+     1.56,
+     1.1119e+21
+    ],
+    [
+     1.57,
+     1.1119e+21
+    ],
+    [
+     1.58,
+     1.1119e+21
+    ],
+    [
+     1.59,
+     1.1119e+21
+    ],
+    [
+     1.6,
+     1.1119e+21
+    ],
+    [
+     1.61,
+     1.1119e+21
+    ],
+    [
+     1.62,
+     1.1119e+21
+    ],
+    [
+     1.63,
+     1.1119e+21
+    ],
+    [
+     1.64,
+     1.1119e+21
+    ],
+    [
+     1.65,
+     1.1119e+21
+    ],
+    [
+     1.66,
+     1.1119e+21
+    ],
+    [
+     1.67,
+     1.1119e+21
+    ],
+    [
+     1.68,
+     1.1119e+21
+    ],
+    [
+     1.69,
+     1.1119e+21
+    ],
+    [
+     1.7,
+     1.1119e+21
+    ],
+    [
+     1.71,
+     1.1119e+21
+    ],
+    [
+     1.72,
+     1.0952e+21
+    ],
+    [
+     1.73,
+     1.0787e+21
+    ],
+    [
+     1.74,
+     1.0787e+21
+    ],
+    [
+     1.75,
+     1.0787e+21
+    ],
+    [
+     1.76,
+     1.0787e+21
+    ],
+    [
+     1.77,
+     1.0787e+21
+    ],
+    [
+     1.78,
+     1.0787e+21
+    ],
+    [
+     1.79,
+     1.0787e+21
+    ],
+    [
+     1.8,
+     1.0787e+21
+    ],
+    [
+     1.81,
+     1.0787e+21
+    ],
+    [
+     1.82,
+     1.0787e+21
+    ],
+    [
+     1.83,
+     1.0787e+21
+    ],
+    [
+     1.84,
+     1.0915e+21
+    ],
+    [
+     1.85,
+     1.1119e+21
+    ],
+    [
+     1.86,
+     1.1119e+21
+    ],
+    [
+     1.87,
+     1.1119e+21
+    ],
+    [
+     1.88,
+     1.1119e+21
+    ],
+    [
+     1.89,
+     1.1119e+21
+    ],
+    [
+     1.9,
+     1.1119e+21
+    ],
+    [
+     1.91,
+     1.1119e+21
+    ],
+    [
+     1.92,
+     1.1119e+21
+    ],
+    [
+     1.93,
+     1.1036e+21
+    ],
+    [
+     1.94,
+     1.0787e+21
+    ],
+    [
+     1.95,
+     1.0787e+21
+    ],
+    [
+     1.96,
+     1.0787e+21
+    ],
+    [
+     1.97,
+     1.0787e+21
+    ],
+    [
+     1.98,
+     1.0787e+21
+    ],
+    [
+     1.99,
+     1.0787e+21
+    ]
+   ]
   },
   {
-   "id": "xj_nwell",
-   "kind": "scalar",
+   "id": "thesis_pmos_surface_net",
+   "kind": "profile",
    "provenance": "rit_simulation",
-   "label": "PMOS n-well junction depth after the drive-in (Athena)",
-   "value": 1.12,
-   "units": {
-    "value": "um"
-   },
+   "label": "PMOS |net doping| along the surface (Athena, thesis)",
    "source": {
-    "pdf": "rit100",
-    "page": 6,
-    "figure": "Slide 6"
-   }
+    "pdf": "thesis",
+    "page": 92,
+    "figure": "Fig. 52, Net doping"
+   },
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.01,
+     1.9571e+19
+    ],
+    [
+     0.02,
+     1.9571e+19
+    ],
+    [
+     0.03,
+     1.9571e+19
+    ],
+    [
+     0.04,
+     1.9571e+19
+    ],
+    [
+     0.05,
+     1.9571e+19
+    ],
+    [
+     0.06,
+     1.9571e+19
+    ],
+    [
+     0.07,
+     1.9571e+19
+    ],
+    [
+     0.08,
+     1.9571e+19
+    ],
+    [
+     0.09,
+     1.9571e+19
+    ],
+    [
+     0.1,
+     1.9571e+19
+    ],
+    [
+     0.11,
+     1.9571e+19
+    ],
+    [
+     0.12,
+     1.9571e+19
+    ],
+    [
+     0.13,
+     1.9571e+19
+    ],
+    [
+     0.14,
+     1.915e+19
+    ],
+    [
+     0.15,
+     1.915e+19
+    ],
+    [
+     0.16,
+     1.915e+19
+    ],
+    [
+     0.17,
+     1.915e+19
+    ],
+    [
+     0.18,
+     1.915e+19
+    ],
+    [
+     0.19,
+     1.915e+19
+    ],
+    [
+     0.2,
+     1.915e+19
+    ],
+    [
+     0.21,
+     1.915e+19
+    ],
+    [
+     0.22,
+     1.915e+19
+    ],
+    [
+     0.23,
+     1.915e+19
+    ],
+    [
+     0.24,
+     1.915e+19
+    ],
+    [
+     0.25,
+     1.915e+19
+    ],
+    [
+     0.26,
+     1.915e+19
+    ],
+    [
+     0.27,
+     1.915e+19
+    ],
+    [
+     0.28,
+     1.915e+19
+    ],
+    [
+     0.29,
+     1.915e+19
+    ],
+    [
+     0.3,
+     1.915e+19
+    ],
+    [
+     0.31,
+     1.915e+19
+    ],
+    [
+     0.32,
+     1.915e+19
+    ],
+    [
+     0.33,
+     1.915e+19
+    ],
+    [
+     0.34,
+     1.915e+19
+    ],
+    [
+     0.35,
+     1.915e+19
+    ],
+    [
+     0.36,
+     1.915e+19
+    ],
+    [
+     0.37,
+     1.915e+19
+    ],
+    [
+     0.38,
+     1.915e+19
+    ],
+    [
+     0.39,
+     1.915e+19
+    ],
+    [
+     0.4,
+     1.915e+19
+    ],
+    [
+     0.41,
+     1.915e+19
+    ],
+    [
+     0.42,
+     1.915e+19
+    ],
+    [
+     0.43,
+     1.915e+19
+    ],
+    [
+     0.44,
+     1.915e+19
+    ],
+    [
+     0.45,
+     1.915e+19
+    ],
+    [
+     0.46,
+     1.915e+19
+    ],
+    [
+     0.47,
+     1.915e+19
+    ],
+    [
+     0.48,
+     1.915e+19
+    ],
+    [
+     0.49,
+     1.915e+19
+    ],
+    [
+     0.5,
+     1.915e+19
+    ],
+    [
+     0.51,
+     1.915e+19
+    ],
+    [
+     0.52,
+     1.9484e+19
+    ],
+    [
+     0.53,
+     1.9571e+19
+    ],
+    [
+     0.54,
+     1.9571e+19
+    ],
+    [
+     0.55,
+     1.9571e+19
+    ],
+    [
+     0.56,
+     1.9571e+19
+    ],
+    [
+     0.57,
+     1.9571e+19
+    ],
+    [
+     0.58,
+     1.9571e+19
+    ],
+    [
+     0.59,
+     1.9571e+19
+    ],
+    [
+     0.6,
+     1.9265e+19
+    ],
+    [
+     0.61,
+     1.9559e+19
+    ],
+    [
+     0.62,
+     1.922e+19
+    ],
+    [
+     0.63,
+     1.8887e+19
+    ],
+    [
+     0.64,
+     1.91e+19
+    ],
+    [
+     0.65,
+     1.796e+19
+    ],
+    [
+     0.66,
+     1.6842e+19
+    ],
+    [
+     0.67,
+     1.6917e+19
+    ],
+    [
+     0.68,
+     1.564e+19
+    ],
+    [
+     0.69,
+     1.5407e+19
+    ],
+    [
+     0.7,
+     1.5076e+19
+    ],
+    [
+     0.71,
+     1.4891e+19
+    ],
+    [
+     0.72,
+     1.4751e+19
+    ],
+    [
+     0.73,
+     1.4434e+19
+    ],
+    [
+     0.74,
+     1.4434e+19
+    ],
+    [
+     0.75,
+     1.4278e+19
+    ],
+    [
+     0.76,
+     1.4123e+19
+    ],
+    [
+     0.77,
+     1.4123e+19
+    ],
+    [
+     0.78,
+     1.4123e+19
+    ],
+    [
+     0.79,
+     1.4277e+19
+    ],
+    [
+     0.8,
+     1.4278e+19
+    ],
+    [
+     0.81,
+     1.4434e+19
+    ],
+    [
+     0.82,
+     1.4434e+19
+    ],
+    [
+     0.83,
+     1.4434e+19
+    ],
+    [
+     0.84,
+     1.4434e+19
+    ],
+    [
+     0.85,
+     1.4434e+19
+    ],
+    [
+     0.86,
+     1.4316e+19
+    ],
+    [
+     0.87,
+     1.4169e+19
+    ],
+    [
+     0.88,
+     1.4123e+19
+    ],
+    [
+     0.89,
+     1.382e+19
+    ],
+    [
+     0.9,
+     1.342e+19
+    ],
+    [
+     0.91,
+     1.265e+19
+    ],
+    [
+     0.92,
+     1.2027e+19
+    ],
+    [
+     0.93,
+     9.0505e+18
+    ],
+    [
+     0.94,
+     5.357e+18
+    ],
+    [
+     0.95,
+     4.3565e+18
+    ],
+    [
+     0.96,
+     5.2117e+18
+    ],
+    [
+     0.97,
+     5.3036e+18
+    ],
+    [
+     0.98,
+     5.3078e+18
+    ],
+    [
+     0.99,
+     5.3078e+18
+    ],
+    [
+     1.0,
+     5.3078e+18
+    ],
+    [
+     1.01,
+     5.3078e+18
+    ],
+    [
+     1.02,
+     5.2524e+18
+    ],
+    [
+     1.03,
+     4.7898e+18
+    ],
+    [
+     1.04,
+     4.2425e+18
+    ],
+    [
+     1.05,
+     7.1676e+18
+    ],
+    [
+     1.06,
+     1.116e+19
+    ],
+    [
+     1.07,
+     1.2263e+19
+    ],
+    [
+     1.08,
+     1.3295e+19
+    ],
+    [
+     1.09,
+     1.382e+19
+    ],
+    [
+     1.1,
+     1.407e+19
+    ],
+    [
+     1.11,
+     1.4123e+19
+    ],
+    [
+     1.12,
+     1.4428e+19
+    ],
+    [
+     1.13,
+     1.4379e+19
+    ],
+    [
+     1.14,
+     1.4434e+19
+    ],
+    [
+     1.15,
+     1.4434e+19
+    ],
+    [
+     1.16,
+     1.4434e+19
+    ],
+    [
+     1.17,
+     1.4434e+19
+    ],
+    [
+     1.18,
+     1.4327e+19
+    ],
+    [
+     1.19,
+     1.4278e+19
+    ],
+    [
+     1.2,
+     1.4139e+19
+    ],
+    [
+     1.21,
+     1.4123e+19
+    ],
+    [
+     1.22,
+     1.4123e+19
+    ],
+    [
+     1.23,
+     1.4347e+19
+    ],
+    [
+     1.24,
+     1.4329e+19
+    ],
+    [
+     1.25,
+     1.4434e+19
+    ],
+    [
+     1.26,
+     1.4606e+19
+    ],
+    [
+     1.27,
+     1.4776e+19
+    ],
+    [
+     1.28,
+     1.5036e+19
+    ],
+    [
+     1.29,
+     1.5197e+19
+    ],
+    [
+     1.3,
+     1.5407e+19
+    ],
+    [
+     1.31,
+     1.643e+19
+    ],
+    [
+     1.32,
+     1.6991e+19
+    ],
+    [
+     1.33,
+     1.7591e+19
+    ],
+    [
+     1.34,
+     1.915e+19
+    ],
+    [
+     1.35,
+     1.8741e+19
+    ],
+    [
+     1.36,
+     1.9071e+19
+    ],
+    [
+     1.37,
+     1.9407e+19
+    ],
+    [
+     1.38,
+     1.9219e+19
+    ],
+    [
+     1.39,
+     1.9453e+19
+    ],
+    [
+     1.4,
+     1.9571e+19
+    ],
+    [
+     1.41,
+     1.9571e+19
+    ],
+    [
+     1.42,
+     1.9571e+19
+    ],
+    [
+     1.43,
+     1.9571e+19
+    ],
+    [
+     1.44,
+     1.9571e+19
+    ],
+    [
+     1.45,
+     1.9571e+19
+    ],
+    [
+     1.46,
+     1.9571e+19
+    ],
+    [
+     1.47,
+     1.9296e+19
+    ],
+    [
+     1.48,
+     1.915e+19
+    ],
+    [
+     1.49,
+     1.915e+19
+    ],
+    [
+     1.5,
+     1.915e+19
+    ],
+    [
+     1.51,
+     1.915e+19
+    ],
+    [
+     1.52,
+     1.915e+19
+    ],
+    [
+     1.53,
+     1.915e+19
+    ],
+    [
+     1.54,
+     1.915e+19
+    ],
+    [
+     1.55,
+     1.915e+19
+    ],
+    [
+     1.56,
+     1.915e+19
+    ],
+    [
+     1.57,
+     1.915e+19
+    ],
+    [
+     1.58,
+     1.915e+19
+    ],
+    [
+     1.59,
+     1.915e+19
+    ],
+    [
+     1.6,
+     1.915e+19
+    ],
+    [
+     1.61,
+     1.915e+19
+    ],
+    [
+     1.62,
+     1.915e+19
+    ],
+    [
+     1.63,
+     1.915e+19
+    ],
+    [
+     1.64,
+     1.915e+19
+    ],
+    [
+     1.65,
+     1.915e+19
+    ],
+    [
+     1.66,
+     1.915e+19
+    ],
+    [
+     1.67,
+     1.915e+19
+    ],
+    [
+     1.68,
+     1.915e+19
+    ],
+    [
+     1.69,
+     1.915e+19
+    ],
+    [
+     1.7,
+     1.915e+19
+    ],
+    [
+     1.71,
+     1.915e+19
+    ],
+    [
+     1.72,
+     1.915e+19
+    ],
+    [
+     1.73,
+     1.915e+19
+    ],
+    [
+     1.74,
+     1.915e+19
+    ],
+    [
+     1.75,
+     1.915e+19
+    ],
+    [
+     1.76,
+     1.915e+19
+    ],
+    [
+     1.77,
+     1.915e+19
+    ],
+    [
+     1.78,
+     1.915e+19
+    ],
+    [
+     1.79,
+     1.915e+19
+    ],
+    [
+     1.8,
+     1.915e+19
+    ],
+    [
+     1.81,
+     1.915e+19
+    ],
+    [
+     1.82,
+     1.915e+19
+    ],
+    [
+     1.83,
+     1.915e+19
+    ],
+    [
+     1.84,
+     1.915e+19
+    ],
+    [
+     1.85,
+     1.9441e+19
+    ],
+    [
+     1.86,
+     1.9571e+19
+    ],
+    [
+     1.87,
+     1.9571e+19
+    ],
+    [
+     1.88,
+     1.9571e+19
+    ],
+    [
+     1.89,
+     1.9571e+19
+    ],
+    [
+     1.9,
+     1.9571e+19
+    ],
+    [
+     1.91,
+     1.9571e+19
+    ],
+    [
+     1.92,
+     1.9571e+19
+    ],
+    [
+     1.93,
+     1.9571e+19
+    ],
+    [
+     1.94,
+     1.9571e+19
+    ],
+    [
+     1.95,
+     1.9571e+19
+    ],
+    [
+     1.96,
+     1.9571e+19
+    ],
+    [
+     1.97,
+     1.9571e+19
+    ],
+    [
+     1.98,
+     1.9571e+19
+    ],
+    [
+     1.99,
+     1.9571e+19
+    ]
+   ]
   },
   {
-   "id": "xj_nsde",
-   "kind": "scalar",
+   "id": "thesis_nmos_idvg_vd0.1",
+   "kind": "idvg",
    "provenance": "rit_simulation",
-   "label": "NMOS extension (As 5e15, 20 keV) depth as implanted (Athena)",
-   "value": 0.025,
-   "units": {
-    "value": "um"
+   "label": "NMOS ID-VG (Atlas, thesis; VT = 0.4794 V)",
+   "conditions": {
+    "VD_V": 0.1
    },
    "source": {
-    "pdf": "rit100",
-    "page": 13,
-    "figure": "Slide 13"
-   }
+    "pdf": "thesis",
+    "page": 102,
+    "figure": "Fig. 60"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.0,
+     -9.828e-08
+    ],
+    [
+     0.025,
+     -2.5082e-08
+    ],
+    [
+     0.05,
+     -1.7301e-07
+    ],
+    [
+     0.075,
+     -2.6106e-08
+    ],
+    [
+     0.1,
+     -9.828e-08
+    ],
+    [
+     0.125,
+     -3.2555e-07
+    ],
+    [
+     0.15,
+     -3.9926e-07
+    ],
+    [
+     0.175,
+     -1.6994e-07
+    ],
+    [
+     0.2,
+     -2.2113e-07
+    ],
+    [
+     0.225,
+     0.0
+    ],
+    [
+     0.25,
+     -1.5561e-07
+    ],
+    [
+     0.275,
+     0.0
+    ],
+    [
+     0.3,
+     -2.7027e-07
+    ],
+    [
+     0.325,
+     -3.1224e-08
+    ],
+    [
+     0.35,
+     -4.0541e-07
+    ],
+    [
+     0.375,
+     -3.2248e-08
+    ],
+    [
+     0.4,
+     9.828e-08
+    ],
+    [
+     0.425,
+     5.733e-08
+    ],
+    [
+     0.45,
+     5.0676e-07
+    ],
+    [
+     0.475,
+     1.4445e-06
+    ],
+    [
+     0.5,
+     1.8387e-06
+    ],
+    [
+     0.525,
+     3.0897e-06
+    ],
+    [
+     0.55,
+     4.914e-06
+    ],
+    [
+     0.575,
+     7.4222e-06
+    ],
+    [
+     0.6,
+     8.6978e-06
+    ],
+    [
+     0.625,
+     1.3001e-05
+    ],
+    [
+     0.65,
+     1.6534e-05
+    ],
+    [
+     0.675,
+     1.9819e-05
+    ],
+    [
+     0.7,
+     2.3587e-05
+    ],
+    [
+     0.725,
+     2.6692e-05
+    ],
+    [
+     0.75,
+     3.0559e-05
+    ],
+    [
+     0.775,
+     3.3433e-05
+    ],
+    [
+     0.8,
+     3.6839e-05
+    ],
+    [
+     0.825,
+     4.0061e-05
+    ],
+    [
+     0.85,
+     4.3387e-05
+    ],
+    [
+     0.875,
+     4.633e-05
+    ],
+    [
+     0.9,
+     4.9656e-05
+    ],
+    [
+     0.925,
+     5.2209e-05
+    ],
+    [
+     0.95,
+     5.5182e-05
+    ],
+    [
+     0.975,
+     5.7994e-05
+    ],
+    [
+     1.0,
+     6.0243e-05
+    ],
+    [
+     1.025,
+     6.33e-05
+    ],
+    [
+     1.05,
+     6.5958e-05
+    ],
+    [
+     1.075,
+     6.7937e-05
+    ],
+    [
+     1.1,
+     7.077e-05
+    ],
+    [
+     1.125,
+     7.3111e-05
+    ],
+    [
+     1.15,
+     7.5293e-05
+    ],
+    [
+     1.175,
+     7.7546e-05
+    ],
+    [
+     1.2,
+     7.7445e-05
+    ]
+   ]
   },
   {
-   "id": "xj_psde",
-   "kind": "scalar",
+   "id": "thesis_pmos_idvg_vd0.1",
+   "kind": "idvg",
    "provenance": "rit_simulation",
-   "label": "PMOS extension (BF2 9e14, 20 keV) junction depth as implanted (Athena)",
-   "value": 0.026,
-   "units": {
-    "value": "um"
+   "label": "PMOS ID-VG (Atlas, thesis; VT = -0.58 V)",
+   "conditions": {
+    "VD_V": -0.1
    },
    "source": {
-    "pdf": "rit100",
-    "page": 13,
-    "figure": "Slide 13"
-   }
+    "pdf": "thesis",
+    "page": 103,
+    "figure": "Fig. 61"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     -1.2,
+     -1.7547e-05
+    ],
+    [
+     -1.175,
+     -1.7233e-05
+    ],
+    [
+     -1.15,
+     -1.6707e-05
+    ],
+    [
+     -1.125,
+     -1.6124e-05
+    ],
+    [
+     -1.1,
+     -1.5573e-05
+    ],
+    [
+     -1.075,
+     -1.5033e-05
+    ],
+    [
+     -1.05,
+     -1.4418e-05
+    ],
+    [
+     -1.025,
+     -1.3884e-05
+    ],
+    [
+     -1.0,
+     -1.3156e-05
+    ],
+    [
+     -0.975,
+     -1.2522e-05
+    ],
+    [
+     -0.95,
+     -1.1789e-05
+    ],
+    [
+     -0.925,
+     -1.0964e-05
+    ],
+    [
+     -0.9,
+     -1.0292e-05
+    ],
+    [
+     -0.875,
+     -9.5162e-06
+    ],
+    [
+     -0.85,
+     -8.5987e-06
+    ],
+    [
+     -0.825,
+     -7.7239e-06
+    ],
+    [
+     -0.8,
+     -6.6043e-06
+    ],
+    [
+     -0.775,
+     -5.7131e-06
+    ],
+    [
+     -0.75,
+     -4.6248e-06
+    ],
+    [
+     -0.725,
+     -3.7664e-06
+    ],
+    [
+     -0.7,
+     -2.8853e-06
+    ],
+    [
+     -0.675,
+     -2.076e-06
+    ],
+    [
+     -0.65,
+     -1.3982e-06
+    ],
+    [
+     -0.625,
+     -8.7837e-07
+    ],
+    [
+     -0.6,
+     -5.1799e-07
+    ],
+    [
+     -0.575,
+     -3.2284e-07
+    ],
+    [
+     -0.55,
+     -1.7266e-07
+    ],
+    [
+     -0.525,
+     -1.4737e-07
+    ],
+    [
+     -0.5,
+     -8.4083e-08
+    ],
+    [
+     -0.475,
+     -4.3165e-08
+    ],
+    [
+     -0.45,
+     -4.3165e-08
+    ],
+    [
+     -0.425,
+     -8.8804e-09
+    ],
+    [
+     -0.4,
+     -2.3381e-08
+    ],
+    [
+     -0.375,
+     -7.2842e-08
+    ],
+    [
+     -0.35,
+     -4.3615e-08
+    ],
+    [
+     -0.325,
+     -7.464e-08
+    ],
+    [
+     -0.3,
+     -1.0791e-08
+    ],
+    [
+     -0.275,
+     0.0
+    ],
+    [
+     -0.25,
+     0.0
+    ]
+   ]
   },
   {
-   "id": "xj_nsd",
-   "kind": "scalar",
+   "id": "thesis_nmos_idvg_log_vd0.1",
+   "kind": "idvg",
    "provenance": "rit_simulation",
-   "label": "NMOS source/drain junction depth after the spike anneal (Athena)",
-   "value": 0.1,
-   "units": {
-    "value": "um"
+   "label": "NMOS ID-VG, VD = 0.1 V, log scale (Atlas, thesis)",
+   "conditions": {
+    "VD_V": 0.1
    },
    "source": {
-    "pdf": "rit100",
-    "page": 17,
-    "figure": "Slide 17"
-   }
+    "pdf": "thesis",
+    "page": 104,
+    "figure": "Fig. 62 (red)"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.0,
+     1.2524e-12
+    ],
+    [
+     0.025,
+     2.4802e-12
+    ],
+    [
+     0.05,
+     3.6541e-12
+    ],
+    [
+     0.075,
+     1.1409e-11
+    ],
+    [
+     0.1,
+     2.1182e-11
+    ],
+    [
+     0.125,
+     4.4525e-11
+    ],
+    [
+     0.15,
+     9.9824e-11
+    ],
+    [
+     0.175,
+     1.9218e-10
+    ],
+    [
+     0.2,
+     4.1329e-10
+    ],
+    [
+     0.225,
+     8.0773e-10
+    ],
+    [
+     0.25,
+     1.7148e-09
+    ],
+    [
+     0.275,
+     3.2872e-09
+    ],
+    [
+     0.3,
+     6.75e-09
+    ],
+    [
+     0.325,
+     1.5909e-08
+    ],
+    [
+     0.35,
+     2.9096e-08
+    ],
+    [
+     0.375,
+     6.9783e-08
+    ],
+    [
+     0.4,
+     1.5251e-07
+    ],
+    [
+     0.425,
+     2.9551e-07
+    ],
+    [
+     0.45,
+     6.0226e-07
+    ],
+    [
+     0.475,
+     1.1786e-06
+    ],
+    [
+     0.5,
+     1.9391e-06
+    ],
+    [
+     0.525,
+     3.0107e-06
+    ],
+    [
+     0.55,
+     5.1867e-06
+    ],
+    [
+     0.575,
+     7.2063e-06
+    ],
+    [
+     0.6,
+     1.048e-05
+    ],
+    [
+     0.625,
+     1.3233e-05
+    ],
+    [
+     0.65,
+     1.7007e-05
+    ],
+    [
+     0.675,
+     2.0493e-05
+    ],
+    [
+     0.7,
+     2.3923e-05
+    ],
+    [
+     0.725,
+     2.4417e-05
+    ],
+    [
+     0.75,
+     3.032e-05
+    ],
+    [
+     0.775,
+     2.9406e-05
+    ],
+    [
+     0.8,
+     3.7169e-05
+    ],
+    [
+     0.825,
+     4.0073e-05
+    ],
+    [
+     0.85,
+     4.346e-05
+    ],
+    [
+     0.875,
+     4.61e-05
+    ],
+    [
+     0.9,
+     4.9257e-05
+    ],
+    [
+     0.925,
+     5.383e-05
+    ],
+    [
+     0.95,
+     5.853e-05
+    ],
+    [
+     0.975,
+     5.9003e-05
+    ],
+    [
+     1.0,
+     6.0545e-05
+    ],
+    [
+     1.025,
+     6.375e-05
+    ],
+    [
+     1.05,
+     6.5468e-05
+    ],
+    [
+     1.075,
+     6.4361e-05
+    ],
+    [
+     1.1,
+     7.0678e-05
+    ],
+    [
+     1.125,
+     7.2525e-05
+    ],
+    [
+     1.15,
+     7.6365e-05
+    ],
+    [
+     1.175,
+     7.836e-05
+    ],
+    [
+     1.2,
+     8.2508e-05
+    ]
+   ]
   },
   {
-   "id": "xj_psd",
-   "kind": "scalar",
+   "id": "thesis_nmos_idvg_log_vd1.2",
+   "kind": "idvg",
    "provenance": "rit_simulation",
-   "label": "PMOS source/drain junction depth after the spike anneal (Athena)",
-   "value": 0.08,
-   "units": {
-    "value": "um"
+   "label": "NMOS ID-VG, VD = 1.2 V, log scale (Atlas, thesis)",
+   "conditions": {
+    "VD_V": 1.2
    },
    "source": {
-    "pdf": "rit100",
-    "page": 17,
-    "figure": "Slide 17"
-   }
-  },
-  {
-   "id": "tox",
-   "kind": "scalar",
-   "provenance": "target",
-   "label": "Gate dielectric (deposited oxynitride in Athena)",
-   "value": 0.003,
-   "units": {
-    "value": "um"
+    "pdf": "thesis",
+    "page": 104,
+    "figure": "Fig. 62 (green)"
    },
-   "source": {
-    "pdf": "rit100",
-    "page": 9,
-    "figure": "Slide 9"
-   }
-  },
-  {
-   "id": "pad_oxide",
-   "kind": "scalar",
-   "provenance": "target",
-   "label": "Pad oxide (recipe 250)",
-   "value": 0.05,
    "units": {
-    "value": "um"
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
    },
-   "source": {
-    "pdf": "rit100",
-    "page": 4,
-    "figure": "Slide 4"
-   }
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.0,
+     1.3708e-12
+    ],
+    [
+     0.025,
+     2.7507e-12
+    ],
+    [
+     0.05,
+     5.4462e-12
+    ],
+    [
+     0.075,
+     1.2152e-11
+    ],
+    [
+     0.1,
+     2.308e-11
+    ],
+    [
+     0.125,
+     5.41e-11
+    ],
+    [
+     0.15,
+     1.0699e-10
+    ],
+    [
+     0.175,
+     2.2934e-10
+    ],
+    [
+     0.2,
+     4.5494e-10
+    ],
+    [
+     0.225,
+     9.4293e-10
+    ],
+    [
+     0.25,
+     1.9947e-09
+    ],
+    [
+     0.275,
+     4.1217e-09
+    ],
+    [
+     0.3,
+     9.4086e-09
+    ],
+    [
+     0.325,
+     1.9372e-08
+    ],
+    [
+     0.35,
+     3.9686e-08
+    ],
+    [
+     0.375,
+     7.834e-08
+    ],
+    [
+     0.4,
+     1.6337e-07
+    ],
+    [
+     0.425,
+     3.4602e-07
+    ],
+    [
+     0.45,
+     7.168e-07
+    ],
+    [
+     0.475,
+     1.3221e-06
+    ],
+    [
+     0.5,
+     2.3656e-06
+    ],
+    [
+     0.525,
+     3.6892e-06
+    ],
+    [
+     0.55,
+     6.6005e-06
+    ],
+    [
+     0.575,
+     9.0989e-06
+    ],
+    [
+     0.6,
+     1.3564e-05
+    ],
+    [
+     0.625,
+     1.8014e-05
+    ],
+    [
+     0.65,
+     2.3923e-05
+    ],
+    [
+     0.675,
+     3.0615e-05
+    ],
+    [
+     0.7,
+     3.7089e-05
+    ],
+    [
+     0.725,
+     4.5589e-05
+    ],
+    [
+     0.75,
+     5.461e-05
+    ],
+    [
+     0.775,
+     6.375e-05
+    ],
+    [
+     0.8,
+     7.2525e-05
+    ],
+    [
+     0.825,
+     8.4664e-05
+    ],
+    [
+     0.85,
+     9.3865e-05
+    ],
+    [
+     0.875,
+     0.00010958
+    ],
+    [
+     0.9,
+     0.00012109
+    ],
+    [
+     0.925,
+     0.00013469
+    ],
+    [
+     0.95,
+     0.00014552
+    ],
+    [
+     0.975,
+     0.00016134
+    ],
+    [
+     1.0,
+     0.00017432
+    ],
+    [
+     1.025,
+     0.00018834
+    ],
+    [
+     1.05,
+     0.0002035
+    ],
+    [
+     1.075,
+     0.00021987
+    ],
+    [
+     1.1,
+     0.00023151
+    ],
+    [
+     1.125,
+     0.00025013
+    ],
+    [
+     1.15,
+     0.00026351
+    ],
+    [
+     1.175,
+     0.00029192
+    ],
+    [
+     1.2,
+     0.00029963
+    ]
+   ]
   },
   {
-   "id": "poly",
-   "kind": "scalar",
-   "provenance": "target",
-   "label": "Poly thickness",
-   "value": 0.2,
-   "units": {
-    "value": "um"
-   },
-   "source": {
-    "pdf": "rit100",
-    "page": 10,
-    "figure": "Slide 10"
-   }
-  },
-  {
-   "id": "lpoly_drawn",
-   "kind": "scalar",
-   "provenance": "target",
-   "label": "Poly mask length",
-   "value": 0.125,
-   "units": {
-    "value": "um"
-   },
-   "source": {
-    "pdf": "rit100",
-    "page": 11,
-    "figure": "Slide 11"
-   }
-  },
-  {
-   "id": "lpoly_reox",
-   "kind": "scalar",
+   "id": "thesis_pmos_idvg_log_vd0.1",
+   "kind": "idvg",
    "provenance": "rit_simulation",
-   "label": "Poly length after the re-oxidation",
-   "value": 0.1,
-   "units": {
-    "value": "um"
+   "label": "PMOS ID-VG, VD = -0.1 V, log scale (Atlas, thesis)",
+   "conditions": {
+    "VD_V": -0.1
    },
    "source": {
-    "pdf": "rit100",
-    "page": 12,
-    "figure": "Slide 12"
-   }
+    "pdf": "thesis",
+    "page": 105,
+    "figure": "Fig. 63 (red)"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     -1.2,
+     1.8269e-05
+    ],
+    [
+     -1.175,
+     1.7267e-05
+    ],
+    [
+     -1.15,
+     1.5965e-05
+    ],
+    [
+     -1.125,
+     1.6938e-05
+    ],
+    [
+     -1.1,
+     1.5983e-05
+    ],
+    [
+     -1.075,
+     1.3546e-05
+    ],
+    [
+     -1.05,
+     1.4689e-05
+    ],
+    [
+     -1.025,
+     1.3664e-05
+    ],
+    [
+     -1.0,
+     1.3126e-05
+    ],
+    [
+     -0.975,
+     1.2408e-05
+    ],
+    [
+     -0.95,
+     1.2063e-05
+    ],
+    [
+     -0.925,
+     1.1087e-05
+    ],
+    [
+     -0.9,
+     1.0425e-05
+    ],
+    [
+     -0.875,
+     9.6544e-06
+    ],
+    [
+     -0.85,
+     8.3677e-06
+    ],
+    [
+     -0.825,
+     8.4528e-06
+    ],
+    [
+     -0.8,
+     6.6811e-06
+    ],
+    [
+     -0.775,
+     5.9594e-06
+    ],
+    [
+     -0.75,
+     4.6548e-06
+    ],
+    [
+     -0.725,
+     3.6283e-06
+    ],
+    [
+     -0.7,
+     2.7927e-06
+    ],
+    [
+     -0.675,
+     1.9811e-06
+    ],
+    [
+     -0.65,
+     1.3821e-06
+    ],
+    [
+     -0.625,
+     8.996e-07
+    ],
+    [
+     -0.6,
+     5.108e-07
+    ],
+    [
+     -0.575,
+     2.9371e-07
+    ],
+    [
+     -0.55,
+     1.6226e-07
+    ],
+    [
+     -0.525,
+     7.836e-08
+    ],
+    [
+     -0.5,
+     3.9421e-08
+    ],
+    [
+     -0.475,
+     1.9514e-08
+    ],
+    [
+     -0.45,
+     1.0848e-08
+    ],
+    [
+     -0.425,
+     4.0498e-09
+    ],
+    [
+     -0.4,
+     2.2298e-09
+    ],
+    [
+     -0.375,
+     8.8417e-10
+    ],
+    [
+     -0.35,
+     5.0406e-10
+    ],
+    [
+     -0.325,
+     2.5614e-10
+    ],
+    [
+     -0.3,
+     1.2466e-10
+    ],
+    [
+     -0.275,
+     6.0705e-11
+    ],
+    [
+     -0.25,
+     2.7004e-11
+    ],
+    [
+     -0.225,
+     1.5229e-11
+    ],
+    [
+     -0.2,
+     8.5262e-12
+    ],
+    [
+     -0.175,
+     3.7231e-12
+    ],
+    [
+     -0.15,
+     2.0517e-12
+    ],
+    [
+     -0.125,
+     9.0356e-13
+    ],
+    [
+     -0.1,
+     4.5696e-13
+    ],
+    [
+     -0.075,
+     2.2292e-13
+    ],
+    [
+     -0.05,
+     1.309e-13
+    ],
+    [
+     -0.025,
+     5.7417e-14
+    ],
+    [
+     -0.0,
+     2.9822e-14
+    ]
+   ]
   },
   {
-   "id": "reox",
-   "kind": "scalar",
-   "provenance": "target",
-   "label": "Poly re-oxidation oxide",
-   "value": 0.025,
-   "units": {
-    "value": "um"
+   "id": "thesis_pmos_idvg_log_vd1.2",
+   "kind": "idvg",
+   "provenance": "rit_simulation",
+   "label": "PMOS ID-VG, VD = -1.2 V, log scale (Atlas, thesis)",
+   "conditions": {
+    "VD_V": -1.2
    },
    "source": {
-    "pdf": "rit100",
-    "page": 12,
-    "figure": "Slide 12"
-   }
+    "pdf": "thesis",
+    "page": 105,
+    "figure": "Fig. 63 (green)"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     -1.2,
+     6.1691e-05
+    ],
+    [
+     -1.175,
+     6.2099e-05
+    ],
+    [
+     -1.15,
+     5.2047e-05
+    ],
+    [
+     -1.125,
+     4.9911e-05
+    ],
+    [
+     -1.1,
+     4.6561e-05
+    ],
+    [
+     -1.075,
+     4.0061e-05
+    ],
+    [
+     -1.05,
+     3.9087e-05
+    ],
+    [
+     -1.025,
+     3.7329e-05
+    ],
+    [
+     -1.0,
+     3.2297e-05
+    ],
+    [
+     -0.975,
+     2.9436e-05
+    ],
+    [
+     -0.95,
+     2.5787e-05
+    ],
+    [
+     -0.925,
+     2.3341e-05
+    ],
+    [
+     -0.9,
+     2.0481e-05
+    ],
+    [
+     -0.875,
+     1.6886e-05
+    ],
+    [
+     -0.85,
+     1.4165e-05
+    ],
+    [
+     -0.825,
+     1.1958e-05
+    ],
+    [
+     -0.8,
+     9.7225e-06
+    ],
+    [
+     -0.775,
+     7.3359e-06
+    ],
+    [
+     -0.75,
+     6.4389e-06
+    ],
+    [
+     -0.725,
+     4.8483e-06
+    ],
+    [
+     -0.7,
+     3.457e-06
+    ],
+    [
+     -0.675,
+     2.4758e-06
+    ],
+    [
+     -0.65,
+     1.603e-06
+    ],
+    [
+     -0.625,
+     1.0068e-06
+    ],
+    [
+     -0.6,
+     6.1981e-07
+    ],
+    [
+     -0.575,
+     3.0655e-07
+    ],
+    [
+     -0.55,
+     2.0493e-07
+    ],
+    [
+     -0.525,
+     8.7695e-08
+    ],
+    [
+     -0.5,
+     4.5776e-08
+    ],
+    [
+     -0.475,
+     2.1839e-08
+    ],
+    [
+     -0.45,
+     1.0118e-08
+    ],
+    [
+     -0.425,
+     5.0885e-09
+    ],
+    [
+     -0.4,
+     2.5787e-09
+    ],
+    [
+     -0.375,
+     1.2049e-09
+    ],
+    [
+     -0.35,
+     5.859e-10
+    ],
+    [
+     -0.325,
+     2.8775e-10
+    ],
+    [
+     -0.3,
+     1.3853e-10
+    ],
+    [
+     -0.275,
+     7.2568e-11
+    ],
+    [
+     -0.25,
+     3.3967e-11
+    ],
+    [
+     -0.225,
+     1.6396e-11
+    ],
+    [
+     -0.2,
+     8.107e-12
+    ],
+    [
+     -0.175,
+     4.141e-12
+    ],
+    [
+     -0.15,
+     2.0875e-12
+    ],
+    [
+     -0.125,
+     1.0186e-12
+    ],
+    [
+     -0.1,
+     5.147e-13
+    ],
+    [
+     -0.075,
+     2.4794e-13
+    ],
+    [
+     -0.05,
+     1.3331e-13
+    ],
+    [
+     -0.025,
+     6.2639e-14
+    ],
+    [
+     -0.0,
+     3.4167e-14
+    ]
+   ]
+  },
+  {
+   "id": "thesis_nmos_idvd_vg0.6",
+   "kind": "idvd",
+   "provenance": "rit_simulation",
+   "label": "NMOS ID-VD, VG = 0.6 V (Atlas, thesis)",
+   "conditions": {
+    "VG_V": 0.6
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 106,
+    "figure": "Fig. 64"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.05,
+     6.4262e-06
+    ],
+    [
+     0.1,
+     9.9265e-06
+    ],
+    [
+     0.15,
+     1.1045e-05
+    ],
+    [
+     0.2,
+     1.155e-05
+    ],
+    [
+     0.25,
+     1.1765e-05
+    ],
+    [
+     0.3,
+     1.1765e-05
+    ],
+    [
+     0.35,
+     1.1765e-05
+    ],
+    [
+     0.4,
+     1.2132e-05
+    ],
+    [
+     0.45,
+     1.2132e-05
+    ],
+    [
+     0.5,
+     1.2132e-05
+    ],
+    [
+     0.55,
+     1.117e-05
+    ],
+    [
+     0.6,
+     1.2132e-05
+    ],
+    [
+     0.65,
+     1.0644e-05
+    ],
+    [
+     0.7,
+     1.2132e-05
+    ],
+    [
+     0.75,
+     1.249e-05
+    ],
+    [
+     0.8,
+     1.2868e-05
+    ],
+    [
+     0.85,
+     1.2878e-05
+    ],
+    [
+     0.9,
+     1.25e-05
+    ],
+    [
+     0.95,
+     1.4706e-05
+    ],
+    [
+     1.0,
+     1.2837e-05
+    ],
+    [
+     1.05,
+     1.3868e-05
+    ],
+    [
+     1.1,
+     1.2868e-05
+    ],
+    [
+     1.15,
+     1.2869e-05
+    ],
+    [
+     1.2,
+     1.25e-05
+    ]
+   ]
+  },
+  {
+   "id": "thesis_nmos_idvd_vg0.9",
+   "kind": "idvd",
+   "provenance": "rit_simulation",
+   "label": "NMOS ID-VD, VG = 0.9 V (Atlas, thesis)",
+   "conditions": {
+    "VG_V": 0.9
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 106,
+    "figure": "Fig. 64"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.05,
+     2.6383e-05
+    ],
+    [
+     0.1,
+     4.8866e-05
+    ],
+    [
+     0.15,
+     6.5763e-05
+    ],
+    [
+     0.2,
+     8.3088e-05
+    ],
+    [
+     0.25,
+     9.2744e-05
+    ],
+    [
+     0.3,
+     0.00010221
+    ],
+    [
+     0.35,
+     0.00010588
+    ],
+    [
+     0.4,
+     0.00010993
+    ],
+    [
+     0.45,
+     0.00011103
+    ],
+    [
+     0.5,
+     0.0001125
+    ],
+    [
+     0.55,
+     0.00011324
+    ],
+    [
+     0.6,
+     0.00011397
+    ],
+    [
+     0.65,
+     0.00011471
+    ],
+    [
+     0.7,
+     0.00011507
+    ],
+    [
+     0.75,
+     0.00011537
+    ],
+    [
+     0.8,
+     0.00011575
+    ],
+    [
+     0.85,
+     0.00011618
+    ],
+    [
+     0.9,
+     0.00011659
+    ],
+    [
+     0.95,
+     0.00011699
+    ],
+    [
+     1.0,
+     0.00011725
+    ],
+    [
+     1.05,
+     0.00011765
+    ],
+    [
+     1.1,
+     0.00011803
+    ],
+    [
+     1.15,
+     0.00011838
+    ],
+    [
+     1.2,
+     0.00011875
+    ]
+   ]
+  },
+  {
+   "id": "thesis_nmos_idvd_vg1.2",
+   "kind": "idvd",
+   "provenance": "rit_simulation",
+   "label": "NMOS ID-VD, VG = 1.2 V (Atlas, thesis)",
+   "conditions": {
+    "VG_V": 1.2
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 106,
+    "figure": "Fig. 64"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     0.0,
+     -4.5956e-07
+    ],
+    [
+     0.05,
+     4.0617e-05
+    ],
+    [
+     0.1,
+     7.981e-05
+    ],
+    [
+     0.15,
+     0.00011153
+    ],
+    [
+     0.2,
+     0.00014267
+    ],
+    [
+     0.25,
+     0.00017314
+    ],
+    [
+     0.3,
+     0.00020014
+    ],
+    [
+     0.35,
+     0.00022011
+    ],
+    [
+     0.4,
+     0.00023971
+    ],
+    [
+     0.45,
+     0.00025269
+    ],
+    [
+     0.5,
+     0.00026549
+    ],
+    [
+     0.55,
+     0.00027289
+    ],
+    [
+     0.6,
+     0.00028015
+    ],
+    [
+     0.65,
+     0.00028382
+    ],
+    [
+     0.7,
+     0.0002875
+    ],
+    [
+     0.75,
+     0.00028911
+    ],
+    [
+     0.8,
+     0.00029118
+    ],
+    [
+     0.85,
+     0.00029223
+    ],
+    [
+     0.9,
+     0.00029338
+    ],
+    [
+     0.95,
+     0.00029412
+    ],
+    [
+     1.0,
+     0.00029412
+    ],
+    [
+     1.05,
+     0.00029506
+    ],
+    [
+     1.1,
+     0.00029706
+    ],
+    [
+     1.15,
+     0.00029907
+    ],
+    [
+     1.2,
+     0.00029863
+    ]
+   ]
+  },
+  {
+   "id": "thesis_pmos_idvd_vg0.9",
+   "kind": "idvd",
+   "provenance": "rit_simulation",
+   "label": "PMOS ID-VD, VG = -0.9 V (Atlas, thesis)",
+   "conditions": {
+    "VG_V": -0.9
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 107,
+    "figure": "Fig. 65"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     -1.2,
+     -1.9233e-05
+    ],
+    [
+     -1.15,
+     -1.9571e-05
+    ],
+    [
+     -1.1,
+     -1.9388e-05
+    ],
+    [
+     -1.05,
+     -1.9571e-05
+    ],
+    [
+     -1.0,
+     -1.9374e-05
+    ],
+    [
+     -0.95,
+     -1.9571e-05
+    ],
+    [
+     -0.9,
+     -1.9571e-05
+    ],
+    [
+     -0.85,
+     -1.9332e-05
+    ],
+    [
+     -0.8,
+     -1.9121e-05
+    ],
+    [
+     -0.75,
+     -1.8896e-05
+    ],
+    [
+     -0.7,
+     -1.9135e-05
+    ],
+    [
+     -0.65,
+     -1.8896e-05
+    ],
+    [
+     -0.6,
+     -1.8896e-05
+    ],
+    [
+     -0.55,
+     -1.8896e-05
+    ],
+    [
+     -0.5,
+     -1.8558e-05
+    ],
+    [
+     -0.45,
+     -1.8558e-05
+    ],
+    [
+     -0.4,
+     -1.8558e-05
+    ],
+    [
+     -0.35,
+     -1.7327e-05
+    ],
+    [
+     -0.3,
+     -1.8221e-05
+    ],
+    [
+     -0.25,
+     -1.6918e-05
+    ],
+    [
+     -0.2,
+     -1.4044e-05
+    ],
+    [
+     -0.15,
+     -1.1129e-05
+    ],
+    [
+     -0.1,
+     -8.2142e-06
+    ],
+    [
+     -0.05,
+     -5.3917e-06
+    ],
+    [
+     0.0,
+     -6.7485e-07
+    ]
+   ]
+  },
+  {
+   "id": "thesis_pmos_idvd_vg1.2",
+   "kind": "idvd",
+   "provenance": "rit_simulation",
+   "label": "PMOS ID-VD, VG = -1.2 V (Atlas, thesis)",
+   "conditions": {
+    "VG_V": -1.2
+   },
+   "source": {
+    "pdf": "thesis",
+    "page": 107,
+    "figure": "Fig. 65"
+   },
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "digitized": "raster, digitize_raster.json",
+   "series": [
+    [
+     -1.2,
+     -6.1748e-05
+    ],
+    [
+     -1.15,
+     -6.1411e-05
+    ],
+    [
+     -1.1,
+     -6.1074e-05
+    ],
+    [
+     -1.05,
+     -6.1946e-05
+    ],
+    [
+     -1.0,
+     -6.1074e-05
+    ],
+    [
+     -0.95,
+     -6.0861e-05
+    ],
+    [
+     -0.9,
+     -6.0525e-05
+    ],
+    [
+     -0.85,
+     -6.0497e-05
+    ],
+    [
+     -0.8,
+     -6.0061e-05
+    ],
+    [
+     -0.75,
+     -6.0061e-05
+    ],
+    [
+     -0.7,
+     -5.9724e-05
+    ],
+    [
+     -0.65,
+     -5.8891e-05
+    ],
+    [
+     -0.6,
+     -5.829e-05
+    ],
+    [
+     -0.55,
+     -5.7207e-05
+    ],
+    [
+     -0.5,
+     -5.5745e-05
+    ],
+    [
+     -0.45,
+     -5.3313e-05
+    ],
+    [
+     -0.4,
+     -5.1007e-05
+    ],
+    [
+     -0.35,
+     -4.722e-05
+    ],
+    [
+     -0.3,
+     -4.319e-05
+    ],
+    [
+     -0.25,
+     -3.7791e-05
+    ],
+    [
+     -0.2,
+     -3.142e-05
+    ],
+    [
+     -0.15,
+     -2.4592e-05
+    ],
+    [
+     -0.1,
+     -1.7764e-05
+    ],
+    [
+     -0.05,
+     -9.0054e-06
+    ],
+    [
+     0.0,
+     -8.998e-07
+    ]
+   ]
   }
  ],
  "methods": "Curves digitized from the slide images with suprem4/tools/digitize_raster.py (spec: digitize_raster.json). The slides do not state the drain biases: the threshold-voltage curves (slide 28) and the red DIBL curves (slide 29) are taken as |VD| = 0.1 V and the green DIBL curves as |VD| = 1.5 V, consistent with the family of curves (slide 30). Profile depths are measured from the silicon surface line of each plot. Atlas currents are per um of width."

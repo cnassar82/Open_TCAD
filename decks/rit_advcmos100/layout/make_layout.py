@@ -13,6 +13,9 @@ Layers (layer/datatype; drawn shapes are what the mask defines):
   NWELL 1/0, PWELL 2/0      well and retrograde-well implant windows (slides 5, 7)
   POLY 4/0                  gate poly; text label "gate"
   NSELECT 7/0, PSELECT 8/0  extension and source/drain implant windows (slides 13, 16)
+  NSEL_S 7/1, NSEL_D 7/2,   the same windows cut at the gate centre into the source and the drain half: not masks of
+  PSEL_S 8/1, PSEL_D 8/2    the process but a simulation aid. RIT simulates half a transistor and mirrors it, so on both
+                            sides the tilted beam points at the gate; process.in implants each half from its own side
   CONTACT 9/0               contact cuts through the TEOS (slide 23); text labels source, drain
   METAL1 10/0               aluminum (slides 24-25)
 """
@@ -20,7 +23,8 @@ from pathlib import Path
 import json
 
 HERE = Path(__file__).resolve().parent
-LAYERS = {'NWELL': 1, 'PWELL': 2, 'POLY': 4, 'NSELECT': 7, 'PSELECT': 8, 'CONTACT': 9, 'METAL1': 10}
+LAYERS = {'NWELL': (1, 0), 'PWELL': (2, 0), 'POLY': (4, 0), 'NSELECT': (7, 0), 'NSEL_S': (7, 1), 'NSEL_D': (7, 2),
+          'PSELECT': (8, 0), 'PSEL_S': (8, 1), 'PSEL_D': (8, 2), 'CONTACT': (9, 0), 'METAL1': (10, 0)}
 HALF_W = 2.0          # half the transistor width in y (um); the 2D cut is per um of width
 TAP = 0.4             # well tap 0 .. 0.4 um, butted against the source
 GATE_LO = 1.2         # source side gate edge (um): 0.8 um of source for the contact and the spacer
@@ -34,7 +38,8 @@ LENGTHS = {'': 0.125, '_l1': 1.0}
 
 def rect(cell, layer, lo, hi, half=HALF_W):
     import gdstk
-    cell.add(gdstk.rectangle((lo, -half), (hi, half), layer=LAYERS[layer]))
+    number, datatype = LAYERS[layer]
+    cell.add(gdstk.rectangle((lo, -half), (hi, half), layer=number, datatype=datatype))
 
 
 def device(name, kind, lpoly):
@@ -46,20 +51,25 @@ def device(name, kind, lpoly):
     well, select, tap_select = (('PWELL', 'NSELECT', 'PSELECT') if kind == 'nmos'
                                 else ('NWELL', 'PSELECT', 'NSELECT'))
     rect(cell, well, -2.0, end + 2.0, HALF_W + 2.0)          # the cut lies inside one well
-    cell.add(gdstk.rectangle((gate[0], -HALF_W - 0.3), (gate[1], HALF_W + 0.3), layer=LAYERS['POLY']))
-    cell.add(gdstk.Label('gate', ((gate[0] + gate[1]) / 2, 0), layer=LAYERS['POLY']))
+    cell.add(gdstk.rectangle((gate[0], -HALF_W - 0.3), (gate[1], HALF_W + 0.3), layer=LAYERS['POLY'][0]))
+    cell.add(gdstk.Label('gate', ((gate[0] + gate[1]) / 2, 0), layer=LAYERS['POLY'][0]))
     rect(cell, select, TAP, end + 0.5)                       # source, drain and gate are open
     rect(cell, tap_select, -0.5, TAP)                        # the opposite implant on the well tap
+    half = {'NSELECT': 'NSEL', 'PSELECT': 'PSEL'}
+    centre = round((gate[0] + gate[1]) / 2, 4)
+    rect(cell, half[select] + '_S', TAP, centre)
+    rect(cell, half[select] + '_D', centre, end + 0.5)
+    rect(cell, half[tap_select] + '_S', -0.5, TAP)
     for label, (lo, hi) in (('source', CONTACT_SOURCE), ('drain', drain)):
         rect(cell, 'CONTACT', lo, hi, HALF_W - 0.5)
-        cell.add(gdstk.Label(label, ((lo + hi) / 2, 0), layer=LAYERS['CONTACT']))
+        cell.add(gdstk.Label(label, ((lo + hi) / 2, 0), layer=LAYERS['CONTACT'][0]))
         rect(cell, 'METAL1', lo - 0.05, hi + 0.05, HALF_W - 0.3)
     return cell, gate, end
 
 
 def main():
     import gdstk
-    library = gdstk.Library('ADVCMOS100', unit=1e-6, precision=1e-9)
+    library = gdstk.Library('ADVCMOS100', unit=1e-6, precision=1e-10)   # the gate centre lies on half a nanometre
     devices = {}
     for suffix, lpoly in LENGTHS.items():
         for kind in ('nmos', 'pmos'):
@@ -71,7 +81,7 @@ def main():
                                       'genius': f'{kind}.inp'}
     library.write_gds(HERE / 'rit_advcmos100.gds')
     (HERE / 'devices.json').write_text(json.dumps(
-        {'gds': 'rit_advcmos100.gds', 'layers': {k: f'{v}/0' for k, v in LAYERS.items()},
+        {'gds': 'rit_advcmos100.gds', 'layers': {k: f'{n}/{d}' for k, (n, d) in LAYERS.items()},
          'default_devices': ['nmos', 'pmos'], 'devices': devices}, indent=2) + '\n')
 
 
