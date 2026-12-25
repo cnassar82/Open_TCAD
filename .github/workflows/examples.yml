@@ -66,7 +66,7 @@ jobs:
           docker image inspect "$IMAGE" --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' | tee out/image.txt
           (grep -m1 "model name" /proc/cpuinfo; grep -m1 -ow avx2 /proc/cpuinfo || echo "no avx2") | tee out/cpu.txt
           mkdir -p cfg/open-tcad; echo '{"fab_slots_3d": 2}' > cfg/open-tcad/settings.json   # two 3D jobs at a time fit the runner's 16 GB
-          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100:ro" "$IMAGE"
+          docker run -d --name fab -p 127.0.0.1:8765:8765 -e OPEN_TCAD_VIEWER_TOKEN=wafer-fab-examples-test -e XDG_CONFIG_HOME=/cfg -v "$PWD/cfg:/cfg" -v "$PWD/work:/work" -v "$PWD/decks/rit_advcmos100:/opt/open-tcad/share/open-tcad/decks/rit_advcmos100:ro" -v "$PWD/suprem4/tools/maskdeck.py:/opt/open-tcad/share/open-tcad/suprem4/tools/maskdeck.py:ro" "$IMAGE"
           python3 -m venv /tmp/pw && /tmp/pw/bin/pip install -q playwright
           for _ in $(seq 60); do curl -fs -o /dev/null http://localhost:8765/fab.html && break; sleep 0.5; done
       - name: Run it in the page

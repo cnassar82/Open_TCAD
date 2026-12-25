@@ -28,7 +28,7 @@
 #| | Pad oxide etch | dry etch off | `etch oxide all` |
 #| | Gate dielectric | 30 Å deposited oxynitride + 20 m @ 900 °C N₂ | `deposit oxynitride 0.003` + 900 °C N₂ anneal |
 #| | Poly | 2500 Å, 125 nm mask length | `deposit poly 0.25`, patterned with POLY; oxynitride etched outside POLY |
-#| | Poly re-oxidation | 250 Å deposited oxide + 15 min @ 1000 °C N₂ | the same (matches Athena Appendix) |
+#| | Poly re-oxidation | 250 Å deposited oxide + 15 min @ 1000 °C N₂; 20 min ramps in the PMOS deck only | the same, per device |
 #| | Extensions | NMOS As 5e15 cm⁻² 20 keV, PMOS BF₂ 9e14 cm⁻² 20 keV | the same; the source and the drain half each from their own side |
 #| | Spacers | 2500 Å nitride, dry etched back | `deposit nitride 0.25`, anisotropic etch |
 #| | Source/drain | NMOS P 1e15 cm⁻² 25 keV, PMOS BF₂ 5e15 cm⁻² 28 keV | the same; the source and the drain half each from their own side |
@@ -183,15 +183,19 @@ structure outfile=gate.str
 #| 2500 Å of polysilicon patterned to 125 nm drawn length; exposed oxynitride outside the gate is cleared.
 #| @step gate.str device=nmos,pmos depth=0.6 title="125 nm poly gates"
 #%% cell id=reox title="After the re-oxidation"
-# Poly re-oxidation (thesis Appendix Athena deck: 250 A deposited oxide + 15 min @ 1000 C N2).
+# Poly re-oxidation: 250 A of deposited oxide, then 15 min at 1000 C in N2. The two Athena decks of the thesis differ: the ramps
+# are commented out in the NMOS deck and present in the PMOS deck. mask= runs a card only on the devices with that well (a real
+# furnace treats both alike; with the ramps the NMOS threshold is 13 mV larger and its current 9 % lower).
 deposit oxide thick=0.025 divisions=3
-diffuse time=20 temp=800 t.final=1000 nitrogen
-diffuse time=15 temp=1000 nitrogen continue
-diffuse time=20 temp=1000 t.final=800 nitrogen continue
+diffuse time=15 temp=1000 nitrogen mask=PWELL
+diffuse time=20 temp=800 t.final=1000 nitrogen mask=NWELL
+diffuse time=15 temp=1000 nitrogen continue mask=NWELL
+diffuse time=20 temp=1000 t.final=800 nitrogen continue mask=NWELL
 structure outfile=reox.str
 #| ### Poly re-oxidation (250 Å oxide + 15 min @ 1000 °C N₂)
-#| Matches the thesis Athena deck: 250 Å deposited oxide followed by a 15 min 1000 °C N₂ anneal that
-#| activates and shapes the retrograde channel profile while keeping the 30 Å gate dielectric intact.
+#| 250 Å of deposited oxide, then 15 min at 1000 °C in N₂, which activates and shapes the retrograde channel profile and leaves the
+#| 30 Å gate dielectric intact. The thesis' PMOS deck also has 20 min ramps from and to 800 °C; its NMOS deck has them commented out.
+#| Each device follows its own deck here. A real wafer gets one anneal for both.
 #| @step reox.str device=nmos,pmos depth=0.6 title="After the re-oxidation"
 #%% cell id=extensions title="Shallow extensions beside the gates"
 # Source/drain extensions: the drain and the source half each with the beam pointing at the gate, as in RIT's mirrored half.
