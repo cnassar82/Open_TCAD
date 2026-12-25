@@ -145,6 +145,8 @@ echo "  run  suprem4/tests/test_genius_quantum.py (density gradient, HfO2, band-
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_quantum.py"
 echo "  run  suprem4/tests/test_genius_breakdown.py (impact ionization, curve tracer, breakdown voltage)"
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_breakdown.py"
+echo "  run  suprem4/tests/test_genius_surface_distance.py (distance to the silicon surface)"
+OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_surface_distance.py"
 echo "  run  suprem4/tests/test_genius_stress.py (mechanical stress)"
 OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_stress.py"
 

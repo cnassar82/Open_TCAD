@@ -135,9 +135,11 @@ void SurfaceLocatorSphere::init ()
   _radius_size =  0.5*sqrt(_x_size*_x_size + _y_size*_y_size + _z_size*_z_size)*(1.0+1e-10);
 
 
-  _dim_x = static_cast<unsigned int>((_bounding_box.second.x() - _bounding_box.first.x())/_x_size) + 1;
-  _dim_y = static_cast<unsigned int>((_bounding_box.second.y() - _bounding_box.first.y())/_y_size) + 1;
-  _dim_z = static_cast<unsigned int>((_bounding_box.second.z() - _bounding_box.first.z())/_z_size) + 1;
+  // (2026-12-25) + 2, not + 1: _get_elem_range goes one voxel beyond the last one. With + 1, voxels of different columns
+  // shared a key in 2D meshes, and surface sides could end up in no voxel (wrong dmin, no surface scattering there).
+  _dim_x = static_cast<unsigned int>((_bounding_box.second.x() - _bounding_box.first.x())/_x_size) + 2;
+  _dim_y = static_cast<unsigned int>((_bounding_box.second.y() - _bounding_box.first.y())/_y_size) + 2;
+  _dim_z = static_cast<unsigned int>((_bounding_box.second.z() - _bounding_box.first.z())/_z_size) + 2;
   unsigned int voxel_size = _dim_x*_dim_y*_dim_z;
 
 
