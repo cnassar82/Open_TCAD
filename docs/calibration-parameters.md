@@ -333,7 +333,7 @@ With $1.2\times10^{20}\ \text{cm}^{-3}$ of dopant in the gate, this set gives $1
 
 ## Not in This Set
 
-- **Phosphorus interface trap:** the deck also has a `phosphorus silicon trap.max=1e14 …` card, which removes active phosphorus at the Si/SiO₂ interface. See [Process Modeling](process-modeling.md#point-defects-ted-activation-and-interface-trapping).
+- **Phosphorus interface trap:** the deck also has a `phosphorus silicon trap.max=1.4e14 …` card, which removes active phosphorus at the Si/SiO₂ interface (Oh & Ward 1998 monolayer capacity is 6.8e14 cm⁻²). See [Process Modeling](process-modeling.md#point-defects-ted-activation-and-interface-trapping).
 - **Boron interface trap:** off, because the deck does not set `trap.max` on `boron`.
 
 ## Sources

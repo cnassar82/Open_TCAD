@@ -31,11 +31,11 @@
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), and poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C-V and the 200 Ω/sq poly need it), and phosphorus trapping
-#| at the Si/SiO₂ interface (Oh & Ward 1998; capacity 1e14 cm⁻² from the long-channel PMOS VT of Fig. 18b).
+#| at the Si/SiO₂ interface (Oh & Ward 1998; capacity 1.4e14 cm⁻² from the PMOS VT with poly BGN).
 #|
 #| **Device (Genius).** Drift–diffusion with IALM mobility (scattering charge 3e11 cm⁻²), the van Dort
 #| quantum correction for the inversion layer, the poly gate kept a doped semiconductor (Genius PolySi
-#| with Fermi–Dirac statistics and no minority-carrier BGN shift) so gate depletion is modeled,
+#| with Fermi–Dirac statistics and Slotboom/Klaassen bandgap narrowing) so gate depletion is modeled,
 #| QF = 1e10 cm⁻² on every Si/SiO₂ interface (as UCB's MEDICI), the series resistance of the 2D deck
 #| (718 Ω·µm a side), and Boltzmann statistics in the silicon channel.
 #| Source, drain and gate are contacted on their TiSi₂, as UCB's MEDICI contacted the silicon; the body
@@ -74,10 +74,9 @@ boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
 phosphorus poly act.poly=1.35e+19
 # poly gate activation: at most 4e+19 cm-3 boron active in poly (grain boundaries)
 boron poly act.poly=4e+19
-# phosphorus trapping at the Si/SiO2 interface (Oh & Ward, IEDM 1998, published h and r; capacity
-# 1e14 cm-2 fitted to the long-channel PMOS of Fig. 18b): the PMOS VT implant otherwise
-# stays electrically active and |VT| is about 55 mV too high at L = 2 µm
-phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
+# phosphorus trapping at the Si/SiO2 interface (Oh & Ward, IEDM 1998, published h and r, monolayer
+# capacity 6.8e14 cm-2; 1.4e14 cm-2 fitted to PMOS VT with PolySi bandgap narrowing active)
+phosphorus silicon trap.max=1.4e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
 # Mask layers (GDS layer/datatype) and X mesh options: layout/devices.json renders a device.
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0

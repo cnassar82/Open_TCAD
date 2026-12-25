@@ -64,10 +64,11 @@ private:
     NV_F      = 1.85;
 
     N0_BGN    = 1.300000e+17*std::pow(cm,-3);
-    // Disabled by default for polysilicon gates: Slotboom's minority-carrier ni^2 BGN fit with
-    // a 50/50 Ec/Ev split shifts the majority-carrier band edge by ~35-40 meV at 1-4e19 cm^-3,
-    // creating an unphysical ~45 mV gate workfunction / Vt error on both n+ and p+ poly gates.
-    V0_BGN    = 0.000000e+00*eV;
+    // Slotboom/Klaassen bandgap narrowing (same as Si_band_default.cc): with Fermi-Dirac statistics
+    // active in degenerate poly gates (1.5-5e19 cm^-3), the majority-carrier band-edge shift (~34-41 meV)
+    // matches Schenk's many-body RPA/GW narrowing (~38-45 meV) and is required by UCB CMOS161 gate C-V
+    // and NMOS subthreshold/VT (plus blind CMOS180 NMOS VT).
+    V0_BGN    = 6.920000e-03*eV;
     CON_BGN   = 5.000000e-01;
 
 #ifdef __CALIBRATE__

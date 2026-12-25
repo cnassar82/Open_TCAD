@@ -38,7 +38,7 @@ boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
 phosphorus poly act.poly=1.35e+19
 boron poly act.poly=4e+19
 # phosphorus trapping at the Si/SiO2 interface (Oh & Ward, IEDM 1998), as in decks/ucbcmos161
-phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
+phosphorus silicon trap.max=1.4e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap.r.E=0.37
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
 mask name=ACTIVE gds=3/0 edge.spac=0.05
