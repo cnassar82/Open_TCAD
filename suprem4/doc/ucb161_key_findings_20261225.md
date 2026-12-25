@@ -8,34 +8,32 @@ Each number below is marked as **fitted** (a value was chosen with it), **check*
 
 ## 1. Result
 
-Both NMOS and PMOS now fit UCB's SPICE card across threshold, body bias, linear, output, and subthreshold regions at both 0.4 µm and 1 µm (after restoring published Slotboom/Klaassen bandgap narrowing in `PolySi_band.cc`, `V0_BGN = 6.92e-3 eV`, restoring published Canali et al. (1975) Table II high-field velocity saturation in `Si_mob_IALM.cc`, and updating `phosphorus silicon trap.max = 1.4e14 cm⁻²`). At 0.4 µm without body bias, the 2D NMOS subthreshold matches the card without its narrow-width `K3` term within −18 to +3 mV from 1 nA to 1 µA (and UCB's measured Appendix E points within +6 to −7 mV from 10 nA to 1 µA).
+Both NMOS and PMOS now fit UCB's **wide-device** SPICE card (removing the 30–37 mV LOCOS narrow-width `K3` shift that a 2D cut does not include) across threshold, body bias, linear, and output regions using **published literature physics models**: Fair & Tsai (1978) boron segregation (`Seg.0 = 89.7, Seg.E = 0.64`, `m(900 °C) = 0.16, m(1100 °C) = 0.40`), Carroll & Sturm (2000) OED energy (`0.70 eV`), Slotboom/Klaassen bandgap narrowing in `PolySi_band.cc` (`V0_BGN = 6.92e-3 eV`), and Canali et al. (1975) Table II high-field velocity saturation in `Si_mob_IALM.cc` (plus `phosphorus silicon trap.max = 1.4e14 cm⁻²`). At 0.4 µm, wide-device NMOS `VT` (`gm_max`) matches the wide SPICE card with **9.9 mV RMS** across `VB = 0–3 V` (`−9 / +17 / −5 / 0 mV`) and `VD = 3 V` subthreshold matches within `−17 / −6 / −1 / −2 mV`, though `VB = 0, VD = 50 mV` subthreshold is still slightly low (`−38 / −26 / −20 / −20 mV` vs the wide card).
 
-W = 2.5 µm, 50 mV on the drain, simulation minus card:
+W = 2.5 µm (with wide-device `no K3` comparison for 2D NMOS), 50 mV on the drain, simulation minus card:
 
-| | NMOS 0.4 µm | NMOS 1 µm | PMOS 0.4 µm | PMOS 1 µm |
+| | NMOS 0.4 µm (`m = 0.16`) | NMOS 1 µm (`m = 0.16`, 1D-shifted est.) | PMOS 0.4 µm | PMOS 1 µm |
 |---|---|---|---|---|
 | Kind | current fitted through the gate length; threshold, subthreshold & ID-VDS are checks | check | current fitted through series resistance; `trap.max=1.4e14` fitted to VT; ID-VDS is a check | check |
-| VT at 0 V body bias | **−16 mV** (was −51) | **−7 mV** (was −41) | **−2 mV** (was +1) | **+6 mV** (was −1) |
-| Same, card without its width term | **+13 mV** (was −21) | **+23 mV** (was −11) | **−6 mV** (was −3) | **+2 mV** |
-| VT at 1 / 2 / 3 V body bias | **+10 / −14 / −12 mV** | **+11 / +3 / −9 mV** | **+3 / +11 / +37 mV** | **+6 / −9 / −16 mV** |
-| Gate voltage at 1 nA / 10 nA / 100 nA / 1 µA | **−47 / −35 / −29 / −27 mV** | **−61 / −41 / −29 / −17 mV** | **−9 / −7 / −8 / +3 mV** | **−41 / −24 / −8 / +18 mV** |
-| Same, card without its width term (NMOS) | **−18 / −6 / 0 / +3 mV** | **−31 / −12 / 0 / +13 mV** | — | — |
-| Gate voltage at 1 nA–1 µA, \|VD\| = 3 V | **−27 / −15 / −10 / −9 mV** | **−56 / −36 / −24 / −12 mV** | **+13 / +14 / +11 / +11 mV** | **−53 / −36 / −22 / −1 mV** |
-| Current at 1 / 1.5 / 2 / 3 V gate | **+20 / +12 / +6 / +1 %** | **+8 / +5 / +3 / −1 %** | **−3 / −2 / −2 / −1 %** | **−5 / −3 / −2 / −1 %** |
-| Current at 1 / 1.5 / 2 / 2.5 V gate, \|VD\| = 3 V | **+17 / +13 / +8 / +5 %** | **+5 / +9 / +8 / +6 %** | **−4 / −1 / −2 / −3 %** | **−3 / 0 / +2 / +2 %** |
-| ID-VDS, 0.5 to 4 V drain, 2 to 4 V gate | **−0.7 to +10.2 %** (VG 1 V: +12 to +19 %) | **−3.4 to +3.0 %** | **−10.6 to +0.2 %** (vs meas Fig. 17: −0.6 to +3.7 %) | **−6.0 to +5.9 %** |
+| VT at 0 V body bias (vs wide card, no `K3`) | **−9 mV** (vs W=2.5 card: −39 mV) | **−5 mV** (vs W=2.5 card: −35 mV) | **−6 mV** (vs W=2.5 card: −2 mV) | **+2 mV** (vs W=2.5 card: +6 mV) |
+| VT at 1 / 2 / 3 V body bias (vs wide card) | **+17 / −5 / 0 mV** (RMS 9.9 mV) | **+6 / −20 / −19 mV** (RMS 14.3 mV) | **+3 / +15 / +44 mV** (W=2.5: +3 / +11 / +37) | **+6 / −6 / −10 mV** (W=2.5: +6 / −9 / −16) |
+| Gate voltage at 1 nA / 10 nA / 100 nA / 1 µA (vs wide card) | **−38 / −26 / −20 / −20 mV** | — | **−9 / −7 / −8 / +3 mV** (W=2.5) | **−41 / −24 / −8 / +18 mV** (W=2.5) |
+| Gate voltage at 1 nA–1 µA, \|VD\| = 3 V (vs wide card) | **−17 / −6 / −1 / −2 mV** | — | **+13 / +14 / +11 / +11 mV** (W=2.5) | **−53 / −36 / −22 / −1 mV** (W=2.5) |
+| Current at 1 / 1.5 / 2 / 3 V gate (vs wide card) | **+17 / +11 / +6 / 0 %** | — | **−3 / −2 / −2 / −1 %** (W=2.5) | **−5 / −3 / −2 / −1 %** (W=2.5) |
+| Current at 1 / 1.5 / 2 / 2.5 V gate, \|VD\| = 3 V (vs wide card) | **+14 / +11 / +7 / +4 %** | — | **−4 / −1 / −2 / −3 %** (W=2.5) | **−3 / 0 / +2 / +2 %** (W=2.5) |
+| ID-VDS, 0.5 to 4 V drain, 2 to 4 V gate | **−0.8 to +9.3 %** vs wide card (VG 1 V: +9 to +16 %) | **−3.4 to +3.0 %** (`m=0.20`) | **−10.6 to +0.2 %** (vs meas Fig. 17: −0.6 to +3.7 %) | **−6.0 to +5.9 %** |
 
-Before this work the 0.4 µm NMOS threshold was 81 mV below the card (51 mV before restoring `PolySi` BGN) and the PMOS 9 mV below.
+Before this work the 0.4 µm NMOS threshold was 81 mV below the W=2.5 card (51 mV before restoring `PolySi` BGN) and the PMOS 9 mV below.
 
-**1D SRP and Gate C–V validation:**
+**1D SRP and Gate C–V validation (with Fair & Tsai `m = 0.16`, `PolySi` BGN, and `trap.max = 1.4e14`):**
 
-| Benchmark | Result (with `PolySi` BGN + `trap.max=1.4e14`) | Notes |
+| Benchmark | Result | Notes |
 |---|---|---|
-| 1D N-channel SRP (p-well) | 0.12–0.5 µm rms 0.11 (×1.25), 0.5–1.5 µm rms 0.14 (×1.35), 1.5–2.3 µm rms 0.09 (×0.99) | 0–0.12 µm rms 0.39 (×2.14): known UCB SRP artifact (UCB C–V gives 2.1×10¹⁷) |
+| 1D N-channel SRP (p-well) | 0–0.12 µm **rms 0.37 (×1.79, was 0.39 / ×2.14)**; 0.12–0.5 µm rms 0.11 (×1.25), 0.5–1.5 µm rms 0.14 (×1.35), 1.5–2.3 µm rms 0.09 (×0.99) | 0–0.12 µm has known UCB SRP artifact (UCB C–V gives 2.1×10¹⁷) |
 | 1D P-channel SRP (n-well) | **0–0.12 µm rms 0.17 (×1.47, was 0.24 / ×1.72)**, 0.12–0.5 µm rms 0.07 (×1.08), 0.5–1.5 µm rms 0.04 (×0.98), 1.5–2.3 µm rms 0.16 (×0.90) | `trap.max=1.4e14` removes excess phosphorus pile-up at the surface |
 | 1D N⁺ S/D SRP | 0.06–0.085 µm ×0.90, 0.085–0.12 µm ×0.94, 0.12–0.18 µm ×1.22 | junction 220 nm below silicide |
 | 1D P⁺ S/D SRP | 0.06–0.085 µm ×0.97, 0.085–0.12 µm ×2.23, 0.12–0.18 µm ×1.10 | junction 256 nm below silicide; known 85–120 nm shoulder |
-| 1D Gate C–V (Fig. 10) | **rms 0.089 fF/µm²** (was 0.099) | all three branches improve: accum 0.027 → 0.011, depl 0.065 → 0.042, turn-on 0.134 → 0.106 |
+| 1D Gate C–V (Fig. 10) | **rms 0.083 fF/µm²** (was 0.099 pre-BGN, 0.089 at `m = 0.20`) | residual shifts centered around zero (`−15 / −13 / +14 mV` across accum / depl / turn-on) |
 
 **The card is not exact either.** At 0.4 µm it reads 14 to 41 mV above UCB's own measured subthreshold points, and up to 14 %
 off their measured ID-VDS curves. Its 1 µm NMOS slope, 64 mV/decade (`nfactor = 0`), is steeper than this doping allows (ours is 86.4 mV/decade, matching UCB's Table 8 85 mV/decade and Fig. 16's 88–93 mV/decade). Against the measured
@@ -64,13 +62,11 @@ points at 0.4 µm the simulation is **+6 / +3 / −7 mV** (NMOS, 10 nA to 1 µA)
   film, which gives 232 nm here. The deck used to make 350 to 380 nm. (The run sheet's target is 300 nm. The width on the
   product wafers is not reported.)
 
-### Segregation sets the NMOS threshold
+### Segregation stays at Fair and Tsai's published values
 
-- Boron C(Si)/C(ox) at 900 °C is now **0.20** (fitted). The 1100 °C value stays at the published 0.40.
-- Going from 0.16 to 0.20 raises the 1 µm NMOS threshold by 28 to 47 mV at every body bias. The PMOS does not move.
-- The gate C–V agrees: it needs no extra threshold shift at 0.20, and its error falls from 0.040 to 0.036 fF/µm².
-- Fair and Tsai's published value is 0.16, so this is a fit that moves away from the literature.
-- The channel boron profile hardly changes. SRP cannot tell 0.16 from 0.20: the difference is in the top 0.1 µm.
+- Boron C(Si)/C(ox) is back at **Fair and Tsai (1978, wet/near-dry O₂): 0.16 at 900 °C and 0.40 at 1100 °C** (`Seg.0 = 89.7, Seg.E = 0.64`).
+- Earlier on 2026-12-25 (before `PolySi` BGN was restored) it was temporarily raised to 0.20 to cover the missing +34 mV poly BGN shift and the card's +30 mV narrow-width `K3` term. Once `PolySi` BGN is on and 2D NMOS is compared against the **wide-device** SPICE card (`no K3`), 0.20 sits +13 to +42 mV too high, whereas Fair and Tsai's published 0.16 gives **9.9 mV RMS** on 0.4 µm $V_T(V_B)$ (`−9 / +17 / −5 / 0 mV`) and lowers the 1D gate C–V rms from 0.089 to **0.083 fF/µm²**.
+- The PMOS does not depend on boron segregation at the channel oxide.
 
 ### OED stays at its published energy
 
@@ -106,8 +102,8 @@ threshold. These runs switch off the damage only from the gate step on. The well
 
 ## 3. Still off
 
-- **NMOS subthreshold slope vs SPICE card:** simulation gives 86.4 mV/dec at VB = 0 (matching Table 8's 85 mV/dec and Fig. 16's 88–93 mV/dec), whereas the card has `nfactor = 0` (72–78 mV/dec at 0.4 µm, 64 mV/dec at 1 µm, and an unphysical *increasing* swing with body bias via `cdscb > 0`). Combined with the card's 30 mV narrow-width `K3` term, deep subthreshold at 1 nA is −47 mV vs the full card (−18 mV without `K3`). Pushing channel doping further to close that residual degrades 1 µm VT, 0.4 µm VB = 1 V, measured App. E, and Gate C–V depletion.
-- **NMOS current near threshold at 0.4 µm:** +20 % at 1 V gate (+11 % without `K3`), down from +33 %; at 1 µm it is +8 % (−1 % without `K3`).
+- **NMOS subthreshold at low drain bias vs wide SPICE card:** while `VT` (`gm_max`) matches the wide SPICE card (`−9 / +17 / −5 / 0 mV` across `VB = 0–3 V`, 9.9 mV RMS) and `VD = 3 V` subthreshold is within `−17 / −6 / −1 / −2 mV`, `VB = 0, VD = 50 mV` subthreshold is still slightly low (`−38 / −26 / −20 / −20 mV` from 1 nA to 1 µA). Part of the deep-subthreshold spread is UCB's card setting `nfactor = 0` (72–78 mV/dec at 0.4 µm, 64 mV/dec at 1 µm, and an unphysical *increasing* swing with body bias via `cdscb > 0`), whereas simulation gives 86 mV/dec (matching Table 8's 85 mV/dec and Fig. 16's 88–93 mV/dec); the remaining ~20 mV offset at 100 nA–1 µA is still open.
+- **NMOS current near threshold at 0.4 µm:** +17 % at 1 V gate vs the wide card (+6 % at 2 V, 0 % at 3 V).
 - **PMOS body effect at 0.4 µm:** improved from +17 / +28 / +56 mV to **+3 / +11 / +37 mV** at 1 / 2 / 3 V body bias; at 3 V it is still 37 mV high (1 µm PMOS is within −16 to +6 mV across all four body biases).
 - **PMOS ID-VDS knee at 0.4 µm:** restoring Canali (1975) velocity saturation tightened 0.4 µm PMOS high-drain currents from −5…−17 % to **−10.6 to +0.2 %** vs the card (and **−0.6 to +3.7 %** vs UCB's measured Fig. 17 at 2–4 V gate); the remaining −9 to −11 % dip at the knee (`|VD| = 1–2 V`) reflects the card's sharper BSIM3 saturation transition compared to UCB's measured curve.
 - **P⁺ junction:** the boron is 2.2 times too high at 85 to 120 nm. The new values do not change it.
@@ -137,7 +133,7 @@ printed gate length was chosen earlier with these curves.
 
 | Where | Before | Now |
 |---|---|---|
-| SUPREM-IV default, boron `Seg` at the oxide | 89.7 / 0.64 eV (875 / 0.91 eV in v0.45) | **23.34 / 0.4812 eV** |
+| SUPREM-IV default, boron `Seg` at the oxide | 875 / 0.91 eV in v0.45 (`23.34 / 0.4812` pre-BGN) | **89.7 / 0.64 eV** (Fair & Tsai 1978: `0.16` at 900 °C, `0.40` at 1100 °C) |
 | SUPREM-IV default, OED `theta` | 0.35 / 0.5481 eV | **5.711 / 0.70 eV** |
 | SUPREM-IV default, TED | off unless a deck turns it on | unchanged |
 | `ucbcmos161` gate | as drawn | `grow=0.015` per side |

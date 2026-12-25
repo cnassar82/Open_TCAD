@@ -29,8 +29,7 @@
 #| 1.54 % injection at 1100 °C) and implant damage with boron clusters (TED),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
 #| Lindhard–Meyer screen-oxide angular dechanneling (off for the p-well and BF₂ threshold implants), boron
-#| segregation C(Si)/C(ox) = 0.20 at 900 °C, fitted to the gate C–V and the long-channel NMOS (Fair and Tsai 1978
-#| give 0.16), and their 0.40 at 1100 °C,
+#| segregation from Fair & Tsai (1978, wet/near-dry O₂: C(Si)/C(ox) = 0.16 at 900 °C, 0.40 at 1100 °C),
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C–V and the 200 Ω/sq poly need it), and phosphorus trapping
@@ -69,11 +68,10 @@ phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-# boron segregation: C(Si)/C(ox) = 0.20 at 900 C, fitted 2026-12-25 to the gate C-V and the long-channel NMOS with the
-# OED energy held at its published value; the 0.40 at 1100 C is Fair and Tsai's (1978), who give 0.16 at 900 C.
+# boron segregation: Fair & Tsai (1978, wet/near-dry O2), C(Si)/C(ox) = 0.16 at 900 C and 0.40 at 1100 C.
 # Transport at its default
-boron silicon /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
-boron poly /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
+boron silicon /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19

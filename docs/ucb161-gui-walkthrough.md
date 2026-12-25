@@ -53,7 +53,7 @@ In the **Cells** view, click **+ Add step** and choose **Model or coefficient ca
 
 For the full calibrated UCB CMOS161 setup, the initial cell also uses:
 - **Mask / Grid** wizard (`+ Add step → Mask / Grid`): set `edge.spac=0.05` on `ACTIVE` and `edge.spac=0.02` and `grow=0.015` on `POLY` (the gate prints 0.43 µm for a drawn 0.40 µm) for fine X-mesh resolution at the LOCOS bird's beak and polysilicon gate edges, `maskgrid spac=0.1`, and the 5-segment Y-grid (`0.0` at `0.01 µm` spacing down to `10.0 µm` at `1.5 µm` spacing).
-- **Model or coefficient cards** wizard: use the optional **Interface** selector (`/oxide`, `/gas`) for segregation/transport cards (such as `boron silicon /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0`), the injection of interstitials by oxidation (`interst silicon /oxide theta.0=5.711 theta.E=0.70`), `act.poly`, and `trap.max`. Copy the whole block from the first cell of the shipped deck: its values belong together.
+- **Model or coefficient cards** wizard: use the optional **Interface** selector (`/oxide`, `/gas`) for segregation/transport cards (such as `boron silicon /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0`), the injection of interstitials by oxidation (`interst silicon /oxide theta.0=5.711 theta.E=0.70`), `act.poly`, and `trap.max`. Copy the whole block from the first cell of the shipped deck: its values belong together.
 - Click **Append to cell 1** in any wizard footer to keep setup cards grouped inside Cell 1.
 
 ---

@@ -29,9 +29,9 @@ phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-# boron segregation C(Si)/C(ox) = 0.20 at 900 C and 0.40 at 1100 C, as in decks/ucbcmos161 (fitted there; also SUPREM-IV's default)
-boron silicon /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
-boron poly /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
+# boron segregation: Fair & Tsai (1978, wet/near-dry O2), C(Si)/C(ox) = 0.16 at 900 C and 0.40 at 1100 C (SUPREM-IV default)
+boron silicon /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19

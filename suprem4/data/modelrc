@@ -541,16 +541,15 @@ gold		oxyni	/gaas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-1 Trn.E=0.0
 gold		oxyni	/gas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-1 Trn.E=0.0
 gold		gaas	/gas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-1 Trn.E=0.0
 
-#boron segregation at the oxide, m = C(Si)/C(SiO2): 0.20 at 900 C is fitted to the gate C-V and the long-channel NMOS of
-#UCB CMOS161 together with theta.0=5.711 theta.E=0.70 (OED, below); 0.40 at 1100 C is Fair & Tsai, J. Electrochem. Soc.
-#125, 2050 (1978), wet and near-dry O2. Their own values (Seg.0=89.7 Seg.E=0.64) give 0.16 at 900 C
-boron		silicon	/oxide	Seg.0=23.34  Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
+#boron segregation at the oxide, m = C(Si)/C(SiO2): Fair & Tsai, J. Electrochem. Soc. 125, 2050 (1978),
+#wet and near-dry O2 (0.16 at 900 C, 0.26 at 1000 C, 0.40 at 1100 C), paired with theta.0=5.711 theta.E=0.70 (OED, below)
+boron		silicon	/oxide	Seg.0=89.7   Seg.E=0.64   Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/poly	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/nitri	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/oxyni	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/gaas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/gas	Seg.0=1.0    Seg.E=0.0	Trn.0=27.9    Trn.E=2.48
-boron		poly	/oxide	Seg.0=23.34  Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
+boron		poly	/oxide	Seg.0=89.7   Seg.E=0.64   Trn.0=1.66e-7 Trn.E=0.0
 boron		poly	/nitri	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		poly	/oxyni	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		poly	/gaas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
