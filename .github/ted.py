@@ -47,9 +47,11 @@ if v[0]=='n':
     k=s.index('deposit oxide thick=0.025'); h,t=s[:k],s[k:]
     i=t.index('diffuse time=20 temp=800'); j=t.index('diffuse time=15'); t=t[:i]+t[j:].replace('diffuse time=15 temp=1000 nitrogen continue','diffuse time=15 temp=1000 nitrogen',1).replace('diffuse time=20 temp=1000 t.final=800 nitrogen continue\n','',1); s=h+t
 if 'M' in v:   # RIT mirrors half a transistor: on both sides the beam (tilt 7, rotation 45) points at the gate
-    sel=dict(n='NSELECT',p='PSELECT')[v[0]]; k=0
+    # The left opening stops at the edge of the real select mask: the well tap under the source contact stays covered (its implant would cut the body tie)
+    sel=dict(n='NSELECT',p='PSELECT')[v[0]]; lo=0.4   # both devices: '# mask xSELECT: 0.4-2.325' in the rendered deck, the tap is 0-0.4
+    L=f'etch photoresist start x={lo:g} y=-5\netch continue x={lo:g} y=1\netch continue x=1.2625 y=1\netch done x=1.2625 y=-5'; O={'left':L,'right':'etch photoresist right p1.x=1.2625'}
     def two(m):
-        half=lambda side,rot:'deposit photoresist thick=1.0 divisions=4\netch photoresist %s p1.x=1.2625\n%s\netch photoresist all\n'%(side,m.group(1).replace(' mult.rot=4','').replace('rotation=45','rotation=%d'%rot))
+        half=lambda side,rot:'deposit photoresist thick=1.0 divisions=4\n%s\n%s\netch photoresist all\n'%(O[side],m.group(1).replace(' mult.rot=4','').replace('rotation=45','rotation=%d'%rot))
         return half('right',45)+half('left',225)
     s,k=re.subn(r'deposit photoresist thick=1\.0 divisions=4\netch photoresist mask='+sel+r'\n(implant [^\n]*mult\.rot=4[^\n]*)\netch photoresist all\n',two,s); assert k==2,k
 if 'G' in v:   # the thesis' NMOS grid: 10 nm to 0.1 um, 0.1 um below 0.2 um, the wafer ends at 0.5 um; 10 nm sideways
