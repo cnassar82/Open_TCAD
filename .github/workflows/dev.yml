@@ -1,0 +1,30 @@
+name: Trial (100 nm device physics)
+on:
+  push:
+    branches: ["test-examples/v046-dev"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dev:
+    name: ${{ matrix.v }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [base, eps, band, stat, mob, mob-3.9, mob-6.5]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the finished devices
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh run download 51672969234 -n example-ted-g05 -D art; mkdir -p prj out; tar -C prj --zstd -xf art/project.tar.zst
+          docker pull -q ghcr.io/cnassar82/open_tcad:release-v0.45
+      - name: Run
+        run: |
+          docker run --rm -v "$PWD:/w" -e GENIUS_DIR=/opt/open-tcad/lib/genius -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 -e OPENBLAS_CORETYPE=Haswell --entrypoint python3 ghcr.io/cnassar82/open_tcad:release-v0.45 /w/.github/trial/dev.py ${{ matrix.v }} /w/prj /w/out | tee summary.txt
+          sudo chown -R "$(id -u)" out; cp summary.txt out/
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "dev-${{ matrix.v }}", path: out, retention-days: 14}
