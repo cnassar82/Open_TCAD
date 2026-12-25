@@ -18,6 +18,25 @@ Each component has its own equivalent-depth chain through a layer stack. A
 channeled fraction that crosses a screen oxide enters the silicon with its own
 moments.
 
+Amorphous layers above the silicon also scatter ions out of the channels. By
+default a fraction 1 - f of the whole dose then enters the silicon with the
+amorphous single-Pearson moments, where f follows from multiple scattering in the
+layer (Meyer) against the critical angle of the channel (Lindhard). f is estimated,
+not fitted to profiles measured through an oxide. `dechannel=false` on the implant
+card switches this off (f = 1).
+
+Boron 1e14 cm-2, 45 keV, 7 degrees, through 43 nm of oxide (depths from the silicon surface):
+
+| | mean depth | concentration at 0.25 um |
+|---|---|---|
+| default | 117 nm | 1.5e16 cm-3 |
+| `dechannel=false` | 133 nm | 7.2e17 cm-3 |
+| TRIM (amorphous, 4000 ions) | 123 nm | 9e16 cm-3 |
+| Athena Monte Carlo with crystal (RIT thesis, Fig. 35, read from the plot, p-well subtracted) | 136 nm | 8e17 cm-3 |
+
+The default removes more here than a crystal should allow: it is shallower than TRIM's
+amorphous silicon.
+
 Code:
 - `src/implant/imp_dual.c`: table reader and interpolation;
 - `imp_setprs.c`: per-component moments;

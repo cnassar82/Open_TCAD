@@ -2,6 +2,16 @@
 
 All notable changes in Open TCAD relative to upstream **SUPREM-IV.GS (9433)** and **Genius Open-Source Edition (1.7.4)**.
 
+## [Unreleased]
+
+- **RIT 100 nm Advanced CMOS reproduces RIT's own simulation:** SUPREM-IV and Genius run with the models and default parameters of Athena and Atlas (manuals and thesis appendix), and the report compares with the thesis (1.2 V) instead of the slides (1.5 V, other well doses). One number is read from the thesis results, the boron solubility at 700 °C.
+  - PMOS: threshold −0.613 V (thesis −0.586), 63 µA/µm at 1.2 V (62), junctions 52 and 86 nm (50 and 85). NMOS: 0.513 V (0.492), 216 µA/µm (299), junctions 36 and 73 nm (40 and 102).
+  - The thesis' NMOS deck has 10 nm mesh steps at the silicon surface. On that mesh the same transistor gives 268 µA/µm here, so more than half of the NMOS difference is the thesis' mesh.
+  - The implant beam points at the gate on both sides, as in the thesis' mirrored half transistor (four helper windows in the layout), and the re-oxidation step has two splits, one per Athena deck; the saved design gives each device its own.
+- **Correction to v0.45:** the extensions of this example had the damage factor `plus.n=1`, fitted on UCB CMOS161 at 5e13 cm⁻², although their doses are 5e15 and 9e14. The channel was too short, and the NMOS current of 316 µA/µm "matched" for that reason. With the factor fitted at high doses it is 189 µA/µm.
+- **Wafer Fab:** switching a device or a cell variant off in the DOE panel no longer makes the pruned wafers that name it an error. The entries stay and apply again when it is switched back on.
+- **Reference data:** 21 curves and 17 values of the RIT 100 nm thesis (`thesis_…`), digitised from its figures.
+
 ## [0.45.0] — 2026-12-24
 
 The first release with a GitHub Release page.

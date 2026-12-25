@@ -1,14 +1,23 @@
 # Genius input for the PMOS devices of rit_advcmos100: runs on the device's final process structure.
-# Matches the thesis Atlas setup (VDD = -1.2 V, Qf = 3e11 cm^-2, p+ poly gate, classical drift-diffusion
-# without van Dort quantum correction). The 3 nm OxNi gate dielectric is exported with permittivity 6.5.
-# Fermi-Dirac statistics (fermi=on) are enabled for the heavily doped p+ extensions/source-drain.
-# No separate body contact: the well tap is butted against the source and tied by silicide.
+# Atlas' models and default parameters, as in the thesis' Atlas deck (models cvt srh, qf=3e11, VDD = -1.2 V):
+# Lombardi CVT mobility, Boltzmann statistics, SRH only, p+ poly 5.25 eV: affinity 4.17 + band gap 1.08.
+# The well tap is butted against the source and tied by the silicide; there is no separate body contact.
 
-physics mobility=IALM qf=3e11 fermi=on
+physics mobility=Lombardi qf=3e11
 
 CONTACT Type=OhmicContact ID=drain
-CONTACT Type=GateContact  ID=gate WorkFunction=5.29
+CONTACT Type=GateContact  ID=gate WorkFunction=5.25
 CONTACT Type=OhmicContact ID=source
+
+# Atlas User's Manual, Appendix B. region_1 is the oxynitride gate dielectric (Athena Table B-19: 7.5), region_0 the silicon.
+PMI Region=region_1 Type=Basic real<PERMITTI>=7.5
+PMI Region=region_0 Type=Basic real<PERMITTI>=11.8
+PMI Region=region_0 Type=Band real<EG300>=1.08 real<NC300>=2.8e19 real<NV300>=1.04e19 real<V0.BGN>=0 real<AUGN>=0 real<AUGP>=0
+
+# Atlas' CVT mobility: the electric field at each point (Genius' default: an average field at the interface). MUP2.LSM is
+# MUMAXP.CVT - MU0P.CVT, which Atlas has in the hole formula (Atlas User's Manual, Eq. 3-215).
+MODEL Region=region_0 Fermi=false ESurface=false
+PMI Region=region_0 Type=Mobility Model=Lombardi real<MUP2.LSM>=425.6 real<EXP1.LSM>=0.71
 
 test transfer vds=-0.1 vds.high=-1.2 vgs.stop=-1.2 criterion=1e-7 vgs.step=0.025 ramp=0.1
 test output vgs=-0.3,-0.6,-0.9,-1.2 vds.stop=-1.2 vds.step=0.05 ramp=0.1

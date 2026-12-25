@@ -1,21 +1,36 @@
 # RIT 100 nm Advanced CMOS
 
-Single mask-driven process deck for the 100 nm effective-channel-length NMOS and PMOS of RIT's Athena/Atlas simulation study: C. K. Amareshbabu, *Modeling, Simulation and Fabrication of 100 nm ($L_{\text{eff}}$) High Performance CMOS Devices* (RIT MS Thesis, 2014; `process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf`) and the companion slide deck (`RIT_100nm_AdvCmosProcessSimulation.pdf`).
+One mask-driven process deck for the NMOS and PMOS of C. K. Amareshbabu, *Modeling, Simulation and Fabrication of 100 nm ($L_{\text{eff}}$) High Performance CMOS Devices* (RIT MS thesis, 2014; `process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf`).
 
-- **Technology:** 430 Å pad oxide, retrograde wells (P-well B 7e13 / 1e14, N-well P 2e13 / 7e13), 3 nm deposited oxynitride (`OxNi`, $\epsilon_r = 6.5$ in Genius) gate dielectric + 900 °C N₂ anneal, 250 nm poly gate (125 nm drawn mask length), 250 Å deposited re-oxidation oxide + 15 min 1000 °C N₂ anneal, 4-quadrant symmetric (`mult.rot=4`) As/BF₂ extensions, 250 nm nitride spacers, P/BF₂ source/drain, 1050 °C spike anneal, titanium salicide, 300 nm TEOS, and 300 nm aluminum.
-- **Devices in `layout/devices.json`:** `nmos`, `pmos` (125 nm drawn poly) and the long-channel `nmos_l1`, `pmos_l1` (1 µm). The defaults are `nmos` and `pmos`.
-- **Reference data (`reference/rit_advcmos100.json`):** RIT's Athena net-doping cuts (well drive-in, retrograde well) and Atlas electrical metrics. All reference data are RIT TCAD simulations (fabricated wafers suffered excessive gate leakage through the 3 nm dielectric).
+**This example reproduces a simulation, not a measured wafer.** The thesis simulated the process with Athena and the transistors with Atlas; its fabricated wafers leaked too much through the gate to give transistor data. SUPREM-IV and Genius are therefore set to the models and default parameters of Athena and Atlas. These are not the calibrated settings of the other examples, so do not use this deck to predict a real wafer.
 
-## Results against RIT's Atlas simulation
+- **Technology:** 430 Å pad oxide, retrograde wells (p-well B 7e13 / 1e14, n-well P 2e13 / 7e13), 3 nm deposited oxynitride gate dielectric, 250 nm poly gate (125 nm drawn), 250 Å deposited re-oxidation oxide with 15 min at 1000 °C, As/BF₂ extensions, 250 nm nitride spacers, P/BF₂ source/drain, 1050 °C spike anneal, titanium salicide, 300 nm TEOS and 300 nm aluminum.
+- **Devices in `layout/devices.json`:** `nmos`, `pmos` (125 nm drawn poly, the defaults) and the long-channel `nmos_l1`, `pmos_l1` (1 µm).
+- **Reference data (`reference/rit_advcmos100.json`):** the items named `thesis_…` are the ones used here, at 1.2 V. The others come from RIT's slides of the same process (`RIT_100nm_AdvCmosProcessSimulation.pdf`: 1.5 V, other well doses, other thresholds) and are kept for information.
 
-The extensions and the source/drain have transient enhanced diffusion with the values fitted on UCB CMOS161; nothing was adjusted for this process.
+## Results against the thesis
 
-- **NMOS current matches:** 316 µA/µm at 1.2 V on gate and drain, where the slides give 324 (the thesis: 300). The channel is 88 nm long under the 125 nm gate (thesis: 90 nm).
-- **PMOS current is too low:** 45 µA/µm, where the slides give 55 and the thesis 63. The slides use a 2.5 times higher n-well dose than the thesis deck followed here.
-- **Thresholds are too small:** 0.520 against 0.567 V (NMOS), −0.569 against −0.67 V (PMOS); the thesis quotes 0.479 and −0.58 V.
-- **Junctions are too deep:** 182 and 115 nm after the anneal, against 100 and 80 nm.
-- Subthreshold swing is 81 / 82 mV/dec against 103 / 96, DIBL 5 / 2 mV/V against 10 / 12.
-- On lateral grids 6 % finer and coarser the thresholds stay within 2 mV and the currents within 1 % (NMOS) and 3 % (PMOS).
+Everything here is a comparison of two simulations: SUPREM-IV and Genius against Athena and Atlas, with the same process and the same model parameters. Nothing was adjusted to the thresholds or currents.
+
+| At 1.2 V | NMOS, thesis | NMOS, here | PMOS, thesis | PMOS, here |
+|---|---|---|---|---|
+| Threshold (V) | 0.492 (text: 0.479) | 0.472 | −0.586 (text: −0.58) | −0.597 |
+| Current at 0.1 V on the drain (µA/µm) | 77 | 64 | 17.5 | 21.3 |
+| Drive current (µA/µm) | 299 | 248 | 62 | 70 |
+| Subthreshold swing (mV/dec) | 80 | 78 | 80 | 80 |
+| DIBL (mV/V) | 2.9 | 3.6 | 4.1 | 3.8 |
+| Extension junction (nm) | 40 | 40 | 50 | 55 |
+| Source/drain junction (nm) | 102 | 78 | 85 | 89 |
+
+The thesis values are read from its curves. Its Table 2 gives swings of 108 and 96 mV/dec, which its own curves do not show.
+
+- **NMOS: the threshold agrees, the drive current is 17 % low.** Two differences in the doping explain it: the channel boron lies too shallow, and the extensions end 4 nm further from the middle of the gate. With the thesis' doping in this transistor the drive current is 310 µA/µm, 4 % above the thesis, but the threshold is then 0.432 V, 60 mV too low; the cause of that is not known.
+- **PMOS: the threshold agrees, the drive current is 13 % high.** The cause is not known.
+- **NMOS source/drain: too shallow,** 78 nm against 102 nm, cause not known. It does not matter for the current.
+- **Channelling:** the thesis uses Athena's Monte Carlo implants in crystalline silicon. This deck uses implant tables with `dechannel=false`, so the oxide above the silicon takes no ions out of the channels. SUPREM-IV's default estimate takes out too many: it puts the 45 keV boron shallower than TRIM does for silicon without any channels. With the default the NMOS has 0.513 V and 216 µA/µm, and the PMOS −0.613 V and 63 µA/µm. So the switch brings the NMOS closer to the thesis and the PMOS current further away. It was chosen after looking at the thesis' profiles, so the better NMOS is not a blind prediction.
+- **Mobility:** Atlas takes the electric field at each point, Genius an average field at the gate oxide. With Atlas' choice (`ESurface=false` on the `MODEL` card) the NMOS gives 282 µA/µm and the PMOS 76. The deck keeps the default of Genius.
+
+The report shows all 17 line profiles of the thesis next to ours, and a section *What we learned* with the tests behind these statements.
 
 ## How to run in Open TCAD Wafer Fab
 
@@ -25,13 +40,18 @@ The extensions and the source/drain have transient enhanced diffusion with the v
 
 ## Model notes
 
-- **Gate dielectric (`OxNi`):** SUPREM-IV deposits 30 Å of `oxynitride` (`OxNi`, `mat_id = 5`); the Genius exporter automatically assigns relative permittivity $\epsilon_r = 6.5$ to `OxNi` regions while keeping SiO₂ films at $\epsilon_r = 3.9$.
-- **Symmetric self-aligned implants:** Extensions and source/drain use `dualpearson angle=7 rotation=30 mult.rot=4` so the 250 nm poly gate does not shadow the source side, matching Athena's mirrored half-cell.
-- **Electrical setup:** Genius `IALM` mobility, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$ (classical DDML1, $V_{DD} = 1.2\text{ V}$), matching the thesis Atlas setup.
+- **Process, Athena's models:** `method full.cpl` with Athena's default coefficients (Athena User's Manual, Appendix B). SUPREM-IV's activation kinetics, polysilicon activation limits and interstitial traps are switched off, because Athena does not use them by default. There is no implant damage on the wells' retrograde implants, the extensions and the source/drain, as in the thesis appendix, so there is no transient enhanced diffusion.
+- **Implants:** dual-Pearson tables with `dechannel=false` on every implant (see *Channelling* above and `suprem4/doc/dual_pearson.md`). Athena treats silicon as crystalline in every implant unless told otherwise.
+- **One number is read from the thesis results:** the boron solubility at 700 °C (1.4e19 cm⁻³), from the flat tops of its p⁺ profiles. The manual's table starts at 800 °C.
+- **Implant beam:** the thesis simulates half a transistor with one tilted beam and mirrors it, so on both sides the beam points at the gate. The layout has the select windows cut at the gate centre (`NSEL_S`, `NSEL_D`, `PSEL_S`, `PSEL_D`), and the deck implants each half from its own side. These are a simulation aid, not masks of the process.
+- **Re-oxidation anneal:** the thesis' PMOS deck ramps from and to 800 °C, its NMOS deck does not. The re-oxidation step has two splits, `no_ramps` and `ramps`, and the saved design (`process.fab.json`) prunes the other one, so each device runs its own thesis version. To try the other combination, put the pruned wafers back in the **DOE** panel.
+- **Device, Atlas' models** (`models cvt srh`): Lombardi CVT mobility, Boltzmann statistics, SRH only, no band-gap narrowing, $Q_f = 3\times 10^{11}\text{ cm}^{-2}$, gates at 4.17 and 5.25 eV, and Atlas' silicon (1.08 eV, permittivity 11.8) and oxynitride (permittivity 7.5). The `PMI` cards in `genius/*.inp` set these; they replace the exporter's 6.5 for oxynitride.
 
 ## Files
 
 - `process.in` — the mask deck with `#|` report annotations.
+- `process.fab.json` — the saved design: devices and the re-oxidation split of each.
 - `genius/nmos.inp`, `genius/pmos.inp` — Genius input.
 - `layout/rit_advcmos100.gds`, `layout/devices.json`, `layout/make_layout.py` — layout and device cuts.
+- `reference/boron_implant_study.png`, `.csv` — the boron implant calculated five ways, against the thesis (figure and numbers of the report).
 - `reference/rit_advcmos100.json`, `reference/digitize_raster.json` — reference data and the digitizer spec that extracts it.

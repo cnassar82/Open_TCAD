@@ -565,7 +565,8 @@ class Process3D:
         do_implant_3d(self.mesh, ion, float(params["dose"]), float(params["energy"]),
                       tilt=float(params.get("angle", 0.0)),
                       rotation=float(params.get("rotation", 0.0)), model=model,
-                      mult_rot=int(float(params.get("mult.rot", 1))), log=self.log)
+                      mult_rot=int(float(params.get("mult.rot", 1))), log=self.log,
+                      dechannel=str(params.get("dechannel", "true")).lower() not in ("false", "f"))
 
     OXIDIZING = ("dryo2", "weto2", "steam", "o2", "h2o")
 

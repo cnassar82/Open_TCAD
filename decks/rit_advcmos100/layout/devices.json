@@ -5,7 +5,11 @@
     "PWELL": "2/0",
     "POLY": "4/0",
     "NSELECT": "7/0",
+    "NSEL_S": "7/1",
+    "NSEL_D": "7/2",
     "PSELECT": "8/0",
+    "PSEL_S": "8/1",
+    "PSEL_D": "8/2",
     "CONTACT": "9/0",
     "METAL1": "10/0"
   },

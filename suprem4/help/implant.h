@@ -75,6 +75,8 @@ PARAMETERS
         Float parameter `ch.kurtosis`.
     ratio              float    [NEW]
         Fraction of the dose in component 1
+    dechannel          boolean  (default=true) [NEW]
+        dualpearson: layers above the silicon reduce channeling
     range              float   
         Projected range in microns
     std.dev            float   

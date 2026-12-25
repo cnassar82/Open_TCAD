@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "devices": [
+    "nmos",
+    "pmos"
+  ],
+  "factors": {},
+  "cells": {
+    "reox": [
+      "no_ramps",
+      "ramps"
+    ]
+  },
+  "prune": [
+    {
+      "device": "nmos",
+      "cell:reox": "ramps"
+    },
+    {
+      "device": "nmos_l1",
+      "cell:reox": "ramps"
+    },
+    {
+      "device": "pmos",
+      "cell:reox": "no_ramps"
+    },
+    {
+      "device": "pmos_l1",
+      "cell:reox": "no_ramps"
+    }
+  ],
+  "workers": 2,
+  "electrical": true
+}

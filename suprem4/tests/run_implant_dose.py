@@ -10,6 +10,8 @@ seven times too much BF2 below a 20 nm oxide.
   those of a fine kept grid, and add up to the implanted dose;
 * on the fine grid the junction is where the analytic profile puts it;
 * elements taller than two straggles give a warning, fine ones do not, nor does the suggested regrid;
+* dechannel=false keeps the channeled ions of a dual Pearson implant behind a screen oxide: same dose, a deeper
+  tail; it changes nothing in bare silicon;
 * one.dim: the same, also with a tilted beam (it lost 1 - cos of the tilt) and through an oxide
   (a 1D deposit crashed in the 2D geometry core).
 """
@@ -85,9 +87,13 @@ CASES = {   # name: (implant, films, share of the dose that must be found, toler
     'mask': ('boron dose=1e14 energy=30 pearson', MASK, 0.5, .005),
     'gate_7': ('arsenic dose=1e14 energy=30 pearson angle=7', GATE, None, .01),
 }
+DUAL = 'boron dose=1e14 energy=45 dualpearson angle=7 rotation=45'
 GRIDS = {'fine': dict(dx=0.0125, keep='method keep.grid\n'), 'wide': dict(dx=0.25), 'mid': dict(dx=0.05)}
 jobs = {(c, g): deck(CASES[c][0], films=CASES[c][1], **k) for c in CASES for g, k in GRIDS.items()}
 jobs['bare_as40', 'regrid'] = deck(CASES['bare_as40'][0], 0.25, regrid='regrid\n')
+for name, films in (('bare', ''), ('oxide', 'deposit oxide thick=0.043 divis=8\n')):
+    for g, extra in (('on', ''), ('off', ' dechannel=false')):
+        jobs[f'dechannel_{name}', g] = deck(DUAL + extra, films=films, **GRIDS['fine'])
 with ThreadPoolExecutor(a.jobs) as pool:
     done = dict(zip(jobs, pool.map(lambda k: run('_'.join(k), jobs[k]), jobs)))
 
@@ -137,6 +143,14 @@ want = 50 + 15 * sqrt(2 * log(peak / 1e17))
 got = depth(d, 'arsenic', 1e17)
 assert abs(got - want) < 1.0, (got, want)
 print(f'PASS profile: 1e17 at {got:.1f} nm, analytic {want:.1f} nm')
+
+tail = {(n, g): depth(done[f'dechannel_{n}', g], 'boron', 1e17) for n in ('bare', 'oxide') for g in ('on', 'off')}
+for n in ('bare', 'oxide'):
+    si = [doses(done[f'dechannel_{n}', g], 'boron', 1e14)[0] for g in ('on', 'off')]
+    assert abs(si[0] - si[1]) < 0.01, (n, si)
+assert abs(tail['bare', 'on'] - tail['bare', 'off']) < 0.1 and tail['oxide', 'off'] > tail['oxide', 'on'] + 30, tail
+print('PASS dechannel=false: 1e17 behind 43 nm of oxide at {:.0f} nm instead of {:.0f} nm'.format(
+    tail['oxide', 'off'], tail['oxide', 'on']))
 
 
 def one_dim(implant, spacing, oxide=''):

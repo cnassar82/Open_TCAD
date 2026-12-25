@@ -3,6 +3,10 @@
   "rit100": {
    "citation": "L. Fuller, C. Amareshbabu, S. Parikh, Modeling and simulation of 100 nm PMOS and NMOS devices on ATHENA and ATLAS, RIT Microelectronic Engineering, March 2014",
    "file": "process_flows/RIT/100nm-cmos/RIT_100nm_AdvCmosProcessSimulation.pdf"
+  },
+  "thesis": {
+   "citation": "C. K. Amareshbabu, Modeling, Simulation and Fabrication of 100 nm (Leff) High Performance CMOS Transistors, MS thesis, Rochester Institute of Technology, August 2014",
+   "file": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf"
   }
  },
  "figures": [
@@ -687,6 +691,1539 @@
       "VG_V": -1.5
      },
      "step": 0.05
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 69,
+   "image": 0,
+   "x_cal": [
+    [
+     633,
+     0
+    ],
+    [
+     879.7,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     2,
+     19
+    ],
+    [
+     493,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     634,
+     540
+    ],
+    [
+     905,
+     12,
+     1043,
+     50
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nwell_implant_net",
+     "label": "PMOS n-well as implanted, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 30",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0.075,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 70,
+   "image": 0,
+   "x_cal": [
+    [
+     631,
+     0
+    ],
+    [
+     867.3,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     4,
+     20
+    ],
+    [
+     495,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     632,
+     540
+    ],
+    [
+     903,
+     14,
+     1043,
+     52
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pwell_implant_net",
+     "label": "NMOS p-well as implanted, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 31",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0.075,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 71,
+   "image": 0,
+   "x_cal": [
+    [
+     643,
+     0
+    ],
+    [
+     885.9,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     4,
+     20
+    ],
+    [
+     495,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     644,
+     540
+    ],
+    [
+     915,
+     14,
+     1055,
+     52
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pwell_drive_net",
+     "label": "NMOS p-well after the drive-in, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 32",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0.01,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 72,
+   "image": 0,
+   "x_cal": [
+    [
+     633.5,
+     0
+    ],
+    [
+     870.4,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     9,
+     19
+    ],
+    [
+     500,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     634,
+     540
+    ],
+    [
+     906,
+     19,
+     1046,
+     57
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nwell_drive_net",
+     "label": "PMOS n-well after the drive-in, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 33",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0.01,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 73,
+   "image": 0,
+   "x_cal": [
+    [
+     633,
+     0
+    ],
+    [
+     869.3,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     1,
+     20
+    ],
+    [
+     492,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     634,
+     540
+    ],
+    [
+     905,
+     11,
+     1045,
+     50
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nretro_implant_net",
+     "label": "PMOS retrograde phosphorus as implanted, |net doping| with the n-well (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 34",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0.01,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 74,
+   "image": 0,
+   "x_cal": [
+    [
+     638,
+     0
+    ],
+    [
+     882.6,
+     1.0
+    ]
+   ],
+   "y_cal": [
+    [
+     5,
+     20
+    ],
+    [
+     496,
+     11
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     639,
+     540
+    ],
+    [
+     909,
+     15,
+     1049,
+     53
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pretro_implant_net",
+     "label": "NMOS retrograde boron as implanted, |net doping| with the p-well (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 35",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0.01,
+      1.6
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 80,
+   "image": 0,
+   "x_cal": [
+    [
+     720,
+     0.1
+    ],
+    [
+     1068,
+     0.5
+    ]
+   ],
+   "y_cal": [
+    [
+     9.5,
+     19
+    ],
+    [
+     495,
+     16
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     914,
+     12,
+     1057,
+     55
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_channel_net",
+     "label": "NMOS retrograde p-well after the poly re-oxidation, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 39",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0,
+      0.495
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 80,
+   "image": 1,
+   "x_cal": [
+    [
+     718,
+     0.1
+    ],
+    [
+     980,
+     0.4
+    ]
+   ],
+   "y_cal": [
+    [
+     4,
+     19
+    ],
+    [
+     495,
+     17
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     909,
+     12,
+     1052,
+     55
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_channel_net",
+     "label": "PMOS retrograde n-well after the poly re-oxidation, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 40",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "x_range": [
+      0,
+      0.495
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 90,
+   "image": 0,
+   "x_cal": [
+    [
+     476,
+     0
+    ],
+    [
+     796.5,
+     0.5
+    ]
+   ],
+   "y_cal": [
+    [
+     89.5,
+     20
+    ],
+    [
+     524.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     400,
+     0,
+     476,
+     594
+    ],
+    [
+     500,
+     100,
+     509,
+     534
+    ],
+    [
+     798,
+     0,
+     1238,
+     594
+    ],
+    [
+     683,
+     13,
+     789,
+     58
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_ext_net",
+     "label": "NMOS extension after the spike anneal, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 48, S/D EXT",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.005,
+     "x_range": [
+      0.002,
+      0.495
+     ],
+     "max_gap": 0.004
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 90,
+   "image": 0,
+   "x_cal": [
+    [
+     910,
+     0
+    ],
+    [
+     1230.5,
+     0.5
+    ]
+   ],
+   "y_cal": [
+    [
+     76.5,
+     21
+    ],
+    [
+     527.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     910,
+     594
+    ],
+    [
+     974,
+     230,
+     985,
+     534
+    ],
+    [
+     1115,
+     13,
+     1224,
+     58
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_sd_net",
+     "label": "NMOS source/drain after the spike anneal, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 48, S/D",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.005,
+     "x_range": [
+      0.002,
+      0.495
+     ],
+     "max_gap": 0.004
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 90,
+   "image": 1,
+   "x_cal": [
+    [
+     911,
+     0
+    ],
+    [
+     1232.5,
+     2
+    ]
+   ],
+   "y_cal": [
+    [
+     87.5,
+     20
+    ],
+    [
+     526.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     911,
+     582
+    ],
+    [
+     1080,
+     8,
+     1228,
+     72
+    ]
+   ],
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_surface_arsenic",
+     "label": "NMOS active arsenic along the surface (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 49, Arsenic and Phos",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01
+    },
+    {
+     "id": "thesis_nmos_surface_phosphorus",
+     "label": "NMOS active phosphorus along the surface (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 49, Arsenic and Phos",
+     "color": [
+      50,
+      255,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 90,
+   "image": 1,
+   "x_cal": [
+    [
+     476.5,
+     0
+    ],
+    [
+     798.5,
+     2
+    ]
+   ],
+   "y_cal": [
+    [
+     85.5,
+     20
+    ],
+    [
+     523.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     478,
+     582
+    ],
+    [
+     798,
+     0,
+     1243,
+     582
+    ],
+    [
+     683,
+     8,
+     790,
+     56
+    ]
+   ],
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_surface_net",
+     "label": "NMOS |net doping| along the surface (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 49, Net Doping",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 91,
+   "image": 1,
+   "x_cal": [
+    [
+     476,
+     0
+    ],
+    [
+     806.5,
+     0.5
+    ]
+   ],
+   "y_cal": [
+    [
+     1.5,
+     20
+    ],
+    [
+     526.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     476,
+     586
+    ],
+    [
+     504,
+     75,
+     511,
+     532
+    ],
+    [
+     798,
+     0,
+     1240,
+     586
+    ],
+    [
+     683,
+     13,
+     789,
+     58
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_ext_net",
+     "label": "PMOS extension after the spike anneal, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 51, S/D EXT",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.005,
+     "x_range": [
+      0.002,
+      0.48
+     ],
+     "max_gap": 0.004
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 91,
+   "image": 1,
+   "x_cal": [
+    [
+     910,
+     0
+    ],
+    [
+     1230.5,
+     0.5
+    ]
+   ],
+   "y_cal": [
+    [
+     1.5,
+     21
+    ],
+    [
+     527.5,
+     15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     910,
+     586
+    ],
+    [
+     958,
+     180,
+     967,
+     532
+    ],
+    [
+     1111,
+     8,
+     1224,
+     58
+    ]
+   ],
+   "units": {
+    "x": "um (depth below Si surface)",
+    "y": "cm-3 (|net doping|)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_sd_net",
+     "label": "PMOS source/drain after the spike anneal, |net doping| (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 51, S/D",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.005,
+     "x_range": [
+      0.002,
+      0.495
+     ],
+     "max_gap": 0.004
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 92,
+   "image": 0,
+   "x_cal": [
+    [
+     911,
+     0
+    ],
+    [
+     1232.5,
+     2
+    ]
+   ],
+   "y_cal": [
+    [
+     75.5,
+     21
+    ],
+    [
+     455.5,
+     16
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     911,
+     583
+    ],
+    [
+     1130,
+     5,
+     1226,
+     55
+    ]
+   ],
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_surface_boron",
+     "label": "PMOS chemical boron along the surface (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 52, Boron",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 92,
+   "image": 0,
+   "x_cal": [
+    [
+     477,
+     0
+    ],
+    [
+     798.5,
+     2
+    ]
+   ],
+   "y_cal": [
+    [
+     0,
+     20
+    ],
+    [
+     423.5,
+     16
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     0,
+     0,
+     477,
+     583
+    ],
+    [
+     798,
+     0,
+     1241,
+     583
+    ],
+    [
+     680,
+     5,
+     792,
+     55
+    ]
+   ],
+   "units": {
+    "x": "um (along the surface, gate centre at 1.0)",
+    "y": "cm-3"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_surface_net",
+     "label": "PMOS |net doping| along the surface (Athena, thesis)",
+     "kind": "profile",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 52, Net doping",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.01,
+     "y_drop": [
+      0,
+      17.9
+     ]
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 102,
+   "image": 0,
+   "x_cal": [
+    [
+     254.5,
+     0
+    ],
+    [
+     974,
+     1.2
+    ]
+   ],
+   "y_cal": [
+    [
+     477,
+     0
+    ],
+    [
+     70,
+     8e-05
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     770,
+     40,
+     1030,
+     62
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_idvg_vd0.1",
+     "label": "NMOS ID-VG (Atlas, thesis; VT = 0.4794 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 60",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.025,
+     "conditions": {
+      "VD_V": 0.1
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 103,
+   "image": 0,
+   "x_cal": [
+    [
+     254.5,
+     -1.2
+    ],
+    [
+     974,
+     0
+    ]
+   ],
+   "y_cal": [
+    [
+     77,
+     0
+    ],
+    [
+     494,
+     -1.8e-05
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     828,
+     45,
+     920,
+     76
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_idvg_vd0.1",
+     "label": "PMOS ID-VG (Atlas, thesis; VT = -0.58 V)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 61",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.025,
+     "conditions": {
+      "VD_V": -0.1
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 104,
+   "image": 0,
+   "x_cal": [
+    [
+     254.5,
+     0
+    ],
+    [
+     974,
+     1.2
+    ]
+   ],
+   "y_cal": [
+    [
+     30,
+     -2
+    ],
+    [
+     521,
+     -13
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     820,
+     40,
+     1050,
+     82
+    ],
+    [
+     210,
+     240,
+     410,
+     310
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_idvg_log_vd0.1",
+     "label": "NMOS ID-VG, VD = 0.1 V, log scale (Atlas, thesis)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 62 (red)",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.025,
+     "conditions": {
+      "VD_V": 0.1
+     }
+    },
+    {
+     "id": "thesis_nmos_idvg_log_vd1.2",
+     "label": "NMOS ID-VG, VD = 1.2 V, log scale (Atlas, thesis)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 62 (green)",
+     "color": [
+      50,
+      255,
+      0
+     ],
+     "tol": 70,
+     "step": 0.025,
+     "conditions": {
+      "VD_V": 1.2
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 105,
+   "image": 0,
+   "x_cal": [
+    [
+     253.5,
+     -1.2
+    ],
+    [
+     973,
+     0
+    ]
+   ],
+   "y_cal": [
+    [
+     28,
+     -3
+    ],
+    [
+     519,
+     -15
+    ]
+   ],
+   "y_scale": "log10-axis",
+   "exclude": [
+    [
+     820,
+     36,
+     1027,
+     78
+    ],
+    [
+     210,
+     244,
+     408,
+     304
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_idvg_log_vd0.1",
+     "label": "PMOS ID-VG, VD = -0.1 V, log scale (Atlas, thesis)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 63 (red)",
+     "color": [
+      255,
+      0,
+      0
+     ],
+     "tol": 70,
+     "step": 0.025,
+     "conditions": {
+      "VD_V": -0.1
+     }
+    },
+    {
+     "id": "thesis_pmos_idvg_log_vd1.2",
+     "label": "PMOS ID-VG, VD = -1.2 V, log scale (Atlas, thesis)",
+     "kind": "idvg",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 63 (green)",
+     "color": [
+      50,
+      255,
+      0
+     ],
+     "tol": 70,
+     "step": 0.025,
+     "conditions": {
+      "VD_V": -1.2
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 106,
+   "image": 0,
+   "x_cal": [
+    [
+     253.5,
+     0
+    ],
+    [
+     973,
+     1.2
+    ]
+   ],
+   "y_cal": [
+    [
+     502,
+     0
+    ],
+    [
+     94,
+     0.0003
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     233,
+     250,
+     306,
+     348
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "thesis_nmos_idvd_vg0.6",
+     "label": "NMOS ID-VD, VG = 0.6 V (Atlas, thesis)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 64",
+     "color": [
+      0,
+      0,
+      255
+     ],
+     "tol": 70,
+     "step": 0.05,
+     "conditions": {
+      "VG_V": 0.6
+     }
+    },
+    {
+     "id": "thesis_nmos_idvd_vg0.9",
+     "label": "NMOS ID-VD, VG = 0.9 V (Atlas, thesis)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 64",
+     "color": [
+      0,
+      255,
+      255
+     ],
+     "tol": 70,
+     "step": 0.05,
+     "conditions": {
+      "VG_V": 0.9
+     }
+    },
+    {
+     "id": "thesis_nmos_idvd_vg1.2",
+     "label": "NMOS ID-VD, VG = 1.2 V (Atlas, thesis)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 64",
+     "color": [
+      255,
+      165,
+      0
+     ],
+     "tol": 70,
+     "step": 0.05,
+     "conditions": {
+      "VG_V": 1.2
+     }
+    }
+   ]
+  },
+  {
+   "pdf": "process_flows/RIT/100nm-cmos/Modeling Simulation and Fabrication of 100 nm (Leff) High Perfor.pdf",
+   "source": "thesis",
+   "page": 107,
+   "image": 0,
+   "x_cal": [
+    [
+     184.5,
+     -1.2
+    ],
+    [
+     904,
+     0
+    ]
+   ],
+   "y_cal": [
+    [
+     56,
+     0
+    ],
+    [
+     545,
+     -0.00033
+    ]
+   ],
+   "y_scale": "linear",
+   "exclude": [
+    [
+     130,
+     320,
+     340,
+     440
+    ],
+    [
+     766,
+     84,
+     960,
+     124
+    ]
+   ],
+   "units": {
+    "x": "V",
+    "y": "A/um (Atlas, per um of width)"
+   },
+   "curves": [
+    {
+     "id": "thesis_pmos_idvd_vg0.9",
+     "label": "PMOS ID-VD, VG = -0.9 V (Atlas, thesis)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 65",
+     "color": [
+      0,
+      0,
+      255
+     ],
+     "tol": 70,
+     "step": 0.05,
+     "conditions": {
+      "VG_V": -0.9
+     }
+    },
+    {
+     "id": "thesis_pmos_idvd_vg1.2",
+     "label": "PMOS ID-VD, VG = -1.2 V (Atlas, thesis)",
+     "kind": "idvd",
+     "provenance": "rit_simulation",
+     "figure": "Fig. 65",
+     "color": [
+      0,
+      255,
+      255
+     ],
+     "tol": 70,
+     "step": 0.05,
+     "conditions": {
+      "VG_V": -1.2
+     }
     }
    ]
   }

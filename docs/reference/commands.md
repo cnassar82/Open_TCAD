@@ -1,7 +1,7 @@
 # SUPREM-IV Command Reference
 
 Auto-generated from `suprem4/src/data/suprem.key` by `docs/tools/gen_command_ref.py`.
-Covers **47 commands** (2 new commands and 227 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
+Covers **47 commands** (2 new commands and 228 new parameters tagged `NEW` relative to upstream SUPREM-IV.GS).
 
 > **Tip:** In Open TCAD Wafer Fab, most common commands can be inserted and edited through the process wizards. This reference documents the underlying card syntax for users editing decks directly.
 
@@ -743,6 +743,7 @@ Perform analytical (Gaussian, Pearson, dual-Pearson, tilted) ion implantation.
 | `ch.gamma` `NEW` | `float` | — | Float parameter `ch.gamma`. |
 | `ch.kurtosis` `NEW` | `float` | — | Float parameter `ch.kurtosis`. |
 | `ratio` `NEW` | `float` | — | Fraction of the dose in component 1 |
+| `dechannel` `NEW` | `boolean` | `true` | dualpearson: layers above the silicon reduce channeling |
 | `range` | `float` | — | Projected range in microns |
 | `std.dev` | `float` | — | Standard Deviation |
 | `gamma` | `float` | — | Float parameter `gamma`. |

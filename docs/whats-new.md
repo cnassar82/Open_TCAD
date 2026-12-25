@@ -1,5 +1,11 @@
 # What's New
 
+## Open TCAD v0.46 (in development)
+
+- **RIT 100 nm CMOS now reproduces RIT's own simulation** with the models and default parameters of Athena and Atlas, and compares with the thesis instead of the slides. The PMOS matches: 63 µA/µm at 1.2 V against 62, threshold −0.613 V against −0.586 V. The NMOS gives 216 µA/µm against 299; more than half of the difference comes from the coarse surface mesh of the thesis' NMOS deck.
+- **Correction to v0.45:** the 316 µA/µm of this example's NMOS did not mean a match. The transient enhanced diffusion of its extensions used a damage factor fitted at much smaller doses, which made the channel too short.
+- **Wafer Fab:** pruned wafers stay valid when you switch one of their devices or variants off in the DOE panel, and apply again when you switch it back on.
+
 ## Open TCAD v0.45
 
 ### Results that change

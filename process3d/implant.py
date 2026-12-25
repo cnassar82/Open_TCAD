@@ -441,8 +441,9 @@ def _blur_matrix(edges, sigma):
 
 
 def implant(mesh: ColumnMesh, ion: str, dose: float, energy: float, *, tilt=0.0,
-            rotation=0.0, model="pearson", mult_rot=1, log=print, dy=None):
-    """Add an implant to mesh.fields[species] (cm^-3). Returns the retained dose."""
+            rotation=0.0, model="pearson", mult_rot=1, log=print, dy=None, dechannel=True):
+    """Add an implant to mesh.fields[species] (cm^-3). Returns the retained dose. dechannel=False:
+    the layers above the silicon take no ions out of the channels (dualpearson)."""
     ion = ion.lower()
     species = SPECIES.get(ion, ion)
     field = mesh.add_field(species)
@@ -450,11 +451,11 @@ def implant(mesh: ColumnMesh, ion: str, dose: float, energy: float, *, tilt=0.0,
     retained = 0.0
     for rot in rots:
         retained += _implant_once(mesh, ion, field, dose / len(rots), energy, tilt, rot, model, log, dy,
-                                  total_dose=dose)
+                                  total_dose=dose, dechannel=dechannel)
     return retained
 
 
-def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, total_dose=None):
+def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, total_dose=None, dechannel=True):
     stack = mesh.stack
     nx, nz = stack.shape
     materials = sorted({like(l.material) for l in stack.layers if l.material != GAP})
@@ -571,7 +572,7 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, tot
                 prof = cache.get(key)
                 if prof is None:
                     prof = cache[key] = _chain(runs, yb, P, mat_names, lev, dose, ion, energy,
-                                               tilt, ci, ratio)
+                                               tilt, ci, ratio, dechannel)
                 for m, (j0, j1, v) in prof.items():
                     comp[m, ix, iz, j0:j1] += v
         # lateral straggle: separable blur per material channel in the sheared plane, with
@@ -687,7 +688,7 @@ def _implant_once(mesh, ion, field, dose, energy, tilt, rot, model, log, dy, tot
     return kept
 
 
-def _chain(runs, yb, P, mat_names, lev, dose, ion, energy, tilt, comp, ratio):
+def _chain(runs, yb, P, mat_names, lev, dose, ion, energy, tilt, comp, ratio, dechannel=True):
     """The SUPREM equivalent-depth chain along one ray with exact layer boundaries yb
     (absolute y, len(runs) + 1). Returns {material index: (j0, j1, cm^-3 level averages)}."""
     dy = lev[1] - lev[0]
@@ -697,7 +698,7 @@ def _chain(runs, yb, P, mat_names, lev, dose, ion, energy, tilt, comp, ratio):
         cos_t = max(math.cos(math.radians(tilt)), 1e-9)
         segs = [(mat_names[m], (yb[i + 1] - yb[i]) / cos_t) for i, m in enumerate(runs)
                 if m != GAS]
-        f = dechannel_survival(ion, energy, tilt, segs)
+        f = dechannel_survival(ion, energy, tilt, segs) if dechannel else 1.0
         w = (f * ratio, f * (1 - ratio), 1.0 - f)[comp]
     col_dose = dose * w
     out = {}
