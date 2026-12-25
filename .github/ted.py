@@ -27,7 +27,14 @@ boron poly /oxide Seg.0=1126 Seg.E=0.91 Trn.0=1.55e-7 Trn.E=0.0
 phosphorus silicon /oxide Seg.0=30 Seg.E=0 Trn.0=1.55e-7 Trn.E=0.0
 phosphorus silicon /gas Trn.0=1.5 Trn.E=1.99
 # boron solubility at 700 C, read from the thesis' Fig. 52 (the manual's table starts at 800 C)
-boron ss.temp=700 ss.conc=1.1e19
+boron ss.temp=700 ss.conc=1.4e19
+# our activation kinetics and polysilicon limits, on in SUPREM's default file, off; no interstitial traps (Athena: only with ENABLE)
+boron silicon act.tau.0=0
+phosphorus silicon act.tau.0=0
+boron poly act.poly=0
+phosphorus poly act.poly=0
+trap silicon enable=false
+trap poly enable=false
 '''
 a=s.index('\nmethod two.dim')+1; b=s.index('mask name=NWELL'); print('--- replaced:\n'+s[a:b]); s=s[:a]+ATH+s[b:]
 for c in ('interst silicon Cstar.0=5.45005e17','interst silicon /gas Ksurf.0=7.5836e-3','interst silicon /oxide Ksurf.0=7.5836e-3','boron silicon cl.ac=5e-9'):
@@ -39,8 +46,9 @@ if v.endswith('45'): s=s.replace(' mult.rot=4','')
 if v[0]=='n':
     k=s.index('deposit oxide thick=0.025'); h,t=s[:k],s[k:]
     i=t.index('diffuse time=20 temp=800'); j=t.index('diffuse time=15'); t=t[:i]+t[j:].replace('diffuse time=15 temp=1000 nitrogen continue','diffuse time=15 temp=1000 nitrogen',1).replace('diffuse time=20 temp=1000 t.final=800 nitrogen continue\n','',1); s=h+t
-if 't' in v[1:]: one("mask name=NWELL","# Athena's interstitial traps are off unless ENABLE is given\ntrap silicon enable=false\ntrap poly enable=false\nmask name=NWELL")
-if 'd' in v[1:]:   # the damage factor in the thesis' example statement (section 3.4.5), not in its appendix
+if v.endswith('g'):   # the vertical grid of the thesis' NMOS deck, 10 nm to 0.1 um
+    one('line y loc=0 spac=0.002 tag=top\nline y loc=0.03 spac=0.004\nline y loc=0.15 spac=0.01\n','line y loc=0 spac=0.01 tag=top\nline y loc=0.1 spac=0.01\nline y loc=0.2 spac=0.02\n')
+if v.endswith('d'):   # the damage factor in the thesis' example statement (section 3.4.5), not in its appendix
     s,k=re.subn(r'^(implant (?:arsenic|bf2|phosphorus) dose=\S+ energy=(?:20|25|28) .*)$',r'\1 plus.n=0.05',s,flags=re.M); assert k==4,k
 p.write_text(s)
 CARDS='''

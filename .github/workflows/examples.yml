@@ -38,26 +38,11 @@ jobs:
           import json, os
           runs = json.load(open("tests/gui/examples.json"))["runs"]
           only = {x.strip() for x in os.environ["ONLY"].split(",") if x.strip()}
-          runs = [{"id": f"ted-{d}-{k}", "example": "rit_advcmos100", "devices": f"{d}mos"} for d in "np" for k in ("t", "d", "td")]
+          runs = [{"id": f"ted-{k}", "example": "rit_advcmos100", "devices": f"{k[0]}mos"} for k in ("n-A", "p-A", "n-Ag")]
           tag = "release-v0.45"
           print("runs=" + json.dumps(runs))
           print("image=ghcr.io/" + os.environ["REPOSITORY"].lower() + ":" + tag)
           EOF
-
-  earlier:
-    name: doping of ${{ matrix.r.id }}
-    runs-on: ubuntu-24.04
-    permissions: {contents: read, actions: read}
-    strategy:
-      fail-fast: false
-      matrix:
-        r: [{run: 51708004199, id: n-ath}, {run: 51708004199, id: p-ath}]
-    steps:
-      - uses: actions/checkout@v7
-      - env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          gh run download ${{ matrix.r.run }} -n example-ted-${{ matrix.r.id }} -D art; mkdir work; tar -C work --zstd -xf art/project.tar.zst
-          python3 -m venv /tmp/pw; /tmp/pw/bin/pip install -q numpy; /tmp/pw/bin/python .github/an.py work
 
   example:
     needs: plan

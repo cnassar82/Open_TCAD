@@ -9,7 +9,7 @@ class F:
         s.s=load_structure(f); s.P=np.asarray(s.s.points)[:,:2]; T=np.asarray(s.s.triangles); G=np.asarray(s.s.triangle_regions); s.t=[]; s.N=s.s.solution_names
         for i,r in s.s.regions.items():
             if r.material=='Si': t=T[G==i]; s.t.append((t,r.material_id))
-        s.y0=min(s.P[t][np.abs(s.P[t][:,0]-C)<.02][:,1].min() for t,_ in s.t if (np.abs(s.P[t][:,0]-C)<.02).any())
+        q=np.concatenate([s.P[np.unique(t)] for t,_ in s.t]); s.y0=q[np.abs(q[:,0]-C)<.02][:,1].min()
     def cut(s,v,sp,ax=0):   # ax 0: depth cut at x=v; 1: lateral cut at y=v
         out={}
         for t,m in s.t:
@@ -26,7 +26,7 @@ def xj(y,n):
     if not len(k): return float('nan')
     i=k[0]; return 1e3*(y[i-1]+(y[i]-y[i-1])*n[i-1]/(n[i-1]-n[i]))
 def row(l,v): print(f'{l:42s}',' '.join(f'{x:8.1e}' for x in v))
-root=Path(sys.argv[1]); get=lambda n:F(sorted(root.rglob(n+'.str'),key=lambda p:p.stat().st_mtime)[-1])
+root=Path(sys.argv[1]); get=lambda n:F(sorted(root.rglob(n+'.str') if any(root.rglob(n+'.str')) else root.rglob('anneal.str'),key=lambda p:p.stat().st_mtime)[-1])
 re=get('reox'); y,n=re.cut(C,net('')); t='n' if n[2]<0 else 'p'; W={'n':'Arsenic','p':'Boron'}[t]
 print(t.upper()+'MOS'); print(f"{'depth um':42s}",' '.join(f'{d:8g}' for d in D)); g=lambda k:np.interp(D,*S(f'thesis_{t}mos_{k}_net').T)
 row('channel after reox: thesis',g('channel')); row('   ours',np.interp(D,y,abs(n)))
