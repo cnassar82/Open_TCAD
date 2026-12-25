@@ -179,7 +179,7 @@ by itself during the flow, and the same three grids gave −0.76 to −0.82 V an
 110 keV (p.54). The old dose leaves twice the boron in the p-well: 1.3e17 cm⁻³, close to the channel
 doping of RIT's 2007 SPICE models (NCH = 1.45e17, p.93 of the test-chip slides), against 6.6e16 cm⁻³ with
 the new one. The measured John Galt NMOS (0.75 V) is from that older process: with the old implant this
-deck's 2 µm NMOS gives 0.80 V (Genius, linear extrapolation), 50 mV above the measurement.</p>
+deck's 2 µm NMOS gives 0.84 V (Genius, linear extrapolation), 0.09 V above the measurement.</p>
 <p>Boron segregation into the oxides removes about 0.5e12 cm⁻² from the top of the NMOS channel over the
 process. Even with segregation switched off the 2014 recipe reached only 0.67 V (tested before the recalibration
 of December 2026), and the point-defect
@@ -291,36 +291,36 @@ against the design target of −0.75 V instead of the measurement.</li>
 <tbody>
 <tr>
   <td>VT, linear extrapolation</td>
-  <td>0.80 V</td>
+  <td>0.84 V</td>
   <td>0.75 V</td>
-  <td>−1.58 V</td>
+  <td>−1.48 V</td>
   <td>−2.0 V</td>
 </tr>
 <tr>
   <td>gm,max per width at 0.1 V drain</td>
-  <td>2.21 mS/mm</td>
+  <td>2.15 mS/mm</td>
   <td>2.17 mS/mm</td>
-  <td>1.08 mS/mm</td>
+  <td>1.14 mS/mm</td>
   <td>0.90 mS/mm</td>
 </tr>
 <tr>
   <td>Drive current, 5 V gate, 4 V drain</td>
-  <td>106 µA/µm</td>
+  <td>103 µA/µm</td>
   <td>111 µA/µm</td>
-  <td>38 µA/µm</td>
+  <td>42 µA/µm</td>
   <td>33 µA/µm</td>
 </tr>
 <tr>
   <td>Subthreshold swing</td>
-  <td>97 mV/dec</td>
+  <td>98 mV/dec</td>
   <td>120 mV/dec</td>
-  <td>85 mV/dec</td>
+  <td>82 mV/dec</td>
   <td>99 mV/dec</td>
 </tr>
 </tbody>
 </table>
 <p>The scattering charge and the series resistance were fitted to this NMOS's linear curve, so its gm and current are
-not independent checks. The PMOS uses the same two values and was not fitted. Its threshold is 0.4 V off; how much oxide or
+not independent checks. The PMOS uses the same two values and was not fitted. Its threshold is 0.5 V off; how much oxide or
 boron the mis-processed wafers really had is not known.</p>
 <p>The SPICE models (p. 93) are design models from RIT's spreadsheet (January 2007, VTH0 set to the ±0.75 V
 targets): their channel doping is the value that design needs, not a measurement.</p>
