@@ -4,7 +4,7 @@ Single mask-driven process deck based on UC Berkeley Baseline Report IV (*0.35 �
 
 - **Technology:** Dual-well LOCOS CMOS calibrated against measured SRP doping profiles, quasi-static gate C–V, sheet resistances, and transistor $I_D$–$V_G$ / $I_D$–$V_D$ / $V_t(L)$ data (Table 8 and Figs. 6–18).
 - **Devices in `layout/devices.json`:** Demonstrates all four simulation dimensions from the same `process.in` — **1D** columns (`nmos_cap` gate capacitor, `nmos_sd`, `pmos_sd`), **2D** transistors (`nmos_l04`/`l1`/`l2`, `pmos_l04`/`l1`/`l2`), plus optional **2.5D** (`nmos_l2_25d` and its helper width cuts `nmos_l2_zy`/`nmos_l2_sd_zy`, off by default) and **3D** (`nmos_l2_3d`, off by default because a full 3D window takes hours).
-- **Calibration:** Recalibrated on 2026-12-23 with oxidation-enhanced and transient enhanced diffusion on (results and open points: `docs/validation.md`, section 7). Uses the calibrated 2026 parameter set with its own OED and boron-segregation values, polysilicon activation limits (`act.poly`), phosphorus interface trapping (`trap.max`), activation kinetics, IALM mobility, and van Dort quantum-mechanical threshold correction.
+- **Calibration:** Recalibrated on 2026-12-25 against UCB's own SPICE card (Appendix F), for both transistor types and including subthreshold. Results, reasons and what is still off: `suprem4/doc/ucb161_key_findings_20261225.md`. The gates print 0.43 µm for a drawn 0.40 µm and the spacers are 232 nm wide. Uses SUPREM-IV's default OED and boron-segregation values (written out in the deck), transient enhanced diffusion, polysilicon activation limits (`act.poly`), phosphorus interface trapping (`trap.max`), activation kinetics, IALM mobility, and van Dort quantum-mechanical threshold correction.
 
 ## How to run
 

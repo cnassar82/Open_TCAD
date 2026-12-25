@@ -2,7 +2,7 @@
 
 This page explains each parameter of the UCB CMOS161 process calibration: what it does physically, the equation SUPREM-IV solves with it, and the range a real wafer allows. The cards are at the top of `decks/ucbcmos161/process.in`.
 
-Most of them are also SUPREM-IV's built-in defaults (`suprem4/data/modelrc`). One set differs since the recalibration of 2026-12-23: the interstitial injection `theta` (built in: `0.35` at `0.5481` eV). That recalibration also turned on transient enhanced diffusion (`plus.n` on the implants) in this deck. The boron segregation `Seg` is the built-in default in `ucbcmos161` and `ucbcmos180` since 2026-12-25; the other example decks still set the values of 2026-12-23 (`41.44` at `0.5127` eV; `rit_advcmos100`: `1126` at `0.91` eV). Those with point defects have the new `theta`. `decks/ucbcmos161_3d`, `ucbcmos180` and `ucbcmos180_sti` have the rest of the set. The decks other than `ucbcmos161` have not been rerun or validated with it.
+Most of them are also SUPREM-IV's built-in defaults (`suprem4/data/modelrc`). Since 2026-12-25 that includes the boron segregation `Seg` and the interstitial injection `theta`, which were fitted together and belong together. Transient enhanced diffusion stays off unless a deck turns it on (`plus.n` on the implants); this deck does. The four UCB decks (`ucbcmos161`, `ucbcmos161_3d`, `ucbcmos180`, `ucbcmos180_sti`) set the values of 2026-12-25 themselves. The RIT and Polito decks keep the segregation they were fitted with (`41.44` at `0.5127` eV; `rit_advcmos100`: `1126` at `0.91` eV), so their results do not change.
 
 ## How to Read the Parameters
 
@@ -28,7 +28,7 @@ Each section below gives two kinds of limit:
 | [`Dim`, `Dimm`, `Dvm`, `Dvmm`](#phosphorus-diffusion-at-high-concentration-dim-dimm-dvm-dvmm) | Phosphorus diffusion at high doping | 5× intrinsic at 10²⁰ cm⁻³ | N+ junction depth |
 | [`phosphorus oxide Dix`](#phosphorus-diffusion-in-oxide-dix) | Phosphorus passing through oxide | 1.9 × 10⁻¹⁷ cm²/s | Flat band and $V_T$ under an n+ gate |
 | [`/gas Trn`](#phosphorus-evaporation-gas-trn) | Phosphorus lost from bare surfaces | 8.0 × 10⁻⁹ cm/s | Dose left after an inert anneal |
-| [`Seg`](#boron-segregation-at-the-oxide-seg) | Boron split between Si and SiO₂ | $m$ = 0.26 | Surface boron, NMOS $V_T$ and body effect |
+| [`Seg`](#boron-segregation-at-the-oxide-seg) | Boron split between Si and SiO₂ | $m$ = 0.29 | Surface boron, NMOS $V_T$ and body effect |
 | [`/oxide Trn`](#boron-transport-across-the-oxide-interface-trn) | How fast that split is reached | 1.7 × 10⁻⁷ cm/s | PMOS $\Delta L$ after a short RTA |
 | [`boron Dix`, `Dip`](#boron-diffusion-in-silicon-dix-dip) | Boron diffusion | 1.5 × 10⁻¹⁴ cm²/s intrinsic | P-well and P+ junction depth |
 | [`act.tau`, `act.thresh`](#dopant-activation-in-silicon-acttau-actthresh) | Activation speed in short anneals | $\tau$ = 27 s (P), 14 s (B) | S/D sheet resistance after the RTA |
@@ -63,7 +63,7 @@ $$
 
 **Raising it** gives deeper wells and lower surface doping after oxidizing steps. Inert anneals do not change.
 
-- The original SUPREM-IV value is `theta.0=1.97`, fitted to many OED experiments. In a 30 min dry oxidation at 850 °C this set raises $C_I/C_I^*$ at the surface to 12, the built-in 0.35 to 3.9, and 1.97 to 18. Carroll and Sturm measured 11.5 [1]; at 750 °C they measured about 24, where this set gives 22. We assumed dry oxygen, because the abstract does not give the ambient.
+- The original SUPREM-IV value is `theta.0=1.97`, fitted to many OED experiments. In a 30 min dry oxidation at 850 °C this set raises $C_I/C_I^*$ at the surface to 12, the built-in value until 2026-12-25 (0.35 at 0.5481 eV) to 3.9, and 1.97 to 18. Carroll and Sturm measured 11.5 [1]; at 750 °C they measured about 24, where this set gives 22. We assumed dry oxygen, because the abstract does not give the ambient.
 - The measured n-well profile fixes $\theta$ at 1100 °C (1.54 %). The electrical data alone do not fix the energy: 0.60 to 0.70 eV fit equally well, each with its own `Seg`, and Carroll and Sturm's data choose 0.70 eV.
 - It needs `method two.dim` or `full.cpl`. With `method fermi`, interstitials stay at equilibrium and `theta` has no effect.
 - The `poly` card has no effect in this deck. SUPREM-IV oxidizes polysilicon only with `method compress`, and the deck uses `viscous`.
@@ -159,8 +159,8 @@ At 1000 °C, $h = 8.0\times10^{-9}$ cm/s. A surface held at $10^{19}\ \text{cm}^
 ## Boron Segregation at the Oxide: `Seg`
 
 ```text
-boron silicon /oxide Seg.0=89.7 Seg.E=0.64
-boron poly    /oxide Seg.0=89.7 Seg.E=0.64
+boron silicon /oxide Seg.0=23.34 Seg.E=0.4812
+boron poly    /oxide Seg.0=23.34 Seg.E=0.4812
 ```
 
 Boron prefers oxide to silicon. At equilibrium the concentrations on the two sides of the interface have a fixed ratio, the segregation coefficient $m$:
@@ -173,25 +173,27 @@ With $m < 1$, a growing oxide draws boron out of the silicon and leaves the surf
 
 | $m$ at | 900 °C | 1000 °C | 1100 °C | 1200 °C |
 |---|---|---|---|---|
-| **Built-in default** (89.7, 0.64 eV) = Fair and Tsai, wet or near-dry O₂ [5] | 0.16 | 0.26 | 0.40 | 0.58 |
-| Set of 2026-12-23 (41.44, 0.5127 eV), in the other example decks | 0.26 | 0.39 | 0.54 | 0.73 |
+| **Built-in default** (23.34, 0.4812 eV), fitted to UCB CMOS161 on 2026-12-25 | 0.20 | 0.29 | 0.40 | 0.53 |
+| Fair and Tsai, wet or near-dry O₂ [5] (89.7, 0.64 eV); built-in for part of 2026-12-25 | 0.16 | 0.26 | 0.40 | 0.58 |
+| Set of 2026-12-23 (41.44, 0.5127 eV), in most RIT and the Polito decks | 0.26 | 0.39 | 0.54 | 0.73 |
 | Built-in default until 2026-12-25 (875, 0.91 eV) | 0.11 | 0.22 | 0.40 | 0.67 |
 | Original SUPREM-IV (1126, 0.91 eV) | 0.14 | 0.28 | 0.51 | 0.87 |
 | Fair and Tsai, truly dry O₂ [5] | 0.51 | 0.67 | 0.83 | 1.0 |
 
 | | Set value | Hard limit | Realistic range |
 |---|---|---|---|
-| `Seg.0` | 89.7 | > 0 (0 blocks all transport) | set by $m$ below |
-| `Seg.E` | 0.64 eV | | 0.33 to 0.91 eV |
+| `Seg.0` | 23.34 | > 0 (0 blocks all transport) | set by $m$ below |
+| `Seg.E` | 0.4812 eV | | 0.33 to 0.91 eV |
 | $m$ at 1100 °C | 0.40 | > 0 | 0.4 to 0.8 |
-| $m$ at 900 °C | 0.16 | > 0 | 0.1 to 0.5 |
+| $m$ at 900 °C | 0.20 | > 0 | 0.1 to 0.5 |
 
 **Raising `Seg.0`** keeps more boron at the silicon surface, which raises the NMOS $V_T$ and body effect.
 
 - Only a trace of water (about 20 ppm) moves a dry oxidation to the wet values [5], so the wet row suits most furnaces.
-- The default is a published value and was not fitted here. In 1D columns of UCB CMOS161 it gives the long-channel thresholds within 44 mV (NMOS) and 24 mV (PMOS) at 0 to 3 V body bias, and the depletion branch of the gate C–V within 0.05 fF/µm². On UCB CMOS150 the PMOS improves, but the NMOS thresholds come out 57 to 222 mV too low, depending on the oxide thickness and interface charge assumed; lots of that process differ by 110 mV.
+- **The 900 °C value is a fit, the 1100 °C value is published.** With Fair and Tsai's 0.16 the long-channel NMOS of UCB CMOS161 is 46 to 65 mV below UCB's SPICE card at every body bias, in 1D columns. With 0.20 it is 9 to 34 mV below, and the depletion branch of the gate C–V fits slightly better (rms 0.036 against 0.040 fF/µm²). The PMOS does not depend on it. The fit holds only with `theta.0=5.711 theta.E=0.70`: a higher OED energy needs a lower `Seg` and the reverse, so change them together.
+- UCB CMOS150 still has NMOS thresholds that are too low with either value; it was not used for the fit.
 - An oxide that does not grow takes little boron, whatever $m$ is, because boron hardly moves in it: 0.2 nm in 30 min at 900 °C. SUPREM-IV follows that depth until the dopant has crossed the mesh cell at the interface, so the loss no longer depends on the height of the oxide's rows. For a BF₂ extension (1e14 cm⁻², 10 keV through 7.5 nm oxide, 30 min at 900 °C) it is 6 to 7 %, and 5 % when resolved exactly. With $m$ = 0.16 the exact loss is about 3 %, and with 0.51 there is none.
-- **Why the old default was replaced.** Until 2026-12-23 a growing oxide took only about half the boron that $m$ asks for, and `875` was chosen with this error. The oxide now holds $C_{Si}/m$ throughout, so the old value would take too much boron from the silicon surface.
+- **Why the default before that (875, 0.91 eV) was replaced.** Until 2026-12-23 a growing oxide took only about half the boron that $m$ asks for, and `875` was chosen with this error. The oxide now holds $C_{Si}/m$ throughout, so the old value would take too much boron from the silicon surface.
 
 ## Boron Transport Across the Oxide Interface: `Trn`
 

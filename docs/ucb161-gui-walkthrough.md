@@ -52,8 +52,8 @@ In the **Cells** view, click **+ Add step** and choose **Model or coefficient ca
 ![Model or coefficient cards wizard](images/ucb161-gui/03-wizard-model-cards.png)
 
 For the full calibrated UCB CMOS161 setup, the initial cell also uses:
-- **Mask / Grid** wizard (`+ Add step → Mask / Grid`): set `edge.spac=0.05` on `ACTIVE` and `edge.spac=0.02` on `POLY` for fine X-mesh resolution at the LOCOS bird's beak and polysilicon gate edges, `maskgrid spac=0.1`, and the 5-segment Y-grid (`0.0` at `0.01 µm` spacing down to `10.0 µm` at `1.5 µm` spacing).
-- **Model or coefficient cards** wizard: use the optional **Interface** selector (`/oxide`, `/gas`) for segregation/transport cards (such as `boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0`), the injection of interstitials by oxidation (`interst silicon /oxide theta.0=5.711 theta.E=0.70`), `act.poly`, and `trap.max`. Copy the whole block from the first cell of the shipped deck: its values belong together.
+- **Mask / Grid** wizard (`+ Add step → Mask / Grid`): set `edge.spac=0.05` on `ACTIVE` and `edge.spac=0.02` and `grow=0.015` on `POLY` (the gate prints 0.43 µm for a drawn 0.40 µm) for fine X-mesh resolution at the LOCOS bird's beak and polysilicon gate edges, `maskgrid spac=0.1`, and the 5-segment Y-grid (`0.0` at `0.01 µm` spacing down to `10.0 µm` at `1.5 µm` spacing).
+- **Model or coefficient cards** wizard: use the optional **Interface** selector (`/oxide`, `/gas`) for segregation/transport cards (such as `boron silicon /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0`), the injection of interstitials by oxidation (`interst silicon /oxide theta.0=5.711 theta.E=0.70`), `act.poly`, and `trap.max`. Copy the whole block from the first cell of the shipped deck: its values belong together.
 - Click **Append to cell 1** in any wizard footer to keep setup cards grouped inside Cell 1.
 
 ---
@@ -70,7 +70,7 @@ Used for pad oxidation (`1000 °C`, `21 min`, `dryo2`), LOCOS field oxidation (`
 
 ### 4.2 Film Deposition (`Deposit a film` wizard)
 
-Used for pad nitride (`nitride`, `0.18 µm`, `4` divisions), photoresist masking layers (`photoresist`, `0.9 µm`, `4` divisions), **polysilicon gate** (`poly`, `0.25 µm`, `10` divisions), spacer oxide (`oxide`, `0.425 µm`, `8` divisions), and Ti salicide (`titanium`, `0.03 µm`, `3` divisions).
+Used for pad nitride (`nitride`, `0.18 µm`, `4` divisions), photoresist masking layers (`photoresist`, `0.9 µm`, `4` divisions), **polysilicon gate** (`poly`, `0.25 µm`, `10` divisions), spacer oxide (`oxide`, `0.232 µm`, the width of the finished spacer, `8` divisions), and Ti salicide (`titanium`, `0.03 µm`, `3` divisions).
 
 ![Deposit wizard configured for polysilicon gate](images/ucb161-gui/05-wizard-deposit.png)
 
@@ -80,7 +80,7 @@ The **Etch** wizard supports all four etch modes needed by UCB161:
 - **Mask etch** (`mode = mask`): select the material, pick a mask layer from the dropdown populated from your `mask` cards, and toggle **Invert** when keeping material *inside* the mask (such as `ACTIVE` nitride and `POLY` gate).
 - **Strip all** (`mode = all`): photoresist and nitride strips (`etch photoresist all`, `etch nitride all`, `etch titanium all`).
 - **Isotropic** (`mode = isotropic`): sacrificial oxide and pad oxide wet etches (`thick = 0.03`, `0.25`, `0.023 µm`).
-- **Dry / anisotropic** (`mode = dry`): oxide spacer etchback (`thick = 0.425 µm`) and pre-silicide clean (`thick = 0.010 µm`).
+- **Dry / anisotropic** (`mode = dry`): oxide spacer etchback (`thick = 0.232 µm`) and pre-silicide clean (`thick = 0.010 µm`).
 
 ![Etch wizard configured for inverted POLY mask etch](images/ucb161-gui/06-wizard-etch.png)
 
@@ -88,7 +88,7 @@ The **Etch** wizard supports all four etch modes needed by UCB161:
 
 Used for twin wells (P `1e13 @ 150 keV`, B `5e12 @ 60 keV`), field channel-stop (B `2e13 @ 80 keV`), $V_T$ adjust (BF$_2$ `4e12 @ 50 keV`, P `2e12 @ 30 keV`), LDD (dual-rotation `0°`/`180°` As `5e13 @ 30 keV`), and **N+ source/drain** (`phosphorus`, `3e15 cm⁻²`, `40 keV`, `dualpearson`, `7°` tilt, `30°` rotation).
 
-The shipped deck adds the interstitials an implant leaves behind, which drive transient enhanced diffusion: `plus.n=1` on the well, field, threshold and LDD implants, `0.065` on the N+ and `0.05` on the P+ source/drain. The wizard has no field for it: type it at the end of the card in the cell. The LDD cell also starts with the point-defect and boron-cluster cards that go with them.
+The shipped deck adds the interstitials an implant leaves behind, which drive transient enhanced diffusion: `plus.n=1` on the well, field, threshold and LDD implants, `0.065` on the N+ and `0` on the P+ source/drain. The p-well and BF$_2$ threshold implants also carry `dechannel=false`. The wizard has no field for either: type them at the end of the card in the cell. The LDD cell also starts with the point-defect and boron-cluster cards that go with them.
 
 ![Implant wizard configured for N+ source/drain phosphorus implant](images/ucb161-gui/07-wizard-implant.png)
 

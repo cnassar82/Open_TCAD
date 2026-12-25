@@ -5,7 +5,7 @@
 # (Z = 0 is the middle of the channel): the Results table gives currents per um of width.
 
 # nint and contact_res as in decks/ucbcmos161 (same process; see genius/nmos_l04.inp there)
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=2e11 contact_res=718
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=3e11 contact_res=718
 
 CONTACT Type=OhmicContact ID=source
 CONTACT Type=OhmicContact ID=drain

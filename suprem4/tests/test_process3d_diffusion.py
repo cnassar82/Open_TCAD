@@ -176,9 +176,11 @@ def test_locos_birds_beak_matches_suprem():
 
 def test_oed_matches_suprem_two_dim():
     """B 1e13 60 keV, dry 1000 C 60 min: OED (theta from the cards) vs SUPREM-IV
-    `method two.dim`; without OED it equals `method fermi`."""
+    `method two.dim`; without OED it equals `method fermi`. The OED reference is SUPREM-IV with the
+    defaults of 2026-12-25 (theta 5.711 / 0.70 eV; the earlier 0.35 / 0.5481 eV gave 2.112e17,
+    1.033e17 and 5.985e16)."""
     ref = {False: {0.30: 2.293e17, 0.40: 7.378e16, 0.45: 3.097e16},
-           True: {0.30: 2.112e17, 0.40: 1.033e17, 0.45: 5.985e16}}
+           True: {0.30: 1.646e17, 0.40: 1.194e17, 0.45: 9.463e16}}
     for oed, tol in ((False, 0.03), (True, 0.15)):
         st = flat_state()
         st.mesh.add_field("phosphorus")[:] = 1e15

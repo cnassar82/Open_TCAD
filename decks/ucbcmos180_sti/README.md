@@ -7,7 +7,8 @@ Single mask-driven process deck for the Shallow Trench Isolation (STI) split of 
 - **Devices in `layout/devices.json`:** `nmos_l03` and `pmos_l03` ($W/L = 2.5/0.30\,\mu\text{m}$, default), plus optional `nmos_l1` and `pmos_l1` ($L = 1.0\,\mu\text{m}$, off by default).
 - **Reference comparison:** Uses the Table 6 LOCOS baseline measurements as comparison targets (Baseline Report VI did not publish separate STI electrical measurements).
 - **Companion LOCOS baseline:** `decks/ucbcmos180/`
-- **Result (2026-12-24):** $V_T$ is 0.488 V (NMOS) and −0.418 V (PMOS) against 0.54 and −0.55 V in Table 6: too low. This deck still has the drawn 0.30 µm gate and no series resistance, unlike `ucbcmos180`. Swing is 84 / 83 mV/dec against 79 / 85. The mesh leaves about 7 % uncertainty in the linear current: four runs of 24 December with different meshes gave 34.3 to 37.4 µA/µm (NMOS, 3.3 V gate, 50 mV drain).
+- **Changed on 2026-12-25:** boron segregation, spacer width and the p-well, BF₂ and P⁺ implants follow `ucbcmos161`. The transistors have not been simulated electrically since.
+- **Result (2026-12-24, before that change):** $V_T$ is 0.488 V (NMOS) and −0.418 V (PMOS) against 0.54 and −0.55 V in Table 6: too low. This deck still has the drawn 0.30 µm gate and no series resistance, unlike `ucbcmos180`. Swing is 84 / 83 mV/dec against 79 / 85. The mesh leaves about 7 % uncertainty in the linear current: four runs of 24 December with different meshes gave 34.3 to 37.4 µA/µm (NMOS, 3.3 V gate, 50 mV drain).
 
 ## How to run
 

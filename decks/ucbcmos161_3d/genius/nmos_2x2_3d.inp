@@ -6,7 +6,7 @@
 # A full 3D device run takes hours and a few GB per test: see docs/wafer-fab.md, 3D wafers.
 
 # nint and contact_res as in decks/ucbcmos161 (same process; see genius/nmos_l04.inp there)
-physics mobility=IALM qf=1e10 vandort=on nint=2e11 contact_res=718
+physics mobility=IALM qf=1e10 vandort=on nint=3e11 contact_res=718
 
 CONTACT Type=OhmicContact ID=source
 CONTACT Type=OhmicContact ID=drain

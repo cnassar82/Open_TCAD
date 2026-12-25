@@ -541,15 +541,16 @@ gold		oxyni	/gaas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-1 Trn.E=0.0
 gold		oxyni	/gas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-1 Trn.E=0.0
 gold		gaas	/gas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-1 Trn.E=0.0
 
-#boron segregation at the oxide: Fair & Tsai, J. Electrochem. Soc. 125, 2050 (1978), wet and near-dry O2:
-#m = C(Si)/C(SiO2) = 0.58 at 1200 C with 0.64 eV, so 0.40 at 1100 C and 0.16 at 900 C
-boron		silicon	/oxide	Seg.0=89.7   Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
+#boron segregation at the oxide, m = C(Si)/C(SiO2): 0.20 at 900 C is fitted to the gate C-V and the long-channel NMOS of
+#UCB CMOS161 together with theta.0=5.711 theta.E=0.70 (OED, below); 0.40 at 1100 C is Fair & Tsai, J. Electrochem. Soc.
+#125, 2050 (1978), wet and near-dry O2. Their own values (Seg.0=89.7 Seg.E=0.64) give 0.16 at 900 C
+boron		silicon	/oxide	Seg.0=23.34  Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/poly	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/nitri	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/oxyni	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/gaas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		silicon	/gas	Seg.0=1.0    Seg.E=0.0	Trn.0=27.9    Trn.E=2.48
-boron		poly	/oxide	Seg.0=89.7   Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
+boron		poly	/oxide	Seg.0=23.34  Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
 boron		poly	/nitri	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		poly	/oxyni	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
 boron		poly	/gaas	Seg.0=1.0    Seg.E=0.0	Trn.0=1.66e-7 Trn.E=0.0
@@ -899,10 +900,11 @@ interst	nitri	/gas   Ksurf.0=0 Ksurf.E=0  Krat.0=0 Krat.E=0  Kpow.0=1 Kpow.E=0
 interst	oxyni	/gas   Ksurf.0=0 Ksurf.E=0  Krat.0=0 Krat.E=0  Kpow.0=1 Kpow.E=0
 
 #these are fit from OED experiemnts of all kinds
-#interstitial surface rates fit from OED and optimized (recalibrated 2026-12-03: 0.35 vs stock 1.970)
-interst sili /oxi theta.0=0.35 theta.E=0.5481
+#interstitials injected per oxidized silicon atom: the energy is from published supersaturations, the size at 1100 C (1.5 %)
+#is fitted to the n-well SRP of UCB CMOS161. Fitted together with boron's Seg above. (Until 2026-12-25: 0.35, 0.5481 eV)
+interst sili /oxi theta.0=5.711 theta.E=0.70
 interst sili /oxi Gpow.0=0.000000e+00 Gpow.E=0.0 vmole=5.0e22
-interst poly /oxi theta.0=0.35 theta.E=0.5481
+interst poly /oxi theta.0=5.711 theta.E=0.70
 interst poly /oxi Gpow.0=0.000000e+00 Gpow.E=0.0 vmole=5.0e22
 
 

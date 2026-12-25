@@ -36,6 +36,8 @@ Material-aware Mmg2d coarsening enforces strict dopant-inventory conservation ($
 
 The [UCB CMOS 161 example report](examples/ucbcmos161.html) compares the recalibrated deck (24 December 2026, complete run in the Wafer Fab) with measured SRP profiles, sheet resistances ($R_s$), quasi-static gate $C$–$V$, $I_D$–$V_G$, $I_D$–$V_D$, and $V_t(L)$. See also `suprem4/doc/ucb_cmos161_benchmark.md`.
 
+**The deck was recalibrated again on 2026-12-25, against UCB's own SPICE card.** The report above and the numbers below are the run before that. The new results, for both transistor types at 0.4 and 1 µm, are in `suprem4/doc/ucb161_key_findings_20261225.md`.
+
 The deck was recalibrated on 2026-12-23 with oxidation-enhanced and transient enhanced diffusion turned on, and later that day got the published mobility roughness back (section 8). The scattering charge, the series resistance and the width were fitted to the linear curves below; the long-channel thresholds were part of the process fit. The state at $L = 0.4\,\mu$m, on the device mesh of v0.45 (nothing was refitted for it):
 
 | | NMOS | PMOS |

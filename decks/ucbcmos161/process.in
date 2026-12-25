@@ -28,8 +28,9 @@
 #| point-defect diffusion (`method two.dim`) with oxidation-enhanced diffusion (`theta.0=5.711`, 0.70 eV;
 #| 1.54 % injection at 1100 °C) and implant damage with boron clusters (TED),
 #| viscous oxidation for LOCOS, the Fair–Tsai phosphorus vacancy split at high concentration,
-#| Lindhard–Meyer screen-oxide angular dechanneling, SUPREM-IV's default boron segregation
-#| C(Si)/C(ox) = 0.16 at 900 °C and 0.40 at 1100 °C (Fair and Tsai 1978, not fitted),
+#| Lindhard–Meyer screen-oxide angular dechanneling (off for the p-well and BF₂ threshold implants), boron
+#| segregation C(Si)/C(ox) = 0.20 at 900 °C, fitted to the gate C–V and the long-channel NMOS (Fair and Tsai 1978
+#| give 0.16), and their 0.40 at 1100 °C,
 #| phosphorus evaporation from bare silicon (Trn.0 = 0.60), activation kinetics after the short RTA
 #| (act.tau), poly activation limits 1.35e19 P / 4e19 B (act.poly: real poly keeps much of its
 #| dopant inactive at grain boundaries; the gate C–V and the 200 Ω/sq poly need it), and phosphorus trapping
@@ -38,8 +39,8 @@
 #| **Device (Genius).** Drift–diffusion with IALM mobility, the van Dort quantum correction for the
 #| inversion layer, the poly gate kept as a doped semiconductor (Genius PolySi with Fermi–Dirac statistics
 #| and no minority-carrier BGN shift) so gate depletion is modeled, $Q_f = 10^{10}\,\text{cm}^{-2}$ on
-#| every Si/SiO₂ interface (as in UCB's MEDICI deck), a scattering charge of $2\times10^{11}\,\text{cm}^{-2}$
-#| for both transistors, and Boltzmann statistics in the silicon channel. The series resistance is 718 / 577 Ω·µm
+#| every Si/SiO₂ interface (as in UCB's MEDICI deck), a scattering charge of $3\times10^{11}\,\text{cm}^{-2}$
+#| for both transistors, and Boltzmann statistics in the silicon channel. The series resistance is 718 / 370 Ω·µm
 #| a side (NMOS / PMOS): the measured contacts (Table 8: 198 / 40 Ω·µm) plus what UCB's linear region still lacks.
 #| Source, drain, and gate are contacted on their TiSi₂; the body is the backside. Genius solves 1 µm of
 #| width; plots scale the simulated currents to the electrical width, 2.29 µm (NMOS) and 2.07 µm (PMOS) of the
@@ -59,7 +60,7 @@
 option quiet
 method two.dim viscous oxide.rel=1e-2 grid.oxide=0.02 max.points=6000
 phosphorus oxide Dix.0=7.23 Dix.E=4.44
-# Calibrated 2026 diffusion/activation parameters:
+# Calibrated 2026 diffusion/segregation/activation parameters:
 # OED, recalibrated 2026-12-23: the 1100 C value from the n-well SRP; the 0.70 eV from the interstitial
 # supersaturation of Carroll & Sturm (MRS Proc. 610, 2000: about 24 at 750 C, 11.5 at 850 C)
 interst silicon /oxide theta.0=5.711 theta.E=0.70
@@ -68,7 +69,11 @@ phosphorus silicon Dim.0=0.0 Dim.E=4.00 Dvm.0=4.44 Dvm.E=4.00
 phosphorus silicon Dimm.0=0.0 Dimm.E=4.37 Dvmm.0=44.2 Dvmm.E=4.37
 phosphorus silicon /gas Trn.0=0.60 Trn.E=1.99
 phosphorus poly /gas Trn.0=0.60 Trn.E=1.99
-# boron segregation and transport at the oxide: SUPREM-IV's defaults (Fair and Tsai 1978)
+# boron segregation: C(Si)/C(ox) = 0.20 at 900 C, fitted 2026-12-25 to the gate C-V and the long-channel NMOS with the
+# OED energy held at its published value; the 0.40 at 1100 C is Fair and Tsai's (1978), who give 0.16 at 900 C.
+# Transport at its default
+boron silicon /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=23.34 Seg.E=0.4812 Trn.0=1.66e-7 Trn.E=0.0
 boron silicon Dix.0=0.347 Dix.E=3.46 Dip.0=0.41 Dip.E=3.46
 phosphorus silicon act.tau.0=4e-15 act.tau.E=4.0 act.thresh=1e20
 boron silicon act.tau.0=2e-15 act.tau.E=4.0 act.thresh=1e19
@@ -84,7 +89,9 @@ phosphorus silicon trap.max=1e14 trap.h.0=0.715 trap.h.E=1.75 trap.r.0=4e-3 trap
 mask name=NWELL gds=1/0
 mask name=PWELL gds=2/0
 mask name=ACTIVE gds=3/0 edge.spac=0.05
-mask name=POLY gds=4/0 edge.spac=0.02
+# the gates print 0.03 um longer than drawn: 0.43 um for the 0.4 um transistors. UCB's SEM photo (Fig. 3) has no scale and
+# allows 0.43 to 0.56 um; the measured resistance against length of both transistor types is fitted best at 0.40 to 0.43 um
+mask name=POLY gds=4/0 edge.spac=0.02 grow=0.015
 mask name=NLDD gds=5/0
 mask name=PLDD gds=6/0
 mask name=NSELECT gds=7/0
@@ -139,7 +146,7 @@ deposit nitride thick=0.18 divisions=4
 etch nitride mask=PWELL
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
-implant boron dose=5e+12 energy=60 dualpearson angle=7 rotation=30 plus.n=1
+implant boron dose=5e+12 energy=60 dualpearson angle=7 rotation=30 plus.n=1 dechannel=false
 etch photoresist all
 # App. B 12: nitride removal
 etch nitride all
@@ -229,7 +236,7 @@ method max.points=8000
 # App. B 23-24: NMOS Vt implant (BF2 50 keV, 4e12 for wafers 1-3)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PWELL
-implant bf2 dose=4e+12 energy=50 dualpearson angle=7 rotation=30 plus.n=1
+implant bf2 dose=4e+12 energy=50 dualpearson angle=7 rotation=30 plus.n=1 dechannel=false
 etch photoresist all
 # App. B 25-26: PMOS Vt implant (P 30 keV, 2e12 for wafers 1-5)
 deposit photoresist thick=0.9 divisions=4
@@ -291,24 +298,28 @@ structure outfile=ldd.str
 #| @step ldd.str device=nmos_l04,pmos_l04 depth=1 title="LDD implants on both sides of the gates"
 #%% cell id=spacers title="TEOS spacers"
 # App. B 34.2: 4250 A TEOS spacer oxide (target 4000-4500 A)
-deposit oxide thick=0.425 divisions=8
+# the film on the gate's side wall is thinner than on the flat: UCB's test (Fig. 1) gave a 191 nm spacer from 350 nm, so
+# 425 nm gives about 232 nm. SUPREM's film is equally thick everywhere, so the side-wall thickness is deposited.
+# (The run sheet's target width is 300 nm; the width on the product wafers is not reported.)
+deposit oxide thick=0.232 divisions=8
 # App. B 34.3: TEOS anneal 900 C 30 min.
 diffuse time=30 temp=900 nitrogen
 # App. B 35: spacer etch to endpoint on gate oxide (leaves ~8 nm gate ox as S/D implant screen)
-etch oxide dry thick=0.425
+etch oxide dry thick=0.232
 structure outfile=spacers.str
 #| ### Steps 34–35 · TEOS spacers
-#| 4000–4500 Å of TEOS (4250 Å in the deck), annealed 30 min at 900 °C, and etched to end point in the
-#| Applied Centura (p.49–50): ≈3000 Å wide spacers; the etch clears the gate oxide over source and drain.
+#| 4000–4500 Å of TEOS, annealed 30 min at 900 °C, and etched to end point in the Applied Centura (p.49–50); the
+#| etch clears the gate oxide over source and drain. The target width is 3000 Å; UCB's test photo (Fig. 1) scales
+#| to 2320 Å for this film, which is what the deck makes.
 #| @step spacers.str device=nmos_l04,pmos_l04 depth=1 title="TEOS spacers"
 #%% cell id=source_drain title="As implanted source/drain and gates"
-# S/D activation is act.tau: clusters off; plus.n fitted to the 1D SRP (P+ 0.05, N+ 0.065), phosphorus activation too
+# S/D activation is act.tau: clusters off; N+ plus.n 0.065 fitted to the 1D SRP, phosphorus activation too; P+ plus.n 0
 phosphorus silicon act.thresh=3.5e18 act.tau.0=3e-14 act.tau.E=4.0
 boron silicon cl.ac=0
-# App. B 36-37: P+ gate and S/D (B 20 keV, 3e15; single Pearson matches the Fig. 6 SRP junction depth)
+# App. B 36-37: P+ gate and S/D (B 20 keV, 3e15; dual Pearson. The boron at 85-120 nm is still above the Fig. 6 SRP)
 deposit photoresist thick=0.9 divisions=4
 etch photoresist mask=PSELECT
-implant boron dose=3e+15 energy=20 pearson angle=7 rotation=30 plus.n=0.05
+implant boron dose=3e+15 energy=20 dualpearson angle=7 rotation=30 plus.n=0
 etch photoresist all
 # App. B 38-39: N+ gate and S/D (P 40 keV, 3e15)
 deposit photoresist thick=0.9 divisions=4

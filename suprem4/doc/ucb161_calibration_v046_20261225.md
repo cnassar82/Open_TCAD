@@ -1,5 +1,9 @@
 # UCB CMOS161 recalibration on v0.46: results, dead ends and corrections (2026-12-25)
 
+> **Superseded in part.** Later the same day the deck was fitted to UCB's SPICE card and changed (segregation 0.20 with OED
+> 0.70 eV, printed gate 0.43 µm, spacer 232 nm, and the implant changes of section 2). Start with
+> `ucb161_key_findings_20261225.md`. This file keeps the route, the dead ends and the rejected ideas.
+
 This continues `ucb161_calibration_findings_20261223.md`. The work started from what the RIT 100 nm calibration taught us
 (boron segregation, channelling, implant tables) and went through SRP and C-V in 1D first, then the 0.4 µm transistors.
 

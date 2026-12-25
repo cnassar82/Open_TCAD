@@ -15,6 +15,8 @@ One process deck (`process.in`, identical process flow to `ucbcmos161` with fine
 
 ## Results (2026-12-24)
 
+These results are from before 2026-12-25, when the deck took over the new process settings of `ucbcmos161` (segregation, printed gate length, spacer width, implants) and `nint=3e11`. They have not been repeated since.
+
 - **2D along the channel:** $V_{T,\text{lin}} = 0.688\,\text{V}$ against 0.671 V measured (Fig. 18a, 2.5 µm wide). Not an independent check: the long-channel threshold was part of the fit of `ucbcmos161`.
 - **1D C–V:** turns on 0.20 V early at 2 fF/µm² and is 12 % too high in inversion.
 - **Field oxide:** 0.65 µm, where UCB measured 0.52 µm and its own TSUPREM4 gave 0.60 µm.
