@@ -14,9 +14,9 @@ PMI Region=region_1 Type=Basic real<PERMITTI>=7.5
 PMI Region=region_0 Type=Basic real<PERMITTI>=11.8
 PMI Region=region_0 Type=Band real<EG300>=1.08 real<NC300>=2.8e19 real<NV300>=1.04e19 real<V0.BGN>=0 real<AUGN>=0 real<AUGP>=0
 
-# Atlas' CVT mobility: the electric field at each point, along and across the current (Genius' default: an average field at the
-# interface, along the mesh edges). MUP2.LSM is MUMAXP.CVT - MU0P.CVT, which Atlas has in the hole formula (manual, Eq. 3-215).
-MODEL Region=region_0 Fermi=false ESurface=false Mob.Force=EJ
+# Atlas' CVT mobility: the electric field at each point (Genius' default: an average field at the interface). MUP2.LSM is
+# MUMAXP.CVT - MU0P.CVT, which Atlas has in the hole formula (Atlas User's Manual, Eq. 3-215).
+MODEL Region=region_0 Fermi=false ESurface=false
 PMI Region=region_0 Type=Mobility Model=Lombardi real<MUP2.LSM>=425.6 real<EXP1.LSM>=0.71
 
 test transfer vds=0.1 vds.high=1.2 vgs.stop=1.2 criterion=1e-7 vgs.step=0.025 ramp=0.1
