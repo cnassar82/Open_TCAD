@@ -200,7 +200,7 @@ rm -rf "${SHARE:?}/decks"
 mkdir -p "$SHARE/decks"
 cp "$SRC/decks/examples.json" "$SHARE/decks/"
 # only the example flows of decks/examples.json ship; other folders of decks/ are working decks
-for name in $("$WPY" -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1]))["examples"]))' \
+for name in $("$WPY" -c 'import json, sys; d = json.load(open(sys.argv[1])); print(" ".join(d.get("supported", []) + d.get("unsupported", []) or d.get("examples", [])))' \
                   "$SRC/decks/examples.json"); do
     flow="$SRC/decks/$name"
     [ -f "$flow/process.in" ] || fail "decks/examples.json lists $name, which has no process.in."

@@ -236,10 +236,17 @@ body.dock-drag iframe { pointer-events: none; }
 .st-file { padding-bottom: 12px; }
 .pj-small .wz-notice { padding: 0 14px 10px; }
 .ex-list { display: flex; flex-direction: column; padding: 6px 14px 12px; gap: 2px; }
+.ex-sec { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 8px 8px 4px; margin-top: 2px; border-bottom: 1px solid var(--line); }
+.ex-sec-unsup { margin-top: 12px; }
+.ex-sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .ex-row { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 6px; }
 .ex-row:hover { background: var(--bg3); }
-.ex-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ex-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-row.unsupported .ex-title-line b { color: var(--muted); font-weight: 600; }
+.ex-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ex-title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ex-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-badge { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); flex: none; }
+.ex-badge.unsupported { background: var(--bg3); }
 .ex-btns { display: flex; gap: 6px; flex: none; }
 .pj-clean { width: min(980px, 96vw); height: auto; max-height: 92vh; }
 .pj-clean .pj-body { overflow: auto; }

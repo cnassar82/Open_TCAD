@@ -7,7 +7,7 @@
 # other (CI runs them side by side): gui, suprem, mesh, process3d, fab, genius, decks.
 #   1. Wafer Fab unit tests (C-V, device models, per-device Genius files, measurement recipes, project reports, run guard, run status, transfer metrics)
 #   2. SUPREM-IV fast physics & mesh regression tests (diffuse ramps, max.points, run to line / restart)
-#   3. Mask-deck rendering check for every device of the shipped example flows (decks/examples.json)
+#   3. Mask-deck rendering check for every device of the supported example flows (decks/examples.json)
 #   4. Reference JSON schema validation
 #   5. Command reference & help/ man-page coverage check (plus mkdocs --strict if installed)
 #   6. Repo hygiene checks (no /home/chris paths, no excluded simulator name, upstream licenses untouched)
@@ -151,7 +151,7 @@ OPEN_TCAD_PREFIX="$PREFIX" "$PY" "$ROOT/suprem4/tests/test_genius_stress.py"
 fi
 
 if part decks; then
-step "3. Mask-deck rendering check across the shipped flows (decks/examples.json)"
+step "3. Mask-deck rendering check across the supported flows (decks/examples.json)"
 "$PY" - "$ROOT" <<'EOF'
 import json, sys
 from pathlib import Path
@@ -159,7 +159,8 @@ root = Path(sys.argv[1])
 sys.path.insert(0, str(root / "suprem4/tools"))
 import maskdeck
 
-flows = json.loads((root / "decks/examples.json").read_text())["examples"]
+manifest = json.loads((root / "decks/examples.json").read_text())
+flows = manifest.get("supported", manifest.get("examples", []))
 count = 0
 for flow in flows:
     fdir = root / "decks" / flow
@@ -177,7 +178,7 @@ for flow in flows:
         assert "line x" in code_lines, f"{flow}/{name}: missing rendered X mesh lines"
         count += 1
     print(f"  ok    {flow}: {len(devices)} device(s) rendered cleanly")
-print(f"PASS mask-deck rendering: {count} total devices across {len(flows)} flows.")
+print(f"PASS mask-deck rendering: {count} total devices across {len(flows)} supported flows.")
 EOF
 
 step "4. Reference schema validation"

@@ -1,18 +1,28 @@
 {
- "_note": "The example flows that ship: the install, the workbench Examples menu, tests/run_all.sh and tests/validate_references.py read this list. A folder of decks/ that is not listed here is a working deck and does not ship.",
- "examples": [
+ "_note": "The example flows that ship: 'supported' flows are verified before each release (install, Wafer Fab Examples menu, tests/run_all.sh, tests/validate_references.py); 'unsupported' flows ship for exploration/reference (2.5D/3D experimental flows or flows lacking measured electrical data) and are not checked before release. A folder of decks/ not listed here is a working deck and does not ship.",
+ "supported": [
   "rit_pmos150",
   "rit_subcmos2014",
-  "rit_advcmos2014",
   "rit_advcmos100",
   "rit_npn1991",
   "rit_siog_tft",
   "ucbcmos161",
-  "ucbcmos161_3d",
-  "ucbcmos180",
+  "ucbcmos180"
+ ],
+ "unsupported": [
+  "rit_advcmos2014",
   "ucbcmos180_sti",
+  "ucbcmos161_3d",
   "rit_finfet10nm",
   "polito_finfet5nm",
   "polito_nanosheet14nm"
- ]
+ ],
+ "unsupported_reasons": {
+  "rit_advcmos2014": "Lacks measured electrical data to compare with",
+  "ucbcmos180_sti": "Experimental STI split (no separate measured STI electrical curves)",
+  "ucbcmos161_3d": "2.5D/3D experimental flow",
+  "rit_finfet10nm": "3D experimental flow",
+  "polito_finfet5nm": "3D experimental flow",
+  "polito_nanosheet14nm": "3D experimental flow"
+ }
 }

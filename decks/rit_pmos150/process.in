@@ -203,9 +203,9 @@ structure outfile=device.str
 #|
 #| ## Electrical, 200 × 20 µm device against RIT's measurement
 #| @pdfpage process_flows/RIT/metal-gate-pmos/PMOS150.pdf 76 crop=0.45,0.08,1,0.82 title="RIT test results (p. 76)"
-#| @curve transfer device=pmos_l20 role=linear scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvg title="ID–VG at VD = −0.1 V"
+#| @curve transfer device=pmos_l20 role=linear scale=linear width=200 ref=reference/rit_pmos150.json#idvg title="ID–VG at VD = −0.1 V"
 #| @curve transfer device=pmos_l20 scale=log abs=xy title="Subthreshold (200 × 20 µm, per µm of width)"
-#| @curve output device=pmos_l20 scale=linear abs=none width=200 ref=reference/rit_pmos150.json#idvd_vg2,idvd_vg3,idvd_vg4,idvd_vg5,idvd_vg6,idvd_vg7,idvd_vg8,idvd_vg9,idvd_vg10 title="ID–VD, VG = −2 … −10 V"
+#| @curve output device=pmos_l20 scale=linear width=200 ref=reference/rit_pmos150.json#idvd_vg2,idvd_vg3,idvd_vg4,idvd_vg5,idvd_vg6,idvd_vg7,idvd_vg8,idvd_vg9,idvd_vg10 title="ID–VD, VG = −2 … −10 V"
 #| @value transfer.measurement.json result.SS_mV_dec device=pmos_l20 title="Subthreshold swing" unit=mV/dec
 #|
 #| ## What matches and what does not

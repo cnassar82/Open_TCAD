@@ -78,17 +78,47 @@ export async function openExamples({ onOpen }) {
       onOpen(out);
     } catch (e) { toast(e.message, "error", 7000); }
   };
-  m.body.append(
-    h("p", { class: "muted pj-intro" }, `An example is copied into your projects folder (${r.projects}) the first time you open it, `
-      + "and you work on that copy. Each runs its device layouts: turn them on and off under Devices in the DOE panel."),
-    h("div", { class: "ex-list" }, r.examples.length ? r.examples.map((ex) => h("div", { class: "ex-row" },
-      h("div", { class: "ex-text" }, h("b", {}, ex.title), h("span", { class: "muted small" }, ex.copy ? `${ex.name} · your copy: ${ex.copy}` : ex.name)),
+  const renderRow = (ex) => {
+    const meta = [ex.name];
+    if (!ex.supported && ex.reason) meta.push(ex.reason);
+    if (ex.copy) meta.push(`your copy: ${ex.copy}`);
+    return h("div", { class: ex.supported === false ? "ex-row unsupported" : "ex-row" },
+      h("div", { class: "ex-text" },
+        h("div", { class: "ex-title-line" },
+          h("b", {}, ex.title),
+          ex.supported === false ? h("span", { class: "ex-badge unsupported" }, "Unsupported") : null),
+        h("span", { class: "muted small" }, meta.join(" · "))),
       ex.copy
         ? h("div", { class: "ex-btns" },
           h("button", { class: "primary", onclick: () => go(ex.name, false) }, "Open my copy"),
           h("button", { title: `Copy the shipped example again, as ${ex.name}_2 (or the next free name)`, onclick: () => go(ex.name, true) }, "New copy"))
-        : h("div", { class: "ex-btns" }, h("button", { class: "primary", onclick: () => go(ex.name, false) }, "Copy and open"))))
-      : h("p", { class: "muted pad" }, "No example projects are installed.")));
+        : h("div", { class: "ex-btns" }, h("button", { class: ex.supported === false ? "" : "primary", onclick: () => go(ex.name, false) }, "Copy and open")));
+  };
+  const supported = r.examples.filter((ex) => ex.supported !== false);
+  const unsupported = r.examples.filter((ex) => ex.supported === false);
+  const list = h("div", { class: "ex-list" });
+  if (!r.examples.length) {
+    list.append(h("p", { class: "muted pad" }, "No example projects are installed."));
+  } else {
+    if (supported.length) {
+      list.append(
+        h("div", { class: "ex-sec" },
+          h("span", { class: "ex-sec-title" }, "Supported"),
+          h("span", { class: "muted small" }, "Verified before release against reference data")),
+        ...supported.map(renderRow));
+    }
+    if (unsupported.length) {
+      list.append(
+        h("div", { class: "ex-sec ex-sec-unsup" },
+          h("span", { class: "ex-sec-title" }, "Unsupported"),
+          h("span", { class: "muted small" }, "2.5D/3D experimental flows or decks without measured electrical data — not checked before release")),
+        ...unsupported.map(renderRow));
+    }
+  }
+  m.body.append(
+    h("p", { class: "muted pj-intro" }, `An example is copied into your projects folder (${r.projects}) the first time you open it, `
+      + "and you work on that copy. Each runs its device layouts: turn them on and off under Devices in the DOE panel."),
+    list);
   m.foot.append(h("button", { onclick: () => m.close() }, "Close"));
 }
 

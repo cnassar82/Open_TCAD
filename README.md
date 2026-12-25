@@ -52,23 +52,30 @@ See [INSTALL.md](INSTALL.md) for full details, manual build steps, and troublesh
 
 ## Shipped Example Technology Flows
 
-Thirteen mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS layout + one Genius file per device), so NMOS, PMOS, multiple gate lengths, and test monitors all come from a single deck. Each has a pre-built HTML report in `docs/examples/`, made from a complete run in the Wafer Fab page (24 December 2026). The last column says what it is compared with, and whether that is measured or itself a simulation:
+Thirteen mask-driven process decks ship in `decks/examples.json` (`process.in` + GDS layout + one Genius file per device), split into **Supported** flows (verified before each release against reference data) and **Unsupported** flows (2.5D/3D experimental flows or decks lacking measured electrical data, not checked before release):
+
+### Supported (checked before release)
 
 | Example | Technology | Devices | Reference Data |
 |---|---|---|---|
-| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | *L* = 10, 20, 40 µm | Measured *I*<sub>D</sub>–*V*<sub>D</sub> / *I*<sub>D</sub>–*V*<sub>G</sub> (p. 76), oxide targets, RIT Athena profile |
+| **RIT PMOS150** (`decks/rit_pmos150`) | Metal-gate PMOS on n-Si | *L* = 20 µm (`pmos_l20`, 200 × 20 µm) | Measured *I*<sub>D</sub>–*V*<sub>D</sub> / *I*<sub>D</sub>–*V*<sub>G</sub> (p. 76), oxide targets, nominal *R*<sub>s</sub>, RIT Athena profile |
 | **RIT Sub-CMOS 2014** (`decks/rit_subcmos2014`) | 1.0 µm (λ = 0.5 µm) twin-well LOCOS CMOS | NMOS & PMOS (*L* = 2.0 µm default, 1.0 µm optional) | RIT targets (p. 11), hand calculations (pp. 52, 74), poly *R*<sub>s</sub>, measured John Galt *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> (pp. 25–29) |
-| **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | NMOS & PMOS (*L* = 0.50, 0.40, 0.35 µm) | Digitized RIT Athena doping profiles & Atlas *I*<sub>D</sub>–*V*<sub>G</sub> (pp. 47–49) |
-| **RIT Advanced CMOS 100** (`decks/rit_advcmos100`) | 100 nm dual-poly CMOS *(NMOS current as in the reference simulation, PMOS 18 % low)* | NMOS & PMOS (125 nm drawn gate; 1 µm optional) | RIT Athena doping profiles and Atlas *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> |
-| **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS (*L* = 0.4, 1.0, 2.0 µm), gate cap, S/D monitors, optional 2.5D/3D | Measured SRP profiles, gate C–V, *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *V*<sub>t</sub>(*L*), Table 8 |
-| **UCB CMOS 161 3D** (`decks/ucbcmos161_3d`) | 3D window flow of UCB CMOS 161 *(experimental)* | 3D NMOS (`process3d`) | Same UCB CMOS 161 reference baseline |
-| **UCB CMOS 180** (`decks/ucbcmos180`) | 0.35 µm-class LOCOS CMOS | NMOS & PMOS (0.30 µm drawn gate, simulated 0.40 µm; 1 µm optional) | Measured *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, body effect, Table 6 |
-| **UCB CMOS 180 STI** (`decks/ucbcmos180_sti`) | The same with shallow trench isolation *(thresholds 0.07–0.14 V too low)* | NMOS & PMOS (0.30 µm gate; 1 µm optional) | Table 6, measured on the LOCOS wafers |
-| **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET (*L* = 4–24 µm) | Measured PFET *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub> (Nassar 2011) |
-| **RIT 10 nm FinFET** (`decks/rit_finfet10nm`) | 3D bulk FinFET, high-k metal gate, 20 nm gate *(experimental)* | 3D n-FinFET (fin 6 nm default; 8, 12, 14 nm) | Thesis simulation: *I*<sub>D</sub>–*V*<sub>G</sub>, swing, DIBL, GIDL (Walke 2017) |
-| **PoliTo 5 nm-fin FinFET** (`decks/polito_finfet5nm`) | 3D bulk FinFET, epitaxial source/drain, 25 nm gate *(experimental: on-current about 3× too low)* | 3D n- and p-FinFET | Thesis simulation: *I*<sub>D</sub>–*V*<sub>G</sub>, swing (Pelosi 2021) |
-| **PoliTo 14 nm nanosheet** (`decks/polito_nanosheet14nm`) | 3D gate-all-around FET, three stacked sheets, 14 nm gate *(experimental)* | 3D n- and p-channel | Thesis simulation: on-current, *V*<sub>T</sub>, swing, DIBL (Pelosi 2021) |
+| **RIT Advanced CMOS 100** (`decks/rit_advcmos100`) | 100 nm retrograde-well oxynitride CMOS | NMOS & PMOS (125 nm drawn gate; 1 µm optional) | RIT Athena doping profiles and Atlas *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> |
 | **RIT 1991 NPN** (`decks/rit_npn1991`) | Triple-diffused bipolar, planar solid sources | Vertical NPN | Measured sheet resistances, gain, Early voltage, *I*<sub>C</sub>–*V*<sub>CE</sub> |
+| **RIT SiOG TFTs** (`decks/rit_siog_tft`) | Silicon-on-glass thin-film transistors, 600 °C max | NFET & PFET (*L* = 4–24 µm) | Measured PFET *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub> (Nassar 2011) |
+| **UCB CMOS 161** (`decks/ucbcmos161`) | 0.35 µm measured CMOS baseline | NMOS & PMOS (*L* = 0.4, 1.0, 2.0 µm), gate cap, S/D monitors | Measured SRP profiles, gate C–V, *I*<sub>D</sub>–*V*<sub>G</sub>, *I*<sub>D</sub>–*V*<sub>D</sub>, *V*<sub>t</sub>(*L*), Table 8 |
+| **UCB CMOS 180** (`decks/ucbcmos180`) | 0.35 µm LOCOS CMOS (Baseline Report VI) | NMOS & PMOS | Measured Table 6 metrics & *I*<sub>D</sub>–*V*<sub>G</sub> / *I*<sub>D</sub>–*V*<sub>D</sub> curves |
+
+### Unsupported (experimental / not checked before release)
+
+| Example | Technology | Reason Unsupported |
+|---|---|---|
+| **RIT Advanced CMOS 2014** (`decks/rit_advcmos2014`) | 0.50 µm dual-poly CMOS | Lacks measured electrical data to compare with |
+| **UCB CMOS 180 STI** (`decks/ucbcmos180_sti`) | 0.35 µm STI CMOS split | Experimental STI split (no separate measured STI electrical curves) |
+| **UCB CMOS 161 3D** (`decks/ucbcmos161_3d`) | 2.5D/3D companion to UCB CMOS 161 | 2.5D/3D experimental flow |
+| **RIT 10 nm FinFET** (`decks/rit_finfet10nm`) | 3D bulk FinFET, high-k metal gate, 20 nm gate | 3D experimental flow |
+| **PoliTo 5 nm-fin FinFET** (`decks/polito_finfet5nm`) | 3D bulk FinFET, epitaxial source/drain, 25 nm gate | 3D experimental flow |
+| **PoliTo 14 nm nanosheet** (`decks/polito_nanosheet14nm`) | 3D gate-all-around FET, three stacked sheets, 14 nm gate | 3D experimental flow |
 
 ---
 

@@ -1,6 +1,11 @@
 # Example Flows
 
-Open TCAD ships with **thirteen mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). All include a pre-built HTML report in `docs/examples/`, made from a complete run in the Wafer Fab page (24 December 2026). The three 3D examples (`rit_finfet10nm`, `polito_finfet5nm`, `polito_nanosheet14nm`) were run with v0.4, whose 3D simulation v0.45 leaves unchanged; the others with v0.45. `ucbcmos161_3d` is an experimental 2.5D/3D companion to UCB CMOS 161. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](device-simulation.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
+Open TCAD ships with **thirteen mask-driven technology projects** under `decks/`, listed in `decks/examples.json` (other folders of `decks/` are working decks and do not ship). They are divided into two tiers:
+
+- **Supported (7 flows — verified before release):** `rit_pmos150`, `rit_subcmos2014`, `rit_advcmos100`, `rit_npn1991`, `rit_siog_tft`, `ucbcmos161`, and `ucbcmos180`. Only supported flows are checked by the pre-release verification suite (`tests/run_all.sh`, `tests/validate_references.py`, and `.github/workflows/examples.yml`).
+- **Unsupported (6 flows — experimental / not checked before release):** all 2.5D and 3D decks (`ucbcmos161_3d`, `rit_finfet10nm`, `polito_finfet5nm`, `polito_nanosheet14nm`), `rit_advcmos2014` (lacks measured electrical data to compare with), and `ucbcmos180_sti` (experimental STI split without separate measured STI electrical curves).
+
+The **Examples…** menu in **Open TCAD Wafer Fab** groups them into **Supported** and **Unsupported** sections. Each project contains a single `process.in` (SUPREM-IV), one Genius input file per device in `genius/` (see [Device Genius files](device-simulation.md#device-genius-files)), a GDS layout (`layout/`), and provenance-labeled reference data (`reference/<flow>.json`).
 
 All of them run directly inside **Open TCAD Wafer Fab** (`tcad-fab`):
 

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Validate all shipped decks/*/reference/<flow>.json files against the Open TCAD reference schema."""
+"""Validate supported decks/*/reference/<flow>.json files against the Open TCAD reference schema.
+
+Pass --all to also validate unsupported example flows."""
 
 from __future__ import annotations
 
@@ -12,7 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LITERATURE = ROOT / "suprem4/doc/literature.md"
 VALID_KINDS = {"profile", "idvg", "idvd", "cv", "vt_vs_l", "gummel", "icvce", "scalar"}
 VALID_PROVENANCE = {"measured", "rit_simulation", "ucb_simulation", "simulation", "target", "hand_calc"}
-FLOWS = tuple(json.loads((Path(__file__).resolve().parents[1] / "decks/examples.json").read_text())["examples"])
+_MANIFEST = json.loads((ROOT / "decks/examples.json").read_text(encoding="utf-8"))
+SUPPORTED_FLOWS = tuple(_MANIFEST.get("supported", _MANIFEST.get("examples", [])))
+ALL_FLOWS = tuple(_MANIFEST.get("supported", []) + _MANIFEST.get("unsupported", []) or _MANIFEST.get("examples", []))
+FLOWS = SUPPORTED_FLOWS
 
 
 def validate_file(path: Path) -> list[str]:
@@ -90,10 +95,12 @@ def validate_report_notes(flow: str) -> list[str]:
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    flows = ALL_FLOWS if "--all" in args else SUPPORTED_FLOWS
     total_items = 0
     all_errors: list[str] = []
-    for flow in FLOWS:
+    for flow in flows:
         path = ROOT / "decks" / flow / "reference" / f"{flow}.json"
         if not path.is_file():
             all_errors.append(f"Missing reference file: {path.relative_to(ROOT)}")
@@ -107,7 +114,7 @@ def main() -> int:
     # The CSV copies (reference/csv) must match the JSON: suprem4/tools/reference_csv.py writes them.
     sys.path.insert(0, str(ROOT / "suprem4" / "tools"))
     from reference_csv import flow_csv
-    for flow in FLOWS:
+    for flow in flows:
         folder = ROOT / "decks" / flow / "reference" / "csv"
         wanted = flow_csv(ROOT / "decks" / flow)
         present = {p.name for p in folder.glob("*.csv")} if folder.is_dir() else set()
@@ -121,7 +128,8 @@ def main() -> int:
         for e in all_errors:
             print(f"  FAIL  {e}", file=sys.stderr)
         return 1
-    print(f"PASS reference schema validation: {len(FLOWS)} flows, {total_items} items, CSV copies current, report notes name existing devices and items.")
+    scope = "all" if "--all" in args else "supported"
+    print(f"PASS reference schema validation: {len(flows)} {scope} flows, {total_items} items, CSV copies current, report notes name existing devices and items.")
     return 0
 
 

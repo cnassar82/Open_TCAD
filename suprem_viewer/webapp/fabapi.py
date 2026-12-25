@@ -251,9 +251,11 @@ class FabAPI:
         import new_project   # noqa: E402
         root = tcad_paths.projects_dir()
         out = []
-        for deck in new_project.example_projects(tcad_paths.examples_dir()):
+        for entry in new_project.example_entries(tcad_paths.examples_dir()):
+            deck = entry["deck"]
             copy = root / deck.parent.name / new_project.DECK
             out.append({"name": deck.parent.name, "title": new_project.project_title(deck),
+                        "supported": entry["supported"], "reason": entry["reason"],
                         "copy": str(copy) if copy.is_file() else None})
         return {"examples": out, "projects": str(root)}
 

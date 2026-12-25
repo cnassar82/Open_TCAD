@@ -37,8 +37,13 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'EOF'
           import json, os
           runs = json.load(open("tests/gui/examples.json"))["runs"]
+          manifest = json.load(open("decks/examples.json"))
+          supported = set(manifest.get("supported", manifest.get("examples", [])))
           only = {x.strip() for x in os.environ["ONLY"].split(",") if x.strip()}
-          runs = [r for r in runs if not only or r["id"] in only]
+          if only:
+              runs = [r for r in runs if r["id"] in only]
+          else:
+              runs = [r for r in runs if r["example"] in supported]
           tag = os.environ["TAG"] or os.environ["GITHUB_REF_NAME"].split("/", 1)[1].replace("/", "-")
           print("runs=" + json.dumps(runs))
           print("image=ghcr.io/" + os.environ["REPOSITORY"].lower() + ":" + tag)

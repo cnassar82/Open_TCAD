@@ -146,16 +146,35 @@ def create_project(folder: Path, gds: Path | None = None) -> Path:
     return deck
 
 
-def example_projects(examples: Path) -> list[Path]:
-    """The shipped example flows, in the order of decks/examples.json: decks/<flow>/process.in with
-    per-device Genius files in genius/. Without the list, every such folder."""
+def example_entries(examples: Path, *, supported_only: bool = False) -> list[dict]:
+    """The shipped example flows, in the order of decks/examples.json: supported first,
+    then unsupported. Each entry has ``deck``, ``supported``, and optional ``reason``."""
     examples = Path(examples)
     manifest = examples / "examples.json"
+    entries: list[dict] = []
     if manifest.is_file():
-        decks = [examples / flow / DECK for flow in json.loads(manifest.read_text(encoding="utf-8"))["examples"]]
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        if "supported" in data or "unsupported" in data:
+            reasons = data.get("unsupported_reasons") or {}
+            for flow in data.get("supported", []):
+                entries.append({"deck": examples / flow / DECK, "supported": True, "reason": None})
+            if not supported_only:
+                for flow in data.get("unsupported", []):
+                    entries.append({"deck": examples / flow / DECK, "supported": False,
+                                    "reason": reasons.get(flow)})
+        else:
+            for flow in data.get("examples", []):
+                entries.append({"deck": examples / flow / DECK, "supported": True, "reason": None})
     else:
-        decks = sorted(examples.glob(f"*/{DECK}"))
-    return [path for path in decks if path.is_file() and (path.parent / device_deck.FOLDER).is_dir()]
+        for path in sorted(examples.glob(f"*/{DECK}")):
+            entries.append({"deck": path, "supported": True, "reason": None})
+    return [e for e in entries if e["deck"].is_file() and (e["deck"].parent / device_deck.FOLDER).is_dir()]
+
+
+def example_projects(examples: Path, *, supported_only: bool = False) -> list[Path]:
+    """The shipped example flows, in the order of decks/examples.json: decks/<flow>/process.in with
+    per-device Genius files in genius/. Without the list, every such folder."""
+    return [entry["deck"] for entry in example_entries(examples, supported_only=supported_only)]
 
 
 def project_title(path: Path) -> str:

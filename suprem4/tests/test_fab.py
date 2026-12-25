@@ -97,7 +97,8 @@ def test_polygon_and_single_cell():
 
 
 def test_round_trip_shipped_decks():
-    examples = json.loads((ROOT / "decks" / "examples.json").read_text())["examples"]
+    manifest = json.loads((ROOT / "decks" / "examples.json").read_text())
+    examples = manifest.get("supported", manifest.get("examples", []))
     for name in examples:
         text = (ROOT / "decks" / name / "process.in").read_text(encoding="utf-8")
         flow = fab_flow.parse(text)
@@ -1461,8 +1462,13 @@ def test_fab_api():
             os.environ["TCAD_PROJECTS"] = str(projects)
             try:
                 listed = call("fab/examples")
-                names = json.loads((ROOT / "decks" / "examples.json").read_text())["examples"]
+                manifest = json.loads((ROOT / "decks" / "examples.json").read_text())
+                supported = manifest.get("supported", manifest.get("examples", []))
+                unsupported = manifest.get("unsupported", [])
+                names = supported + unsupported
                 assert [e["name"] for e in listed["examples"]] == names and not any(e["copy"] for e in listed["examples"])
+                assert [e["name"] for e in listed["examples"] if e["supported"]] == supported
+                assert [e["name"] for e in listed["examples"] if not e["supported"]] == unsupported
                 first = call("fab/example-open", {"name": "rit_npn1991"})
                 assert first["copied"] and Path(first["deck"]) == projects / "rit_npn1991" / "process.in"
                 again = call("fab/example-open", {"name": "rit_npn1991"})
