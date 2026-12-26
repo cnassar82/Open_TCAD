@@ -402,24 +402,44 @@ structure outfile=silicide.str
 #| @curve transfer device=pmos_l04 role=linear scale=linear width=2.07 ref=reference/ucbcmos161.json#pmos_body_vbs0,pmos_body_vbs1,pmos_body_vbs2,pmos_body_vbs3 title="Fig. 15: PMOS linear ID–VG at VBS = 0, 1, 2, 3 V"
 #| @curve output device=nmos_l04 scale=linear width=2.29 ref=reference/ucbcmos161.json#nmos_idvd_vg1,nmos_idvd_vg2,nmos_idvd_vg3,nmos_idvd_vg4 title="Fig. 17: NMOS ID–VD at VG = 1 … 4 V"
 #| @curve output device=pmos_l04 scale=linear width=2.07 ref=reference/ucbcmos161.json#pmos_idvd_vg1,pmos_idvd_vg2,pmos_idvd_vg3,pmos_idvd_vg4 title="Fig. 17: PMOS ID–VD at VG = −1 … −4 V"
+#|
+#| ### Against UCB's Appendix F BSIM3v3 SPICE card (wide device, no narrow-width K3)
+#| A 2D simulation models a wide device without LOCOS narrow-width encroachment (`K3 = K3b = 0` removes
+#| the ~30–37 mV LOCOS narrow-width shift from UCB's W = 2.5 µm NMOS card). Both short-channel (0.4 µm)
+#| and long-channel (1.0 µm) transistors are compared directly against the wide SPICE card (and Appendix E
+#| measured subthreshold points at 0.4 µm).
+#| @curve transfer device=nmos_l04 scale=log vbs=0 abs=y width=2.29 ymin=1e-11 ref=reference/ucbcmos161.json#nmos_l04_spice_wide_vd0.05,nmos_l04_spice_wide_vd3.3,nmos_l04_appe_subth_vd0.05 title="L = 0.4 µm NMOS subthreshold vs wide SPICE card and Appendix E"
+#| @curve transfer device=pmos_l04 scale=log vbs=0 abs=xy width=2.07 ymin=1e-11 ref=reference/ucbcmos161.json#pmos_l04_spice_wide_vd0.05,pmos_l04_spice_wide_vd3.3,pmos_l04_appe_subth_vd0.05 title="L = 0.4 µm PMOS subthreshold vs wide SPICE card and Appendix E"
+#| @curve transfer device=nmos_l04 role=linear scale=linear width=2.29 ref=reference/ucbcmos161.json#nmos_l04_spice_wide_vbs0,nmos_l04_spice_wide_vbs1,nmos_l04_spice_wide_vbs2,nmos_l04_spice_wide_vbs3 title="L = 0.4 µm NMOS linear ID–VG (VBS = 0 … −3 V) vs wide SPICE card"
+#| @curve transfer device=pmos_l04 role=linear scale=linear width=2.07 ref=reference/ucbcmos161.json#pmos_l04_spice_wide_vbs0,pmos_l04_spice_wide_vbs1,pmos_l04_spice_wide_vbs2,pmos_l04_spice_wide_vbs3 title="L = 0.4 µm PMOS linear ID–VG (VBS = 0 … 3 V) vs wide SPICE card"
+#| @curve output device=nmos_l04 scale=linear width=2.29 ref=reference/ucbcmos161.json#nmos_l04_spice_wide_idvd_vg1,nmos_l04_spice_wide_idvd_vg2,nmos_l04_spice_wide_idvd_vg3,nmos_l04_spice_wide_idvd_vg4 title="L = 0.4 µm NMOS ID–VD vs wide SPICE card"
+#| @curve output device=pmos_l04 scale=linear width=2.07 ref=reference/ucbcmos161.json#pmos_l04_spice_wide_idvd_vg1,pmos_l04_spice_wide_idvd_vg2,pmos_l04_spice_wide_idvd_vg3,pmos_l04_spice_wide_idvd_vg4 title="L = 0.4 µm PMOS ID–VD vs wide SPICE card"
+#| @curve transfer device=nmos_l1 scale=log vbs=0 abs=y width=2.29 ymin=1e-11 ref=reference/ucbcmos161.json#nmos_l1_spice_wide_vd0.05,nmos_l1_spice_wide_vd3.3 title="L = 1.0 µm NMOS subthreshold vs wide SPICE card"
+#| @curve transfer device=pmos_l1 scale=log vbs=0 abs=xy width=2.07 ymin=1e-11 ref=reference/ucbcmos161.json#pmos_l1_spice_wide_vd0.05,pmos_l1_spice_wide_vd3.3 title="L = 1.0 µm PMOS subthreshold vs wide SPICE card"
+#| @curve transfer device=nmos_l1 role=linear scale=linear width=2.29 ref=reference/ucbcmos161.json#nmos_l1_spice_wide_vbs0,nmos_l1_spice_wide_vbs1,nmos_l1_spice_wide_vbs2,nmos_l1_spice_wide_vbs3 title="L = 1.0 µm NMOS linear ID–VG (VBS = 0 … −3 V) vs wide SPICE card"
+#| @curve transfer device=pmos_l1 role=linear scale=linear width=2.07 ref=reference/ucbcmos161.json#pmos_l1_spice_wide_vbs0,pmos_l1_spice_wide_vbs1,pmos_l1_spice_wide_vbs2,pmos_l1_spice_wide_vbs3 title="L = 1.0 µm PMOS linear ID–VG (VBS = 0 … 3 V) vs wide SPICE card"
+#| @curve output device=nmos_l1 scale=linear width=2.29 ref=reference/ucbcmos161.json#nmos_l1_spice_wide_idvd_vg1,nmos_l1_spice_wide_idvd_vg2,nmos_l1_spice_wide_idvd_vg3,nmos_l1_spice_wide_idvd_vg4 title="L = 1.0 µm NMOS ID–VD vs wide SPICE card"
+#| @curve output device=pmos_l1 scale=linear width=2.07 ref=reference/ucbcmos161.json#pmos_l1_spice_wide_idvd_vg1,pmos_l1_spice_wide_idvd_vg2,pmos_l1_spice_wide_idvd_vg3,pmos_l1_spice_wide_idvd_vg4 title="L = 1.0 µm PMOS ID–VD vs wide SPICE card"
+#|
 #| @trend transfer.VT_lin_V device=nmos_l04,nmos_l1,nmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#nmos_vt_vs_l_vbs0,nmos_vt_vs_l_vbs1,nmos_vt_vs_l_vbs2,nmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18a: NMOS VT against gate length, |VBS| = 0 to 3 V"
 #| @trend transfer.VT_lin_V device=pmos_l04,pmos_l1,pmos_l2 x=gate_length_um vbs=0,1,2,3 ref=reference/ucbcmos161.json#pmos_vt_vs_l_vbs0,pmos_vt_vs_l_vbs1,pmos_vt_vs_l_vbs2,pmos_vt_vs_l_vbs3 xlabel="Drawn gate length (µm)" ylabel="VT (V)" title="Fig. 18b: PMOS VT against gate length, |VBS| = 0 to 3 V"
 #|
 #| ## Known differences
-#| - **Gate C–V.** The curve turns on 0.17 V early at 2.0 fF/µm² and 0.27 V early at 2.8 fF/µm². In inversion it is 1.5 % too high
-#|   (3.68 against 3.63 fF/µm² at 2.8 V), in accumulation 1 %.
-#| - **NMOS threshold.** At L = 2 µm it is 18 mV high (0.689 against 0.671 V). At 0.4 µm it depends on the transistor: 0.627 V here
-#|   against 0.64 V (Fig. 15), 0.67 V (Table 8) and 0.70 V (Fig. 12). UCB's transistors stay flat down to 0.4 µm, with a hump at
-#|   0.6 µm (reverse short-channel effect); the simulated ones fall by 62 mV.
-#| - **PMOS threshold.** Within 1 mV at L = 2 µm and 27 mV low at 0.4 µm (0.540 against 0.567 V, Fig. 18b).
-#| - **PMOS saturation current** in Fig. 11 is 14–21 % too low from 1.5 V on, while the output curves of Fig. 17 agree within 3 % from
-#|   2 V on: the two figures show different transistors.
-#| - **Profiles.** The p-well holds 36 % more boron than the SRP shows (0.25–2.45 µm deep). N+ source/drain: 56 Ω/sq against 40.
-#| - **NMOS channel length.** UCB's BSIM3 card has `lint = −0.049 µm`: the NMOS channel is electrically 0.50 µm long
-#|   under a 0.4 µm gate (Table 8 prints this ΔL without its sign), against 0.33 µm here, so the NMOS linear current
-#|   comes out up to 21 % too high at equal gate drive and K is 93 µA/V² (Table 8: 68; the transistor of
-#|   Appendix E: 84). At a 1 V gate the current is 34 % too high in Fig. 17 and 74 % in Fig. 12, because the simulated
-#|   threshold is also below those transistors'. UCB's next lot with the same LDD (CMOS170, `lint = +0.030 µm`) has a 0.34 µm
-#|   channel, as simulated. The LDD is left as the run sheet has it.
+#| - **2D vs W = 2.5 µm narrow-width shift.** UCB's W = 2.5 µm NMOS includes a +30 to +37 mV LOCOS narrow-width
+#|   `K3` threshold shift (and Fig. 12 is an additional +72 mV higher-VT die than UCB's own SPICE card). Against
+#|   the wide-device SPICE card (`K3 = 0`), 0.4 µm NMOS VT (`gm_max`) agrees within 9.9 mV RMS across VBS = 0 to −3 V
+#|   (−9 / +17 / −5 / 0 mV) with published Fair & Tsai (1978) boron segregation (`Seg.0 = 89.7, Seg.E = 0.64`),
+#|   published Slotboom/Klaassen `PolySi` BGN, and published Canali (1975) high-field velocity saturation.
+#| - **NMOS subthreshold slope vs SPICE card.** Simulation gives ~86 mV/dec at VBS = 0 (matching Table 8's 85 mV/dec
+#|   and Fig. 12/16's 86.6 mV/dec), whereas UCB's BSIM3 card sets `nfactor = 0` (78 mV/dec at 0.4 µm, 61 mV/dec at 1 µm).
+#|   At 0.4 µm, VD = 3.3 V subthreshold tracks the wide card closely while VD = 50 mV subthreshold sits ~20–38 mV low.
+#| - **Gate C–V.** With `PolySi` BGN and Fair & Tsai `m = 0.16`, the 1 MHz C–V rms improves to 0.083 fF/µm² (residual
+#|   shifts −15 / −13 / +14 mV across accumulation / depletion / turn-on); the quasi-static curve plotted here omits
+#|   the 1 MHz lateral RC roll-off in the turn-on branch.
+#| - **PMOS body effect and series resistance.** At 0.4 µm, PMOS VT is within 2 mV at VBS = 0 and +3 / +11 / +37 mV at
+#|   VBS = 1 / 2 / 3 V; ID–VD matches Fig. 17 within ±4 % at VG = −2 to −4 V. The PMOS `contact_res` (370 Ω·µm a side)
+#|   is fitted; the measured contact resistance is ~40 Ω·µm.
+#| - **Profiles.** The p-well holds ~25–35 % more boron than SRP from 0.12–1.5 µm (surface 0–0.12 µm has a known UCB SRP
+#|   artifact; UCB C–V gives 2.1×10¹⁷). The P⁺ S/D profile has a ~2.2× shoulder at 85–120 nm.
 #| - **Not simulated:** PSG densification (900 °C 10 s, ~1 nm of dopant motion), contacts and metal.
 quit

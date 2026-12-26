@@ -1,7 +1,7 @@
 # Genius input for UCB CMOS180 PMOS.
 # contact_res: series resistance per side at the electrical width, 2.07 um: this run's contact (0.92 ohm, Table 6) and what the
 # linear region of decks/ucbcmos161 lacks at every gate voltage (about 530 ohm for both sides; same fab, nearly the same recipe).
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=546
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=3e11 contact_res=546
 
 CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=5.29

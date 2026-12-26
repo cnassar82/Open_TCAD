@@ -1,0 +1,59 @@
+* UC Berkeley CMOS161 (0.35 um baseline run, UCB/ERL M05/15, 2005)
+* Appendix F BSIMPro+ BSIM3v3.2 model cards (extracted on L = 0.4..1.0 um, W = 2.5..5.0 um).
+* Source: process_flows/UCB/cmos161/baselinerptIV.pdf, Appendix F.
+*
+* Note: Compatible with ngspice (level=8 version=3.2.4); Cadence/Spectre-only
+* parameters omitted. For 2D wide-device comparison (no LOCOS narrow-width effect),
+* set k3=0 k3b=0.
+
+.model nmos_ucb161 nmos level=8 version=3.2.4
++ lmin=4e-07 lmax=1e-06 wmin=2.5e-06 wmax=5e-06 mobmod=1
++ capmod=3 nqsmod=0 tnom=25 tox=8e-09 toxm=8e-09
++ wint=5.80915e-08 lint=-4.89896e-08 dlc=0 dwc=0 ll=2.10975e-21
++ wl=0 lln=1.99341 wln=1 lw=0 ww=-3.45449e-09
++ lwn=1 wwn=0.1 lwl=0 wwl=0 cgbo=0
++ cgso=0 cgdo=0 xpart=1 vth0=0.609292 k1=1.04009
++ k2=-0.200071 k3=9.7848 k3b=-0.859772 nlx=3.71449e-08 dvt0=15.9324
++ dvt1=0.556948 dvt2=-0.0312105 dvt0w=0 dvt1w=0 dvt2w=0
++ nch=6.07156e+17 voff=-0.0660487 nfactor=0 cdsc=0.0453007 cdscb=0.00890838
++ cdscd=0 cit=-5.38941e-05 u0=0.0202144 ua=-1.1641e-09 ub=1.9708e-18
++ uc=-4.53793e-12 ngate=1e+30 xj=1.5e-07 w0=0 prwg=-0.000189438
++ prwb=-0.0309999 wr=0.714174 rdsw=1309.89 a0=0.725311 ags=0.10746
++ a1=0 a2=0.99 b0=1.20446e-07 b1=0 vsat=114125
++ keta=0.0557943 dwg=0 dwb=-5.12419e-09 alpha0=0 beta0=30
++ pclm=1.00375 pdiblc1=0.32746 pdiblc2=0.00163543 pdiblcb=-0.166504 drout=0.56
++ pvag=1 pscbe1=5e+08 pscbe2=1e-20 delta=0.01 eta0=0.0122203
++ etab=-0.00965467 dsub=0.106831 elm=5 alpha1=0 vfb=-0.632016
++ clc=1e-07 cle=0.6 cf=0 ckappa=0.6 cgdl=0
++ cgsl=0 vfbcv=-1.24703 acde=1 moin=15 noff=1
++ voffcv=0 kt1=-0.11 kt1l=0 kt2=0.022 ute=-1.5
++ ua1=4.31e-09 ub1=-7.61e-18 uc1=-5.6e-11 prt=0 at=33000
++ noimod=1 noia=1e+20 noib=50000 noic=-1.4e-12 em=4.1e+07
++ af=1 ef=1 kf=0 js=0.0001 jsw=0
++ cj=0.0005 mj=0.5 cjsw=5e-10 mjsw=0.33 pb=1
+
+.model pmos_ucb161 pmos level=8 version=3.2.4
++ lmin=4e-07 lmax=1e-06 wmin=2.5e-06 wmax=5e-06 mobmod=1
++ capmod=3 nqsmod=0 tnom=25 tox=1.5e-08 toxm=1.5e-08
++ wint=2.95662e-07 lint=4.09254e-08 dlc=0 dwc=0 ll=-2.46607e-19
++ wl=0 lln=1.60941 wln=1 lw=0 ww=-2.78974e-09
++ lwn=1 wwn=0.1 lwl=0 wwl=0 cgbo=0
++ cgso=0 cgdo=0 xpart=1 vth0=-0.5959 k1=0.6308
++ k2=-0.04962 k3=-0.637557 k3b=-0.552886 nlx=0 dvt0=2.0495
++ dvt1=1.13329 dvt2=-0.153201 dvt0w=0 dvt1w=0 dvt2w=0
++ nch=6.3523e+16 voff=-0.0649016 nfactor=0 cdsc=0.00744999 cdscb=0.00207323
++ cdscd=0 cit=-5.34048e-05 u0=0.01568 ua=-4.344e-11 ub=4.579e-18
++ uc=-8.664e-11 ngate=1e+30 xj=2.5e-07 w0=0 prwg=-0.0509742
++ prwb=-0.0677802 wr=0.696282 rdsw=1633 a0=1.04658 ags=0.0938102
++ a1=0 a2=0.4 b0=-9.64472e-08 b1=0 vsat=380000
++ keta=-0.029033 dwg=0 dwb=1.71506e-08 alpha0=0 beta0=30
++ pclm=0.01 pdiblc1=0.00924726 pdiblc2=0.000123252 pdiblcb=-0.166504 drout=0.56
++ pvag=0 pscbe1=2.82843e+08 pscbe2=1e-20 delta=0.01 eta0=0.061068
++ etab=-0.0342252 dsub=0.786927 elm=5 alpha1=0 vfb=-0.632016
++ clc=1e-07 cle=0.6 cf=0 ckappa=0.6 cgdl=0
++ cgsl=0 vfbcv=-0.764456 acde=1 moin=15 noff=1
++ voffcv=0 kt1=-0.11 kt1l=0 kt2=0.022 ute=-1.5
++ ua1=4.31e-09 ub1=-7.61e-18 uc1=-5.6e-11 prt=0 at=33000
++ noimod=1 noia=1e+20 noib=50000 noic=-1.4e-12 em=4.1e+07
++ af=1 ef=1 kf=0 js=0.0001 jsw=0
++ cj=0.0005 mj=0.5 cjsw=5e-10 mjsw=0.33 pb=1

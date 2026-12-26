@@ -1,5 +1,5 @@
 # Genius input for UCB CMOS180 NMOS (universal v0.15 IALM calibration, Table 6 Rc = 1.15 ohm on W=2.5 um -> 3 ohm um).
-physics mobility=IALM qf=1e10 vandort=on poly_depletion=on contact_res=3
+physics mobility=IALM qf=1e10 vandort=on poly_depletion=on nint=3e11 contact_res=3
 
 CONTACT Type=OhmicContact ID=drain
 CONTACT Type=GateContact  ID=gate WorkFunction=4.17

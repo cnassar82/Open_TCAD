@@ -151,7 +151,7 @@ printed gate length was chosen earlier with these curves.
   gives 12.
 - **The RIT and Polito decks are not changed.** Each sets its own segregation and was fitted to its own data with it. Changing
   that value means refitting them.
-- **The HTML reports in `docs/examples/` are still the runs of 24 December.** They do not show these values yet.
+- **The HTML reports in `docs/examples/` for `ucbcmos161`, `ucbcmos180`, `ucbcmos180_sti`, and `rit_pmos150` have been rebuilt** through the Wafer Fab GUI with these final parameters (including the Appendix F BSIM3 wide-device overlays at 0.4 µm and 1.0 µm in `ucbcmos161.html`, where 2D 1.0 µm NMOS gives $V_T = 0.620\,\text{V}$ vs $0.628\,\text{V}$ wide card, $−8\,\text{mV}$, and 1.0 µm PMOS gives $−0.598\,\text{V}$ vs $−0.594\,\text{V}$, $−4\,\text{mV}$).
 
 ## 6. How it was checked
 

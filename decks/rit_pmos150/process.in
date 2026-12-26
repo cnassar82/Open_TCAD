@@ -34,13 +34,13 @@
 #|
 #| ## Model choices
 #| **Process (SUPREM-IV).** Vertical oxidation with `method fermi vertical` for the initial
-#| boron-free masking oxide (recipe 406), switching to `method two.dim vertical` with calibrated OED
-#| (`theta.0=0.35`, `theta.E=0.5481`) after the boron implant so the 1100 °C wet drive-in captures
-#| oxidation-enhanced boron diffusion ($x_j \approx 2.0\text{–}2.1\text{ }\mu\text{m}$). Calibrated
-#| defaults apply for boron diffusivity and segregation (`Seg.0=41.44`, `Seg.E=0.5127`), activation
-#| kinetics, and the dual-Pearson boron table with 7° tilt and 30° rotation (the traveler does not
-#| state the implant angles). Furnace recipes run with their ramps (`diffuse … t.final=`), with the
-#| recipe 270 dry O₂ soak tuned from 90 to 97.5 min to hit the 700 Å gate-oxide target.
+#| boron-free masking oxide (recipe 406), switching to `method two.dim vertical` with a wet-drive OED
+#| override (`theta.0=0.35`, `theta.E=0.5481`) and Fair & Tsai (1978) boron segregation (`Seg.0=89.7`,
+#| `Seg.E=0.64`) after the boron implant so the 1100 °C wet drive-in captures oxidation-enhanced boron
+#| diffusion ($x_j \approx 2.3\,\mu\text{m}$). Calibrated defaults apply for boron diffusivity, activation
+#| kinetics, and the dual-Pearson boron table with 7° tilt and 30° rotation (the traveler does not state
+#| the implant angles). Furnace recipes run with their ramps (`diffuse … t.final=`), with the recipe 270
+#| dry O₂ soak tuned from 90 to 97.5 min to hit the 700 Å gate-oxide target.
 #|
 #| **Device (Genius).** Aluminum gate (work function 4.25 eV, matching Genius's built-in Al work
 #| function for Si electron affinity 4.17 eV), IALM mobility, van Dort quantum correction, fixed oxide
@@ -51,9 +51,9 @@
 option quiet
 # max.points: the mesh point limit; the 140 to 170 um wide cuts come close to it
 method fermi vertical max.points=25000
-# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C).
-boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
-boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+# Boron segregation: Fair & Tsai (1978, wet/near-dry O2), C(Si)/C(ox) = 0.16 at 900 C, 0.40 at 1100 C (SUPREM-IV default).
+boron silicon /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
 mask name=DIFF gds=1/0 edge.spac=0.25
 mask name=OXIDE gds=2/0 edge.spac=0.5
 mask name=CONTACT gds=3/0 edge.spac=1
@@ -110,7 +110,7 @@ structure outfile=diffusion_window.str
 #%% cell id=implant title="As implanted: boron in the windows only"
 # PDF p.35: B11 2e15 cm-2 75 keV.
 implant boron dose=2e15 energy=75 dualpearson angle=7 rotation=30
-# Switch to two.dim with calibrated OED for the 1100 C wet drive-in and 1000 C gate oxidation.
+# Switch to two.dim with a wet-drive OED override for the 1100 C wet drive-in and 1000 C gate oxidation.
 method two.dim vertical
 interstitial silicon /oxide theta.0=0.35 theta.E=0.5481
 structure outfile=implant.str
