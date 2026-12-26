@@ -6,10 +6,10 @@
 # (a 2 um neck under the gate's end cap): in the 2D section the body floats.
 # Sputtered molybdenum gate, work function 4.6 eV (typical, not fitted). Interface traps Dit = 1e12
 # cm-2 eV-1 on every Si/oxide interface (front LPCVD oxide and the bonded glass), and an interface charge that
-# scatters the carriers, nint = 2e12 cm-2: both fitted on the PFET (pfet.inp), whose film and oxides are the
+# scatters the carriers, nint = 3e12 cm-2: both fitted on the PFET (pfet.inp), whose film and oxides are the
 # same. The NFET has no measured curve, so nothing here is checked against data. No fixed charge (qf=0).
 
-physics mobility=IALM qf=0 vandort=on dit=1e12 nint=2e12
+physics mobility=IALM qf=0 vandort=on dit=1e12 nint=3e12
 # Full interface and roughness scattering also for carriers in silicon of their own type, such as the holes of
 # the PFET. IALM's defaults (0.25 and 0) were set on this PFET with a device mesh too coarse for its channel.
 PMI Region=region_0 Type=Mobility Model=IALM real<ACC.COUL>=1 real<ACC.SR>=1

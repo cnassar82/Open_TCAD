@@ -4,13 +4,13 @@
 # electrode; the body pad is off the cut, so in the 2D section the body floats.
 # Sputtered molybdenum gate, work function 4.6 eV (typical, not fitted). Interface traps Dit = 1e12
 # cm-2 eV-1 on every Si/oxide interface (front LPCVD oxide and the bonded glass), and an interface charge that
-# scatters the carriers, nint = 2e12 cm-2. These two are fitted, both on the PFET W/L = 24/12 transfer curve at
+# scatters the carriers, nint = 3e12 cm-2. These two are fitted, both on the PFET W/L = 24/12 transfer curve at
 # VD = -0.1 V (Fig. 4.13): dit from its subthreshold slope, nint from its current. The curves at VD = -5 V and
 # the output curves are not used for the fit. No fixed charge (qf=0).
 # The tests repeat the dissertation's measurements (Figs. 4.12-4.14): ID-VG at VD = -0.1 and -5 V from
 # VG = +1 V, ID-VD at VG = -1 ... -5 V.
 
-physics mobility=IALM qf=0 vandort=on dit=1e12 nint=2e12
+physics mobility=IALM qf=0 vandort=on dit=1e12 nint=3e12
 # Full interface and roughness scattering also for carriers in silicon of their own type, such as the holes of
 # the PFET. IALM's defaults (0.25 and 0) were set on this PFET with a device mesh too coarse for its channel.
 PMI Region=region_0 Type=Mobility Model=IALM real<ACC.COUL>=1 real<ACC.SR>=1

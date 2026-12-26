@@ -45,7 +45,7 @@
 #| **Device (Genius).** Molybdenum gate (work function 4.6 eV), IALM mobility, van Dort quantum
 #| correction and Boltzmann statistics. Two values are fitted, both on the measured PFET at VD = −0.1 V: interface
 #| traps Dit = 1e12 cm⁻² eV⁻¹ (uniform over the gap) on every silicon/oxide interface, from the subthreshold
-#| slope, and an interface charge that scatters the carriers, `nint` = 2e12 cm⁻², from the current. For a
+#| slope, and an interface charge that scatters the carriers, `nint` = 3e12 cm⁻², from the current. For a
 #| deposited oxide that saw no more than 600 °C it is higher than in the thermal oxides of the CMOS examples
 #| (2e11 to 8e11). Interface and roughness scattering act in full on the PFET's accumulation layer (`ACC.COUL` and
 #| `ACC.SR` in `genius/*.inp`). The NFET uses the same values without data to check them. The body pad is off
@@ -54,9 +54,9 @@
 #| @models
 option quiet
 method fermi max.points=12000
-# Boron segregation as recalibrated on UCB CMOS161 on 2026-12-23 (C(Si)/C(ox) = 0.26 at 900 C). Rerun with it on 2026-12-24.
-boron silicon /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
-boron poly /oxide Seg.0=41.44 Seg.E=0.5127 Trn.0=1.66e-7 Trn.E=0.0
+# Boron segregation: Fair & Tsai (1978, wet/near-dry O2), C(Si)/C(ox) = 0.16 at 900 C, 0.40 at 1100 C (SUPREM-IV default).
+boron silicon /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
+boron poly /oxide Seg.0=89.7 Seg.E=0.64 Trn.0=1.66e-7 Trn.E=0.0
 mask name=ACTIVE gds=1/0 edge.spac=0.25
 mask name=GATE gds=3/0 edge.spac=0.1
 mask name=NPLUS gds=4/0 edge.spac=0.5
@@ -161,9 +161,9 @@ structure outfile=device.str
 #|
 #| ## Electrical, W/L = 24/12 µm
 #| Only the PFET has measured curves, and only its transfer curve at VD = −0.1 V was used for the fit.
-#| **What does not fit:** the device turns on 75 to 100 mV too late, so at VG = −1 V it carries about half the measured current.
-#| The fitted curve is 9 % too high to 2 % too low from VG = −2 V on. The curves that were not fitted are too high:
-#| the transfer curve at VD = −5 V by 6 to 15 % from VG = −2 V on, the output curves by 18, 19, 12 and 7 % on average at VG = −2, −3, −4 and −5 V.
+#| **What does not fit:** the device turns on ~90 mV too late, so at VG = −1 V it carries about half the measured current.
+#| With `nint = 3e12` cm⁻² and Canali (1975) hole velocity saturation, the fitted VD = −0.1 V curve sits within +8 to −8 % from VG = −2 to −5 V (0.16 µA RMS),
+#| and the unfitted VD = −5 V transfer and output curves sit ~7 to 16 % above measured from VG = −2 to −5 V (cutting saturation RMS in half vs `nint = 2e12`).
 #| At VG = −1 V the two measurements disagree with each other: at VD = −5 V the output curve has 0.6 nA, the transfer curve
 #| 20 nA. No series resistance is set.
 #| @curve transfer device=pfet_l12 scale=log abs=y width=24 ref=reference/rit_siog_tft.json#pacc_idvg_measured_vd0.1,pacc_idvg_measured_vd5 title="PFET (PACC) ID–VG at VD = −0.1 and −5 V vs measured (Fig. 4.13)"
